@@ -1,0 +1,226 @@
+[
+  {
+    "asset": "public/art/wedding.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/art/birthday.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/art/housewarming.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/art/baby-shower.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/art/details.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/art/pavilion.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen six-plate output",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Generate a six-plate contact sheet; crop each square and export WebP",
+    "rights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art."
+  },
+  {
+    "asset": "public/audio/studio-chimes.wav",
+    "createdOn": "2026-11-30",
+    "source": "design/asset-library/generate-audio.py",
+    "creator": "Shubhavele project",
+    "method": "Original sine-wave chime synthesis",
+    "rights": "Project-authored demo asset; no third-party recording."
+  },
+  {
+    "asset": "npm Fontsource packages",
+    "createdOn": "2026-11-30",
+    "source": "https://fontsource.org/",
+    "creator": "Font family authors identified in package licenses",
+    "method": "Packaged local WOFF2 assets",
+    "rights": "SIL OFL 1.1; retain notices."
+  },
+  {
+    "asset": "public/art/wedding-small.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP mobile crop",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/story-wedding.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP story chapter",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/birthday-small.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP mobile crop",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/story-birthday.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP story chapter",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/housewarming-small.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP mobile crop",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/story-housewarming.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP story chapter",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/baby-shower-small.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP mobile crop",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/art/story-baby-shower.webp",
+    "createdOn": "2026-11-30",
+    "source": "Original Shubhavele art direction and OpenAI ImageGen",
+    "creator": "Shubhavele project with OpenAI ImageGen",
+    "method": "Crop and optimize WebP story chapter",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  },
+  {
+    "asset": "public/brand/logo-transparent.webp",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/brand-symbol.webp",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/logo-original.png",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/favicon.ico",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/apple-touch-icon.png",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/icon-192.png",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/brand/icon-512.png",
+    "createdOn": "2026-11-30",
+    "source": "Founder-supplied Shubhavele brand package",
+    "creator": "Supplied identity artwork",
+    "method": "Copied without modification",
+    "rights": "Approved for the project; no additional clearance asserted."
+  },
+  {
+    "asset": "public/art/house-lights-wide.webp",
+    "createdOn": "2026-11-30",
+    "source": "House Lights approved direction and original ImageGen scene",
+    "creator": "Shubhavele project with ImageGen",
+    "method": "Website still, optimized WebP derivative",
+    "rights": "Fictional generated background; usage subject to applicable terms."
+  },
+  {
+    "asset": "public/art/house-lights-mid.webp",
+    "createdOn": "2026-11-30",
+    "source": "House Lights approved direction and original ImageGen scene",
+    "creator": "Shubhavele project with ImageGen",
+    "method": "Website still, optimized WebP derivative",
+    "rights": "Fictional generated background; usage subject to applicable terms."
+  },
+  {
+    "asset": "public/art/house-lights-mobile.webp",
+    "createdOn": "2026-11-30",
+    "source": "House Lights approved direction and original ImageGen scene",
+    "creator": "Shubhavele project with ImageGen",
+    "method": "Website still, optimized WebP derivative",
+    "rights": "Fictional generated background; usage subject to applicable terms."
+  },
+  {
+    "asset": "public/art/house-lights-mobile-small.webp",
+    "createdOn": "2026-11-30",
+    "source": "House Lights approved direction and original ImageGen scene",
+    "creator": "Shubhavele project with ImageGen",
+    "method": "Website still, optimized WebP derivative",
+    "rights": "Fictional generated background; usage subject to applicable terms."
+  },
+  {
+    "asset": "public/art/little-moon-cloud-cover.webp",
+    "createdOn": "2026-11-30",
+    "source": "Shubhavele Little Moon illustration and original ImageGen companion art",
+    "creator": "Shubhavele project with ImageGen",
+    "method": "Generate moonless illustrated cover using the existing scene as reference, then export WebP",
+    "rights": "Fictional demo artwork; review applicable terms for commercial use."
+  }
+]

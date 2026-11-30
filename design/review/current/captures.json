@@ -1,0 +1,132 @@
+[
+  {
+    "name": "home",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/",
+    "url": "http://127.0.0.1:4321/",
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "home-1440.jpg",
+    "errors": []
+  },
+  {
+    "name": "home",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/",
+    "url": "http://127.0.0.1:4321/",
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "file": "home-390.jpg",
+    "errors": []
+  },
+  {
+    "name": "mysuru-royal",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "title": "Mysuru Royal · Shubhavele demo",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "mysuru-royal-1440.jpg",
+    "errors": []
+  },
+  {
+    "name": "mysuru-royal",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "title": "Mysuru Royal · Shubhavele demo",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "file": "mysuru-royal-390.jpg",
+    "errors": []
+  },
+  {
+    "name": "woodland-birthday",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "url": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "title": "Woodland Birthday · Shubhavele demo",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "woodland-birthday-1440.jpg",
+    "errors": []
+  },
+  {
+    "name": "woodland-birthday",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "url": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "title": "Woodland Birthday · Shubhavele demo",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "file": "woodland-birthday-390.jpg",
+    "errors": []
+  },
+  {
+    "name": "nam-mane",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/nam-mane/",
+    "url": "http://127.0.0.1:4321/invitations/nam-mane/",
+    "title": "Nam Mane · Shubhavele demo",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "nam-mane-1440.jpg",
+    "errors": []
+  },
+  {
+    "name": "nam-mane",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/nam-mane/",
+    "url": "http://127.0.0.1:4321/invitations/nam-mane/",
+    "title": "Nam Mane · Shubhavele demo",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "file": "nam-mane-390.jpg",
+    "errors": []
+  },
+  {
+    "name": "little-moon",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/little-moon/",
+    "url": "http://127.0.0.1:4321/invitations/little-moon/",
+    "title": "Little Moon · Shubhavele demo",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "little-moon-1440.jpg",
+    "errors": []
+  },
+  {
+    "name": "little-moon",
+    "date": "2026-11-30",
+    "source": "http://127.0.0.1:4321/invitations/little-moon/",
+    "url": "http://127.0.0.1:4321/invitations/little-moon/",
+    "title": "Little Moon · Shubhavele demo",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "file": "little-moon-390.jpg",
+    "errors": []
+  }
+]

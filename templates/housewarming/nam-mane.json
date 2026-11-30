@@ -1,0 +1,56 @@
+{
+  "id": "nam-mane",
+  "version": 1,
+  "category": "housewarming",
+  "name": "Nam Mane",
+  "occasion": "Housewarming",
+  "title": "Ananya & Kiran",
+  "subtitle": "The first afternoon at our new home",
+  "date": "2027-03-21T11:00:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Jayanagar, Bengaluru",
+  "description": "Come through our new doorway for coffee, lunch and a long afternoon together.",
+  "scene": "The doorway",
+  "art": {
+    "src": "/art/housewarming.webp",
+    "alt": "Teak doors and a brass lamp at a sunlit courtyard home"
+  },
+  "opening": {
+    "type": "threshold",
+    "label": "Ring the doorbell",
+    "duration": 650
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "11:00",
+      "label": "Doors open"
+    },
+    {
+      "time": "11:30",
+      "label": "Coffee in the courtyard"
+    },
+    {
+      "time": "13:00",
+      "label": "Lunch"
+    }
+  ],
+  "theme": "housewarming",
+  "greeting": "ನಮ್ಮ ಮನೆಗೆ ಸ್ವಾಗತ",
+  "story": {
+    "title": "Coffee in the courtyard",
+    "body": "Come as you are. We’ll leave the door open and put the kettle on.",
+    "art": {
+      "src": "/art/story-housewarming.webp",
+      "alt": "Coffee cups and a brass lamp seen from inside a shaded teak doorway"
+    }
+  }
+}

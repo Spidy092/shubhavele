@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import BrandLogo from '../components/BrandLogo.astro';
+import { templates } from '../lib/templates';
+import '@fontsource/barlow-condensed/latin-400.css';
+import '@fontsource/barlow-condensed/latin-500.css';
+import '../styles/home.css';
+---
+<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore four interactive digital invitations for weddings, birthdays, housewarmings and baby showers, crafted by Shubhavele.">
+  <div class="house-lights">
+    <main id="main">
+      <section class="house-hero" aria-labelledby="hero-title">
+        <picture class="hero-scene" aria-hidden="true">
+          <source media="(max-width: 620px)" srcset="/art/house-lights-mobile-small.webp 430w, /art/house-lights-mobile.webp 790w" sizes="100vw" />
+          <img src="/art/house-lights-wide.webp" srcset="/art/house-lights-mid.webp 1050w, /art/house-lights-wide.webp 1560w" sizes="100vw" width="1560" height="678" alt="" fetchpriority="high" />
+        </picture>
+        <header class="site-header wrap">
+          <BrandLogo lightSurface />
+          <nav aria-label="Main navigation">
+            <a href="#collection">Collection</a>
+            <a href="#how">How it works</a>
+          </nav>
+        </header>
+        <div class="hero-copy wrap">
+          <h1 id="hero-title">The evening<br />begins here.</h1>
+          <a class="hero-action" href="#collection">Explore invitations</a>
+        </div>
+      </section>
+      <section class="collection" id="collection" aria-labelledby="collection-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="collection-title">Our collection</h2>
+            <p>Try a digital invitation as a guest.</p>
+          </div>
+          <div class="filters" role="group" aria-label="Filter by occasion" hidden>
+            <button type="button" data-filter="all" aria-label="All occasions" aria-pressed="true">All</button>
+            {templates.map(item => <button type="button" data-filter={item.category} aria-pressed="false">{item.occasion}</button>)}
+          </div>
+          <div class="invite-grid">
+            {templates.map(item => (
+              <article data-category={item.category}>
+                <a class="invite-link" href={`/invitations/${item.id}/`}>
+                  <div class="thumb"><img src={item.art.src} srcset={item.art.src.replace('.webp', '-small.webp') + ' 380w, ' + item.art.src + ' 506w'} sizes="(max-width: 620px) calc(100vw - 40px), (max-width: 1000px) 45vw, 28vw" width="506" height="506" loading="lazy" alt={item.art.alt} /></div>
+                  <span class="type">{item.occasion}</span>
+                  <h3>{item.name}</h3>
+                  <span class="see">Open demo</span>
+                </a>
+              </article>
+            ))}
+          </div>
+          <p class="sr" aria-live="polite" data-filter-result></p>
+        </div>
+      </section>
+      <section class="process wrap" id="how" aria-labelledby="process-title">
+        <figure><img src="/art/details.webp" width="506" height="506" loading="lazy" alt="Garnet silk, jasmine flowers and textured invitation paper" /></figure>
+        <div>
+          <p class="eyebrow">How it works</p>
+          <h2 id="process-title">An invitation<br />with your story in it.</h2>
+          <ol>
+            <li><strong>Find your invitation.</strong><p>Try each opening and pick the one that feels right for your occasion.</p></li>
+            <li><strong>Make it yours.</strong><p>Use any demo’s edit panel to try your names, date and venue.</p></li>
+            <li><strong>See what guests see.</strong><p>Open the preview, check the schedule and try the sharing controls.</p></li>
+          </ol>
+        </div>
+      </section>
+      <section class="faq wrap" aria-labelledby="faq-title">
+        <h2 id="faq-title">A few details</h2>
+        <div>
+          <details><summary>Do guests need an app?</summary><p>The demos open in a browser on your phone or computer.</p></details>
+          <details><summary>Can guests skip the opening?</summary><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Music starts only when guests turn it on.</p></details>
+          <details><summary>What happens to the details I edit?</summary><p>Demo edits stay in the current page. Reloading restores the fictional sample, and sharing sends the original demo link.</p></details>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap"><BrandLogo lightSurface /><p>Digital invitations for life’s celebrations.</p><a href="#collection">The collection</a></div>
+    </footer>
+  </div>
+</Base>
+<script>
+  const filters = document.querySelector<HTMLElement>('.filters');
+  const result = document.querySelector('[data-filter-result]');
+  const grid = document.querySelector('.invite-grid');
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-category]')];
+  if (filters) filters.hidden = false;
+  filters?.addEventListener('click', (event) => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const { filter } = event.target.dataset;
+    if (!filter) return;
+    grid?.toggleAttribute('data-filtered', filter !== 'all');
+    filters.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === event.target)));
+    cards.forEach(card => { card.hidden = filter !== 'all' && card.dataset.category !== filter; });
+    if (result) result.textContent = `${cards.filter(card => !card.hidden).length} shown`;
+  });
+</script>

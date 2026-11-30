@@ -1,0 +1,156 @@
+{
+  "verifiedOn": "2026-11-30",
+  "method": "Chromium cold contexts. One observation per viewport. Reduced motion. Mobile 150ms simulated latency, 1.6 Mbps down, 0.75 Mbps up, 4x CPU slowdown. Desktop unthrottled. Observe 2.5s after DOMContentLoaded. Parallel targets share host. LCP and CLS are limited lab samples; INP was not measured.",
+  "observations": [
+    {
+      "name": "home",
+      "source": "http://127.0.0.1:4321/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "http://127.0.0.1:4321/",
+          "title": "Shubhavele · Digital invitations for life's celebrations",
+          "lcp": 2640,
+          "cls": 0.0008014327832328045,
+          "overflow": 0,
+          "screenshot": "home-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "http://127.0.0.1:4321/",
+          "title": "Shubhavele · Digital invitations for life's celebrations",
+          "lcp": 596,
+          "cls": 0.003799593174310378,
+          "overflow": 0,
+          "screenshot": "home-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "mysuru-royal",
+      "source": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+          "title": "Mysuru Royal · Shubhavele demo",
+          "lcp": 2436,
+          "cls": 0.10971599166829367,
+          "overflow": 0,
+          "screenshot": "mysuru-royal-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+          "title": "Mysuru Royal · Shubhavele demo",
+          "lcp": 548,
+          "cls": 0.000736417207861797,
+          "overflow": 0,
+          "screenshot": "mysuru-royal-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "woodland-birthday",
+      "source": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+          "title": "Woodland Birthday · Shubhavele demo",
+          "lcp": 2448,
+          "cls": 0.15542220869804166,
+          "overflow": 0,
+          "screenshot": "woodland-birthday-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+          "title": "Woodland Birthday · Shubhavele demo",
+          "lcp": 932,
+          "cls": 0.0007689167791923869,
+          "overflow": 0,
+          "screenshot": "woodland-birthday-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "nam-mane",
+      "source": "http://127.0.0.1:4321/invitations/nam-mane/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "http://127.0.0.1:4321/invitations/nam-mane/",
+          "title": "Nam Mane · Shubhavele demo",
+          "lcp": 2604,
+          "cls": 0.10360247832483546,
+          "overflow": 0,
+          "screenshot": "nam-mane-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "http://127.0.0.1:4321/invitations/nam-mane/",
+          "title": "Nam Mane · Shubhavele demo",
+          "lcp": 516,
+          "cls": 0.0027156906400034294,
+          "overflow": 0,
+          "screenshot": "nam-mane-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "little-moon",
+      "source": "http://127.0.0.1:4321/invitations/little-moon/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "http://127.0.0.1:4321/invitations/little-moon/",
+          "title": "Little Moon · Shubhavele demo",
+          "lcp": 2740,
+          "cls": 0.04947676935373051,
+          "overflow": 0,
+          "screenshot": "little-moon-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "http://127.0.0.1:4321/invitations/little-moon/",
+          "title": "Little Moon · Shubhavele demo",
+          "lcp": 568,
+          "cls": 0.0024594722543724284,
+          "overflow": 0,
+          "screenshot": "little-moon-1440.jpg"
+        }
+      ]
+    }
+  ]
+}

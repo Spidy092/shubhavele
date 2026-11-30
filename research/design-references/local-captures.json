@@ -1,0 +1,406 @@
+[
+  {
+    "name": "Shubhavele",
+    "kind": "local",
+    "width": 1440,
+    "height": 900,
+    "source": "http://127.0.0.1:4321/",
+    "capturedOn": "2026-11-30",
+    "images": [
+      {
+        "role": "initial",
+        "file": "shubhavele-local-1440-initial.jpg"
+      },
+      {
+        "role": "second-section",
+        "file": "shubhavele-local-1440-second-section.jpg"
+      },
+      {
+        "role": "full",
+        "file": "shubhavele-local-1440-full.jpg"
+      }
+    ],
+    "status": 200,
+    "resolved": "http://127.0.0.1:4321/",
+    "measurements": {
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "overflow": 0,
+      "headings": [
+        {
+          "text": "The eveningbegins here.",
+          "font": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+          "size": "106.56px",
+          "leading": "96.9696px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 1232,
+          "x": 104,
+          "y": 193
+        }
+      ],
+      "body": [
+        {
+          "text": "Open a digital invitation and explore it as a guest.",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "15.04px",
+          "leading": "23.312px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 347,
+          "x": 989,
+          "y": 719
+        },
+        {
+          "text": "",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 1,
+          "x": 103,
+          "y": 1231
+        }
+      ],
+      "nav": [
+        {
+          "text": "CollectionHow it works",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 200,
+          "x": 1136,
+          "y": 22
+        }
+      ],
+      "buttons": [
+        {
+          "text": "All occasions",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "14.24px",
+          "leading": "22.072px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 98,
+          "x": 104,
+          "y": 762
+        },
+        {
+          "text": "Wedding",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "14.24px",
+          "leading": "22.072px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 62,
+          "x": 213,
+          "y": 762
+        }
+      ]
+    },
+    "documentHeight": 2196
+  },
+  {
+    "name": "Shubhavele",
+    "kind": "local",
+    "width": 768,
+    "height": 1024,
+    "source": "http://127.0.0.1:4321/",
+    "capturedOn": "2026-11-30",
+    "images": [
+      {
+        "role": "initial",
+        "file": "shubhavele-local-768-initial.jpg"
+      },
+      {
+        "role": "full",
+        "file": "shubhavele-local-768-full.jpg"
+      }
+    ],
+    "status": 200,
+    "resolved": "http://127.0.0.1:4321/",
+    "measurements": {
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "overflow": 0,
+      "headings": [
+        {
+          "text": "The eveningbegins here.",
+          "font": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+          "size": "72px",
+          "leading": "65.52px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 676,
+          "x": 46,
+          "y": 195
+        }
+      ],
+      "body": [
+        {
+          "text": "Open a digital invitation and explore it as a guest.",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "15.04px",
+          "leading": "23.312px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 347,
+          "x": 375,
+          "y": 614
+        },
+        {
+          "text": "",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 1,
+          "x": 45,
+          "y": 1433
+        }
+      ],
+      "nav": [
+        {
+          "text": "CollectionHow it works",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 185,
+          "x": 537,
+          "y": 22
+        }
+      ],
+      "buttons": [
+        {
+          "text": "All occasions",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "14.24px",
+          "leading": "22.072px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 98,
+          "x": 46,
+          "y": 656
+        },
+        {
+          "text": "Wedding",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "14.24px",
+          "leading": "22.072px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 62,
+          "x": 155,
+          "y": 656
+        }
+      ]
+    },
+    "documentHeight": 2322
+  },
+  {
+    "name": "Shubhavele",
+    "kind": "local",
+    "width": 390,
+    "height": 844,
+    "source": "http://127.0.0.1:4321/",
+    "capturedOn": "2026-11-30",
+    "images": [
+      {
+        "role": "initial",
+        "file": "shubhavele-local-390-initial.jpg"
+      },
+      {
+        "role": "second-section",
+        "file": "shubhavele-local-390-second-section.jpg"
+      },
+      {
+        "role": "full",
+        "file": "shubhavele-local-390-full.jpg"
+      }
+    ],
+    "status": 200,
+    "resolved": "http://127.0.0.1:4321/",
+    "measurements": {
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "overflow": 0,
+      "headings": [
+        {
+          "text": "The eveningbegins here.",
+          "font": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+          "size": "60px",
+          "leading": "54.6px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 350,
+          "x": 20,
+          "y": 108
+        }
+      ],
+      "body": [
+        {
+          "text": "Open a digital invitation and explore it as a guest.",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "15.04px",
+          "leading": "23.312px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 350,
+          "x": 20,
+          "y": 607
+        },
+        {
+          "text": "",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 1,
+          "x": 19,
+          "y": 2113
+        }
+      ],
+      "nav": [
+        {
+          "text": "CollectionHow it works",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 153,
+          "x": 217,
+          "y": 10
+        }
+      ],
+      "buttons": [
+        {
+          "text": "All occasions",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "13.28px",
+          "leading": "20.584px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 88,
+          "x": 20,
+          "y": 637
+        },
+        {
+          "text": "Wedding",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "13.28px",
+          "leading": "20.584px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 58,
+          "x": 118,
+          "y": 637
+        }
+      ]
+    },
+    "documentHeight": 3415
+  },
+  {
+    "name": "Shubhavele",
+    "kind": "local",
+    "width": 360,
+    "height": 780,
+    "source": "http://127.0.0.1:4321/",
+    "capturedOn": "2026-11-30",
+    "images": [
+      {
+        "role": "initial",
+        "file": "shubhavele-local-360-initial.jpg"
+      },
+      {
+        "role": "full",
+        "file": "shubhavele-local-360-full.jpg"
+      }
+    ],
+    "status": 200,
+    "resolved": "http://127.0.0.1:4321/",
+    "measurements": {
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "overflow": 0,
+      "headings": [
+        {
+          "text": "The eveningbegins here.",
+          "font": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+          "size": "60px",
+          "leading": "54.6px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 320,
+          "x": 20,
+          "y": 108
+        }
+      ],
+      "body": [
+        {
+          "text": "Open a digital invitation and explore it as a guest.",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "15.04px",
+          "leading": "23.312px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 320,
+          "x": 20,
+          "y": 580
+        },
+        {
+          "text": "",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 1,
+          "x": 19,
+          "y": 2036
+        }
+      ],
+      "nav": [
+        {
+          "text": "CollectionHow it works",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "16px",
+          "leading": "24.8px",
+          "color": "rgb(246, 242, 235)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 153,
+          "x": 187,
+          "y": 10
+        }
+      ],
+      "buttons": [
+        {
+          "text": "All occasions",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "13.28px",
+          "leading": "20.584px",
+          "color": "rgb(34, 27, 25)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 88,
+          "x": 20,
+          "y": 634
+        },
+        {
+          "text": "Wedding",
+          "font": "\"DM Sans Variable\", \"Noto Sans Kannada\", Arial, sans-serif",
+          "size": "13.28px",
+          "leading": "20.584px",
+          "color": "rgb(81, 70, 67)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "width": 58,
+          "x": 118,
+          "y": 634
+        }
+      ]
+    },
+    "documentHeight": 3312
+  }
+]

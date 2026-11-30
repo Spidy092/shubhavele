@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "url": "http://127.0.0.1:4321/invitations/little-moon/",
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "map": "https://www.google.com/maps/search/?api=1&query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru",
+      "axe": []
+    },
+    {
+      "width": 360,
+      "height": 780,
+      "map": "https://www.google.com/maps/search/?api=1&query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru",
+      "axe": []
+    }
+  ],
+  "checks": [
+    "Keyboard open, continue, direct details, reduced motion, music opt-in and pause, clipboard sharing.",
+    "Schedule and directions link remain available with JavaScript disabled."
+  ],
+  "scans": {
+    "360": 2,
+    "390": 2,
+    "source": 0
+  },
+  "errors": []
+}

@@ -1,0 +1,421 @@
+[
+  {
+    "name": "bella-figura",
+    "date": "2026-11-30",
+    "source": "https://www.bellafigura.com/",
+    "url": "https://www.bellafigura.com/",
+    "title": "Letterpress wedding invitations from Bella Figura",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "bella-figura.jpg",
+    "errors": []
+  },
+  {
+    "name": "smythson",
+    "date": "2026-11-30",
+    "source": "https://www.smythson.com/",
+    "url": "https://www.smythson.com/",
+    "title": "Luxury Leather Goods, Stationery, Diaries & Bags | Smythson United Kingdom",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "smythson.jpg",
+    "errors": []
+  },
+  {
+    "name": "papier",
+    "date": "2026-11-30",
+    "source": "https://www.papier.com/",
+    "url": "https://www.papier.com/",
+    "title": "Diaries, Notebooks, Cards & More | Papier",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "papier.jpg",
+    "errors": []
+  },
+  {
+    "name": "crane",
+    "date": "2026-11-30",
+    "source": "https://www.crane.com/",
+    "url": "https://www.crane.com/",
+    "title": "Personalized Stationery | Crane Personalized Stationery Cards | Boxed Sets",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "crane.jpg",
+    "errors": []
+  },
+  {
+    "name": "moglea",
+    "date": "2026-11-30",
+    "source": "https://moglea.com/",
+    "url": "https://moglea.com/",
+    "title": "Moglea",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "moglea.jpg",
+    "errors": [
+      "Cannot read properties of undefined (reading 'querySelector')",
+      "Cannot read properties of undefined (reading 'querySelector')"
+    ]
+  },
+  {
+    "name": "the-lane",
+    "date": "2026-11-30",
+    "source": "https://thelane.com/",
+    "url": "https://thelane.com/",
+    "title": "The Lane - Wedding Planning, Destinations, Dresses & Inspiration",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "the-lane.jpg",
+    "errors": []
+  },
+  {
+    "name": "together-journal",
+    "date": "2026-11-30",
+    "source": "https://togetherjournal.com/",
+    "url": "https://togetherjournal.com/",
+    "title": "Together Journal - A Fresh New Concept in Wedding & Lifestyle Magazines",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "together-journal.jpg",
+    "errors": []
+  },
+  {
+    "name": "kinfolk",
+    "date": "2026-11-30",
+    "source": "https://www.kinfolk.com/",
+    "url": "https://www.kinfolk.com/",
+    "title": "Home - Kinfolk",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "kinfolk.jpg",
+    "errors": [
+      "The play() request was interrupted by a call to pause(). https://goo.gl/LdLk22"
+    ]
+  },
+  {
+    "name": "frama",
+    "date": "2026-11-30",
+    "source": "https://framacph.com/",
+    "url": "https://framacph.com/",
+    "title": "FRAMA Official Site - Timeless Design & Honest Materials",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "frama.jpg",
+    "errors": []
+  },
+  {
+    "name": "over-the-moon",
+    "date": "2026-11-30",
+    "source": "https://overthemoon.com/",
+    "url": "https://overthemoon.com/",
+    "title": "Over The Moon",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "over-the-moon.jpg",
+    "errors": []
+  },
+  {
+    "name": "jose-villa",
+    "date": "2026-11-30",
+    "source": "https://josevilla.com/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: HTTP 403"
+  },
+  {
+    "name": "kt-merry",
+    "date": "2026-11-30",
+    "source": "https://ktmerry.com/",
+    "url": "https://ktmerry.com/",
+    "title": "Luxury Destination Wedding & Editorial Photography - KT Merry",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "kt-merry.jpg",
+    "errors": []
+  },
+  {
+    "name": "norman-and-blake",
+    "date": "2026-11-30",
+    "source": "https://normanandblake.com/",
+    "url": "https://normanandblake.com/",
+    "title": "Norman & Blake | Luxury Wedding Photographers",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "norman-and-blake.jpg",
+    "errors": []
+  },
+  {
+    "name": "john-dolan",
+    "date": "2026-11-30",
+    "source": "https://johndolan.com/",
+    "url": "https://www.johndolan.com/",
+    "title": "John Dolan Photo",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "john-dolan.jpg",
+    "errors": []
+  },
+  {
+    "name": "lauraken-kendall",
+    "date": "2026-11-30",
+    "source": "https://lauraken.com/",
+    "url": "https://www.lauraken.com/",
+    "title": "Riley & Grey",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "lauraken-kendall.jpg",
+    "errors": []
+  },
+  {
+    "name": "aesop",
+    "date": "2026-11-30",
+    "source": "https://www.aesop.com/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: HTTP 403"
+  },
+  {
+    "name": "aman",
+    "date": "2026-11-30",
+    "source": "https://www.aman.com/",
+    "url": "https://www.aman.com/",
+    "title": "Aman Resorts, Hotels & Residences - Explore Luxury Destinations",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "aman.jpg",
+    "errors": []
+  },
+  {
+    "name": "goshka",
+    "date": "2026-11-30",
+    "source": "https://goshka-macuga.com/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at https://goshka-macuga.com/"
+  },
+  {
+    "name": "the-boat",
+    "date": "2026-11-30",
+    "source": "https://www.sbs.com.au/theboat/",
+    "url": "https://www.sbs.com.au/theboat/",
+    "title": "The Boat | SBS",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "the-boat.jpg",
+    "errors": []
+  },
+  {
+    "name": "bruno-simon",
+    "date": "2026-11-30",
+    "source": "https://bruno-simon.com/",
+    "url": "https://bruno-simon.com/",
+    "title": "Bruno's",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "bruno-simon.jpg",
+    "errors": []
+  },
+  {
+    "name": "vanja",
+    "date": "2026-11-30",
+    "source": "https://www.vanja-kruta.com/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at https://www.vanja-kruta.com/"
+  },
+  {
+    "name": "resn",
+    "date": "2026-11-30",
+    "source": "https://resn.com/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at https://resn.com/"
+  },
+  {
+    "name": "palais-de-tokyo",
+    "date": "2026-11-30",
+    "source": "https://palaisdetokyo.com/en/",
+    "url": "https://palaisdetokyo.com/en/",
+    "title": "Palais de Tokyo - Palais de Tokyo",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "palais-de-tokyo.jpg",
+    "errors": []
+  },
+  {
+    "name": "from-form",
+    "date": "2026-11-30",
+    "source": "https://fromform.nl/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "TimeoutError: page.goto: Timeout 18000ms exceeded."
+  },
+  {
+    "name": "field-io",
+    "date": "2026-11-30",
+    "source": "https://www.field.io/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at https://www.field.io/"
+  },
+  {
+    "name": "nicobar",
+    "date": "2026-11-30",
+    "source": "https://www.nicobar.com/",
+    "url": "https://www.nicobar.com/",
+    "title": "Nicobar | Modern, mindful, India-rooted designs",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "nicobar.jpg",
+    "errors": [
+      "Cannot read properties of undefined (reading 'checkout')",
+      "Cannot read properties of undefined (reading 'checkout')",
+      "Cannot read properties of undefined (reading 'checkout')",
+      "Cannot read properties of undefined (reading 'checkout')",
+      "Cannot read properties of undefined (reading 'checkout')",
+      "Cannot read properties of undefined (reading 'checkout')"
+    ]
+  },
+  {
+    "name": "raw-mango",
+    "date": "2026-11-30",
+    "source": "https://rawmango.com/",
+    "url": "https://rawmango.com/",
+    "title": "RAW MANGO ONLINE STORE - SARIS & GARMENTS – Raw Mango",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "raw-mango.jpg",
+    "errors": [
+      "Invalid or unexpected token"
+    ]
+  },
+  {
+    "name": "good-earth",
+    "date": "2026-11-30",
+    "source": "https://www.goodearth.in/",
+    "url": "https://www.goodearth.in/",
+    "title": "Good Earth – Stylish Sustainable Luxury Retail | Goodearth.in",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "good-earth.jpg",
+    "errors": []
+  },
+  {
+    "name": "deep-sea",
+    "date": "2026-11-30",
+    "source": "https://neal.fun/deep-sea/",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "error": "Error: HTTP 403"
+  },
+  {
+    "name": "fer-juaristi",
+    "date": "2026-11-30",
+    "source": "https://ferjuaristi.com/",
+    "url": "https://ferjuaristi.com/",
+    "title": "Mexico Wedding Photographer | Capture your love with Fer Juaristi",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "fer-juaristi.jpg",
+    "errors": []
+  },
+  {
+    "name": "joseph-radhik",
+    "date": "2026-11-30",
+    "source": "https://josephradhik.com/",
+    "url": "https://www.josephradhik.com/nvosia1bsw1t6m230sf9ah47khifb2",
+    "title": "Joseph Radhik",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "joseph-radhik.jpg",
+    "errors": []
+  },
+  {
+    "name": "the-boat-story",
+    "date": "2026-11-30",
+    "source": "https://www.sbs.com.au/theboat/",
+    "url": "https://www.sbs.com.au/theboat/",
+    "title": "The Boat | SBS",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "the-boat-story.jpg",
+    "errors": []
+  },
+  {
+    "name": "bruno-simon-scene",
+    "date": "2026-11-30",
+    "source": "https://bruno-simon.com/",
+    "url": "https://bruno-simon.com/",
+    "title": "Bruno's",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "file": "bruno-simon-scene.jpg",
+    "errors": []
+  }
+]

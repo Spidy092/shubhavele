@@ -1,0 +1,110 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { templates, formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitation.css';
+
+export function getStaticPaths() {
+  return templates.map(template => ({ params: { id: template.id }, props: { template } }));
+}
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, features, story } = template;
+const bookChapter = opening.type === 'book' ? story : undefined;
+const cloudCover = opening.type === 'clouds' ? opening.cover : undefined;
+const chapterOpening = Boolean(bookChapter || cloudCover);
+const coverArt = cloudCover ?? art.src;
+const artSources = art.src.replace('.webp', '-small.webp') + ' 380w, ' + art.src + ' 506w';
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 560px';
+const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(date)).replace(' ', 'T');
+const directions = template.venue ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue) : '';
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <div class:list={['invitation', template.theme]} data-invitation data-chapter-opening={chapterOpening ? '' : undefined} data-date={date} data-duration={opening.duration}>
+    <header class="demo-header wrap">
+      <BrandLogo compact />
+      <div><span>Fictional demo</span><a href="/#collection">All invitations</a></div>
+    </header>
+    <main id="main">
+      <section class="stage wrap" aria-labelledby="invite-title">
+        <div class="stage-copy">
+          <p class="template-name">{template.occasion} <span aria-hidden="true">/</span> {template.name}</p>
+          {template.greeting && <p class="greeting" lang="kn">{template.greeting}</p>}
+          <h1 id="invite-title" data-event-title>{template.title}</h1>
+          <p class="subtitle">{template.subtitle}</p>
+          <p class="on-date"><time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time> <span aria-hidden="true">·</span> {template.city}</p>
+          <div class="stage-actions">
+            <button type="button" class="cta" data-open aria-controls={chapterOpening ? 'opening-scene' : undefined} hidden>{opening.label}</button>
+            <a href="#details" class="text-action" data-skip>Go to event details</a>
+            {chapterOpening && <button type="button" class="opening-replay text-action" data-replay hidden>Back to cover</button>}
+          </div>
+        </div>
+        <figure id="opening-scene" class="scene" data-scene={opening.type} data-cover-alt={bookChapter ? art.alt : cloudCover ? 'Painted blue clouds covering the night sky' : undefined} style={`--sequence:${opening.duration}ms`}>
+          <img src={art.src} srcset={artSources} sizes={artSizes} alt={art.alt} data-opening-art={cloudCover ? '' : undefined} width="506" height="506" fetchpriority="high" />
+          {bookChapter && <img class="chapter-art" data-opening-art src={bookChapter.art.src} alt={bookChapter.art.alt} width="506" height="506" />}
+          <div class="scene-decoration" aria-hidden="true">
+            <span class="layer-left">{chapterOpening && <img src={coverArt} srcset={bookChapter ? artSources : undefined} sizes={bookChapter ? artSizes : undefined} alt="" width={cloudCover ? 988 : 506} height={cloudCover ? 988 : 506} />}</span>
+            <span class="layer-right">{cloudCover && <img src={cloudCover} alt="" width="988" height="988" />}</span>
+            <span class="scene-light">✧</span>
+          </div>
+          {!bookChapter && <figcaption>{template.scene}</figcaption>}
+        </figure>
+      </section>
+      {bookChapter && <section class="story book-story wrap" aria-labelledby="story-title">
+        <img src={bookChapter.art.src} alt={bookChapter.art.alt} width="506" height="506" loading="lazy" />
+        <div class="story-copy"><h2 id="story-title">{bookChapter.title}</h2><p>{bookChapter.body}</p></div>
+      </section>}
+      <section class="event-details" id="details" aria-labelledby="details-title">
+        <div class="wrap details-grid">
+          <div class="event-letter">
+            <p class="eyebrow">The invitation</p>
+            <h2 id="details-title" tabindex="-1">You’re invited.</h2>
+            <p data-event-description>{template.description}</p>
+            {features.countdown && <p class="countdown" data-countdown hidden></p>}
+            <div class="guest-tools">
+              {features.music && <button type="button" data-music aria-pressed="false" class="utility" hidden>Play music</button>}
+              {features.share && <button type="button" data-share class="utility" hidden>Share demo link</button>}
+              {features.music && <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>}
+            </div>
+            <p role="status" data-status></p>
+          </div>
+          <div class="logistics">
+            {template.schedule.length > 0 && <div><h3>Schedule</h3><p class="time-zone">India Standard Time</p><ol>{template.schedule.map(entry => <li><time datetime={entry.time}>{formatTime(entry.time)}</time><span>{entry.label}</span></li>)}</ol></div>}
+            <div class="venue">
+              <h3>Venue</h3>
+              <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+              <a class="text-action" data-directions href={directions || undefined} hidden={!directions}>Get directions</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      {story && !bookChapter && <section class="story wrap" aria-labelledby="story-title">
+        <img src={story.art.src} alt={story.art.alt} width="506" height="506" loading="lazy" />
+        <div class="story-copy"><h2 id="story-title">{story.title}</h2><p>{story.body}</p></div>
+      </section>}
+      {gallery && gallery.length > 0 && <section class="gallery wrap" aria-labelledby="gallery-title">
+        <h2 id="gallery-title">A closer look</h2>
+        <div>{gallery.map(image => <img src={image.src} alt={image.alt} width="506" height="506" loading="lazy" />)}</div>
+      </section>}
+      <section class="edit-section wrap" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template.</p>
+          <form data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="edit-actions"><button class="cta" type="submit">Update preview</button><button class="utility" type="reset">Restore demo values</button></div>
+            <p role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+    <footer class="demo-footer wrap"><BrandLogo /><a href="/#collection">Browse more invitations</a></footer>
+  </div>
+</Base>
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+  const invitation = document.querySelector<HTMLElement>('[data-invitation]');
+  if (invitation) wireInvitation(invitation);
+</script>

@@ -1,0 +1,51 @@
+---
+interface Props {
+  compact?: boolean;
+  lightSurface?: boolean;
+}
+
+const { compact = false, lightSurface = false } = Astro.props;
+---
+<a class:list={['brand-lockup', { 'brand-lockup--light': lightSurface, 'brand-lockup--compact': compact }]} href="/" aria-label="Shubhavele home">
+  <picture>
+    {compact && <source media="(max-width: 480px)" srcset="/brand/brand-symbol.webp" width="366" height="414" />}
+    <img src="/brand/logo-transparent.webp" alt="Shubhavele" width="1062" height="646" />
+  </picture>
+</a>
+
+<style>
+  .brand-lockup {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+    line-height: 0;
+  }
+
+  .brand-lockup picture {
+    display: block;
+    width: clamp(5.5rem, 9.4vw, 8rem);
+  }
+
+  .brand-lockup img {
+    width: 100%;
+    height: auto;
+  }
+
+  .brand-lockup--light {
+    padding: .25rem .45rem;
+    background: #f6f2eb;
+  }
+
+  @media (max-width: 480px) {
+    .brand-lockup--compact {
+      min-width: 44px;
+      justify-content: center;
+    }
+
+    .brand-lockup--compact picture {
+      width: 2.4rem;
+    }
+  }
+</style>

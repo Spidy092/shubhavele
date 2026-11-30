@@ -1,0 +1,161 @@
+html:has(.invitation){background:#f8ebd8}
+.invitation{min-height:100vh;background:var(--paper);color:var(--ink)}
+.wedding{--paper:#f7e9d4;--ink:#55252d;--muted:#624a44;--ground:#ead4b8;--line:#cdb599}
+.birthday{--paper:#f5edcd;--ink:#233d29;--muted:#3c4c31;--ground:#e7dbac;--line:#b9b384}
+.housewarming{--paper:#faf0de;--ink:#562e1d;--muted:#664836;--ground:#eddbbf;--line:#d4b399}
+.baby-shower{--paper:#edf0fa;--ink:#252d54;--muted:#444a6a;--ground:#dde3f5;--line:#b2bbdc}
+.demo-header,.demo-footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:76px;border-bottom:1px solid var(--line)}
+.demo-header>div{display:flex;gap:.45rem 1.4rem;flex-wrap:wrap;align-items:center;justify-content:flex-end;text-align:right}
+.demo-header>div span{font-size:.83rem;color:var(--muted)}
+.demo-header>div a,.demo-footer>a:last-child{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem;font-weight:650}
+.stage{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(2rem,6vw,6rem);padding-block:2.6rem 3.7rem}
+.stage h1{font-size:clamp(3.4rem,7.8vw,8rem);letter-spacing:-.067em;line-height:.89;margin:.68rem 0 .8rem}
+.stage .greeting{color:var(--muted);font:400 1rem/1.65 var(--sans);margin-top:.7rem}
+.template-name{font-size:.9rem;font-weight:650}
+.template-name span{color:var(--muted);padding-inline:.2rem}
+.subtitle{font:600 clamp(1.4rem,2.2vw,2.25rem)/1.15 var(--serif)}
+.on-date{margin:.75rem 0 1.25rem;color:var(--muted)}
+.stage-actions,.guest-tools,.edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.1rem}
+.scene{position:relative;isolation:isolate;background:var(--ground);overflow:hidden;aspect-ratio:1;max-height:35rem;width:100%;justify-self:center}
+.scene>img{width:100%;height:100%;object-fit:cover}
+.scene figcaption{position:absolute;z-index:2;bottom:.85rem;right:.85rem;background:var(--paper);color:var(--ink);padding:.22rem .65rem;font-size:.82rem;max-width:calc(100% - 1.7rem)}
+.scene-decoration{position:absolute;inset:0;pointer-events:none;perspective:800px;overflow:hidden}
+.scene-decoration span{position:absolute;display:block}
+.scene-light{display:none!important}
+.wedding .scene{border-radius:49% 49% 0 0 / 35% 35% 0 0;border:5px solid #672f38}
+[data-scene=doors] .layer-left,[data-scene=doors] .layer-right{top:0;width:29%;height:100%;background:linear-gradient(90deg,#351821,#713c3abf);border:1px solid #d9a15e88;transition:transform var(--sequence) cubic-bezier(.3,.05,.2,1)}
+[data-scene=doors] .layer-left{left:0;transform-origin:left}
+[data-scene=doors] .layer-right{right:0;transform-origin:right}
+[data-scene=doors].opened .layer-left{transform:rotateY(88deg) translateX(-30%)}
+[data-scene=doors].opened .layer-right{transform:rotateY(-88deg) translateX(30%)}
+.birthday .stage{grid-template-columns:1.12fr .88fr}
+.birthday .scene{grid-column:1;grid-row:1;background:#d3c491;border:10px solid #e6d39e;outline:1px solid #8f7e58;outline-offset:-4px;box-shadow:6px 6px 0 #ad9b71}
+.birthday .stage-copy{grid-column:2;grid-row:1}
+.housewarming .stage{grid-template-columns:.86fr 1.14fr}
+.housewarming .scene{border:2px solid #965d41;padding:6px;background:#fcf4df;aspect-ratio:1.16}
+[data-scene=threshold] .layer-left{inset:auto 0 0;height:55%;background:linear-gradient(transparent,#6c33117d);opacity:.2;transition:opacity var(--sequence)}
+[data-scene=threshold].opened .layer-left{opacity:0}
+[data-scene=threshold] .scene-light{display:grid!important;place-items:center;right:1.1rem;top:1.1rem;width:2.7rem;height:2.7rem;border-radius:50%;background:#fae4c0;color:#6c3311;font-size:1.6rem;transform:scale(.83);transition:transform var(--sequence),background var(--sequence)}
+[data-scene=threshold].opened .scene-light{transform:scale(1.1);background:#fff4d7}
+.baby-shower .stage{grid-template-columns:1fr;text-align:center;gap:1.4rem;padding-block:2.25rem 3rem}
+.baby-shower .stage-actions{justify-content:center}
+.baby-shower .scene{max-width:49rem;aspect-ratio:1.95;border-radius:50% 50% 1rem 1rem / 44% 44% 1rem 1rem;border:2px solid #7c87b3}
+.baby-shower .scene img{object-position:center 46%}
+.event-details{padding-block:3.45rem;border-block:1px solid var(--line);background:var(--ground)}
+.details-grid{display:grid;grid-template-columns:1.07fr .93fr;gap:clamp(1.5rem,6vw,5.5rem)}
+.event-letter h2,.gallery h2{font-size:clamp(3.3rem,6vw,6rem);letter-spacing:-.05em;margin:.4rem 0}
+.event-letter>p:not(.eyebrow){color:var(--muted);max-width:34rem;overflow-wrap:anywhere}
+.countdown{padding-top:.8rem;font-weight:750}
+.guest-tools{margin-top:1.25rem}
+.utility{min-height:44px;padding:.43rem .8rem;border:1px solid currentColor;background:none;font-size:.88rem;font-weight:650}
+[data-status],[data-edit-status]{margin-top:.5rem;font-size:.88rem}
+.logistics h3{font-size:2.1rem;margin-bottom:.2rem}
+.logistics ol{list-style:none;margin:.5rem 0 1.25rem;padding:0}
+.logistics li{display:grid;grid-template-columns:6rem 1fr;gap:.5rem;align-items:start;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.logistics li time{font-weight:700}
+.time-zone{font-size:.84rem;color:var(--muted)}
+.venue p{overflow-wrap:anywhere}
+.gallery{padding-top:2.3rem}
+.gallery>div{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.9rem}
+.gallery img{aspect-ratio:1.65;object-fit:cover}
+.edit-section{padding-block:2.35rem}
+.edit-section details{border-block:1px solid var(--line);padding:.55rem 0}
+.edit-section summary{font-weight:650;min-height:44px;align-content:center;cursor:pointer}
+.edit-section details>p{color:var(--muted)}
+.edit-section form{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}
+.edit-section label{display:grid;align-content:start;gap:.25rem;font-weight:650;font-size:.94rem;min-width:0}
+.edit-section :is(input,textarea){width:100%;min-width:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:.52rem}
+.edit-section .message,.edit-actions,[data-edit-status]{grid-column:1/-1}
+.demo-footer{border-bottom:0;border-top:1px solid var(--line);padding:.7rem 0}
+@media(max-width:760px){.demo-header,.demo-footer{min-height:65px}.demo-header>div{gap:0;flex-direction:column;align-items:flex-end;padding-block:.25rem}.demo-header>div a{font-size:.82rem;min-height:44px}.demo-header>div span{font-size:.73rem}.stage,.birthday .stage,.housewarming .stage{grid-template-columns:1fr;padding-block:2rem 2.4rem;gap:1.2rem}.stage h1{font-size:clamp(3.25rem,12vw,6rem)}.birthday .stage-copy,.birthday .scene{grid-column:auto;grid-row:auto}.baby-shower .scene{aspect-ratio:1.2}.event-details{padding-block:2.15rem}.details-grid,.edit-section form{grid-template-columns:1fr}.demo-footer>a:last-child{font-size:.78rem}}
+
+.scene.skipped .scene-decoration span{transition-duration:0s}
+.stage-actions{min-height:48px;column-gap:.7rem}
+.story{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:clamp(1.3rem,5vw,5rem);padding-block:clamp(2rem,6vw,5rem)}
+.story h2{font-size:clamp(2.8rem,5.8vw,5.7rem);letter-spacing:-.05em}
+.story img{width:100%;aspect-ratio:1.4;object-fit:cover}
+.story p{max-width:33rem;margin-top:.9rem;color:var(--muted)}
+.birthday .story{grid-template-columns:.9fr 1.1fr}
+.birthday .story-copy{grid-row:1;grid-column:1}
+.birthday .story img{grid-row:1;grid-column:2;outline:1px solid #8f7e58;outline-offset:-.35rem}
+.housewarming .story img{aspect-ratio:1.6}
+.baby-shower .story{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1.25rem}
+.baby-shower .story img{max-width:36rem;border-radius:50% 50% 1rem 1rem / 40% 40% 1rem 1rem}
+@media(max-width:760px){.story,.birthday .story{grid-template-columns:1fr}.birthday .story-copy,.birthday .story img{grid-row:auto;grid-column:auto}}
+@media(max-width:430px){.stage-actions .cta{padding-inline:.55rem;font-size:.83rem}.stage-actions .text-action{font-size:.81rem}}
+
+
+/* The two optional openings use a physical cover over the scene already in the page. */
+[data-chapter-opening] {
+  --opening-ease: cubic-bezier(.77, 0, .175, 1);
+}
+.opening-replay {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.scene .chapter-art {
+  display: none;
+}
+[data-opening-ready] .scene-decoration .layer-left,
+[data-opening-ready] .scene-decoration .layer-right {
+  transition: transform var(--sequence) var(--opening-ease),
+    opacity var(--sequence) var(--opening-ease);
+}
+[data-opening-ready] .scene-decoration img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-opening-ready] [data-scene=book] > img:first-child {
+  visibility: hidden;
+}
+[data-opening-ready] [data-scene=book] .chapter-art {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+[data-opening-ready] [data-scene=book] .layer-left {
+  inset: 0;
+  transform-origin: left center;
+  background: var(--ground);
+}
+[data-opening-ready] [data-scene=book].opened .layer-left {
+  transform: rotateY(-88deg);
+  opacity: 0;
+}
+[data-opening-ready] .book-story {
+  display: block;
+  padding-block: .5rem clamp(2rem, 5vw, 4.5rem);
+}
+[data-opening-ready] .book-story img {
+  display: none;
+}
+
+[data-opening-ready] [data-scene=clouds] .layer-left,
+[data-opening-ready] [data-scene=clouds] .layer-right {
+  inset: 0;
+}
+[data-opening-ready] [data-scene=clouds] .layer-left {
+  mask-image: linear-gradient(to right, #000 52%, transparent 62%);
+}
+[data-opening-ready] [data-scene=clouds] .layer-right {
+  mask-image: linear-gradient(to right, transparent 38%, #000 48%);
+}
+[data-opening-ready] [data-scene=clouds].opened .layer-left {
+  transform: translate(-63%, -22%);
+  opacity: 0;
+}
+[data-opening-ready] [data-scene=clouds].opened .layer-right {
+  transform: translate(63%, -15%);
+  opacity: 0;
+}
+[data-opening-ready] .scene.skipped .scene-decoration span {
+  transition: none;
+}
+[data-chapter-opening]:not([data-opening-ready]) .scene-decoration {
+  display: none;
+}

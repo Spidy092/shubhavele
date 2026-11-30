@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-30",
+  "url": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "axe": [],
+      "map": "https://www.google.com/maps/search/?api=1&query=Cubbon%20Park%2C%20Bengaluru"
+    },
+    {
+      "width": 360,
+      "height": 780,
+      "axe": [],
+      "map": "https://www.google.com/maps/search/?api=1&query=Cubbon%20Park%2C%20Bengaluru"
+    }
+  ],
+  "checks": [
+    "Keyboard open, continue and direct skip land on details; reduced motion transition disabled.",
+    "No-script details jump, schedule and directions still available.",
+    "Mobile touch opt-in audio play and pause; share button copies the demo URL through Chromium clipboard fallback."
+  ],
+  "scans": {
+    "360": 2,
+    "390": 2,
+    "source": 0
+  },
+  "errors": []
+}

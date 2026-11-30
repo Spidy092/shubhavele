@@ -1,0 +1,49 @@
+[
+  {
+    "antipattern": "straggler",
+    "name": "Straggler",
+    "description": "The last line of this paragraph holds one word, which leaves a hole under the block. Set text-wrap: pretty on body copy (Chrome, Safari) to pull a word down beside it. Where a browser ignores it, edit the last sentence or bind the last two words with a no-break space. Keep it if the break is intended.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "line": 0,
+    "snippet": "\"Karnataka\" alone on the last of 2 lines (21% of the measure)",
+    "advisory": true,
+    "selector": "p.on-date"
+  },
+  {
+    "antipattern": "hard-offset-shadow",
+    "name": "Hard offset shadow",
+    "description": "A visible, unblurred shadow displaced by at least 4px can belong to an intentional neobrutalist direction. Check whether it fits the intended design; this is a review prompt, not evidence of AI authorship or a request to remove it automatically. Waive intentional uses with data-impeccable-ignore=\"hard-offset-shadow\".",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "line": 0,
+    "snippet": "box-shadow: rgb(173, 155, 113) 6px 6px 0px 0px: hard offset with no blur; check whether this belongs to the intended visual direction",
+    "advisory": true,
+    "selector": "figure.scene"
+  },
+  {
+    "antipattern": "straggler",
+    "name": "Straggler",
+    "description": "The last line of this paragraph holds one word, which leaves a hole under the block. Set text-wrap: pretty on body copy (Chrome, Safari) to pull a word down beside it. Where a browser ignores it, edit the last sentence or bind the last two words with a no-break space. Keep it if the break is intended.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "line": 0,
+    "snippet": "\"Tara.\" alone on the last of 3 lines (10% of the measure)",
+    "advisory": true,
+    "selector": "div.story-copy > p"
+  },
+  {
+    "antipattern": "kicker-above-heading",
+    "name": "Kicker / eyebrow label above heading",
+    "description": "A tiny tracked uppercase or small-caps label sitting as its own block directly above a heading is banned outright, repeated or not. Generated kickers never earn their place: the heading carries its own weight. Delete the label and let the heading speak; if the words matter, work them into the heading or the body.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4321/invitations/woodland-birthday/",
+    "line": 0,
+    "snippet": "kicker \"The invitation\" above h2 \"You’re invited.\"",
+    "selector": "p.eyebrow"
+  }
+]

@@ -1,0 +1,66 @@
+{
+  "id": "mysuru-royal",
+  "version": 1,
+  "category": "wedding",
+  "name": "Mysuru Royal",
+  "occasion": "Wedding",
+  "title": "Ira & Dhruv",
+  "subtitle": "A wedding in the palace light",
+  "date": "2027-02-21T09:30:00+05:30",
+  "city": "Mysuru, Karnataka",
+  "venue": "Lalitha Mahal Palace, Mysuru",
+  "description": "A courtyard filled with jasmine, the rustle of silk, and a morning to remember.",
+  "scene": "The courtyard",
+  "art": {
+    "src": "/art/wedding.webp",
+    "alt": "A sandstone arch dressed with flowers and garnet silk"
+  },
+  "opening": {
+    "type": "doors",
+    "label": "Enter the courtyard",
+    "duration": 850
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "09:30",
+      "label": "Welcome & coffee"
+    },
+    {
+      "time": "10:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "12:30",
+      "label": "Lunch"
+    }
+  ],
+  "theme": "wedding",
+  "greeting": "ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "gallery": [
+    {
+      "src": "/art/details.webp",
+      "alt": "Folded silk beside jasmine and invitation paper"
+    },
+    {
+      "src": "/art/pavilion.webp",
+      "alt": "Flower strings draped from a garden pavilion"
+    }
+  ],
+  "story": {
+    "title": "Jasmine in the morning",
+    "body": "Come early for coffee in the courtyard, then follow the jasmine up to the ceremony.",
+    "art": {
+      "src": "/art/story-wedding.webp",
+      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+    }
+  }
+}

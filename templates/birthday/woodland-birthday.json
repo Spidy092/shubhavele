@@ -1,0 +1,54 @@
+{
+  "id": "woodland-birthday",
+  "version": 1,
+  "category": "birthday",
+  "name": "Woodland Birthday",
+  "occasion": "Birthday",
+  "title": "Tara turns seven",
+  "subtitle": "A party in the woods",
+  "date": "2027-03-07T15:00:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Cubbon Park, Bengaluru",
+  "description": "Join us for woodland games and cake as Tara turns seven.",
+  "scene": "The woodland",
+  "art": {
+    "src": "/art/birthday.webp",
+    "alt": "A fox beside a candlelit cake in an illustrated woodland"
+  },
+  "opening": {
+    "type": "book",
+    "label": "Turn the page",
+    "duration": 650
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "15:00",
+      "label": "Meet by the garden"
+    },
+    {
+      "time": "15:30",
+      "label": "Woodland games"
+    },
+    {
+      "time": "16:30",
+      "label": "Cake & candles"
+    }
+  ],
+  "theme": "birthday",
+  "story": {
+    "title": "Follow the fox",
+    "body": "The fox has found the picnic. We’ll light Tara’s birthday candles after the games.",
+    "art": {
+      "src": "/art/story-birthday.webp",
+      "alt": "A little fox heading to a woodland table with yellow pennants"
+    }
+  }
+}

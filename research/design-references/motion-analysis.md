@@ -1,0 +1,9 @@
+# Invitation motion evidence
+
+Recorded 2026-11-30. [Sequence manifest](competitor-screenshots/motion/capture-index.json). Short samples preserve the timing between an opening gesture and the first readable invitation state. Static screenshots also record the public opening states at the four requested widths.
+
+- **Invitara Chandan Baag.** The public seal button provided the entrance. Its garden scene leads into family and ceremony headings. The RSVP area was visible without sending a reply. [Live](https://invitara.co.in/demo/chandan-baag/) · [Before](competitor-screenshots/motion/invitara-390-before.jpg) · [During](competitor-screenshots/motion/invitara-390-during.jpg) · [Settled](competitor-screenshots/motion/invitara-390-settled.jpg) · [Recording](competitor-screenshots/motion/invitara-390.webm).
+- **Dil Se Invite.** Enter Our Wedding provides a clear threshold. The content proceeds through a multi-event schedule, a gallery and practical arrival/RSVP content. An optional scratch interaction and a non-scratch date reveal were present. [Live](https://dilseinvite.in/demo/arjun-meera/) · [After click](competitor-screenshots/motion/dil-se-invite-390-after-click.jpg) · [Gallery](competitor-screenshots/motion/dil-se-invite-390-gallery.jpg) · [Closing](competitor-screenshots/motion/dil-se-invite-390-closing.jpg) · [Recording](competitor-screenshots/motion/dil-se-invite-390.webm).
+- **House Lights.** The marketing opener is a still, then a hard cut into the light collection. The scene stays in view until the guest scrolls or chooses the action. The archive of working demos retains their explicit opening and skip logic, silent initial state and reduced-motion paths.
+
+Observe timings as playback evidence. The scripts collected frame samples, not internal animation durations. Public demos are not evidence of all editable features or conversion outcomes.

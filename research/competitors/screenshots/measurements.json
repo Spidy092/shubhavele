@@ -1,0 +1,186 @@
+{
+  "verifiedOn": "2026-11-30",
+  "method": "Chromium cold contexts. One observation per viewport. Reduced motion. Mobile 150ms simulated latency, 1.6 Mbps down, 0.75 Mbps up, 4x CPU slowdown. Desktop unthrottled. Observe 2.5s after DOMContentLoaded. Parallel targets share host. LCP and CLS are limited lab samples; INP was not measured.",
+  "observations": [
+    {
+      "name": "invitara-chandan-baag",
+      "source": "https://invitara.co.in/demo/chandan-baag/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://invitara.co.in/demo/chandan-baag/",
+          "title": "Veer & Mahi, Wedding Invitation",
+          "lcp": 4508,
+          "cls": 0.00027083500038371403,
+          "overflow": 0,
+          "screenshot": "invitara-chandan-baag-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://invitara.co.in/demo/chandan-baag/",
+          "title": "Veer & Mahi, Wedding Invitation",
+          "lcp": 2004,
+          "cls": 0.00043784013913001545,
+          "overflow": 0,
+          "screenshot": "invitara-chandan-baag-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "dil-se-invite-arjun-meera",
+      "source": "https://dilseinvite.in/demo/arjun-meera/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://dilseinvite.in/demo/arjun-meera/",
+          "title": "Arjun & Meera · The Udaipur Wedding",
+          "lcp": 3292,
+          "cls": 0.13934558416486975,
+          "overflow": 0,
+          "screenshot": "dil-se-invite-arjun-meera-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://dilseinvite.in/demo/arjun-meera/",
+          "title": "Arjun & Meera · The Udaipur Wedding",
+          "lcp": 1500,
+          "cls": 0.0012279769750943074,
+          "overflow": 0,
+          "screenshot": "dil-se-invite-arjun-meera-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "utsavelle-ever-after",
+      "source": "https://www.utsavelle.com/i/ever-after/common",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://www.utsavelle.com/i/ever-after/common",
+          "title": "Utsavelle · Indian wedding invitations",
+          "lcp": 5520,
+          "cls": 0.00010963049740571866,
+          "overflow": 0,
+          "screenshot": "utsavelle-ever-after-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://www.utsavelle.com/i/ever-after/common",
+          "title": "Utsavelle · Indian wedding invitations",
+          "lcp": 3260,
+          "cls": 0.0485500259713381,
+          "overflow": 0,
+          "screenshot": "utsavelle-ever-after-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "azhaippu",
+      "source": "https://www.azhaippu.com/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://www.azhaippu.com/",
+          "title": "Digital Invitation Website for Weddings & Functions ₹1,499 | Azhaippu",
+          "lcp": 4908,
+          "cls": 0.06876013773606693,
+          "overflow": 0,
+          "screenshot": "azhaippu-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://www.azhaippu.com/",
+          "title": "Digital Invitation Website for Weddings & Functions ₹1,499 | Azhaippu",
+          "lcp": 1336,
+          "cls": 0.02825194619221942,
+          "overflow": 0,
+          "screenshot": "azhaippu-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "invity",
+      "source": "https://invity.com/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://invity.com/",
+          "title": "Free Indian Wedding Invitation Website with RSVP | Invity",
+          "lcp": 1720,
+          "cls": 0.09866144763361456,
+          "overflow": 0,
+          "screenshot": "invity-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://invity.com/",
+          "title": "Free Indian Wedding Invitation Website with RSVP | Invity",
+          "lcp": 772,
+          "cls": 0.1307058363340192,
+          "overflow": 0,
+          "screenshot": "invity-1440.jpg"
+        }
+      ]
+    },
+    {
+      "name": "wedsites",
+      "source": "https://wedsites.com/",
+      "series": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "url": "https://wedsites.com/",
+          "title": "Wedding Websites and Planning Tools - WedSites",
+          "lcp": 2904,
+          "cls": 0.0012133427094905948,
+          "overflow": 0,
+          "screenshot": "wedsites-390.jpg"
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "url": "https://wedsites.com/",
+          "title": "Wedding Websites and Planning Tools - WedSites",
+          "lcp": 3992,
+          "cls": 0,
+          "overflow": 0,
+          "screenshot": "wedsites-1440.jpg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "url": "http://127.0.0.1:4321/",
+    "width": 1440,
+    "height": 900,
+    "status": 200,
+    "images": [
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          128,
+          77.859375
+        ]
+      },
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          128,
+          77.859375
+        ]
+      }
+    ],
+    "errors": [],
+    "files": [
+      "homepage-1440.jpg",
+      "homepage-footer-1440.jpg"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "width": 1440,
+    "height": 900,
+    "status": 200,
+    "images": [
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          128,
+          77.859375
+        ]
+      },
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          128,
+          77.859375
+        ]
+      }
+    ],
+    "errors": [],
+    "files": [
+      "invitation-1440.jpg",
+      "invitation-footer-1440.jpg"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:4321/",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "images": [
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          88,
+          53.515625
+        ]
+      },
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          88,
+          53.515625
+        ]
+      }
+    ],
+    "errors": [],
+    "files": [
+      "homepage-390.jpg",
+      "homepage-footer-390.jpg"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:4321/invitations/mysuru-royal/",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "images": [
+      {
+        "asset": "/brand/brand-symbol.webp",
+        "natural": [
+          366,
+          414
+        ],
+        "rendered": [
+          38.390625,
+          43.421875
+        ]
+      },
+      {
+        "asset": "/brand/logo-transparent.webp",
+        "natural": [
+          1062,
+          646
+        ],
+        "rendered": [
+          88,
+          53.515625
+        ]
+      }
+    ],
+    "errors": [],
+    "files": [
+      "invitation-390.jpg",
+      "invitation-footer-390.jpg"
+    ]
+  }
+]
