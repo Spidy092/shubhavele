@@ -1,0 +1,866 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import '@fontsource/barlow-condensed/latin-400.css';
+import '@fontsource/barlow-condensed/latin-500.css';
+import '../../styles/home.css';
+
+interface CompetitorCard {
+  rank: number;
+  name: string;
+  domain: string;
+  url: string;
+  model: string;
+  templates: string;
+  features: string;
+  design: string;
+  pricing: string;
+  ordering: string;
+  note?: string;
+}
+
+const topSeven: CompetitorCard[] = [
+  {
+    rank: 1,
+    name: 'Azhaippu',
+    domain: 'azhaippu.com',
+    url: 'https://azhaippu.com/',
+    model: 'Designer-made invitation websites from Coimbatore; occasions beyond weddings (engagement, birthday, housewarming).',
+    templates: 'Themes described as traditional, floral, royal or minimal, customised per family; live sample sites shown on phones.',
+    features: 'Multi-function programme with a map per function, live countdown, add-to-calendar, photo gallery, Google Maps, English/Tamil/bilingual wording. Music, opening animation, personalised guest name (up to 100 names) and a thank-you page are paid extras; RSVP and live guest list (Excel export) only in the top tier.',
+    design: 'Clean, warm, trust-led — "draft first, you approve", local-roots storytelling, feature-comparison table on the page.',
+    pricing: 'Classic ₹1,499; Classic Plus ₹1,999; Royal ₹3,999. Add-ons: music ₹99, gallery ₹199, animation ₹299, guest names ₹199, thank-you page ₹299, express ₹399.',
+    ordering: 'Razorpay checkout or WhatsApp; send details on WhatsApp → draft in 24–48 h → 2 free revisions (3 in Royal) → approve → share one link. 100% refund before work starts; express delivery 6–8 h.',
+  },
+  {
+    rank: 2,
+    name: 'Invifest',
+    domain: 'invifest.com',
+    url: 'https://invifest.com/',
+    model: 'Designer studio; hand-made per family, plus custom from scratch.',
+    templates: '43 named templates organised by religion/region — Hindu, Muslim/Nikah, Sikh/Anand Karaj, Christian, South Indian — plus engagement, baby shower, birthday, Griha Pravesh. Also video invitations.',
+    features: 'Per-function date/time/venue/map, music, photos, RSVP. Standouts: Aangan guest dashboard (a personal link per guest showing only their functions, replies counted per function) and Anush AI, a WhatsApp helper that answers guests’ questions. Add-ons: invitation film, printable PDF, Save the Date, wardrobe guide, a link for the other side; B2B partner programme for planners/photographers.',
+    design: 'Premium, culture-specific artwork (named designs evoking textiles, art forms and places); each template has a live demo and its own price.',
+    pricing: 'Templates ₹2,499–₹15,999 (most at ₹2,499; premium examples ₹5,400–₹8,400, top ₹15,999). Video invites ₹999–₹1,699.',
+    ordering: 'WhatsApp (reply within 15 min, 9 am–10 pm IST) → share details → first version in 3 days, or under 24 h on request → 2 revision rounds within 7 days → link live for life.',
+    note: 'Large blog (~133 articles) of wording/planning guides by community and ceremony.',
+  },
+  {
+    rank: 3,
+    name: 'Dil Se Invite',
+    domain: 'dilseinvite.in',
+    url: 'https://dilseinvite.in/',
+    model: 'Cinematic studio selling three linked formats for one wedding: website, vertical cinematic film, and a function-wise invitation suite (cards for Save the Date through reception, print + WhatsApp).',
+    templates: '28 wedding designs across cultures (incl. Islamic, Punjabi, Gujarati, Marathi, Bengali, South Indian, Assamese, Kashmiri, Christian) plus engagement/birthday/anniversary/baby shower and more.',
+    features: 'RSVP straight to WhatsApp (two taps), events with timings/dress codes, gallery, maps, countdown, music that plays only on tap, couple/family story, travel & stay / hotel blocks, passcode privacy, hidden from Google by default. Live working demo embedded in a phone frame on the homepage.',
+    design: 'Style selector showing the same wedding in three moods (Royal, Romantic, Traditional), with palette, typography and scenes changing; "one couple, three films" as the definition of customised. Opening-gates animation, Ganesh Vandana openings, caricatures.',
+    pricing: 'Essential from ₹999; Signature from ₹2,999 (website + film + suite, up to 7 days); Bespoke on enquiry (blank-page design, caricatures, bilingual, custom domain, dedicated designer). E-cards from ₹99, video from ₹399.',
+    ordering: 'WhatsApp or an "experience builder"; Day 0 share story → Day 1 design → Day 1–2 review/revise → live in 1–7 days. Films in 2 days, websites in 1–2 days.',
+  },
+  {
+    rank: 4,
+    name: 'InviteFlow',
+    domain: 'inviteflow.in',
+    url: 'https://inviteflow.in/',
+    model: 'B2B only — a maker for photo/wedding studios, not couples.',
+    templates: '200+ animated templates (74 Basic + 71 Premium + 38 Special; store claims 290), each with a live demo and a cinematic cover/opening (e.g. carved palace doors opening).',
+    features: 'Countdown, gallery, YouTube video, QR code, RSVP portal with a live guest list the couple can open, studio branding (logo/call/WhatsApp on every invite), Hindi + English with auto-translation, advanced editor (reorder/hide/add sections, change every text’s font/colour/size, add travel tips/dress code/kids note).',
+    design: 'Animated, film-like openings; template packs sold as collections for special wedding types, new packs monthly.',
+    pricing: 'Subscription — ₹499/month, ₹999/4 months, ₹1,799/year (incl. GST), unlimited invitations; template packs from ₹99/month. 24-hour free trial, no card. Invitations go offline if the plan lapses.',
+    ordering: 'Studio signs up with name + mobile, builds in ~5 minutes on a phone, shares a private link with the couple. Includes a revenue calculator showing studios what they keep.',
+  },
+  {
+    rank: 5,
+    name: 'ShareInvite',
+    domain: 'shareinvite.in',
+    url: 'https://shareinvite.in/',
+    model: 'Self-serve DIY maker.',
+    templates: '57 designs across weddings, birthdays, engagements, anniversaries, festivals, baby showers. Named designs include Haldi & Mehendi, Sangeet Night, Godh Bharai; a Signature collection of whole-week wedding suites.',
+    features: 'Countdown, photos (56 of 57 designs), music (all 57), Google Maps, wishes wall, multi-function cards each with time/venue/dress code, any language. RSVP via WhatsApp on 23 of 57 designs (each design page states whether it has RSVP). Live sample invite is fully interactive (tap doors, play music, try a reply — nothing is sent).',
+    design: '"Preview before you pay" is the core promise; Signature suites have a grand tap-to-reveal opening, one card per function, travel/FAQ sections.',
+    pricing: 'One-time per design, ₹199–₹3,999; pay only when publishing (Razorpay). Live through the event + 3 days; invitation, wishes and photos deleted 30 days after.',
+    ordering: 'No account needed to build; preview updates as you type; sign in + pay once to publish; edit details until the event on the same link. Custom designs in 2–5 working days.',
+  },
+  {
+    rank: 6,
+    name: 'Toran (GetToran)',
+    domain: 'gettoran.in',
+    url: 'https://gettoran.in/',
+    model: 'DIY with a Gujarati/Marwadi/Jain/Marathi heart.',
+    templates: 'Animated cards, an illustrated Royal Collection (Pichwai/darbar art), and Signature 3D interactive cards (moonlit palace, marigold mandap, garden, marble hall, peacock hall, durbar hall) that tilt, spin and open like a real card; flip to reveal the schedule.',
+    features: 'Per-function RSVP (who attends sangeet but not reception, plus headcount), custom RSVP questions incl. meal/dietary, per-ceremony Maps + add-to-calendar, tap-to-open with an original song + mute button, guest language switch (Gujarati/Hindi/English, auto-transliteration, hand-editable), Ganesh/Navkar Mantra openings, fully editable functions/wording/colours/fonts/music. After the wedding the reply form becomes a private feedback form (star rating + note); RSVP spreadsheet download; link never expires; delete on request; no login — a private link is the key.',
+    design: 'Richly illustrated, culturally specific; "pictures of the couple made from your photographs" on the finest website designs.',
+    pricing: 'One-time — Animated ₹499, Royal ₹799, Signature 3D ₹1,499, full website from ₹2,499 (range ₹499–₹4,999), no subscription.',
+    ordering: 'Build and preview free, pay by UPI to unlock, edit free forever. Bespoke designs agreed on WhatsApp before any payment.',
+  },
+  {
+    rank: 7,
+    name: 'FutureProof',
+    domain: 'futureproof.co.in',
+    url: 'https://futureproof.co.in/',
+    model: 'DIY animated invitations.',
+    templates: '17 designs, 8 functions (haldi to reception), 6 traditions/styles (Hindu, South Indian — Tamil/Telugu/Malayalam/Kannada, Muslim, Sikh, modern) with Devanagari, Gurmukhi, Arabic and South Indian scripts.',
+    features: 'Film-like animated page, music + photos, multi-function date/venue, personal URL (/e/names), WhatsApp preview card. No RSVP, countdown or gallery is mentioned on the homepage — the thinnest feature set of the 15.',
+    design: 'Simple, fast, phone-first; homepage form lets you type the couple’s names and watch a preview play as you type.',
+    pricing: 'Free preview (watermarked); ₹59 one-time per invitation to remove the watermark — the cheapest paid option in this set.',
+    ordering: 'No sign-up, ready in ~2 minutes, pay only when happy. Limitation: each link is a snapshot — edits require creating a new link.',
+  },
+];
+
+const remainingEight: CompetitorCard[] = [
+  {
+    rank: 8,
+    name: 'Mangalya',
+    domain: 'mangalya.app',
+    url: 'https://mangalya.app/',
+    model: 'DIY maker + planning workspace.',
+    templates: '12 designs to start (wedding, engagement, housewarming, birthday, anniversary).',
+    features: 'Live preview as you type; RSVP (household reply) with owner dashboard; budget tracker (expenses, vendors, payments, receipts by event); task checklist; Photo Wall (guests upload photos from the invite link); maps & travel info; English, Hindi or any Indian script.',
+    design: 'Clean, mobile-first, planning-led rather than cinematic.',
+    pricing: 'Free to design; base from ₹799 to publish via Razorpay; RSVP bundled free, other add-ons charged only if switched on.',
+    ordering: 'Choose a design → add details → publish → share one WhatsApp link; same link updates after edits. Release fees generally non-refundable.',
+  },
+  {
+    rank: 9,
+    name: 'Weddinsite',
+    domain: 'weddinsite.com',
+    url: 'https://weddinsite.com/',
+    model: 'Self-serve builder, plus a bespoke service.',
+    templates: '23 cinematic templates with live demos (e.g. Royal Indian, Floral Elegance, Minimalist Modern, Traditional Mandala).',
+    features: 'Cinematic intros/animations/music, RSVP tracker (attending/maybe/declined), guest management (bulk add, individual status), all events, gallery & story timeline, hero video, guestbook with photo wall, personalised messages, QR codes, email auto-reminders, custom URL.',
+    design: 'Black-and-gold luxury, editorial serif typography.',
+    pricing: 'Free to build and preview (unlimited, no card). One-time publish fee: search-index headline and a homepage testimonial cite ₹999 to go live; the live page itself says only "price shown at checkout", no subscription, 7-day refund.',
+    ordering: '30-second sign-up → build in 5 minutes → share private preview → pay at publish. Bespoke: phone form, callback within 1 business hour, Mon–Sat 10 am–9 pm IST.',
+    note: 'Verified live in the research browser on 1 Dec 2026. Animated counters changed between loads, so no audience-size numbers are quoted; the site presents itself as established in 2026.',
+  },
+  {
+    rank: 10,
+    name: 'TyingKnot',
+    domain: 'tyingknot.in',
+    url: 'https://tyingknot.in/',
+    model: 'Self-serve luxury suite.',
+    templates: '54 hand-crafted layouts from royal palaces to interactive scratch-reveal cards, each with a live preview.',
+    features: 'Personalised guest links (unique URL, guest’s name woven in, auto-greeted on arrival), live RSVP dashboard (meal preferences, plus-ones, party-size analytics), Instagram-style Story Mode, Blessings Wall (live wishes visible to everyone), AI multilingual — 6 languages (Hindi, Tamil, Telugu, Bengali, Marathi, one-tap, via Gemini), WhatsApp bulk share, smart reminders (WhatsApp/email/SMS), visitor analytics, designer QR codes, music/gallery/wishes, custom subdomain, VIP custom-name invite.',
+    design: 'Luxury, "designed for weddings across India" with city/tradition and wording guides.',
+    pricing: 'Premium ₹499 + GST / 3 months (₹524 billed) or ₹999 + GST / 6 months — any one of 54 templates, unlimited RSVPs. Enterprise (studios/planners) ₹25,000 + GST/year.',
+    ordering: 'Free to design and test live preview; pay ₹499 only when ready to publish; build in under 10 minutes; edit anytime.',
+  },
+  {
+    rank: 11,
+    name: 'Wedsmint',
+    domain: 'wedsmint.com',
+    url: 'https://wedsmint.com/',
+    model: 'Designer-made.',
+    templates: '15 themes (weddings, birthdays, engagements), named designs; sections not needed can be removed; fully custom themes on request.',
+    features: 'Animated opening, names/welcome, date reveal, photo gallery, countdown, event schedule + venue, per-event RSVP (Sangeet/Haldi/Shaadi/Reception + guest count), QR code, save-the-date, mobile-first, own invitation link.',
+    design: 'Elegant/personal, Instagram- and WhatsApp-led; live preview per theme.',
+    pricing: '$59 for every theme on the homepage (Razorpay checkout). Discrepancy: the page’s structured data also lists ₹1,999 — $59 is what the homepage text states.',
+    ordering: 'Choose a theme → book online (five essentials + payment) → complete details now or later via secure emailed link → first preview in 2–3 days after complete details.',
+  },
+  {
+    rank: 12,
+    name: 'Wedsaro',
+    domain: 'wedsaro.com',
+    url: 'https://wedsaro.com/',
+    model: 'Kerala studio, self-serve builder.',
+    templates: '15 named designs organised by tradition — Muslim (Nikah/Mehendi/Walima), Christian (Holy Matrimony), Kerala Hindu (Muhurtham/Kanyadaanam/Sadhya), plus modern/architectural/cinematic designs.',
+    features: 'In every design: Google Maps per ceremony, RSVP + live dashboard (headcounts + guest wishes), atmospheric audio, photo gallery, welcome message/story, dress codes, QR code, WhatsApp rich preview card, English + Malayalam wording.',
+    design: 'Regionally rooted and editorial — designs named for Kerala imagery and moods; "made in Kerala" trust story.',
+    pricing: 'Per-template one-time: Essential ₹799, Simple ₹999, Elegant ₹1,599, Signature ₹2,999, Bespoke Premiere ₹3,999 (named designs ₹799–₹3,999). Hosting until 2 months after the wedding; 1-year extension ₹599.',
+    ordering: 'Google sign-in → build/preview free, no card → pay one-time to publish. Edit window is 96 hours after publishing (then changes stop).',
+  },
+  {
+    rank: 13,
+    name: 'Wedence',
+    domain: 'wedence.in',
+    url: 'https://wedence.in/',
+    model: 'Free DIY invite + guest-operations platform, plus Concierge service and planner tools.',
+    templates: 'Named premium templates ₹999–₹1,499; core animated invite and wedding website are free forever, no watermark, unlimited guests.',
+    features: 'Per-function RSVP with live headcounts, WhatsApp invites & reminders sent for you, travel & hotel/room allocation, dietary notes, Wedding Pass + QR arrival desk / check-in, live day-of updates, save-the-date with countdown, story/gallery/music/wishes, separate links/logins for both families (Signature), custom domain (Concierge), guest help desk.',
+    design: 'Operations-led, plain-spoken ("300 guests. 7 functions. One answer."); guest journey told as a WhatsApp timeline.',
+    pricing: 'Free tier (invite + website); Pro and Signature tiers exist with one-time payment and 7-day free trial of premium features (no card), but prices are not shown on the homepage. Concierge price on enquiry.',
+    ordering: 'Do it yourself, or hand it to the team (3,075 weddings registered — site claim).',
+  },
+  {
+    rank: 14,
+    name: 'DigitalInvite',
+    domain: 'digitalinvite.in',
+    url: 'https://digitalinvite.in/',
+    model: 'DIY platform with three formats: invitation website, editable digital card (PNG/PDF download), and video invite made in 24–48 h.',
+    templates: 'Wording guides by community (Hindu/Muslim/Sikh/Christian/Punjabi/Marwari/South Indian), language and ceremony.',
+    features: 'Full-screen live demo with a working reply form before you pay, up to 10 events, up to 8 photos, music, map links, RSVP dashboard downloadable as PDF/Excel, edit anytime while live (changes reach guests in ~1 min, same link), 11 languages (English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Urdu). Hidden from Google; data erased 30 days after it ends.',
+    design: 'Practical and guide-led rather than cinematic; format choice explained up front.',
+    pricing: 'Websites from ₹1,599 incl. GST (₹1,279.20 during a 20%-off sale at the time of reading). Live 2 months from purchase; no renewal or per-guest fee. Card/video prices not shown on the homepage.',
+    ordering: 'Pick a design → pay once → fill phone-friendly editor with live preview → publish → share one WhatsApp link. Run by Shyara Tech Solution (OPC) Pvt Ltd; Razorpay + GST invoice.',
+  },
+  {
+    rank: 15,
+    name: 'eInvit',
+    domain: 'einvit.in',
+    url: 'https://einvit.in/',
+    model: 'Broad DIY platform.',
+    templates: '60+ templates across Indian languages/traditions, plus 18 opening "styles" independent of template (e.g. wax-sealed gatefold envelope, temple doors, garden, glass aurora, letterpress, lotus pond) switchable anytime; separate Card Studio with 230 printable cards.',
+    features: 'Countdown, photo/video gallery, venue map, guestbook with emoji reactions, AI Story Writer (free), UPI gift-money QR (no commission), save-the-date + reminders, live day-of update banner, per-guest eventwise invitations, per-event RSVP, personalised WhatsApp invites via free wa.me links + bulk email, live Yes/Maybe/No dashboard with meal/plus-ones, analytics, Planning Copilot (city profiles for 75+ places), Event Copilot + readiness score, QR check-in desk with offline volunteer links, seating charts, hotel room blocks, budget/expense tracker, 6 print-ready PDF host reports, custom domain, live streaming.',
+    design: 'Platform-style, feature-dense; templates named by mood/tradition with font pairings shown; live interactive demo runs on the homepage with no sign-up.',
+    pricing: 'One-time in INR per machine-readable price list: Free ₹0 (1 event, 5 guests, 2 photos, 3 templates, 8 days), Starter ₹499, Basic Plus ₹799, Premium ₹1,299, Premium+ ₹1,999, Ultimate ₹2,499, Event Pro ₹4,999. Homepage displays approximate USD ($5–$54). Paid plans are non-refundable.',
+    ordering: 'Free account in ~2 minutes → pick style/template → live preview → publish in one tap → keep editing after publishing.',
+  },
+];
+
+interface MatrixRow {
+  site: string;
+  rsvp: string;
+  perFunctionRsvp: string;
+  countdown: string;
+  gallery: string;
+  music: string;
+  maps: string;
+  multiLanguage: string;
+  guestWishes: string;
+  price: string;
+}
+
+const featureMatrix: MatrixRow[] = [
+  { site: 'Azhaippu', rsvp: '✓ (top tier)', perFunctionRsvp: '—', countdown: '✓', gallery: '✓', music: '✓ add-on', maps: '✓ per function', multiLanguage: 'English/Tamil', guestWishes: '—', price: '₹1,499 / ₹1,999 / ₹3,999' },
+  { site: 'Invifest', rsvp: '✓', perFunctionRsvp: '✓ (Aangan)', countdown: '—', gallery: '✓', music: '✓', maps: '✓', multiLanguage: 'Bilingual wording guides', guestWishes: '—', price: '₹2,499–₹15,999; video ₹999–₹1,699' },
+  { site: 'Dil Se Invite', rsvp: '✓ →WhatsApp', perFunctionRsvp: '—', countdown: '✓', gallery: '✓', music: '✓ tap-to-play', maps: '✓', multiLanguage: 'Hindi/Eng/regional (Bespoke)', guestWishes: '—', price: 'From ₹999; Signature from ₹2,999; Bespoke POA' },
+  { site: 'InviteFlow', rsvp: '✓ portal', perFunctionRsvp: '—', countdown: '✓', gallery: '✓', music: '✓', maps: '✓', multiLanguage: 'Hindi/English auto', guestWishes: '—', price: '₹499/mo, ₹999/4mo, ₹1,799/yr; 24h free trial' },
+  { site: 'ShareInvite', rsvp: '✓ on 23/57', perFunctionRsvp: '✓ (per-function cards)', countdown: '✓', gallery: '✓ 56/57', music: '✓ all 57', maps: '✓', multiLanguage: 'Any language typed', guestWishes: '✓ wishes wall', price: '₹199–₹3,999 one-time' },
+  { site: 'Toran (gettoran)', rsvp: '✓', perFunctionRsvp: '✓ + headcount', countdown: '✓', gallery: '✓', music: '✓ + mute', maps: '✓ per ceremony', multiLanguage: 'Guj/Hindi/Eng guest switch', guestWishes: '— (post-wedding feedback)', price: '₹499 / ₹799 / ₹1,499; website from ₹2,499' },
+  { site: 'FutureProof', rsvp: '—', perFunctionRsvp: '—', countdown: '—', gallery: '✓', music: '✓', maps: '—', multiLanguage: 'Scripts by tradition', guestWishes: '—', price: 'Free preview; ₹59 one-time' },
+  { site: 'Mangalya', rsvp: '✓ household', perFunctionRsvp: '—', countdown: '—', gallery: '✓', music: '—', maps: '✓', multiLanguage: 'Eng/Hindi/any script', guestWishes: '—', price: 'From ₹799 to publish' },
+  { site: 'Weddinsite', rsvp: '✓', perFunctionRsvp: '—', countdown: '—', gallery: '✓', music: '✓', maps: '—', multiLanguage: '—', guestWishes: '✓ guestbook + photo wall', price: 'Free build; ₹999 to go live (headline/testimonial; checkout-only on live page)' },
+  { site: 'TyingKnot', rsvp: '✓ live dashboard', perFunctionRsvp: '—', countdown: '—', gallery: '✓', music: '✓', maps: '✓', multiLanguage: '6 langs, AI one-tap', guestWishes: '✓ Blessings Wall', price: '₹499+GST/3mo or ₹999+GST/6mo; Enterprise ₹25,000/yr' },
+  { site: 'Wedsmint', rsvp: '✓', perFunctionRsvp: '✓ per event', countdown: '✓', gallery: '✓', music: '—', maps: '✓', multiLanguage: '—', guestWishes: '—', price: '$59 all themes (structured data also lists ₹1,999 — discrepancy)' },
+  { site: 'Wedsaro', rsvp: '✓ dashboard', perFunctionRsvp: '—', countdown: '—', gallery: '✓', music: '✓', maps: '✓ per ceremony', multiLanguage: 'Eng/Malayalam', guestWishes: '✓ wishes', price: '₹799–₹3,999 per template; hosting to 2 mo after wedding' },
+  { site: 'Wedence', rsvp: '✓', perFunctionRsvp: '✓', countdown: '✓', gallery: '✓', music: '✓', maps: '✓', multiLanguage: '—', guestWishes: '✓', price: 'Free core; Pro/Signature/Concierge prices not on homepage' },
+  { site: 'DigitalInvite', rsvp: '✓ dashboard', perFunctionRsvp: '—', countdown: '—', gallery: '✓ (≤8 photos)', music: '✓', maps: '✓ links', multiLanguage: '11 languages', guestWishes: '—', price: 'Websites from ₹1,599 incl. GST (₹1,279.20 on sale)' },
+  { site: 'eInvit', rsvp: '✓', perFunctionRsvp: '✓ + eventwise per-guest', countdown: '✓', gallery: '✓ photo+video', music: '✓', maps: '✓', multiLanguage: 'Full Indian-language support', guestWishes: '✓ guestbook + emoji', price: 'Free; ₹499–₹4,999 one-time' },
+];
+
+const playbook = [
+  {
+    title: 'Preview before paying, with working guest actions',
+    reference: 'ShareInvite, DigitalInvite, eInvit',
+    idea: 'Give visitors a full demo where they can enter their own names and actually try the RSVP form, countdown, and music before committing. Letting the reply flow work inside the demo builds immediate trust.',
+  },
+  {
+    title: 'An interactive opening tied to the couple’s story',
+    reference: 'Toran, InviteFlow, eInvit, Weddinsite',
+    idea: 'Treat the first five seconds as an invitation gesture — doors parting, a wax seal cracking, or a card that tilts and opens — grounded in Shubhavele’s own art and celebration details rather than generic palaces.',
+  },
+  {
+    title: 'Per-function and per-guest RSVP with live counts',
+    reference: 'Invifest Aangan, Toran, Wedence, eInvit, TyingKnot',
+    idea: 'Ask who is attending each function, how many guests, and what meals they prefer, with live totals and spreadsheet export — and let personalised links show each guest only the functions they are invited to.',
+  },
+  {
+    title: 'Personalised guest links alongside a wishes wall',
+    reference: 'TyingKnot, ShareInvite, Wedsaro, eInvit, Toran',
+    idea: 'Greet guests by name from their link and give families a shared blessings wall where notes stay visible, paired with an optional post-celebration feedback loop so the invitation remains a keepsake.',
+  },
+  {
+    title: 'One wedding shown across several moods and matched pieces',
+    reference: 'Dil Se Invite',
+    idea: 'Show the same couple, date, and venue styled across two or three palettes so families grasp customisation at a glance, and carry that single visual world across the site and individual function cards.',
+  },
+  {
+    title: 'Guest-side language switching in real celebration scripts',
+    reference: 'Toran, TyingKnot, Invifest, Wedsaro',
+    idea: 'Offer a toggle right on the invitation so elders can read in their preferred script while relatives elsewhere read in English, backed by templates designed natively for each regional tradition.',
+  },
+  {
+    title: 'The invitation as the entry point to the full guest journey',
+    reference: 'Wedence, eInvit, Mangalya, Azhaippu',
+    idea: 'Pair clear one-time pricing and stated link lifetimes with practical day-of touches — live event banners, reminders, and a clear blessings/gift QR pattern — keeping the invitation upfront and uncomplicated.',
+  },
+];
+
+const avoidList = [
+  {
+    label: 'FutureProof snapshot links',
+    detail: 'Each link is a static snapshot, so any edit forces the family to create and share a brand-new link.',
+  },
+  {
+    label: 'Wedsaro 96-hour edit window',
+    detail: 'Editing closes 96 hours after publishing, unlike rivals that allow edits up to the event.',
+  },
+  {
+    label: 'ShareInvite and DigitalInvite short link lifetimes without a keepsake option',
+    detail: 'ShareInvite stays live through the event + 3 days and deletes wishes and photos 30 days after; DigitalInvite is live for 2 months from purchase and erases data 30 days after.',
+  },
+  {
+    label: 'Wedsmint currency confusion',
+    detail: 'Homepage text states $59 per theme while structured data on the same page lists ₹1,999.',
+  },
+  {
+    label: 'Wedence hidden Pro and Signature prices',
+    detail: 'Pro, Signature, and Concierge tiers are described on the homepage without displaying their prices.',
+  },
+];
+
+const openQuestions = [
+  'Weddinsite publish price: ₹999 is headline/testimonial-sourced; the live page itself says "price shown at checkout" (confirm at checkout before quoting it).',
+  'Wedsmint $59 vs ₹1,999 discrepancy: homepage text says $59 per theme while the page’s structured data lists ₹1,999; the live checkout price was not tested.',
+  'Wedence Pro, Signature, and Concierge prices are not shown on their homepage; DigitalInvite card and video prices are not shown on their homepage.',
+  'Template counts are site-claimed (for example, InviteFlow claims "200+" in one place and "290" in its store) and were not independently audited; some homepages show only a subset of designs.',
+  'Weddinsite audience claims (animated counters for couples, published this week, and RSVPs) changed between page loads and are not quoted.',
+  'No orders, sign-ups, payments or accounts were created; checkout flows, revision quality and delivery times are as stated by the sites, not tested.',
+];
+
+const sources = [
+  { url: 'https://azhaippu.com/', note: 'index crawl 30 Nov 2026' },
+  { url: 'https://invifest.com/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://dilseinvite.in/', note: 'index crawl 28 Nov 2026' },
+  { url: 'https://inviteflow.in/', note: 'index crawl 27 Nov 2026' },
+  { url: 'https://shareinvite.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://gettoran.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://futureproof.co.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://mangalya.app/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://weddinsite.com/', note: 'index crawl 1 Dec 2026 and verified live in research browser 1 Dec 2026' },
+  { url: 'https://tyingknot.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://wedsmint.com/', note: 'index crawl 26 Nov 2026' },
+  { url: 'https://wedsaro.com/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://wedence.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://digitalinvite.in/', note: 'index crawl 1 Dec 2026' },
+  { url: 'https://einvit.in/', note: 'index crawl 1 Dec 2026; INR tier prices corroborated by https://einvit.in/llms-full.txt (via search, 1 Dec 2026)' },
+];
+---
+<Base
+  title="Competitor Research · Shubhavele"
+  description="Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats."
+>
+  <div class="house-lights research-page">
+    <header class="research-stage">
+      <div class="site-header wrap">
+        <BrandLogo lightSurface />
+        <nav aria-label="Main navigation">
+          <a href="/">Home</a>
+          <a href="/#collection">Collection</a>
+        </nav>
+      </div>
+      <div class="research-hero wrap">
+        <p class="research-eyebrow">Research notes · 1 Dec 2026 (IST)</p>
+        <h1>Indian wedding invitation landscape</h1>
+        <p class="research-lead">
+          Public homepage notes across 15 Indian digital wedding invitation sites — 14 via web index crawl (26–30 Nov / 1 Dec 2026) and Weddinsite also verified live in the research browser on 1 Dec 2026. All 15 homepages loaded; no orders, sign-ups, payments, or accounts were created.
+        </p>
+        <div class="research-meta-grid">
+          <div class="research-note-box">
+            <strong>Scope note</strong>
+            <p>Template and design names are included because they are the products being compared. No personal names, photos, or copyrighted text from any site are reproduced.</p>
+          </div>
+          <div class="research-note-box">
+            <strong>Coverage &amp; international scope</strong>
+            <p><strong>International competitors: not yet researched.</strong> An international research file exists, but this page covers the Indian Top 7 and remaining 8 (15 sites total) only.</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="research-section wrap" aria-labelledby="top7-title">
+        <div class="research-head">
+          <p class="eyebrow">Top 7 sites</p>
+          <h2 id="top7-title">Detailed profiles: first seven</h2>
+          <p>Model, template breadth, stated features, design approach, public pricing, and ordering flow as reported on each homepage.</p>
+        </div>
+        <div class="competitor-grid">
+          {topSeven.map((site) => (
+            <article class="competitor-card">
+              <div class="card-top">
+                <span class="rank-pill">#{site.rank}</span>
+                <div>
+                  <h3>{site.name}</h3>
+                  <a href={site.url} rel="noopener noreferrer">{site.domain}</a>
+                </div>
+              </div>
+              <dl class="card-fields">
+                <div><dt>Model</dt><dd>{site.model}</dd></div>
+                <div><dt>Templates</dt><dd>{site.templates}</dd></div>
+                <div><dt>Features</dt><dd>{site.features}</dd></div>
+                <div><dt>Design note</dt><dd>{site.design}</dd></div>
+                <div><dt>Public pricing</dt><dd>{site.pricing}</dd></div>
+                <div><dt>Ordering</dt><dd>{site.ordering}</dd></div>
+                {site.note && <div><dt>Also notable</dt><dd>{site.note}</dd></div>}
+              </dl>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section class="research-section research-section--tinted" aria-labelledby="other8-title">
+        <div class="wrap">
+          <div class="research-head">
+            <p class="eyebrow">Remaining 8 sites</p>
+            <h2 id="other8-title">Sites 8 to 15</h2>
+            <p>Compact summaries of the remaining eight Indian platforms reviewed on 1 Dec 2026.</p>
+          </div>
+          <div class="competitor-grid competitor-grid--compact">
+            {remainingEight.map((site) => (
+              <article class="competitor-card">
+                <div class="card-top">
+                  <span class="rank-pill">#{site.rank}</span>
+                  <div>
+                    <h3>{site.name}</h3>
+                    <a href={site.url} rel="noopener noreferrer">{site.domain}</a>
+                  </div>
+                </div>
+                <dl class="card-fields">
+                  <div><dt>Model</dt><dd>{site.model}</dd></div>
+                  <div><dt>Templates</dt><dd>{site.templates}</dd></div>
+                  <div><dt>Features</dt><dd>{site.features}</dd></div>
+                  <div><dt>Design note</dt><dd>{site.design}</dd></div>
+                  <div><dt>Public pricing</dt><dd>{site.pricing}</dd></div>
+                  <div><dt>Ordering</dt><dd>{site.ordering}</dd></div>
+                  {site.note && <div><dt>Verification note</dt><dd>{site.note}</dd></div>}
+                </dl>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="research-section wrap" aria-labelledby="pricing-title">
+        <div class="research-head">
+          <p class="eyebrow">Pricing landscape</p>
+          <h2 id="pricing-title">From ₹59 watermarks to ₹15,999 bespoke</h2>
+        </div>
+        <div class="pricing-grid">
+          <div class="stat-panel">
+            <span class="stat-label">Full spread</span>
+            <p class="stat-value">₹59 — ₹15,999</p>
+            <p>From ₹59 one-time to remove a watermark at FutureProof up to ₹15,999 for a premium hand-designed template at Invifest.</p>
+          </div>
+          <div class="stat-panel">
+            <span class="stat-label">DIY sweet spot</span>
+            <p class="stat-value">₹499 — ₹2,999</p>
+            <p>Common one-time per-invitation range for self-serve DIY builders; free-to-build and pay-to-publish is the dominant conversion pattern.</p>
+          </div>
+          <div class="stat-panel">
+            <span class="stat-label">Designer-made</span>
+            <p class="stat-value">₹999 — ₹3,999</p>
+            <p>Typical studio-made range (with bespoke tiers on enquiry); primarily pay-up-front designer services across Azhaippu, Invifest, Dil Se Invite, and Wedsmint.</p>
+          </div>
+          <div class="stat-panel">
+            <span class="stat-label">Subscriptions</span>
+            <p class="stat-value">Only 2 of 15</p>
+            <p>Almost all sites charge one-time fees, except InviteFlow (₹499/month for B2B studios) and TyingKnot (₹499 + GST / 3 months, ₹524 billed).</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="research-section research-section--tinted" aria-labelledby="matrix-title">
+        <div class="wrap">
+          <div class="research-head">
+            <p class="eyebrow">Feature matrix</p>
+            <h2 id="matrix-title">Homepage claims across all 15 sites</h2>
+            <p><strong>Legend:</strong> ✓ = stated on homepage; — = not stated on homepage (not proof of absence).</p>
+          </div>
+          <div class="table-scroll" role="region" aria-labelledby="matrix-title" tabindex="0">
+            <table class="feature-table">
+              <caption>Comparison of stated homepage features and public pricing across 15 Indian wedding invitation sites (1 Dec 2026).</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Site</th>
+                  <th scope="col">RSVP</th>
+                  <th scope="col">Per-function RSVP</th>
+                  <th scope="col">Countdown</th>
+                  <th scope="col">Gallery</th>
+                  <th scope="col">Music</th>
+                  <th scope="col">Maps</th>
+                  <th scope="col">Multi-language</th>
+                  <th scope="col">Guest wishes / guestbook</th>
+                  <th scope="col">Price (public)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {featureMatrix.map((row) => (
+                  <tr>
+                    <th scope="row">{row.site}</th>
+                    <td>{row.rsvp}</td>
+                    <td>{row.perFunctionRsvp}</td>
+                    <td>{row.countdown}</td>
+                    <td>{row.gallery}</td>
+                    <td>{row.music}</td>
+                    <td>{row.maps}</td>
+                    <td>{row.multiLanguage}</td>
+                    <td>{row.guestWishes}</td>
+                    <td>{row.price}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="research-section wrap" aria-labelledby="playbook-title">
+        <div class="research-head">
+          <p class="eyebrow">Top 7 playbook</p>
+          <h2 id="playbook-title">Ideas to adapt in Shubhavele’s own voice</h2>
+          <p>Patterns worth adapting as original Shubhavele product work — never copied directly.</p>
+        </div>
+        <ol class="playbook-list">
+          {playbook.map((item) => (
+            <li class="playbook-item">
+              <h3>{item.title}</h3>
+              <p>{item.idea}</p>
+              <p class="playbook-ref">Observed at: {item.reference}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="research-section research-section--tinted" aria-labelledby="avoid-title">
+        <div class="wrap two-col-notes">
+          <div>
+            <div class="research-head">
+              <p class="eyebrow">Guardrails</p>
+              <h2 id="avoid-title">What not to copy</h2>
+            </div>
+            <ul class="bullet-cards">
+              {avoidList.map((item) => (
+                <li>
+                  <strong>{item.label}</strong>
+                  <p>{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div class="research-head">
+              <p class="eyebrow">Verification boundaries</p>
+              <h2 id="caveats-title">Open questions &amp; caveats</h2>
+            </div>
+            <ul class="caveat-list" aria-labelledby="caveats-title">
+              {openQuestions.map((caveat) => (
+                <li>{caveat}</li>
+              ))}
+              <li><strong>International competitors:</strong> not yet researched on this page (this page covers the Indian Top 7 / 15 only).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="research-section wrap" aria-labelledby="sources-title">
+        <div class="research-head">
+          <p class="eyebrow">Sources</p>
+          <h2 id="sources-title">15 homepages &amp; crawl dates</h2>
+        </div>
+        <ol class="sources-list">
+          {sources.map((src) => (
+            <li>
+              <a href={src.url} rel="noopener noreferrer">{src.url}</a>
+              <span> — {src.note}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <BrandLogo lightSurface />
+        <p>Digital invitations for life’s celebrations.</p>
+        <div class="footer-links">
+          <a href="/#collection">The collection</a>
+          <a href="/research/competitors/">Competitor research</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</Base>
+
+<style>
+  .research-stage {
+    background: var(--stage);
+    color: var(--pearl);
+    padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
+  }
+  .research-eyebrow {
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: .5rem;
+  }
+  .research-hero {
+    padding-top: clamp(1rem, 3vw, 2.2rem);
+  }
+  .research-hero h1 {
+    font: 500 clamp(3rem, 6.2vw, 5.4rem)/.93 var(--film-type);
+    letter-spacing: -.022em;
+    margin-bottom: 1rem;
+  }
+  .research-lead {
+    max-width: 48rem;
+    color: #e4ddd4;
+    font-size: 1.02rem;
+  }
+  .research-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.6rem;
+  }
+  .research-note-box {
+    border: 1px solid #3c3242;
+    background: #221b27;
+    padding: 1rem 1.15rem;
+  }
+  .research-note-box strong {
+    display: block;
+    color: var(--amber);
+    font-size: .85rem;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    margin-bottom: .35rem;
+  }
+  .research-note-box p {
+    color: #ebe4dc;
+    font-size: .92rem;
+  }
+
+  .research-section {
+    padding-block: clamp(2.3rem, 5vw, 4rem);
+  }
+  .research-section--tinted {
+    background: #ede5d8;
+    border-block: 1px solid var(--programme-rule);
+  }
+  .research-head {
+    margin-bottom: 1.4rem;
+  }
+  .research-head .eyebrow {
+    color: var(--programme-muted);
+    margin-bottom: .35rem;
+  }
+  .research-head h2 {
+    font: 500 clamp(2.2rem, 4vw, 3.4rem)/.96 var(--film-type);
+    letter-spacing: -.016em;
+    margin-bottom: .45rem;
+  }
+  .research-head p {
+    color: var(--programme-muted);
+    max-width: 46rem;
+  }
+
+  .competitor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+  .competitor-card {
+    background: #fffaf2;
+    border: 1px solid var(--programme-rule);
+    padding: 1.2rem;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding-bottom: .85rem;
+    margin-bottom: .85rem;
+    border-bottom: 1px solid var(--programme-rule);
+  }
+  .rank-pill {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding-inline: .4rem;
+    background: var(--stage);
+    color: var(--amber);
+    font: 500 1.2rem/1 var(--film-type);
+    flex: none;
+  }
+  .card-top h3 {
+    font: 500 clamp(1.55rem, 2.4vw, 2rem)/1 var(--film-type);
+  }
+  .card-top a {
+    font-size: .86rem;
+    color: var(--programme-muted);
+    overflow-wrap: anywhere;
+  }
+  .card-fields {
+    display: grid;
+    gap: .6rem;
+    margin: 0;
+  }
+  .card-fields div {
+    display: grid;
+    gap: .15rem;
+  }
+  .card-fields dt {
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--programme-muted);
+  }
+  .card-fields dd {
+    margin: 0;
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+  }
+
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .stat-panel {
+    background: #fffaf2;
+    border: 1px solid var(--programme-rule);
+    padding: 1.15rem;
+  }
+  .stat-label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--programme-muted);
+  }
+  .stat-value {
+    font: 500 clamp(1.9rem, 3vw, 2.5rem)/1 var(--film-type);
+    margin: .35rem 0 .55rem;
+  }
+  .stat-panel p:last-child {
+    font-size: .9rem;
+    color: var(--programme-muted);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--programme-rule);
+    background: #fffaf2;
+  }
+  .feature-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 58rem;
+    font-size: .88rem;
+  }
+  .feature-table caption {
+    text-align: left;
+    padding: .85rem 1rem;
+    font-weight: 650;
+    color: var(--programme-ink);
+    background: #f3ece0;
+    border-bottom: 1px solid var(--programme-rule);
+  }
+  .feature-table th,
+  .feature-table td {
+    padding: .65rem .75rem;
+    border-bottom: 1px solid var(--programme-rule);
+    text-align: left;
+    vertical-align: top;
+  }
+  .feature-table thead th {
+    background: var(--stage);
+    color: var(--pearl);
+    font-weight: 650;
+    font-size: .82rem;
+    white-space: nowrap;
+  }
+  .feature-table tbody th {
+    font-weight: 700;
+    white-space: nowrap;
+    background: #faf3e8;
+  }
+  .feature-table tbody tr:nth-child(even) td {
+    background: #fdf9f2;
+  }
+
+  .playbook-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    list-style: none;
+    counter-reset: playbook;
+    padding: 0;
+    margin: 0;
+  }
+  .playbook-item {
+    counter-increment: playbook;
+    background: #fffaf2;
+    border: 1px solid var(--programme-rule);
+    padding: 1.15rem;
+  }
+  .playbook-item h3 {
+    font: 500 clamp(1.5rem, 2.3vw, 1.95rem)/1.04 var(--film-type);
+    margin-bottom: .45rem;
+  }
+  .playbook-item h3::before {
+    content: counter(playbook) ". ";
+    color: var(--programme-muted);
+  }
+  .playbook-item p {
+    font-size: .92rem;
+  }
+  .playbook-ref {
+    margin-top: .55rem;
+    font-size: .84rem;
+    color: var(--programme-muted);
+    font-weight: 600;
+  }
+
+  .two-col-notes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .bullet-cards,
+  .caveat-list {
+    display: grid;
+    gap: .75rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  .bullet-cards li,
+  .caveat-list li {
+    background: #fffaf2;
+    border: 1px solid var(--programme-rule);
+    padding: .95rem 1.05rem;
+    font-size: .92rem;
+  }
+  .bullet-cards strong {
+    display: block;
+    margin-bottom: .25rem;
+  }
+
+  .sources-list {
+    display: grid;
+    gap: .45rem;
+    padding-left: 1.25rem;
+    margin: 0;
+    font-size: .92rem;
+  }
+  .sources-list li {
+    overflow-wrap: anywhere;
+  }
+  .sources-list span {
+    color: var(--programme-muted);
+  }
+
+  @media (max-width: 960px) {
+    .pricing-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .competitor-grid,
+    .playbook-list,
+    .two-col-notes {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 680px) {
+    .research-meta-grid,
+    .pricing-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

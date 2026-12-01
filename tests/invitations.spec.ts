@@ -3,6 +3,15 @@ import AxeBuilder from '@axe-core/playwright';
 
 const routes = [
   { slug: 'mysuru-royal', title: 'Ira & Dhruv', action: 'Enter the courtyard' },
+  { slug: 'lotus-lights', title: 'Diya & Neil', action: 'Light the lamps' },
+  { slug: 'mallige-morning', title: 'Kavya & Rohan', action: 'Part the jasmine' },
+  { slug: 'marigold-courtyard', title: 'Tara & Arjun', action: 'Lift the marigolds' },
+  { slug: 'petal-post', title: 'Naina & Vihaan', action: 'Unseal the letter' },
+  { slug: 'silk-and-kolam', title: 'Meera & Karthik', action: 'Trace the kolam' },
+  { slug: 'emerald-arch', title: 'Aarav Nair & Diya Shetty', action: 'Open the arch' },
+  { slug: 'temple-doors', title: 'Saanvi & Aditya', action: 'Part the temple doors' },
+  { slug: 'sealed-in-gold', title: 'Rhea & Kabir', action: 'Crack the gold seal' },
+  { slug: 'peacock-hall-3d', title: 'Ishita & Nikhil', action: 'Open the peacock card' },
   { slug: 'woodland-birthday', title: 'Tara turns seven', action: 'Turn the page' },
   { slug: 'nam-mane', title: 'Ananya & Kiran', action: 'Ring the doorbell' },
   { slug: 'little-moon', title: 'For Nila & Dev', action: 'Lift the clouds' },
@@ -167,3 +176,116 @@ for (const {slug, action, scene} of [
     }
   });
 }
+
+test('homepage lists 13 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.invite-grid article:visible')).toHaveCount(13);
+
+  const moodControls = page.getByRole('group', { name: 'Wedding style moods' });
+  const emeraldBtn = moodControls.getByRole('button', { name: 'Emerald Arch' });
+  const mysuruBtn = moodControls.getByRole('button', { name: 'Mysuru Royal' });
+  const malligeBtn = moodControls.getByRole('button', { name: 'Mallige Morning' });
+  const preview = page.locator('[data-mood-preview]');
+  const previewArt = page.locator('[data-mood-art]');
+
+  await expect(emeraldBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(previewArt).toHaveAttribute('src', '/art/emerald-arch.webp');
+  await expect(preview).toHaveAttribute('href', '/invitations/emerald-arch/');
+
+  await mysuruBtn.click();
+  await expect(mysuruBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(emeraldBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(previewArt).toHaveAttribute('src', '/art/wedding.webp');
+  await expect(preview).toContainText('Aarav Nair & Diya Shetty');
+  await expect(preview).toContainText('The Palm Courtyard, Bengaluru');
+
+  await malligeBtn.click();
+  await expect(malligeBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(previewArt).toHaveAttribute('src', '/art/mallige-morning.webp');
+});
+
+test('emerald-arch RSVP form submits locally with no network request', async ({ page }) => {
+  await page.goto('/invitations/emerald-arch/');
+  await page.getByRole('radio', { name: 'Jain' }).check();
+  const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
+  await submitBtn.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+
+  const networkRequests: string[] = [];
+  page.on('request', (request) => {
+    networkRequests.push(request.url());
+  });
+  await submitBtn.click();
+
+  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you — RSVP noted for');
+  await expect(page.locator('[data-rsvp-status]')).toContainText('Jain');
+  expect(networkRequests).toEqual([]);
+});
+
+test('personalised ?guest= greets safely and rejects script injection', async ({ page }) => {
+  await page.goto('/invitations/emerald-arch/?guest=Ananya');
+  await expect(page.locator('[data-guest-panel]')).toHaveText('Dear Ananya,');
+
+  let alerted = false;
+  page.on('dialog', async (dialog) => {
+    alerted = true;
+    await dialog.dismiss();
+  });
+  await page.goto('/invitations/emerald-arch/?guest=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+  await expect(page.locator('[data-guest-panel]')).toHaveText('Dear Guest,');
+  expect(alerted).toBe(false);
+  expect(await page.locator('[data-guest-panel] script').count()).toBe(0);
+});
+
+test('language toggle switches RSVP heading to Kannada and back', async ({ page }) => {
+  await page.goto('/invitations/emerald-arch/');
+  const langGroup = page.getByRole('group', { name: 'Language' });
+  const enBtn = langGroup.getByRole('button', { name: 'English' });
+  const knBtn = langGroup.getByRole('button', { name: 'ಕನ್ನಡ' });
+
+  await expect(page.locator('#rsvp-title')).toHaveText('RSVP');
+  await knBtn.click();
+  await expect(knBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(enBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#rsvp-title')).toHaveText('ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ');
+
+  await enBtn.click();
+  await expect(enBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#rsvp-title')).toHaveText('RSVP');
+});
+
+test('UPI gift QR block is display-only with no payment payload', async ({ page }) => {
+  await page.goto('/invitations/emerald-arch/');
+  const upiSection = page.locator('#gift-qr');
+  await expect(upiSection).toBeVisible();
+  const text = (await upiSection.innerText()).toLowerCase();
+  const html = (await upiSection.innerHTML()).toLowerCase();
+  expect(text).toContain('display only, no real payment');
+  expect(text).not.toContain('upi://');
+  expect(text).not.toContain('@');
+  expect(html).not.toContain('upi://');
+  expect(html).not.toContain('@');
+});
+
+test('See the back flips the opening scene and reveals the story on the reverse', async ({ page }) => {
+  await page.goto('/invitations/emerald-arch/');
+  const flipBtn = page.locator('[data-flip]');
+  const scene = page.locator('#opening-scene');
+  const backFace = scene.locator('[data-scene-back]');
+
+  await expect(flipBtn).toHaveText('See the back');
+  await expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(scene).not.toHaveClass(/flipped/);
+
+  await flipBtn.click();
+  await expect(scene).toHaveClass(/flipped/);
+  await expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(flipBtn).toHaveText('See the front');
+  await expect(backFace).toHaveAttribute('aria-hidden', 'false');
+  await expect(backFace).toContainText('From rain in Indiranagar to two days under the palms.');
+
+  await flipBtn.click();
+  await expect(scene).not.toHaveClass(/flipped/);
+  await expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(flipBtn).toHaveText('See the back');
+});

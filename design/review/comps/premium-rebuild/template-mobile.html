@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shubhavele · Emerald Arch Mobile Comp (390px)</title>
+  <style>
+    :root {
+      --stage: #17121a;
+      --pearl: #f6f2eb;
+      --amber: #efad61;
+      --ink: #221b19;
+      --maroon-brand: #5e1d26;
+
+      --emerald-deep: #0c2920;
+      --emerald-rich: #133b2e;
+      --ivory: #f8f3e8;
+      --ivory-ground: #ede3cf;
+      --gold: #d4a64a;
+      --gold-pale: #f2dfb1;
+      --marigold: #e88b23;
+      --forest-ink: #15241e;
+      --forest-muted: #43574f;
+      --forest-rule: #c9bca2;
+
+      --display: "Barlow Condensed", "Arial Narrow", "DIN Condensed", "Roboto Condensed", sans-serif;
+      --body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --serif: Georgia, "Times New Roman", serif;
+      --kannada: "Noto Sans Kannada", "Tunga", "Kedage", sans-serif;
+      --anno-bg: rgba(23, 18, 26, 0.96);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: #0d0a0f;
+      color: var(--pearl);
+      font-family: var(--body);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Annotation Bar */
+    .anno-topbar {
+      background: #120d15;
+      border-bottom: 2px dashed var(--amber);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      font-size: 13px;
+    }
+    .anno-topbar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+    .anno-pill {
+      padding: 4px 10px;
+      border: 1.5px dashed var(--amber);
+      background: rgba(239, 173, 97, 0.14);
+      color: var(--amber);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .anno-topbar strong { color: var(--amber); }
+    .anno-topbar-note { color: #d8cfc4; max-width: 680px; }
+
+    /* Workspace: 390px Frame + Annotation Rail */
+    .workspace {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+      display: grid;
+      grid-template-columns: 390px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .phone-frame {
+      width: 390px;
+      max-width: 100%;
+      background: var(--ivory);
+      color: var(--forest-ink);
+      border: 3px solid #2e2533;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+    .phone-ruler {
+      background: #1d1621;
+      color: var(--amber);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 6px 10px;
+      border-bottom: 1px dashed var(--amber);
+    }
+
+    /* Annotation Primitives */
+    .anno-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      background: var(--amber);
+      color: var(--stage);
+      font-weight: 800;
+      font-size: 11.5px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .inline-anno-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 4px 8px;
+      border: 1.5px dashed var(--amber);
+      background: rgba(23, 18, 26, 0.92);
+      color: var(--pearl);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .anno-outline { outline: 1.5px dashed var(--amber); outline-offset: -3px; }
+    .anno-rail {
+      display: grid;
+      gap: 14px;
+      position: sticky;
+      top: 16px;
+    }
+    .anno-rail-title { font-family: var(--display); font-size: 32px; margin: 0; color: var(--amber); }
+    .anno-box {
+      border: 1.5px dashed var(--amber);
+      background: var(--anno-bg);
+      color: var(--pearl);
+      padding: 11px 14px;
+      font-size: 13px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      border-radius: 4px;
+    }
+    .anno-box strong {
+      display: block;
+      color: var(--amber);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    /* Header */
+    .m-header {
+      background: var(--emerald-deep);
+      color: var(--ivory);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(212, 166, 74, 0.35);
+    }
+    .brand-wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--pearl);
+      color: var(--maroon-brand);
+      text-decoration: none;
+      min-height: 44px;
+    }
+    .brand-arch {
+      width: 14px;
+      height: 18px;
+      border: 1.5px solid var(--maroon-brand);
+      border-radius: 9px 9px 2px 2px;
+    }
+    .brand-text { font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1; }
+    .m-header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .m-header-right span { font-size: 10.5px; color: var(--gold-pale); text-transform: uppercase; letter-spacing: 0.05em; }
+    .m-header-right a { color: var(--ivory); font-size: 13px; font-weight: 700; min-height: 36px; display: inline-flex; align-items: center; }
+
+    /* Screen 1: Opening First (Arch Cropped to Preserve Subject) */
+    .m-opening {
+      background: linear-gradient(180deg, var(--emerald-deep) 0%, #103227 100%);
+      color: var(--ivory);
+      padding: 16px 16px 22px;
+      border-bottom: 3px solid var(--gold);
+    }
+    .m-arch-panel {
+      height: 235px;
+      border-radius: 170px 170px 8px 8px;
+      border: 4px solid var(--gold);
+      padding: 12px;
+      margin-bottom: 14px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      background:
+        radial-gradient(circle at 50% 24%, rgba(232, 139, 35, 0.42), transparent 48%),
+        linear-gradient(180deg, #0b2b22 0%, #154d3a 60%, #21402a 100%);
+    }
+    .arch-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 3px 9px;
+      background: rgba(12, 41, 32, 0.88);
+      border: 1px solid rgba(242, 223, 177, 0.55);
+      color: var(--gold-pale);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .art-direction {
+      background: rgba(12, 24, 19, 0.88);
+      color: var(--ivory);
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.36;
+      border-left: 3px solid var(--marigold);
+    }
+    .art-direction span { display: block; }
+    .art-direction b { color: var(--gold-pale); }
+
+    .m-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-pale); margin: 0 0 4px; }
+    .m-h1 { font-family: var(--display); font-size: 48px; line-height: 0.94; font-weight: 500; margin: 0 0 8px; color: var(--ivory); }
+    .m-sub-dates { font-size: 13px; color: #dce6df; margin: 0 0 12px; }
+    .m-btn-gold {
+      display: flex;
+      width: 100%;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--marigold), var(--gold));
+      color: #1a1208;
+      font-weight: 800;
+      font-size: 15.5px;
+      text-decoration: none;
+      margin-bottom: 8px;
+    }
+    .m-quick-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .m-quick-btn {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(242, 223, 177, 0.55);
+      color: var(--gold-pale);
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .m-motion-note {
+      font-size: 11.5px;
+      color: #dce6df;
+      background: rgba(12, 41, 32, 0.72);
+      border-left: 3px solid var(--gold);
+      padding: 7px 10px;
+      margin: 0;
+    }
+
+    /* Sections */
+    .m-sec { padding: 20px 16px; border-bottom: 1px solid var(--forest-rule); }
+    .m-sec.ground { background: var(--ivory-ground); }
+    .m-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--forest-muted); margin: 0 0 4px; }
+    .m-h2 { font-family: var(--display); font-size: 38px; line-height: 0.96; font-weight: 500; margin: 0 0 10px; color: var(--emerald-deep); }
+
+    /* Screen 2: Details + Countdown + Promoted Per-Function RSVP */
+    .save-pill {
+      display: inline-block;
+      background: var(--emerald-deep);
+      color: var(--gold-pale);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      margin-bottom: 8px;
+    }
+    .m-date-cards { display: grid; gap: 8px; margin-bottom: 12px; }
+    .m-date-box {
+      background: #fffcf5;
+      border-left: 4px solid var(--marigold);
+      padding: 9px 12px;
+      font-size: 13.5px;
+    }
+    .m-date-box strong { display: block; color: var(--emerald-deep); }
+    .m-countdown {
+      background: var(--emerald-deep);
+      color: var(--ivory);
+      padding: 12px;
+      border: 1.5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .m-cd-nums { font-family: var(--display); font-size: 26px; color: var(--gold-pale); line-height: 1; }
+    .m-cd-lbl { font-size: 11px; color: #cbd7d0; }
+
+    /* RSVP Card (Screen 2!) */
+    .m-rsvp-card {
+      background: #fffcf5;
+      border: 2px solid var(--emerald-deep);
+      padding: 14px;
+    }
+    .m-rsvp-fn {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--forest-rule);
+    }
+    .m-rsvp-fn:last-of-type { border-bottom: 0; }
+    .m-rsvp-fn strong { display: block; font-size: 15px; color: var(--emerald-deep); }
+    .m-rsvp-fn small { display: block; font-size: 12px; color: var(--forest-muted); margin-bottom: 8px; }
+    .m-pill-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .m-pill {
+      min-height: 40px;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--forest-rule);
+      background: var(--ivory);
+    }
+    .m-pill.active { background: var(--emerald-deep); color: var(--ivory); border-color: var(--emerald-deep); }
+    .m-btn-solid {
+      display: flex;
+      width: 100%;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      background: var(--emerald-deep);
+      color: var(--ivory);
+      font-weight: 750;
+      font-size: 15px;
+      text-decoration: none;
+      margin-top: 8px;
+    }
+    .m-btn-outline {
+      display: flex;
+      width: 100%;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--emerald-deep);
+      color: var(--emerald-deep);
+      font-weight: 750;
+      font-size: 14.5px;
+      text-decoration: none;
+    }
+
+    /* Schedule, Story, Guest Link, Wishes */
+    .m-sched-block {
+      background: #fffcf5;
+      border: 1px solid var(--forest-rule);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .m-sched-block h3 {
+      font-family: var(--display);
+      font-size: 26px;
+      margin: 0 0 8px;
+      color: var(--emerald-deep);
+      border-bottom: 1.5px solid var(--emerald-deep);
+      padding-bottom: 4px;
+    }
+    .m-sched-row {
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 13px;
+      border-bottom: 1px solid #e7decb;
+    }
+    .m-sched-row time { font-weight: 700; color: var(--emerald-deep); }
+
+    .m-story-art {
+      height: 175px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+      background: linear-gradient(145deg, #1b4335 0%, #3a5c3d 55%, #c78b36 100%);
+      margin-bottom: 12px;
+    }
+
+    .m-guest-card {
+      background: var(--emerald-deep);
+      color: var(--ivory);
+      padding: 16px;
+      border: 2px solid var(--gold);
+      margin-bottom: 14px;
+    }
+    .m-guest-url {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 8px;
+      font-family: monospace;
+      font-size: 11.5px;
+      color: var(--gold-pale);
+      word-break: break-all;
+      margin: 8px 0 10px;
+    }
+    .m-wish {
+      background: #fffcf5;
+      border: 1px solid var(--forest-rule);
+      border-left: 4px solid var(--marigold);
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .m-wish span { display: block; font-size: 11.5px; font-weight: 700; color: var(--forest-muted); margin-top: 4px; }
+
+    /* Language, Day-of, UPI QR, Actions, Edit */
+    .m-lang-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 2px solid var(--emerald-deep);
+      margin-bottom: 10px;
+    }
+    .m-lang-opt {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .m-lang-opt.active { background: var(--emerald-deep); color: var(--ivory); }
+    .m-kn { font-family: var(--kannada); font-size: 15px; color: var(--emerald-deep); margin: 0; }
+
+    .m-dayof {
+      background: #2b2113;
+      color: #fdf2dc;
+      border: 2px solid var(--marigold);
+      padding: 12px;
+      font-size: 13px;
+    }
+    .m-dayof-tag {
+      display: inline-block;
+      background: var(--marigold);
+      color: #1f1407;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      margin-bottom: 6px;
+    }
+
+    .m-upi-box {
+      background: #fffcf5;
+      border: 1px solid var(--forest-rule);
+      padding: 14px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .qr-placeholder {
+      width: 96px;
+      height: 96px;
+      flex-shrink: 0;
+      border: 2px solid var(--emerald-deep);
+      padding: 6px;
+      background:
+        repeating-linear-gradient(90deg, var(--emerald-deep) 0 8px, transparent 8px 16px),
+        repeating-linear-gradient(0deg, rgba(12, 41, 32, 0.25) 0 8px, transparent 8px 16px);
+      display: grid;
+      place-items: center;
+    }
+    .qr-inner {
+      background: var(--ivory);
+      color: var(--emerald-deep);
+      font-size: 9px;
+      font-weight: 800;
+      text-align: center;
+      padding: 3px 4px;
+      border: 1px solid var(--emerald-deep);
+      text-transform: uppercase;
+    }
+    .upi-warn {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: #f3e0c2;
+      color: #5c3309;
+      padding: 2px 7px;
+      margin-bottom: 4px;
+    }
+
+    .m-field { margin-bottom: 10px; font-size: 12.5px; font-weight: 700; }
+    .m-input {
+      margin-top: 4px;
+      border: 1px solid var(--forest-rule);
+      background: #fffcf5;
+      padding: 8px 10px;
+      font-weight: 400;
+      font-size: 13.5px;
+    }
+
+    .m-footer {
+      background: var(--stage);
+      color: var(--pearl);
+      padding: 18px 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .m-footer a { color: var(--amber); font-weight: 700; font-size: 14px; min-height: 44px; display: inline-flex; align-items: center; }
+
+    /* Bottom Legend */
+    .anno-legend {
+      max-width: 1140px;
+      margin: 0 auto 48px;
+      background: #1d1621;
+      border: 2px dashed var(--amber);
+      padding: 22px 24px;
+      color: var(--pearl);
+    }
+    .anno-legend h2 { font-family: var(--display); font-size: 32px; margin: 0 0 6px; color: var(--amber); }
+    .legend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 14px; }
+    .legend-item {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px; border: 1px dashed rgba(239, 173, 97, 0.45); font-size: 13px;
+    }
+    .legend-item strong { color: var(--amber); }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; justify-items: center; }
+      .anno-rail { position: static; width: 100%; }
+      .legend-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="anno-topbar" role="note" aria-label="Comp annotation header">
+    <div class="anno-topbar-meta">
+      <span class="anno-pill">Comp Annotation</span>
+      <span><strong>File:</strong> design/review/comps/premium-rebuild/template-mobile.html</span>
+      <span><strong>Viewport:</strong> 390px Mobile (320px-first safe)</span>
+      <span><strong>Template:</strong> Emerald Arch</span>
+    </div>
+    <div class="anno-topbar-note">
+      <strong>Purpose:</strong> Narrow-viewport Emerald Arch composition—opening first with arch-preserving crop and per-function RSVP reachable within the first two screens.
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- 390px MOBILE ARTBOARD -->
+    <main class="phone-frame" aria-label="390px Emerald Arch Mobile Comp">
+      <div class="phone-ruler">390px Mobile Comp · Emerald Arch (Aarav &amp; Diya)</div>
+
+      <header class="m-header">
+        <a class="brand-wordmark" href="#top" aria-label="Shubhavele home">
+          <span class="brand-arch" aria-hidden="true"></span>
+          <span class="brand-text">Shubhavele</span>
+        </a>
+        <div class="m-header-right">
+          <span>Fictional demo</span>
+          <a href="#top">All invitations</a>
+        </div>
+      </header>
+
+      <!-- SCREEN 1: OPENING FIRST -->
+      <section class="m-opening" aria-labelledby="m-open-title">
+        <span class="inline-anno-tag"><span class="anno-pin">01</span> Opening first · Arch crop preserved</span>
+        <figure class="m-arch-panel anno-outline" aria-label="Peacock arch mobile crop placeholder">
+          <span class="arch-badge">Placeholder Art · Arch Crop</span>
+          <div class="art-direction">
+            <span><b>Crop:</b> Center-locked vertical arch crop keeping the gold peacock crest &amp; marigold swag intact at 320px.</span>
+            <span><b>Lighting:</b> Amber uplights against deep emerald (#0c2920).</span>
+            <span><b>Medium:</b> Gold-foil botanical illustration.</span>
+            <span><b>Subject:</b> Twin emerald peacock gates opening to The Palm Courtyard.</span>
+            <span><b>Intent:</b> Immediate sense of ceremonial entry.</span>
+          </div>
+        </figure>
+
+        <p class="m-kicker">Wedding · Emerald Arch</p>
+        <h1 class="m-h1" id="m-open-title">Aarav Nair &amp;<br />Diya Shetty</h1>
+        <p class="m-sub-dates">Fri 12 Feb 2027 (Haldi &amp; Mehendi) · Sat 13 Feb 2027 (Wedding) · Bengaluru</p>
+
+        <a class="m-btn-gold" href="#m-details">Open the arch</a>
+        <div class="m-quick-links">
+          <a class="m-quick-btn" href="#m-details">Skip to details</a>
+          <a class="m-quick-btn" href="#m-rsvp">Jump to RSVP</a>
+        </div>
+        <p class="m-motion-note"><strong>Reduced motion:</strong> Opens courtyard details immediately with zero arch animation; silent on initial load.</p>
+      </section>
+
+      <!-- SCREEN 2: COUPLE DATES + PER-FUNCTION RSVP -->
+      <section class="m-sec" id="m-details" aria-labelledby="m-det-title">
+        <span class="save-pill">Save the date · 12–13 Feb 2027</span>
+        <h2 class="m-h2" id="m-det-title">The Palm Courtyard, Bengaluru</h2>
+        <div class="m-date-cards">
+          <div class="m-date-box"><strong>Haldi and Mehendi · Fri 12 Feb 2027</strong>10:30 am IST · Mango Grove &amp; Courtyard</div>
+          <div class="m-date-box"><strong>Wedding · Sat 13 Feb 2027</strong>8:30 am IST · Main Emerald Mandapa</div>
+        </div>
+        <div class="m-countdown">
+          <div>
+            <span class="m-cd-lbl" style="display:block; text-transform:uppercase; font-weight:700;">Countdown placeholder (IST)</span>
+            <span class="m-cd-lbl">Static fixture · Towards 12 Feb 2027</span>
+          </div>
+          <div class="m-cd-nums">64d · 08h · 14m</div>
+        </div>
+      </section>
+
+      <section class="m-sec ground" id="m-rsvp" aria-labelledby="m-rsvp-title">
+        <span class="inline-anno-tag"><span class="anno-pin">02</span> RSVP within first two screens</span>
+        <div class="m-rsvp-card anno-outline">
+          <p class="m-eyebrow">Reply by 20 Jan 2027</p>
+          <h2 class="m-h2" id="m-rsvp-title">Per-function RSVP</h2>
+
+          <div class="m-rsvp-fn">
+            <strong>Haldi and Mehendi</strong>
+            <small>Fri 12 Feb 2027 · 10:30 am IST</small>
+            <div class="m-pill-group">
+              <span class="m-pill active">Attending</span>
+              <span class="m-pill">Decline</span>
+              <span class="m-pill active">2 guests</span>
+            </div>
+            <div class="m-pill-group" aria-label="Haldi meal preference">
+              <span class="m-pill active">Veg</span>
+              <span class="m-pill">Non-veg</span>
+              <span class="m-pill">Jain</span>
+            </div>
+          </div>
+
+          <div class="m-rsvp-fn">
+            <strong>Wedding</strong>
+            <small>Sat 13 Feb 2027 · 8:30 am IST</small>
+            <div class="m-pill-group">
+              <span class="m-pill active">Attending</span>
+              <span class="m-pill">Decline</span>
+              <span class="m-pill active">2 guests</span>
+            </div>
+            <div class="m-pill-group" aria-label="Wedding meal preference">
+              <span class="m-pill">Veg</span>
+              <span class="m-pill active">Non-veg</span>
+              <span class="m-pill">Jain</span>
+            </div>
+          </div>
+
+          <span class="m-btn-solid">Confirm RSVP (demo)</span>
+        </div>
+      </section>
+
+      <!-- SCHEDULE FOR BOTH FUNCTIONS -->
+      <section class="m-sec" aria-labelledby="m-sched-title">
+        <p class="m-eyebrow">India Standard Time</p>
+        <h2 class="m-h2" id="m-sched-title">Schedule</h2>
+        <div class="m-sched-block">
+          <h3>Haldi &amp; Mehendi · Fri 12 Feb</h3>
+          <div class="m-sched-row"><time>10:30 am</time><span>Haldi in the mango grove</span></div>
+          <div class="m-sched-row"><time>1:00 pm</time><span>Coastal lunch</span></div>
+          <div class="m-sched-row" style="border:0;"><time>4:30 pm</time><span>Mehendi &amp; acoustic evening</span></div>
+        </div>
+        <div class="m-sched-block" style="margin-bottom:0;">
+          <h3>Wedding · Sat 13 Feb</h3>
+          <div class="m-sched-row"><time>8:30 am</time><span>Filter coffee welcome</span></div>
+          <div class="m-sched-row"><time>9:45 am</time><span>Wedding muhurtham</span></div>
+          <div class="m-sched-row" style="border:0;"><time>12:30 pm</time><span>Banana-leaf sadhya lunch</span></div>
+        </div>
+      </section>
+
+      <!-- OUR STORY -->
+      <section class="m-sec ground" aria-labelledby="m-story-title">
+        <p class="m-eyebrow">Our story</p>
+        <h2 class="m-h2" id="m-story-title">Rain in Indiranagar to two days under the palms.</h2>
+        <div class="m-story-art">
+          <span class="arch-badge" style="top:8px; left:8px; transform:none;">Placeholder Art · Story</span>
+          <div class="art-direction">
+            <span><b>Crop:</b> 16:9 bench crop · <b>Lighting:</b> Golden hour · <b>Medium:</b> 35mm documentary · <b>Subject:</b> Two brass filter-coffee tumblers &amp; linen · <b>Intent:</b> Grounded Bengaluru warmth.</span>
+          </div>
+        </div>
+        <p style="margin:0; font-size:14px; color:var(--forest-muted);">Four years of coastal road trips brought Aarav and Diya to The Palm Courtyard for two unhurried days with family and friends.</p>
+      </section>
+
+      <!-- PERSONALISED GUEST LINK & WISHES WALL -->
+      <section class="m-sec" aria-labelledby="m-guest-title">
+        <span class="inline-anno-tag"><span class="anno-pin">03</span> Personalised link + Wishes Wall</span>
+        <div class="m-guest-card anno-outline">
+          <p class="m-eyebrow" style="color:var(--gold-pale);">Personalised guest link</p>
+          <h2 class="m-h2" id="m-guest-title" style="color:var(--gold-pale); margin-bottom:4px;">Dear Guest,</h2>
+          <p style="margin:0; font-size:13.5px;">Your invite includes Haldi &amp; Mehendi and the Wedding.</p>
+          <div class="m-guest-url">shubhavele.demo/emerald-arch?guest=dear-guest</div>
+          <span class="m-btn-gold" style="min-height:44px; font-size:14px; margin-bottom:0;">Copy guest link</span>
+        </div>
+
+        <p class="m-eyebrow">Wishes wall · 3 fictional blessings</p>
+        <div class="m-wish">“Wishing Aarav and Diya quiet Sunday mornings and warm coastal rain.”<span>— Rohan &amp; Meera</span></div>
+        <div class="m-wish">“Cannot wait to see the courtyard lit up in emerald and marigold!”<span>— Kavitha Aunty</span></div>
+        <div class="m-wish" style="margin-bottom:0;">“Saving both days—see you at the filter-coffee counter early.”<span>— Vikram &amp; Anjali</span></div>
+      </section>
+
+      <!-- LANGUAGE TOGGLE + DAY-OF BANNER + UPI QR + ACTIONS -->
+      <section class="m-sec ground" aria-labelledby="m-lang-title">
+        <span class="inline-anno-tag"><span class="anno-pin">04</span> Kannada toggle, Day-of &amp; Display-only QR</span>
+        <p class="m-eyebrow" id="m-lang-title">Language toggle</p>
+        <div class="m-lang-toggle">
+          <span class="m-lang-opt active">English</span>
+          <span class="m-lang-opt">ಕನ್ನಡ (Kannada)</span>
+        </div>
+        <p class="m-kn" lang="kn">ಆರವ್ ನಾಯರ್ ಮತ್ತು ದಿಯಾ ಶೆಟ್ಟಿ — ನಮ್ಮ ಮದುವೆಗೆ ಹೃತ್ಪೂರ್ವಕ ಸ್ವಾಗತ · ಬೆಂಗಳೂರು</p>
+
+        <div class="m-dayof" style="margin:14px 0;">
+          <span class="m-dayof-tag">Day-of update</span>
+          <div><strong>Gate 2 valet &amp; shuttle open 9:45 am IST · Shaded West Lawn canopy ready.</strong></div>
+        </div>
+
+        <div class="m-upi-box anno-outline">
+          <div class="qr-placeholder" role="img" aria-label="Display-only UPI QR placeholder">
+            <span class="qr-inner">QR<br />Display<br />Only</span>
+          </div>
+          <div>
+            <span class="upi-warn">Display only, no real payment</span>
+            <strong style="display:block; font-size:15px;">Blessings &amp; gift QR</strong>
+            <span style="font-size:12.5px; color:var(--forest-muted);">Placeholder visual only—no live UPI payment or account connected.</span>
+          </div>
+        </div>
+
+        <div style="display:grid; gap:10px;">
+          <span class="m-btn-solid" style="margin-top:0;">Add to calendar (.ics)</span>
+          <span class="m-btn-outline">Get directions · The Palm Courtyard</span>
+        </div>
+      </section>
+
+      <!-- TRY YOUR OWN DETAILS -->
+      <section class="m-sec" aria-labelledby="m-edit-title">
+        <span class="inline-anno-tag"><span class="anno-pin">05</span> Editable DOM demo preview</span>
+        <p class="m-eyebrow">Host preview</p>
+        <h2 class="m-h2" id="m-edit-title">Try your own details</h2>
+        <div class="m-field">Couple names<div class="m-input">Aarav Nair &amp; Diya Shetty</div></div>
+        <div class="m-field">Dates<div class="m-input">12 Feb (Haldi) · 13 Feb 2027 (Wedding)</div></div>
+        <div class="m-field">Venue<div class="m-input">The Palm Courtyard, Bengaluru</div></div>
+        <div style="display:grid; gap:8px;">
+          <span class="m-btn-solid" style="margin-top:0;">Update preview</span>
+          <span class="m-btn-outline">Restore demo values</span>
+        </div>
+      </section>
+
+      <footer class="m-footer">
+        <a class="brand-wordmark" href="#top" aria-label="Shubhavele home" style="width:fit-content;">
+          <span class="brand-arch" aria-hidden="true"></span>
+          <span class="brand-text">Shubhavele</span>
+        </a>
+        <span style="font-size:12.5px; color:#cfc5b8;">Emerald Arch Mobile Comp · Fictional Fixtures</span>
+        <a href="#top">Browse more invitations</a>
+      </footer>
+    </main>
+
+    <!-- SIDE ANNOTATION RAIL -->
+    <aside class="anno-rail" aria-label="Mobile template composition annotations">
+      <h2 class="anno-rail-title">390px Emerald Arch Notes</h2>
+
+      <div class="anno-box">
+        <span class="anno-pin">01</span>
+        <div>
+          <strong>Opening First with Subject-Safe Arch Crop</strong>
+          At 390px (and safe down to 320px), the peacock-arch panel crops tightly around the center crest and marigold garlands so the architectural focal point stays intact. Full-width 48px “Open the arch” button pairs with 44px “Skip to details” and “Jump to RSVP” links plus a reduced-motion note.
+        </div>
+      </div>
+
+      <div class="anno-box">
+        <span class="anno-pin">02</span>
+        <div>
+          <strong>RSVP Reachable Within First Two Screens</strong>
+          Mobile comp decision: unlike desktop (where Story and Schedule precede RSVP), 390px promotes Couple Dates / Countdown and the Per-Function RSVP card directly into Screen 2 so guests arriving from WhatsApp can confirm Haldi &amp; Wedding attendance and Veg / Non-veg / Jain meals immediately.
+        </div>
+      </div>
+
+      <div class="anno-box">
+        <span class="anno-pin">03</span>
+        <div>
+          <strong>Personalised Link &amp; Wishes Stack</strong>
+          “Dear Guest” invitation card stacks cleanly above three fictional wishes in single-column cards with generous line spacing and zero horizontal scroll.
+        </div>
+      </div>
+
+      <div class="anno-box">
+        <span class="anno-pin">04</span>
+        <div>
+          <strong>Kannada Toggle, Day-of Banner &amp; Display-Only QR</strong>
+          Full-width 44px segmented English / ಕನ್ನಡ toggle, high-contrast Day-of update strip, CSS-only QR placeholder marked “Display only, no real payment”, and stacked 48px Calendar + Directions actions.
+        </div>
+      </div>
+
+      <div class="anno-box">
+        <span class="anno-pin">05</span>
+        <div>
+          <strong>Try Your Own Details (320px-Safe Form)</strong>
+          Single-column editable DOM fields and full-width 46–48px buttons ensure hosts can preview custom names/dates comfortably on phones.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ANNOTATION LEGEND -->
+  <section class="anno-legend" aria-label="Annotation legend">
+    <h2>Annotation Legend · Emerald Arch Mobile (390px)</h2>
+    <div class="legend-grid">
+      <div class="legend-item"><span class="anno-pin">01</span><div><strong>Opening Stage &amp; Arch Crop:</strong> Peacock-arch panel centered for narrow screens, paired with 48px “Open the arch”, “Skip to details”, “Jump to RSVP”, and reduced-motion note.</div></div>
+      <div class="legend-item"><span class="anno-pin">02</span><div><strong>Screen-2 RSVP Placement:</strong> Per-function RSVP (Haldi &amp; Mehendi + Wedding; attending, headcount, Veg / Non-veg / Jain) promoted directly under dates &amp; countdown.</div></div>
+      <div class="legend-item"><span class="anno-pin">03</span><div><strong>Guest Link &amp; Wishes Wall:</strong> “Dear Guest” personalised link panel followed by three fictional blessing cards.</div></div>
+      <div class="legend-item"><span class="anno-pin">04</span><div><strong>Guest-Journey Touches &amp; Kannada:</strong> English/Kannada toggle, Day-of update banner, display-only UPI gift QR, Calendar &amp; Directions buttons.</div></div>
+      <div class="legend-item"><span class="anno-pin">05</span><div><strong>Host Edit Panel:</strong> Single-column editable DOM preview controls with full-width action buttons.</div></div>
+    </div>
+  </section>
+</body>
+</html>

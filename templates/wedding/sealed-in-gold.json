@@ -1,0 +1,71 @@
+{
+  "id": "sealed-in-gold",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Sealed in Gold",
+  "occasion": "Wedding",
+  "title": "Rhea & Kabir",
+  "subtitle": "A letter sealed in gold, opened for family.",
+  "date": "2027-04-17T10:00:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "The Gilded Courtyard, Bengaluru",
+  "description": "A gold-sealed letter, cracked open to share our day. Come for the ceremony and stay for dinner under the lights.",
+  "scene": "The gold seal",
+  "art": {
+    "src": "/art/sealed-in-gold.webp",
+    "alt": "A deep crimson letter fold centered with an embossed gold circular wax seal and radial filigree on warm cream."
+  },
+  "opening": {
+    "type": "wax-seal",
+    "label": "Crack the gold seal",
+    "duration": 850,
+    "hint": "Rub the seal to crack it open"
+  },
+  "greeting": "ರೇಯಾ ಮತ್ತು ಕಬೀರ್ — ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "09:00",
+      "label": "Welcome & coffee"
+    },
+    {
+      "time": "10:00",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "12:30",
+      "label": "Lunch"
+    },
+    {
+      "time": "18:30",
+      "label": "Reception & dinner"
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/details.webp",
+      "alt": "Folded silk beside jasmine and invitation paper"
+    },
+    {
+      "src": "/art/pavilion.webp",
+      "alt": "Flower strings draped from a garden pavilion"
+    }
+  ],
+  "story": {
+    "title": "A letter that travelled between two cities.",
+    "body": "Rhea and Kabir wrote letters to each other for two years between Bengaluru and Pune, sealing each one in gold wax. This spring they are cracking the seal open in front of everyone they love.",
+    "art": {
+      "src": "/art/story-wedding.webp",
+      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+    }
+  }
+}

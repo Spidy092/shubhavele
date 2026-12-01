@@ -18,7 +18,8 @@
   "opening": {
     "type": "doors",
     "label": "Enter the courtyard",
-    "duration": 850
+    "duration": 850,
+    "hint": "Swipe across the doors"
   },
   "languages": [
     "en",

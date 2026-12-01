@@ -1,8 +1,244 @@
+import { buildICS } from './ics';
+
 const reducedMotion = '(prefers-reduced-motion: reduce)';
+
+// Built wedding-effect chunks recovered from the hosted build. They live in
+// public/_astro so they are served verbatim; @vite-ignore keeps the bundler
+// from trying to resolve them as source imports.
+const LANTERN_URL: string = '/_astro/wedding-lantern.D0DwLzZM.js';
+const PETALS_URL: string = '/_astro/wedding-petals.2sL0U7Zg.js';
+const MOTION_URL: string = '/_astro/wedding-motion.CYJy5UM7.js';
+
+interface Lantern {
+  turn: (angle: number) => void;
+  dispose: () => void;
+}
+
+interface GestureControls {
+  reset: () => void;
+  opened: () => Promise<void>;
+  stopMotion: () => void;
+  turn: (delta?: number) => void;
+}
 
 function setText(root: HTMLElement, selector: string, value: string) {
   const node = root.querySelector<HTMLElement>(selector);
   if (node) node.textContent = value;
+}
+
+function sanitizeGuestName(raw: string | null): string {
+  if (!raw) return 'Guest';
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned || !/^[\p{L}\p{M}\s'-]+$/u.test(cleaned)) return 'Guest';
+  const bounded = cleaned.slice(0, 60).trim();
+  return bounded || 'Guest';
+}
+
+function formatDayInIST(value: Date | string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(typeof value === 'string' ? new Date(value) : value);
+}
+
+function wireWeddingScene(
+  scene: HTMLElement,
+  preference: MediaQueryList,
+  open: () => void,
+  startMusic: () => void,
+): GestureControls | undefined {
+  const gesture = scene.querySelector<HTMLElement>('[data-gesture]');
+  if (!gesture) return undefined;
+  const type = scene.dataset.scene;
+  const hint = gesture.querySelector<HTMLElement>('[data-gesture-hint]');
+  const hintText = hint?.textContent ?? '';
+  const canvas = gesture.querySelector<HTMLCanvasElement>('canvas');
+  const kolamCanvas = gesture.querySelector<HTMLCanvasElement>('[data-kolam]');
+  const scratch =
+    type === 'envelope' && canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
+  const kolam = kolamCanvas?.getContext('2d') ?? null;
+  const lanternSlot = gesture.querySelector<HTMLElement>('[data-lantern]');
+  const turnButton = scene.querySelector<HTMLButtonElement>('[data-turn-lantern]');
+  let lantern: Lantern | undefined;
+  let generation = 0;
+  let angle = 0;
+  let drag:
+    | { id: number; first: { x: number; y: number }; last: { x: number; y: number }; distance: number }
+    | undefined;
+
+  function drawScratchCard() {
+    if (!scratch) return;
+    scratch.canvas.width = 240;
+    scratch.canvas.height = 112;
+    const gradient = scratch.createLinearGradient(0, 0, 240, 112);
+    gradient.addColorStop(0, '#a46c35');
+    gradient.addColorStop(0.48, '#f6d592');
+    gradient.addColorStop(1, '#8d5026');
+    scratch.fillStyle = gradient;
+    scratch.fillRect(0, 0, 240, 112);
+    scratch.strokeStyle = '#6f341f';
+    scratch.strokeRect(8, 8, 224, 96);
+    scratch.fillStyle = '#492315';
+    scratch.textAlign = 'center';
+    scratch.font = 'bold 21px Georgia';
+    scratch.fillText('Scratch here', 120, 64);
+    scratch.globalCompositeOperation = 'destination-out';
+  }
+
+  function clearKolam() {
+    if (kolam) kolam.clearRect(0, 0, kolam.canvas.width, kolam.canvas.height);
+  }
+
+  function clearDrag() {
+    for (const property of ['--drag-x', '--drag-y', '--drag-tilt']) scene.style.removeProperty(property);
+    scene.removeAttribute('data-dragging');
+  }
+
+  function stopMotion() {
+    generation += 1;
+    lantern?.dispose();
+    lantern = undefined;
+    if (turnButton) turnButton.hidden = true;
+    drag = undefined;
+    clearDrag();
+    clearKolam();
+  }
+
+  function reset() {
+    stopMotion();
+    angle = 0;
+    drawScratchCard();
+    if (hint) {
+      hint.textContent = hintText;
+      hint.hidden = false;
+    }
+  }
+
+  async function openLantern() {
+    clearDrag();
+    if (hint) hint.hidden = type !== 'lamps';
+    if (!lanternSlot || preference.matches) {
+      if (hint) hint.hidden = true;
+      return;
+    }
+    const current = ++generation;
+    try {
+      const { buildLantern } = (await import(/* @vite-ignore */ LANTERN_URL)) as {
+        buildLantern: (slot: HTMLElement) => Lantern;
+      };
+      if (current !== generation || preference.matches) return;
+      lantern = buildLantern(lanternSlot);
+      if (lantern) lantern.turn(angle);
+      if (turnButton) turnButton.hidden = !lantern;
+      if (hint) {
+        hint.hidden = !lantern;
+        if (lantern) hint.textContent = 'Drag to turn the lantern';
+      }
+    } catch {
+      if (current === generation && hint) hint.hidden = true;
+    }
+  }
+
+  function turn(delta = 0.65) {
+    if (preference.matches) return;
+    angle += delta;
+    lantern?.turn(angle);
+  }
+
+  function trace(
+    context: CanvasRenderingContext2D,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    erase: boolean,
+  ) {
+    const rect = context.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scaleX = (point: { x: number; y: number }) => ((point.x - rect.left) * context.canvas.width) / rect.width;
+    const scaleY = (point: { x: number; y: number }) => ((point.y - rect.top) * context.canvas.height) / rect.height;
+    context.lineCap = 'round';
+    context.lineWidth = erase ? 33 : 5;
+    context.strokeStyle = erase ? '#000' : '#fff2c9';
+    context.beginPath();
+    context.moveTo(scaleX(from), scaleY(from));
+    context.lineTo(scaleX(to) + 0.1, scaleY(to));
+    context.stroke();
+  }
+
+  function movePointer(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    const point = { x: event.clientX, y: event.clientY };
+    const deltaX = point.x - drag.first.x;
+    const deltaY = point.y - drag.first.y;
+    drag.distance += Math.hypot(point.x - drag.last.x, point.y - drag.last.y);
+    if (scene.classList.contains('opened')) {
+      if (lantern) turn((point.x - drag.last.x) * 0.018);
+    } else if (scratch) {
+      trace(scratch, drag.last, point, true);
+    } else if (kolam && !preference.matches) {
+      trace(kolam, drag.last, point, false);
+    } else if (!preference.matches) {
+      scene.style.setProperty('--drag-x', Math.min(110, Math.abs(deltaX) * 1.2) + 'px');
+      scene.style.setProperty('--drag-y', Math.min(115, Math.max(0, -deltaY * 1.5)) + 'px');
+      scene.style.setProperty('--drag-tilt', Math.max(-18, Math.min(18, deltaX * 0.2)) + 'deg');
+    }
+    drag.last = point;
+  }
+
+  gesture.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 || drag || (scene.classList.contains('opened') && !lantern)) return;
+    const point = { x: event.clientX, y: event.clientY };
+    drag = { id: event.pointerId, first: point, last: point, distance: 0 };
+    gesture.setPointerCapture(event.pointerId);
+    if (!preference.matches) scene.setAttribute('data-dragging', '');
+    if (scratch) trace(scratch, point, point, true);
+  });
+  gesture.addEventListener('pointermove', movePointer);
+  gesture.addEventListener('pointerup', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    movePointer(event);
+    const { first, last, distance } = drag;
+    drag = undefined;
+    clearDrag();
+    if (scene.classList.contains('opened')) return;
+    startMusic();
+    if (scratch) {
+      const pixels = scratch.getImageData(0, 0, scratch.canvas.width, scratch.canvas.height).data;
+      let cleared = 0;
+      for (let index = 3; index < pixels.length; index += 16) {
+        if (pixels[index] < 100) cleared += 1;
+      }
+      if (cleared / (pixels.length / 16) >= 0.31) open();
+      return;
+    }
+    const horizontal = Math.abs(last.x - first.x);
+    const upward = first.y - last.y;
+    if (
+      type === 'lamps' ||
+      (type === 'garlands'
+        ? upward > 26
+        : type === 'kolam' || type === 'wax-seal'
+          ? distance > 85
+          : horizontal > 28)
+    ) {
+      open();
+    }
+  });
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    gesture.addEventListener(name, () => {
+      drag = undefined;
+      clearDrag();
+    });
+  }
+
+  if (kolamCanvas) {
+    kolamCanvas.width = 360;
+    kolamCanvas.height = 360;
+  }
+  if (type !== 'envelope' || scratch) gesture.hidden = false;
+  reset();
+  return { reset, opened: openLantern, stopMotion, turn };
 }
 
 export function wireInvitation(root: HTMLElement) {
@@ -13,79 +249,230 @@ export function wireInvitation(root: HTMLElement) {
 
   const openingLabel = button?.textContent ?? '';
   const enhanced = root.hasAttribute('data-chapter-opening');
+  const isWedding = root.hasAttribute('data-wedding');
+  const hasWeddingScene = root.hasAttribute('data-wedding-scene');
+  let motionGeneration = 0;
+  let startMusic: () => void = () => {};
+  const sceneControls =
+    isWedding && scene
+      ? wireWeddingScene(scene, preference, () => openScene(), () => startMusic())
+      : undefined;
+  let cancelMotion: (() => void) | undefined;
+
+  function cancelOpeningMotion() {
+    motionGeneration += 1;
+    cancelMotion?.();
+    cancelMotion = undefined;
+  }
+
+  async function playOpeningMotion() {
+    if (!scene || preference.matches) return;
+    const current = ++motionGeneration;
+    try {
+      const { animateWeddingOpening } = (await import(/* @vite-ignore */ MOTION_URL)) as {
+        animateWeddingOpening: (scene: HTMLElement, seconds: number) => () => void;
+      };
+      if (current === motionGeneration && !preference.matches) {
+        cancelMotion = animateWeddingOpening(scene, Number(root.dataset.duration) / 1000);
+      }
+    } catch {
+      // The opening still works without the motion effect.
+    }
+  }
+
   const skipLink = root.querySelector<HTMLAnchorElement>('[data-skip]');
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]');
+  const flipButton = root.querySelector<HTMLButtonElement>('[data-flip]');
+  const sceneBack = scene?.querySelector<HTMLElement>('[data-scene-back]');
   const artwork = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
   const revealAlt = artwork?.alt;
 
+  function setFlipped(flipped: boolean) {
+    if (!scene || !flipButton) return;
+    scene.classList.toggle('flipped', flipped);
+    flipButton.setAttribute('aria-pressed', String(flipped));
+    flipButton.textContent = flipped ? 'See the front' : 'See the back';
+    sceneBack?.setAttribute('aria-hidden', String(!flipped));
+  }
+
+  if (flipButton && scene && sceneBack) {
+    flipButton.hidden = false;
+    flipButton.addEventListener('click', () => {
+      setFlipped(!scene.classList.contains('flipped'));
+    });
+  }
+
   function setSceneOpen(open: boolean) {
     scene?.classList.toggle('opened', open);
-    if (artwork && revealAlt) artwork.alt = open ? revealAlt : scene?.dataset.coverAlt ?? revealAlt;
+    if (artwork && revealAlt) artwork.alt = open ? revealAlt : (scene?.dataset.coverAlt ?? revealAlt);
     if (button) {
       button.textContent = open ? 'View event details' : openingLabel;
-      if (enhanced) button.setAttribute('aria-controls', open ? 'details' : 'opening-scene');
+      if (enhanced || isWedding) {
+        button.setAttribute('aria-controls', open ? 'details' : 'opening-scene');
+      }
     }
-    if (enhanced && skipLink) skipLink.hidden = open;
+    if ((enhanced || hasWeddingScene) && skipLink) skipLink.hidden = open;
     if (replay) replay.hidden = !open;
+    if (!open) sceneControls?.reset();
+  }
+
+  function openScene(keyboard = false) {
+    if (!scene) return;
+    if (scene.classList.contains('flipped')) setFlipped(false);
+    if (scene.classList.contains('opened')) return;
+    startMusic();
+    scene.classList.toggle('skipped', enhanced && keyboard);
+    setSceneOpen(true);
+    void sceneControls?.opened();
+    if (hasWeddingScene) void playOpeningMotion();
   }
 
   function showDetails(skip = false) {
-    if (skip) scene?.classList.add('skipped');
+    cancelOpeningMotion();
+    if (skip) {
+      scene?.classList.add('skipped');
+      sceneControls?.stopMotion();
+    }
     setSceneOpen(true);
     details?.focus({ preventScroll: true });
     root.querySelector('#details')?.scrollIntoView({ behavior: skip || preference.matches ? 'instant' : 'smooth' });
   }
 
   if (button) {
+    if (hasWeddingScene) root.setAttribute('data-wedding-opening-ready', '');
     if (enhanced) {
       root.setAttribute('data-opening-ready', '');
       setSceneOpen(false);
     }
     button.hidden = false;
-    button.addEventListener('click', event => {
+    button.addEventListener('click', (event) => {
       if (scene?.classList.contains('opened')) {
         showDetails();
         return;
       }
-      scene?.classList.toggle('skipped', enhanced && event.detail === 0);
-      setSceneOpen(true);
+      openScene(event.detail === 0);
     });
   }
 
-  replay?.addEventListener('click', event => {
+  scene
+    ?.querySelector('[data-turn-lantern]')
+    ?.addEventListener('click', () => sceneControls?.turn());
+  replay?.addEventListener('click', (event) => {
+    cancelOpeningMotion();
     scene?.classList.toggle('skipped', event.detail === 0);
     button?.focus({ preventScroll: true });
     setSceneOpen(false);
   });
-  skipLink?.addEventListener('click', event => {
+  skipLink?.addEventListener('click', (event) => {
     event.preventDefault();
     showDetails(true);
   });
 
-  const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
-  const music = root.querySelector<HTMLButtonElement>('[data-music]');
-  const status = (value: string) => setText(root, '[data-status]', value);
-  if (audio && music) {
-    music.hidden = false;
-    const syncAudio = () => {
-      music.setAttribute('aria-pressed', String(!audio.paused));
-      music.textContent = audio.paused ? 'Play music' : 'Pause music';
-    };
-    audio.addEventListener('play', syncAudio);
-    audio.addEventListener('pause', syncAudio);
-    music.addEventListener('click', async () => {
-      if (!audio.paused) {
-        audio.pause();
-        return;
-      }
+  const blessing = root.querySelector<HTMLElement>('[data-blessing]');
+  const petals = blessing?.querySelector<HTMLElement>('[data-petals]');
+  const bless = blessing?.querySelector<HTMLButtonElement>('[data-bless]');
+  let blessingGeneration = 0;
+  let cancelPetals: (() => void) | undefined;
+
+  function cancelBlessing() {
+    blessingGeneration += 1;
+    cancelPetals?.();
+    cancelPetals = undefined;
+  }
+
+  if (blessing && petals && bless) {
+    blessing.hidden = false;
+    bless.addEventListener('click', async () => {
+      setText(blessing, '[data-blessing-status]', 'Thank you for celebrating with us.');
+      cancelBlessing();
+      if (preference.matches) return;
+      const current = blessingGeneration;
       try {
-        audio.volume = 0.4;
+        const { showerPetals } = (await import(/* @vite-ignore */ PETALS_URL)) as {
+          showerPetals: (slot: HTMLElement) => () => void;
+        };
+        if (current !== blessingGeneration || preference.matches) return;
+        cancelPetals = showerPetals(petals);
+      } catch {
+        // Fall through to the lightweight petal effect.
+      }
+      if (!cancelPetals && current === blessingGeneration && !preference.matches) {
+        try {
+          const { animatePetalFallback } = (await import(/* @vite-ignore */ MOTION_URL)) as {
+            animatePetalFallback: (slot: HTMLElement) => () => void;
+          };
+          if (current === blessingGeneration && !preference.matches) {
+            cancelPetals = animatePetalFallback(petals);
+          }
+        } catch {
+          // The blessing message already confirms the gesture.
+        }
+      }
+    });
+  }
+
+  if (isWedding) {
+    preference.addEventListener('change', () => {
+      if (preference.matches) {
+        cancelOpeningMotion();
+        sceneControls?.stopMotion();
+        cancelBlessing();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      cancelOpeningMotion();
+      sceneControls?.stopMotion();
+      cancelBlessing();
+    });
+  }
+
+  const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+  const musicButtons = root.querySelectorAll<HTMLButtonElement>('[data-music]');
+  const status = (value: string) => setText(root, '[data-status]', value);
+  if (audio && musicButtons.length) {
+    const sound = root.querySelector<HTMLElement>('[data-wedding-sound]');
+    const soundHint = root.querySelector<HTMLElement>('[data-sound-hint]');
+    if (sound) sound.hidden = false;
+    let started = false;
+    const syncMusic = () => {
+      for (const musicButton of musicButtons) {
+        musicButton.setAttribute('aria-pressed', String(!audio.paused));
+        musicButton.textContent = audio.paused ? 'Play music' : 'Pause music';
+      }
+    };
+    const playMusic = async () => {
+      try {
+        audio.volume = 0.35;
         await audio.play();
         status('');
       } catch {
-        if (audio.paused) status('Music could not play. You can try again.');
+        if (audio.paused) status('Music could not play. Use Play music to try again.');
       }
-    });
+    };
+    const markStarted = () => {
+      started = true;
+      if (soundHint) soundHint.hidden = true;
+    };
+    if (isWedding) {
+      startMusic = () => {
+        if (!started) {
+          markStarted();
+          void playMusic();
+        }
+      };
+    }
+    syncMusic();
+    audio.addEventListener('play', syncMusic);
+    audio.addEventListener('pause', syncMusic);
+    for (const musicButton of musicButtons) {
+      musicButton.hidden = false;
+      musicButton.addEventListener('click', () => {
+        markStarted();
+        if (audio.paused) void playMusic();
+        else audio.pause();
+      });
+    }
+    window.addEventListener('pagehide', () => audio.pause());
   }
 
   const share = root.querySelector<HTMLButtonElement>('[data-share]');
@@ -107,7 +494,117 @@ export function wireInvitation(root: HTMLElement) {
   }
 
   const countdown = root.querySelector<HTMLElement>('[data-countdown]');
+  const dayOfBanner = root.querySelector<HTMLElement>('[data-dayof-banner]');
+  const dayOfText = root.querySelector<HTMLElement>('[data-dayof-text]');
   let date = root.dataset.date ?? '';
+
+  function refreshDayOfBanner(currentDate: string) {
+    if (!dayOfBanner || !dayOfText) return;
+    const parsed = new Date(currentDate);
+    if (!Number.isFinite(parsed.getTime())) return;
+    const eventDay = formatDayInIST(parsed);
+    const todayIST = formatDayInIST(new Date());
+    dayOfBanner.dataset.eventDay = eventDay;
+    if (todayIST === eventDay) {
+      dayOfText.textContent = "Today is the day — we can't wait to celebrate with you.";
+      dayOfBanner.setAttribute('data-today', '');
+    } else {
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        dateStyle: 'full',
+        timeZone: 'Asia/Kolkata',
+      }).format(parsed);
+      dayOfText.textContent = `Save the date — ${formatted}`;
+      dayOfBanner.removeAttribute('data-today');
+    }
+  }
+  refreshDayOfBanner(date);
+
+  if (isWedding) {
+    const guestName = sanitizeGuestName(new URLSearchParams(window.location.search).get('guest'));
+    setText(root, '[data-guest-name]', guestName);
+
+    let activeLang: 'en' | 'kn' = 'en';
+    const langToggle = root.querySelector<HTMLElement>('[data-lang-toggle]');
+    const applyLanguage = (lang: 'en' | 'kn') => {
+      activeLang = lang;
+      langToggle?.querySelectorAll<HTMLButtonElement>('[data-lang-btn]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.langBtn === lang));
+      });
+      root.querySelectorAll<HTMLElement>('[data-en][data-kn]').forEach((node) => {
+        const text = lang === 'kn' ? node.dataset.kn : node.dataset.en;
+        if (text) node.textContent = text;
+        if (lang === 'kn') node.setAttribute('lang', 'kn');
+        else node.removeAttribute('lang');
+      });
+    };
+    langToggle?.addEventListener('click', (event) => {
+      const btn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-lang-btn]') : null;
+      if (btn?.dataset.langBtn === 'en' || btn?.dataset.langBtn === 'kn') {
+        applyLanguage(btn.dataset.langBtn);
+      }
+    });
+
+    const rsvpForm = root.querySelector<HTMLFormElement>('[data-rsvp]');
+    if (rsvpForm) {
+      rsvpForm.addEventListener('change', (event) => {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.hasAttribute('data-rsvp-attend')) {
+          const row = input.closest<HTMLElement>('[data-rsvp-row]');
+          const stateNode = row?.querySelector<HTMLElement>('[data-rsvp-row-state]');
+          if (stateNode) {
+            stateNode.dataset.en = input.checked ? 'Attending' : 'Unable to attend';
+            stateNode.dataset.kn = input.checked ? 'ಬರುತ್ತೇನೆ' : 'ಬರಲು ಸಾಧ್ಯವಿಲ್ಲ';
+            stateNode.textContent = activeLang === 'kn' ? stateNode.dataset.kn : stateNode.dataset.en;
+          }
+        }
+      });
+      rsvpForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const rows = [...rsvpForm.querySelectorAll<HTMLElement>('[data-rsvp-row]')];
+        const attendingSummary: string[] = [];
+        for (const row of rows) {
+          const checkbox = row.querySelector<HTMLInputElement>('[data-rsvp-attend]');
+          const guests = row.querySelector<HTMLSelectElement>('[data-rsvp-guests]');
+          if (checkbox?.checked) {
+            const count = guests?.value ?? '1';
+            attendingSummary.push(`${checkbox.value} (${count} ${count === '1' ? 'guest' : 'guests'})`);
+          }
+        }
+        const mealInput = rsvpForm.querySelector<HTMLInputElement>('input[name="meal"]:checked');
+        const meal = mealInput?.value ?? 'Veg';
+        const statusText = attendingSummary.length
+          ? `Thank you — RSVP noted for ${attendingSummary.join('; ')}. Meal preference: ${meal}. (Demo only, nothing stored or sent.)`
+          : 'Thank you — RSVP noted as unable to attend. (Demo only, nothing stored or sent.)';
+        setText(rsvpForm, '[data-rsvp-status]', statusText);
+      });
+    }
+
+    const wishForm = root.querySelector<HTMLFormElement>('[data-wish-form]');
+    const wishesList = root.querySelector<HTMLElement>('[data-wishes-list]');
+    if (wishForm && wishesList) {
+      wishForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(wishForm);
+        const author = String(data.get('author') ?? '').trim().slice(0, 60);
+        const message = String(data.get('message') ?? '').trim().slice(0, 280);
+        if (!author || !message) {
+          setText(wishForm, '[data-wish-status]', 'Please enter both your name and wish.');
+          return;
+        }
+        const item = document.createElement('li');
+        item.className = 'wish-card';
+        const quote = document.createElement('p');
+        quote.textContent = message;
+        const credit = document.createElement('span');
+        credit.className = 'wish-author';
+        credit.textContent = `— ${author}`;
+        item.append(quote, credit);
+        wishesList.append(item);
+        wishForm.reset();
+        setText(wishForm, '[data-wish-status]', 'Thank you — your wish was added to the wall (demo only).');
+      });
+    }
+  }
   function refreshCountdown() {
     if (!countdown) return;
     const remaining = Date.parse(date) - Date.now();
@@ -116,51 +613,84 @@ export function wireInvitation(root: HTMLElement) {
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor(minutes / 60) % 24;
     const unit = (value: number, word: string) => `${value} ${word}${value === 1 ? '' : 's'}`;
-    countdown.textContent = remaining <= 0 ? 'The event date has passed.' : days > 0
-      ? `${unit(days, 'day')} and ${unit(hours, 'hour')} to go`
-      : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} to go`;
+    countdown.textContent =
+      remaining <= 0
+        ? 'The event date has passed.'
+        : days > 0
+          ? `${unit(days, 'day')} and ${unit(hours, 'hour')} to go`
+          : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} to go`;
     countdown.hidden = false;
   }
   if (countdown) {
     refreshCountdown();
     window.setInterval(refreshCountdown, 15000);
   }
+
   const editor = root.querySelector<HTMLFormElement>('[data-edit]');
   const editPanel = root.querySelector<HTMLDetailsElement>('[data-edit-panel]');
   const dateNode = root.querySelector<HTMLTimeElement>('[data-event-date]');
+  const calendar = root.querySelector<HTMLAnchorElement>('[data-calendar]');
+  let calendarUrl: string | undefined;
+  function revokeCalendarUrl() {
+    if (calendarUrl) URL.revokeObjectURL(calendarUrl);
+    calendarUrl = undefined;
+  }
   const directions = root.querySelector<HTMLAnchorElement>('[data-directions]');
   const editStatus = (value: string) => setText(root, '[data-edit-status]', value);
-  function applyForm(form: HTMLFormElement) {
+  function applyForm(form: HTMLFormElement, announce = true) {
     const input = new FormData(form);
     const title = String(input.get('title')).trim();
     const venue = String(input.get('venue')).trim();
     const description = String(input.get('description')).trim();
     const timestamp = `${String(input.get('date'))}:00+05:30`;
     if (!title || !description || !Number.isFinite(Date.parse(timestamp))) {
-      editStatus('Enter a name, message and valid date before updating.');
+      if (announce) editStatus('Enter a name, message and valid date before updating.');
       return false;
+    }
+    if (calendar?.dataset.calendar) {
+      revokeCalendarUrl();
+      const ics = buildICS({
+        id: calendar.dataset.calendar,
+        date: timestamp,
+        title,
+        venue,
+        description,
+      });
+      calendarUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      calendar.href = calendarUrl;
     }
     date = timestamp;
     setText(root, '[data-event-title]', title);
+    setText(root, '[data-preview-title]', title);
     setText(root, '[data-event-description]', description);
     setText(root, '[data-event-venue]', venue || 'Venue to be announced');
+    setText(root, '[data-preview-venue]', venue || 'Venue to be announced');
     if (dateNode) {
       dateNode.dateTime = date;
       const eventDate = new Date(date);
       const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(eventDate);
       const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(eventDate);
       dateNode.textContent = day + ' · ' + time + ' IST';
+      setText(root, '[data-preview-date]', dateNode.textContent);
+      setText(root, '[data-scratch-date]', day);
     }
     if (directions) {
       directions.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(venue);
       directions.hidden = !venue;
     }
     refreshCountdown();
+    refreshDayOfBanner(date);
     return true;
   }
   if (editor && editPanel) {
     editPanel.hidden = false;
-    editor.addEventListener('submit', event => {
+    if (isWedding) {
+      editor.addEventListener('input', () => {
+        editStatus('');
+        applyForm(editor, false);
+      });
+    }
+    editor.addEventListener('submit', (event) => {
       event.preventDefault();
       if (applyForm(editor)) editStatus('Preview updated.');
     });

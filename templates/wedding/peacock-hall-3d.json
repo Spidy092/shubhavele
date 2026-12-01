@@ -1,0 +1,71 @@
+{
+  "id": "peacock-hall-3d",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Peacock Hall 3D",
+  "occasion": "Wedding",
+  "title": "Ishita & Nikhil",
+  "subtitle": "A card that tilts, spins, and opens like the real thing.",
+  "date": "2027-05-15T09:30:00+05:30",
+  "city": "Hubballi, Karnataka",
+  "venue": "The Peacock Hall, Hubballi",
+  "description": "Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration.",
+  "scene": "The peacock hall",
+  "art": {
+    "src": "/art/peacock-hall-3d.webp",
+    "alt": "A deep teal and peacock blue-green medallion featuring concentric gold peacock-feather eyes and geometric arches."
+  },
+  "opening": {
+    "type": "card-3d",
+    "label": "Open the peacock card",
+    "duration": 900,
+    "hint": "Drag to tilt and spin the card"
+  },
+  "greeting": "ಇಶಿತಾ ಮತ್ತು ನಿಖಿಲ್ — ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:30",
+      "label": "Welcome & breakfast"
+    },
+    {
+      "time": "09:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "12:00",
+      "label": "Lunch"
+    },
+    {
+      "time": "17:00",
+      "label": "Evening reception"
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/details.webp",
+      "alt": "Folded silk beside jasmine and invitation paper"
+    },
+    {
+      "src": "/art/pavilion.webp",
+      "alt": "Flower strings draped from a garden pavilion"
+    }
+  ],
+  "story": {
+    "title": "Two art students, one peacock feather.",
+    "body": "Ishita and Nikhil met in an art class in Hubballi, sketching the same peacock feather from opposite ends of the room. Their hall is dressed in teal and gold, just like that first drawing.",
+    "art": {
+      "src": "/art/story-wedding.webp",
+      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+    }
+  }
+}

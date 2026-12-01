@@ -28,10 +28,26 @@ export const templateSchema = z.object({
   languages: z.array(z.enum(['en', 'kn'])).min(1),
   features: z.object({ music: z.boolean(), share: z.boolean(), countdown: z.boolean() }),
   opening: z.object({
-    type: z.enum(['doors', 'book', 'threshold', 'clouds']),
+    type: z.enum([
+      'doors',
+      'book',
+      'threshold',
+      'clouds',
+      'lamps',
+      'jasmine',
+      'garlands',
+      'envelope',
+      'kolam',
+      'peacock-arch',
+      'temple-doors',
+      'wax-seal',
+      'card-3d',
+    ]),
     label: requiredText,
     duration: z.number().int().min(0).max(1200),
     cover: artPath.optional(),
+    hint: requiredText.optional(),
+    cardLine: requiredText.optional(),
   }),
   schedule: z.array(z.object({
     time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
@@ -50,7 +66,26 @@ for (const [path, { default: input }] of Object.entries(files)) {
   catalogue.set(template.id, template);
 }
 const order = ['wedding', 'birthday', 'housewarming', 'baby-shower'];
-export const templates = [...catalogue.values()].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+const sequence = [
+  'mysuru-royal',
+  'lotus-lights',
+  'mallige-morning',
+  'marigold-courtyard',
+  'petal-post',
+  'silk-and-kolam',
+  'emerald-arch',
+  'temple-doors',
+  'sealed-in-gold',
+  'peacock-hall-3d',
+  'woodland-birthday',
+  'nam-mane',
+  'little-moon',
+];
+export const templates = [...catalogue.values()].sort(
+  (a, b) =>
+    order.indexOf(a.category) - order.indexOf(b.category) ||
+    sequence.indexOf(a.id) - sequence.indexOf(b.id),
+);
 
 export const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date(date));

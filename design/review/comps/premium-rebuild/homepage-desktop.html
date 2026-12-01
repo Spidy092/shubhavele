@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shubhavele · Homepage Desktop Comp (1440px)</title>
+  <style>
+    :root {
+      --stage: #17121a;
+      --stage-elevated: #211a25;
+      --pearl: #f6f2eb;
+      --pearl-soft: #ede6da;
+      --amber: #efad61;
+      --amber-bright: #ffbf76;
+      --ink: #221b19;
+      --muted: #584c48;
+      --rule: #cfc3b6;
+      --maroon-brand: #5e1d26;
+      --display: "Barlow Condensed", "Arial Narrow", "DIN Condensed", "Roboto Condensed", sans-serif;
+      --body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --kannada: "Noto Sans Kannada", "Tunga", "Kedage", sans-serif;
+      --anno-bg: rgba(23, 18, 26, 0.95);
+      --anno-surface: #1d1621;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: #0d0a0f;
+      color: var(--pearl);
+      font-family: var(--body);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Annotation Bar */
+    .anno-topbar {
+      background: #120d15;
+      border-bottom: 2px dashed var(--amber);
+      padding: 14px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      font-size: 13px;
+      color: var(--pearl);
+    }
+    .anno-topbar-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+    }
+    .anno-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 1.5px dashed var(--amber);
+      background: rgba(239, 173, 97, 0.12);
+      color: var(--amber);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .anno-topbar strong { color: var(--amber); }
+    .anno-topbar-note { color: #d8cfc4; max-width: 680px; }
+
+    /* Comp Viewport Frame */
+    .comp-canvas {
+      padding: 28px 24px 48px;
+    }
+    .artboard {
+      width: 1440px;
+      max-width: 100%;
+      margin: 0 auto;
+      background: var(--pearl);
+      color: var(--ink);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.65);
+      position: relative;
+      overflow: hidden;
+    }
+    .wrap {
+      width: min(100% - 128px, 1232px);
+      margin-inline: auto;
+    }
+
+    /* Annotation Primitives (clearly separated via dashed amber outline) */
+    .anno-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 7px;
+      background: var(--amber);
+      color: var(--stage);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      border-radius: 999px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+    .anno-box {
+      border: 1.5px dashed var(--amber);
+      background: var(--anno-bg);
+      color: var(--pearl);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      border-radius: 4px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .anno-box strong {
+      color: var(--amber);
+      display: block;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+    .anno-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .anno-row .anno-box {
+      flex: 1 1 280px;
+    }
+    .anno-outline {
+      outline: 1.5px dashed var(--amber);
+      outline-offset: 6px;
+    }
+
+    /* Wordmark & Header */
+    .house-hero {
+      background: var(--stage);
+      color: var(--pearl);
+      position: relative;
+      padding-bottom: 72px;
+    }
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 0;
+      gap: 24px;
+    }
+    .brand-wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: var(--pearl);
+      color: var(--maroon-brand);
+      text-decoration: none;
+      border: 1px solid #d9cbb8;
+      min-height: 44px;
+    }
+    .brand-wordmark-arch {
+      width: 20px;
+      height: 24px;
+      border: 2px solid var(--maroon-brand);
+      border-radius: 12px 12px 2px 2px;
+      position: relative;
+      display: inline-block;
+      background: linear-gradient(180deg, rgba(239, 173, 97, 0.25), transparent);
+    }
+    .brand-wordmark-arch::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      border: 1px solid var(--maroon-brand);
+    }
+    .brand-wordmark-text {
+      font-family: var(--display);
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1;
+      color: var(--maroon-brand);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .site-nav a {
+      color: var(--pearl);
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 600;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 2px solid transparent;
+    }
+    .site-nav a:hover { border-bottom-color: var(--amber); }
+
+    /* Hero Layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 48px;
+      align-items: center;
+      padding-top: 24px;
+    }
+    .hero-eyebrow {
+      font-size: 12.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 700;
+      margin: 0 0 14px;
+    }
+    .hero-copy h1 {
+      font-family: var(--display);
+      font-size: 108px;
+      line-height: 0.9;
+      letter-spacing: -0.028em;
+      font-weight: 400;
+      margin: 0 0 22px;
+      color: var(--pearl);
+    }
+    .hero-lead {
+      font-size: 18px;
+      color: #dcd3c8;
+      max-width: 490px;
+      margin: 0 0 28px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 50px;
+      padding: 12px 26px;
+      background: var(--amber);
+      color: #20150e;
+      font-weight: 700;
+      font-size: 15.5px;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .btn-primary:hover { background: var(--amber-bright); }
+    .hero-skip-note {
+      font-size: 13.5px;
+      color: #cfc5b8;
+      border-left: 2px solid rgba(239, 173, 97, 0.55);
+      padding-left: 14px;
+      max-width: 320px;
+    }
+
+    /* Placeholder Art Blocks */
+    .art-placeholder {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .art-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      background: rgba(23, 18, 26, 0.82);
+      color: var(--amber);
+      border: 1px solid rgba(239, 173, 97, 0.45);
+    }
+    .art-direction {
+      background: rgba(23, 18, 26, 0.84);
+      color: var(--pearl);
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.42;
+      border-left: 3px solid var(--amber);
+    }
+    .art-direction span {
+      display: block;
+    }
+    .art-direction b {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .hero-art {
+      height: 460px;
+      background:
+        radial-gradient(circle at 72% 38%, rgba(239, 173, 97, 0.36), transparent 46%),
+        radial-gradient(circle at 30% 78%, rgba(164, 88, 52, 0.28), transparent 52%),
+        linear-gradient(155deg, #2b1d26 0%, #1c141d 55%, #120d15 100%);
+      border-radius: 4px;
+    }
+
+    /* Collection Section */
+    .collection {
+      padding: 64px 0 72px;
+      background: var(--pearl);
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+    .section-head h2, .moods h2, .process h2, .faq h2 {
+      font-family: var(--display);
+      font-size: 68px;
+      line-height: 0.94;
+      letter-spacing: -0.02em;
+      font-weight: 500;
+      margin: 0;
+      color: var(--ink);
+    }
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15.5px;
+      max-width: 440px;
+    }
+
+    .filters-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+    }
+    .filter-tab {
+      font-size: 15px;
+      padding: 8px 2px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      color: var(--muted);
+      border-bottom: 2.5px solid transparent;
+      font-weight: 500;
+    }
+    .filter-tab.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--ink);
+    }
+    .filter-count {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* 3-Column Grid of all 13 Templates */
+    .invite-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 34px 26px;
+    }
+    .invite-card {
+      display: flex;
+      flex-direction: column;
+      background: #fbf8f2;
+      border: 1px solid #dfd4c7;
+      padding: 14px;
+    }
+    .invite-card.is-new {
+      border-color: #bfa16d;
+      background: #fdfaf4;
+    }
+    .card-thumb {
+      height: 260px;
+      margin-bottom: 14px;
+      padding: 14px;
+    }
+    .card-thumb .art-badge {
+      top: 10px;
+      left: 10px;
+      font-size: 10px;
+    }
+    .card-thumb .art-direction {
+      font-size: 11.2px;
+      padding: 9px 11px;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .card-occasion {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card-new-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      background: #221b19;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .invite-card h3 {
+      font-family: var(--display);
+      font-size: 38px;
+      line-height: 0.98;
+      font-weight: 500;
+      margin: 2px 0 6px;
+      color: var(--ink);
+    }
+    .card-couple {
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--ink);
+      margin: 0 0 6px;
+    }
+    .card-line {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    .card-gesture {
+      font-size: 12.5px;
+      color: #4a351c;
+      background: #f1e6d2;
+      padding: 5px 9px;
+      margin-bottom: 10px;
+      border-left: 3px solid var(--amber);
+    }
+    .card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #e6ddd1;
+    }
+    .open-demo {
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      color: var(--ink);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .card-index {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Template Placeholder Swatches */
+    .art-mysuru { background: linear-gradient(145deg, #6b2934 0%, #3a161c 62%, #b98c4c 100%); }
+    .art-lotus { background: linear-gradient(155deg, #1d2a44 0%, #3b263d 55%, #d67689 100%); }
+    .art-mallige { background: linear-gradient(145deg, #d8d1bc 0%, #7d8968 58%, #344731 100%); }
+    .art-marigold { background: linear-gradient(145deg, #d76c1d 0%, #993714 58%, #471a0e 100%); }
+    .art-petal { background: linear-gradient(145deg, #cf8e84 0%, #864549 58%, #f0d7c4 100%); }
+    .art-kolam { background: linear-gradient(145deg, #742228 0%, #441317 55%, #d9b679 100%); }
+    .art-woodland { background: linear-gradient(145deg, #2d4c34 0%, #5c7548 58%, #d2bd7f 100%); }
+    .art-nammane { background: linear-gradient(145deg, #8b4929 0%, #5b2e1a 58%, #e4c69b 100%); }
+    .art-littlemoon { background: linear-gradient(145deg, #26315d 0%, #44558d 58%, #d6dff7 100%); }
+    .art-emerald { background: radial-gradient(circle at 50% 28%, rgba(232, 139, 35, 0.42), transparent 48%), linear-gradient(150deg, #0d3629 0%, #154d3a 58%, #9b742c 100%); }
+    .art-temple { background: linear-gradient(150deg, #4b2b18 0%, #2a170c 58%, #c99242 100%); }
+    .art-sealed { background: linear-gradient(150deg, #5c1922 0%, #2f1419 58%, #d4a64a 100%); }
+    .art-peacock3d { background: radial-gradient(circle at 60% 35%, rgba(65, 165, 149, 0.4), transparent 50%), linear-gradient(150deg, #162a3a 0%, #113a3c 55%, #d79e43 100%); }
+
+    /* Same Wedding, Several Styles Selector Section */
+    .moods {
+      background: #ede5d8;
+      border-block: 1px solid var(--rule);
+      padding: 68px 0;
+    }
+    .moods-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 26px;
+    }
+    .eyebrow {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .moods-wedding-pill {
+      padding: 12px 18px;
+      background: var(--pearl);
+      border: 1px solid var(--rule);
+      font-size: 14px;
+    }
+    .moods-wedding-pill strong { display: block; color: var(--ink); }
+    .moods-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .mood-card {
+      background: var(--pearl);
+      border: 1px solid var(--rule);
+      padding: 18px;
+    }
+    .mood-card.active {
+      border: 2px solid var(--ink);
+      box-shadow: 0 12px 30px rgba(34, 27, 25, 0.08);
+    }
+    .mood-swatch {
+      height: 150px;
+      margin-bottom: 14px;
+    }
+    .mood-swatches-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .mood-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+    .mood-card h3 {
+      font-family: var(--display);
+      font-size: 32px;
+      margin: 0 0 4px;
+      line-height: 1;
+    }
+    .mood-card p {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .mood-state {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border: 1px solid var(--ink);
+    }
+    .mood-card.active .mood-state {
+      background: var(--ink);
+      color: var(--pearl);
+    }
+
+    /* How It Works Section */
+    .process {
+      padding: 72px 0;
+      background: var(--pearl);
+      border-bottom: 1px solid var(--rule);
+    }
+    .process-grid {
+      display: grid;
+      grid-template-columns: 0.85fr 1.15fr;
+      gap: 64px;
+      align-items: center;
+    }
+    .process-art {
+      height: 430px;
+      background: linear-gradient(150deg, #5d2c32 0%, #371d22 55%, #c59b67 100%);
+    }
+    .steps-list {
+      list-style: none;
+      margin: 28px 0 0;
+      padding: 0;
+    }
+    .steps-list li {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 16px;
+      padding: 18px 0;
+      border-top: 1px solid var(--rule);
+    }
+    .step-num {
+      font-family: var(--display);
+      font-size: 30px;
+      color: var(--muted);
+      line-height: 1;
+    }
+    .steps-list strong {
+      display: block;
+      font-size: 17px;
+      margin-bottom: 4px;
+    }
+    .steps-list p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    .feature-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 22px;
+    }
+    .feature-chip {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      background: #ebe2d4;
+      border: 1px solid var(--rule);
+      color: var(--ink);
+    }
+
+    /* FAQ + Footer */
+    .faq {
+      padding: 60px 0 68px;
+      background: var(--pearl);
+    }
+    .faq-grid {
+      display: grid;
+      grid-template-columns: 0.72fr 1.28fr;
+      gap: 40px;
+      align-items: start;
+    }
+    .faq-item {
+      border-bottom: 1px solid var(--rule);
+      padding: 16px 0;
+    }
+    .faq-item:first-child { border-top: 1px solid var(--rule); }
+    .faq-q {
+      font-weight: 700;
+      font-size: 16px;
+      margin: 0 0 6px;
+    }
+    .faq-a {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+
+    .site-footer {
+      background: var(--stage);
+      color: var(--pearl);
+      padding: 26px 0;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .footer-inner p {
+      margin: 0;
+      font-size: 14px;
+      color: #d7cec3;
+    }
+    .footer-link {
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: underline;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Annotation Legend at Foot of File */
+    .anno-legend {
+      width: 1440px;
+      max-width: 100%;
+      margin: 28px auto 0;
+      background: var(--anno-surface);
+      border: 2px dashed var(--amber);
+      padding: 26px 32px;
+      color: var(--pearl);
+    }
+    .anno-legend h2 {
+      font-family: var(--display);
+      font-size: 36px;
+      margin: 0 0 6px;
+      color: var(--amber);
+      letter-spacing: 0.01em;
+    }
+    .anno-legend-sub {
+      margin: 0 0 20px;
+      font-size: 13.5px;
+      color: #d6ccc0;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 24px;
+    }
+    .legend-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(239, 173, 97, 0.45);
+      font-size: 13px;
+    }
+    .legend-item strong { color: var(--amber); }
+
+    @media (max-width: 1120px) {
+      .hero-grid, .process-grid, .faq-grid, .moods-grid, .invite-grid, .legend-grid {
+        grid-template-columns: 1fr;
+      }
+      .wrap { width: calc(100% - 40px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="anno-topbar" role="note" aria-label="Comp annotation header">
+    <div class="anno-topbar-meta">
+      <span class="anno-pill">Comp Annotation</span>
+      <span><strong>File:</strong> design/review/comps/premium-rebuild/homepage-desktop.html</span>
+      <span><strong>Viewport:</strong> 1440px Desktop</span>
+      <span><strong>Direction:</strong> House Lights (Approved)</span>
+    </div>
+    <div class="anno-topbar-note">
+      <strong>Purpose:</strong> Full 13-template studio showcase, mood selector, 3-step onboarding &amp; guest-journey feature map. Pure HTML + inline CSS; no external images or JS.
+    </div>
+  </div>
+
+  <div class="comp-canvas">
+    <main class="artboard">
+
+      <!-- HERO -->
+      <section class="house-hero" aria-labelledby="hero-title">
+        <div class="wrap">
+          <header class="site-header">
+            <a class="brand-wordmark" href="#top" aria-label="Shubhavele home">
+              <span class="brand-wordmark-arch" aria-hidden="true"></span>
+              <span class="brand-wordmark-text">Shubhavele</span>
+            </a>
+            <div class="header-right">
+              <nav class="site-nav" aria-label="Main navigation">
+                <a href="#collection">Collection</a>
+                <a href="#how">How it works</a>
+              </nav>
+            </div>
+          </header>
+
+          <div class="anno-row" style="margin-top: 0; margin-bottom: 14px;">
+            <div class="anno-box">
+              <span class="anno-pin">01</span>
+              <div>
+                <strong>Header &amp; Brand Lockup</strong>
+                Text-based Shubhavele wordmark inside pearl (#f6f2eb) pill backing on #17121a stage (production swaps in public/brand/logo-transparent.webp). Two-link nav keeps first screen uncluttered; 44px min hit areas.
+              </div>
+            </div>
+            <div class="anno-box">
+              <span class="anno-pin">02</span>
+              <div>
+                <strong>Cinematic Hero &amp; Reduced Motion</strong>
+                Full-bleed dark #17121a stage opens directly into Barlow Condensed display headline + amber (#efad61) primary CTA. Hero scene stays still when prefers-reduced-motion: reduce is active; Skip link appears inside every opening.
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <p class="hero-eyebrow">Digital invitations for life’s celebrations</p>
+              <h1 id="hero-title">The evening<br />begins here.</h1>
+              <p class="hero-lead">Interactive Indian wedding and milestone invitations crafted around a real gesture—parting doors, floating lamps, fresh jasmine, and emerald arches—readable without scripting.</p>
+              <div class="hero-actions">
+                <a class="btn-primary" href="#collection">Explore invitations</a>
+                <p class="hero-skip-note"><strong>Guest promise:</strong> Every opening includes a visible <em>Skip to details</em> link, silent initial load, and a reduced-motion path.</p>
+              </div>
+            </div>
+
+            <div class="art-placeholder hero-art anno-outline" role="img" aria-label="Hero placeholder artwork">
+              <span class="art-badge">Placeholder Art · Hero Courtyard</span>
+              <div class="art-direction">
+                <span><b>Crop:</b> Wide 16:10 evening courtyard frame anchored slightly right so display headline sits cleanly over dark shadow.</span>
+                <span><b>Lighting:</b> Warm brass oil-lamp glow cutting through deep dusk plum-charcoal shadow (#17121a).</span>
+                <span><b>Medium:</b> Editorial architectural photography on medium-format film grain.</span>
+                <span><b>Subject:</b> Carved stone veranda doorway draped with fresh jasmine strings and lit brass diyas.</span>
+                <span><b>Emotional intent:</b> Anticipation at twilight—guests stepping from night air into an intimate celebration.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLLECTION (13 TEMPLATES) -->
+      <section class="collection" id="collection" aria-labelledby="collection-title">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <h2>Our collection</h2>
+            </div>
+            <p>All 13 invitations—9 live studio templates plus Emerald Arch and 3 new cinematic wedding concepts. Click any card to try its opening as a guest.</p>
+          </div>
+
+          <div class="filters-bar">
+            <div class="filters" role="group" aria-label="Filter by occasion">
+              <span class="filter-tab active">All (13)</span>
+              <span class="filter-tab">Wedding (10)</span>
+              <span class="filter-tab">Birthday (1)</span>
+              <span class="filter-tab">Housewarming (1)</span>
+              <span class="filter-tab">Baby shower (1)</span>
+            </div>
+            <span class="filter-count">Showing 13 templates in 3-column desktop grid</span>
+          </div>
+
+          <div class="anno-row" style="margin-bottom: 22px; margin-top: 0;">
+            <div class="anno-box">
+              <span class="anno-pin">03</span>
+              <div>
+                <strong>Filter Row &amp; 3-Column Card Rhythm</strong>
+                All / Wedding / Birthday / Housewarming / Baby shower tabs use high-contrast ink underline on pearl ground. 3-column grid maintains consistent card heights, 1.4+ aspect placeholder panels, and unmistakable Open demo links.
+              </div>
+            </div>
+            <div class="anno-box">
+              <span class="anno-pin">04</span>
+              <div>
+                <strong>13-Template Sequence &amp; New Opening Gestures</strong>
+                Cards 1–9 preserve existing catalogue order; Card 10 showcases Emerald Arch (Aarav Nair &amp; Diya Shetty); Cards 11–13 introduce Temple Doors, Sealed in Gold, and Peacock Hall 3D with bespoke opening gestures.
+              </div>
+            </div>
+          </div>
+
+          <div class="invite-grid">
+            <!-- 1. Mysuru Royal -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-mysuru">
+                <span class="art-badge">Placeholder Art · 01</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Centered symmetrical 4:3 arch crop.</span>
+                  <span><b>Lighting:</b> Golden morning sunlight raking across stone.</span>
+                  <span><b>Medium:</b> Editorial location photography.</span>
+                  <span><b>Subject:</b> Sandstone palace arch framed with garnet silk and jasmine.</span>
+                  <span><b>Emotional intent:</b> Heritage warmth and ceremonial poise.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">01 / 13</span></div>
+              <h3>Mysuru Royal</h3>
+              <p class="card-couple">Ira and Dhruv</p>
+              <p class="card-line">A wedding in the palace light with courtyard doors that swing open.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 2. Lotus Lights -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-lotus">
+                <span class="art-badge">Placeholder Art · 02</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Tight overhead 4:3 water-bowl study.</span>
+                  <span><b>Lighting:</b> Blue-hour twilight lit by warm floating flames.</span>
+                  <span><b>Medium:</b> Atmospheric still-life photography.</span>
+                  <span><b>Subject:</b> Pink lotus blossoms beside brass oil lamps in an urli.</span>
+                  <span><b>Emotional intent:</b> Quiet dusk reverence and reflection.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">02 / 13</span></div>
+              <h3>Lotus Lights</h3>
+              <p class="card-couple">Diya and Neil</p>
+              <p class="card-line">A wedding by lamplight where guests tap and turn floating lanterns.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 3. Mallige Morning -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-mallige">
+                <span class="art-badge">Placeholder Art · 03</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Vertical-friendly 4:3 tabletop close-up.</span>
+                  <span><b>Lighting:</b> Crisp early-morning window daylight.</span>
+                  <span><b>Medium:</b> Tactile botanical still-life photography.</span>
+                  <span><b>Subject:</b> Braided jasmine buds, banana leaf, and brass tumbler.</span>
+                  <span><b>Emotional intent:</b> Fresh, unhurried South Indian morning calm.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">03 / 13</span></div>
+              <h3>Mallige Morning</h3>
+              <p class="card-couple">Kavya and Rohan</p>
+              <p class="card-line">Morning filter coffee and parting strands of fresh jasmine.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 4. Marigold Courtyard -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-marigold">
+                <span class="art-badge">Placeholder Art · 04</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Layered foreground-to-courtyard 4:3 frame.</span>
+                  <span><b>Lighting:</b> Bright afternoon sun filtering through flower strings.</span>
+                  <span><b>Medium:</b> Richly saturated documentary photography.</span>
+                  <span><b>Subject:</b> Saffron and vermilion marigold garlands hung in tiers.</span>
+                  <span><b>Emotional intent:</b> Joyful colour and lively courtyard bustle.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">04 / 13</span></div>
+              <h3>Marigold Courtyard</h3>
+              <p class="card-couple">Tara and Arjun</p>
+              <p class="card-line">Sunlit garlands that part aside when guests touch the veil.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 5. Petal Post -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-petal">
+                <span class="art-badge">Placeholder Art · 05</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Flat-lay 4:3 stationery desk composition.</span>
+                  <span><b>Lighting:</b> Soft diffused studio side-light highlighting paper grain.</span>
+                  <span><b>Medium:</b> Macro tactile paper-craft photography.</span>
+                  <span><b>Subject:</b> Cotton deckle-edge card dusted with dried rose petals.</span>
+                  <span><b>Emotional intent:</b> Intimate, personal keepsake warmth.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">05 / 13</span></div>
+              <h3>Petal Post</h3>
+              <p class="card-couple">Naina and Vihaan</p>
+              <p class="card-line">A scratch-to-reveal keepsake card tucked inside floral post.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 6. Silk and Kolam -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-kolam">
+                <span class="art-badge">Placeholder Art · 06</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> High-angle 4:3 threshold composition.</span>
+                  <span><b>Lighting:</b> Warm directional noon light casting crisp weave texture.</span>
+                  <span><b>Medium:</b> Craft-focused macro textile photography.</span>
+                  <span><b>Subject:</b> Crimson Kanjeevaram zari border beside rice-flour kolam.</span>
+                  <span><b>Emotional intent:</b> Auspicious welcome at the family threshold.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-index">06 / 13</span></div>
+              <h3>Silk and Kolam</h3>
+              <p class="card-couple">Meera and Karthik</p>
+              <p class="card-line">Guests trace a glowing threshold kolam path to enter the ceremony.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 7. Woodland Birthday -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-woodland">
+                <span class="art-badge">Placeholder Art · 07</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Centered storybook cover 4:3 framing.</span>
+                  <span><b>Lighting:</b> Dappled forest canopy sunlight.</span>
+                  <span><b>Medium:</b> Hand-painted gouache and ink storybook illustration.</span>
+                  <span><b>Subject:</b> Mossy oak clearing, paper lanterns, and woodland critters.</span>
+                  <span><b>Emotional intent:</b> Playful childhood wonder and open-air curiosity.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Birthday</span><span class="card-index">07 / 13</span></div>
+              <h3>Woodland Birthday</h3>
+              <p class="card-couple">Tara turns seven</p>
+              <p class="card-line">An illustrated storybook cover that turns open into party chapters.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 8. Nam Mane -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-nammane">
+                <span class="art-badge">Placeholder Art · 08</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Eye-level 4:3 architectural threshold crop.</span>
+                  <span><b>Lighting:</b> Soft early-morning golden shaft across teak wood.</span>
+                  <span><b>Medium:</b> Warm architectural lifestyle photography.</span>
+                  <span><b>Subject:</b> Fresh mango-leaf torana above an open timber front door.</span>
+                  <span><b>Emotional intent:</b> Proud, grounded hospitality in a new home.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Housewarming</span><span class="card-index">08 / 13</span></div>
+              <h3>Nam Mane</h3>
+              <p class="card-couple">Ananya and Kiran</p>
+              <p class="card-line">Threshold light warming a new Bengaluru home and gruhapravesha.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 9. Little Moon -->
+            <article class="invite-card">
+              <div class="art-placeholder card-thumb art-littlemoon">
+                <span class="art-badge">Placeholder Art · 09</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Balanced 4:3 arched night-sky diorama.</span>
+                  <span><b>Lighting:</b> Gentle silver moonlight over indigo clouds.</span>
+                  <span><b>Medium:</b> Textured gouache and soft pastel illustration.</span>
+                  <span><b>Subject:</b> Crescent moon cradled behind parting painted blue clouds.</span>
+                  <span><b>Emotional intent:</b> Tender lullaby calm before a new arrival.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Baby shower</span><span class="card-index">09 / 13</span></div>
+              <h3>Little Moon</h3>
+              <p class="card-couple">For Nila and Dev</p>
+              <p class="card-line">Parting painted clouds revealing an afternoon seemantha blessing.</p>
+              <div class="card-footer"><span class="open-demo">Open demo</span></div>
+            </article>
+
+            <!-- 10. Emerald Arch -->
+            <article class="invite-card is-new">
+              <div class="art-placeholder card-thumb art-emerald">
+                <span class="art-badge">Placeholder Art · 10 · Featured</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Tall centered arch crop keeping peacock crest clear of edges.</span>
+                  <span><b>Lighting:</b> Warm amber courtyard uplights against deep emerald shadow.</span>
+                  <span><b>Medium:</b> Layered architectural illustration with gold-leaf texture.</span>
+                  <span><b>Subject:</b> Deep-emerald and gold peacock arch hung with marigold swags.</span>
+                  <span><b>Emotional intent:</b> Lush botanical grandeur for a two-day celebration.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-new-tag">Flagship New</span></div>
+              <h3>Emerald Arch</h3>
+              <p class="card-couple">Aarav Nair and Diya Shetty</p>
+              <p class="card-line">The Palm Courtyard, Bengaluru · Haldi &amp; Mehendi Fri 12 Feb 2027 · Wedding Sat 13 Feb 2027.</p>
+              <div class="card-gesture"><strong>Opening gesture:</strong> Pull open the deep-emerald, gold and marigold peacock arch.</div>
+              <div class="card-footer"><span class="open-demo">Open demo</span><span class="card-index">10 / 13</span></div>
+            </article>
+
+            <!-- 11. Temple Doors -->
+            <article class="invite-card is-new">
+              <div class="art-placeholder card-thumb art-temple">
+                <span class="art-badge">Placeholder Art · 11 · New Concept</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Symmetrical 4:3 twin-door seam down exact center.</span>
+                  <span><b>Lighting:</b> Low brass lamp glow catching carved teak relief.</span>
+                  <span><b>Medium:</b> Tactile architectural photography with warm brass highlights.</span>
+                  <span><b>Subject:</b> Twin carved temple doors with heavy brass bells and kumkum.</span>
+                  <span><b>Emotional intent:</b> Sacred stillness before stepping into the mandapa.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-new-tag">New Concept</span></div>
+              <h3>Temple Doors</h3>
+              <p class="card-couple">Saanvi and Aditya</p>
+              <p class="card-line">Morning bells, sandalwood thresholds, and sunlit stone pillars.</p>
+              <div class="card-gesture"><strong>Opening gesture:</strong> Carved temple doors parting on a horizontal drag or tap.</div>
+              <div class="card-footer"><span class="open-demo">Open demo</span><span class="card-index">11 / 13</span></div>
+            </article>
+
+            <!-- 12. Sealed in Gold -->
+            <article class="invite-card is-new">
+              <div class="art-placeholder card-thumb art-sealed">
+                <span class="art-badge">Placeholder Art · 12 · New Concept</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Diagonal 4:3 envelope close-up centering the wax crest.</span>
+                  <span><b>Lighting:</b> Raking golden studio light gleaming on raised wax edges.</span>
+                  <span><b>Medium:</b> Macro stationery photography on handmade cotton rag.</span>
+                  <span><b>Subject:</b> Deep plum envelope closed by a gold-dusted vermilion wax seal.</span>
+                  <span><b>Emotional intent:</b> Intimate heirloom ceremony, unhurried and personal.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-new-tag">New Concept</span></div>
+              <h3>Sealed in Gold</h3>
+              <p class="card-couple">Rhea and Kabir</p>
+              <p class="card-line">An heirloom keepsake letter bound in heavy cotton paper and brass.</p>
+              <div class="card-gesture"><strong>Opening gesture:</strong> Wax-seal envelope that cracks open and lifts the flap.</div>
+              <div class="card-footer"><span class="open-demo">Open demo</span><span class="card-index">12 / 13</span></div>
+            </article>
+
+            <!-- 13. Peacock Hall 3D -->
+            <article class="invite-card is-new">
+              <div class="art-placeholder card-thumb art-peacock3d">
+                <span class="art-badge">Placeholder Art · 13 · New Concept</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> 3/4 isometric perspective crop keeping all four card corners visible.</span>
+                  <span><b>Lighting:</b> Specular brass rim-light across teal lacquer and gold foil.</span>
+                  <span><b>Medium:</b> Layered 3D-rendered papercraft and etched brass diorama.</span>
+                  <span><b>Subject:</b> Multi-plane peacock pavilion card suspended over a dark stage.</span>
+                  <span><b>Emotional intent:</b> Theatrical wonder with responsive tactile depth.</span>
+                </div>
+              </div>
+              <div class="card-meta"><span class="card-occasion">Wedding</span><span class="card-new-tag">New Concept</span></div>
+              <h3>Peacock Hall 3D</h3>
+              <p class="card-couple">Ishita and Nikhil</p>
+              <p class="card-line">Evening courtyard lanterns framed inside a faceted brass keepsake.</p>
+              <div class="card-gesture"><strong>Opening gesture:</strong> 3D card that tilts with pointer/touch and spins open.</div>
+              <div class="card-footer"><span class="open-demo">Open demo</span><span class="card-index">13 / 13</span></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SAME WEDDING, SEVERAL STYLES SELECTOR -->
+      <section class="moods" aria-labelledby="moods-title">
+        <div class="wrap">
+          <div class="moods-head">
+            <div>
+              <p class="eyebrow">Same wedding, several styles</p>
+              <h2 id="moods-title">One wedding, three moods.</h2>
+            </div>
+            <div class="moods-wedding-pill">
+              <strong>Sample fixture: Aarav Nair &amp; Diya Shetty</strong>
+              <span>Sat 13 Feb 2027 · The Palm Courtyard, Bengaluru · Dates &amp; RSVP stay intact across styles</span>
+            </div>
+          </div>
+
+          <div class="anno-row" style="margin-top: 0; margin-bottom: 20px;">
+            <div class="anno-box">
+              <span class="anno-pin">05</span>
+              <div>
+                <strong>Same Wedding, Several Styles Selector</strong>
+                Demonstrates a single couple’s event data (names, two functions, venue) previewed across three distinct visual moods without re-typing details. Hosts compare palette, type mood, and opening gesture side by side.
+              </div>
+            </div>
+          </div>
+
+          <div class="moods-grid anno-outline">
+            <article class="mood-card active">
+              <div class="art-placeholder mood-swatch art-emerald">
+                <span class="art-badge">Mood 1 · Active</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Arch crest crop · <b>Lighting:</b> Amber uplight · <b>Medium:</b> Gold-leaf illustration · <b>Subject:</b> Emerald peacock arch · <b>Intent:</b> Lush evening grandeur.</span>
+                </div>
+              </div>
+              <div class="mood-swatches-bar" aria-hidden="true">
+                <span class="mood-dot" style="background:#0f2d24"></span>
+                <span class="mood-dot" style="background:#d4a64a"></span>
+                <span class="mood-dot" style="background:#e88b23"></span>
+              </div>
+              <h3>Emerald Arch</h3>
+              <p>Deep emerald, antique gold, and marigold swags for Aarav &amp; Diya’s two-day celebration.</p>
+              <span class="mood-state">Selected mood</span>
+            </article>
+
+            <article class="mood-card">
+              <div class="art-placeholder mood-swatch art-mysuru">
+                <span class="art-badge">Mood 2 · Heritage</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Palace doorway · <b>Lighting:</b> Golden morning sun · <b>Medium:</b> Film photography · <b>Subject:</b> Sandstone &amp; garnet silk · <b>Intent:</b> Regal stillness.</span>
+                </div>
+              </div>
+              <div class="mood-swatches-bar" aria-hidden="true">
+                <span class="mood-dot" style="background:#55252d"></span>
+                <span class="mood-dot" style="background:#ead4b8"></span>
+                <span class="mood-dot" style="background:#b98c4c"></span>
+              </div>
+              <h3>Mysuru Royal</h3>
+              <p>Same names, dates, and Bengaluru venue translated into sandstone, silk, and parting palace doors.</p>
+              <span class="mood-state">Preview mood</span>
+            </article>
+
+            <article class="mood-card">
+              <div class="art-placeholder mood-swatch art-mallige">
+                <span class="art-badge">Mood 3 · Daylight</span>
+                <div class="art-direction">
+                  <span><b>Crop:</b> Tabletop close-up · <b>Lighting:</b> Crisp morning window · <b>Medium:</b> Botanical photo · <b>Subject:</b> Jasmine &amp; banana leaf · <b>Intent:</b> Quiet warmth.</span>
+                </div>
+              </div>
+              <div class="mood-swatches-bar" aria-hidden="true">
+                <span class="mood-dot" style="background:#f6f2eb"></span>
+                <span class="mood-dot" style="background:#344731"></span>
+                <span class="mood-dot" style="background:#d8a33a"></span>
+              </div>
+              <h3>Mallige Morning</h3>
+              <p>Same Aarav &amp; Diya celebration restyled in crisp ivory, garden green, and parting jasmine garlands.</p>
+              <span class="mood-state">Preview mood</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section class="process" id="how" aria-labelledby="process-title">
+        <div class="wrap">
+          <div class="anno-row" style="margin-top: 0; margin-bottom: 24px;">
+            <div class="anno-box">
+              <span class="anno-pin">06</span>
+              <div>
+                <strong>How It Works &amp; Guest-Journey Feature Map</strong>
+                Three-step editorial flow introduces host personalization and surfaces the six core product pillars (cinematic opening + skip, per-function RSVP + meal preference, personalised guest links + wishes wall, English + Kannada toggle, save-the-date / day-of banner / display-only UPI QR).
+              </div>
+            </div>
+          </div>
+
+          <div class="process-grid">
+            <div class="art-placeholder process-art">
+              <span class="art-badge">Placeholder Art · Tactile Details</span>
+              <div class="art-direction">
+                <span><b>Crop:</b> 4:5 angled tabletop detail leaving upper corner dark for badge legibility.</span>
+                <span><b>Lighting:</b> Soft warm side-light catching cotton paper texture and silk folds.</span>
+                <span><b>Medium:</b> Still-life studio photography.</span>
+                <span><b>Subject:</b> Garnet silk, fresh mallige buds, brass seal, and textured invitation paper.</span>
+                <span><b>Emotional intent:</b> Craftsmanship—bridging physical invitation rituals with browser convenience.</span>
+              </div>
+            </div>
+
+            <div>
+              <p class="eyebrow">How it works</p>
+              <h2 id="process-title">An invitation<br />with your story in it.</h2>
+              <ol class="steps-list">
+                <li>
+                  <span class="step-num">01</span>
+                  <div>
+                    <strong>Choose an opening &amp; mood</strong>
+                    <p>Try each gesture—from the Emerald Arch and Temple Doors to Sealed in Gold—with a visible Skip to details link and reduced-motion support.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-num">02</span>
+                  <div>
+                    <strong>Personalise functions, guests &amp; language</strong>
+                    <p>Edit couple names, multi-day schedules, English and Kannada greeting copy, and per-guest links (`Dear Guest`) with live DOM preview.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-num">03</span>
+                  <div>
+                    <strong>Collect RSVPs &amp; share day-of updates</strong>
+                    <p>Guests confirm per-function attendance and Veg / Non-veg / Jain meals, leave notes on the Wishes Wall, view Save-the-date &amp; day-of banners, or scan a display-only gift QR placeholder.</p>
+                  </div>
+                </li>
+              </ol>
+              <div class="feature-chips" aria-label="Included product capabilities">
+                <span class="feature-chip">Skip to details + reduced motion</span>
+                <span class="feature-chip">Per-function RSVP (Veg / Non-veg / Jain)</span>
+                <span class="feature-chip">Personalised guest links + Wishes wall</span>
+                <span class="feature-chip">English + Kannada toggle</span>
+                <span class="feature-chip">Save-the-date + Day-of banner</span>
+                <span class="feature-chip">Display-only UPI gift QR</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="faq" aria-labelledby="faq-title">
+        <div class="wrap">
+          <div class="faq-grid">
+            <div>
+              <h2 id="faq-title">A few details</h2>
+              <div class="anno-box" style="margin-top: 18px;">
+                <span class="anno-pin">07</span>
+                <div>
+                  <strong>No-Script Readability &amp; Accessibility</strong>
+                  All FAQ answers, dates, venues, and schedules remain visible as plain DOM text without JavaScript. Reduced-motion and silent-load behavior are stated upfront.
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="faq-item">
+                <p class="faq-q">Do guests need an app?</p>
+                <p class="faq-a">No. Every invitation opens directly in a mobile or desktop browser, with readable event details, calendar download, and directions even without scripting.</p>
+              </div>
+              <div class="faq-item">
+                <p class="faq-q">Can guests skip the opening?</p>
+                <p class="faq-a">Yes. Every template includes an explicit Skip to details link beside the opening action and honors the device’s prefers-reduced-motion setting automatically.</p>
+              </div>
+              <div class="faq-item">
+                <p class="faq-q">How do bilingual Kannada text and RSVP preferences work?</p>
+                <p class="faq-a">Guests can switch between English and Kannada copy at any time, and confirm attendance, headcount, and Veg / Non-veg / Jain meals separately for each function.</p>
+              </div>
+              <div class="faq-item">
+                <p class="faq-q">Are live payments or guest tracking active in these demos?</p>
+                <p class="faq-a">No. All names, wishes, guest links, and the UPI gift QR panel are fictional fixtures marked display only, with no real payment or tracking.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="site-footer">
+        <div class="wrap footer-inner">
+          <a class="brand-wordmark" href="#top" aria-label="Shubhavele home">
+            <span class="brand-wordmark-arch" aria-hidden="true"></span>
+            <span class="brand-wordmark-text">Shubhavele</span>
+          </a>
+          <p>Digital invitations for life’s celebrations · Fictional studio comps · House Lights identity</p>
+          <a class="footer-link" href="#collection">The collection</a>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ANNOTATION LEGEND -->
+    <section class="anno-legend" aria-label="Annotation legend">
+      <h2>Annotation Legend · Homepage Desktop (1440px)</h2>
+      <p class="anno-legend-sub">All numbered callouts correspond to dashed-amber overlays above. Comp UI uses House Lights tokens (#17121a, #f6f2eb, #efad61, #221b19) and system condensed/sans stacks approximating Barlow Condensed &amp; DM Sans.</p>
+      <div class="legend-grid">
+        <div class="legend-item"><span class="anno-pin">01</span><div><strong>Header &amp; Brand Wordmark:</strong> Text wordmark on #f6f2eb backing pill over #17121a stage; 2 primary nav anchors (Collection, How it works).</div></div>
+        <div class="legend-item"><span class="anno-pin">02</span><div><strong>Dark Stage Hero &amp; Motion Intent:</strong> Barlow Condensed headline “The evening begins here.” + amber CTA “Explore invitations” + right-anchored courtyard placeholder with art direction + visible Skip &amp; reduced-motion promise.</div></div>
+        <div class="legend-item"><span class="anno-pin">03</span><div><strong>Occasion Filter Row:</strong> All, Wedding, Birthday, Housewarming, Baby shower filter controls above the 3-column grid.</div></div>
+        <div class="legend-item"><span class="anno-pin">04</span><div><strong>All 13 Templates in Order:</strong> 9 existing templates followed by Emerald Arch (Aarav Nair &amp; Diya Shetty) and 3 new concepts (Temple Doors, Sealed in Gold, Peacock Hall 3D), each with art direction &amp; opening gesture.</div></div>
+        <div class="legend-item"><span class="anno-pin">05</span><div><strong>Same Wedding, Several Styles:</strong> Interactive mood selector concept showing one wedding fixture across Emerald Arch, Mysuru Royal, and Mallige Morning.</div></div>
+        <div class="legend-item"><span class="anno-pin">06</span><div><strong>How It Works &amp; Feature Map:</strong> Three-step flow explicitly placing guest links, wishes wall, per-function RSVP, Kannada toggle, save-the-date, day-of banner, and display-only gift QR.</div></div>
+        <div class="legend-item"><span class="anno-pin">07</span><div><strong>No-Script FAQ &amp; Dark Stage Footer:</strong> Plain-DOM Q&amp;A confirming reduced-motion, skip link, and zero live payment/tracking, closing on a dark #17121a footer.</div></div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

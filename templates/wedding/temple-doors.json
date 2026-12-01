@@ -1,0 +1,71 @@
+{
+  "id": "temple-doors",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Temple Doors",
+  "occasion": "Wedding",
+  "title": "Saanvi & Aditya",
+  "subtitle": "Vows as the temple doors part at dawn.",
+  "date": "2027-03-06T09:00:00+05:30",
+  "city": "Mysuru, Karnataka",
+  "venue": "Ananda Kalyana Mantapa, Mysuru",
+  "description": "Join us as the carved temple doors part and the morning begins with flowers, music, and family.",
+  "scene": "The temple doors",
+  "art": {
+    "src": "/art/temple-doors.webp",
+    "alt": "Warm sandstone and terracotta carved temple door panels accented with gold lotus geometry on a cream field."
+  },
+  "opening": {
+    "type": "temple-doors",
+    "label": "Part the temple doors",
+    "duration": 900,
+    "hint": "Drag the doors apart"
+  },
+  "greeting": "ಸಾನ್ವಿ ಮತ್ತು ಆದಿತ್ಯ — ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:00",
+      "label": "Welcome & filter coffee"
+    },
+    {
+      "time": "09:00",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "11:30",
+      "label": "Blessings & flower shower"
+    },
+    {
+      "time": "12:30",
+      "label": "Traditional lunch"
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/details.webp",
+      "alt": "Folded silk beside jasmine and invitation paper"
+    },
+    {
+      "src": "/art/pavilion.webp",
+      "alt": "Flower strings draped from a garden pavilion"
+    }
+  ],
+  "story": {
+    "title": "A chance meeting by the Mysuru palace gates.",
+    "body": "Saanvi and Aditya first met over filter coffee near the Mysuru palace, and kept meeting on morning walks past the same flower sellers. They are opening the temple doors at dawn with family, flowers, and music.",
+    "art": {
+      "src": "/art/story-wedding.webp",
+      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+    }
+  }
+}
