@@ -151,6 +151,13 @@ const categories = templates.filter(
   if (filters) {
     filters.hidden = false;
     applyFilter('all');
+    const syncFilterFade = () => {
+      const atEnd = filters.scrollWidth <= filters.clientWidth + 1 || filters.scrollLeft + filters.clientWidth >= filters.scrollWidth - 2;
+      filters.dataset.scrollEnd = String(atEnd);
+    };
+    syncFilterFade();
+    filters.addEventListener('scroll', syncFilterFade, { passive: true });
+    window.addEventListener('resize', syncFilterFade);
     filters.addEventListener('click', (event) => {
       event.target instanceof HTMLButtonElement &&
         event.target.dataset.filter &&

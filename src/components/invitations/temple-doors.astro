@@ -210,12 +210,24 @@ const qrRects: [number, number, number, number][] = [
 
         {milestones && milestones.length > 0 && (
           <div class="td-milestones td-rv">
-            {milestones.map((m) => (
-              <div class="td-milestone">
+            {milestones.map((m, idx) => (
+              <div class="td-milestone" data-reveal>
                 <span class="td-diya-dot" aria-hidden="true"></span>
                 <span class="td-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <p>{m.body}</p>
+                <button
+                  type="button"
+                  class="td-utility td-milestone-toggle"
+                  data-tap-reveal
+                  aria-expanded="false"
+                  aria-controls={`td-milestone-note-${idx}`}
+                  data-label-open="Read milestone"
+                  data-label-close="Hide milestone"
+                  hidden
+                >
+                  Read milestone
+                </button>
+                <p class="td-milestone-body" id={`td-milestone-note-${idx}`} data-reveal-target>{m.body}</p>
               </div>
             ))}
           </div>
@@ -275,6 +287,40 @@ const qrRects: [number, number, number, number][] = [
             Add to calendar
           </a>
         </div>
+      </section>
+
+      <!-- 6b. Sandstone/brass scratch revealing the muhurtham time (calm tone, no burst) -->
+      <section class="td-section td-scratch-section" aria-labelledby="scratch-title">
+        <p class="td-kicker td-rv">Sacred Hour</p>
+        <h2 id="scratch-title" class="td-title td-rv">Scratch for the Muhurtham</h2>
+        <p class="td-lead td-rv">Gently brush away the brass foil to uncover the morning muhurtham time.</p>
+        <div
+          class="td-scratch-wrap td-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE BRASS FOIL ✦"
+          data-scratch-sublabel="uncover the muhurtham hour"
+          data-scratch-colors="#c89643,#e8c67d,#9c6b27"
+          data-scratch-ink="#2d1a0f"
+          data-scratch-accent="rgba(78, 30, 15, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at dawn!"
+        >
+          <div class="td-scratch-under" data-scratch-under>
+            <p class="td-kicker">Muhurtham Hour</p>
+            <p class="td-scratch-time">{formatTime(localDate.split('T')[1])} IST</p>
+            <p class="td-scratch-meta">{formatDate(date)} · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="td-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the muhurtham time"
+          ></canvas>
+        </div>
+        <div class="td-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="td-hint" data-scratch-hint>Scratch the brass foil to reveal</p>
+        <button type="button" class="td-btn td-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the muhurtham without scratching
+        </button>
       </section>
 
       <!-- 7. Event details -->

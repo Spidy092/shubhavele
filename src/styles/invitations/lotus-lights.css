@@ -320,6 +320,8 @@ html.js .ll-rv.in {
 /* ---------- Hero ---------- */
 .ll-hero {
   padding-top: 32px;
+  margin-inline: auto;
+  text-align: center;
 }
 
 .ll-hero-names {
@@ -703,6 +705,7 @@ html.js .ll-rv.in {
   font-size: clamp(1.55rem, 5vw, 2.35rem);
   color: var(--ll-teal);
   margin: 8px 0 0;
+  text-wrap: balance;
 }
 
 /* ---------- 6. Evening Cards ---------- */
@@ -887,6 +890,18 @@ html.js .ll-rv.in {
 @media (min-width: 640px) {
   .ll-details-grid {
     grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+
+  .ll-details-grid .ll-soft-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ll-details-grid .ll-venue-actions {
+    margin-top: auto;
+    padding-top: 16px;
   }
 }
 
@@ -1334,6 +1349,113 @@ html.js .ll-rv.in {
   text-align: center;
 }
 
+/* ---------- Silver-aqua scratch & lotus card tap-reveal ---------- */
+.ll-scratch-section {
+  text-align: center;
+}
+
+.ll-scratch-wrap {
+  position: relative;
+  max-width: 34rem;
+  margin: 18px auto 0;
+  border-radius: 24px;
+  border: 1.5px solid var(--ll-gold);
+  background: var(--ll-paper);
+  overflow: hidden;
+  box-shadow: var(--ll-shadow);
+}
+
+.ll-scratch-under {
+  padding: 28px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.ll-scratch-venue {
+  margin: 0;
+  font-family: var(--ll-serif);
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  font-weight: 600;
+  color: var(--ll-teal);
+}
+
+.ll-scratch-meta {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ll-teal-soft);
+}
+
+.ll-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.65s ease;
+}
+
+.ll-scratch-canvas.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ll-rail {
+  height: 6px;
+  background: rgba(20, 82, 78, 0.14);
+  border-radius: 99px;
+  overflow: hidden;
+  max-width: 280px;
+  margin: 14px auto 0;
+}
+
+.ll-rail i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--ll-lotus), var(--ll-teal));
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.ll-scratch-reveal-btn {
+  margin-top: 12px;
+}
+
+.ll-card-toggle {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.ll-evening-note[data-reveal-target] {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(201, 168, 106, 0.45);
+}
+
+.ll-evening-card.revealed .ll-evening-note {
+  animation: llRevealIn 0.28s ease;
+}
+
+@keyframes llRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not(.js) .ll-scratch-canvas,
+html:not(.js) .ll-scratch-reveal-btn,
+html:not(.js) .ll-rail,
+html:not(.js) [data-scratch-hint],
+html:not(.js) [data-tap-reveal] {
+  display: none;
+}
+
 /* ---------- Reduced Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .ll-lamp-dot {
@@ -1345,8 +1467,14 @@ html.js .ll-rv.in {
   .ll-scene-back,
   .ll-rv,
   .ll-gallery-trigger,
-  .ll-pill-btn {
+  .ll-pill-btn,
+  .ll-scratch-canvas,
+  .ll-rail i {
     transition-duration: 0.01ms !important;
+  }
+
+  .ll-evening-card.revealed .ll-evening-note {
+    animation: none !important;
   }
 
   html.js .ll-rv {

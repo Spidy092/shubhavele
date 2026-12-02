@@ -238,12 +238,24 @@ const qrRects: [number, number, number, number][] = [
         )}
         {milestones && milestones.length > 0 && (
           <div class="ph-milestones ph-rv">
-            {milestones.map((m) => (
-              <div class="ph-milestone">
+            {milestones.map((m, idx) => (
+              <div class="ph-milestone" data-reveal>
                 <span class="ph-feather-dot" aria-hidden="true"></span>
                 <span class="ph-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <p>{m.body}</p>
+                <button
+                  type="button"
+                  class="ph-utility ph-feather-toggle"
+                  data-tap-reveal
+                  aria-expanded="false"
+                  aria-controls={`ph-feather-note-${idx}`}
+                  data-label-open="Reveal feather note"
+                  data-label-close="Hide feather note"
+                  hidden
+                >
+                  Reveal feather note
+                </button>
+                <p class="ph-milestone-body" id={`ph-feather-note-${idx}`} data-reveal-target>{m.body}</p>
               </div>
             ))}
           </div>
@@ -303,6 +315,40 @@ const qrRects: [number, number, number, number][] = [
             </a>
           </div>
         )}
+      </section>
+
+      <!-- 8b. Peacock-teal foil scratch revealing the wedding date -->
+      <section class="ph-section ph-scratch-section" aria-labelledby="scratch-title">
+        <p class="ph-kicker ph-rv">Teal &amp; Gold Foil</p>
+        <h2 id="scratch-title" class="ph-title ph-rv">Scratch for the Wedding Date</h2>
+        <p class="ph-lead ph-rv">Brush away the peacock-teal foil to reveal the celebration date.</p>
+        <div
+          class="ph-scratch-wrap ph-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE PEACOCK FOIL ✦"
+          data-scratch-sublabel="uncover the morning date"
+          data-scratch-colors="#0d4d52,#1a7a78,#072b33"
+          data-scratch-ink="#f3dc9f"
+          data-scratch-accent="rgba(212, 166, 74, 0.24)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at The Peacock Hall!"
+        >
+          <div class="ph-scratch-under" data-scratch-under>
+            <p class="ph-kicker">Save the Date</p>
+            <p class="ph-scratch-date">{formatDate(date)}</p>
+            <p class="ph-scratch-meta">{formatTime(localDate.split('T')[1])} IST · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="ph-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding date"
+          ></canvas>
+        </div>
+        <div class="ph-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="ph-hint" data-scratch-hint>Scratch the peacock foil to reveal</p>
+        <button type="button" class="ph-btn ph-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the date without scratching
+        </button>
       </section>
 
       <!-- 9. Details section (#details): You Are Invited -->

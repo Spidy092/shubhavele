@@ -944,7 +944,18 @@ html.js .ea-rv.ea-d3 {
 @media (min-width: 620px) {
   .ea-details-grid {
     grid-template-columns: 1.25fr 0.75fr;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .ea-details-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ea-venue-actions {
+    margin-top: auto;
+    padding-top: 14px;
   }
 }
 
@@ -973,7 +984,7 @@ html.js .ea-rv.ea-d3 {
 
 .ea-schedule-list li {
   display: grid;
-  grid-template-columns: 5.5rem 1fr;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
   padding: 9px 0;
@@ -997,6 +1008,10 @@ html.js .ea-rv.ea-d3 {
   align-items: center;
   gap: 10px 14px;
   margin-top: 14px;
+}
+
+.ea-nowrap {
+  white-space: nowrap;
 }
 
 /* ---------- Countdown ---------- */
@@ -1117,7 +1132,9 @@ html.js .ea-rv.ea-d3 {
 }
 
 html:not(.js) .ea-scratch-canvas,
-html:not(.js) .ea-scratch-reveal-btn {
+html:not(.js) .ea-scratch-reveal-btn,
+html:not(.js) .ea-rail,
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 

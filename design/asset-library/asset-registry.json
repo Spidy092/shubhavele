@@ -920,5 +920,149 @@
   "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
   "rights": "Fictional demo artwork; original procedural art, no third-party source.",
   "artDirection": "Stack of gold-sealed letters tied with crimson ribbon beside a brass-and-rosewood wax seal stamp. Kept correspondence and anticipation."
+ },
+ {
+  "asset": "public/art/naadu.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Storybook Kerala village hero: pale sky blue, paddy-green hills, a blue train crossing on a track, coconut palms, two farmers, egrets and a white cow with her calf on an orange road, orange and yellow petals falling."
+ },
+ {
+  "asset": "public/art/naadu-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Storybook Kerala village hero: pale sky blue, paddy-green hills, a blue train crossing on a track, coconut palms, two farmers, egrets and a white cow with her calf on an orange road, orange and yellow petals falling."
+ },
+ {
+  "asset": "public/art/naadu-street.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Village street scene: a traditional Kerala house with a tiled roof and a cream signboard, a tea shop with an orange awning, a milkman with cans, a man with a bicycle and a motorcycle on a curving orange road, coconut palm and paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-street-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Village street scene: a traditional Kerala house with a tiled roof and a cream signboard, a tea shop with an orange awning, a milkman with cans, a man with a bicycle and a motorcycle on a curving orange road, coconut palm and paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-bus.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. A red and yellow Kerala state-style bus in side view on the village road, cream destination board above the windshield, headlights and yellow stripe, coconut palms and paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-bus-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. A red and yellow Kerala state-style bus in side view on the village road, cream destination board above the windshield, headlights and yellow stripe, coconut palms and paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-photo-1.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside — the first meeting."
+ },
+ {
+  "asset": "public/art/naadu-photo-1-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside — the first meeting."
+ },
+ {
+  "asset": "public/art/naadu-photo-2.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Two people waiting together at a village bus stand shelter while a red bus pulls in, paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-photo-2-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Two people waiting together at a village bus stand shelter while a red bus pulls in, paddy fields behind."
+ },
+ {
+  "asset": "public/art/naadu-photo-3.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Two people walking the bund between green paddy fields, egrets nearby, the blue train in the distance and hills behind."
+ },
+ {
+  "asset": "public/art/naadu-photo-3-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Two people walking the bund between green paddy fields, egrets nearby, the blue train in the distance and hills behind."
+ },
+ {
+  "asset": "public/art/naadu-chai.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. A glass of amber chai steaming on a wooden table with a bunch of bananas, the blue train and farmers in the paddy field behind."
+ },
+ {
+  "asset": "public/art/naadu-chai-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. A glass of amber chai steaming on a wooden table with a bunch of bananas, the blue train and farmers in the paddy field behind."
+ },
+ {
+  "asset": "public/art/naadu-sunset.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Pink and peach sunset sky with a low sun, dark palm silhouettes, the blue train crossing a green field, birds in the evening sky."
+ },
+ {
+  "asset": "public/art/naadu-sunset-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Pink and peach sunset sky with a low sun, dark palm silhouettes, the blue train crossing a green field, birds in the evening sky."
  }
 ]

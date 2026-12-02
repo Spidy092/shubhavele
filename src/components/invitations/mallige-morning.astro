@@ -165,6 +165,40 @@ const qrRects: [number, number, number, number][] = [
         </div>
       </section>
 
+      <!-- 2b. Jasmine-white foil scratch revealing a morning blessing -->
+      <section class="mm-section mm-scratch-section" aria-labelledby="scratch-title">
+        <p class="mm-kicker mm-rv">Dawn Note</p>
+        <h2 id="scratch-title" class="mm-title mm-rv">Scratch for a Morning Blessing</h2>
+        <p class="mm-lead mm-rv">Brush away the jasmine foil for a note from Kavya &amp; Rohan.</p>
+        <div
+          class="mm-scratch-wrap mm-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE JASMINE FOIL ✦"
+          data-scratch-sublabel="uncover a morning blessing"
+          data-scratch-colors="#eef3e8,#fffdf7,#d7e3d1"
+          data-scratch-ink="#1f4028"
+          data-scratch-accent="rgba(62, 122, 78, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — come early for filter coffee!"
+        >
+          <div class="mm-scratch-under" data-scratch-under>
+            <p class="mm-kicker">{story?.title ?? template.subtitle}</p>
+            <p class="mm-scratch-blessing">{story?.body ?? template.description}</p>
+            <p class="mm-scratch-date">{formatDate(date)} · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="mm-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the morning blessing"
+          ></canvas>
+        </div>
+        <div class="mm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="mm-hint" data-scratch-hint>Scratch the jasmine foil to reveal</p>
+        <button type="button" class="mm-btn mm-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the blessing without scratching
+        </button>
+      </section>
+
       <!-- 3. Event Details (#details FIRST) -->
       <section class="mm-section" id="details" aria-labelledby="details-title">
         <div class="mm-guest-bar mm-rv">
@@ -248,11 +282,25 @@ const qrRects: [number, number, number, number][] = [
           <div class="mm-sunrise-arc" aria-hidden="true"></div>
           <ol class="mm-sunrise-steps">
             {template.schedule.map((entry, idx) => (
-              <li class="mm-sunrise-step">
+              <li class="mm-sunrise-step" data-reveal>
                 <span class="mm-sun-dot" aria-hidden="true"></span>
                 <time class="mm-sunrise-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
                 <h3>{entry.label}</h3>
-                <p>{morningNotes[idx] ?? 'Among the garden trees.'}</p>
+                <button
+                  type="button"
+                  class="mm-utility mm-step-toggle"
+                  data-tap-reveal
+                  aria-expanded="false"
+                  aria-controls={`mm-step-note-${idx}`}
+                  data-label-open="Reveal morning note"
+                  data-label-close="Hide morning note"
+                  hidden
+                >
+                  Reveal morning note
+                </button>
+                <p class="mm-step-note" id={`mm-step-note-${idx}`} data-reveal-target>
+                  {morningNotes[idx] ?? 'Among the garden trees.'}
+                </p>
               </li>
             ))}
           </ol>

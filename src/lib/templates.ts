@@ -95,6 +95,7 @@ const sequence = [
   'temple-doors',
   'sealed-in-gold',
   'peacock-hall-3d',
+  'naadu',
   'woodland-birthday',
   'nam-mane',
   'little-moon',

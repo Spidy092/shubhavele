@@ -927,15 +927,16 @@ html.js .pp-rv.in {
 }
 
 .pp-postcard {
-  padding: 16px 14px;
+  padding: 14px;
   border-radius: 10px;
   background: var(--pp-blush);
   border: 1.5px solid var(--pp-blush-deep);
   box-shadow: 0 6px 14px rgba(110, 36, 56, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
+  min-height: 0;
 }
 
 .pp-postcard-top {
@@ -979,10 +980,22 @@ html.js .pp-rv.in {
 }
 
 .pp-postcard-lines {
-  margin-top: auto;
-  padding-top: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
   display: grid;
   gap: 6px;
+}
+
+@media (min-width: 600px) {
+  .pp-postcard {
+    padding: 16px 14px;
+    gap: 6px;
+  }
+
+  .pp-postcard-lines {
+    margin-top: auto;
+    padding-top: 8px;
+  }
 }
 
 .pp-postcard-lines span {
@@ -1383,10 +1396,14 @@ html.js .pp-rv.in {
     align-items: center;
     justify-content: space-between;
   }
+
+  .pp-rsvp-fn {
+    flex: 1 1 200px;
+  }
 }
 
 .pp-rsvp-fn {
-  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .pp-rsvp-check {
@@ -1745,6 +1762,165 @@ html.js .pp-rv.in {
   to {
     height: 17px;
   }
+}
+
+/* ---------- Blush petal scratch & flap-lift postscript ---------- */
+.pp-scratch-section {
+  text-align: center;
+}
+
+.pp-scratch-wrap {
+  position: relative;
+  max-width: 34rem;
+  margin: 18px auto 0;
+  border: 1.5px solid var(--pp-blush-deep);
+  border-radius: 14px;
+  background: var(--pp-paper);
+  overflow: hidden;
+  box-shadow: var(--pp-shadow);
+}
+
+.pp-scratch-under {
+  padding: 28px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.pp-scratch-venue {
+  margin: 0;
+  font-family: var(--pp-serif);
+  font-size: clamp(1.35rem, 3.2vw, 1.8rem);
+  font-weight: 600;
+  color: var(--pp-burgundy);
+}
+
+.pp-scratch-meta {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--pp-ink-soft);
+}
+
+.pp-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.65s ease;
+}
+
+.pp-scratch-canvas.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pp-rail {
+  height: 6px;
+  background: var(--pp-blush-deep);
+  border-radius: 99px;
+  overflow: hidden;
+  max-width: 280px;
+  margin: 14px auto 0;
+}
+
+.pp-rail i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--pp-rose), var(--pp-gold));
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.pp-scratch-reveal-btn {
+  margin-top: 12px;
+}
+
+.pp-postscript-card {
+  position: relative;
+  max-width: 36rem;
+  margin: 26px auto 0;
+  padding: 26px 22px 24px;
+  background: var(--pp-paper);
+  border: 1px solid var(--pp-blush-deep);
+  border-radius: 12px;
+  box-shadow: var(--pp-shadow);
+  text-align: center;
+  overflow: hidden;
+  perspective: 700px;
+}
+
+.pp-letter-flap {
+  position: relative;
+  width: 72px;
+  height: 44px;
+  margin: 0 auto 12px;
+  background: linear-gradient(165deg, var(--pp-blush-deep), var(--pp-blush));
+  border: 1px solid var(--pp-rose-soft);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  transform-origin: top center;
+  transition: transform 0.45s ease;
+}
+
+.pp-letter-flap-seal {
+  color: var(--pp-burgundy);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.pp-postscript-card.revealed .pp-letter-flap {
+  transform: rotateX(155deg) translateY(-4px);
+}
+
+.pp-flap-btn {
+  margin-top: 8px;
+}
+
+.pp-postscript-body[data-reveal-target] {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--pp-blush-deep);
+}
+
+.pp-postscript-card.revealed .pp-postscript-body {
+  animation: ppRevealIn 0.3s ease;
+}
+
+.pp-postscript-line {
+  margin: 0;
+  font-family: var(--pp-serif);
+  font-style: italic;
+  font-size: 1.35rem;
+  color: var(--pp-burgundy);
+  font-weight: 600;
+}
+
+.pp-postscript-note {
+  margin: 8px 0 0;
+  color: var(--pp-ink-soft);
+  font-size: 0.98rem;
+}
+
+@keyframes ppRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not(.js) .pp-scratch-canvas,
+html:not(.js) .pp-scratch-reveal-btn,
+html:not(.js) .pp-rail,
+html:not(.js) [data-scratch-hint],
+html:not(.js) [data-tap-reveal] {
+  display: none;
 }
 
 /* ---------- Reduced motion ---------- */

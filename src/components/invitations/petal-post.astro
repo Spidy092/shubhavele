@@ -233,6 +233,63 @@ const qrRects: [number, number, number, number][] = [
             ))}
           </ol>
         )}
+
+        <div class="pp-postscript-card pp-rv" data-reveal>
+          <div class="pp-letter-flap" aria-hidden="true">
+            <span class="pp-letter-flap-seal">❦</span>
+          </div>
+          <p class="pp-kicker">Sealed Postscript</p>
+          <button
+            type="button"
+            class="pp-btn pp-flap-btn"
+            data-tap-reveal
+            aria-expanded="false"
+            aria-controls="pp-postscript-body"
+            data-label-open="Lift the flap to read the postscript"
+            data-label-close="Fold the flap back"
+            hidden
+          >
+            Lift the flap to read the postscript
+          </button>
+          <div id="pp-postscript-body" class="pp-postscript-body" data-reveal-target>
+            <p class="pp-postscript-line">{opening.cardLine ?? 'See you at the wedding'}</p>
+            <p class="pp-postscript-note">{story?.body ?? template.description}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (2b) Blush petal scratch revealing the venue -->
+      <section class="pp-section pp-scratch-section" aria-labelledby="scratch-title">
+        <p class="pp-kicker pp-rv">Postmarked Address</p>
+        <h2 id="scratch-title" class="pp-title pp-rv">Scratch for the Venue</h2>
+        <p class="pp-lead pp-rv">Brush away the blush petal foil to uncover where our letter leads.</p>
+        <div
+          class="pp-scratch-wrap pp-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE PETAL FOIL ✦"
+          data-scratch-sublabel="brush away the rose-petal dust"
+          data-scratch-colors="#f1c5bd,#fae0da,#c97d76"
+          data-scratch-ink="#33201f"
+          data-scratch-accent="rgba(110, 36, 56, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at Empress Botanical Garden!"
+        >
+          <div class="pp-scratch-under" data-scratch-under>
+            <p class="pp-kicker">Postmarked Destination</p>
+            <p class="pp-scratch-venue">{template.venue ?? 'Venue to be announced'}</p>
+            <p class="pp-scratch-meta">{template.city} · {formatDate(date)}</p>
+          </div>
+          <canvas
+            class="pp-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding venue"
+          ></canvas>
+        </div>
+        <div class="pp-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="pp-hint" data-scratch-hint>Scratch the petal foil to reveal</p>
+        <button type="button" class="pp-btn pp-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the venue without scratching
+        </button>
       </section>
 
       <!-- (3) Events as a postcard itinerary (#details target) -->

@@ -43,6 +43,232 @@ function formatDayInIST(value: Date | string): string {
   }).format(typeof value === 'string' ? new Date(value) : value);
 }
 
+function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
+  const cards = root.querySelectorAll<HTMLElement>('[data-scratch-card]');
+  for (const card of cards) {
+    const canvas = card.querySelector<HTMLCanvasElement>('[data-scratch-canvas]');
+    if (!canvas) continue;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) continue;
+
+    const scope = card.closest('section') ?? card.parentElement ?? root;
+    const progress =
+      card.querySelector<HTMLElement>('[data-scratch-progress]') ??
+      scope.querySelector<HTMLElement>('[data-scratch-progress]');
+    const hint =
+      card.querySelector<HTMLElement>('[data-scratch-hint]') ??
+      scope.querySelector<HTMLElement>('[data-scratch-hint]');
+    const revealBtn =
+      card.querySelector<HTMLButtonElement>('[data-scratch-reveal]') ??
+      scope.querySelector<HTMLButtonElement>('[data-scratch-reveal]');
+    const under =
+      card.querySelector<HTMLElement>('[data-scratch-under]') ??
+      ([...card.children].find((child) => child !== canvas) as HTMLElement | undefined);
+
+    const threshold = Number(card.dataset.scratchThreshold) || 42;
+    const label = card.dataset.scratchLabel || '✦ SCRATCH HERE ✦';
+    const sublabel = card.dataset.scratchSublabel || '';
+    const colors = (card.dataset.scratchColors || '#0f4a3a,#17614c,#0a352b,#12503d')
+      .split(',')
+      .map((color) => color.trim())
+      .filter(Boolean);
+    const inkColor = card.dataset.scratchInk || '#f7ecc4';
+    const accentColor = card.dataset.scratchAccent || 'rgba(227, 200, 120, 0.25)';
+    const revealedText = card.dataset.scratchRevealedText || 'Revealed!';
+
+    let scratching = false;
+    let revealed = false;
+    let lastWidth = 0;
+    let lastHeight = 0;
+
+    const finishScratch = (burst: boolean) => {
+      if (revealed) return;
+      revealed = true;
+      canvas.classList.add('done');
+      canvas.setAttribute('aria-hidden', 'true');
+      card.classList.add('done');
+      if (progress) progress.style.width = '100%';
+      if (hint) hint.textContent = revealedText;
+      if (revealBtn) revealBtn.hidden = true;
+      if (burst) {
+        card.dispatchEvent(
+          new CustomEvent('shubhavele:scratch-revealed', {
+            bubbles: true,
+            detail: { burst: true },
+          }),
+        );
+      }
+    };
+
+    const paintFoil = (force = false) => {
+      if (revealed || !under) return;
+      const width = Math.max(240, card.clientWidth);
+      const height = Math.max(140, under.offsetHeight);
+      if (!force && width === lastWidth && height === lastHeight) return;
+      lastWidth = width;
+      lastHeight = height;
+      canvas.width = width;
+      canvas.height = height;
+
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      if (colors.length <= 1) {
+        grad.addColorStop(0, colors[0] ?? '#17614c');
+        grad.addColorStop(1, colors[0] ?? '#17614c');
+      } else {
+        colors.forEach((color, idx) => {
+          grad.addColorStop(idx / (colors.length - 1), color);
+        });
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let d = -height; d < width + height; d += 24) {
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d + height, height);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = accentColor;
+      for (let x = 16; x < width; x += 36) {
+        for (let y = 16; y < height; y += 36) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-4, -4, 8, 8);
+          ctx.restore();
+        }
+      }
+
+      ctx.fillStyle = inkColor;
+      ctx.textAlign = 'center';
+      const maxTextWidth = Math.max(120, width - 16);
+      let titleSize = width < 340 ? 18 : 22;
+      while (titleSize > 12) {
+        ctx.font = `600 ${titleSize}px Georgia, serif`;
+        if (ctx.measureText(label).width <= maxTextWidth) break;
+        titleSize -= 0.5;
+      }
+      ctx.font = `600 ${titleSize}px Georgia, serif`;
+      ctx.fillText(label, width / 2, sublabel ? height / 2 - 4 : height / 2 + 7, maxTextWidth);
+      if (sublabel) {
+        let subSize = 13;
+        while (subSize > 10) {
+          ctx.font = `${subSize}px sans-serif`;
+          if (ctx.measureText(sublabel).width <= maxTextWidth) break;
+          subSize -= 0.5;
+        }
+        ctx.font = `${subSize}px sans-serif`;
+        ctx.globalAlpha = 0.88;
+        ctx.fillText(sublabel, width / 2, height / 2 + 20, maxTextWidth);
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const scratchAt = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const cx = ((event.clientX - rect.left) * canvas.width) / rect.width;
+      const cy = ((event.clientY - rect.top) * canvas.height) / rect.height;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const checkProgress = () => {
+      if (revealed) return;
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let cleared = 0;
+      let total = 0;
+      for (let i = 3; i < pixels.length; i += 160) {
+        total += 1;
+        if (pixels[i] === 0) cleared += 1;
+      }
+      const pct = total ? Math.round((cleared / total) * 100) : 0;
+      if (progress) progress.style.width = `${Math.min(pct, 100)}%`;
+      if (pct >= threshold) finishScratch(true);
+    };
+
+    if (preference.matches) {
+      finishScratch(false);
+    } else {
+      paintFoil(true);
+      window.addEventListener('resize', () => paintFoil(false));
+      void document.fonts?.ready.then(() => {
+        if (!revealed && !preference.matches) paintFoil(false);
+      });
+    }
+
+    let lastCheck = 0;
+    canvas.addEventListener('pointerdown', (event) => {
+      if (revealed || preference.matches) return;
+      scratching = true;
+      canvas.setPointerCapture(event.pointerId);
+      scratchAt(event);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!scratching || revealed) return;
+      scratchAt(event);
+      const now = Date.now();
+      if (now - lastCheck > 140) {
+        lastCheck = now;
+        checkProgress();
+      }
+    });
+    const stopScratch = () => {
+      if (!scratching) return;
+      scratching = false;
+      checkProgress();
+    };
+    canvas.addEventListener('pointerup', stopScratch);
+    canvas.addEventListener('pointercancel', () => {
+      scratching = false;
+    });
+    revealBtn?.addEventListener('click', () => {
+      finishScratch(true);
+    });
+    preference.addEventListener('change', () => {
+      if (preference.matches) finishScratch(false);
+    });
+  }
+}
+
+function wireTapReveals(root: HTMLElement) {
+  const buttons = root.querySelectorAll<HTMLButtonElement>('[data-tap-reveal]');
+  for (const btn of buttons) {
+    const wrapper = btn.closest<HTMLElement>('[data-reveal]');
+    const controlsId = btn.getAttribute('aria-controls');
+    const target =
+      (controlsId ? root.querySelector<HTMLElement>(`#${CSS.escape(controlsId)}`) : null) ??
+      wrapper?.querySelector<HTMLElement>('[data-reveal-target]') ??
+      null;
+    if (!target) continue;
+
+    const openLabel = btn.dataset.labelOpen ?? 'Show details';
+    const closeLabel = btn.dataset.labelClose ?? 'Hide details';
+
+    const sync = (expanded: boolean) => {
+      btn.setAttribute('aria-expanded', String(expanded));
+      btn.textContent = expanded ? closeLabel : openLabel;
+      wrapper?.classList.toggle('revealed', expanded);
+      target.classList.toggle('revealed', expanded);
+      target.hidden = !expanded;
+    };
+
+    btn.hidden = false;
+    sync(btn.getAttribute('aria-expanded') === 'true');
+
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('aria-expanded') !== 'true';
+      sync(next);
+    });
+  }
+}
+
 function wireWeddingScene(
   scene: HTMLElement,
   preference: MediaQueryList,
@@ -615,12 +841,18 @@ export function wireInvitation(root: HTMLElement) {
     const hours = Math.floor(minutes / 60) % 24;
     const unit = (value: number, word: string) => `${value} ${word}${value === 1 ? '' : 's'}`;
     if (countdown) {
-      countdown.textContent =
-        remaining <= 0
-          ? 'The event date has passed.'
-          : days > 0
-            ? `${unit(days, 'day')} and ${unit(hours, 'hour')} to go`
-            : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} to go`;
+      if (remaining <= 0) {
+        countdown.textContent = 'The event date has passed.';
+      } else {
+        const prefix =
+          days > 0
+            ? `${unit(days, 'day')} and ${unit(hours, 'hour')} `
+            : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} `;
+        const tail = document.createElement('span');
+        tail.style.whiteSpace = 'nowrap';
+        tail.textContent = 'to go';
+        countdown.replaceChildren(document.createTextNode(prefix), tail);
+      }
       countdown.hidden = false;
     }
     // Extension point for per-template countdown tiles: a layout may render
@@ -723,4 +955,7 @@ export function wireInvitation(root: HTMLElement) {
       }, 0);
     });
   }
+
+  wireScratchCards(root, preference);
+  wireTapReveals(root);
 }

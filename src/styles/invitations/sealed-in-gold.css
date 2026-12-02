@@ -860,6 +860,18 @@ html.js .sig-rv.in {
 @media (min-width: 640px) {
   .sig-details-grid {
     grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+
+  .sig-details-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sig-venue-actions {
+    margin-top: auto;
+    padding-top: 14px;
   }
 }
 
@@ -893,10 +905,10 @@ html.js .sig-rv.in {
 }
 
 .sig-schedule-list li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
   gap: 4px 12px;
+  align-items: baseline;
   padding: 9px 0;
   border-bottom: 1px solid var(--ivory-deep);
 }
@@ -909,6 +921,7 @@ html.js .sig-rv.in {
   font-weight: 700;
   color: var(--crimson);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .sig-venue-actions {
@@ -1005,24 +1018,16 @@ html.js .sig-rv.in {
 }
 
 .sig-letter-line {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
   padding: 14px 4px;
   border-bottom: 1px dashed var(--gold);
 }
 
 .sig-letter-line:last-child {
   border-bottom: 0;
-}
-
-@media (min-width: 520px) {
-  .sig-letter-line {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-  }
 }
 
 .sig-letter-time {
@@ -1597,6 +1602,157 @@ html.js .sig-rv.in {
   text-align: center;
 }
 
+/* ---------- Crimson wax scratch & tap-to-break venue seal ---------- */
+.sig-scratch-section {
+  text-align: center;
+}
+
+.sig-scratch-wrap {
+  position: relative;
+  max-width: 34rem;
+  margin: 18px auto 0;
+  border: 2px solid var(--gold);
+  background: var(--paper);
+  overflow: hidden;
+  box-shadow: var(--sig-shadow);
+}
+
+.sig-scratch-under {
+  padding: 28px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.sig-scratch-note {
+  margin: 0;
+  font-family: var(--sig-serif);
+  font-size: clamp(1.15rem, 2.6vw, 1.4rem);
+  font-style: italic;
+  color: var(--crimson-deep);
+}
+
+.sig-scratch-greeting {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.sig-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.65s ease;
+}
+
+.sig-scratch-canvas.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sig-rail {
+  height: 5px;
+  background: var(--ivory-deep);
+  overflow: hidden;
+  max-width: 280px;
+  margin: 14px auto 0;
+}
+
+.sig-rail i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--crimson), var(--gold));
+  transition: width 0.25s ease;
+}
+
+.sig-scratch-reveal-btn {
+  margin-top: 12px;
+}
+
+.sig-venue-seal-card {
+  max-width: 36rem;
+  margin: 22px auto 0;
+  padding: 24px 20px;
+  border: 1.5px solid var(--gold);
+  background: var(--paper);
+  box-shadow: var(--sig-shadow);
+  text-align: center;
+}
+
+.sig-mini-seal {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+}
+
+.sig-mini-seal-half {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, var(--gold-bright), var(--gold) 58%, #8b5e18);
+  border: 2px solid var(--crimson-deep);
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+
+.sig-mini-seal-half--l {
+  clip-path: inset(0 50% 0 0);
+}
+
+.sig-mini-seal-half--r {
+  clip-path: inset(0 0 0 50%);
+}
+
+.sig-mini-seal-crest {
+  position: relative;
+  z-index: 1;
+  color: var(--crimson-deep);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.sig-venue-seal-card.revealed .sig-mini-seal-half--l {
+  transform: translateX(-12px) rotate(-14deg);
+}
+
+.sig-venue-seal-card.revealed .sig-mini-seal-half--r {
+  transform: translateX(12px) rotate(14deg);
+}
+
+.sig-venue-reveal[data-reveal-target] {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(212, 166, 74, 0.45);
+}
+
+.sig-venue-seal-card.revealed .sig-venue-reveal {
+  animation: sigRevealIn 0.28s ease;
+}
+
+@keyframes sigRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not(.js) .sig-scratch-canvas,
+html:not(.js) .sig-scratch-reveal-btn,
+html:not(.js) .sig-rail,
+html:not(.js) [data-scratch-hint],
+html:not(.js) [data-tap-reveal] {
+  display: none;
+}
+
 /* ---------- Reduced Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .sig-gate,
@@ -1608,11 +1764,15 @@ html.js .sig-rv.in {
   .sig-rv,
   .sig-gallery-trigger,
   .sig-btn,
-  .sig-cover-btn {
+  .sig-cover-btn,
+  .sig-scratch-canvas,
+  .sig-rail i,
+  .sig-mini-seal-half {
     transition-duration: 0.01ms !important;
   }
 
-  .sig-music-fab.playing .sig-bars i {
+  .sig-music-fab.playing .sig-bars i,
+  .sig-venue-seal-card.revealed .sig-venue-reveal {
     animation: none !important;
   }
 

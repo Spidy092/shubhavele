@@ -146,6 +146,40 @@ const qrRects: [number, number, number, number][] = [
         <p class="mr-countdown mr-rv" data-countdown hidden></p>
       </section>
 
+      <!-- 2b. Gold-foil scratch card -->
+      <section class="mr-section mr-scratch-section" aria-labelledby="scratch-title">
+        <p class="mr-kicker mr-rv">Royal Keepsake</p>
+        <h2 id="scratch-title" class="mr-title mr-rv">Scratch in Gold</h2>
+        <p class="mr-lead mr-rv">Brush away the gold leaf to uncover the wedding date and palace.</p>
+        <div
+          class="mr-scratch-wrap mr-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH IN GOLD ✦"
+          data-scratch-sublabel="uncover the date & palace"
+          data-scratch-colors="#b88c28,#f3d98b,#8a661a"
+          data-scratch-ink="#14100c"
+          data-scratch-accent="rgba(20, 16, 12, 0.14)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at Lalitha Mahal Palace!"
+        >
+          <div class="mr-scratch-under" data-scratch-under>
+            <p class="mr-kicker">Palace Date &amp; Venue</p>
+            <p class="mr-scratch-date">{formatDate(date)} · {eventTimeFormatted}</p>
+            <p class="mr-scratch-venue">{template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="mr-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding date and venue"
+          ></canvas>
+        </div>
+        <div class="mr-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="mr-hint" data-scratch-hint>Scratch the gold leaf to reveal</p>
+        <button type="button" class="mr-btn mr-scratch-reveal-btn" data-scratch-reveal>
+          Reveal date &amp; venue without scratching
+        </button>
+      </section>
+
       <!-- 3. Event details (#details) -->
       <section class="mr-section" id="details" aria-labelledby="details-title">
         <div class="mr-guest-bar mr-rv">
@@ -228,11 +262,25 @@ const qrRects: [number, number, number, number][] = [
         <div class="mr-rule mr-rv" aria-hidden="true"><span></span><b>✦</b><span></span></div>
         <ol class="mr-programme mr-rv">
           {template.schedule.map((entry, idx) => (
-            <li class="mr-programme-col">
+            <li class="mr-programme-col" data-reveal>
               <span class="mr-programme-num">0{idx + 1}</span>
               <time class="mr-programme-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
               <h3 class="mr-programme-name">{entry.label}</h3>
-              <p class="mr-programme-note">{programmeNotes[idx] ?? 'In the palace courtyard.'}</p>
+              <button
+                type="button"
+                class="mr-utility mr-programme-toggle"
+                data-tap-reveal
+                aria-expanded="false"
+                aria-controls={`mr-prog-note-${idx}`}
+                data-label-open="Reveal ceremony note"
+                data-label-close="Hide ceremony note"
+                hidden
+              >
+                Reveal ceremony note
+              </button>
+              <p class="mr-programme-note" id={`mr-prog-note-${idx}`} data-reveal-target>
+                {programmeNotes[idx] ?? 'In the palace courtyard.'}
+              </p>
             </li>
           ))}
         </ol>

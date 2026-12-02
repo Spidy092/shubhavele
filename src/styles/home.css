@@ -161,9 +161,9 @@ body:has(.house-lights) { background: var(--pearl); }
   :root { --house-wrap: calc(100% - 2.5rem); }
   .house-hero { min-height: clamp(31rem, 134vw, 35rem); }
   .hero-scene img { object-position: 52% 66%; }
-  .site-header { padding-block: .65rem; }
-  .site-header nav { gap: .8rem; }
-  .site-header nav a { font-size: .79rem; }
+  .site-header { padding-block: .65rem; gap: .5rem; }
+  .site-header nav { gap: .75rem; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .site-header nav a { font-size: .79rem; white-space: nowrap; }
   .hero-copy { align-self: start; padding-block: clamp(2.7rem, 11vw, 4.4rem) 5.8rem; }
   .hero-copy h1 { font-size: clamp(3.75rem, 12.5vw, 4.7rem); }
   .section-head { display: block; margin-bottom: .45rem; }
@@ -176,6 +176,28 @@ body:has(.house-lights) { background: var(--pearl); }
   .invite-grid article:has(a[href$="/silk-and-kolam/"]) .thumb { aspect-ratio: 1.4; }
   .process, .faq { grid-template-columns: 1fr; gap: 1.15rem; }
   .process figure { order: 2; }
+}
+@media (max-width: 390px) {
+  .site-header .brand-lockup--light { padding: .2rem .35rem; }
+  .site-header .brand-lockup picture { width: 4.5rem; }
+  .site-header nav { gap: .6rem; }
+  .site-header nav a { font-size: .77rem; }
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    column-gap: .85rem;
+    padding-right: 1.75rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
+  }
+  .filters[data-scroll-end="true"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters button { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .invite-link img { transition: none; }

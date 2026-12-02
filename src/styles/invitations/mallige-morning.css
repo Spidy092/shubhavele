@@ -586,6 +586,18 @@ html.js .mm-rv.in {
 @media (min-width: 640px) {
   .mm-details-grid {
     grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+
+  .mm-details-grid .mm-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mm-details-grid .mm-venue-actions {
+    margin-top: auto;
+    padding-top: 16px;
   }
 }
 
@@ -612,10 +624,10 @@ html.js .mm-rv.in {
 }
 
 .mm-schedule-list li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
   gap: 4px 12px;
+  align-items: baseline;
   padding: 9px 0;
   border-bottom: 1px solid var(--mm-line);
 }
@@ -627,6 +639,7 @@ html.js .mm-rv.in {
 .mm-schedule-list time {
   font-weight: 700;
   color: var(--mm-leaf);
+  white-space: nowrap;
 }
 
 .mm-venue-text {
@@ -768,6 +781,7 @@ html.js .mm-rv.in {
   font-size: clamp(1.55rem, 5vw, 2.3rem);
   color: var(--mm-deep);
   margin: 6px 0 18px;
+  text-wrap: balance;
 }
 
 .mm-progress-wrap {
@@ -1293,6 +1307,114 @@ html.js .mm-rv.in {
   text-align: center;
 }
 
+/* ---------- Jasmine-white scratch & morning step tap-reveal ---------- */
+.mm-scratch-section {
+  text-align: center;
+}
+
+.mm-scratch-wrap {
+  position: relative;
+  max-width: 34rem;
+  margin: 18px auto 0;
+  border: 1px solid var(--mm-line);
+  border-radius: 14px;
+  background: var(--mm-white);
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(31, 64, 40, 0.08);
+}
+
+.mm-scratch-under {
+  padding: 28px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.mm-scratch-blessing {
+  margin: 0;
+  font-family: var(--mm-serif);
+  font-size: clamp(1.2rem, 2.8vw, 1.5rem);
+  font-style: italic;
+  color: var(--mm-deep);
+}
+
+.mm-scratch-date {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--mm-muted);
+}
+
+.mm-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.65s ease;
+}
+
+.mm-scratch-canvas.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mm-rail {
+  height: 6px;
+  background: rgba(62, 122, 78, 0.18);
+  border-radius: 99px;
+  overflow: hidden;
+  max-width: 280px;
+  margin: 14px auto 0;
+}
+
+.mm-rail i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--mm-leaf), var(--mm-amber));
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.mm-scratch-reveal-btn {
+  margin-top: 12px;
+}
+
+.mm-step-toggle {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.mm-step-note[data-reveal-target] {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--mm-line);
+}
+
+.mm-sunrise-step.revealed .mm-step-note {
+  animation: mmRevealIn 0.26s ease;
+}
+
+@keyframes mmRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not(.js) .mm-scratch-canvas,
+html:not(.js) .mm-scratch-reveal-btn,
+html:not(.js) .mm-rail,
+html:not(.js) [data-scratch-hint],
+html:not(.js) [data-tap-reveal] {
+  display: none;
+}
+
 /* ---------- Reduced Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .mm-cover,
@@ -1300,8 +1422,14 @@ html.js .mm-rv.in {
   .mm-scene-back,
   .mm-rv,
   .mm-gallery-trigger,
-  .mm-btn {
+  .mm-btn,
+  .mm-scratch-canvas,
+  .mm-rail i {
     transition-duration: 0.01ms !important;
+  }
+
+  .mm-sunrise-step.revealed .mm-step-note {
+    animation: none !important;
   }
 
   html.js .mm-rv {

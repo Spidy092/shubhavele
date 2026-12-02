@@ -175,6 +175,40 @@ const qrRects: [number, number, number, number][] = [
         </div>
       </section>
 
+      <!-- 2b. Silver-aqua foil scratch revealing the venue -->
+      <section class="ll-section ll-scratch-section" aria-labelledby="scratch-title">
+        <p class="ll-kicker ll-rv">Waterfront Keepsake</p>
+        <h2 id="scratch-title" class="ll-title ll-rv">Scratch for the Venue</h2>
+        <p class="ll-lead ll-rv">Brush away the silver-aqua shimmer to reveal where the lamps are lit.</p>
+        <div
+          class="ll-scratch-wrap ll-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH TO REVEAL ✦"
+          data-scratch-sublabel="brush the silver-aqua foil away"
+          data-scratch-colors="#7db8b0,#d9ece8,#3b7f78"
+          data-scratch-ink="#0d2f2d"
+          data-scratch-accent="rgba(20, 82, 78, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you by the backwaters!"
+        >
+          <div class="ll-scratch-under" data-scratch-under>
+            <p class="ll-kicker">By the Harbour</p>
+            <p class="ll-scratch-venue">{venueHeading}</p>
+            <p class="ll-scratch-meta">{template.venue ?? template.city} · {formatDate(date)}</p>
+          </div>
+          <canvas
+            class="ll-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding venue"
+          ></canvas>
+        </div>
+        <div class="ll-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="ll-hint" data-scratch-hint>Scratch the shimmer to reveal</p>
+        <button type="button" class="ll-pill-btn ll-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the venue without scratching
+        </button>
+      </section>
+
       <!-- 3. Story FIRST (horizontal floating lotus cards) -->
       <section class="ll-section" aria-labelledby="story-title">
         <p class="ll-kicker ll-rv">How We Met</p>
@@ -254,7 +288,7 @@ const qrRects: [number, number, number, number][] = [
         <h2 id="events-title" class="ll-title ll-rv">An Evening by Lamplight</h2>
         <div class="ll-evening-grid ll-rv">
           {template.schedule.map((entry, idx) => (
-            <article class="ll-evening-card">
+            <article class="ll-evening-card" data-reveal>
               <span class="ll-lamp-icon" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 28 28">
                   <path d="M14 4 Q18 10 14 14 Q10 10 14 4 Z" fill="#d96a8b" />
@@ -264,7 +298,21 @@ const qrRects: [number, number, number, number][] = [
               </span>
               <time class="ll-evening-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
               <h3>{entry.label}</h3>
-              <p>{eveningDescriptions[idx] ?? 'Beside the Bolgatty waterfront.'}</p>
+              <button
+                type="button"
+                class="ll-utility ll-card-toggle"
+                data-tap-reveal
+                aria-expanded="false"
+                aria-controls={`ll-evening-note-${idx}`}
+                data-label-open="Reveal celebration note"
+                data-label-close="Hide celebration note"
+                hidden
+              >
+                Reveal celebration note
+              </button>
+              <p class="ll-evening-note" id={`ll-evening-note-${idx}`} data-reveal-target>
+                {eveningDescriptions[idx] ?? 'Beside the Bolgatty waterfront.'}
+              </p>
             </article>
           ))}
         </div>

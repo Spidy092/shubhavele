@@ -179,10 +179,24 @@ const qrRects: [number, number, number, number][] = [
                   </svg>
                 )}
               </span>
-              <div class="wb-plan-body">
+              <div class="wb-plan-body" data-reveal>
                 <time datetime={entry.time}>{formatTime(entry.time)} IST</time>
                 <h3>{entry.label}</h3>
-                <p>{partyNotes[idx] ?? 'Fun and games under the park trees.'}</p>
+                <button
+                  type="button"
+                  class="wb-utility wb-plan-toggle"
+                  data-tap-reveal
+                  aria-expanded="false"
+                  aria-controls={`wb-plan-note-${idx}`}
+                  data-label-open="Reveal picnic note"
+                  data-label-close="Hide picnic note"
+                  hidden
+                >
+                  Reveal picnic note
+                </button>
+                <p class="wb-plan-note" id={`wb-plan-note-${idx}`} data-reveal-target>
+                  {partyNotes[idx] ?? 'Fun and games under the park trees.'}
+                </p>
               </div>
             </li>
           ))}
@@ -281,6 +295,40 @@ const qrRects: [number, number, number, number][] = [
           ))}
         </div>
         <p class="wb-hint wb-rv">Tap any picture to view it full size</p>
+      </section>
+
+      <!-- 6b. Bark/leaf-green scratch revealing the birthday wish -->
+      <section class="wb-section wb-scratch-section" aria-labelledby="scratch-title">
+        <p class="wb-kicker wb-rv">Fox’s Secret</p>
+        <h2 id="scratch-title" class="wb-title wb-rv">Scratch for a Birthday Wish</h2>
+        <p class="wb-lead wb-rv">Rub away the woodland leaf foil for a note from Tara’s picnic.</p>
+        <div
+          class="wb-scratch-wrap wb-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE LEAF FOIL ✦"
+          data-scratch-sublabel="uncover Tara’s birthday wish"
+          data-scratch-colors="#4a6b3a,#6b4a2f,#344e29"
+          data-scratch-ink="#fbf3df"
+          data-scratch-accent="rgba(251, 243, 223, 0.22)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you under the trees!"
+        >
+          <div class="wb-scratch-under" data-scratch-under>
+            <p class="wb-kicker">{story?.title ?? 'Follow the fox'}</p>
+            <p class="wb-scratch-wish">{story?.body ?? template.description}</p>
+            <p class="wb-scratch-meta">{formatDate(date)} · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="wb-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the birthday wish"
+          ></canvas>
+        </div>
+        <div class="wb-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="wb-hint" data-scratch-hint>Scratch the leaf foil to reveal</p>
+        <button type="button" class="wb-btn wb-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the wish without scratching
+        </button>
       </section>
 
       <!-- 7. Event Details (#details) -->

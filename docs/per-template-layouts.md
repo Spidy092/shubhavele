@@ -90,12 +90,15 @@ in per-template scripts.
 | Gift QR | Section `#gift-qr` with the decorative display-only QR | **Display only, no real payment.** No `upi://`, no UPI ID, phone number or `@` handle anywhere in the section's text or HTML. |
 | Edit preview | `<details data-edit-panel>` + `<form data-edit>` with inputs `name="title"`, `name="date"` (datetime-local), `name="venue"`, `name="description"`; live preview nodes `[data-preview-title]`, `[data-preview-date]`, `[data-preview-venue]`; page nodes `[data-event-title]`, `[data-event-date]`, `[data-event-description]`, `[data-event-venue]`; `[data-calendar]` link + `[data-directions]` link + `[data-edit-status]` | For weddings the form also live-updates on `input`. Editing rebuilds the `.ics` download URL and the directions link from the edited values. Keep the event date/time and venue readable without scripting. |
 | Scratch reveal (opening) | Only for `opening.type === 'envelope'` in the legacy shell | Per-template layouts implement their own scratch sections in their own script (see emerald-arch). The shared client does not own section-level scratch cards. |
+| Scratch-to-reveal (section) | `[data-scratch-card]` wrapper with `data-scratch-label`, `data-scratch-sublabel`, `data-scratch-colors` (comma list), `data-scratch-ink`, `data-scratch-accent`, `data-scratch-threshold` (default 42), `data-scratch-revealed-text`; inside it the hidden content `[data-scratch-under]`, a `<canvas data-scratch-canvas>`, optional `[data-scratch-progress]`, `[data-scratch-hint]` and a `<button data-scratch-reveal>` | One shared engine in `src/lib/invitation-client.ts` (`wireScratchCards`, called from `wireInvitation`): paints the foil (gradient + hatch + label), erases under pointer drag (~28px brush), updates progress, finishes at threshold (adds `.done` to canvas and card, sets hint text, hides the Reveal button, dispatches a bubbling `shubhavele:scratch-revealed` event layouts can listen for, e.g. for a burst). Reduced motion finishes immediately with no foil. No JS: the canvas, Reveal button, rail and hint are hidden via `html:not(.js)` CSS in each layout's own file, so the content is simply visible. The Reveal button is the keyboard/tap alternative. Emerald-arch was migrated to this engine (same section, button text and hint behaviour); every template now renders one scratch card in its own palette. |
+| Tap-to-reveal | `<button data-tap-reveal aria-expanded="false" aria-controls="<target-id>" data-label-open="…" data-label-close="…">` (rendered `hidden`, unhidden by the client) + target `[data-reveal-target]` inside a `[data-reveal]` wrapper | Shared engine (`wireTapReveals`): toggles `aria-expanded`, the button label and the target's `hidden` attribute + `.revealed` classes. Keyboard-reachable (real button). No JS: the button stays hidden and the target stays visible, so the content is readable without scripting. Reduced motion: layouts show the final state with no transition. All templates except emerald-arch (which already has lightbox + tilt + burst) render one tap-to-reveal; see the interactions-polish entry in `docs/PROJECT-STATUS.md` for the per-template list. |
 
 What the client deliberately does **not** do, so layouts must do it
 themselves in their own `<script>` (scoped to the layout root):
 
-- Section-level interactions: emerald-arch's scratch-to-reveal dates, petal
-  rain, tilt cards, lightbox, scroll-reveal.
+- Section-level interactions beyond the two shared engines above
+  (scratch-to-reveal and tap-to-reveal): petal rain, tilt cards, lightbox,
+  scroll-reveal, bursts.
 - Anything that needs the layout's own palette or geometry.
 
 Per-template scripts must respect `prefers-reduced-motion` and must not
@@ -209,3 +212,14 @@ shell, the homepage, or any other template.
   non-wedding layouts carry `data-wedding` and omit `data-wedding-scene`
   (see the client contract above). Per-template details and verification
   evidence are in `docs/PROJECT-STATUS.md` (Phase 2 entry).
+- `naadu` (2026-12-02, 14th template): storybook Kerala village journey
+  modelled on the InviteTale "Naadu" demo with new fictional content
+  (Anand Menon & Divya Pillai, #AnandWedsDivya, Vellavoor) and original
+  procedural art — ticket-punch opening, orange-road street scene,
+  families board, KSRTC-style bus date reveal via the shared tap-to-reveal
+  engine (bell cord), polaroid gallery + lightbox with prev/next/counter,
+  four yellow signboard event cards, hour-by-hour programme, countdown +
+  visible "Sip the chai" steam, ticket-stub scratch card, "BEFORE YOU
+  COME" board, sunset closing, wishes wall. No RSVP form and no gift QR
+  (the demo has neither; the closing line says presence is the only gift).
+  See the naadu entry in `docs/PROJECT-STATUS.md`.

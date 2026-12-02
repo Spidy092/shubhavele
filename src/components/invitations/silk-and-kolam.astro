@@ -246,13 +246,25 @@ const kolamPulliCoords: [number, number][] = [
               <p class="sk-kicker">Three Drawn Steps</p>
               <ol class="sk-steps-list">
                 {milestones.map((m, idx) => (
-                  <li class="sk-milestone sk-step-item">
+                  <li class="sk-milestone sk-step-item" data-reveal>
                     <div class="sk-step-meta">
                       <span class="sk-step-num">Step 0{idx + 1}</span>
                       <span class="sk-step-year">{m.year}</span>
                     </div>
                     <h3>{m.title}</h3>
-                    <p>{m.body}</p>
+                    <button
+                      type="button"
+                      class="sk-utility sk-step-toggle"
+                      data-tap-reveal
+                      aria-expanded="false"
+                      aria-controls={`sk-step-note-${idx}`}
+                      data-label-open="Reveal kolam step"
+                      data-label-close="Hide kolam step"
+                      hidden
+                    >
+                      Reveal kolam step
+                    </button>
+                    <p class="sk-step-body" id={`sk-step-note-${idx}`} data-reveal-target>{m.body}</p>
                   </li>
                 ))}
               </ol>
@@ -274,6 +286,40 @@ const kolamPulliCoords: [number, number][] = [
           <circle cx="220" cy="16" r="2.2" fill="currentColor" />
         </svg>
       </div>
+
+      <!-- (2b) Gold-on-wine foil scratch revealing the wedding date -->
+      <section class="sk-section sk-scratch-section" aria-labelledby="scratch-title">
+        <p class="sk-kicker sk-rv">Silk &amp; Zari</p>
+        <h2 id="scratch-title" class="sk-title sk-rv">Scratch for the Wedding Date</h2>
+        <p class="sk-lead sk-lead--center sk-rv">Rub away the wine-silk foil to reveal the morning date.</p>
+        <div
+          class="sk-scratch-wrap sk-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE WINE SILK ✦"
+          data-scratch-sublabel="uncover the morning wedding date"
+          data-scratch-colors="#5c1926,#8a2b3d,#42101a"
+          data-scratch-ink="#f3d98b"
+          data-scratch-accent="rgba(217, 164, 65, 0.25)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at the threshold!"
+        >
+          <div class="sk-scratch-under" data-scratch-under>
+            <p class="sk-kicker">Save the Morning</p>
+            <p class="sk-scratch-date">{formatDate(date)}</p>
+            <p class="sk-scratch-meta">{formatTime(localDate.split('T')[1])} IST · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="sk-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding date"
+          ></canvas>
+        </div>
+        <div class="sk-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="sk-hint" data-scratch-hint>Scratch the wine silk to reveal</p>
+        <button type="button" class="sk-btn sk-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the date without scratching
+        </button>
+      </section>
 
       <!-- (3) Events — morning programme as a ruled table (#details target) -->
       <section class="sk-section" id="details" aria-labelledby="details-title">

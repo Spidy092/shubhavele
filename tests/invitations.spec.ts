@@ -12,6 +12,7 @@ const routes = [
   { slug: 'temple-doors', title: 'Saanvi & Aditya', action: 'Part the temple doors' },
   { slug: 'sealed-in-gold', title: 'Rhea & Kabir', action: 'Crack the gold seal' },
   { slug: 'peacock-hall-3d', title: 'Ishita & Nikhil', action: 'Open the peacock card' },
+  { slug: 'naadu', title: 'Anand Menon & Divya Pillai', action: 'Punch the ticket' },
   { slug: 'woodland-birthday', title: 'Tara turns seven', action: 'Turn the page' },
   { slug: 'nam-mane', title: 'Ananya & Kiran', action: 'Ring the doorbell' },
   { slug: 'little-moon', title: 'For Nila & Dev', action: 'Lift the clouds' },
@@ -46,9 +47,12 @@ for (const route of routes) {
 }
 
 test('all routes fit seven viewports and load local images', async ({ page }) => {
-  // 8 viewports x 14 routes with full image decoding; the two per-template
-  // layouts carry more artwork than the legacy shell, so allow extra time.
-  test.setTimeout(180000);
+  // 8 viewports x 14 routes with full image decoding; the per-template
+  // layouts carry more artwork than the legacy shell, and the new
+  // scratch/tap-reveal sections add DOM + canvas work per page, so allow
+  // extra time — standalone it takes ~2 min, and under full-suite load on
+  // this small VM it needs more than the previous 180s budget.
+  test.setTimeout(300000);
   const sizes = [[320, 560], [360, 780], [375, 667], [390, 844], [430, 740], [768, 1024], [1024, 650], [1440, 900]];
   const paths = ['/', ...routes.map(({ slug }) => '/invitations/' + slug + '/')];
   for (const [width, height] of sizes) {
@@ -212,9 +216,9 @@ for (const {slug, action, scene} of [
   });
 }
 
-test('homepage lists 13 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
+test('homepage lists 14 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.invite-grid article:visible')).toHaveCount(13);
+  await expect(page.locator('.invite-grid article:visible')).toHaveCount(14);
 
   const moodControls = page.getByRole('group', { name: 'Wedding style moods' });
   const emeraldBtn = moodControls.getByRole('button', { name: 'Emerald Arch' });

@@ -66,6 +66,11 @@ const qrRects: [number, number, number, number][] = [
 ];
 
 const garlandStrands = [0, 1, 2, 3, 4, 5];
+const toranNotes = [
+  'Marigold welcome garlands at the haveli gate.',
+  'Vows beneath the sunlit courtyard mandap.',
+  'Brass lamps, music & dinner under the stars.',
+];
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
@@ -225,6 +230,40 @@ const garlandStrands = [0, 1, 2, 3, 4, 5];
         <p class="mc-countdown mc-lead mc-rv" data-countdown hidden></p>
       </section>
 
+      <!-- (2b) Marigold foil scratch revealing the wedding date -->
+      <section class="mc-section mc-scratch-section" aria-labelledby="scratch-title">
+        <p class="mc-kicker mc-rv">Courtyard Keepsake</p>
+        <h2 id="scratch-title" class="mc-title mc-rv">Scratch for the Wedding Date</h2>
+        <p class="mc-lead mc-rv">Rub away the marigold foil to uncover the celebration date.</p>
+        <div
+          class="mc-scratch-wrap mc-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE MARIGOLD FOIL ✦"
+          data-scratch-sublabel="rub away the golden petals"
+          data-scratch-colors="#f4b53f,#e88b23,#c45f12"
+          data-scratch-ink="#2b1a08"
+          data-scratch-accent="rgba(122, 46, 14, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you under the marigolds!"
+        >
+          <div class="mc-scratch-under" data-scratch-under>
+            <p class="mc-kicker">Save the Courtyard Date</p>
+            <p class="mc-scratch-date">{formatDate(date)}</p>
+            <p class="mc-scratch-meta">{formatTime(localDate.split('T')[1])} IST · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="mc-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding date"
+          ></canvas>
+        </div>
+        <div class="mc-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="mc-hint" data-scratch-hint>Scratch the marigold foil to reveal</p>
+        <button type="button" class="mc-btn mc-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the date without scratching
+        </button>
+      </section>
+
       <!-- (3) Festival schedule — 3 schedule entries as horizontal day-strip with marigold dots -->
       <section class="mc-section" id="details" aria-labelledby="details-title">
         <p class="mc-kicker mc-rv">Afternoon to Midnight</p>
@@ -252,11 +291,26 @@ const garlandStrands = [0, 1, 2, 3, 4, 5];
             </div>
             <ol class="mc-day-strip">
               {template.schedule.map((entry, idx) => (
-                <li class="mc-day-stop">
+                <li class="mc-day-stop" data-reveal>
                   <span class="mc-day-dot" aria-hidden="true"></span>
                   <span class="mc-day-step">Part 0{idx + 1}</span>
                   <time class="mc-day-time" datetime={entry.time}>{formatTime(entry.time)}</time>
                   <span class="mc-day-label">{entry.label}</span>
+                  <button
+                    type="button"
+                    class="mc-utility mc-stop-toggle"
+                    data-tap-reveal
+                    aria-expanded="false"
+                    aria-controls={`mc-stop-note-${idx}`}
+                    data-label-open="Reveal garland note"
+                    data-label-close="Hide garland note"
+                    hidden
+                  >
+                    Reveal garland note
+                  </button>
+                  <p class="mc-stop-note" id={`mc-stop-note-${idx}`} data-reveal-target>
+                    {toranNotes[idx] ?? 'In the sunlit courtyard.'}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -705,6 +759,13 @@ const garlandStrands = [0, 1, 2, 3, 4, 5];
         heroOpenBtn?.click();
       });
     }
+
+    /* ---------- Scratch reveal marigold petal burst ---------- */
+    root.addEventListener('shubhavele:scratch-revealed', (event) => {
+      const card = event.target instanceof HTMLElement ? event.target : null;
+      const rect = card?.getBoundingClientRect();
+      if (rect) triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
 
     /* ---------- Scroll reveal (JS-gated) ---------- */
     const revealEls = [...root.querySelectorAll<HTMLElement>('.mc-rv')];

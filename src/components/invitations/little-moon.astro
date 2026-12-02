@@ -190,12 +190,24 @@ const qrRects: [number, number, number, number][] = [
 
         {milestones && milestones.length > 0 && (
           <div class="lm-milestones lm-rv">
-            {milestones.map((m) => (
-              <div class="lm-milestone">
+            {milestones.map((m, idx) => (
+              <div class="lm-milestone" data-reveal>
                 <span class="lm-star-dot" aria-hidden="true"></span>
                 <span class="lm-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <p>{m.body}</p>
+                <button
+                  type="button"
+                  class="lm-utility lm-moon-toggle"
+                  data-tap-reveal
+                  aria-expanded="false"
+                  aria-controls={`lm-moon-note-${idx}`}
+                  data-label-open="Reveal moon note"
+                  data-label-close="Hide moon note"
+                  hidden
+                >
+                  Reveal moon note
+                </button>
+                <p class="lm-milestone-body" id={`lm-moon-note-${idx}`} data-reveal-target>{m.body}</p>
               </div>
             ))}
           </div>
@@ -254,6 +266,40 @@ const qrRects: [number, number, number, number][] = [
             </a>
           </div>
         )}
+      </section>
+
+      <!-- 5b. Midnight starry scratch revealing the celebration date -->
+      <section class="lm-section lm-scratch-section" aria-labelledby="scratch-title">
+        <p class="lm-kicker lm-rv">Starlight Keepsake</p>
+        <h2 id="scratch-title" class="lm-title lm-rv">Scratch the Night Sky</h2>
+        <p class="lm-lead lm-rv">Brush away the starry foil to reveal the baby shower date.</p>
+        <div
+          class="lm-scratch-wrap lm-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE STARLIGHT FOIL ✦"
+          data-scratch-sublabel="uncover the afternoon tea date"
+          data-scratch-colors="#131b3a,#243266,#0c1228"
+          data-scratch-ink="#e8e6f2"
+          data-scratch-accent="rgba(185, 168, 227, 0.25)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — tea under the little moon!"
+        >
+          <div class="lm-scratch-under" data-scratch-under>
+            <p class="lm-kicker">{story?.title ?? 'Tea under the moon'}</p>
+            <p class="lm-scratch-date">{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+            <p class="lm-scratch-meta">{template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="lm-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the celebration date"
+          ></canvas>
+        </div>
+        <div class="lm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="lm-hint" data-scratch-hint>Scratch the starry foil to reveal</p>
+        <button type="button" class="lm-btn lm-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the date without scratching
+        </button>
       </section>
 
       <!-- 6. Event details (#details) -->

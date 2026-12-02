@@ -457,40 +457,48 @@ const sources = [
             <h2 id="matrix-title">Homepage claims across all 15 sites</h2>
             <p><strong>Legend:</strong> ✓ = stated on homepage; — = not stated on homepage (not proof of absence).</p>
           </div>
-          <div class="table-scroll" role="region" aria-labelledby="matrix-title" tabindex="0">
-            <table class="feature-table">
-              <caption>Comparison of stated homepage features and public pricing across 15 Indian wedding invitation sites (1 Dec 2026).</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Site</th>
-                  <th scope="col">RSVP</th>
-                  <th scope="col">Per-function RSVP</th>
-                  <th scope="col">Countdown</th>
-                  <th scope="col">Gallery</th>
-                  <th scope="col">Music</th>
-                  <th scope="col">Maps</th>
-                  <th scope="col">Multi-language</th>
-                  <th scope="col">Guest wishes / guestbook</th>
-                  <th scope="col">Price (public)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {featureMatrix.map((row) => (
-                  <tr>
-                    <th scope="row">{row.site}</th>
-                    <td>{row.rsvp}</td>
-                    <td>{row.perFunctionRsvp}</td>
-                    <td>{row.countdown}</td>
-                    <td>{row.gallery}</td>
-                    <td>{row.music}</td>
-                    <td>{row.maps}</td>
-                    <td>{row.multiLanguage}</td>
-                    <td>{row.guestWishes}</td>
-                    <td>{row.price}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div class="table-frame">
+            <div class="table-topbar">
+              <p class="table-caption" id="matrix-caption">Comparison of stated homepage features and public pricing across 15 Indian wedding invitation sites (1 Dec 2026).</p>
+              <span class="table-scroll-cue" aria-hidden="true">Scroll →</span>
+            </div>
+            <div class="table-scroll-outer">
+              <div class="table-scroll" role="region" aria-labelledby="matrix-title" tabindex="0">
+                <table class="feature-table" aria-describedby="matrix-caption">
+                  <caption class="sr">Comparison of stated homepage features and public pricing across 15 Indian wedding invitation sites (1 Dec 2026).</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Site</th>
+                      <th scope="col">RSVP</th>
+                      <th scope="col">Per-function RSVP</th>
+                      <th scope="col">Countdown</th>
+                      <th scope="col">Gallery</th>
+                      <th scope="col">Music</th>
+                      <th scope="col">Maps</th>
+                      <th scope="col">Multi-language</th>
+                      <th scope="col">Guest wishes / guestbook</th>
+                      <th scope="col">Price (public)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {featureMatrix.map((row) => (
+                      <tr>
+                        <th scope="row">{row.site}</th>
+                        <td>{row.rsvp}</td>
+                        <td>{row.perFunctionRsvp}</td>
+                        <td>{row.countdown}</td>
+                        <td>{row.gallery}</td>
+                        <td>{row.music}</td>
+                        <td>{row.maps}</td>
+                        <td>{row.multiLanguage}</td>
+                        <td>{row.guestWishes}</td>
+                        <td>{row.price}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -733,28 +741,68 @@ const sources = [
     color: var(--programme-muted);
   }
 
+  .table-frame {
+    border: 1px solid var(--programme-rule);
+    background: #fffaf2;
+  }
+  .table-topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    padding: .85rem 1rem;
+    background: #f3ece0;
+    border-bottom: 1px solid var(--programme-rule);
+  }
+  .table-caption {
+    margin: 0;
+    font-weight: 650;
+    font-size: .9rem;
+    color: var(--programme-ink);
+  }
+  .table-scroll-cue {
+    display: none;
+    flex: 0 0 auto;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--programme-ink);
+    background: #fffaf2;
+    border: 1px solid var(--programme-rule);
+    padding: .2rem .5rem;
+    white-space: nowrap;
+  }
+  .table-scroll-outer {
+    position: relative;
+  }
+  .table-scroll-outer::after {
+    content: "";
+    display: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2.25rem;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(255, 250, 242, 0), rgba(23, 18, 26, 0.16));
+  }
+  .table-scroll-outer[data-scroll-end="true"]::after {
+    opacity: 0;
+  }
   .table-scroll {
     overflow-x: auto;
-    border: 1px solid var(--programme-rule);
+    -webkit-overflow-scrolling: touch;
     background: #fffaf2;
   }
   .feature-table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 58rem;
-    font-size: .88rem;
-  }
-  .feature-table caption {
-    text-align: left;
-    padding: .85rem 1rem;
-    font-weight: 650;
-    color: var(--programme-ink);
-    background: #f3ece0;
-    border-bottom: 1px solid var(--programme-rule);
+    font-size: .83rem;
   }
   .feature-table th,
   .feature-table td {
-    padding: .65rem .75rem;
+    padding: .55rem .6rem;
     border-bottom: 1px solid var(--programme-rule);
     text-align: left;
     vertical-align: top;
@@ -763,8 +811,8 @@ const sources = [
     background: var(--stage);
     color: var(--pearl);
     font-weight: 650;
-    font-size: .82rem;
-    white-space: nowrap;
+    font-size: .78rem;
+    line-height: 1.25;
   }
   .feature-table tbody th {
     font-weight: 700;
@@ -773,6 +821,25 @@ const sources = [
   }
   .feature-table tbody tr:nth-child(even) td {
     background: #fdf9f2;
+  }
+  @media (max-width: 1100px) {
+    .feature-table {
+      min-width: 54rem;
+    }
+    .table-scroll-cue {
+      display: inline-block;
+    }
+    .table-scroll-outer::after {
+      display: block;
+    }
+  }
+  @media (max-width: 680px) {
+    .table-topbar {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .45rem;
+      padding: .75rem .85rem;
+    }
   }
 
   .playbook-list {
@@ -864,3 +931,19 @@ const sources = [
     }
   }
 </style>
+
+<script>
+  const outer = document.querySelector<HTMLElement>('.table-scroll-outer');
+  const scroller = outer?.querySelector<HTMLElement>('.table-scroll');
+  if (outer && scroller) {
+    const syncTableScroll = () => {
+      const atEnd =
+        scroller.scrollWidth <= scroller.clientWidth + 1 ||
+        scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 2;
+      outer.dataset.scrollEnd = String(atEnd);
+    };
+    syncTableScroll();
+    scroller.addEventListener('scroll', syncTableScroll, { passive: true });
+    window.addEventListener('resize', syncTableScroll);
+  }
+</script>

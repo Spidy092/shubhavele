@@ -192,6 +192,40 @@ const qrRects: [number, number, number, number][] = [
         <p class="sig-countdown sig-rv" data-countdown hidden></p>
       </section>
 
+      <!-- 4b. Crimson wax scratch revealing a hidden message -->
+      <section class="sig-section sig-scratch-section" aria-labelledby="scratch-title">
+        <p class="sig-kicker sig-rv">Wax &amp; Cotton</p>
+        <h2 id="scratch-title" class="sig-title sig-rv">Scratch the Crimson Seal</h2>
+        <p class="sig-lead sig-rv">Rub away the crimson wax foil for a note from Rhea &amp; Kabir.</p>
+        <div
+          class="sig-scratch-wrap sig-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE WAX FOIL ✦"
+          data-scratch-sublabel="uncover the hidden letterpress note"
+          data-scratch-colors="#7a1f2b,#a82f3f,#52111a"
+          data-scratch-ink="#f3deb0"
+          data-scratch-accent="rgba(243, 222, 176, 0.22)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — sealed in gold for April!"
+        >
+          <div class="sig-scratch-under" data-scratch-under>
+            <p class="sig-kicker">{story?.title ?? template.subtitle}</p>
+            <p class="sig-scratch-note">{story?.body ?? template.description}</p>
+            {template.greeting && <p class="sig-scratch-greeting" lang="kn">{template.greeting}</p>}
+          </div>
+          <canvas
+            class="sig-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the hidden message"
+          ></canvas>
+        </div>
+        <div class="sig-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="sig-hint" data-scratch-hint>Scratch the wax foil to reveal</p>
+        <button type="button" class="sig-btn sig-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the message without scratching
+        </button>
+      </section>
+
       <!-- 5. Details section ("You Are Invited") -->
       <section class="sig-section" id="details" aria-labelledby="details-title">
         <p class="sig-kicker sig-rv">An Open Letter</p>
@@ -347,18 +381,39 @@ const qrRects: [number, number, number, number][] = [
             loading="lazy"
           />
         </div>
-        <p class="sig-venue-heading sig-rv">{venueHeading}</p>
-        <p class="sig-venue-city sig-rv">{template.city}</p>
-        <p class="sig-lead sig-rv">
-          Morning coffee in the sunlit verandah; dinner under the courtyard lanterns as dusk settles.
-        </p>
-        {directions && (
-          <div class="sig-btn-row sig-rv">
-            <a class="sig-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
-              Open in Google Maps
-            </a>
+        <div class="sig-venue-seal-card sig-rv" data-reveal>
+          <div class="sig-mini-seal" aria-hidden="true">
+            <span class="sig-mini-seal-half sig-mini-seal-half--l"></span>
+            <span class="sig-mini-seal-half sig-mini-seal-half--r"></span>
+            <span class="sig-mini-seal-crest">✦</span>
           </div>
-        )}
+          <button
+            type="button"
+            class="sig-btn sig-btn--solid sig-seal-toggle"
+            data-tap-reveal
+            aria-expanded="false"
+            aria-controls="sig-venue-reveal"
+            data-label-open="Break the wax seal to reveal the venue"
+            data-label-close="Hide venue seal"
+            hidden
+          >
+            Break the wax seal to reveal the venue
+          </button>
+          <div id="sig-venue-reveal" class="sig-venue-reveal" data-reveal-target>
+            <p class="sig-venue-heading">{venueHeading}</p>
+            <p class="sig-venue-city">{template.city}</p>
+            <p class="sig-lead">
+              Morning coffee in the sunlit verandah; dinner under the courtyard lanterns as dusk settles.
+            </p>
+            {directions && (
+              <div class="sig-btn-row">
+                <a class="sig-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Open in Google Maps
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       <!-- 9. Gallery ("Sealed Moments") -->

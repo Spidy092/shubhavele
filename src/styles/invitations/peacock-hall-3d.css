@@ -933,12 +933,21 @@ html.js .ph-rv.in {
 
 .ph-events-item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   padding: 13px 0;
   border-bottom: 1px solid rgba(74, 181, 165, 0.26);
+}
+
+@media (min-width: 360px) {
+  .ph-events-item {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
 }
 
 .ph-events-item:last-child {
@@ -1118,6 +1127,18 @@ html.js .ph-rv.in {
 @media (min-width: 640px) {
   .ph-details-grid {
     grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+
+  .ph-details-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ph-venue-actions {
+    margin-top: auto;
+    padding-top: 14px;
   }
 }
 
@@ -1152,10 +1173,10 @@ html.js .ph-rv.in {
 }
 
 .ph-schedule-list li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
   gap: 4px 12px;
+  align-items: baseline;
   padding: 9px 0;
   border-bottom: 1px solid rgba(74, 181, 165, 0.24);
 }
@@ -1168,6 +1189,7 @@ html.js .ph-rv.in {
   font-weight: 700;
   color: var(--aqua-soft);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .ph-venue-actions {
@@ -1671,6 +1693,113 @@ html.js .ph-rv.in {
   text-align: center;
 }
 
+/* ---------- Peacock-teal scratch & feather card tap-reveal ---------- */
+.ph-scratch-section {
+  text-align: center;
+}
+
+.ph-scratch-wrap {
+  position: relative;
+  max-width: 34rem;
+  margin: 18px auto 0;
+  border: 1.5px solid var(--gold);
+  border-radius: 14px;
+  background: var(--teal-card);
+  overflow: hidden;
+  box-shadow: var(--ph-shadow);
+}
+
+.ph-scratch-under {
+  padding: 28px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.ph-scratch-date {
+  margin: 0;
+  font-family: var(--ph-serif);
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+
+.ph-scratch-meta {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.ph-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.65s ease;
+}
+
+.ph-scratch-canvas.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ph-rail {
+  height: 6px;
+  background: rgba(212, 166, 74, 0.22);
+  border-radius: 99px;
+  overflow: hidden;
+  max-width: 280px;
+  margin: 14px auto 0;
+}
+
+.ph-rail i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--aqua), var(--gold));
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.ph-scratch-reveal-btn {
+  margin-top: 12px;
+}
+
+.ph-feather-toggle {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+.ph-milestone-body[data-reveal-target] {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(74, 181, 165, 0.3);
+}
+
+.ph-milestone.revealed .ph-milestone-body {
+  animation: phRevealIn 0.26s ease;
+}
+
+@keyframes phRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not(.js) .ph-scratch-canvas,
+html:not(.js) .ph-scratch-reveal-btn,
+html:not(.js) .ph-rail,
+html:not(.js) [data-scratch-hint],
+html:not(.js) [data-tap-reveal] {
+  display: none;
+}
+
 /* ---------- Reduced Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .ph-cover,
@@ -1680,8 +1809,14 @@ html.js .ph-rv.in {
   .ph-rv,
   .ph-gallery-trigger,
   .ph-btn,
-  .ph-cover-btn {
+  .ph-cover-btn,
+  .ph-scratch-canvas,
+  .ph-rail i {
     transition-duration: 0.01ms !important;
+  }
+
+  .ph-milestone.revealed .ph-milestone-body {
+    animation: none !important;
   }
 
   .ph-cover-card {

@@ -280,18 +280,67 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
             </h3>
             <ol class="nm-milestones-grid">
               {milestones.map((m, idx) => (
-                <li class="nm-milestone">
+                <li class="nm-milestone" data-reveal>
                   <div class="nm-milestone-head">
                     <span class="nm-milestone-pin" aria-hidden="true">0{idx + 1}</span>
                     <span class="nm-milestone-year">{m.year}</span>
                   </div>
                   <h4>{m.title}</h4>
-                  <p>{m.body}</p>
+                  <button
+                    type="button"
+                    class="nm-utility nm-house-toggle"
+                    data-tap-reveal
+                    aria-expanded="false"
+                    aria-controls={`nm-house-note-${idx}`}
+                    data-label-open="Read house note"
+                    data-label-close="Hide house note"
+                    hidden
+                  >
+                    Read house note
+                  </button>
+                  <p class="nm-milestone-body" id={`nm-house-note-${idx}`} data-reveal-target>{m.body}</p>
                 </li>
               ))}
             </ol>
           </div>
         )}
+      </section>
+
+      <!-- (2b) Brass foil scratch revealing the housewarming date -->
+      <section class="nm-section nm-scratch-section" aria-labelledby="scratch-title">
+        <div class="nm-section-head nm-rv">
+          <p class="nm-kicker">Brass Threshold</p>
+          <h2 id="scratch-title" class="nm-title">Scratch for the Housewarming Date</h2>
+        </div>
+        <p class="nm-lead nm-lead--center nm-rv">Rub away the brass foil to uncover when our doorway opens.</p>
+        <div
+          class="nm-scratch-wrap nm-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE BRASS FOIL ✦"
+          data-scratch-sublabel="uncover the housewarming date"
+          data-scratch-colors="#b8842d,#e5be6c,#865f17"
+          data-scratch-ink="#2e2118"
+          data-scratch-accent="rgba(46, 33, 24, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — our doorway is open!"
+        >
+          <div class="nm-scratch-under" data-scratch-under>
+            <p class="nm-kicker">Grihapravesha</p>
+            <p class="nm-scratch-date">{formatDate(date)}</p>
+            <p class="nm-scratch-meta">{formatTime(localDate.split('T')[1])} IST · {template.venue ?? template.city}</p>
+            {template.greeting && <p class="nm-scratch-greeting" lang="kn">{template.greeting}</p>}
+          </div>
+          <canvas
+            class="nm-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the housewarming date"
+          ></canvas>
+        </div>
+        <div class="nm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="nm-hint" data-scratch-hint>Scratch the brass foil to reveal</p>
+        <button type="button" class="nm-btn nm-scratch-reveal-btn" data-scratch-reveal>
+          Reveal the date without scratching
+        </button>
       </section>
 
       <!-- (3) The Day — schedule as a relaxed timeline inside #details -->
