@@ -300,17 +300,25 @@ test('naadu has its own sections in demo order', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('naadu bell cord reveals the wedding date banner', async ({ page }) => {
+test('naadu bell cord animates pull before revealing the wedding date banner', async ({ page }) => {
   await page.goto('/invitations/naadu/');
   await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
 
   const cord = page.locator('[data-tap-reveal]');
+  const busReveal = page.locator('.na-bus-reveal');
   const banner = page.locator('#na-bus-banner');
   await cord.scrollIntoViewIfNeeded();
   await expect(cord).toHaveAttribute('aria-expanded', 'false');
   await expect(banner).toBeHidden();
 
   await cord.press('Enter');
+  // Cord pull animation runs (~580ms) before the banner appears.
+  // Read the mid-pull state in one shot: retrying assertions can first
+  // evaluate after the 580ms pull has finished under parallel load.
+  expect(await busReveal.getAttribute('class')).toMatch(/na-cord-pulling/);
+  expect(await cord.getAttribute('aria-expanded')).toBe('false');
+  expect(await banner.isHidden()).toBe(true);
+
   await expect(cord).toHaveAttribute('aria-expanded', 'true');
   await expect(cord).toHaveText('Hide the date');
   await expect(banner).toBeVisible();
@@ -343,7 +351,7 @@ test('naadu gallery lightbox opens, pages and closes', async ({ page }) => {
   await expect(lightbox).toBeHidden();
 });
 
-test('naadu countdown ticks and chai sip shows steam', async ({ page }) => {
+test('naadu countdown ticks and chai sip lowers liquid level with steam', async ({ page }) => {
   await page.goto('/invitations/naadu/');
   await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
 
@@ -356,10 +364,196 @@ test('naadu countdown ticks and chai sip shows steam', async ({ page }) => {
   expect(second).not.toEqual(first);
   await expect(page.locator('[data-countdown]')).toContainText(/to go|has passed/);
 
-  await page.getByRole('button', { name: 'Sip the chai' }).scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: 'Sip the chai' }).click();
+  const chaiScene = page.locator('[data-na-chai]');
+  const liquid = page.locator('[data-na-chai-liquid]');
+  const sipBtn = page.getByRole('button', { name: 'Sip the chai' });
+  await chaiScene.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await sipBtn.scrollIntoViewIfNeeded();
+
+  await expect(chaiScene).toHaveAttribute('data-sip-level', '3');
+  const fullSceneTop = (await chaiScene.boundingBox())?.y ?? 0;
+  const fullLiquidTop = (await liquid.boundingBox())?.y ?? 0;
+  const fullOffset = fullLiquidTop - fullSceneTop;
+
+  await sipBtn.click();
   await expect(page.locator('[data-na-sip-status]')).toHaveText(/hot, sweet/);
-  await expect(page.locator('[data-na-chai]')).toHaveClass(/na-sipping/);
+  await expect(chaiScene).toHaveClass(/na-sipping/);
+  await expect(chaiScene).toHaveAttribute('data-sip-level', '2');
+  await page.waitForTimeout(750);
+  const sip1SceneTop = (await chaiScene.boundingBox())?.y ?? 0;
+  const sip1LiquidTop = (await liquid.boundingBox())?.y ?? 0;
+  const sip1Offset = sip1LiquidTop - sip1SceneTop;
+  expect(sip1Offset).toBeGreaterThan(fullOffset + 5);
+
+  await sipBtn.click();
+  await expect(chaiScene).toHaveAttribute('data-sip-level', '1');
+  await sipBtn.click();
+  await expect(chaiScene).toHaveAttribute('data-sip-level', '0');
+  await expect(page.locator('[data-na-sip-status]')).toHaveText(/last drop/);
+  await sipBtn.click();
+  await expect(chaiScene).toHaveAttribute('data-sip-level', '3');
+});
+
+test('naadu ticket punch shows hole and tearing stub before pill state', async ({ page }) => {
+  await page.goto('/invitations/naadu/');
+  const stage = page.locator('[data-na-ticket-stage]');
+  const hole = page.locator('[data-na-punch-hole]');
+  const stub = page.locator('[data-na-ticket-stub]');
+
+  await expect(hole).toBeHidden();
+  await expect(stub).toBeHidden();
+
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
+  await Promise.all([
+    expect(page.locator('.na')).toHaveClass(/na-punched/),
+    expect(stage).toHaveClass(/na-punching/),
+    expect(hole).toBeVisible(),
+    expect(stub).toBeVisible(),
+  ]);
+
+  await page.waitForTimeout(1250);
+  await expect(stage).not.toHaveClass(/na-punching/);
+  await expect(page.getByRole('button', { name: 'View event details' })).toBeVisible();
+});
+
+test('naadu scroll scenes and bus drive-in respond to scroll position', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
+
+  const busFigure = page.locator('[data-na-bus]');
+  const busBoard = page.locator('[data-na-bus-board]');
+  const streetFigure = page.locator('[data-na-scroll="street"]');
+
+  // At top of page, bus is still far down the road and date board is hidden.
+  await expect(busBoard).toBeHidden();
+  const initialBusScale = await busFigure.evaluate((el) =>
+    parseFloat(getComputedStyle(el).getPropertyValue('--na-bus-scale') || '1'),
+  );
+  const initialStreetCp = await streetFigure.evaluate((el) =>
+    parseFloat(getComputedStyle(el).getPropertyValue('--na-cp') || '0'),
+  );
+  expect(initialBusScale).toBeLessThan(0.6);
+
+  // Scroll to street scene: scroll progress changes noticeably.
+  await streetFigure.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(80);
+  const midStreetCp = await streetFigure.evaluate((el) =>
+    parseFloat(getComputedStyle(el).getPropertyValue('--na-cp') || '0'),
+  );
+  expect(midStreetCp).not.toBeCloseTo(initialStreetCp, 1);
+
+  // Scroll bus into view center: bus drives up to full scale and reveals board.
+  await busFigure.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(120);
+  await expect(busFigure).toHaveClass(/na-bus-arrived/);
+  await expect(busBoard).toBeVisible();
+  await expect(busBoard).toContainText('23 JAN 2027');
+  const arrivedBusScale = await busFigure.evaluate((el) =>
+    parseFloat(getComputedStyle(el).getPropertyValue('--na-bus-scale') || '0'),
+  );
+  expect(arrivedBusScale).toBeGreaterThan(0.9);
+});
+
+test('naadu moving trains cross viewport continuously without overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/invitations/naadu/');
+  const trains = page.locator('[data-na-train]');
+  await expect(trains).toHaveCount(4);
+
+  const firstTrain = trains.first();
+  const x1 = (await firstTrain.boundingBox())?.x ?? 0;
+  await page.waitForTimeout(450);
+  const x2 = (await firstTrain.boundingBox())?.x ?? 0;
+  expect(x2).not.toEqual(x1);
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('naadu falling petals change >2% of viewport pixels over 2s', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
+
+  // Position over the families board (no train track inside viewport) and let reveal settle.
+  await page.locator('.na-families').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(page.locator('.na-board')).toHaveClass(/in/);
+  await page.waitForTimeout(900);
+
+  const shotA = await page.screenshot({ type: 'png' });
+  await page.waitForTimeout(2000);
+  const shotB = await page.screenshot({ type: 'png' });
+
+  const changedPct = await page.evaluate(
+    async ([aB64, bB64]) => {
+      const load = (b64: string) =>
+        new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = 'data:image/png;base64,' + b64;
+        });
+      const [imgA, imgB] = await Promise.all([load(aB64), load(bB64)]);
+      const canvas = document.createElement('canvas');
+      canvas.width = imgA.width;
+      canvas.height = imgA.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(imgA, 0, 0);
+      const dataA = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(imgB, 0, 0);
+      const dataB = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let changed = 0;
+      const total = canvas.width * canvas.height;
+      for (let i = 0; i < dataA.length; i += 4) {
+        const diff =
+          Math.abs(dataA[i] - dataB[i]) +
+          Math.abs(dataA[i + 1] - dataB[i + 1]) +
+          Math.abs(dataA[i + 2] - dataB[i + 2]);
+        if (diff > 18) changed += 1;
+      }
+      return (changed / total) * 100;
+    },
+    [shotA.toString('base64'), shotB.toString('base64')],
+  );
+
+  expect(changedPct).toBeGreaterThan(2);
+});
+
+test('naadu polaroid carousel swipes, buttons and arrow keys update centred slide at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
+
+  const carousel = page.locator('[data-na-carousel]');
+  const track = page.locator('[data-na-carousel-track]');
+  const slides = page.locator('[data-na-slide]');
+  const count = page.locator('[data-na-carousel-count]');
+
+  await carousel.scrollIntoViewIfNeeded();
+  await expect(slides.nth(1)).toHaveAttribute('data-active', 'true');
+  await expect(slides.nth(1)).toHaveClass(/na-polaroid--centre/);
+  await expect(count).toHaveText('2 / 3');
+
+  // Next arrow button advances centred slide to 3 / 3.
+  await page.getByRole('button', { name: 'Next story photo' }).click();
+  await expect(slides.nth(2)).toHaveAttribute('data-active', 'true');
+  await expect(slides.nth(2)).toHaveClass(/na-polaroid--centre/);
+  await expect(count).toHaveText('3 / 3');
+
+  // Keyboard ArrowLeft steps back to 2 / 3, then 1 / 3.
+  await track.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(slides.nth(1)).toHaveAttribute('data-active', 'true');
+  await expect(count).toHaveText('2 / 3');
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(slides.nth(0)).toHaveAttribute('data-active', 'true');
+  await expect(count).toHaveText('1 / 3');
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test('naadu scratch stub reveals the date', async ({ page }) => {

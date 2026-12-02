@@ -147,7 +147,7 @@ const events = [
       <!-- 1. Cover / hero + ticket gate -->
       <section class="na-hero" aria-labelledby="invite-title">
         <p class="na-kicker na-rv">With the blessings of our families</p>
-        <figure id="opening-scene" class="na-scene na-rv" data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
+        <figure id="opening-scene" class="na-scene na-rv" data-scene={opening.type} data-na-scroll="hero" style={`--sequence:${opening.duration}ms`}>
           <img
             class="na-scene-img"
             src={art.src}
@@ -158,7 +158,6 @@ const events = [
             height="506"
             fetchpriority="high"
           />
-          <svg class="na-train-strip" viewBox="0 0 300 64" aria-hidden="true"><use href="#na-train-symbol" /></svg>
         </figure>
         <h1 id="invite-title" class="na-hero-names na-rv na-d1" data-event-title>
           {firstPartner}
@@ -170,26 +169,35 @@ const events = [
         </p>
         <p class="na-hero-place na-rv na-d3">{template.venue} · {template.city}</p>
         <div class="na-stage-actions">
-          <button type="button" class="na-ticket" data-open aria-controls="opening-scene" hidden>
-            <svg class="na-ticket-icon" viewBox="0 0 48 28" aria-hidden="true">
-              <path d="M2,4 h44 a2,2 0 0 1 2,2 v4 a4,4 0 0 0 0,8 v4 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-4 a4,4 0 0 0 0,-8 v-4 a2,2 0 0 1 2,-2Z" fill="none" stroke="currentColor" stroke-width="2.4" />
-              <path d="M14,4 v20 M34,4 v20" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" />
-              <circle cx="24" cy="14" r="3.4" fill="currentColor" />
-            </svg>
-            <span>PUNCH THE TICKET</span>
-          </button>
+          <div class="na-ticket-stage" data-na-ticket-stage>
+            <button type="button" class="na-ticket" data-open aria-controls="opening-scene" hidden>
+              <svg class="na-ticket-icon" viewBox="0 0 48 28" aria-hidden="true">
+                <path d="M2,4 h44 a2,2 0 0 1 2,2 v4 a4,4 0 0 0 0,8 v4 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-4 a4,4 0 0 0 0,-8 v-4 a2,2 0 0 1 2,-2Z" fill="none" stroke="currentColor" stroke-width="2.4" />
+                <path d="M14,4 v20 M34,4 v20" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" />
+                <circle cx="24" cy="14" r="3.4" fill="currentColor" />
+              </svg>
+              <span>PUNCH THE TICKET</span>
+            </button>
+            <span class="na-punch-hole" data-na-punch-hole aria-hidden="true"></span>
+            <span class="na-ticket-stub" data-na-ticket-stub aria-hidden="true">
+              <span>23 JAN</span>
+            </span>
+          </div>
           <a href="#street" class="na-scroll-pill">Scroll down</a>
           <a href="#details" class="na-text-action" data-skip>Go to event details</a>
           <button type="button" class="na-text-action na-opening-replay" data-replay hidden>Back to the ticket</button>
         </div>
         {template.greeting && <p class="na-greeting na-rv na-d3" lang="kn">{template.greeting}</p>}
+        <div class="na-train-track na-train-track--hero" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
       </section>
 
       <!-- 2. Scrolling village street scene -->
       <section id="street" class="na-street" aria-labelledby="street-title">
         <h2 id="street-title" class="na-title na-rv">Down the Orange Road</h2>
         <p class="na-lead na-rv na-d1">The view travels with you — past the family house, the tea shop, the milkman and the bicycle man — all the way to the village green.</p>
-        <figure class="na-street-figure na-rv na-zoom na-d2">
+        <figure class="na-street-figure na-rv na-d2" data-na-scroll="street">
           <img
             src="/art/naadu-street.webp"
             srcset={srcsetFor('/art/naadu-street.webp')}
@@ -199,14 +207,16 @@ const events = [
             height="506"
             loading="lazy"
           />
-          <svg class="na-train-strip na-train-strip--small" viewBox="0 0 300 64" aria-hidden="true"><use href="#na-train-symbol" /></svg>
           <figcaption class="na-signboard">Anand &amp; Divya · this way to the wedding</figcaption>
         </figure>
+        <div class="na-train-track na-train-track--street" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
       </section>
 
       <!-- 3. Families / formal invitation card -->
       <section class="na-families" aria-labelledby="families-title">
-        <div class="na-board na-rv na-zoom">
+        <div class="na-board na-rv" data-na-scroll="board">
           <h2 id="families-title" class="na-board-title">Together with their families</h2>
           <p class="na-board-line">Mr {groomParents[0]} &amp; Mrs {groomParents[1]}</p>
           <p class="na-board-sub">Parents of the Groom</p>
@@ -270,7 +280,7 @@ const events = [
       <section id="bus" class="na-bus" aria-labelledby="bus-title">
         <h2 id="bus-title" class="na-title na-rv">The Wedding Special</h2>
         <p class="na-lead na-rv na-d1">A red bus is coming down the road — and it is carrying the date.</p>
-        <figure class="na-bus-figure na-rv na-drive na-d2">
+        <figure class="na-bus-figure na-rv na-drive na-d2" data-na-bus>
           <img
             src="/art/naadu-bus.webp"
             srcset={srcsetFor('/art/naadu-bus.webp')}
@@ -280,13 +290,13 @@ const events = [
             height="506"
             loading="lazy"
           />
-          <figcaption class="na-bus-board"><span>WEDDING SPECIAL</span><strong>23 JAN 2027</strong></figcaption>
+          <figcaption class="na-bus-board" data-na-bus-board><span>WEDDING SPECIAL</span><strong>23 JAN 2027</strong></figcaption>
         </figure>
         <div class="na-bus-reveal na-rv na-d3" data-reveal>
           <p class="na-bus-bubble">Pull for the date</p>
           <span class="na-cord-wrap" aria-hidden="true" data-na-cord-wrap>
-            <span class="na-cord"></span>
-            <svg class="na-bell" viewBox="0 0 24 28">
+            <span class="na-cord" data-na-cord></span>
+            <svg class="na-bell" data-na-bell viewBox="0 0 24 28">
               <path d="M12,2 C6,2 3,7 3,12 v5 l-2,3 h18 l-2,-3 v-5 c0,-5 -3,-10 -7,-10Z" fill="#f5b921" stroke="#8a6d1f" stroke-width="1.6" />
               <circle cx="12" cy="23" r="2.6" fill="#8a6d1f" />
             </svg>
@@ -318,34 +328,64 @@ const events = [
             <p class="na-story-body">{story.body}</p>
           </div>
         )}
-        <div class="na-polaroid-string na-rv na-zoom na-d3" aria-label="Three photographs from our story">
+        <div class="na-carousel na-rv na-d3" data-na-carousel aria-roledescription="carousel" aria-label="Photographs from our story">
           <span class="na-string" aria-hidden="true"></span>
-          {galleryItems.map((item, idx) => (
-            <figure class:list={['na-polaroid', idx === 1 && 'na-polaroid--centre']}>
-              <button
-                type="button"
-                class="na-gallery-trigger"
-                data-na-gallery-item
-                data-full={item.src}
-                data-caption={item.caption}
+          <div
+            class="na-polaroid-string"
+            data-na-carousel-track
+            tabindex="0"
+            role="region"
+            aria-label="Three photographs from our story — swipe or use arrow keys"
+          >
+            {galleryItems.map((item, idx) => (
+              <figure
+                class:list={['na-polaroid', idx === 1 && 'na-polaroid--centre']}
+                data-na-slide
                 data-index={idx}
-                aria-label={`Enlarge photo ${idx + 1} of 3: ${item.caption}`}
+                data-active={idx === 1 ? 'true' : 'false'}
               >
-                <img
-                  src={item.src}
-                  srcset={srcsetFor(item.src)}
-                  sizes={gallerySizes}
-                  alt={item.alt}
-                  width="506"
-                  height="506"
-                  loading="lazy"
-                />
-              </button>
-              <figcaption>{item.caption}</figcaption>
-            </figure>
-          ))}
+                <button
+                  type="button"
+                  class="na-gallery-trigger"
+                  data-na-gallery-item
+                  data-full={item.src}
+                  data-caption={item.caption}
+                  data-index={idx}
+                  aria-label={`Enlarge photo ${idx + 1} of 3: ${item.caption}`}
+                >
+                  <img
+                    src={item.src}
+                    srcset={srcsetFor(item.src)}
+                    sizes={gallerySizes}
+                    alt={item.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>{item.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <div class="na-carousel-nav">
+            <button type="button" class="na-carousel-btn" data-na-carousel-prev aria-label="Previous story photo">‹</button>
+            <div class="na-carousel-dots" role="group" aria-label="Choose a story photograph">
+              {galleryItems.map((item, idx) => (
+                <button
+                  type="button"
+                  class="na-carousel-dot"
+                  data-na-carousel-dot
+                  data-index={idx}
+                  aria-label={`Show photo ${idx + 1}: ${item.caption}`}
+                  aria-pressed={idx === 1 ? 'true' : 'false'}
+                ></button>
+              ))}
+            </div>
+            <span class="na-carousel-count" data-na-carousel-count aria-live="polite">2 / 3</span>
+            <button type="button" class="na-carousel-btn" data-na-carousel-next aria-label="Next story photo">›</button>
+          </div>
         </div>
-        <p class="na-hint na-rv">Select a picture to view it large</p>
+        <p class="na-hint na-rv">Swipe or use arrows — select a picture to view it large</p>
       </section>
 
       <!-- 7. Events — four yellow signboards -->
@@ -354,7 +394,11 @@ const events = [
         <h2 id="events-title" class="na-title na-rv na-d1">The Celebrations</h2>
         <div class="na-event-grid">
           {events.map((event, idx) => (
-            <article class:list={['na-signcard', 'na-rv', idx % 2 === 0 ? 'na-left' : 'na-right', `na-d${(idx % 3) + 1}`]}>
+            <article
+              class:list={['na-signcard', 'na-rv', idx % 2 === 0 ? 'na-left' : 'na-right', `na-d${(idx % 3) + 1}`]}
+              data-na-scroll="card"
+              style={`--na-dir:${idx % 2 === 0 ? -1 : 1}`}
+            >
               <span class="na-tag">{event.tag}</span>
               <h3>{event.title}</h3>
               <p class="na-when">{event.time}</p>
@@ -399,14 +443,17 @@ const events = [
         <p class="na-kicker na-rv">The Clock Is Ticking</p>
         <h2 id="countdown-title" class="na-title na-rv na-d1">COUNTING THE DAYS TO THE WEDDING</h2>
         <p class="na-script-sub na-rv na-d2">Time left</p>
-        <div class="na-count-grid na-rv na-zoom na-d2" role="timer" aria-label="Countdown to the wedding day">
+        <div class="na-count-grid na-rv na-d2" data-na-scroll="countdown" role="timer" aria-label="Countdown to the wedding day">
           <div class="na-tile na-tile--days"><span class="na-num" data-cd-days>--</span><span class="na-lbl">Days</span></div>
           <div class="na-tile"><span class="na-num" data-cd-hours>--</span><span class="na-lbl">Hours</span></div>
           <div class="na-tile"><span class="na-num" data-cd-mins>--</span><span class="na-lbl">Minutes</span></div>
           <div class="na-tile"><span class="na-num" data-cd-secs>--</span><span class="na-lbl">Seconds</span></div>
         </div>
         <p class="na-countdown na-lead na-rv na-d3" data-countdown hidden></p>
-        <figure class="na-chai-scene na-rv na-zoom na-d3" data-na-chai>
+        <div class="na-train-track na-train-track--countdown" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+        <figure class="na-chai-scene na-rv na-d3" data-na-chai data-na-scroll="chai" data-sip-level="3">
           <img
             src="/art/naadu-chai.webp"
             srcset={srcsetFor('/art/naadu-chai.webp')}
@@ -416,6 +463,23 @@ const events = [
             height="506"
             loading="lazy"
           />
+          <svg class="na-chai-overlay" viewBox="0 0 1012 1012" aria-hidden="true">
+            <defs>
+              <clipPath id="na-chai-glass-clip">
+                <path d="M 438 656 L 572 656 L 563 764 L 447 764 Z" />
+              </clipPath>
+            </defs>
+            <path d="M 430 640 L 580 640 L 566 780 L 444 780 Z" fill="#fdf3d3" stroke="#8a5a2b" stroke-width="5" />
+            <g clip-path="url(#na-chai-glass-clip)">
+              <g class="na-chai-liquid" data-na-chai-liquid>
+                <rect x="430" y="656" width="150" height="114" fill="#c9731b" />
+                <rect x="430" y="656" width="150" height="26" fill="#f4b53f" />
+                <rect x="434" y="656" width="142" height="7" fill="#fde396" opacity="0.9" />
+              </g>
+            </g>
+            <path d="M 430 640 L 580 640 L 566 780 L 444 780 Z" fill="none" stroke="#8a5a2b" stroke-width="5" />
+            <path d="M 454 662 L 460 756" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.4" />
+          </svg>
           <span class="na-steam" aria-hidden="true"><i></i><i></i><i></i></span>
           <figcaption>Chai at the tea shop — the same glass, every evening since that monsoon.</figcaption>
         </figure>
@@ -501,7 +565,10 @@ const events = [
       <!-- 11. Closing scene -->
       <section id="closing" class="na-closing" aria-labelledby="closing-title">
         <h2 id="closing-title" class="na-sr-only">See you at home</h2>
-        <figure class="na-closing-figure na-rv na-zoom">
+        <div class="na-train-track na-train-track--closing" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+        <figure class="na-closing-figure na-rv" data-na-scroll="closing">
           <img
             src="/art/naadu-sunset.webp"
             srcset={srcsetFor('/art/naadu-sunset.webp')}
@@ -511,7 +578,6 @@ const events = [
             height="506"
             loading="lazy"
           />
-          <svg class="na-train-strip na-train-strip--small" viewBox="0 0 300 64" aria-hidden="true"><use href="#na-train-symbol" /></svg>
         </figure>
         <p class="na-closing-line na-rv na-d1">Your presence and your blessings are the only gifts we wish for.</p>
         <p class="na-closing-names na-rv na-d2">
@@ -663,13 +729,31 @@ const events = [
 
     /* ---------- Ticket punch state ---------- */
     // The shared client adds .opened to the scene when the ticket is punched;
-    // mirror it onto the root so the ticket restyles into a compact pill.
+    // mirror it onto the root and play a brief hole-punch + stub-tear burst
+    // before settling into the compact pill.
+    const ticketStage = root.querySelector<HTMLElement>('[data-na-ticket-stage]');
     if (scene) {
+      let wasOpened = scene.classList.contains('opened');
+      let punchTimer: number | undefined;
       const syncPunch = () => {
         const opened = scene.classList.contains('opened');
         root.classList.toggle('na-punched', opened);
         if (musicFab) musicFab.hidden = !opened;
         if (shareFab) shareFab.hidden = !opened;
+        if (opened && !wasOpened && !reducedMotion.matches) {
+          window.clearTimeout(punchTimer);
+          root.classList.add('na-punching');
+          ticketStage?.classList.add('na-punching');
+          punchTimer = window.setTimeout(() => {
+            root.classList.remove('na-punching');
+            ticketStage?.classList.remove('na-punching');
+          }, 1150);
+        } else if (!opened) {
+          window.clearTimeout(punchTimer);
+          root.classList.remove('na-punching');
+          ticketStage?.classList.remove('na-punching');
+        }
+        wasOpened = opened;
       };
       syncPunch();
       const observer = new MutationObserver(syncPunch);
@@ -679,12 +763,14 @@ const events = [
     /* ---------- Falling petals / leaves ---------- */
     const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-na-petals-canvas]');
     const petalCtx = petalCanvas?.getContext('2d') ?? null;
-    const PETAL_COLORS = ['#f08c1e', '#f5b921', '#e8a33d', '#7fb069', '#f7d774'];
+    const PETAL_COLORS = ['#d95f0e', '#e88b23', '#c0392b', '#2f6b3a', '#4e8a3e', '#f0a500'];
 
     if (petalCanvas && petalCtx) {
       let w = 0;
       let h = 0;
+      let dpr = 1;
       let rafId = 0;
+      let lastTime = 0;
       interface Petal {
         x: number;
         y: number;
@@ -696,49 +782,72 @@ const events = [
         vr: number;
         c: string;
         a: number;
+        leaf: boolean;
       }
       let petals: Petal[] = [];
 
-      const makePetal = (seed: boolean): Petal => ({
-        x: Math.random() * w,
-        y: seed ? Math.random() * h : -30,
-        s: 5 + Math.random() * 8,
-        vy: 0.4 + Math.random() * 0.8,
-        sway: 16 + Math.random() * 30,
-        phase: Math.random() * Math.PI * 2,
-        rot: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.02,
-        c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
-        a: 0.4 + Math.random() * 0.4,
-      });
+      const makePetal = (seed: boolean): Petal => {
+        const small = w < 640;
+        return {
+          x: Math.random() * w,
+          y: seed ? Math.random() * h : -30 - Math.random() * 30,
+          s: small ? 7 + Math.random() * 6 : 9 + Math.random() * 8,
+          vy: 115 + Math.random() * 115,
+          sway: 26 + Math.random() * 40,
+          phase: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 1.5,
+          c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
+          a: 0.62 + Math.random() * 0.25,
+          leaf: Math.random() > 0.5,
+        };
+      };
 
       const sizePetals = () => {
-        w = petalCanvas.width = window.innerWidth;
-        h = petalCanvas.height = window.innerHeight;
-        const count = w < 640 ? 16 : 26;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        petalCanvas.width = Math.round(w * dpr);
+        petalCanvas.height = Math.round(h * dpr);
+        petalCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = w < 640 ? 30 : 58;
         petals = Array.from({ length: count }, () => makePetal(true));
       };
 
       const drawPetal = (p: Petal, t: number) => {
-        const x = p.x + Math.sin(t / 1600 + p.phase) * p.sway * 0.4;
+        const x = p.x + Math.sin(t / 1100 + p.phase) * p.sway * 0.55;
         petalCtx.save();
         petalCtx.translate(x, p.y);
-        petalCtx.rotate(p.rot + Math.sin(t / 900 + p.phase) * 0.5);
+        petalCtx.rotate(p.rot + Math.sin(t / 800 + p.phase) * 0.55);
         petalCtx.globalAlpha = p.a;
         petalCtx.fillStyle = p.c;
         petalCtx.beginPath();
-        petalCtx.moveTo(0, -p.s);
-        petalCtx.bezierCurveTo(p.s * 0.9, -p.s * 0.3, p.s * 0.7, p.s * 0.7, 0, p.s);
-        petalCtx.bezierCurveTo(-p.s * 0.7, p.s * 0.7, -p.s * 0.9, -p.s * 0.3, 0, -p.s);
-        petalCtx.fill();
+        if (p.leaf) {
+          petalCtx.moveTo(0, -p.s * 1.2);
+          petalCtx.quadraticCurveTo(p.s * 0.72, -p.s * 0.1, 0, p.s * 1.2);
+          petalCtx.quadraticCurveTo(-p.s * 0.72, -p.s * 0.1, 0, -p.s * 1.2);
+          petalCtx.fill();
+          petalCtx.strokeStyle = 'rgba(18, 58, 42, 0.35)';
+          petalCtx.lineWidth = 1.2;
+          petalCtx.beginPath();
+          petalCtx.moveTo(0, -p.s * 0.9);
+          petalCtx.lineTo(0, p.s * 0.9);
+          petalCtx.stroke();
+        } else {
+          petalCtx.moveTo(0, -p.s);
+          petalCtx.bezierCurveTo(p.s * 0.95, -p.s * 0.3, p.s * 0.75, p.s * 0.75, 0, p.s);
+          petalCtx.bezierCurveTo(-p.s * 0.75, p.s * 0.75, -p.s * 0.95, -p.s * 0.3, 0, -p.s);
+          petalCtx.fill();
+        }
         petalCtx.restore();
       };
 
       const drawStaticPetals = () => {
         cancelAnimationFrame(rafId);
         rafId = 0;
+        lastTime = 0;
         petalCtx.clearRect(0, 0, w, h);
-        for (let i = 0; i < Math.min(8, petals.length); i += 1) {
+        for (let i = 0; i < Math.min(10, petals.length); i += 1) {
           drawPetal(petals[i], 0);
         }
       };
@@ -746,14 +855,17 @@ const events = [
       const loop = (t: number) => {
         if (reducedMotion.matches || document.hidden) {
           rafId = 0;
+          lastTime = 0;
           return;
         }
+        const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0.016;
+        lastTime = t;
         petalCtx.clearRect(0, 0, w, h);
         for (let i = 0; i < petals.length; i += 1) {
           const p = petals[i];
-          p.y += p.vy;
-          p.rot += p.vr;
-          if (p.y > h + 34) petals[i] = makePetal(false);
+          p.y += p.vy * dt;
+          p.rot += p.vr * dt;
+          if (p.y > h + 40) petals[i] = makePetal(false);
           drawPetal(p, t);
         }
         rafId = requestAnimationFrame(loop);
@@ -763,6 +875,7 @@ const events = [
         if (reducedMotion.matches) {
           drawStaticPetals();
         } else if (!document.hidden && !rafId) {
+          lastTime = 0;
           rafId = requestAnimationFrame(loop);
         }
       };
@@ -777,12 +890,72 @@ const events = [
         if (document.hidden) {
           cancelAnimationFrame(rafId);
           rafId = 0;
+          lastTime = 0;
         } else {
           syncPetals();
         }
       });
       reducedMotion.addEventListener('change', syncPetals);
     }
+
+    /* ---------- Scroll-driven scenes + Bus drive-in ---------- */
+    const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+    const scrollEls = [...root.querySelectorAll<HTMLElement>('[data-na-scroll]')];
+    const busSection = root.querySelector<HTMLElement>('#bus');
+    const busFigure = root.querySelector<HTMLElement>('[data-na-bus]');
+    let scrollRaf = 0;
+
+    const updateScrollMotion = () => {
+      scrollRaf = 0;
+      const vh = window.innerHeight || 800;
+
+      if (reducedMotion.matches) {
+        for (const el of scrollEls) {
+          el.style.setProperty('--na-cp', '0');
+          el.style.setProperty('--na-focus', '1');
+        }
+        if (busFigure) {
+          busFigure.style.setProperty('--na-bus-scale', '1');
+          busFigure.style.setProperty('--na-bus-y', '0px');
+          busFigure.classList.add('na-bus-arrived');
+        }
+        busSection?.classList.add('na-bus-arrived');
+        return;
+      }
+
+      for (const el of scrollEls) {
+        const rect = el.getBoundingClientRect();
+        const p = clamp((vh - rect.top) / (vh + rect.height), 0, 1);
+        const cp = (p - 0.5) * 2;
+        const focus = 1 - Math.abs(cp);
+        el.style.setProperty('--na-cp', cp.toFixed(4));
+        el.style.setProperty('--na-focus', focus.toFixed(4));
+      }
+
+      if (busFigure) {
+        const rect = busFigure.getBoundingClientRect();
+        const centerY = rect.top + rect.height / 2;
+        const arrival = clamp((vh * 1.05 - centerY) / (vh * 0.53), 0, 1);
+        const scale = 0.44 + arrival * 0.56;
+        const ty = (1 - arrival) * -36;
+        busFigure.style.setProperty('--na-bus-scale', scale.toFixed(4));
+        busFigure.style.setProperty('--na-bus-y', `${ty.toFixed(1)}px`);
+        const arrived = arrival >= 0.78;
+        busFigure.classList.toggle('na-bus-arrived', arrived);
+        busSection?.classList.toggle('na-bus-arrived', arrived);
+      }
+    };
+
+    const scheduleScrollMotion = () => {
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(updateScrollMotion);
+      }
+    };
+
+    updateScrollMotion();
+    window.addEventListener('scroll', scheduleScrollMotion, { passive: true });
+    window.addEventListener('resize', scheduleScrollMotion);
+    reducedMotion.addEventListener('change', updateScrollMotion);
 
     /* ---------- Scroll reveal ---------- */
     const revealEls = [...root.querySelectorAll<HTMLElement>('.na-rv')];
@@ -807,6 +980,86 @@ const events = [
       reducedMotion.addEventListener('change', () => {
         if (reducedMotion.matches) revealAll();
       });
+    }
+
+    /* ---------- Polaroid swipe carousel ---------- */
+    const carousel = root.querySelector<HTMLElement>('[data-na-carousel]');
+    const track = carousel?.querySelector<HTMLElement>('[data-na-carousel-track]');
+    const slides = carousel ? [...carousel.querySelectorAll<HTMLElement>('[data-na-slide]')] : [];
+    const prevBtn = carousel?.querySelector<HTMLButtonElement>('[data-na-carousel-prev]');
+    const nextBtn = carousel?.querySelector<HTMLButtonElement>('[data-na-carousel-next]');
+    const dots = carousel ? [...carousel.querySelectorAll<HTMLButtonElement>('[data-na-carousel-dot]')] : [];
+    const countEl = carousel?.querySelector<HTMLElement>('[data-na-carousel-count]');
+    let activeSlide = 1;
+    let carouselScrollRaf = 0;
+
+    const setActiveSlide = (idx: number) => {
+      activeSlide = idx;
+      slides.forEach((slide, i) => {
+        const active = i === idx;
+        slide.classList.toggle('na-polaroid--centre', active);
+        slide.dataset.active = String(active);
+      });
+      dots.forEach((dot, i) => {
+        dot.setAttribute('aria-pressed', String(i === idx));
+      });
+      if (countEl) countEl.textContent = `${idx + 1} / ${slides.length}`;
+    };
+
+    const goToSlide = (idx: number, instant = false) => {
+      if (!track || !slides.length) return;
+      const target = (idx + slides.length) % slides.length;
+      const slide = slides[target];
+      const left = slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
+      setActiveSlide(target);
+      track.scrollTo({
+        left: Math.max(0, left),
+        behavior: instant || reducedMotion.matches ? 'auto' : 'smooth',
+      });
+    };
+
+    if (carousel && track && slides.length) {
+      setActiveSlide(1);
+      requestAnimationFrame(() => goToSlide(1, true));
+
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (carouselScrollRaf) return;
+          carouselScrollRaf = requestAnimationFrame(() => {
+            carouselScrollRaf = 0;
+            const center = track.scrollLeft + track.clientWidth / 2;
+            let nearest = activeSlide;
+            let bestDist = Infinity;
+            slides.forEach((slide, i) => {
+              const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
+              const dist = Math.abs(slideCenter - center);
+              if (dist < bestDist) {
+                bestDist = dist;
+                nearest = i;
+              }
+            });
+            if (nearest !== activeSlide) setActiveSlide(nearest);
+          });
+        },
+        { passive: true },
+      );
+
+      prevBtn?.addEventListener('click', () => goToSlide(activeSlide - 1));
+      nextBtn?.addEventListener('click', () => goToSlide(activeSlide + 1));
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => goToSlide(Number(dot.dataset.index ?? 0)));
+      });
+      carousel.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          goToSlide(activeSlide - 1);
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          goToSlide(activeSlide + 1);
+        }
+      });
+      window.addEventListener('resize', () => goToSlide(activeSlide, true));
     }
 
     /* ---------- Gallery lightbox (prev / next / counter) ---------- */
@@ -863,25 +1116,71 @@ const events = [
       if (event.key === 'ArrowRight') showPhoto((currentPhoto + 1) % triggers.length);
     });
 
-    /* ---------- Bell cord (tap-reveal decoration forwards to the button) ---------- */
+    /* ---------- Bell cord (600ms pull animation, then tap-reveal toggle) ---------- */
     // The cord + bell are decorative (the shared tap-reveal engine rewrites
     // the button's textContent on toggle, so they must live outside it);
-    // clicking the decoration pulls the same cord.
+    // pulling animates the cord & bell for ~600ms before letting the engine
+    // reveal the banner.
+    const busReveal = root.querySelector<HTMLElement>('.na-bus-reveal');
     const cordWrap = root.querySelector<HTMLElement>('[data-na-cord-wrap]');
     const cordBtn = root.querySelector<HTMLButtonElement>('[data-tap-reveal]');
+    let cordPulling = false;
+    let bypassCordDelay = false;
+
+    cordBtn?.addEventListener(
+      'click',
+      (event) => {
+        if (bypassCordDelay) {
+          bypassCordDelay = false;
+          return;
+        }
+        const currentlyExpanded = cordBtn.getAttribute('aria-expanded') === 'true';
+        if (currentlyExpanded || reducedMotion.matches) {
+          return;
+        }
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (cordPulling) return;
+        cordPulling = true;
+        busReveal?.classList.add('na-cord-pulling');
+        window.setTimeout(() => {
+          busReveal?.classList.remove('na-cord-pulling');
+          cordPulling = false;
+          bypassCordDelay = true;
+          cordBtn.click();
+        }, 580);
+      },
+      true,
+    );
+
     cordWrap?.addEventListener('click', () => {
       cordBtn?.click();
     });
 
-    /* ---------- Sip the chai (visible steam) ---------- */
+    /* ---------- Sip the chai (liquid level drop + steam) ---------- */
     const chaiScene = root.querySelector<HTMLElement>('[data-na-chai]');
+    const chaiLiquid = root.querySelector<SVGGElement>('[data-na-chai-liquid]');
     const sipBtn = root.querySelector<HTMLButtonElement>('[data-na-sip]');
     const sipStatus = root.querySelector<HTMLElement>('[data-na-sip-status]');
+    const CHAI_DROPS = [112, 76, 40, 0];
+    const CHAI_NOTES = [
+      'Down to the last drop — tap again for a fresh glass!',
+      'Another warm sip — cardamom and rain in the air.',
+      'Ahh — hot, sweet, and just the right amount of ginger.',
+      'A fresh, steaming glass poured straight from the kettle.',
+    ];
+    let chaiLevel = 3;
     let sipTimer: number | undefined;
+
     sipBtn?.addEventListener('click', () => {
       window.clearTimeout(sipTimer);
+      chaiLevel = chaiLevel > 0 ? chaiLevel - 1 : 3;
+      if (chaiScene) chaiScene.dataset.sipLevel = String(chaiLevel);
+      if (chaiLiquid) {
+        chaiLiquid.style.transform = `translateY(${CHAI_DROPS[chaiLevel]}px)`;
+      }
       if (sipStatus) {
-        sipStatus.textContent = 'Ahh — hot, sweet, and just the right amount of ginger.';
+        sipStatus.textContent = CHAI_NOTES[chaiLevel];
       }
       if (reducedMotion.matches || !chaiScene) return;
       chaiScene.classList.remove('na-sipping');

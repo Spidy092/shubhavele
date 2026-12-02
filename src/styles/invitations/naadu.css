@@ -287,28 +287,70 @@
 .na-scene-img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
 }
 
-.na-train-strip {
+/* ---------- Moving train tracks (independent of figures) ---------- */
+.na-train-track {
+  position: relative;
+  width: 100vw;
+  max-width: 100vw;
+  margin-left: calc(50% - 50vw);
+  height: 54px;
+  margin-top: 1.4rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.na-train-track::after {
+  content: "";
   position: absolute;
-  left: 6%;
-  bottom: 4%;
-  width: 62%;
-  max-width: 300px;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, rgba(58, 58, 46, 0.55) 0 18px, transparent 18px 28px);
+}
+
+.na-train-runner {
+  position: absolute;
+  left: 0;
+  bottom: 5px;
+  width: clamp(170px, 34vw, 270px);
   height: auto;
   filter: drop-shadow(0 3px 4px rgba(18, 58, 42, 0.35));
+  animation: na-train-cross 12s linear infinite;
+  will-change: transform;
 }
 
-html.js .na-scene .na-train-strip {
-  opacity: 0;
-  transform: translateX(-70%);
+.na-train-track--hero .na-train-runner {
+  animation-duration: 11s;
+  animation-delay: -3.5s;
 }
 
-html.js .na-scene.opened .na-train-strip {
-  opacity: 1;
-  transform: translateX(0);
-  transition: transform 1.1s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.5s ease;
+.na-train-track--street .na-train-runner {
+  animation-duration: 13.5s;
+  animation-delay: -7s;
+}
+
+.na-train-track--countdown .na-train-runner {
+  animation-duration: 12.5s;
+  animation-delay: -5s;
+}
+
+.na-train-track--closing .na-train-runner {
+  animation-duration: 14.5s;
+  animation-delay: -2s;
+}
+
+@keyframes na-train-cross {
+  0% {
+    transform: translateX(-290px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 40px));
+  }
 }
 
 .na-hero-names {
@@ -356,7 +398,14 @@ html.js .na-scene.opened .na-train-strip {
   margin-top: 1.4rem;
 }
 
-/* The ticket: gold, perforated, punched away on open. */
+/* The ticket: gold, perforated, punched away with hole + tearing stub on open. */
+.na-ticket-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .na-ticket {
   position: relative;
   display: inline-flex;
@@ -376,7 +425,7 @@ html.js .na-scene.opened .na-train-strip {
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 10px 24px rgba(18, 58, 42, 0.25);
-  transition: transform 0.45s ease, background-color 0.45s ease, color 0.45s ease, padding 0.45s ease;
+  transition: transform 0.45s ease, background-color 0.45s ease, color 0.45s ease, padding 0.45s ease, border-radius 0.45s ease;
 }
 
 .na-ticket::before,
@@ -410,7 +459,101 @@ html.js .na-scene.opened .na-train-strip {
   transform: translateY(-2px) rotate(-1deg);
 }
 
-/* After the punch the ticket shrinks into a small dark-green pill. */
+.na-punch-hole,
+.na-ticket-stub {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.na-punch-hole {
+  left: 58%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: var(--na-sky-soft);
+  border: 3px solid var(--na-deep);
+  box-shadow: 0 0 0 4px rgba(245, 185, 33, 0.75);
+  z-index: 3;
+}
+
+.na-ticket-stub {
+  right: -16px;
+  top: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+  border-radius: 0 10px 10px 0;
+  background: var(--na-marigold);
+  border: 3px solid var(--na-deep);
+  border-left: 2px dashed var(--na-deep);
+  color: var(--na-deep);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  z-index: 2;
+  transform-origin: left bottom;
+}
+
+.na-ticket-stage.na-punching .na-punch-hole {
+  visibility: visible;
+  animation: na-hole-pop 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.na-ticket-stage.na-punching .na-ticket-stub {
+  visibility: visible;
+  animation: na-stub-tear 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes na-hole-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.38);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes na-stub-tear {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(16px, -6px) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(52px, 46px) rotate(36deg);
+  }
+}
+
+/* While punching, hold the gold ticket briefly before settling into the pill. */
+.na-punched.na-punching .na-ticket {
+  background: var(--na-marigold);
+  color: transparent;
+  border-radius: 12px;
+  padding: 0.8rem 1.4rem;
+  transition: transform 0.35s ease, background-color 0.35s ease 0.55s, color 0.12s ease, padding 0.35s ease 0.55s, border-radius 0.35s ease 0.55s;
+}
+
+/* After the punch the ticket settles into a small dark-green pill. */
 .na-punched .na-ticket {
   padding: 0.55rem 1.2rem;
   border-radius: 999px;
@@ -462,6 +605,7 @@ html.js .na-scene.opened .na-train-strip {
 .na-street-figure img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
 }
 
@@ -687,17 +831,19 @@ html.js .na-scene.opened .na-train-strip {
 /* ---------- Bus date reveal ---------- */
 .na-bus-figure {
   position: relative;
-  max-width: 44rem;
+  max-width: 48rem;
   margin: 0 auto;
   border-radius: 18px;
   overflow: hidden;
   box-shadow: var(--na-shadow);
   border: 4px solid var(--na-cream-2);
+  transform-origin: center center;
 }
 
 .na-bus-figure img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
 }
 
@@ -717,6 +863,20 @@ html.js .na-scene.opened .na-train-strip {
   color: var(--na-deep);
   text-align: center;
   box-shadow: 0 6px 16px rgba(18, 58, 42, 0.3);
+}
+
+html.js .na-bus-board {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(-10px) scale(0.84);
+  transition: opacity 0.4s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.4s;
+}
+
+html.js .na-bus-arrived .na-bus-board {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
 }
 
 .na-bus-board span {
@@ -755,6 +915,7 @@ html.js .na-scene.opened .na-train-strip {
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-height: 112px;
   cursor: pointer;
 }
 
@@ -764,18 +925,62 @@ html.js .na-scene.opened .na-train-strip {
   height: 52px;
   background: var(--na-red);
   border-radius: 2px;
+  transform-origin: top center;
+  transition: height 0.28s ease;
 }
 
 .na-bell {
   width: 34px;
   height: 40px;
   margin-top: -2px;
+  transform-origin: top center;
   transition: transform 0.25s ease;
 }
 
 .na-bus-reveal:hover .na-bell,
 .na-cord-wrap:focus-visible .na-bell {
   transform: rotate(12deg);
+}
+
+.na-bus-reveal.na-cord-pulling .na-cord {
+  animation: na-cord-extend 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.na-bus-reveal.na-cord-pulling .na-bell {
+  animation: na-bell-pull-swing 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes na-cord-extend {
+  0% {
+    height: 52px;
+  }
+  45% {
+    height: 92px;
+  }
+  78% {
+    height: 76px;
+  }
+  100% {
+    height: 52px;
+  }
+}
+
+@keyframes na-bell-pull-swing {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(4px) rotate(-18deg);
+  }
+  65% {
+    transform: translateY(2px) rotate(18deg);
+  }
+  85% {
+    transform: translateY(0) rotate(-8deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
 }
 
 .na-bell-cord {
@@ -839,35 +1044,58 @@ html.js .na-scene.opened .na-train-strip {
   font-size: 1.02rem;
 }
 
-.na-polaroid-string {
+.na-carousel {
   position: relative;
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1.6rem 0.4rem 0.5rem;
 }
 
 .na-string {
   position: absolute;
-  top: 0.7rem;
+  top: 0.9rem;
   left: 0;
   right: 0;
   height: 2px;
   background: var(--na-deep);
   opacity: 0.7;
+  pointer-events: none;
+}
+
+.na-polaroid-string {
+  --na-slide-w: clamp(176px, 60%, 270px);
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: 2rem calc(50% - var(--na-slide-w) / 2) 1.4rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.na-polaroid-string::-webkit-scrollbar {
+  display: none;
 }
 
 .na-polaroid {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 0 0 var(--na-slide-w);
+  scroll-snap-align: center;
   margin: 0;
   padding: 0.45rem 0.45rem 0.35rem;
   background: var(--na-paper);
   border: 1px solid rgba(18, 58, 42, 0.25);
   box-shadow: 0 10px 22px rgba(18, 58, 42, 0.22);
+  opacity: 0.82;
+  transform: scale(0.9) rotate(-2deg);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+.na-polaroid:not(.na-polaroid--centre):nth-child(3n) {
+  transform: scale(0.9) rotate(2.5deg);
 }
 
 .na-polaroid::before {
@@ -884,17 +1112,76 @@ html.js .na-scene.opened .na-train-strip {
   z-index: 1;
 }
 
-.na-polaroid:nth-child(2) {
-  transform: rotate(-3.5deg);
+.na-polaroid.na-polaroid--centre {
+  opacity: 1;
+  transform: scale(1.08) rotate(-1deg);
+  z-index: 2;
 }
 
-.na-polaroid:nth-child(3) {
-  transform: rotate(2.5deg);
+.na-carousel-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
-.na-polaroid--centre {
-  transform: rotate(-1.5deg) scale(1.06);
-  z-index: 1;
+.na-carousel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 2px solid var(--na-deep);
+  background: var(--na-paper);
+  color: var(--na-deep);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.na-carousel-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.na-carousel-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.na-carousel-dot::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--na-deep);
+  background: transparent;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.na-carousel-dot[aria-pressed="true"]::after {
+  background: var(--na-deep);
+  transform: scale(1.2);
+}
+
+.na-carousel-count {
+  min-width: 2.5rem;
+  color: var(--na-deep);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .na-gallery-trigger {
@@ -909,6 +1196,7 @@ html.js .na-scene.opened .na-train-strip {
 .na-gallery-trigger img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
 }
 
@@ -1103,7 +1391,21 @@ html.js .na-scene.opened .na-train-strip {
 .na-chai-scene img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
+}
+
+.na-chai-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.na-chai-liquid {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .na-chai-scene figcaption {
@@ -1394,6 +1696,7 @@ html.js .na-scene.opened .na-train-strip {
 .na-closing-figure img {
   display: block;
   width: 100%;
+  aspect-ratio: 1 / 1;
   height: auto;
 }
 
@@ -1697,20 +2000,22 @@ html.js .na-scene.opened .na-train-strip {
   transform: translateY(-50%);
 }
 
-/* ---------- Scroll reveal (JS only) ---------- */
+/* ---------- Scroll reveal & scroll-driven scenes (JS only) ---------- */
 html.js .na-rv {
   opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+html.js .na-rv:not([data-na-scroll]):not([data-na-bus]) {
   transform: translateY(22px);
   transition: opacity 0.7s ease, transform 0.7s ease;
 }
 
-html.js .na-rv.na-drive {
-  transform: scale(0.82) translateY(30px);
-  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
 html.js .na-rv.in {
   opacity: 1;
+}
+
+html.js .na-rv.in:not([data-na-scroll]):not([data-na-bus]) {
   transform: none;
 }
 
@@ -1726,11 +2031,42 @@ html.js .na-rv.na-d3 {
   transition-delay: 0.24s;
 }
 
+html.js [data-na-scroll="hero"] {
+  transform: translateY(calc(var(--na-cp, 0) * -22px)) scale(calc(0.94 + var(--na-focus, 1) * 0.06));
+}
+
+html.js [data-na-scroll="street"] {
+  transform: translateX(calc(var(--na-cp, 0) * -18px)) scale(calc(0.91 + var(--na-focus, 1) * 0.11));
+}
+
+html.js [data-na-scroll="board"] {
+  transform: translateY(calc(var(--na-cp, 0) * -16px)) scale(calc(0.93 + var(--na-focus, 1) * 0.07));
+}
+
+html.js [data-na-scroll="card"] {
+  transform: translateX(calc(var(--na-cp, 0) * var(--na-dir, 1) * 14px)) translateY(calc(var(--na-cp, 0) * -10px)) scale(calc(0.94 + var(--na-focus, 1) * 0.06));
+}
+
+html.js [data-na-scroll="countdown"],
+html.js [data-na-scroll="chai"] {
+  transform: translateY(calc(var(--na-cp, 0) * -14px)) scale(calc(0.94 + var(--na-focus, 1) * 0.06));
+}
+
+html.js [data-na-scroll="closing"] {
+  transform: translateY(calc(var(--na-cp, 0) * -18px)) scale(calc(0.9 + var(--na-focus, 1) * 0.12));
+}
+
+html.js .na-bus-figure,
+html.js .na-bus-figure.na-rv.in {
+  transform: translateY(var(--na-bus-y, -36px)) scale(var(--na-bus-scale, 0.44));
+}
+
 /* ---------- No-JS: interactive layers hidden, content visible ---------- */
 html:not(.js) .na-scratch-canvas,
 html:not(.js) .na-scratch-reveal-btn,
 html:not(.js) .na-rail,
-html:not(.js) [data-scratch-hint] {
+html:not(.js) [data-scratch-hint],
+html:not(.js) .na-carousel-nav {
   display: none;
 }
 
@@ -1752,12 +2088,16 @@ html:not(.js) .na-fabs {
     grid-template-columns: 1fr 1fr;
   }
 
+  .na-polaroid-string {
+    --na-slide-w: 256px;
+  }
+
   .na-polaroid figcaption {
     font-size: 0.95rem;
   }
 
-  .na-polaroid--centre {
-    transform: rotate(-1.5deg) scale(1.1);
+  .na-polaroid.na-polaroid--centre {
+    transform: scale(1.1) rotate(-1deg);
   }
 }
 
@@ -1765,32 +2105,56 @@ html:not(.js) .na-fabs {
   .na-column > section {
     padding: 3.25rem 0 1.25rem;
   }
-
-  .na-train-strip {
-    width: 46%;
-  }
 }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   html.js .na-rv,
-  html.js .na-rv.na-drive {
+  html.js .na-rv.na-drive,
+  html.js [data-na-scroll],
+  html.js .na-bus-figure,
+  html.js .na-bus-figure.na-rv.in {
     opacity: 1;
     transform: none;
     transition: none;
   }
 
-  html.js .na-scene .na-train-strip {
+  html.js .na-bus-board {
     opacity: 1;
-    transform: none;
+    visibility: visible;
+    transform: translateX(-50%);
     transition: none;
+  }
+
+  .na-train-runner {
+    animation: none;
+    left: 50%;
+    transform: translateX(-50%);
   }
 
   .na-ticket,
   .na-bus-reveal:hover .na-bell,
-  .na-ticket:hover {
+  .na-ticket:hover,
+  .na-polaroid,
+  .na-chai-liquid,
+  .na-cord {
     transform: none;
     transition: none;
+  }
+
+  .na-polaroid--centre {
+    transform: scale(1.06);
+  }
+
+  .na-polaroid-string {
+    scroll-behavior: auto;
+  }
+
+  .na-ticket-stage.na-punching .na-punch-hole,
+  .na-ticket-stage.na-punching .na-ticket-stub,
+  .na-bus-reveal.na-cord-pulling .na-cord,
+  .na-bus-reveal.na-cord-pulling .na-bell {
+    animation: none;
   }
 
   .na-chai-scene.na-sipping .na-steam i,

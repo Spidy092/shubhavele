@@ -1,0 +1,203 @@
+{
+  "gap1-redo": {
+    "scrollY0": {
+      "[data-na-scroll=\"hero\"]": {
+        "cp": "-0.0535",
+        "focus": "0.9465",
+        "transform": "matrix(0.99679, 0, 0, 0.99679, 0, 1.177)",
+        "topInViewport": 182
+      },
+      "[data-na-scroll=\"street\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.91, 0, 0, 0.91, 18, 0)",
+        "topInViewport": 1517
+      },
+      "[data-na-scroll=\"board\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.93, 0, 0, 0.93, 0, 16)",
+        "topInViewport": 2367
+      },
+      "[data-na-scroll=\"card\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.94, 0, 0, 0.94, 14, 10)",
+        "topInViewport": 5686
+      },
+      "[data-na-scroll=\"countdown\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.94, 0, 0, 0.94, 0, 14)",
+        "topInViewport": 7948
+      },
+      "[data-na-scroll=\"chai\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.94, 0, 0, 0.94, 0, 14)",
+        "topInViewport": 8215
+      },
+      "[data-na-scroll=\"closing\"]": {
+        "cp": "-1.0000",
+        "focus": "0.0000",
+        "transform": "matrix(0.9, 0, 0, 0.9, 0, 18)",
+        "topInViewport": 10298
+      }
+    },
+    "each_centred": {
+      "[data-na-scroll=\"street\"]": {
+        "cp": "-0.0005",
+        "focus": "0.9995",
+        "transform": "matrix(1.01995, 0, 0, 1.01995, 0.009, 0)",
+        "topInViewport": 41
+      },
+      "[data-na-scroll=\"board\"]": {
+        "cp": "0.0008",
+        "focus": "0.9992",
+        "transform": "matrix(0.999944, 0, 0, 0.999944, 0, -0.0128)",
+        "topInViewport": 193
+      },
+      "[data-na-scroll=\"card\"]": {
+        "cp": "0.0006",
+        "focus": "0.9994",
+        "transform": "matrix(0.999964, 0, 0, 0.999964, -0.0084, -0.006)",
+        "topInViewport": -16
+      },
+      "[data-na-scroll=\"countdown\"]": {
+        "cp": "0.0003",
+        "focus": "0.9997",
+        "transform": "matrix(0.999982, 0, 0, 0.999982, 0, -0.0042)",
+        "topInViewport": 332
+      },
+      "[data-na-scroll=\"chai\"]": {
+        "cp": "-0.0000",
+        "focus": "1.0000",
+        "transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "topInViewport": 118
+      },
+      "[data-na-scroll=\"closing\"]": {
+        "cp": "0.0000",
+        "focus": "1.0000",
+        "transform": "matrix(1.02, 0, 0, 1.02, 0, 0)",
+        "topInViewport": 23
+      }
+    }
+  },
+  "gap2-redo": {
+    "at_top": {
+      "scale": "0.4400",
+      "y": "-36.0px",
+      "arrived": false,
+      "boardVisible": true,
+      "boardOpacity": "0.0752566"
+    },
+    "bus_centred_instant": {
+      "scale": "1.0000",
+      "y": "0.0px",
+      "arrived": true,
+      "boardVisible": true,
+      "boardOpacity": "0.992948"
+    },
+    "bus_top_at_90pct_viewport": {
+      "scale": "0.4400",
+      "y": "-36.0px",
+      "arrived": false,
+      "boardVisible": true,
+      "boardOpacity": "0.0545882"
+    },
+    "bus_centred_again": {
+      "scale": "1.0000",
+      "y": "0.0px",
+      "arrived": true,
+      "boardVisible": true,
+      "boardOpacity": "0.996946"
+    }
+  },
+  "gap4-redo": {
+    "pixel_diff_pct_2s_after_2.5s_settle": 3.72
+  },
+  "gap5-invest": {
+    "track_css": {
+      "overflowX": "auto",
+      "touchAction": "auto",
+      "scrollWidth": 672,
+      "clientWidth": 288,
+      "scrollLeft": 192,
+      "snapType": "x mandatory"
+    },
+    "before_swipe": {
+      "count": "2 / 3",
+      "active": 1,
+      "scrollLeft": 192
+    },
+    "scrollLeft_during_swipe": [
+      203,
+      229,
+      254,
+      280,
+      306,
+      332,
+      358,
+      383,
+      384,
+      384
+    ],
+    "after_swipe_settle_1200ms": {
+      "count": "3 / 3",
+      "active": 2,
+      "scrollLeft": 384
+    },
+    "after_second_flick": {
+      "count": "3 / 3",
+      "active": 2,
+      "scrollLeft": 384
+    },
+    "after_programmatic_scroll_to_end": {
+      "count": "3 / 3",
+      "active": 2,
+      "scrollLeft": 384
+    }
+  },
+  "gap6-geo": {
+    "before_pull": {
+      "cordH": 52,
+      "cordW": 4,
+      "cordScaleY": "none",
+      "bellTop": 290,
+      "wrapH": 112
+    },
+    "mid_pull_290ms": {
+      "cordH": 78.9,
+      "cordW": 4,
+      "cordScaleY": "none",
+      "bellTop": -45.4,
+      "wrapH": 116.9
+    },
+    "after_reveal_690ms": {
+      "cordH": 52,
+      "cordW": 4,
+      "cordScaleY": "none",
+      "bellTop": -67.6,
+      "wrapH": 112
+    }
+  },
+  "gap8-geo": {
+    "mid_punch_350ms": {
+      "stubTransform": "matrix(0.934404, 0.356216, -0.356216, 0.934404, 29.302, 13.214)",
+      "stubOpacity": "0.6305",
+      "stubX": 266,
+      "stubY": 737,
+      "holeOpacity": "1",
+      "holeScale": "matrix(1.11749, 0, 0, 1.11749, 0, 0)"
+    },
+    "at_750ms": {
+      "stubTransform": "matrix(0.814002, 0.580861, -0.580861, 0.814002, 51.2667, 44.9408)",
+      "stubOpacity": "0.0203686",
+      "stubX": 285,
+      "stubY": 774,
+      "holeOpacity": "0.361998",
+      "holeScale": "matrix(0.8724, 0, 0, 0.8724, 0, 0)"
+    }
+  },
+  "errors": []
+}
