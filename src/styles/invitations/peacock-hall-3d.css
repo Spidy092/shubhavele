@@ -1,0 +1,1719 @@
+/* Peacock Hall 3D — self-contained per-template invitation stylesheet
+   Palette: deep teal (#0e4f5c), peacock green (#14655a), aqua (#4ab5a5), brushed gold (#d4a64a).
+   Signature: interactive 3D card hero (drag to tilt, 360-degree spin, flip to story back)
+   and circular countdown dial. */
+
+.ph {
+  --teal: #0e4f5c;
+  --teal-deep: #072b33;
+  --teal-card: #0b3c46;
+  --peacock: #14655a;
+  --aqua: #4ab5a5;
+  --aqua-soft: #8fe0d2;
+  --gold: #d4a64a;
+  --gold-soft: #f3dc9f;
+  --ivory: #faf5eb;
+  --ink: #f7f3e6;
+  --ink-muted: #cce8e2;
+  --ph-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
+  --ph-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --ph-shadow: 0 22px 48px rgba(3, 18, 22, 0.45), 0 6px 16px rgba(3, 18, 22, 0.3);
+  --ph-wrap: min(calc(100% - 2rem), 68rem);
+
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--ph-sans);
+  line-height: 1.65;
+  background:
+    radial-gradient(960px 560px at 50% -4%, rgba(74, 181, 165, 0.2) 0%, transparent 62%),
+    radial-gradient(740px 460px at 10% 34%, rgba(20, 101, 90, 0.45) 0%, transparent 64%),
+    radial-gradient(760px 480px at 90% 72%, rgba(212, 166, 74, 0.12) 0%, transparent 62%),
+    linear-gradient(180deg, var(--teal-deep) 0%, var(--teal) 36%, #0b434e 72%, var(--teal-deep) 100%);
+  overflow-x: clip;
+  position: relative;
+}
+
+body.ph-locked {
+  overflow: hidden;
+}
+
+.ph ::selection {
+  background: var(--gold);
+  color: var(--teal-deep);
+}
+
+.ph :where(button, [role="button"], select, summary, input, textarea, a.ph-btn, a.ph-utility, a.ph-text-action) {
+  min-height: 44px;
+}
+
+.ph :focus-visible {
+  outline: 2px solid var(--gold-soft);
+  outline-offset: 3px;
+}
+
+.ph-wrap {
+  width: var(--ph-wrap);
+  margin-inline: auto;
+}
+
+.ph-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Cover overlay (JS-only via html.js) ---------- */
+html:not(.js) .ph-cover {
+  display: none !important;
+}
+
+.ph-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(640px 420px at 50% 35%, rgba(74, 181, 165, 0.24), transparent 65%),
+    radial-gradient(480px 320px at 50% 65%, rgba(212, 166, 74, 0.16), transparent 68%),
+    linear-gradient(160deg, #052026 0%, var(--teal) 54%, #08333c 100%);
+  transition: opacity 0.65s ease;
+}
+
+.ph-cover--open {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ph-cover--gone {
+  display: none;
+}
+
+.ph-cover-stage {
+  perspective: 1100px;
+  width: min(370px, calc(100% - 1rem));
+}
+
+.ph-cover-card {
+  position: relative;
+  text-align: center;
+  padding: 28px 20px 26px;
+  border-radius: 16px;
+  background:
+    radial-gradient(280px 160px at 50% 0%, rgba(74, 181, 165, 0.22), transparent 72%),
+    linear-gradient(165deg, var(--peacock) 0%, var(--teal) 48%, var(--teal-deep) 100%);
+  border: 2px solid var(--gold);
+  box-shadow:
+    0 28px 60px rgba(2, 14, 18, 0.68),
+    inset 0 0 0 6px rgba(7, 43, 51, 0.72),
+    inset 0 0 0 7px rgba(212, 166, 74, 0.55);
+  transform: rotateX(5deg) rotateY(-6deg);
+  transition: transform 0.85s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.65s ease;
+}
+
+.ph-cover--open .ph-cover-card {
+  transform: rotateY(165deg) scale(0.92);
+  opacity: 0;
+}
+
+.ph-cover-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.ph-cover-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin: 0;
+}
+
+.ph-cover-names {
+  font-family: var(--ph-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(2rem, 8.5vw, 2.75rem);
+  line-height: 1.08;
+  color: var(--ink);
+  margin: 12px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.ph-cover-names .ph-amp {
+  color: var(--gold-soft);
+  font-size: 0.78em;
+}
+
+.ph-cover-date {
+  font-family: var(--ph-serif);
+  font-size: 1rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  margin: 10px 0 4px;
+}
+
+.ph-cover-place {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  margin: 0 0 20px;
+}
+
+.ph-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-soft), var(--gold));
+  color: var(--teal-deep);
+  font-family: var(--ph-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(2, 14, 18, 0.45);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.ph-cover-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+/* ---------- Demo Header & Footer ---------- */
+.ph-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 70px;
+  border-bottom: 1px solid rgba(74, 181, 165, 0.28);
+  position: relative;
+  z-index: 2;
+}
+
+.ph-demo-header > div {
+  display: flex;
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.ph-demo-header > div span {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.ph-demo-header > div a,
+.ph-demo-footer-bar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--gold-soft);
+}
+
+@media (max-width: 760px) {
+  .ph-demo-header > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-block: 0.25rem;
+  }
+  .ph-demo-header > div span {
+    font-size: 0.74rem;
+  }
+  .ph-demo-header > div a {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Column & Typography ---------- */
+.ph-column {
+  position: relative;
+  z-index: 2;
+}
+
+.ph-section {
+  width: var(--ph-wrap);
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: 44px 0 12px;
+  text-align: center;
+}
+
+@media (min-width: 760px) {
+  .ph-section {
+    padding: 60px 0 18px;
+  }
+}
+
+.ph-kicker {
+  font-size: 0.74rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.ph-title {
+  font-family: var(--ph-serif);
+  font-weight: 500;
+  font-size: clamp(1.95rem, 6.5vw, 2.8rem);
+  color: var(--gold-soft);
+  margin: 0 0 12px;
+  line-height: 1.08;
+}
+
+.ph-lead {
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: var(--ink-muted);
+  margin: 0 auto;
+  max-width: 52ch;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Scroll reveal (JS-gated) ---------- */
+html.js .ph-rv {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.7s cubic-bezier(0.22, 0.8, 0.3, 1), transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js .ph-rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Hero & Signature 3D Card ---------- */
+.ph-hero {
+  padding-top: 28px;
+}
+
+.ph-scene {
+  position: relative;
+  width: min(390px, 100%);
+  margin: 16px auto 0;
+  perspective: 1200px;
+}
+
+.ph-card-stage {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--ph-rx, 0deg)) rotateY(var(--ph-ry, 0deg));
+  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.3, 1);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ph-scene.ph-card--dragging .ph-card-stage {
+  cursor: grabbing;
+  transition: none;
+}
+
+.ph-scene.ph-card--spinning .ph-card-stage {
+  animation: phCardSpin 1.35s cubic-bezier(0.28, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes phCardSpin {
+  0% {
+    transform: rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  25% {
+    transform: rotateX(8deg) rotateY(90deg) scale(1.03);
+  }
+  50% {
+    transform: rotateX(0deg) rotateY(180deg) scale(1.04);
+  }
+  75% {
+    transform: rotateX(-6deg) rotateY(270deg) scale(1.03);
+  }
+  100% {
+    transform: rotateX(0deg) rotateY(360deg) scale(1);
+  }
+}
+
+.ph-card-flipper {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.ph-scene.flipped .ph-card-flipper {
+  transform: rotateY(180deg);
+}
+
+.ph-card-face {
+  border-radius: 18px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(155deg, var(--peacock) 0%, var(--teal) 52%, var(--teal-deep) 100%);
+  box-shadow:
+    var(--ph-shadow),
+    inset 0 0 0 6px rgba(7, 43, 51, 0.65),
+    inset 0 0 0 7px rgba(74, 181, 165, 0.35);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ph-card-front {
+  position: relative;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.ph-scene.flipped .ph-card-front {
+  pointer-events: none;
+}
+
+.ph-card-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--gold-soft);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ph-card-corner--tl {
+  top: 10px;
+  left: 10px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.ph-card-corner--tr {
+  top: 10px;
+  right: 10px;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+.ph-card-corner--bl {
+  bottom: 10px;
+  left: 10px;
+  border-right: 0;
+  border-top: 0;
+}
+
+.ph-card-corner--br {
+  bottom: 10px;
+  right: 10px;
+  border-left: 0;
+  border-top: 0;
+}
+
+.ph-card-art-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 166, 74, 0.55);
+}
+
+.ph-scene-img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ph-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    260px 260px at var(--ph-sheen-x, 30%) var(--ph-sheen-y, 25%),
+    rgba(243, 220, 159, 0.28),
+    rgba(74, 181, 165, 0.1) 45%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+}
+
+.ph-card-plate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 6px 2px;
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  font-weight: 700;
+}
+
+.ph-card-monogram {
+  font-family: var(--ph-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+}
+
+.ph-scene-back {
+  position: absolute;
+  inset: 0;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  overflow-y: auto;
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
+.ph-scene.flipped .ph-scene-back {
+  pointer-events: auto;
+}
+
+.ph-scene-back-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+}
+
+.ph-scene-back-title {
+  font-family: var(--ph-serif);
+  font-size: clamp(1.35rem, 4.5vw, 1.75rem);
+  line-height: 1.15;
+  color: var(--gold-soft);
+}
+
+.ph-scene-back-body {
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--ink);
+  max-width: 34ch;
+}
+
+.ph-scene-back-stamp {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(212, 166, 74, 0.45);
+  font-size: 0.76rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  font-weight: 700;
+}
+
+.ph-card-hint {
+  margin: 12px auto 0;
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: var(--aqua-soft);
+  font-weight: 600;
+}
+
+.ph-hero-names {
+  font-family: var(--ph-serif);
+  font-weight: 500;
+  font-size: clamp(2.4rem, 11vw, 4.15rem);
+  color: var(--ink);
+  line-height: 1.04;
+  margin: 18px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ph-hero-date {
+  font-family: var(--ph-serif);
+  font-size: clamp(1.05rem, 3.6vw, 1.28rem);
+  letter-spacing: 0.14em;
+  color: var(--gold-soft);
+  text-transform: uppercase;
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.ph-hero-place {
+  letter-spacing: 0.18em;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.ph-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem 0.9rem;
+  margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+  .ph-stage-actions {
+    padding-right: 68px;
+  }
+}
+
+.ph-greeting {
+  font-size: 1.02rem;
+  color: var(--gold-soft);
+  margin: 16px auto 0;
+  font-weight: 500;
+  max-width: 44ch;
+}
+
+/* ---------- Buttons & utilities ---------- */
+.ph-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  appearance: none;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold-soft);
+  background: rgba(7, 43, 51, 0.72);
+  font-family: var(--ph-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 11px 20px;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  text-align: center;
+}
+
+.ph-btn:hover {
+  background: rgba(20, 101, 90, 0.85);
+  transform: translateY(-1px);
+}
+
+.ph-btn--solid {
+  background: linear-gradient(180deg, var(--gold-soft), var(--gold));
+  color: var(--teal-deep);
+  border-color: var(--gold-soft);
+  box-shadow: 0 8px 20px rgba(3, 18, 22, 0.38);
+}
+
+.ph-btn--solid:hover {
+  background: linear-gradient(180deg, #fae8b8, #deb258);
+  color: var(--teal-deep);
+}
+
+.ph-btn--aqua {
+  border-color: var(--aqua);
+  background: linear-gradient(180deg, #125950, #0d4640);
+  color: var(--ink);
+}
+
+.ph-btn--aqua:hover {
+  background: linear-gradient(180deg, #166a5f, #11554d);
+}
+
+.ph-utility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.05rem;
+  border: 1px solid var(--aqua);
+  border-radius: 999px;
+  background: var(--teal-card);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ph-utility:hover {
+  background: var(--peacock);
+}
+
+.ph-text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--aqua-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.ph-btn-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+/* ---------- 2. Peacock Moments Gallery FIRST (tilt-on-hover + lightbox) ---------- */
+.ph-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+@media (min-width: 640px) {
+  .ph-gallery {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+}
+
+.ph-gallery figure {
+  margin: 0;
+}
+
+.ph-gallery-trigger {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), border-color 0.25s ease;
+  transform-style: preserve-3d;
+}
+
+.ph-gallery-trigger:hover {
+  border-color: var(--aqua-soft);
+}
+
+.ph-gallery-trigger img {
+  border-radius: 8px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.ph-gallery figcaption {
+  margin-top: 10px;
+  font-family: var(--ph-serif);
+  font-style: italic;
+  font-size: 1.08rem;
+  color: var(--ink-muted);
+}
+
+.ph-hint {
+  margin-top: 12px;
+  font-size: 0.86rem;
+  color: var(--aqua-soft);
+}
+
+/* ---------- 3. Until the Hall Opens Countdown Ring ---------- */
+.ph-count-ring {
+  position: relative;
+  width: min(350px, 100%);
+  aspect-ratio: 1 / 1;
+  margin: 26px auto 0;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 166, 74, 0.65);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(74, 181, 165, 0.18) 0%, rgba(11, 60, 70, 0.9) 54%, rgba(7, 43, 51, 0.95) 100%);
+  box-shadow:
+    var(--ph-shadow),
+    inset 0 0 0 12px rgba(74, 181, 165, 0.12),
+    inset 0 0 0 13px rgba(212, 166, 74, 0.45);
+}
+
+.ph-count-ring-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--teal-deep);
+  border: 1px solid var(--gold);
+  box-shadow: 0 0 20px rgba(74, 181, 165, 0.35);
+  pointer-events: none;
+}
+
+.ph-tile {
+  position: absolute;
+  width: clamp(74px, 24vw, 102px);
+  height: clamp(74px, 24vw, 102px);
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--peacock), var(--teal-deep));
+  border: 2px solid var(--gold);
+  box-shadow: 0 10px 24px rgba(2, 14, 18, 0.5), inset 0 0 0 3px rgba(74, 181, 165, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.ph-tile--days {
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ph-tile--hours {
+  right: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ph-tile--mins {
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ph-tile--secs {
+  left: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ph-num {
+  font-family: var(--ph-serif);
+  font-size: clamp(1.45rem, 5vw, 2.05rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--gold-soft);
+}
+
+.ph-lbl {
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.ph-countdown {
+  margin: 18px auto 0;
+  font-family: var(--ph-serif);
+  font-size: 1.32rem;
+  color: var(--gold-soft);
+}
+
+/* ---------- 4. Two Artists, One Feather (Story & Milestones) ---------- */
+.ph-story-art {
+  width: min(350px, 100%);
+  margin: 26px auto 0;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+}
+
+.ph-story-art img {
+  border-radius: 10px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.ph-milestones {
+  position: relative;
+  text-align: left;
+  margin: 34px auto 0;
+  max-width: 38rem;
+  padding-left: 34px;
+}
+
+.ph-milestones::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 14px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold), var(--aqua), var(--gold));
+}
+
+.ph-milestone {
+  position: relative;
+  margin-bottom: 20px;
+  padding: 18px 18px 18px 20px;
+  border-radius: 14px;
+  background: rgba(11, 60, 70, 0.85);
+  border: 1px solid rgba(212, 166, 74, 0.45);
+  box-shadow: 0 10px 26px rgba(3, 18, 22, 0.28);
+}
+
+.ph-milestone:last-child {
+  margin-bottom: 0;
+}
+
+.ph-feather-dot {
+  position: absolute;
+  left: -32px;
+  top: 22px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--teal-deep) 0 3px, var(--aqua) 3.5px 6px, var(--gold) 6.5px);
+  border: 2px solid var(--gold-soft);
+}
+
+.ph-milestone-year {
+  display: block;
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.ph-milestone h3 {
+  font-family: var(--ph-serif);
+  font-size: 1.48rem;
+  color: var(--gold-soft);
+  margin: 0 0 6px;
+}
+
+.ph-milestone p {
+  color: var(--ink-muted);
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+/* ---------- 5. The Day Unfolds (Events List) ---------- */
+.ph-events-card {
+  margin: 24px auto 0;
+  padding: 20px 18px;
+  max-width: 36rem;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+  text-align: left;
+}
+
+.ph-events-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ph-events-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(74, 181, 165, 0.26);
+}
+
+.ph-events-item:last-child {
+  border-bottom: 0;
+}
+
+.ph-events-time {
+  font-size: 0.84rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+}
+
+.ph-events-label {
+  font-family: var(--ph-serif);
+  font-size: 1.42rem;
+  color: var(--ink);
+}
+
+/* ---------- 6. The Peacock Hall (Venue Section) ---------- */
+.ph-venue-art {
+  width: min(440px, 100%);
+  margin: 22px auto 0;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+}
+
+.ph-venue-art img {
+  border-radius: 10px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.ph-venue-heading {
+  font-family: var(--ph-serif);
+  font-size: clamp(1.6rem, 5vw, 2.15rem);
+  color: var(--gold-soft);
+  margin: 20px 0 4px;
+  font-weight: 600;
+}
+
+.ph-venue-city {
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+/* ---------- 7. You Are Invited (#details) ---------- */
+.ph-families {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin: 22px auto 0;
+  padding: 20px 18px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid rgba(212, 166, 74, 0.65);
+  box-shadow: var(--ph-shadow);
+}
+
+@media (min-width: 560px) {
+  .ph-families {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .ph-family-col + .ph-family-col {
+    border-left: 1px solid rgba(74, 181, 165, 0.3);
+    padding-left: 20px;
+  }
+}
+
+.ph-family-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.ph-family-names {
+  font-family: var(--ph-serif);
+  font-size: 1.35rem;
+  color: var(--gold-soft);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.ph-guest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--gold);
+  background: var(--teal-card);
+  text-align: left;
+}
+
+.ph-guest-greeting {
+  font-family: var(--ph-serif);
+  font-size: 1.35rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ph-lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--teal-deep);
+}
+
+.ph-lang-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ph-lang-toggle button[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--teal-deep);
+}
+
+.ph-dayof-banner {
+  margin: 18px auto 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(20, 101, 90, 0.55);
+  border: 1px solid rgba(74, 181, 165, 0.5);
+  color: var(--gold-soft);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.ph-guest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ph-status {
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--aqua-soft);
+  font-weight: 600;
+}
+
+.ph-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .ph-details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ph-details-card {
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+  padding: 22px 20px;
+}
+
+.ph-details-card h3 {
+  font-family: var(--ph-serif);
+  font-size: 1.65rem;
+  color: var(--gold-soft);
+  margin: 0 0 6px;
+}
+
+.ph-timezone {
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.ph-schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ph-schedule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(74, 181, 165, 0.24);
+}
+
+.ph-schedule-list li:last-child {
+  border-bottom: 0;
+}
+
+.ph-schedule-list time {
+  font-weight: 700;
+  color: var(--aqua-soft);
+  font-size: 0.9rem;
+}
+
+.ph-venue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+/* ---------- 8. Wishes in Teal ---------- */
+.ph-wishes-list {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  text-align: left;
+}
+
+.ph-wishes-list .wish-card {
+  border-radius: 14px;
+  background: var(--teal-card);
+  border: 1px solid rgba(212, 166, 74, 0.5);
+  border-left: 4px solid var(--aqua);
+  padding: 16px 18px;
+  box-shadow: 0 10px 24px rgba(3, 18, 22, 0.25);
+}
+
+.ph-wishes-list .wish-card p {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.ph-wishes-list .wish-author {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold-soft);
+}
+
+.ph-wish-form {
+  margin-top: 20px;
+  padding: 20px 18px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.ph-wish-form label,
+.ph-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--gold-soft);
+}
+
+.ph-wish-form input,
+.ph-wish-form textarea,
+.ph-edit-form input,
+.ph-edit-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--aqua);
+  background: var(--teal-deep);
+  color: var(--ink);
+}
+
+.ph-wish-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--aqua-soft);
+}
+
+/* ---------- 9. RSVP ---------- */
+.ph-panel {
+  border-radius: 18px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+  padding: 24px 18px;
+  margin-top: 22px;
+  text-align: left;
+}
+
+.ph-rsvp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ph-rsvp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--teal-deep);
+  border: 1px solid rgba(74, 181, 165, 0.35);
+}
+
+@media (min-width: 520px) {
+  .ph-rsvp-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.ph-rsvp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ph-rsvp-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  accent-color: var(--aqua);
+}
+
+.ph-rsvp-fn-meta {
+  margin: 2px 0 0 30px;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.ph-rsvp-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+
+.ph-rsvp-guests select {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--aqua);
+  background: var(--teal-card);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ph-rsvp-meals {
+  margin: 18px 0 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 181, 165, 0.35);
+  background: var(--teal-deep);
+}
+
+.ph-rsvp-meals legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--gold-soft);
+  font-size: 0.92rem;
+}
+
+.ph-rsvp-meal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 6px;
+}
+
+.ph-rsvp-meal-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ph-rsvp-meal-options input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--aqua);
+}
+
+.ph-rsvp-actions {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.ph-rsvp-status {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--aqua-soft);
+  text-align: center;
+}
+
+/* ---------- 10. Gift QR ---------- */
+.ph-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 20px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .ph-qr-card {
+    flex-direction: row;
+    text-align: left;
+  }
+}
+
+.ph-qr-frame {
+  flex: none;
+  padding: 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 2px solid var(--gold);
+}
+
+.ph-qr-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--teal-deep);
+  border: 1px solid var(--aqua);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aqua-soft);
+}
+
+.ph-qr-copy p:last-child {
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+}
+
+/* ---------- 11. Blessing ---------- */
+.ph-blessing-card {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 20px;
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  box-shadow: var(--ph-shadow);
+}
+
+.ph-blessing-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ph-blessing-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.ph-blessing-copy .ph-btn {
+  margin-top: 16px;
+}
+
+.ph-blessing-status {
+  margin-top: 10px;
+  font-weight: 600;
+  color: var(--aqua-soft);
+}
+
+/* ---------- 12. Edit Preview ---------- */
+.ph-edit-section details {
+  border-radius: 16px;
+  background: var(--teal-card);
+  border: 1px solid var(--gold);
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.ph-edit-section summary {
+  display: flex;
+  align-items: center;
+  font-family: var(--ph-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--gold-soft);
+  cursor: pointer;
+}
+
+.ph-edit-section details > p {
+  margin: 10px 0 16px;
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+}
+
+.ph-edit-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .ph-edit-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ph-edit-message,
+  .ph-edit-preview,
+  .ph-edit-actions,
+  .ph-edit-status {
+    grid-column: 1 / -1;
+  }
+}
+
+.ph-edit-preview {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--teal-deep);
+  border: 1px solid rgba(74, 181, 165, 0.45);
+}
+
+.ph-edit-preview-title {
+  font-family: var(--ph-serif);
+  font-size: 1.45rem;
+  color: var(--gold-soft);
+  margin: 4px 0;
+}
+
+.ph-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ph-edit-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--aqua-soft);
+}
+
+/* ---------- 13. Demo Footer ---------- */
+.ph-demo-footer {
+  padding: 40px 0 68px;
+  border-top: 1px solid rgba(74, 181, 165, 0.28);
+  margin-top: 48px;
+  text-align: center;
+}
+
+.ph-mono {
+  font-family: var(--ph-serif);
+  font-size: 1.5rem;
+  letter-spacing: 0.2em;
+  color: var(--gold-soft);
+  margin: 0 0 8px;
+}
+
+.ph-footer-couple {
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+  margin: 0 0 22px;
+}
+
+.ph-demo-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ---------- Floating Music Button ---------- */
+.ph-music-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, var(--peacock), var(--teal-deep));
+  color: var(--gold-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(2, 14, 18, 0.55);
+  cursor: pointer;
+}
+
+.ph-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.ph-bars i {
+  display: block;
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--gold-soft);
+}
+
+.ph-bars i:nth-child(2) {
+  height: 14px;
+}
+
+.ph-bars i:nth-child(3) {
+  height: 10px;
+}
+
+.ph-bars i:nth-child(4) {
+  height: 16px;
+}
+
+.ph-music-fab.playing .ph-bars i {
+  animation: phEqualize 0.9s ease-in-out infinite alternate;
+}
+
+.ph-music-fab.playing .ph-bars i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ph-music-fab.playing .ph-bars i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.ph-music-fab.playing .ph-bars i:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
+@keyframes phEqualize {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------- Lightbox Dialog ---------- */
+.ph-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(3, 18, 22, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  gap: 14px;
+}
+
+.ph-lightbox-close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: var(--teal-card);
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ph-lightbox img {
+  max-width: min(560px, 92vw);
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  border: 2px solid var(--gold);
+  background: var(--teal-card);
+}
+
+.ph-lightbox-caption {
+  color: var(--gold-soft);
+  font-family: var(--ph-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ph-cover,
+  .ph-cover-card,
+  .ph-card-stage,
+  .ph-card-flipper,
+  .ph-rv,
+  .ph-gallery-trigger,
+  .ph-btn,
+  .ph-cover-btn {
+    transition-duration: 0.01ms !important;
+  }
+
+  .ph-cover-card {
+    transform: none !important;
+  }
+
+  .ph-card-stage {
+    transform: none !important;
+    cursor: default;
+  }
+
+  .ph-scene.ph-card--spinning .ph-card-stage,
+  .ph-music-fab.playing .ph-bars i {
+    animation: none !important;
+  }
+
+  .ph-scene.flipped .ph-card-flipper {
+    transform: none !important;
+  }
+
+  .ph-scene.flipped .ph-card-front {
+    display: none;
+  }
+
+  .ph-scene.flipped .ph-scene-back {
+    position: relative;
+    min-height: 360px;
+    transform: none !important;
+  }
+
+  html.js .ph-rv {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

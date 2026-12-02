@@ -1,0 +1,1338 @@
+/* Little Moon — self-contained per-template invitation stylesheet
+   Palette: deep night navy (#1b2340), lavender (#b9a8e3), silver (#e8e6f2), soft blue (#7fa8d9), periwinkle (#9ea8e4).
+   Character: dreamy night sky, clouds lifting off a silver crescent moon in place, star countdown tiles, moonlit garden tea. */
+
+.lm {
+  --navy: #1b2340;
+  --navy-deep: #121830;
+  --navy-card: #222c4f;
+  --navy-soft: #2a3661;
+  --lavender: #b9a8e3;
+  --lavender-bright: #d7ccf2;
+  --silver: #e8e6f2;
+  --silver-muted: #c6c9e4;
+  --soft-blue: #7fa8d9;
+  --sky-text: #a5c7ee;
+  --periwinkle: #9ea8e4;
+  --starlight: #f5e5b8;
+  --lm-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
+  --lm-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --lm-shadow: 0 20px 44px rgba(8, 11, 26, 0.5), 0 4px 14px rgba(8, 11, 26, 0.35);
+  --lm-wrap: min(calc(100% - 2rem), 64rem);
+  --opening-ease: cubic-bezier(0.77, 0, 0.175, 1);
+
+  min-height: 100vh;
+  color: var(--silver);
+  font-family: var(--lm-sans);
+  line-height: 1.65;
+  color-scheme: dark;
+  background:
+    radial-gradient(2px 2px at 14% 12%, rgba(232, 230, 242, 0.65) 50%, transparent 100%),
+    radial-gradient(2px 2px at 84% 18%, rgba(245, 229, 184, 0.6) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 26% 42%, rgba(185, 168, 227, 0.65) 50%, transparent 100%),
+    radial-gradient(2px 2px at 76% 58%, rgba(232, 230, 242, 0.55) 50%, transparent 100%),
+    radial-gradient(920px 540px at 50% -6%, rgba(127, 168, 217, 0.2) 0%, transparent 66%),
+    radial-gradient(760px 480px at 10% 34%, rgba(185, 168, 227, 0.12) 0%, transparent 62%),
+    radial-gradient(760px 480px at 90% 72%, rgba(158, 168, 228, 0.14) 0%, transparent 62%),
+    linear-gradient(180deg, #131932 0%, var(--navy) 46%, #161d38 100%);
+  overflow-x: clip;
+  position: relative;
+}
+
+.lm ::selection {
+  background: var(--lavender);
+  color: var(--navy-deep);
+}
+
+.lm :where(button, [role="button"], select, summary, input, textarea, a.lm-btn, a.lm-utility, a.lm-text-action) {
+  min-height: 44px;
+}
+
+.lm :focus-visible {
+  outline: 2px solid var(--silver);
+  outline-offset: 3px;
+}
+
+.lm-wrap {
+  width: var(--lm-wrap);
+  margin-inline: auto;
+}
+
+/* ---------- Demo Header & Footer ---------- */
+.lm-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 70px;
+  border-bottom: 1px solid rgba(158, 168, 228, 0.28);
+  position: relative;
+  z-index: 2;
+}
+
+.lm-demo-header > div {
+  display: flex;
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.lm-demo-header > div span {
+  font-size: 0.82rem;
+  color: var(--silver-muted);
+}
+
+.lm-demo-header > div a,
+.lm-demo-footer-bar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--lavender-bright);
+}
+
+@media (max-width: 760px) {
+  .lm-demo-header > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-block: 0.25rem;
+  }
+  .lm-demo-header > div span {
+    font-size: 0.74rem;
+  }
+  .lm-demo-header > div a {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Column & Typography ---------- */
+.lm-column {
+  position: relative;
+  z-index: 2;
+}
+
+.lm-section {
+  width: var(--lm-wrap);
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 44px 0 12px;
+  text-align: center;
+}
+
+@media (min-width: 760px) {
+  .lm-section {
+    padding: 58px 0 16px;
+  }
+}
+
+.lm-kicker {
+  font-size: 0.74rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.lm-title {
+  font-family: var(--lm-serif);
+  font-weight: 500;
+  font-size: clamp(1.95rem, 6.5vw, 2.75rem);
+  color: var(--silver);
+  margin: 0 0 12px;
+  line-height: 1.08;
+}
+
+.lm-lead {
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: var(--silver-muted);
+  margin: 0 auto;
+  max-width: 50ch;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Scroll reveal (JS-gated) ---------- */
+html.js .lm-rv {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s cubic-bezier(0.22, 0.8, 0.3, 1), transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js .lm-rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Hero & In-Place Cloud-Lift Scene ---------- */
+.lm-hero {
+  padding-top: 28px;
+}
+
+.lm-parents {
+  font-size: 0.94rem;
+  color: var(--sky-text);
+  letter-spacing: 0.08em;
+  margin: 0 0 14px;
+  font-weight: 600;
+}
+
+.lm-parents span {
+  color: var(--silver);
+  font-weight: 700;
+}
+
+.lm-scene {
+  position: relative;
+  width: min(440px, 100%);
+  margin: 10px auto 0;
+  perspective: 1200px;
+}
+
+.lm-scene-inner {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.lm-scene-front {
+  position: relative;
+  overflow: hidden;
+  border-radius: 48% 48% 18px 18px / 34% 34% 18px 18px;
+  border: 2px solid var(--periwinkle);
+  background: var(--navy-deep);
+  box-shadow:
+    var(--lm-shadow),
+    0 0 0 6px rgba(185, 168, 227, 0.12),
+    inset 0 0 28px rgba(127, 168, 217, 0.2);
+  backface-visibility: hidden;
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow var(--sequence, 650ms) ease;
+}
+
+.lm-scene.opened .lm-scene-front {
+  box-shadow:
+    var(--lm-shadow),
+    0 0 42px rgba(185, 168, 227, 0.34),
+    0 0 0 6px rgba(232, 230, 242, 0.18);
+}
+
+.lm-scene.flipped .lm-scene-front {
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
+.lm-scene-img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center 46%;
+  transition: transform var(--sequence, 650ms) ease, filter var(--sequence, 650ms) ease;
+}
+
+.lm-scene.opened .lm-scene-img {
+  transform: scale(1.02);
+  filter: drop-shadow(0 0 18px rgba(232, 230, 242, 0.25));
+}
+
+.lm-moon-halo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(232, 230, 242, 0.24) 0%, rgba(185, 168, 227, 0.12) 42%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity var(--sequence, 650ms) ease, transform var(--sequence, 650ms) ease;
+}
+
+.lm-scene.opened .lm-moon-halo {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+/* Cloud layers covering the moon in place */
+html:not(.js) .lm-clouds {
+  display: none;
+}
+
+.lm-clouds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.lm-cloud-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition:
+    transform var(--sequence, 650ms) var(--opening-ease),
+    opacity var(--sequence, 650ms) var(--opening-ease);
+}
+
+.lm-cloud-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lm-cloud-layer--left {
+  mask-image: linear-gradient(to right, #000 54%, transparent 66%);
+  -webkit-mask-image: linear-gradient(to right, #000 54%, transparent 66%);
+}
+
+.lm-cloud-layer--right {
+  mask-image: linear-gradient(to right, transparent 34%, #000 46%);
+  -webkit-mask-image: linear-gradient(to right, transparent 34%, #000 46%);
+}
+
+.lm-scene.opened .lm-cloud-layer--left {
+  transform: translate(-64%, -24%);
+  opacity: 0;
+}
+
+.lm-scene.opened .lm-cloud-layer--right {
+  transform: translate(64%, -18%);
+  opacity: 0;
+}
+
+.lm-scene.skipped .lm-cloud-layer {
+  transition-duration: 0s;
+}
+
+.lm-scene-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 48% 48% 18px 18px / 34% 34% 18px 18px;
+  background:
+    radial-gradient(320px 220px at 50% 18%, rgba(185, 168, 227, 0.22), transparent 72%),
+    linear-gradient(180deg, var(--navy-card), var(--navy-deep));
+  color: var(--silver);
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  overflow-y: auto;
+  border: 2px solid var(--lavender);
+  backface-visibility: hidden;
+  transform: rotateY(-180deg);
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.lm-scene.flipped .lm-scene-back {
+  transform: rotateY(0deg);
+  pointer-events: auto;
+}
+
+.lm-scene-back-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+}
+
+.lm-scene-back-title {
+  font-family: var(--lm-serif);
+  font-size: clamp(1.35rem, 4.6vw, 1.75rem);
+  line-height: 1.15;
+  color: var(--silver);
+}
+
+.lm-scene-back-body {
+  font-size: 0.94rem;
+  line-height: 1.58;
+  color: var(--silver-muted);
+  max-width: 34ch;
+}
+
+.lm-scene-caption {
+  margin-top: 10px;
+  font-family: var(--lm-serif);
+  font-style: italic;
+  font-size: 1.02rem;
+  color: var(--sky-text);
+}
+
+.lm-hero-names {
+  font-family: var(--lm-serif);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 11vw, 4.2rem);
+  color: var(--silver);
+  line-height: 1.04;
+  margin: 20px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.lm-hero-date {
+  font-family: var(--lm-serif);
+  font-size: clamp(1.05rem, 3.6vw, 1.24rem);
+  letter-spacing: 0.1em;
+  color: var(--lavender-bright);
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.lm-hero-place {
+  letter-spacing: 0.16em;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  color: var(--sky-text);
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.lm-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+  .lm-stage-actions {
+    padding-right: 64px;
+  }
+}
+
+.lm-crescent-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 26px auto 14px;
+  max-width: 300px;
+}
+
+.lm-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--periwinkle), transparent);
+}
+
+.lm-greeting {
+  font-size: 1.02rem;
+  color: var(--lavender-bright);
+  margin: 10px auto 0;
+  font-weight: 500;
+  max-width: 44ch;
+}
+
+/* ---------- Buttons & utilities ---------- */
+.lm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  appearance: none;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid var(--periwinkle);
+  color: var(--silver);
+  background: var(--navy-card);
+  font-family: var(--lm-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 12px 22px;
+  border-radius: 999px;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  text-align: center;
+}
+
+.lm-btn:hover {
+  background: var(--navy-soft);
+  border-color: var(--silver);
+  transform: translateY(-1px);
+}
+
+.lm-btn--solid {
+  background: linear-gradient(180deg, var(--silver), var(--lavender));
+  color: var(--navy-deep);
+  border-color: var(--silver);
+  box-shadow: 0 10px 24px rgba(10, 14, 34, 0.42);
+}
+
+.lm-btn--solid:hover {
+  background: linear-gradient(180deg, #ffffff, var(--lavender-bright));
+  color: var(--navy-deep);
+}
+
+.lm-utility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--soft-blue);
+  border-radius: 999px;
+  background: var(--navy-card);
+  color: var(--silver);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lm-utility:hover {
+  background: var(--navy-soft);
+  border-color: var(--silver);
+}
+
+.lm-text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--lavender-bright);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.lm-btn-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+/* ---------- Moonlit Frame & Panels ---------- */
+.lm-moon-frame {
+  position: relative;
+  padding: 10px;
+  background: linear-gradient(180deg, var(--navy-soft), var(--navy-card));
+  border: 1px solid var(--periwinkle);
+  border-radius: 20px;
+  box-shadow: var(--lm-shadow), inset 0 0 0 1px rgba(232, 230, 242, 0.12);
+}
+
+.lm-moon-frame img {
+  border-radius: 12px;
+}
+
+.lm-panel {
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+  box-shadow: var(--lm-shadow);
+  padding: 24px 18px;
+  margin-top: 22px;
+}
+
+/* ---------- 2. Star Countdown Tiles ---------- */
+.lm-star-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px auto 0;
+  max-width: 36rem;
+}
+
+@media (min-width: 520px) {
+  .lm-star-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.lm-star-tile {
+  position: relative;
+  padding: 20px 10px 18px;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(185, 168, 227, 0.22), transparent 68%),
+    var(--navy-card);
+  border: 1px solid var(--periwinkle);
+  border-radius: 22px 22px 14px 14px;
+  box-shadow: var(--lm-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.lm-star-spark {
+  font-size: 0.9rem;
+  color: var(--starlight);
+  line-height: 1;
+}
+
+.lm-num {
+  font-family: var(--lm-serif);
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 600;
+  color: var(--silver);
+  line-height: 1.05;
+}
+
+.lm-lbl {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+}
+
+.lm-countdown {
+  margin: 18px auto 0;
+  font-family: var(--lm-serif);
+  font-size: 1.32rem;
+  color: var(--lavender-bright);
+  font-weight: 600;
+}
+
+/* ---------- 3. Story Milestones Timeline ---------- */
+.lm-story-art {
+  width: min(350px, 100%);
+  margin: 24px auto 0;
+}
+
+.lm-story-art img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.lm-milestones {
+  position: relative;
+  text-align: left;
+  margin: 34px auto 0;
+  max-width: 36rem;
+  padding-left: 34px;
+}
+
+.lm-milestones::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 14px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--lavender), var(--soft-blue), var(--lavender));
+}
+
+.lm-milestone {
+  position: relative;
+  padding: 0 0 26px;
+}
+
+.lm-milestone:last-child {
+  padding-bottom: 0;
+}
+
+.lm-star-dot {
+  position: absolute;
+  left: -34px;
+  top: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--silver) 0 4px, var(--lavender) 4.5px 7px, var(--navy-deep) 7.5px);
+  border: 2px solid var(--periwinkle);
+  box-shadow: 0 0 12px rgba(185, 168, 227, 0.45);
+}
+
+.lm-milestone-year {
+  display: block;
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sky-text);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.lm-milestone h3 {
+  font-family: var(--lm-serif);
+  font-size: 1.48rem;
+  color: var(--silver);
+  margin: 0 0 6px;
+}
+
+.lm-milestone p {
+  color: var(--silver-muted);
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+/* ---------- 4. The Afternoon Schedule List ---------- */
+.lm-afternoon-list {
+  list-style: none;
+  margin: 24px auto 0;
+  padding: 0 0 0 34px;
+  max-width: 32rem;
+  position: relative;
+  text-align: left;
+}
+
+.lm-afternoon-list::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 14px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--soft-blue), var(--lavender), var(--soft-blue));
+}
+
+.lm-afternoon-item {
+  position: relative;
+  padding: 0 0 20px;
+  border-bottom: 1px dashed rgba(158, 168, 228, 0.35);
+  margin-bottom: 18px;
+}
+
+.lm-afternoon-item:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.lm-afternoon-time {
+  display: block;
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+}
+
+.lm-afternoon-label {
+  display: block;
+  font-family: var(--lm-serif);
+  font-size: 1.42rem;
+  color: var(--silver);
+  margin-top: 2px;
+}
+
+/* ---------- 5. Venue Section ---------- */
+.lm-venue-art {
+  width: min(440px, 100%);
+  margin: 20px auto 0;
+}
+
+.lm-venue-art img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.lm-venue-heading {
+  font-family: var(--lm-serif);
+  font-size: clamp(1.55rem, 5vw, 2.05rem);
+  color: var(--silver);
+  margin: 20px 0 4px;
+  font-weight: 600;
+}
+
+.lm-venue-city {
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+/* ---------- 6. Event Details (#details) ---------- */
+.lm-guest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 14px 18px;
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 16px;
+  background: var(--navy-card);
+  text-align: left;
+}
+
+.lm-guest-greeting {
+  font-family: var(--lm-serif);
+  font-size: 1.32rem;
+  color: var(--silver);
+  font-weight: 600;
+}
+
+.lm-lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--periwinkle);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--navy-deep);
+}
+
+.lm-lang-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--silver);
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lm-lang-toggle button[aria-pressed="true"] {
+  background: var(--lavender);
+  color: var(--navy-deep);
+}
+
+.lm-dayof-banner {
+  margin: 18px auto 0;
+  padding: 12px 16px;
+  background: var(--navy-soft);
+  border-left: 4px solid var(--lavender);
+  border-right: 4px solid var(--lavender);
+  border-radius: 10px;
+  color: var(--silver);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.lm-guest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.lm-status {
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--sky-text);
+  font-weight: 600;
+}
+
+.lm-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 22px;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .lm-details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.lm-details-card {
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+  box-shadow: var(--lm-shadow);
+  padding: 22px 20px;
+  min-width: 0;
+}
+
+.lm-details-card h3 {
+  font-family: var(--lm-serif);
+  font-size: 1.65rem;
+  color: var(--silver);
+  margin: 0 0 6px;
+}
+
+.lm-details-card p {
+  overflow-wrap: anywhere;
+}
+
+.lm-timezone {
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.lm-schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.lm-schedule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(158, 168, 228, 0.25);
+}
+
+.lm-schedule-list li:last-child {
+  border-bottom: 0;
+}
+
+.lm-schedule-list time {
+  font-weight: 700;
+  color: var(--sky-text);
+  font-size: 0.9rem;
+}
+
+.lm-venue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+/* ---------- 7. Gallery ("Moonlit Moments") ---------- */
+.lm-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+@media (min-width: 600px) {
+  .lm-gallery {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lm-gallery figure:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.lm-gallery figure {
+  margin: 0;
+}
+
+.lm-gallery-trigger {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  cursor: pointer;
+  background: var(--navy-card);
+  border: 1px solid var(--periwinkle);
+  border-radius: 18px;
+  box-shadow: var(--lm-shadow);
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.lm-gallery-trigger:hover {
+  transform: translateY(-2px);
+  border-color: var(--silver);
+}
+
+.lm-gallery-trigger img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.lm-gallery figure:first-child .lm-gallery-trigger img {
+  aspect-ratio: 16 / 10;
+}
+
+.lm-gallery figcaption {
+  margin-top: 8px;
+  font-family: var(--lm-serif);
+  font-style: italic;
+  font-size: 1.06rem;
+  color: var(--sky-text);
+}
+
+.lm-hint {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--silver-muted);
+}
+
+/* ---------- 8. Wishes Wall ---------- */
+.lm-wishes-list {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  text-align: left;
+}
+
+.lm-wishes-list .wish-card {
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.4);
+  border-left: 4px solid var(--lavender);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 8px 20px rgba(8, 11, 26, 0.28);
+}
+
+.lm-wishes-list .wish-card p {
+  margin: 0 0 6px;
+  color: var(--silver);
+  font-size: 0.98rem;
+}
+
+.lm-wishes-list .wish-author {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--lavender);
+}
+
+.lm-wish-form,
+.lm-attendance-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.lm-wish-form {
+  margin-top: 20px;
+  padding: 20px 18px;
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+}
+
+.lm-wish-form label,
+.lm-attendance-form label,
+.lm-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--lavender-bright);
+  min-width: 0;
+}
+
+.lm-wish-form input,
+.lm-wish-form textarea,
+.lm-attendance-form input,
+.lm-attendance-form select,
+.lm-edit-form input,
+.lm-edit-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--soft-blue);
+  border-radius: 10px;
+  background: var(--navy-deep);
+  color: var(--silver);
+}
+
+.lm-wish-status,
+.lm-attendance-status,
+.lm-edit-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--sky-text);
+}
+
+/* ---------- 9. Baby-Shower Attendance Form ---------- */
+.lm-attendance-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 520px) {
+  .lm-attendance-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.lm-attendance-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* ---------- 10. Gift QR ---------- */
+.lm-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 20px;
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+  box-shadow: var(--lm-shadow);
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .lm-qr-card {
+    flex-direction: row;
+    text-align: left;
+  }
+}
+
+.lm-qr-frame {
+  flex: none;
+  padding: 10px;
+  background: #ffffff;
+  border: 2px solid var(--lavender);
+  border-radius: 12px;
+}
+
+.lm-qr-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  background: var(--navy-deep);
+  border: 1px solid var(--lavender);
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lavender-bright);
+}
+
+.lm-qr-copy p:last-child {
+  margin: 6px 0 0;
+  color: var(--silver-muted);
+}
+
+/* ---------- 11. Blessing ---------- */
+.lm-blessing-card {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 20px;
+  background:
+    radial-gradient(360px 180px at 50% 0%, rgba(185, 168, 227, 0.16), transparent 72%),
+    var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+  box-shadow: var(--lm-shadow);
+}
+
+.lm-blessing-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lm-blessing-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.lm-blessing-copy .lm-btn {
+  margin-top: 16px;
+}
+
+.lm-blessing-status {
+  margin-top: 10px;
+  font-weight: 600;
+  color: var(--sky-text);
+}
+
+/* ---------- 12. Edit Preview ---------- */
+.lm-edit-section details {
+  background: var(--navy-card);
+  border: 1px solid rgba(158, 168, 228, 0.45);
+  border-radius: 18px;
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.lm-edit-section summary {
+  display: flex;
+  align-items: center;
+  font-family: var(--lm-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--silver);
+  cursor: pointer;
+}
+
+.lm-edit-section details > p {
+  margin: 10px 0 16px;
+  color: var(--silver-muted);
+  font-size: 0.94rem;
+}
+
+.lm-edit-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .lm-edit-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lm-edit-message,
+  .lm-edit-preview,
+  .lm-edit-actions,
+  .lm-edit-status {
+    grid-column: 1 / -1;
+  }
+}
+
+.lm-edit-preview {
+  padding: 14px 16px;
+  background: var(--navy-deep);
+  border: 1px solid var(--periwinkle);
+  border-radius: 12px;
+}
+
+.lm-edit-preview-title {
+  font-family: var(--lm-serif);
+  font-size: 1.45rem;
+  color: var(--silver);
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.lm-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- 13. Demo Footer ---------- */
+.lm-demo-footer {
+  padding: 36px 0 68px;
+  border-top: 1px solid rgba(158, 168, 228, 0.28);
+  margin-top: 48px;
+}
+
+.lm-demo-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ---------- 14. Floating Music Button ---------- */
+.lm-music-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lavender);
+  background: linear-gradient(180deg, var(--navy-soft), var(--navy-deep));
+  color: var(--silver);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(8, 11, 26, 0.55);
+  cursor: pointer;
+}
+
+.lm-music-fab.playing {
+  box-shadow: 0 0 0 4px rgba(185, 168, 227, 0.28), 0 10px 24px rgba(8, 11, 26, 0.55);
+  animation: lmMoonGlow 2.8s ease-in-out infinite;
+}
+
+@keyframes lmMoonGlow {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/* ---------- Lightbox Dialog ---------- */
+.lm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(11, 15, 32, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  gap: 14px;
+}
+
+.lm-lightbox-close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--lavender);
+  border-radius: 999px;
+  background: var(--navy-card);
+  color: var(--silver);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lm-lightbox img {
+  max-width: min(560px, 92vw);
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border: 2px solid var(--lavender);
+  border-radius: 16px;
+  background: var(--navy-deep);
+}
+
+.lm-lightbox-caption {
+  color: var(--lavender-bright);
+  font-family: var(--lm-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lm-cloud-layer,
+  .lm-scene-front,
+  .lm-scene-img,
+  .lm-scene-back,
+  .lm-moon-halo,
+  .lm-rv,
+  .lm-gallery-trigger,
+  .lm-btn {
+    transition-duration: 0.01ms !important;
+  }
+
+  .lm-music-fab.playing {
+    animation: none !important;
+  }
+
+  .lm-cloud-layer--left,
+  .lm-cloud-layer--right {
+    opacity: 0;
+    transform: translateY(-24%);
+  }
+
+  .lm-moon-halo {
+    opacity: 1;
+    transform: none;
+  }
+
+  html.js .lm-rv {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -12,6 +12,24 @@ export const templateSchema = z.object({
   version: z.literal(1),
   category,
   theme: category,
+  // Optional per-template layout: when set, src/pages/invitations/[id].astro
+  // renders src/components/invitations/<layout>.astro instead of the shared
+  // legacy shell. The layout name must match the component file name.
+  // Templates without `layout` keep the legacy shared shell unchanged.
+  layout: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  // Optional story milestones (year, title, body) for templates whose layout
+  // renders a story timeline instead of a single story paragraph.
+  milestones: z.array(z.object({
+    year: requiredText,
+    title: requiredText,
+    body: requiredText,
+  })).optional(),
+  // Optional family lines for the invitation ("Parents of the Groom" etc.).
+  // Each value is the full display line, e.g. "Suresh Nair & Kavita Nair".
+  families: z.object({
+    groom: requiredText,
+    bride: requiredText,
+  }).optional(),
   name: requiredText,
   occasion: requiredText,
   title: requiredText.max(160),

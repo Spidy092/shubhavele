@@ -2,6 +2,7 @@
   "id": "mysuru-royal",
   "version": 1,
   "category": "wedding",
+  "layout": "mysuru-royal",
   "name": "Mysuru Royal",
   "occasion": "Wedding",
   "title": "Ira & Dhruv",
@@ -46,22 +47,43 @@
   ],
   "theme": "wedding",
   "greeting": "ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
-  "gallery": [
+  "families": {
+    "groom": "Raghavendra Rao & Sunitha Rao",
+    "bride": "Krishna Murthy & Geetha Murthy"
+  },
+  "milestones": [
     {
-      "src": "/art/details.webp",
-      "alt": "Folded silk beside jasmine and invitation paper"
+      "year": "Monsoon 2022 · Mysuru",
+      "title": "A wrong turn at the palace",
+      "body": "Dhruv asked for directions outside the Lalitha Mahal gates and Ira, late for a rehearsal, gave him the scenic route instead."
     },
     {
-      "src": "/art/pavilion.webp",
-      "alt": "Flower strings draped from a garden pavilion"
+      "year": "Winter 2023 · Bengaluru",
+      "title": "Coffee, then a second coffee",
+      "body": "A chance meeting at a darshini became a weekly table by the window, then a standing invitation."
+    },
+    {
+      "year": "Spring 2025 · Mysuru",
+      "title": "The question under the arches",
+      "body": "Dhruv proposed where they first met, with a ring tucked into a jasmine garland."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/mysuru-royal-details.webp",
+      "alt": "Gold lattice and jasmine against a dark palace wall"
+    },
+    {
+      "src": "/art/mysuru-royal-story.webp",
+      "alt": "A palace courtyard at night lit by brass lamps"
     }
   ],
   "story": {
     "title": "Jasmine in the morning",
     "body": "Come early for coffee in the courtyard, then follow the jasmine up to the ceremony.",
     "art": {
-      "src": "/art/story-wedding.webp",
-      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+      "src": "/art/mysuru-royal-story.webp",
+      "alt": "A palace courtyard at night lit by brass lamps"
     }
   }
 }

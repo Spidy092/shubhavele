@@ -1,0 +1,845 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/peacock-hall-3d.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 640px) calc(100vw - 40px), 260px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((part) => part.trim());
+const venueHeading = venueParts[0] || 'The Peacock Hall';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const featherArt = gallery?.[0] ?? art;
+const hallArt = gallery?.[1] ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'The Peacock Hall medallion' },
+  { src: featherArt.src, alt: featherArt.alt, caption: 'Teal & gold feather ink study' },
+  { src: hallArt.src, alt: hallArt.alt, caption: 'Arches & feather garlands' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="ph" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- 1. Mini 3D card cover overlay -->
+    <div class="ph-cover" data-ph-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="ph-cover-stage">
+        <div class="ph-cover-card">
+          <span class="ph-cover-crest" aria-hidden="true">
+            <svg width="46" height="46" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="28" fill="none" stroke="#d4a64a" stroke-width="1.8" />
+              <ellipse cx="32" cy="32" rx="14" ry="20" fill="#14655a" stroke="#d4a64a" stroke-width="1.5" />
+              <ellipse cx="32" cy="32" rx="8" ry="12" fill="#4ab5a5" />
+              <ellipse cx="32" cy="33" rx="4" ry="6" fill="#072b33" />
+              <circle cx="34" cy="28" r="1.8" fill="#faf5eb" />
+            </svg>
+          </span>
+          <p class="ph-cover-kicker">Two artists · Hubballi</p>
+          <p class="ph-cover-names">
+            {firstPartner}
+            {secondPartner && <><span class="ph-amp"> &amp; </span>{secondPartner}</>}
+          </p>
+          <p class="ph-cover-date">{coverDateLabel}</p>
+          <p class="ph-cover-place">{template.city}</p>
+          <button class="ph-cover-btn" data-ph-cover-open type="button">Open the Invitation</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Demo header -->
+    <header class="ph-demo-header ph-wrap">
+      <BrandLogo compact lightSurface />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="ph-column" id="main">
+      <!-- 3. Hero with interactive 3D card -->
+      <section class="ph-section ph-hero" aria-labelledby="invite-title">
+        <p class="ph-kicker ph-rv">With the blessings of our families</p>
+        <figure
+          id="opening-scene"
+          class="ph-scene ph-rv"
+          data-scene={opening.type}
+          style={`--sequence:${opening.duration}ms`}
+        >
+          <div class="ph-card-stage" data-ph-card-stage>
+            <div class="ph-card-flipper">
+              <div class="ph-card-face ph-card-front">
+                <span class="ph-card-corner ph-card-corner--tl" aria-hidden="true"></span>
+                <span class="ph-card-corner ph-card-corner--tr" aria-hidden="true"></span>
+                <span class="ph-card-corner ph-card-corner--bl" aria-hidden="true"></span>
+                <span class="ph-card-corner ph-card-corner--br" aria-hidden="true"></span>
+                <div class="ph-card-art-wrap">
+                  <img
+                    class="ph-scene-img"
+                    src={art.src}
+                    srcset={srcsetFor(art.src)}
+                    sizes={artSizes}
+                    alt={art.alt}
+                    width="506"
+                    height="506"
+                    fetchpriority="high"
+                    draggable="false"
+                  />
+                  <span class="ph-card-sheen" aria-hidden="true"></span>
+                </div>
+                <div class="ph-card-plate">
+                  <span class="ph-card-monogram">I &amp; N</span>
+                  <span>{template.city}</span>
+                </div>
+              </div>
+              <div class="ph-card-face ph-scene-back" data-scene-back aria-hidden="true">
+                <p class="ph-scene-back-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+                <p class="ph-scene-back-title">{backTitle}</p>
+                <p class="ph-scene-back-body">{backBody}</p>
+                <p class="ph-scene-back-stamp">{coverDateLabel} · Hubballi</p>
+              </div>
+            </div>
+          </div>
+        </figure>
+        <p class="ph-card-hint" data-ph-card-hint>{opening.hint ?? 'Drag to tilt and spin the card'}</p>
+        <h1 id="invite-title" class="ph-hero-names ph-rv" data-event-title>{template.title}</h1>
+        <p class="ph-hero-date ph-rv">
+          <time datetime={date} data-event-date>{formatDate(date)}</time>
+        </p>
+        <p class="ph-hero-place ph-rv">{heroPlace}</p>
+        <div class="ph-stage-actions">
+          <button type="button" class="ph-btn ph-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <button type="button" class="ph-btn ph-btn--aqua" data-ph-spin aria-controls="opening-scene">Spin the card</button>
+          <button type="button" class="ph-btn" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+          <a href="#details" class="ph-text-action" data-skip>Go to event details</a>
+          <button type="button" class="ph-text-action" data-replay hidden>Back to cover</button>
+        </div>
+        {template.greeting && <p class="ph-greeting ph-rv" lang="kn">{template.greeting}</p>}
+      </section>
+
+      <!-- 4. Gallery FIRST: Peacock Moments -->
+      <section class="ph-section" aria-labelledby="gallery-title">
+        <p class="ph-kicker ph-rv">Studio &amp; Hall Previews</p>
+        <h2 id="gallery-title" class="ph-title ph-rv">Peacock Moments</h2>
+        <div class="ph-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="ph-rv">
+              <button
+                type="button"
+                class="ph-gallery-trigger"
+                data-ph-gallery-item
+                data-ph-tilt
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="ph-hint ph-rv">Tilt any card or select it to view full size</p>
+      </section>
+
+      <!-- 5. Countdown Ring: Until the Hall Opens -->
+      <section class="ph-section" aria-labelledby="countdown-title">
+        <p class="ph-kicker ph-rv">Save the Morning</p>
+        <h2 id="countdown-title" class="ph-title ph-rv">Until the Hall Opens</h2>
+        <div class="ph-count-ring ph-rv" role="timer" aria-label="Countdown to the wedding day">
+          <div class="ph-count-ring-center" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24">
+              <ellipse cx="12" cy="12" rx="6" ry="9" fill="#14655a" stroke="#d4a64a" stroke-width="1.2" />
+              <circle cx="12" cy="12" r="3.2" fill="#4ab5a5" />
+              <circle cx="12" cy="12" r="1.4" fill="#072b33" />
+            </svg>
+          </div>
+          <div class="ph-tile ph-tile--days"><span class="ph-num" data-cd-days>--</span><span class="ph-lbl">Days</span></div>
+          <div class="ph-tile ph-tile--hours"><span class="ph-num" data-cd-hours>--</span><span class="ph-lbl">Hours</span></div>
+          <div class="ph-tile ph-tile--mins"><span class="ph-num" data-cd-mins>--</span><span class="ph-lbl">Mins</span></div>
+          <div class="ph-tile ph-tile--secs"><span class="ph-num" data-cd-secs>--</span><span class="ph-lbl">Secs</span></div>
+        </div>
+        <p class="ph-countdown ph-rv" data-countdown hidden></p>
+      </section>
+
+      <!-- 6. Story Milestones Timeline: Two Artists, One Feather -->
+      <section class="ph-section" aria-labelledby="story-title">
+        <p class="ph-kicker ph-rv">Sketchbooks &amp; Gold Ink</p>
+        <h2 id="story-title" class="ph-title ph-rv">Two Artists, One Feather</h2>
+        <p class="ph-lead ph-rv">{story?.body ?? template.description}</p>
+        {story?.art && (
+          <div class="ph-story-art ph-rv">
+            <img
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes="(max-width: 760px) calc(100vw - 60px), 350px"
+              alt={story.art.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        )}
+        {milestones && milestones.length > 0 && (
+          <div class="ph-milestones ph-rv">
+            {milestones.map((m) => (
+              <div class="ph-milestone">
+                <span class="ph-feather-dot" aria-hidden="true"></span>
+                <span class="ph-milestone-year">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 7. Events list: The Day Unfolds -->
+      <section class="ph-section" aria-labelledby="events-title">
+        <p class="ph-kicker ph-rv">Order of the Day</p>
+        <h2 id="events-title" class="ph-title ph-rv">The Day Unfolds</h2>
+        <div class="ph-events-card ph-rv">
+          <ol class="ph-events-list">
+            {template.schedule.map((entry) => (
+              <li class="ph-events-item">
+                <time class="ph-events-time" datetime={entry.time}>{formatTime(entry.time)}</time>
+                <span class="ph-events-label">{entry.label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="ph-btn-row ph-rv">
+          <a
+            class="ph-btn ph-btn--solid"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 8. Venue section: The Peacock Hall -->
+      <section class="ph-section" aria-labelledby="venue-section-title">
+        <p class="ph-kicker ph-rv">Hubballi, Karnataka</p>
+        <h2 id="venue-section-title" class="ph-title ph-rv">The Peacock Hall</h2>
+        <div class="ph-venue-art ph-rv">
+          <img
+            src={hallArt.src}
+            srcset={srcsetFor(hallArt.src)}
+            sizes={artSizes}
+            alt={hallArt.alt}
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+        </div>
+        <p class="ph-venue-heading ph-rv">{venueHeading}</p>
+        <p class="ph-venue-city ph-rv">{template.city}</p>
+        <p class="ph-lead ph-rv">
+          Morning coffee under the teal colonnade; music and garlands beneath the golden hall arches.
+        </p>
+        {directions && (
+          <div class="ph-btn-row ph-rv">
+            <a class="ph-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+        )}
+      </section>
+
+      <!-- 9. Details section (#details): You Are Invited -->
+      <section class="ph-section" id="details" aria-labelledby="details-title">
+        <p class="ph-kicker ph-rv">Save the Date</p>
+        <h2 id="details-title" class="ph-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="ph-lead" data-event-description>{template.description}</p>
+
+        {families && (
+          <div class="ph-families ph-rv">
+            <div class="ph-family-col">
+              <span class="ph-family-label">Parents of the Groom</span>
+              <p class="ph-family-names">{families.groom}</p>
+            </div>
+            <div class="ph-family-col">
+              <span class="ph-family-label">Parents of the Bride</span>
+              <p class="ph-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+
+        <div class="ph-guest-bar">
+          <div class="ph-guest-panel" data-guest-panel>
+            <p class="ph-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="ph-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <div class="ph-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="ph-guest-tools">
+          <button type="button" data-music class="ph-utility" hidden>Play music</button>
+          <button type="button" data-share class="ph-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="ph-status" data-status></p>
+
+        <div class="ph-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="ph-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="ph-timezone">India Standard Time</p>
+              <ol class="ph-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="ph-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="ph-venue-actions">
+              <a
+                class="ph-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="ph-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. Wishes wall: Wishes in Teal -->
+      <section id="wishes" class="ph-section" aria-labelledby="wishes-title">
+        <p class="ph-kicker ph-rv">Notes for the Couple</p>
+        <h2 id="wishes-title" class="ph-title ph-rv" data-en="Wishes in Teal" data-kn="ನವಿಲು ಶುಭಾಶಯಗಳು">Wishes in Teal</h2>
+        <p class="ph-lead ph-rv">Leave a brush-stroke note for Ishita &amp; Nikhil to keep alongside their sketchbooks.</p>
+        <ul class="ph-wishes-list ph-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>From opposite ends of the Hubballi studio to the same home — may your palettes always complement each other.</p>
+            <span class="wish-author">— Vidya Madam, Hubballi</span>
+          </li>
+          <li class="wish-card">
+            <p>Still remember Nikhil nervously buying gold leaf for that feather frame. So happy for you both!</p>
+            <span class="wish-author">— Pranav &amp; Ananya</span>
+          </li>
+          <li class="wish-card">
+            <p>Wishing you mornings filled with filter coffee, fresh canvases, and endless laughter.</p>
+            <span class="wish-author">— Shobha Aunty, Dharwad</span>
+          </li>
+        </ul>
+        <form class="ph-wish-form ph-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="ph-btn ph-btn--solid">Leave a wish (demo)</button>
+          <p class="ph-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 11. RSVP -->
+      <section id="rsvp" class="ph-section" aria-labelledby="rsvp-title">
+        <p class="ph-kicker ph-rv">Kindly Reply</p>
+        <h2 id="rsvp-title" class="ph-title ph-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="ph-panel ph-rv">
+          <form class="ph-rsvp-form" data-rsvp>
+            <div class="ph-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="ph-rsvp-row" data-rsvp-row>
+                  <div>
+                    <label class="ph-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="ph-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="ph-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="ph-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="ph-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="ph-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="ph-rsvp-actions">
+              <button type="submit" class="cta ph-btn ph-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="ph-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 12. Gift QR -->
+      <section id="gift-qr" class="ph-section" aria-labelledby="gift-qr-title">
+        <div class="ph-qr-card ph-rv">
+          <div class="ph-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#072b33" />)}
+            </svg>
+          </div>
+          <div class="ph-qr-copy">
+            <p class="ph-qr-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="ph-title">Blessings &amp; gift QR</h2>
+            <p>No live payment address, phone number or transfer handle is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. Blessing -->
+      <section class="ph-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="ph-blessing-card">
+          <div class="ph-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="ph-blessing-copy">
+            <h2 id="blessing-title" class="ph-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="ph-lead">Shower the couple with virtual petals in this demo.</p>
+            <button type="button" class="ph-btn ph-btn--solid" data-bless>Send a blessing</button>
+            <p class="ph-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. Edit preview -->
+      <section class="ph-section ph-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="ph-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="ph-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="ph-edit-preview">
+              <p class="ph-kicker">Live preview</p>
+              <p class="ph-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="ph-edit-actions">
+              <button class="ph-btn ph-btn--solid" type="submit">Update preview</button>
+              <button class="ph-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="ph-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 15. Demo footer -->
+    <footer class="ph-demo-footer ph-wrap">
+      <p class="ph-mono">I ✦ N</p>
+      <p class="ph-footer-couple">{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
+      <div class="ph-demo-footer-bar">
+        <BrandLogo lightSurface />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="ph-music-fab"
+      type="button"
+      data-ph-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <span class="ph-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="ph-lightbox"
+      data-ph-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="ph-lightbox-close" data-ph-lb-close type="button" aria-label="Close">✕</button>
+      <img data-ph-lb-img src={art.src} alt="" />
+      <p class="ph-lightbox-caption" data-ph-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-ph-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ph-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-ph-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Cover delegation & MutationObserver on scene class ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('ph-locked');
+        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('ph-cover--open', 'ph-cover--gone');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('ph-cover--open');
+          const duration = Number(root.dataset.duration) || 900;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('ph-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('ph-cover--open', 'ph-cover--gone');
+        document.body.classList.add('ph-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Interactive 3D card: drag-to-tilt + 360 spin ---------- */
+    const cardStage = root.querySelector<HTMLElement>('[data-ph-card-stage]');
+    const spinBtn = root.querySelector<HTMLButtonElement>('[data-ph-spin]');
+    const cardHint = root.querySelector<HTMLElement>('[data-ph-card-hint]');
+
+    if (scene && cardStage) {
+      let dragState: { id: number; startX: number; startY: number; baseRx: number; baseRy: number } | undefined;
+      let currentRx = 0;
+      let currentRy = 0;
+      let spinTimer: number | undefined;
+
+      const setTilt = (rx: number, ry: number) => {
+        currentRx = rx;
+        currentRy = ry;
+        cardStage.style.setProperty('--ph-rx', `${rx.toFixed(2)}deg`);
+        cardStage.style.setProperty('--ph-ry', `${ry.toFixed(2)}deg`);
+        const sheenX = Math.max(5, Math.min(95, 50 + ry * 1.1));
+        const sheenY = Math.max(5, Math.min(95, 50 - rx * 1.3));
+        cardStage.style.setProperty('--ph-sheen-x', `${sheenX.toFixed(1)}%`);
+        cardStage.style.setProperty('--ph-sheen-y', `${sheenY.toFixed(1)}%`);
+      };
+
+      const resetTilt = () => {
+        dragState = undefined;
+        scene.classList.remove('ph-card--dragging');
+        setTilt(0, 0);
+      };
+
+      const syncReducedMotionCard = () => {
+        if (reducedMotion.matches) {
+          window.clearTimeout(spinTimer);
+          scene.classList.remove('ph-card--spinning');
+          resetTilt();
+          if (cardHint) cardHint.hidden = true;
+        } else if (cardHint) {
+          cardHint.hidden = false;
+        }
+      };
+
+      syncReducedMotionCard();
+      reducedMotion.addEventListener('change', syncReducedMotionCard);
+
+      cardStage.addEventListener('pointerdown', (event: PointerEvent) => {
+        if (reducedMotion.matches || !event.isPrimary || event.button !== 0) return;
+        scene.classList.remove('ph-card--spinning');
+        dragState = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          baseRx: currentRx,
+          baseRy: currentRy,
+        };
+        scene.classList.add('ph-card--dragging');
+        cardStage.setPointerCapture(event.pointerId);
+      });
+
+      cardStage.addEventListener('pointermove', (event: PointerEvent) => {
+        if (!dragState || dragState.id !== event.pointerId || reducedMotion.matches) return;
+        const dx = event.clientX - dragState.startX;
+        const dy = event.clientY - dragState.startY;
+        const nextRx = Math.max(-28, Math.min(28, dragState.baseRx - dy * 0.35));
+        const nextRy = dragState.baseRy + dx * 0.48;
+        setTilt(nextRx, nextRy);
+      });
+
+      const endDrag = (event: PointerEvent) => {
+        if (!dragState || dragState.id !== event.pointerId) return;
+        dragState = undefined;
+        scene.classList.remove('ph-card--dragging');
+        setTilt(0, 0);
+      };
+
+      cardStage.addEventListener('pointerup', endDrag);
+      cardStage.addEventListener('pointercancel', endDrag);
+
+      cardStage.addEventListener('animationend', () => {
+        window.clearTimeout(spinTimer);
+        scene.classList.remove('ph-card--spinning');
+      });
+
+      spinBtn?.addEventListener('click', () => {
+        if (reducedMotion.matches) return;
+        window.clearTimeout(spinTimer);
+        resetTilt();
+        scene.classList.remove('ph-card--spinning');
+        void scene.offsetWidth;
+        scene.classList.add('ph-card--spinning');
+        spinTimer = window.setTimeout(() => {
+          scene.classList.remove('ph-card--spinning');
+        }, 1450);
+      });
+    }
+
+    /* ---------- Gallery tilt-on-hover ---------- */
+    if (window.matchMedia('(pointer: fine)').matches) {
+      root.querySelectorAll<HTMLElement>('[data-ph-tilt]').forEach((card) => {
+        card.addEventListener('pointermove', (event: PointerEvent) => {
+          if (reducedMotion.matches) return;
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const rx = ((event.clientY - rect.top) / rect.height - 0.5) * -9;
+          const ry = ((event.clientX - rect.left) / rect.width - 0.5) * 9;
+          card.style.transform = `perspective(760px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-3px)`;
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.transform = '';
+        });
+      });
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.ph-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-ph-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-ph-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-ph-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-ph-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-ph-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+
+    /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
+    const syncAttributeGroup = (selector: string, attrs: string[]) => {
+      const links = [...root.querySelectorAll<HTMLAnchorElement>(selector)];
+      if (links.length < 2) return;
+      const primary = links[0];
+      const syncAll = () => {
+        for (let i = 1; i < links.length; i += 1) {
+          const target = links[i];
+          const href = primary.getAttribute('href');
+          if (href === null) target.removeAttribute('href');
+          else target.setAttribute('href', href);
+          target.hidden = primary.hidden;
+        }
+      };
+      const syncObserver = new MutationObserver(syncAll);
+      syncObserver.observe(primary, { attributes: true, attributeFilter: attrs });
+    };
+
+    syncAttributeGroup('[data-directions]', ['href', 'hidden']);
+    syncAttributeGroup('[data-calendar]', ['href']);
+  }
+</script>

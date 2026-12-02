@@ -3,6 +3,28 @@
   "version": 1,
   "category": "wedding",
   "theme": "wedding",
+  "layout": "emerald-arch",
+  "milestones": [
+    {
+      "year": "Autumn 2021 · The Wrong Platform",
+      "title": "A train, two window seats",
+      "body": "Aarav boarded the wrong coach in Mysuru and ended up in Diya's seat — with her book already open on it. She let him stay for exactly one chapter. He read slowly on purpose."
+    },
+    {
+      "year": "Monsoon 2023 · Bengaluru",
+      "title": "Filter coffee diplomacy",
+      "body": "One rained-out picnic became a weekly ritual: two steel tumblers, one shared umbrella, and long arguments about which darshini makes the better masala dosa. Neither ever conceded."
+    },
+    {
+      "year": "Winter 2025 · The Question",
+      "title": "A ring hidden in a book",
+      "body": "On the same train route, Aarav bookmarked the last page of that borrowed book with a ring. This time Diya finished the chapter — and said yes before the final line."
+    }
+  ],
+  "families": {
+    "groom": "Suresh Nair & Kavita Nair",
+    "bride": "Prakash Shetty & Sunita Shetty"
+  },
   "name": "Emerald Arch",
   "occasion": "Wedding",
   "title": "Aarav Nair & Diya Shetty",
@@ -60,20 +82,20 @@
   ],
   "gallery": [
     {
-      "src": "/art/details.webp",
-      "alt": "Folded silk beside jasmine and invitation paper"
+      "src": "/art/emerald-details.webp",
+      "alt": "Gold bangles, marigold flowers and a peacock feather on emerald silk"
     },
     {
-      "src": "/art/pavilion.webp",
-      "alt": "Flower strings draped from a garden pavilion"
+      "src": "/art/emerald-pavilion.webp",
+      "alt": "Emerald arches with marigold garlands and glowing lanterns at dusk"
     }
   ],
   "story": {
     "title": "From rain in Indiranagar to two days under the palms.",
     "body": "What began over shared monsoon filter coffee turned into four years of coastal road trips between Mangaluru, Kochi, and Bengaluru. We are gathering family and old friends at The Palm Courtyard for a relaxed Friday of haldi and mehendi, followed by Saturday morning vows under the emerald arch.",
     "art": {
-      "src": "/art/story-wedding.webp",
-      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+      "src": "/art/emerald-story.webp",
+      "alt": "Two steel tumblers of filter coffee beside an open book, seen through a rain-streaked train window"
     }
   }
 }

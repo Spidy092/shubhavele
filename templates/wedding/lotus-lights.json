@@ -1,1 +1,88 @@
-{"art":{"alt":"A pink lotus and floating lamps in a brass bowl","src":"/art/lotus-lights.webp"},"category":"wedding","city":"Kochi, Kerala","date":"2027-04-24T17:00:00+05:30","description":"Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you.","features":{"countdown":true,"music":true,"share":true},"id":"lotus-lights","languages":["en"],"name":"Lotus Lights","occasion":"Wedding","opening":{"duration":1000,"hint":"Tap to light, then drag to turn","label":"Light the lamps","type":"lamps"},"scene":"Lotus at dusk","schedule":[{"label":"Welcome","time":"17:00"},{"label":"Wedding ceremony","time":"18:00"},{"label":"Dinner","time":"19:30"}],"subtitle":"A wedding by lamplight","theme":"wedding","title":"Diya & Neil","venue":"Bolgatty Palace, Kochi","version":1}
+{
+  "id": "lotus-lights",
+  "version": 1,
+  "category": "wedding",
+  "layout": "lotus-lights",
+  "name": "Lotus Lights",
+  "occasion": "Wedding",
+  "title": "Diya & Neil",
+  "subtitle": "A wedding by lamplight",
+  "date": "2027-04-24T17:00:00+05:30",
+  "city": "Kochi, Kerala",
+  "venue": "Bolgatty Palace, Kochi",
+  "description": "Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you.",
+  "scene": "Lotus at dusk",
+  "art": {
+    "src": "/art/lotus-lights.webp",
+    "alt": "A pink lotus and floating lamps in a brass bowl"
+  },
+  "opening": {
+    "type": "lamps",
+    "label": "Light the lamps",
+    "duration": 1000,
+    "hint": "Tap to light, then drag to turn"
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "17:00",
+      "label": "Welcome"
+    },
+    {
+      "time": "18:00",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "19:30",
+      "label": "Dinner"
+    }
+  ],
+  "theme": "wedding",
+  "families": {
+    "groom": "Thomas Mathew & Susan Mathew",
+    "bride": "Rajesh Nair & Anita Nair"
+  },
+  "milestones": [
+    {
+      "year": "December 2021 · Kochi",
+      "title": "A ferry, two strangers",
+      "body": "Diya offered Neil the last seat on the evening ferry; he repaid her with terrible jokes all the way across the water."
+    },
+    {
+      "year": "Monsoon 2023 · Kochi",
+      "title": "Lamps in the rain",
+      "body": "They lit paper lamps on the balcony through a power cut and decided the dark was better with company."
+    },
+    {
+      "year": "Spring 2025 · Kochi",
+      "title": "The question at dusk",
+      "body": "Neil proposed as the lamps came on over the water, with the whole promenade pretending not to watch."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/lotus-lights-details.webp",
+      "alt": "Pink lotus blooms and lily pads on still green water"
+    },
+    {
+      "src": "/art/lotus-lights-story.webp",
+      "alt": "Brass lamps floating on a lotus pond at dusk"
+    }
+  ],
+  "story": {
+    "title": "Lamps on the water",
+    "body": "We met on a ferry at dusk and have been chasing lamplight ever since. Come and watch the lamps come on with us.",
+    "art": {
+      "src": "/art/lotus-lights-story.webp",
+      "alt": "Brass lamps floating on a lotus pond at dusk"
+    }
+  }
+}

@@ -1,0 +1,685 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/little-moon.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 600px) calc(100vw - 40px), 260px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((part) => part.trim());
+const venueHeading = venueParts[0] || 'Lalbagh Botanical Garden';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const cloudCover = opening.cover;
+const coverAlt = 'Painted blue clouds covering the night sky';
+
+const starsArt = gallery?.[0] ?? art;
+const teaArt = gallery?.[1] ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Crescent moon above the clouds' },
+  { src: starsArt.src, alt: starsArt.alt, caption: 'Constellations in night navy' },
+  { src: teaArt.src, alt: teaArt.alt, caption: 'Afternoon tea in the garden' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="lm" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- Demo header -->
+    <header class="lm-demo-header lm-wrap">
+      <BrandLogo compact lightSurface />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="lm-column" id="main">
+      <!-- 1. Hero with in-place cloud-lift opening -->
+      <section class="lm-section lm-hero" aria-labelledby="invite-title">
+        <p class="lm-kicker lm-rv">{template.occasion} · {template.name}</p>
+        <p class="lm-parents lm-rv">Parents-to-be: <span>Nila &amp; Dev</span></p>
+        <figure
+          id="opening-scene"
+          class="lm-scene lm-rv"
+          data-scene={opening.type}
+          data-cover-alt={coverAlt}
+          data-reveal-alt={art.alt}
+          style={`--sequence:${opening.duration}ms`}
+        >
+          <div class="lm-scene-inner">
+            <div class="lm-scene-front">
+              <img
+                class="lm-scene-img"
+                data-opening-art
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt={coverAlt}
+                width="506"
+                height="506"
+                fetchpriority="high"
+              />
+              <div class="lm-clouds" aria-hidden="true">
+                <span class="lm-cloud-layer lm-cloud-layer--left">
+                  {cloudCover && <img src={cloudCover} alt="" width="988" height="988" />}
+                </span>
+                <span class="lm-cloud-layer lm-cloud-layer--right">
+                  {cloudCover && <img src={cloudCover} alt="" width="988" height="988" />}
+                </span>
+              </div>
+              <span class="lm-moon-halo" aria-hidden="true"></span>
+            </div>
+            <div class="lm-scene-back" data-scene-back aria-hidden="true">
+              <p class="lm-scene-back-kicker" data-en="Tea &amp; crescent moons" data-kn="ಚಂದ್ರನ ಕೆಳಗೆ ಚಹಾ">Tea &amp; crescent moons</p>
+              <p class="lm-scene-back-title">{backTitle}</p>
+              <p class="lm-scene-back-body">{backBody}</p>
+            </div>
+          </div>
+          <figcaption class="lm-scene-caption">{template.scene}</figcaption>
+        </figure>
+
+        <h1 id="invite-title" class="lm-hero-names lm-rv" data-event-title>{template.title}</h1>
+        <p class="lm-hero-date lm-rv">
+          <time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time>
+        </p>
+        <p class="lm-hero-place lm-rv">{heroPlace}</p>
+
+        <div class="lm-stage-actions">
+          <button type="button" class="lm-btn lm-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <a href="#details" class="lm-text-action" data-skip>Go to event details</a>
+          <button type="button" class="lm-text-action" data-replay hidden>Back to cover</button>
+          <button type="button" class="lm-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+        </div>
+
+        <div class="lm-crescent-divider" aria-hidden="true">
+          <span class="lm-divider-line"></span>
+          <svg width="24" height="24" viewBox="0 0 24 24">
+            <path d="M14.5 4.2 A8.2 8.2 0 1 0 20.6 17.4 A6.5 6.5 0 1 1 14.5 4.2 Z" fill="#e8e6f2" />
+            <circle cx="17" cy="7" r="1.4" fill="#b9a8e3" />
+          </svg>
+          <span class="lm-divider-line"></span>
+        </div>
+
+        {template.greeting && <p class="lm-greeting lm-rv" lang="kn">{template.greeting}</p>}
+      </section>
+
+      <!-- 2. Countdown star tiles -->
+      <section class="lm-section" aria-labelledby="countdown-title">
+        <p class="lm-kicker lm-rv">Until the Teapot Pours</p>
+        <h2 id="countdown-title" class="lm-title lm-rv">Counting Down to Tea</h2>
+        <div class="lm-star-grid lm-rv" role="timer" aria-label="Countdown to the baby shower">
+          <div class="lm-star-tile">
+            <span class="lm-star-spark" aria-hidden="true">✦</span>
+            <span class="lm-num" data-cd-days>--</span>
+            <span class="lm-lbl">Days</span>
+          </div>
+          <div class="lm-star-tile">
+            <span class="lm-star-spark" aria-hidden="true">✦</span>
+            <span class="lm-num" data-cd-hours>--</span>
+            <span class="lm-lbl">Hours</span>
+          </div>
+          <div class="lm-star-tile">
+            <span class="lm-star-spark" aria-hidden="true">✦</span>
+            <span class="lm-num" data-cd-mins>--</span>
+            <span class="lm-lbl">Minutes</span>
+          </div>
+          <div class="lm-star-tile">
+            <span class="lm-star-spark" aria-hidden="true">✦</span>
+            <span class="lm-num" data-cd-secs>--</span>
+            <span class="lm-lbl">Seconds</span>
+          </div>
+        </div>
+        <p class="lm-countdown lm-rv" data-countdown hidden></p>
+      </section>
+
+      <!-- 3. Story milestones timeline -->
+      <section class="lm-section" aria-labelledby="story-title">
+        <p class="lm-kicker lm-rv">Moonlit Milestones</p>
+        <h2 id="story-title" class="lm-title lm-rv">Waiting for the Little Moon</h2>
+        <p class="lm-lead lm-rv">{story?.body ?? template.description}</p>
+
+        {story?.art && (
+          <div class="lm-story-art lm-moon-frame lm-rv">
+            <img
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes="(max-width: 760px) calc(100vw - 60px), 340px"
+              alt={story.art.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        )}
+
+        {milestones && milestones.length > 0 && (
+          <div class="lm-milestones lm-rv">
+            {milestones.map((m) => (
+              <div class="lm-milestone">
+                <span class="lm-star-dot" aria-hidden="true"></span>
+                <span class="lm-milestone-year">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 4. The Afternoon schedule list -->
+      <section class="lm-section" aria-labelledby="afternoon-title">
+        <p class="lm-kicker lm-rv">Order of the Tea</p>
+        <h2 id="afternoon-title" class="lm-title lm-rv">The Afternoon</h2>
+        <ol class="lm-afternoon-list lm-rv">
+          {template.schedule.map((entry) => (
+            <li class="lm-afternoon-item">
+              <span class="lm-star-dot" aria-hidden="true"></span>
+              <time class="lm-afternoon-time" datetime={entry.time}>{formatTime(entry.time)}</time>
+              <span class="lm-afternoon-label">{entry.label}</span>
+            </li>
+          ))}
+        </ol>
+        <div class="lm-btn-row lm-rv">
+          <a
+            class="lm-btn lm-btn--solid"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. Venue section -->
+      <section class="lm-section" aria-labelledby="venue-section-title">
+        <p class="lm-kicker lm-rv">Where We Gather</p>
+        <h2 id="venue-section-title" class="lm-title lm-rv">Lalbagh Under the Moon</h2>
+        <div class="lm-venue-art lm-moon-frame lm-rv">
+          <img
+            src={teaArt.src}
+            srcset={srcsetFor(teaArt.src)}
+            sizes={artSizes}
+            alt={teaArt.alt}
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+        </div>
+        <p class="lm-venue-heading lm-rv">{venueHeading}</p>
+        <p class="lm-venue-city lm-rv">{template.city}</p>
+        <p class="lm-lead lm-rv">
+          Warm tea beside the glasshouse lawns as afternoon light softens into early moonrise.
+        </p>
+        {directions && (
+          <div class="lm-btn-row lm-rv">
+            <a class="lm-btn" data-lm-maps href={directions} target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+        )}
+      </section>
+
+      <!-- 6. Event details (#details) -->
+      <section class="lm-section" id="details" aria-labelledby="details-title">
+        <div class="lm-guest-bar">
+          <div class="lm-guest-panel" data-guest-panel>
+            <p class="lm-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="lm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <h2 id="details-title" class="lm-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="lm-lead" data-event-description>{template.description}</p>
+
+        <div class="lm-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="lm-guest-tools">
+          <button type="button" data-music class="lm-utility" hidden>Play music</button>
+          <button type="button" data-share class="lm-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="lm-status" data-status></p>
+
+        <div class="lm-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="lm-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="lm-timezone">India Standard Time</p>
+              <ol class="lm-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="lm-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="lm-venue-actions">
+              <a
+                class="lm-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="lm-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Gallery ("Moonlit Moments") -->
+      <section class="lm-section" aria-labelledby="gallery-title">
+        <p class="lm-kicker lm-rv">Keepsakes</p>
+        <h2 id="gallery-title" class="lm-title lm-rv">Moonlit Moments</h2>
+        <div class="lm-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="lm-rv">
+              <button
+                type="button"
+                class="lm-gallery-trigger"
+                data-lm-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="lm-hint lm-rv">Select any frame to view it full size</p>
+      </section>
+
+      <!-- 8. Wishes wall ("Wishes for the Little One") -->
+      <section id="wishes" class="lm-section" aria-labelledby="wishes-title">
+        <p class="lm-kicker lm-rv">Notes for Baby &amp; Parents</p>
+        <h2 id="wishes-title" class="lm-title lm-rv" data-en="Wishes for the Little One" data-kn="ಪುಟ್ಟ ಮಗುವಿಗೆ ಶುಭಾಶಯಗಳು">Wishes for the Little One</h2>
+        <ul class="lm-wishes-list lm-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May your little moon arrive wrapped in calm nights, soft lullabies, and endless curiosity.</p>
+            <span class="wish-author">— Meera Ajji, Mysuru</span>
+          </li>
+          <li class="wish-card">
+            <p>Saving a tiny knitted sweater and a tin of cardamom biscuits for the newest member of the garden crew!</p>
+            <span class="wish-author">— Kavya &amp; Rohan</span>
+          </li>
+          <li class="wish-card">
+            <p>Wishing Nila &amp; Dev gentle afternoons, easy naps, and a nursery full of starlight.</p>
+            <span class="wish-author">— Arun Uncle, Bengaluru</span>
+          </li>
+        </ul>
+        <form class="lm-wish-form lm-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="lm-btn lm-btn--solid">Leave a wish (demo)</button>
+          <p class="lm-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 9. Simple baby-shower attendance ("Will You Join Us?") -->
+      <section id="attendance" class="lm-section" aria-labelledby="attendance-title">
+        <p class="lm-kicker lm-rv">Afternoon Tea</p>
+        <h2 id="attendance-title" class="lm-title lm-rv" data-en="Will You Join Us?" data-kn="ನೀವು ಬರುತ್ತೀರಾ?">Will You Join Us?</h2>
+        <p class="lm-lead lm-rv">
+          Let Nila &amp; Dev know if you can join for afternoon tea (demo only — nothing is stored or sent).
+        </p>
+        <div class="lm-panel lm-rv">
+          <form class="lm-attendance-form" data-lm-attendance>
+            <label>
+              <span>Your name</span>
+              <input type="text" name="guestName" required maxlength="60" />
+            </label>
+            <div class="lm-attendance-row">
+              <label>
+                <span>Attending</span>
+                <select name="attending">
+                  <option value="yes">Yes, joining for tea</option>
+                  <option value="no">Sending wishes from afar</option>
+                </select>
+              </label>
+              <label>
+                <span>Number of guests</span>
+                <select name="guestCount">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                </select>
+              </label>
+            </div>
+            <div class="lm-attendance-actions">
+              <button type="submit" class="lm-btn lm-btn--solid" data-en="Note attendance (demo)" data-kn="ಹಾಜರಾತಿ ತಿಳಿಸಿ (ಡೆಮೊ)">
+                Note attendance (demo)
+              </button>
+            </div>
+            <p class="lm-attendance-status" role="status" data-lm-attendance-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 10. Gift QR -->
+      <section id="gift-qr" class="lm-section" aria-labelledby="gift-qr-title">
+        <div class="lm-qr-card lm-rv">
+          <div class="lm-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#1b2340" />)}
+            </svg>
+          </div>
+          <div class="lm-qr-copy">
+            <p class="lm-qr-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="lm-title">Blessings &amp; gift QR</h2>
+            <p>No live payment address, phone number or transfer link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Blessing -->
+      <section class="lm-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="lm-blessing-card">
+          <div class="lm-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="lm-blessing-copy">
+            <h2 id="blessing-title" class="lm-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="lm-lead">Shower Nila &amp; Dev and their little moon with virtual petals in this demo.</p>
+            <button type="button" class="lm-btn lm-btn--solid" data-bless>Send a blessing</button>
+            <p class="lm-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. Edit preview -->
+      <section class="lm-section lm-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="lm-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="lm-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="lm-edit-preview">
+              <p class="lm-kicker">Live preview</p>
+              <p class="lm-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="lm-edit-actions">
+              <button class="lm-btn lm-btn--solid" type="submit">Update preview</button>
+              <button class="lm-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="lm-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 13. Demo footer -->
+    <footer class="lm-demo-footer lm-wrap">
+      <div class="lm-demo-footer-bar">
+        <BrandLogo lightSurface />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="lm-music-fab"
+      type="button"
+      data-lm-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.5 3.5 A8.5 8.5 0 1 0 20.5 16.5 A6.6 6.6 0 1 1 14.5 3.5 Z" fill="#e8e6f2" />
+        <circle cx="17.5" cy="7.5" r="1.6" fill="#b9a8e3" />
+      </svg>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="lm-lightbox"
+      data-lm-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="lm-lightbox-close" data-lm-lb-close type="button" aria-label="Close">✕</button>
+      <img data-lm-lb-img src={art.src} alt="" />
+      <p class="lm-lightbox-caption" data-lm-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const openingArt = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
+    const skipLink = root.querySelector<HTMLAnchorElement>('[data-skip]');
+    const replayBtn = root.querySelector<HTMLButtonElement>('[data-replay]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-lm-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Opening scene alt-swap + skip/replay visibility ---------- */
+    if (scene) {
+      const syncSceneState = () => {
+        const opened = scene.classList.contains('opened');
+        if (openingArt) {
+          const nextAlt = opened ? scene.dataset.revealAlt : scene.dataset.coverAlt;
+          if (nextAlt) openingArt.alt = nextAlt;
+        }
+        if (skipLink) skipLink.hidden = opened;
+        if (replayBtn) replayBtn.hidden = !opened;
+      };
+
+      const sceneObserver = new MutationObserver(syncSceneState);
+      sceneObserver.observe(scene, { attributes: true, attributeFilter: ['class'] });
+      syncSceneState();
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.lm-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-lm-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-lm-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-lm-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-lm-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-lm-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      musicFab.hidden = false;
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+
+    /* ---------- Local-only baby-shower attendance form ---------- */
+    const attendanceForm = root.querySelector<HTMLFormElement>('[data-lm-attendance]');
+    const attendanceStatus = root.querySelector<HTMLElement>('[data-lm-attendance-status]');
+    if (attendanceForm && attendanceStatus) {
+      attendanceForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(attendanceForm);
+        const name = String(data.get('guestName') ?? '').trim().slice(0, 60);
+        const attending = String(data.get('attending') ?? 'yes');
+        const count = String(data.get('guestCount') ?? '1');
+        if (!name) {
+          attendanceStatus.textContent = 'Please enter your name.';
+          return;
+        }
+        attendanceStatus.textContent =
+          attending === 'yes'
+            ? `Thank you, ${name} — noted ${count} ${count === '1' ? 'guest' : 'guests'} joining for tea. (Demo only, nothing stored or sent.)`
+            : `Thank you, ${name} — we’ll miss you at tea and appreciate your warm wishes. (Demo only, nothing stored or sent.)`;
+      });
+    }
+
+    /* ---------- Sync secondary maps and calendar links ---------- */
+    const primaryDirections = root.querySelector<HTMLAnchorElement>('[data-directions]');
+    const secondaryMaps = root.querySelector<HTMLAnchorElement>('[data-lm-maps]');
+    if (primaryDirections && secondaryMaps) {
+      const syncMaps = () => {
+        const href = primaryDirections.getAttribute('href');
+        if (href === null) secondaryMaps.removeAttribute('href');
+        else secondaryMaps.setAttribute('href', href);
+        secondaryMaps.hidden = primaryDirections.hidden;
+      };
+      new MutationObserver(syncMaps).observe(primaryDirections, {
+        attributes: true,
+        attributeFilter: ['href', 'hidden'],
+      });
+    }
+
+    const calendarLinks = [...root.querySelectorAll<HTMLAnchorElement>('[data-calendar]')];
+    if (calendarLinks.length > 1) {
+      const primaryCal = calendarLinks[0];
+      const syncCal = () => {
+        const href = primaryCal.getAttribute('href');
+        for (let i = 1; i < calendarLinks.length; i += 1) {
+          if (href === null) calendarLinks[i].removeAttribute('href');
+          else calendarLinks[i].setAttribute('href', href);
+        }
+      };
+      new MutationObserver(syncCal).observe(primaryCal, {
+        attributes: true,
+        attributeFilter: ['href'],
+      });
+    }
+  }
+</script>

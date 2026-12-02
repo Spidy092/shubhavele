@@ -1,0 +1,1120 @@
+/* Woodland Birthday — self-contained per-template invitation stylesheet
+   Palette: moss green #4a6b3a, bark brown #6b4a2f, cream paper #fbf3df, leaf #7a9a4d, fox orange #d97b2f, sky #bcd8e8.
+   Character: playful storybook rounded shapes, dashed hand-drawn borders, book-page opening, fox-track dotted path. */
+
+.wb {
+  --wb-moss: #4a6b3a;
+  --wb-bark: #6b4a2f;
+  --wb-ink: #2c3d22;
+  --wb-paper: #fbf3df;
+  --wb-paper-hi: #fffaf0;
+  --wb-leaf: #7a9a4d;
+  --wb-fox: #d97b2f;
+  --wb-fox-text: #9e4b10;
+  --wb-sky: #bcd8e8;
+  --wb-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
+  --wb-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --wb-wrap: min(calc(100% - 2rem), 64rem);
+
+  min-height: 100vh;
+  background:
+    radial-gradient(760px 420px at 14% 8%, rgba(188, 216, 232, 0.48), transparent 62%),
+    radial-gradient(740px 420px at 88% 36%, rgba(122, 154, 77, 0.16), transparent 62%),
+    var(--wb-paper);
+  color: var(--wb-ink);
+  font-family: var(--wb-sans);
+  line-height: 1.66;
+  overflow-x: clip;
+  position: relative;
+}
+
+.wb ::selection {
+  background: var(--wb-sky);
+  color: var(--wb-ink);
+}
+
+.wb :where(button, [role="button"], select, summary, input, textarea, a.wb-btn, a.wb-utility, a.wb-text-action) {
+  min-height: 44px;
+}
+
+.wb :focus-visible {
+  outline: 2px solid var(--wb-bark);
+  outline-offset: 3px;
+}
+
+.wb-wrap {
+  width: var(--wb-wrap);
+  margin-inline: auto;
+}
+
+/* ---------- Demo Header & Footer ---------- */
+.wb-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 70px;
+  border-bottom: 2px dashed rgba(107, 74, 47, 0.28);
+}
+
+.wb-demo-header > div {
+  display: flex;
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.wb-demo-header > div span {
+  font-size: 0.82rem;
+  color: var(--wb-bark);
+}
+
+.wb-demo-header > div a,
+.wb-demo-footer-bar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--wb-ink);
+}
+
+@media (max-width: 760px) {
+  .wb-demo-header > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-block: 0.25rem;
+  }
+  .wb-demo-header > div span {
+    font-size: 0.74rem;
+  }
+  .wb-demo-header > div a {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Sections & Typography ---------- */
+.wb-section {
+  width: var(--wb-wrap);
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: 44px 0 14px;
+  text-align: center;
+}
+
+@media (min-width: 760px) {
+  .wb-section {
+    padding: 58px 0 18px;
+  }
+}
+
+.wb-kicker {
+  font-size: 0.74rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.wb-title {
+  font-family: var(--wb-serif);
+  font-weight: 600;
+  font-size: clamp(2rem, 6.2vw, 2.85rem);
+  color: var(--wb-ink);
+  margin: 0 0 12px;
+  line-height: 1.08;
+}
+
+.wb-lead {
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: var(--wb-bark);
+  margin: 0 auto;
+  max-width: 50ch;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Scroll reveal (JS-gated) ---------- */
+html.js .wb-rv {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.65s cubic-bezier(0.22, 0.8, 0.3, 1), transform 0.65s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js .wb-rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 1. Hero & Book Opening ---------- */
+.wb-hero {
+  padding-top: 30px;
+}
+
+.wb-hero-title {
+  font-family: var(--wb-serif);
+  font-weight: 600;
+  font-size: clamp(2.6rem, 11vw, 4.4rem);
+  color: var(--wb-ink);
+  line-height: 1.02;
+  margin: 6px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.wb-hero-sub {
+  font-family: var(--wb-serif);
+  font-style: italic;
+  font-size: clamp(1.2rem, 3.8vw, 1.55rem);
+  color: var(--wb-moss);
+  margin: 0 0 8px;
+}
+
+.wb-hero-date {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--wb-fox-text);
+  margin: 0 0 22px;
+}
+
+.wb-scene {
+  position: relative;
+  isolation: isolate;
+  width: min(410px, 100%);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  border-radius: 18px;
+  border: 6px solid var(--wb-bark);
+  outline: 2px dashed var(--wb-paper);
+  outline-offset: -4px;
+  background: var(--wb-sky);
+  box-shadow: 8px 8px 0 rgba(107, 74, 47, 0.22);
+  overflow: hidden;
+  perspective: 900px;
+}
+
+.wb-scene > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wb-chapter-art {
+  display: none;
+}
+
+.wb-scene-decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  perspective: 800px;
+  overflow: hidden;
+}
+
+.wb-scene-decoration .layer-left {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: left center;
+  background: var(--wb-paper);
+  transition: transform var(--sequence, 650ms) cubic-bezier(0.77, 0, 0.175, 1),
+    opacity var(--sequence, 650ms) cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.wb-scene-decoration img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-chapter-opening]:not([data-opening-ready]) .wb-scene-decoration {
+  display: none;
+}
+
+[data-opening-ready] [data-scene="book"] > .wb-cover-art {
+  visibility: hidden;
+}
+
+[data-opening-ready] [data-scene="book"] .wb-chapter-art {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+[data-opening-ready] [data-scene="book"].opened .layer-left {
+  transform: rotateY(-88deg);
+  opacity: 0;
+}
+
+[data-opening-ready] .wb-scene.skipped .layer-left {
+  transition-duration: 0s;
+}
+
+.wb-scene-caption {
+  position: absolute;
+  z-index: 2;
+  bottom: 10px;
+  right: 10px;
+  background: var(--wb-paper-hi);
+  color: var(--wb-ink);
+  border: 1.5px solid var(--wb-bark);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.wb-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.7rem 1rem;
+  margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+  .wb-stage-actions {
+    padding-right: 60px;
+  }
+}
+
+/* ---------- Buttons & Cards ---------- */
+.wb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  appearance: none;
+  cursor: pointer;
+  text-decoration: none;
+  border-radius: 999px;
+  border: 2px solid var(--wb-bark);
+  background: var(--wb-paper-hi);
+  color: var(--wb-ink);
+  font-family: var(--wb-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 12px 22px;
+  box-shadow: 3px 3px 0 rgba(107, 74, 47, 0.25);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.wb-btn:hover {
+  background: #f2e5c6;
+  transform: translateY(-1px);
+}
+
+.wb-btn--solid {
+  background: var(--wb-moss);
+  color: var(--wb-paper-hi);
+  border-color: var(--wb-ink);
+}
+
+.wb-btn--solid:hover {
+  background: #3a572d;
+  color: var(--wb-paper-hi);
+}
+
+.wb-utility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--wb-bark);
+  background: var(--wb-paper-hi);
+  color: var(--wb-ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wb-utility:hover {
+  background: #f2e5c6;
+}
+
+.wb-text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--wb-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.wb-btn-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+.wb-btn-row--left {
+  justify-content: flex-start;
+}
+
+@media (max-width: 680px) {
+  .wb-btn-row--left {
+    justify-content: center;
+  }
+}
+
+.wb-paper-card {
+  background: var(--wb-paper-hi);
+  border: 2px dashed var(--wb-bark);
+  border-radius: 22px;
+  padding: 24px 20px;
+  box-shadow: 5px 5px 0 rgba(107, 74, 47, 0.14);
+}
+
+/* ---------- 2. Countdown (Round Wooden Frames) ---------- */
+.wb-count-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 28rem;
+  margin: 0 auto 14px;
+}
+
+@media (max-width: 380px) {
+  .wb-count-grid {
+    gap: 6px;
+  }
+}
+
+.wb-wood-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: var(--wb-paper-hi);
+  border: 3px solid var(--wb-bark);
+  box-shadow: inset 0 0 0 3px #e3d0a8;
+  padding: 6px;
+}
+
+.wb-num {
+  font-family: var(--wb-serif);
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+  font-weight: 700;
+  color: var(--wb-moss);
+  line-height: 1;
+}
+
+.wb-lbl {
+  margin-top: 3px;
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wb-bark);
+  font-weight: 700;
+}
+
+.wb-countdown {
+  font-family: var(--wb-serif);
+  font-style: italic;
+  font-size: 1.25rem;
+  color: var(--wb-moss);
+  margin: 8px 0 0;
+}
+
+/* ---------- 3. Party Plan ---------- */
+.wb-plan-list {
+  list-style: none;
+  margin: 22px auto 0;
+  padding: 0;
+  max-width: 36rem;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.wb-plan-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  background: var(--wb-paper-hi);
+  border: 2px solid var(--wb-bark);
+  border-radius: 20px;
+  box-shadow: 4px 4px 0 rgba(107, 74, 47, 0.16);
+}
+
+.wb-plan-item:nth-child(2) {
+  transform: rotate(-0.6deg);
+}
+
+.wb-plan-item:nth-child(3) {
+  transform: rotate(0.6deg);
+}
+
+.wb-plan-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--wb-paper);
+  border: 1.5px solid var(--wb-bark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wb-plan-body time {
+  display: block;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+}
+
+.wb-plan-body h3 {
+  font-family: var(--wb-serif);
+  font-size: 1.48rem;
+  color: var(--wb-ink);
+  margin: 2px 0 4px;
+}
+
+.wb-plan-body p {
+  margin: 0;
+  color: var(--wb-bark);
+  font-size: 0.94rem;
+}
+
+/* ---------- 4. The Woods (Venue) ---------- */
+.wb-woods-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--wb-paper-hi);
+  border: 2px dashed var(--wb-moss);
+  text-align: center;
+}
+
+@media (min-width: 680px) {
+  .wb-woods-card {
+    grid-template-columns: 1fr 1fr;
+    text-align: left;
+  }
+}
+
+.wb-woods-art img {
+  border-radius: 18px;
+  border: 2px solid var(--wb-bark);
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.wb-woods-name {
+  font-family: var(--wb-serif);
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+  color: var(--wb-ink);
+  margin: 0 0 4px;
+}
+
+.wb-woods-city {
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+/* ---------- 5. Follow the Fox (Dotted Track) ---------- */
+.wb-fox-track {
+  position: relative;
+  text-align: left;
+  margin: 28px auto 0;
+  max-width: 36rem;
+  padding-left: 34px;
+}
+
+.wb-fox-track::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  bottom: 12px;
+  width: 0;
+  border-left: 3px dotted var(--wb-fox);
+}
+
+.wb-milestone {
+  position: relative;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: var(--wb-paper-hi);
+  border: 1.5px solid var(--wb-bark);
+  border-radius: 18px;
+}
+
+.wb-milestone:last-child {
+  margin-bottom: 0;
+}
+
+.wb-paw-dot {
+  position: absolute;
+  left: -34px;
+  top: 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--wb-fox);
+  border: 3px solid var(--wb-paper-hi);
+  box-shadow: 0 0 0 1.5px var(--wb-bark);
+}
+
+.wb-yr {
+  display: block;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.wb-milestone h3 {
+  font-family: var(--wb-serif);
+  font-size: 1.45rem;
+  color: var(--wb-ink);
+  margin: 0 0 6px;
+}
+
+.wb-milestone p {
+  margin: 0;
+  color: var(--wb-bark);
+  font-size: 0.95rem;
+}
+
+/* ---------- 6. Gallery ---------- */
+.wb-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+@media (min-width: 620px) {
+  .wb-gallery {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.wb-gallery figure {
+  margin: 0;
+}
+
+.wb-gallery-trigger {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--wb-paper-hi);
+  border: 2px solid var(--wb-bark);
+  box-shadow: 4px 4px 0 rgba(107, 74, 47, 0.18);
+  cursor: pointer;
+  transition: transform 0.25s ease;
+}
+
+.wb-gallery-trigger:hover {
+  transform: translateY(-2px) rotate(-0.8deg);
+}
+
+.wb-gallery-trigger img {
+  border-radius: 14px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.wb-gallery figcaption {
+  margin-top: 8px;
+  font-family: var(--wb-serif);
+  font-style: italic;
+  color: var(--wb-bark);
+  font-size: 1.05rem;
+}
+
+.wb-hint {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--wb-bark);
+}
+
+/* ---------- 7. Details (#details) ---------- */
+.wb-guest-panel {
+  margin: 0 auto 20px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--wb-paper-hi);
+  border: 1.5px dashed var(--wb-moss);
+  display: inline-block;
+}
+
+.wb-guest-greeting {
+  font-family: var(--wb-serif);
+  font-size: 1.32rem;
+  color: var(--wb-ink);
+  font-weight: 700;
+}
+
+.wb-dayof-banner {
+  margin: 18px auto 0;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--wb-sky);
+  border: 1.5px solid var(--wb-bark);
+  color: var(--wb-ink);
+  font-weight: 700;
+}
+
+.wb-guest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.wb-status {
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+}
+
+.wb-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .wb-details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.wb-paper-card h3 {
+  font-family: var(--wb-serif);
+  font-size: 1.65rem;
+  color: var(--wb-ink);
+  margin: 0 0 4px;
+}
+
+.wb-timezone {
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wb-fox-text);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.wb-schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.wb-schedule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed rgba(107, 74, 47, 0.25);
+}
+
+.wb-schedule-list li:last-child {
+  border-bottom: 0;
+}
+
+.wb-schedule-list time {
+  font-weight: 700;
+  color: var(--wb-moss);
+}
+
+.wb-venue-text {
+  color: var(--wb-bark);
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.wb-venue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+
+/* ---------- 8 & 9. Wishes & Simple Birthday RSVP ---------- */
+.wb-wishes-list {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  text-align: left;
+}
+
+.wb-wishes-list .wish-card {
+  background: var(--wb-paper-hi);
+  border: 1.5px solid var(--wb-bark);
+  border-left: 5px solid var(--wb-fox);
+  border-radius: 18px;
+  padding: 16px 18px;
+}
+
+.wb-wishes-list .wish-card p {
+  margin: 0 0 6px;
+  color: var(--wb-ink);
+}
+
+.wb-wishes-list .wish-author {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--wb-moss);
+}
+
+.wb-wish-form,
+.wb-rsvp-form {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.wb-rsvp-form {
+  margin-top: 0;
+}
+
+.wb-wish-form label,
+.wb-rsvp-form > label,
+.wb-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--wb-ink);
+}
+
+.wb-wish-form input,
+.wb-wish-form textarea,
+.wb-rsvp-form input[type="text"],
+.wb-rsvp-form select,
+.wb-edit-form input,
+.wb-edit-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--wb-bark);
+  background: var(--wb-paper);
+  color: var(--wb-ink);
+}
+
+.wb-rsvp-fieldset {
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--wb-bark);
+  background: var(--wb-paper);
+}
+
+.wb-rsvp-fieldset legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--wb-ink);
+}
+
+.wb-rsvp-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 6px;
+}
+
+.wb-rsvp-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wb-rsvp-radios input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--wb-moss);
+}
+
+.wb-rsvp-actions {
+  margin-top: 4px;
+  text-align: center;
+}
+
+.wb-wish-status,
+.wb-rsvp-status,
+.wb-blessing-status,
+.wb-edit-status {
+  margin: 6px 0 0;
+  font-weight: 700;
+  color: var(--wb-moss);
+}
+
+/* ---------- 10, 11, 12. Gift QR, Cheer, Edit ---------- */
+.wb-upi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .wb-upi-card {
+    flex-direction: row;
+    text-align: left;
+  }
+}
+
+.wb-upi-qr-frame {
+  flex: none;
+  padding: 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid var(--wb-bark);
+}
+
+.wb-upi-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--wb-sky);
+  border: 1px solid var(--wb-bark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wb-ink);
+}
+
+.wb-upi-copy p:last-child {
+  margin: 6px 0 0;
+  color: var(--wb-bark);
+}
+
+.wb-blessing-card {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 20px;
+}
+
+.wb-blessing-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wb-blessing-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.wb-blessing-copy .wb-btn {
+  margin-top: 16px;
+}
+
+.wb-edit-section details {
+  background: var(--wb-paper-hi);
+  border: 2px dashed var(--wb-bark);
+  border-radius: 22px;
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.wb-edit-section summary {
+  display: flex;
+  align-items: center;
+  font-family: var(--wb-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--wb-ink);
+  cursor: pointer;
+}
+
+.wb-edit-section details > p {
+  margin: 10px 0 16px;
+  color: var(--wb-bark);
+  font-size: 0.94rem;
+}
+
+.wb-edit-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .wb-edit-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wb-edit-message,
+  .wb-edit-preview,
+  .wb-edit-actions,
+  .wb-edit-status {
+    grid-column: 1 / -1;
+  }
+}
+
+.wb-edit-preview {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--wb-paper);
+  border: 1.5px solid var(--wb-bark);
+}
+
+.wb-edit-preview-title {
+  font-family: var(--wb-serif);
+  font-size: 1.45rem;
+  color: var(--wb-ink);
+  margin: 4px 0;
+}
+
+.wb-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- Footer, Music FAB, Lightbox ---------- */
+.wb-demo-footer {
+  padding: 38px 0 64px;
+  border-top: 2px dashed rgba(107, 74, 47, 0.28);
+  margin-top: 48px;
+}
+
+.wb-demo-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wb-music-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--wb-bark);
+  background: var(--wb-moss);
+  color: var(--wb-paper-hi);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(44, 61, 34, 0.28);
+  cursor: pointer;
+}
+
+.wb-music-fab.playing {
+  background: var(--wb-fox-text);
+}
+
+.wb-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(34, 45, 25, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  gap: 14px;
+}
+
+.wb-lightbox-close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--wb-paper-hi);
+  background: var(--wb-moss);
+  color: var(--wb-paper-hi);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wb-lightbox img {
+  max-width: min(560px, 92vw);
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border-radius: 18px;
+  border: 3px solid var(--wb-paper-hi);
+  background: var(--wb-paper);
+}
+
+.wb-lightbox-caption {
+  color: var(--wb-paper-hi);
+  font-family: var(--wb-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .wb-scene-decoration .layer-left,
+  .wb-rv,
+  .wb-gallery-trigger,
+  .wb-btn {
+    transition-duration: 0.01ms !important;
+  }
+
+  html.js .wb-rv {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

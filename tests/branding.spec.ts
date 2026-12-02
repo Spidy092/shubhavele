@@ -4,6 +4,8 @@ const routes = ['/', '/invitations/mysuru-royal/', '/invitations/woodland-birthd
 const widths = [1440, 768, 390, 360, 320];
 
 test('approved branding loads at its original aspect ratio without crowding navigation', async ({page}) => {
+  // 25 page loads with image decoding; needs headroom under full-suite load.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {

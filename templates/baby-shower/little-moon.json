@@ -2,6 +2,7 @@
   "id": "little-moon",
   "version": 1,
   "category": "baby-shower",
+  "layout": "little-moon",
   "name": "Little Moon",
   "occasion": "Baby shower",
   "title": "For Nila & Dev",
@@ -11,6 +12,7 @@
   "venue": "Lalbagh Botanical Garden, Bengaluru",
   "description": "Join us for tea to celebrate the baby on the way.",
   "scene": "The moon garden",
+  "greeting": "ನೀಲಾ ಮತ್ತು ದೇವ್ ಅವರ ಮಗುವಿನ ಆಗಮನದ ಸಂಭ್ರಮಕ್ಕೆ ಸುಸ್ವಾಗತ",
   "art": {
     "src": "/art/baby-shower.webp",
     "alt": "A silver crescent resting among blue illustrated clouds"
@@ -22,7 +24,8 @@
     "duration": 650
   },
   "languages": [
-    "en"
+    "en",
+    "kn"
   ],
   "features": {
     "music": true,
@@ -44,12 +47,39 @@
     }
   ],
   "theme": "baby-shower",
+  "gallery": [
+    {
+      "src": "/art/little-moon-stars.webp",
+      "alt": "A crescent moon and bright stars scattered across a deep blue night sky"
+    },
+    {
+      "src": "/art/little-moon-tea.webp",
+      "alt": "A small tea table under the moon with a teapot, cups and moon-shaped biscuits"
+    }
+  ],
   "story": {
     "title": "Tea under the moon",
     "body": "We’ll serve little moon biscuits with afternoon tea.",
     "art": {
-      "src": "/art/story-baby-shower.webp",
-      "alt": "Moon-shaped cookies, a teapot and a crescent charm on periwinkle linen"
+      "src": "/art/little-moon-story.webp",
+      "alt": "Moon-shaped biscuits, a teapot and a silver crescent charm on periwinkle linen"
     }
-  }
+  },
+  "milestones": [
+    {
+      "year": "Winter 2026 · The first kick",
+      "title": "A quiet evening on the verandah",
+      "body": "Nila felt the first gentle flutter while Dev was brewing cardamom tea, and the two spent the night sketching crescent moons on the back of an old notebook."
+    },
+    {
+      "year": "Spring 2027 · A name under the moon",
+      "title": "Lists folded into linen",
+      "body": "Walks beneath the rain trees of Lalbagh turned into soft debates over lullabies, baby quilts, and short names that sound like night sky."
+    },
+    {
+      "year": "April 2027 · Tea for three",
+      "title": "Gathering before the arrival",
+      "body": "Before the bassinet arrives home, Nila & Dev invite family and close friends to share afternoon tea, crescent biscuits, and wishes under the garden trees."
+    }
+  ]
 }

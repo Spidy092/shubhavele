@@ -374,5 +374,551 @@
   "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
   "rights": "Original procedural artwork; fictional demo art.",
   "artDirection": "Compact 380w square mobile export of the beveled teal medallion and central gold peacock-feather eye. Preserves faceted frame contrast and luminous highlights at mobile card sizes."
+ },
+ {
+  "asset": "public/art/emerald-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/emerald-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/emerald-pavilion.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/emerald-pavilion-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/emerald-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/emerald-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-pavilion.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-pavilion-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/temple-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-premium-art.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-premium-art.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source."
+ },
+ {
+  "asset": "public/art/lotus-lights-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Overhead botanical study of pink lotus blooms and round green lily pads on calm aqua-teal pond water; flat pastel vector shapes with soft petal layering. Gentle, airy serenity and twilight water calm."
+ },
+ {
+  "asset": "public/art/lotus-lights-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Overhead botanical study of pink lotus blooms and round green lily pads on calm aqua-teal pond water; flat pastel vector shapes with soft petal layering. Gentle, airy serenity and twilight water calm."
+ },
+ {
+  "asset": "public/art/lotus-lights-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Brass oil lamps and soft pink lotus blossoms floating across calm dusk water beneath a lavender sky; horizon composition with sky reflection and glowing lamp ripples. Romantic evening anticipation by the water."
+ },
+ {
+  "asset": "public/art/lotus-lights-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Brass oil lamps and soft pink lotus blossoms floating across calm dusk water beneath a lavender sky; horizon composition with sky reflection and glowing lamp ripples. Romantic evening anticipation by the water."
+ },
+ {
+  "asset": "public/art/mallige-morning-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Fresh ivory jasmine buds and trailing green leaves arranged on soft cream linen; overhead still-life flatlay along a gentle diagonal garland curve. Fresh, fragrant morning purity and sunlit simplicity."
+ },
+ {
+  "asset": "public/art/mallige-morning-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Fresh ivory jasmine buds and trailing green leaves arranged on soft cream linen; overhead still-life flatlay along a gentle diagonal garland curve. Fresh, fragrant morning purity and sunlit simplicity."
+ },
+ {
+  "asset": "public/art/mallige-morning-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A gleaming brass nilavilakku lamp and draped jasmine garland on a warm teak verandah in early dawn light, framed by slender timber pillars and rising morning sunrays. Warm South Indian morning hospitality and dawn stillness."
+ },
+ {
+  "asset": "public/art/mallige-morning-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A gleaming brass nilavilakku lamp and draped jasmine garland on a warm teak verandah in early dawn light, framed by slender timber pillars and rising morning sunrays. Warm South Indian morning hospitality and dawn stillness."
+ },
+ {
+  "asset": "public/art/mysuru-royal-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Filigree gold jaali lattice window framed by ivory jasmine garlands on a dark obsidian-plum palace wall; symmetrical square close-up centered on a scalloped cusped palace arch. Regal, nocturnal quietude and ceremonial richness before dawn."
+ },
+ {
+  "asset": "public/art/mysuru-royal-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Filigree gold jaali lattice window framed by ivory jasmine garlands on a dark obsidian-plum palace wall; symmetrical square close-up centered on a scalloped cusped palace arch. Regal, nocturnal quietude and ceremonial richness before dawn."
+ },
+ {
+  "asset": "public/art/mysuru-royal-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A nocturnal palace courtyard framed by scalloped royal arches, colonnade steps, and glowing brass oil lamps beneath a crescent moon. Intimate royal evening atmosphere and timeless grandeur."
+ },
+ {
+  "asset": "public/art/mysuru-royal-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A nocturnal palace courtyard framed by scalloped royal arches, colonnade steps, and glowing brass oil lamps beneath a crescent moon. Intimate royal evening atmosphere and timeless grandeur."
+ },
+ {
+  "asset": "public/art/woodland-birthday-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A curious red fox nestled among spotted toadstool mushrooms and green ferns in an enchanted forest clearing; storybook square vignette centered on the sitting fox. Playful, gentle woodland wonder for a seventh birthday."
+ },
+ {
+  "asset": "public/art/woodland-birthday-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A curious red fox nestled among spotted toadstool mushrooms and green ferns in an enchanted forest clearing; storybook square vignette centered on the sitting fox. Playful, gentle woodland wonder for a seventh birthday."
+ },
+ {
+  "asset": "public/art/woodland-birthday-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A wooden picnic table beneath bright yellow birthday pennants with a seven-candle cake ready in the woods, under a leafy canopy. Joyful birthday anticipation and outdoor togetherness."
+ },
+ {
+  "asset": "public/art/woodland-birthday-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-b.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-b.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A wooden picnic table beneath bright yellow birthday pennants with a seven-candle cake ready in the woods, under a leafy canopy. Joyful birthday anticipation and outdoor togetherness."
+ },
+ {
+  "asset": "public/art/marigold-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Marigold garland swags, scalloped Rajasthani courtyard arch, and lit brass diyas on warm cream. Festive courtyard warmth."
+ },
+ {
+  "asset": "public/art/marigold-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Marigold garland swags, scalloped Rajasthani courtyard arch, and lit brass diyas on warm cream. Festive courtyard warmth."
+ },
+ {
+  "asset": "public/art/marigold-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Sunlit courtyard lotus fountain with floating marigold petals and perched lovebirds on warm cream. Bright, celebratory garden calm."
+ },
+ {
+  "asset": "public/art/marigold-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Sunlit courtyard lotus fountain with floating marigold petals and perched lovebirds on warm cream. Bright, celebratory garden calm."
+ },
+ {
+  "asset": "public/art/nam-mane-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Carved teak front door with a lit brass oil lamp, mango-leaf toran across the lintel, and a small rangoli at the terracotta threshold. Warm housewarming welcome."
+ },
+ {
+  "asset": "public/art/nam-mane-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Carved teak front door with a lit brass oil lamp, mango-leaf toran across the lintel, and a small rangoli at the terracotta threshold. Warm housewarming welcome."
+ },
+ {
+  "asset": "public/art/nam-mane-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Shaded courtyard with a brass lamp, two steaming filter-coffee davara-tumblers on a wooden bench, and potted terracotta plants. Quiet domestic hospitality."
+ },
+ {
+  "asset": "public/art/nam-mane-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Shaded courtyard with a brass lamp, two steaming filter-coffee davara-tumblers on a wooden bench, and potted terracotta plants. Quiet domestic hospitality."
+ },
+ {
+  "asset": "public/art/petal-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Rose-coloured cloth envelope with a gold wax seal, scattered rose petals, vintage postage stamps, and a circular postmark ring on blush paper. Romantic posted-letter intimacy."
+ },
+ {
+  "asset": "public/art/petal-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Rose-coloured cloth envelope with a gold wax seal, scattered rose petals, vintage postage stamps, and a circular postmark ring on blush paper. Romantic posted-letter intimacy."
+ },
+ {
+  "asset": "public/art/petal-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Open letter on blush paper with pressed rose petals, a botanical sprig, and a burgundy-and-gold fountain pen. Tender, handwritten anticipation."
+ },
+ {
+  "asset": "public/art/petal-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Open letter on blush paper with pressed rose petals, a botanical sprig, and a burgundy-and-gold fountain pen. Tender, handwritten anticipation."
+ },
+ {
+  "asset": "public/art/kolam-details.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "White geometric pulli kolam drawn on terracotta floor tiles beside folded wine-coloured silk with a gold zari border. Precise, ceremonial craft."
+ },
+ {
+  "asset": "public/art/kolam-details-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "White geometric pulli kolam drawn on terracotta floor tiles beside folded wine-coloured silk with a gold zari border. Precise, ceremonial craft."
+ },
+ {
+  "asset": "public/art/kolam-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Doorstep kolam with a lit brass oil lamp, hanging white jasmine strings, and draped wine-and-gold silk. Dawn ritual warmth at the threshold."
+ },
+ {
+  "asset": "public/art/kolam-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-c.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-c.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Doorstep kolam with a lit brass oil lamp, hanging white jasmine strings, and draped wine-and-gold silk. Dawn ritual warmth at the threshold."
+ },
+ {
+  "asset": "public/art/little-moon-stars.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Night-sky starscape for the Little Moon baby-shower scene; soft procedural star field in deep blue. Gentle bedtime wonder."
+ },
+ {
+  "asset": "public/art/little-moon-stars-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Night-sky starscape for the Little Moon baby-shower scene; soft procedural star field in deep blue. Gentle bedtime wonder."
+ },
+ {
+  "asset": "public/art/little-moon-tea.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Tea-time still life for the Little Moon baby shower; warm, soft procedural illustration. Cozy celebration calm."
+ },
+ {
+  "asset": "public/art/little-moon-tea-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Tea-time still life for the Little Moon baby shower; warm, soft procedural illustration. Cozy celebration calm."
+ },
+ {
+  "asset": "public/art/little-moon-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Story illustration for the Little Moon baby shower; soft night-sky procedural art. Tender first-story warmth."
+ },
+ {
+  "asset": "public/art/little-moon-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Story illustration for the Little Moon baby shower; soft night-sky procedural art. Tender first-story warmth."
+ },
+ {
+  "asset": "public/art/peacock-feather.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A large peacock feather drawn in deep teal, peacock green, aqua, and gold ink on warm cream paper beside a teal inkwell. Artist-studio craft and colour."
+ },
+ {
+  "asset": "public/art/peacock-feather-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "A large peacock feather drawn in deep teal, peacock green, aqua, and gold ink on warm cream paper beside a teal inkwell. Artist-studio craft and colour."
+ },
+ {
+  "asset": "public/art/peacock-hall.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Deep teal interior of The Peacock Hall with gilded arches, draped peacock-feather garlands, glowing lanterns, and an inlaid marble aisle. Grand, luminous ceremony."
+ },
+ {
+  "asset": "public/art/peacock-hall-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Deep teal interior of The Peacock Hall with gilded arches, draped peacock-feather garlands, glowing lanterns, and an inlaid marble aisle. Grand, luminous ceremony."
+ },
+ {
+  "asset": "public/art/peacock-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Two open artist sketchbooks united by a shared peacock-feather study in teal and gold ink, resting beside two pencils. Shared creative beginnings."
+ },
+ {
+  "asset": "public/art/peacock-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Two open artist sketchbooks united by a shared peacock-feather study in teal and gold ink, resting beside two pencils. Shared creative beginnings."
+ },
+ {
+  "asset": "public/art/sealed-gold-letter.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Ivory cotton letter paper, crimson wax seal with gold filigree, brass letter-opener, and dried roses. Heirloom letter intimacy."
+ },
+ {
+  "asset": "public/art/sealed-gold-letter-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Ivory cotton letter paper, crimson wax seal with gold filigree, brass letter-opener, and dried roses. Heirloom letter intimacy."
+ },
+ {
+  "asset": "public/art/sealed-gold-courtyard.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Candlelit gilded courtyard with cream drapes, crimson colonnade arches, gold lanterns, and pillar candles at dusk. Regal evening ceremony."
+ },
+ {
+  "asset": "public/art/sealed-gold-courtyard-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Candlelit gilded courtyard with cream drapes, crimson colonnade arches, gold lanterns, and pillar candles at dusk. Regal evening ceremony."
+ },
+ {
+  "asset": "public/art/sealed-gold-story.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Stack of gold-sealed letters tied with crimson ribbon beside a brass-and-rosewood wax seal stamp. Kept correspondence and anticipation."
+ },
+ {
+  "asset": "public/art/sealed-gold-story-small.webp",
+  "createdOn": "2026-12-02",
+  "source": "Original procedural SVG authored in scripts/generate-art-d.mjs, rendered locally with sharp",
+  "creator": "Shubhavele project",
+  "method": "Procedural SVG builder in scripts/generate-art-d.mjs; sharp resize to 506w (380w for -small) and WebP export",
+  "rights": "Fictional demo artwork; original procedural art, no third-party source.",
+  "artDirection": "Stack of gold-sealed letters tied with crimson ribbon beside a brass-and-rosewood wax seal stamp. Kept correspondence and anticipation."
  }
 ]

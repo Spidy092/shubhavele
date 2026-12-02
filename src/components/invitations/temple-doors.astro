@@ -1,0 +1,734 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/temple-doors.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 600px) calc(100vw - 40px), 360px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((part) => part.trim());
+const venueHeading = venueParts[0] || 'Ananda Kalyana Mantapa';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const pavilionArt = gallery?.[1] ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Carved temple doors at dawn' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Lotus, jasmine & brass diya' },
+  { src: pavilionArt.src, alt: pavilionArt.alt, caption: 'The pillared kalyana mantapa' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="td" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- 1. Cover overlay -->
+    <div class="td-cover" data-td-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="td-door td-door--left" aria-hidden="true"></div>
+      <div class="td-door td-door--right" aria-hidden="true"></div>
+      <div class="td-cover-medallion" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#d4a64a" stroke-width="1.5" />
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#f6dfb8" stroke-width="1" stroke-dasharray="4 4" />
+          <path d="M60 12 C68 32, 68 44, 60 54 C52 44, 52 32, 60 12 Z" fill="#d4a64a" />
+          <path d="M60 108 C68 88, 68 76, 60 66 C52 76, 52 88, 60 108 Z" fill="#d4a64a" />
+          <path d="M12 60 C32 52, 44 52, 54 60 C44 68, 32 68, 12 60 Z" fill="#d4a64a" />
+          <path d="M108 60 C88 52, 76 52, 66 60 C76 68, 88 68, 108 60 Z" fill="#d4a64a" />
+          <path d="M26 26 C42 36, 50 44, 55 55 C44 50, 36 42, 26 26 Z" fill="#f6dfb8" />
+          <path d="M94 26 C78 36, 70 44, 65 55 C76 50, 84 42, 94 26 Z" fill="#f6dfb8" />
+          <path d="M26 94 C42 84, 50 76, 55 65 C44 70, 36 78, 26 94 Z" fill="#f6dfb8" />
+          <path d="M94 94 C78 84, 70 76, 65 65 C76 70, 84 78, 94 94 Z" fill="#f6dfb8" />
+          <circle cx="60" cy="60" r="8" fill="#d4a64a" />
+        </svg>
+      </div>
+      <div class="td-cover-inner">
+        <div class="td-cover-card">
+          <span class="td-cover-sun" aria-hidden="true">
+            <svg width="56" height="32" viewBox="0 0 56 32">
+              <path d="M4 28 H52" stroke="#d4a64a" stroke-width="1.5" />
+              <path d="M14 28 A14 14 0 0 1 42 28 Z" fill="#d4a64a" />
+              <path d="M28 4 V10 M14 10 L18 14 M42 10 L38 14 M8 20 L13 22 M48 20 L43 22" stroke="#f6dfb8" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </span>
+          <p class="td-cover-kicker">Two families · One celebration</p>
+          <p class="td-cover-names">
+            {firstPartner}
+            {secondPartner && <><span class="td-amp"> &amp; </span>{secondPartner}</>}
+          </p>
+          <p class="td-cover-date">{coverDateLabel}</p>
+          <p class="td-cover-place">{template.city}</p>
+          <button class="td-cover-btn" data-td-cover-open type="button">Open the Invitation</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Demo header -->
+    <header class="td-demo-header td-wrap">
+      <BrandLogo compact />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="td-column" id="main">
+      <!-- 3. Hero -->
+      <section class="td-section td-hero" aria-labelledby="invite-title">
+        <p class="td-kicker td-rv">With the blessings of our families</p>
+        <figure
+          id="opening-scene"
+          class="td-scene td-carved-frame td-rv"
+          data-scene={opening.type}
+          style={`--sequence:${opening.duration}ms`}
+        >
+          <div class="td-scene-inner">
+            <img
+              class="td-scene-img"
+              src={art.src}
+              srcset={srcsetFor(art.src)}
+              sizes={artSizes}
+              alt={art.alt}
+              width="506"
+              height="506"
+              fetchpriority="high"
+            />
+            <div class="td-scene-back" data-scene-back aria-hidden="true">
+              <p class="td-scene-back-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+              <p class="td-scene-back-title">{backTitle}</p>
+              <p class="td-scene-back-body">{backBody}</p>
+            </div>
+          </div>
+        </figure>
+        <h1 id="invite-title" class="td-hero-names td-rv" data-event-title>{template.title}</h1>
+        <p class="td-hero-date td-rv">
+          <time datetime={date} data-event-date>{formatDate(date)}</time>
+        </p>
+        <p class="td-hero-place td-rv">{heroPlace}</p>
+        <div class="td-stage-actions">
+          <button type="button" class="td-btn td-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <a href="#details" class="td-text-action" data-skip>Go to event details</a>
+          <button type="button" class="td-text-action" data-replay hidden>Back to cover</button>
+          <button type="button" class="td-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+        </div>
+        <div class="td-jasmine-divider" aria-hidden="true">
+          <span class="td-jasmine-strand"></span>
+          <span class="td-lotus-spin">
+            <svg width="24" height="24" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" fill="none" stroke="#d4a64a" stroke-width="1.2" />
+              <path d="M12 3 C14 7, 14 10, 12 12 C10 10, 10 7, 12 3 Z" fill="#b4552d" />
+              <path d="M12 21 C14 17, 14 14, 12 12 C10 14, 10 17, 12 21 Z" fill="#b4552d" />
+              <path d="M3 12 C7 10, 10 10, 12 12 C10 14, 7 14, 3 12 Z" fill="#b4552d" />
+              <path d="M21 12 C17 10, 14 10, 12 12 C14 14, 17 14, 21 12 Z" fill="#b4552d" />
+              <circle cx="12" cy="12" r="2.5" fill="#d4a64a" />
+            </svg>
+          </span>
+          <span class="td-jasmine-strand"></span>
+        </div>
+        {template.greeting && <p class="td-greeting td-rv" lang="kn">{template.greeting}</p>}
+      </section>
+
+      <!-- 4. Story FIRST -->
+      <section class="td-section" aria-labelledby="story-title">
+        <p class="td-kicker td-rv">Our Journey</p>
+        <h2 id="story-title" class="td-title td-rv">Our Story So Far</h2>
+        <p class="td-lead td-rv">{template.description}</p>
+
+        {families && (
+          <div class="td-families td-rv">
+            <div class="td-family-col">
+              <span class="td-family-label">Parents of the Groom</span>
+              <p class="td-family-names">{families.groom}</p>
+            </div>
+            <div class="td-family-col">
+              <span class="td-family-label">Parents of the Bride</span>
+              <p class="td-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+
+        {story?.art && (
+          <div class="td-story-art td-carved-frame td-rv">
+            <img
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes="(max-width: 760px) calc(100vw - 60px), 340px"
+              alt={story.art.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        )}
+
+        {milestones && milestones.length > 0 && (
+          <div class="td-milestones td-rv">
+            {milestones.map((m) => (
+              <div class="td-milestone">
+                <span class="td-diya-dot" aria-hidden="true"></span>
+                <span class="td-milestone-year">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 5. Venue SECOND -->
+      <section class="td-section" aria-labelledby="venue-section-title">
+        <p class="td-kicker td-rv">Sacred Mantapa</p>
+        <h2 id="venue-section-title" class="td-title td-rv">The Venue</h2>
+        <div class="td-venue-art td-carved-frame td-rv">
+          <img
+            src={pavilionArt.src}
+            srcset={srcsetFor(pavilionArt.src)}
+            sizes={artSizes}
+            alt={pavilionArt.alt}
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+        </div>
+        <p class="td-venue-heading td-rv">{venueHeading}</p>
+        <p class="td-venue-city td-rv">{template.city}</p>
+        <p class="td-lead td-rv">
+          Morning light through the mantapa doors; seating under the pillared hall.
+        </p>
+        {directions && (
+          <div class="td-btn-row td-rv">
+            <a class="td-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+        )}
+      </section>
+
+      <!-- 6. Celebrations -->
+      <section class="td-section" aria-labelledby="celebrations-title">
+        <p class="td-kicker td-rv">Morning Rituals</p>
+        <h2 id="celebrations-title" class="td-title td-rv">The Celebrations</h2>
+        <p class="td-cel-sub td-rv">Order of the day</p>
+        <ol class="td-cel-timeline td-rv">
+          {template.schedule.map((entry) => (
+            <li class="td-cel-item">
+              <span class="td-diya-dot" aria-hidden="true"></span>
+              <time class="td-cel-time" datetime={entry.time}>{formatTime(entry.time)}</time>
+              <span class="td-cel-label">{entry.label}</span>
+            </li>
+          ))}
+        </ol>
+        <div class="td-btn-row td-rv">
+          <a
+            class="td-btn td-btn--solid"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 7. Event details -->
+      <section class="td-section" id="details" aria-labelledby="details-title">
+        <div class="td-guest-bar">
+          <div class="td-guest-panel" data-guest-panel>
+            <p class="td-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="td-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <h2 id="details-title" class="td-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="td-lead" data-event-description>{template.description}</p>
+
+        <div class="td-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="td-guest-tools">
+          <button type="button" data-music class="td-utility" hidden>Play music</button>
+          <button type="button" data-share class="td-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="td-status" data-status></p>
+
+        <div class="td-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="td-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="td-timezone">India Standard Time</p>
+              <ol class="td-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="td-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="td-venue-actions">
+              <a
+                class="td-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="td-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Countdown band -->
+      <section class="td-countdown-band" aria-label="Countdown to the ceremony">
+        <div class="td-countdown-inner">
+          <p class="td-countdown-label">Until the doors part</p>
+          <p class="countdown td-countdown" data-countdown hidden></p>
+        </div>
+      </section>
+
+      <!-- 9. Gallery -->
+      <section class="td-section" aria-labelledby="gallery-title">
+        <p class="td-kicker td-rv">Glimpses</p>
+        <h2 id="gallery-title" class="td-title td-rv">Moments in Sandstone</h2>
+        <div class="td-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="td-rv">
+              <button
+                type="button"
+                class="td-gallery-trigger"
+                data-td-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="td-hint td-rv">Select any frame to view it full size</p>
+      </section>
+
+      <!-- 10. RSVP (before wishes) -->
+      <section id="rsvp" class="td-section" aria-labelledby="rsvp-title">
+        <p class="td-kicker td-rv">Be Our Guest</p>
+        <h2 id="rsvp-title" class="td-title td-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="td-panel td-rv">
+          <form class="td-rsvp-form" data-rsvp>
+            <div class="td-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="td-rsvp-row" data-rsvp-row>
+                  <div>
+                    <label class="td-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="td-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="td-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="td-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="td-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="td-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="td-rsvp-actions">
+              <button type="submit" class="cta td-btn td-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="td-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 11. Wishes -->
+      <section id="wishes" class="td-section" aria-labelledby="wishes-title">
+        <p class="td-kicker td-rv">Warm Notes</p>
+        <h2 id="wishes-title" class="td-title td-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="td-wishes-list td-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May your mornings always carry the scent of fresh mallige from the market and sunlit walks together.</p>
+            <span class="wish-author">— Lakshmi Ajji, Mysuru</span>
+          </li>
+          <li class="wish-card">
+            <p>From sketching by the palace gates to stepping through the mantapa doors — wishing you a lifetime of joy.</p>
+            <span class="wish-author">— Karthik &amp; Shreya</span>
+          </li>
+          <li class="wish-card">
+            <p>Raising a brass davara of filter coffee to the happiest couple in Karnataka!</p>
+            <span class="wish-author">— Raghu Uncle, Bengaluru</span>
+          </li>
+        </ul>
+        <form class="td-wish-form td-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="td-btn td-btn--solid">Leave a wish (demo)</button>
+          <p class="td-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 12. Gift QR -->
+      <section id="gift-qr" class="td-section" aria-labelledby="gift-qr-title">
+        <div class="td-upi-card td-rv">
+          <div class="td-upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#3d2113" />)}
+            </svg>
+          </div>
+          <div class="td-upi-copy">
+            <p class="td-upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="td-title">Blessings &amp; gift QR</h2>
+            <p>No live UPI ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. Blessing -->
+      <section class="td-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="td-blessing-card">
+          <div class="td-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="td-blessing-copy">
+            <h2 id="blessing-title" class="td-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="td-lead">Shower the couple with virtual petals in this demo.</p>
+            <button type="button" class="td-btn td-btn--solid" data-bless>Send a blessing</button>
+            <p class="td-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. Edit section -->
+      <section class="td-section td-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="td-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="td-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="td-edit-preview">
+              <p class="td-kicker">Live preview</p>
+              <p class="td-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="td-edit-actions">
+              <button class="td-btn td-btn--solid" type="submit">Update preview</button>
+              <button class="td-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="td-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 15. Demo footer -->
+    <footer class="td-demo-footer td-wrap">
+      <div class="td-demo-footer-bar">
+        <BrandLogo />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- 16. Floating music button -->
+    <button
+      class="td-music-fab"
+      type="button"
+      data-td-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 C13.8 5.4, 14 7.3, 12 9 C10 7.3, 10.2 5.4, 12 3 Z" fill="#f6dfb8" />
+        <path d="M5 12 H19 L16.5 17 H7.5 Z" fill="#d4a64a" />
+        <path d="M9 17 H15 L16 20 H8 Z" fill="#f6dfb8" />
+      </svg>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="td-lightbox"
+      data-td-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="td-lightbox-close" data-td-lb-close type="button" aria-label="Close">✕</button>
+      <img data-td-lb-img src={art.src} alt="" />
+      <p class="td-lightbox-caption" data-td-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-td-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-td-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-td-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('td-locked');
+        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('td-cover--open', 'td-cover--gone');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('td-cover--open');
+          const duration = Number(root.dataset.duration) || 900;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('td-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('td-cover--open', 'td-cover--gone');
+        document.body.classList.add('td-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.td-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-td-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-td-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-td-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-td-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-td-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+
+    /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
+    const syncAttributeGroup = (selector: string, attrs: string[]) => {
+      const links = [...root.querySelectorAll<HTMLAnchorElement>(selector)];
+      if (links.length < 2) return;
+      const primary = links[0];
+      const syncAll = () => {
+        for (let i = 1; i < links.length; i += 1) {
+          const target = links[i];
+          const href = primary.getAttribute('href');
+          if (href === null) target.removeAttribute('href');
+          else target.setAttribute('href', href);
+          target.hidden = primary.hidden;
+        }
+      };
+      const syncObserver = new MutationObserver(syncAll);
+      syncObserver.observe(primary, { attributes: true, attributeFilter: attrs });
+    };
+
+    syncAttributeGroup('[data-directions]', ['href', 'hidden']);
+    syncAttributeGroup('[data-calendar]', ['href']);
+  }
+</script>

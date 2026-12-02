@@ -1,0 +1,726 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/petal-post.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 48px), 420px';
+const gallerySizes = '(max-width: 600px) calc(100vw - 48px), 340px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const shortStampDate = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .toUpperCase();
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const storyArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Rose cloth envelope & wax seal', code: 'STAMP 01' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Postage stamps & Pune postmark', code: 'STAMP 02' },
+  { src: storyArt.src, alt: storyArt.alt, caption: 'Pressed rose petals & love letter', code: 'STAMP 03' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="pp" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- 0. Cover overlay: big rose envelope whose flap rotates open and letter slides out -->
+    <div class="pp-cover" data-pp-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="pp-cover-inner">
+        <div class="pp-envelope">
+          <div class="pp-env-back" aria-hidden="true"></div>
+          <div class="pp-env-letter">
+            <p class="pp-env-postmark">By Special Post · Pune</p>
+            <p class="pp-env-names">
+              {firstPartner}
+              {secondPartner && <><span class="pp-amp"> &amp; </span>{secondPartner}</>}
+            </p>
+            <p class="pp-env-date">{coverDateLabel}</p>
+            <p class="pp-env-place">{template.city}</p>
+          </div>
+          <div class="pp-env-pocket" aria-hidden="true"></div>
+          <div class="pp-env-flap" aria-hidden="true">
+            <span class="pp-env-seal">
+              <svg width="46" height="46" viewBox="0 0 46 46">
+                <circle cx="23" cy="23" r="21" fill="#c9a227" stroke="#6e2438" stroke-width="1.5" />
+                <circle cx="23" cy="23" r="15" fill="none" stroke="#fdf6f4" stroke-width="1" opacity="0.75" />
+                <path d="M23 13 C27 19 27 25 23 31 C19 25 19 19 23 13 Z" fill="#6e2438" opacity="0.75" />
+                <path d="M15 23 C19 20 27 20 31 23 C27 27 19 27 15 23 Z" fill="#6e2438" opacity="0.65" />
+              </svg>
+            </span>
+          </div>
+          <div class="pp-env-action">
+            <button class="pp-cover-btn" data-pp-cover-open type="button">Open the Invitation</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Demo header -->
+    <header class="pp-demo-header pp-wrap">
+      <BrandLogo compact />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="pp-column" id="main">
+      <!-- (1) Hero — the invitation as a letter card -->
+      <section class="pp-section pp-hero" aria-labelledby="invite-title">
+        <article class="pp-letter-sheet pp-rv">
+          <div class="pp-sheet-head">
+            <div class="pp-guest-panel" data-guest-panel>
+              <p class="pp-salutation">Dearest <span data-guest-name>Guest</span>,</p>
+            </div>
+            <div class="pp-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+              <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+              <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+            </div>
+          </div>
+
+          <p class="pp-kicker">Postmarked with Love · Wedding Letter</p>
+          <h1 id="invite-title" class="pp-hero-names" data-event-title>{template.title}</h1>
+          <p class="pp-hero-subtitle">{template.subtitle}</p>
+
+          <figure
+            id="opening-scene"
+            class="pp-scene"
+            data-scene={opening.type}
+            style={`--sequence:${opening.duration}ms`}
+          >
+            <div class="pp-scene-inner">
+              <img
+                class="pp-scene-img"
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt={art.alt}
+                width="506"
+                height="506"
+                fetchpriority="high"
+              />
+              <div class="pp-scene-back" data-scene-back aria-hidden="true">
+                <p class="pp-scene-back-kicker" data-en="Inside the envelope" data-kn="ಲಕೋಟೆಯ ಒಳಗೆ">Inside the envelope</p>
+                <p class="pp-scene-back-title">{backTitle}</p>
+                <p class="pp-scene-back-body">{backBody}</p>
+                {opening.cardLine && <p class="pp-scene-back-sign">{opening.cardLine}</p>}
+              </div>
+            </div>
+          </figure>
+
+          <p class="pp-hero-date">
+            <time datetime={date} data-event-date>{formatDate(date)}</time>
+          </p>
+          <p class="pp-hero-place">{heroPlace}</p>
+
+          <div class="pp-stage-actions">
+            <button type="button" class="pp-btn pp-btn--solid" data-open aria-controls="opening-scene" hidden>
+              {opening.label}
+            </button>
+            <a href="#details" class="pp-text-action" data-skip>Go to event details</a>
+            <button type="button" class="pp-text-action" data-replay hidden>Back to cover</button>
+            <button type="button" class="pp-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+              See the back
+            </button>
+          </div>
+
+          {families && (
+            <div class="pp-families">
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Groom</span>
+                <p class="pp-family-names">{families.groom}</p>
+              </div>
+              <div class="pp-family-divider" aria-hidden="true">❦</div>
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Bride</span>
+                <p class="pp-family-names">{families.bride}</p>
+              </div>
+            </div>
+          )}
+        </article>
+      </section>
+
+      <!-- (2) The letter / story — story intro + milestones as "letters received" -->
+      <section class="pp-section pp-story-section" aria-labelledby="story-title">
+        <p class="pp-kicker pp-rv">Letters Received</p>
+        <h2 id="story-title" class="pp-title pp-rv">Our Letters &amp; Story</h2>
+        {story && (
+          <div class="pp-story-intro pp-rv">
+            <div class="pp-story-copy">
+              <h3 class="pp-story-lead-title">{story.title}</h3>
+              <p class="pp-lead">{story.body}</p>
+            </div>
+            {story.art && (
+              <div class="pp-story-art">
+                <img
+                  src={story.art.src}
+                  srcset={srcsetFor(story.art.src)}
+                  sizes="(max-width: 760px) calc(100vw - 60px), 300px"
+                  alt={story.art.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {milestones && milestones.length > 0 && (
+          <ol class="pp-letters-grid pp-rv">
+            {milestones.map((m, idx) => (
+              <li class="pp-milestone pp-letter-card">
+                <div class="pp-letter-card-head">
+                  <span class="pp-letter-num">Letter 0{idx + 1}</span>
+                  <span class="pp-letter-date">{m.year}</span>
+                </div>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <!-- (3) Events as a postcard itinerary (#details target) -->
+      <section class="pp-section" id="details" aria-labelledby="details-title">
+        <p class="pp-kicker pp-rv">Afternoon by the Pergola</p>
+        <h2 id="details-title" class="pp-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
+          You’re invited.
+        </h2>
+        <p class="pp-lead" data-event-description>{template.description}</p>
+
+        <div class="pp-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="pp-guest-tools">
+          <button type="button" data-music class="pp-utility" hidden>Play music</button>
+          <button type="button" data-share class="pp-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="pp-status" data-status></p>
+
+        {template.schedule.length > 0 && (
+          <div class="pp-itinerary-wrap pp-rv">
+            <div class="pp-itinerary-head">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="pp-timezone">India Standard Time</p>
+            </div>
+            <ol class="pp-postcards">
+              {template.schedule.map((entry, idx) => (
+                <li class="pp-postcard">
+                  <div class="pp-postcard-top">
+                    <span class="pp-postcard-tag">Card 0{idx + 1}</span>
+                    <span class="pp-postcard-stamp" aria-hidden="true">✦</span>
+                  </div>
+                  <time class="pp-postcard-time" datetime={entry.time}>{formatTime(entry.time)}</time>
+                  <p class="pp-postcard-label">{entry.label}</p>
+                  <div class="pp-postcard-lines" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div class="pp-btn-row">
+              <a
+                class="pp-btn pp-btn--solid"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <!-- (4) Venue as "the address on the envelope" with maps links -->
+      <section class="pp-section" aria-labelledby="venue-section-title">
+        <p class="pp-kicker pp-rv">Where to Arrive</p>
+        <h2 id="venue-section-title" class="pp-title pp-rv" data-en="The Address on the Envelope" data-kn="ಲಕೋಟೆಯ ಮೇಲಿನ ವಿಳಾಸ">
+          The Address on the Envelope
+        </h2>
+        <div class="pp-envelope-address pp-rv">
+          <div class="pp-address-art">
+            <img
+              src={detailsArt.src}
+              srcset={srcsetFor(detailsArt.src)}
+              sizes={artSizes}
+              alt={detailsArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+          <div class="pp-address-copy">
+            <span class="pp-address-badge">To · Wedding Guests</span>
+            <p class="pp-venue-name" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <p class="pp-venue-city">{template.city}</p>
+            <p class="pp-lead">
+              Enter by the old stone garden gate near Pune Camp; shaded pathway seating awaits beside the rose beds.
+            </p>
+            <div class="pp-venue-actions">
+              <a
+                class="pp-btn pp-btn--solid"
+                data-directions
+                href={directions || undefined}
+                hidden={!directions}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- (5) Countdown as a circular postmark stamp (text only [data-countdown], NO [data-cd-*] tiles) -->
+      <section class="pp-section pp-countdown-section" aria-labelledby="countdown-title">
+        <p class="pp-kicker pp-rv">Stamped for Spring</p>
+        <h2 id="countdown-title" class="pp-title pp-rv">Postmarked Countdown</h2>
+        <div class="pp-postmark-stamp pp-rv" aria-label="Countdown to the wedding day">
+          <div class="pp-postmark-ring">
+            <span class="pp-postmark-city">PUNE · MAHARASHTRA</span>
+            <span class="pp-postmark-date">{shortStampDate}</span>
+            <p class="pp-countdown" data-countdown hidden></p>
+            <span class="pp-postmark-waves" aria-hidden="true">〰 〰 〰</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- (6) Gallery — art shown as postage stamps with perforated borders + lightbox -->
+      <section class="pp-section" aria-labelledby="gallery-title">
+        <p class="pp-kicker pp-rv">Keepsake Editions</p>
+        <h2 id="gallery-title" class="pp-title pp-rv">Stamped Keepsakes</h2>
+        <div class="pp-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="pp-stamp-frame pp-rv">
+              <div class="pp-stamp-inner">
+                <button
+                  type="button"
+                  class="pp-gallery-trigger"
+                  data-pp-gallery-item
+                  data-full={item.src}
+                  data-caption={item.caption}
+                  aria-label={`Enlarge: ${item.caption}`}
+                >
+                  <img
+                    src={item.src}
+                    srcset={srcsetFor(item.src)}
+                    sizes={idx === 0 ? artSizes : gallerySizes}
+                    alt={item.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <span class="pp-stamp-code">{item.code}</span>
+                  <span>{item.caption}</span>
+                </figcaption>
+              </div>
+            </figure>
+          ))}
+        </div>
+        <p class="pp-hint pp-rv">Select a postage stamp to inspect it closely</p>
+      </section>
+
+      <!-- (7) Wishes wall styled as pinned postcards -->
+      <section id="wishes" class="pp-section" aria-labelledby="wishes-title">
+        <p class="pp-kicker pp-rv">Postcards from Friends</p>
+        <h2 id="wishes-title" class="pp-title pp-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <p class="pp-lead pp-rv">Notes pinned to our writing board — add a postcard for Naina &amp; Vihaan.</p>
+        <ul class="pp-wishes-list pp-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May your home always smell of monsoon rain, fresh roses, and paperbacks traded across the table.</p>
+            <span class="wish-author">— Meera Kaki, Pune</span>
+          </li>
+          <li class="wish-card">
+            <p>Still smiling over how a library book note turned into an April garden wedding. Congratulations!</p>
+            <span class="wish-author">— Kabir &amp; Tanya</span>
+          </li>
+          <li class="wish-card">
+            <p>Sending a stack of blank postcards for every anniversary still to come. Save us tea by the pergola!</p>
+            <span class="wish-author">— Rohan Mama, Nashik</span>
+          </li>
+        </ul>
+        <form class="pp-wish-form pp-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="pp-btn pp-btn--solid">Pin a postcard wish (demo)</button>
+          <p class="pp-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- (8) Per-function RSVP -->
+      <section id="rsvp" class="pp-section" aria-labelledby="rsvp-title">
+        <p class="pp-kicker pp-rv">Return Card</p>
+        <h2 id="rsvp-title" class="pp-title pp-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="pp-card pp-rv">
+          <form class="pp-rsvp-form" data-rsvp>
+            <div class="pp-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="pp-rsvp-row" data-rsvp-row>
+                  <div class="pp-rsvp-fn">
+                    <label class="pp-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="pp-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="pp-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="pp-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="pp-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="pp-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="pp-rsvp-actions">
+              <button type="submit" class="cta pp-btn pp-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="pp-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- (9) Gift QR section #gift-qr (display-only) -->
+      <section id="gift-qr" class="pp-section" aria-labelledby="gift-qr-title">
+        <div class="pp-gift-card pp-rv">
+          <div class="pp-gift-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#33201f" />)}
+            </svg>
+          </div>
+          <div class="pp-gift-copy">
+            <p class="pp-gift-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="pp-title">Blessings &amp; gift QR</h2>
+            <p>No live payment ID, phone number or transfer link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (10) Blessing section [data-blessing] -->
+      <section class="pp-section pp-blessing" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="pp-card pp-blessing-card">
+          <div class="pp-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="pp-blessing-copy">
+            <h2 id="blessing-title" class="pp-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">
+              A little blessing
+            </h2>
+            <p class="pp-lead">Shower the couple with virtual rose petals in this demo.</p>
+            <button type="button" class="pp-btn pp-btn--solid" data-bless>Send a blessing</button>
+            <p class="pp-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (11) Edit preview [data-edit-panel] -->
+      <section class="pp-section pp-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>
+            Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.
+          </p>
+          <form class="pp-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="pp-edit-message">
+              Invitation message
+              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+            </label>
+            <div class="pp-edit-preview">
+              <p class="pp-kicker">Live preview</p>
+              <p class="pp-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="pp-edit-actions">
+              <button class="pp-btn pp-btn--solid" type="submit">Update preview</button>
+              <button class="pp-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="pp-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="pp-demo-footer pp-wrap">
+      <p class="pp-mono">N ❦ V</p>
+      <p class="pp-footer-couple">
+        {template.title}<br />{formatDate(date)} · {template.venue ?? template.city}
+      </p>
+      <p class="pp-hashtag">#NainaWedsVihaan</p>
+      <div class="pp-demo-footer-bar">
+        <BrandLogo />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="pp-music-fab"
+      type="button"
+      data-pp-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <span class="pp-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="pp-lightbox"
+      data-pp-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="pp-lightbox-close" data-pp-lb-close type="button" aria-label="Close">✕</button>
+      <img data-pp-lb-img src={art.src} alt="" />
+      <p class="pp-lightbox-caption" data-pp-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-pp-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-pp-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-pp-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('pp-locked');
+        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('pp-cover--open', 'pp-cover--gone');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('pp-cover--open');
+          const duration = Number(root.dataset.duration) || 1000;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('pp-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('pp-cover--open', 'pp-cover--gone');
+        document.body.classList.add('pp-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.pp-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-pp-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-pp-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-pp-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-pp-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-pp-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+  }
+</script>

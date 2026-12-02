@@ -3,6 +3,28 @@
   "version": 1,
   "category": "wedding",
   "theme": "wedding",
+  "layout": "sealed-in-gold",
+  "milestones": [
+    {
+      "year": "Spring 2025 · Bengaluru",
+      "title": "The first folded note",
+      "body": "After missing the last bookshop reading on Church Street, Kabir left a handwritten note on cotton stationery at the counter. Rhea replied by post the following week — sealed in gold wax she found in her grandfather's desk."
+    },
+    {
+      "year": "Monsoon 2026 · Two cities",
+      "title": "Letters between Bengaluru and Pune",
+      "body": "When Kabir moved to Pune for a year-long studio project, their Sunday ritual became two thick envelopes crossing the Deccan — rain-smudged postmarks, pressed bougainvillea petals, and sketches of courtyards."
+    },
+    {
+      "year": "Spring 2027 · The seal breaks",
+      "title": "One address at last",
+      "body": "On the day Kabir returned to Bengaluru, the final letter needed no stamp — only a ring tucked beneath the ribbon. This April they are cracking the gold seal open with everyone they love."
+    }
+  ],
+  "families": {
+    "groom": "Arun Mehta & Nandini Mehta",
+    "bride": "Vikram Rao & Ananya Rao"
+  },
   "name": "Sealed in Gold",
   "occasion": "Wedding",
   "title": "Rhea & Kabir",
@@ -52,20 +74,20 @@
   ],
   "gallery": [
     {
-      "src": "/art/details.webp",
-      "alt": "Folded silk beside jasmine and invitation paper"
+      "src": "/art/sealed-gold-letter.webp",
+      "alt": "A gold-sealed letter on ivory paper beside a brass letter-opener and dried roses"
     },
     {
-      "src": "/art/pavilion.webp",
-      "alt": "Flower strings draped from a garden pavilion"
+      "src": "/art/sealed-gold-courtyard.webp",
+      "alt": "A candlelit gilded courtyard with cream drapes and gold lanterns at dusk"
     }
   ],
   "story": {
     "title": "A letter that travelled between two cities.",
     "body": "Rhea and Kabir wrote letters to each other for two years between Bengaluru and Pune, sealing each one in gold wax. This spring they are cracking the seal open in front of everyone they love.",
     "art": {
-      "src": "/art/story-wedding.webp",
-      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+      "src": "/art/sealed-gold-story.webp",
+      "alt": "A stack of gold-sealed letters tied with crimson ribbon beside a brass seal stamp"
     }
   }
 }

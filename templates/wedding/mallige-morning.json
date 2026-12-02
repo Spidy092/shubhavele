@@ -1,1 +1,88 @@
-{"art":{"alt":"Ivory jasmine and a brass lamp frame a cream stationery panel on a teak verandah","src":"/art/mallige-morning.webp"},"category":"wedding","city":"Bengaluru, Karnataka","date":"2027-03-07T08:30:00+05:30","description":"Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony.","features":{"countdown":true,"music":true,"share":true},"id":"mallige-morning","languages":["en"],"name":"Mallige Morning","occasion":"Wedding","opening":{"duration":1000,"hint":"Brush the jasmine sideways","label":"Part the jasmine","type":"jasmine"},"scene":"With love","schedule":[{"label":"Coffee & welcome","time":"08:30"},{"label":"Wedding ceremony","time":"09:30"},{"label":"Lunch","time":"11:30"}],"subtitle":"Jasmine in the morning light","theme":"wedding","title":"Kavya & Rohan","venue":"Lalbagh Botanical Garden, Bengaluru","version":1}
+{
+  "id": "mallige-morning",
+  "version": 1,
+  "category": "wedding",
+  "layout": "mallige-morning",
+  "name": "Mallige Morning",
+  "occasion": "Wedding",
+  "title": "Kavya & Rohan",
+  "subtitle": "Jasmine in the morning light",
+  "date": "2027-03-07T08:30:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Lalbagh Botanical Garden, Bengaluru",
+  "description": "Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony.",
+  "scene": "With love",
+  "art": {
+    "src": "/art/mallige-morning.webp",
+    "alt": "Ivory jasmine and a brass lamp frame a cream stationery panel on a teak verandah"
+  },
+  "opening": {
+    "type": "jasmine",
+    "label": "Part the jasmine",
+    "duration": 1000,
+    "hint": "Brush the jasmine sideways"
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:30",
+      "label": "Coffee & welcome"
+    },
+    {
+      "time": "09:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "11:30",
+      "label": "Lunch"
+    }
+  ],
+  "theme": "wedding",
+  "families": {
+    "groom": "Prakash Rao & Divya Rao",
+    "bride": "Mohan Shetty & Latha Shetty"
+  },
+  "milestones": [
+    {
+      "year": "January 2022 · Bengaluru",
+      "title": "The jasmine seller's corner",
+      "body": "Rohan bought jasmine from the same corner every morning; Kavya was the reason he suddenly needed flowers daily."
+    },
+    {
+      "year": "Summer 2023 · Bengaluru",
+      "title": "Filter coffee for two",
+      "body": "A shared table at a darshini turned into a standing Sunday breakfast, then a standing everything."
+    },
+    {
+      "year": "Winter 2025 · Bengaluru",
+      "title": "A garland, a question",
+      "body": "Rohan proposed at sunrise in Lalbagh with a jasmine garland and a ring he had carried for a month."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/mallige-morning-details.webp",
+      "alt": "Fresh jasmine buds and green leaves on a cream cloth"
+    },
+    {
+      "src": "/art/mallige-morning-story.webp",
+      "alt": "A brass lamp and jasmine garland on a teak verandah at dawn"
+    }
+  ],
+  "story": {
+    "title": "Jasmine at dawn",
+    "body": "Our mornings began with jasmine and filter coffee, and we would like our wedding to begin the same way — with you beside us.",
+    "art": {
+      "src": "/art/mallige-morning-story.webp",
+      "alt": "A brass lamp and jasmine garland on a teak verandah at dawn"
+    }
+  }
+}

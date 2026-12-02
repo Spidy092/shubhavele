@@ -269,11 +269,339 @@ function buildPeacockHall3dSvg() {
 </svg>`;
 }
 
+function buildEmeraldDetailsSvg() {
+  const bangles = [0, 1, 2].map((i) => {
+    const cx = 330 + i * 170;
+    return `<circle cx="${cx}" cy="560" r="118" fill="none" stroke="url(#ed-gold)" stroke-width="26" />
+    <circle cx="${cx}" cy="560" r="118" fill="none" stroke="#7a5a12" stroke-width="2" opacity="0.5" />
+    <circle cx="${cx}" cy="560" r="92" fill="none" stroke="#f6d592" stroke-width="3" opacity="0.7" />`;
+  }).join('\n');
+  const marigolds = Array.from({ length: 9 }, (_, i) => {
+    const x = 120 + i * 94;
+    const y = 170 + Math.sin(i * 0.9) * 22;
+    return `<circle cx="${x}" cy="${y}" r="30" fill="${i % 2 ? '#f4b53f' : '#e88b23'}" stroke="#7a3e08" stroke-width="2" />
+    <circle cx="${x}" cy="${y}" r="13" fill="#ffd87a" />
+    <circle cx="${x}" cy="${y}" r="5" fill="#b4552d" />`;
+  }).join('\n');
+  const jasmine = Array.from({ length: 14 }, (_, i) => {
+    const x = 90 + ((i * 67) % 830);
+    const y = 800 + ((i * 53) % 130);
+    return `<circle cx="${x}" cy="${y}" r="9" fill="#fdf8ec" stroke="#cbb98a" stroke-width="1.5" />
+    <circle cx="${x}" cy="${y}" r="3" fill="#e8c85a" />`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="ed-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f4a3a" />
+      <stop offset="55%" stop-color="#0a352b" />
+      <stop offset="100%" stop-color="#07241d" />
+    </linearGradient>
+    <linearGradient id="ed-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0cb78" />
+      <stop offset="50%" stop-color="#d4a64a" />
+      <stop offset="100%" stop-color="#9e7424" />
+    </linearGradient>
+    <radialGradient id="ed-silk" cx="50%" cy="55%" r="60%">
+      <stop offset="0%" stop-color="#17614c" />
+      <stop offset="100%" stop-color="#0a352b" />
+    </radialGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#ed-bg)" />
+  <rect x="40" y="40" width="932" height="932" fill="none" stroke="#d4a64a" stroke-width="3" opacity="0.6" />
+  <rect x="70" y="300" width="872" height="560" rx="10" fill="url(#ed-silk)" stroke="#d4a64a" stroke-width="2" opacity="0.85" />
+  <path d="M 70 300 Q 506 260 942 300" fill="none" stroke="#d4a64a" stroke-width="3" opacity="0.7" />
+  ${marigolds}
+  ${bangles}
+  <g transform="translate(800, 620) rotate(24)">
+    <path d="M 0 130 C -52 60 -46 -30 0 -118 C 46 -30 52 60 0 130 Z" fill="#14655a" stroke="#d4a64a" stroke-width="3" />
+    <ellipse cx="0" cy="-34" rx="26" ry="40" fill="#1d7a8c" stroke="#d4a64a" stroke-width="2.5" />
+    <ellipse cx="0" cy="-30" rx="13" ry="22" fill="#123a6e" />
+    <circle cx="0" cy="-26" r="6" fill="#f3cf7a" />
+    <path d="M 0 130 L 0 -110" stroke="#e3c878" stroke-width="2.5" />
+  </g>
+  ${jasmine}
+  <rect x="70" y="880" width="872" height="4" fill="#d4a64a" opacity="0.5" />
+</svg>`;
+}
+
+function buildEmeraldPavilionSvg() {
+  const arches = [0, 1, 2].map((i) => {
+    const cx = 253 + i * 253;
+    return `<path d="M ${cx - 108} 880 L ${cx - 108} 560 C ${cx - 108} 420 ${cx - 60} 360 ${cx} 350 C ${cx + 60} 360 ${cx + 108} 420 ${cx + 108} 560 L ${cx + 108} 880 Z" fill="#0f4a3a" stroke="url(#ep-gold)" stroke-width="6" />
+    <path d="M ${cx - 84} 880 L ${cx - 84} 566 C ${cx - 84} 448 ${cx - 46} 396 ${cx} 388 C ${cx + 46} 396 ${cx + 84} 448 ${cx + 84} 566 L ${cx + 84} 880 Z" fill="none" stroke="#e3c878" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.8" />`;
+  }).join('\n');
+  const lanterns = [0, 1, 2, 3, 4].map((i) => {
+    const x = 150 + i * 178;
+    const y = 250 + (i % 2) * 46;
+    return `<line x1="${x}" y1="180" x2="${x}" y2="${y}" stroke="#e3c878" stroke-width="2" />
+    <rect x="${x - 20}" y="${y}" width="40" height="58" rx="16" fill="none" stroke="#e3c878" stroke-width="3" />
+    <ellipse cx="${x}" cy="${y + 30}" rx="9" ry="15" fill="#f5b921" />
+    <line x1="${x - 24}" y1="${y + 62}" x2="${x + 24}" y2="${y + 62}" stroke="#e3c878" stroke-width="2.5" />`;
+  }).join('\n');
+  const garland = Array.from({ length: 15 }, (_, i) => {
+    const t = i / 14;
+    const x = 130 + t * 752;
+    const y = 640 + Math.sin(t * Math.PI) * 60;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="${i % 2 ? '#f4b53f' : '#e88b23'}" stroke="#7a3e08" stroke-width="1.5" />
+    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#ffd87a" />`;
+  }).join('\n');
+  const lamps = Array.from({ length: 7 }, (_, i) => {
+    const x = 130 + i * 125;
+    return `<ellipse cx="${x}" cy="928" rx="26" ry="10" fill="#d4a64a" />
+    <path d="M ${x - 8} 922 Q ${x} 892 ${x + 8} 922 Z" fill="#f5b921" />
+    <circle cx="${x}" cy="912" r="5" fill="#fff3c4" />`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="ep-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d3a4d" />
+      <stop offset="55%" stop-color="#7a4a3a" />
+      <stop offset="100%" stop-color="#e88b23" />
+    </linearGradient>
+    <linearGradient id="ep-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0cb78" />
+      <stop offset="100%" stop-color="#9e7424" />
+    </linearGradient>
+    <radialGradient id="ep-moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fdf6dd" />
+      <stop offset="100%" stop-color="#e8cf8d" />
+    </radialGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#ep-sky)" />
+  <circle cx="506" cy="180" r="52" fill="url(#ep-moon)" opacity="0.95" />
+  <circle cx="490" cy="168" r="10" fill="#d9c48a" opacity="0.6" />
+  <circle cx="520" cy="192" r="7" fill="#d9c48a" opacity="0.5" />
+  <rect x="60" y="880" width="892" height="92" fill="#07241d" />
+  <rect x="60" y="872" width="892" height="10" fill="#0f4a3a" />
+  ${arches}
+  <rect x="90" y="640" width="832" height="14" fill="#0a352b" />
+  ${garland}
+  ${lanterns}
+  ${lamps}
+  <rect x="40" y="40" width="932" height="932" fill="none" stroke="#e3c878" stroke-width="3" opacity="0.55" />
+</svg>`;
+}
+
+function buildEmeraldStorySvg() {
+  const rain = Array.from({ length: 26 }, (_, i) => {
+    const x = 150 + ((i * 83) % 700);
+    const y = 180 + ((i * 47) % 300);
+    return `<line x1="${x}" y1="${y}" x2="${x - 8}" y2="${y + 26}" stroke="#bcd8cc" stroke-width="3" stroke-linecap="round" opacity="0.75" />`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="es-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6ead2" />
+      <stop offset="100%" stop-color="#e9d6b4" />
+    </linearGradient>
+    <linearGradient id="es-steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cfd6da" />
+      <stop offset="50%" stop-color="#f2f5f6" />
+      <stop offset="100%" stop-color="#9aa6ac" />
+    </linearGradient>
+    <linearGradient id="es-coffee" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8a5a2b" />
+      <stop offset="100%" stop-color="#5a3413" />
+    </linearGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#es-bg)" />
+  <rect x="40" y="40" width="932" height="932" fill="none" stroke="#17614c" stroke-width="3" opacity="0.6" />
+  <path d="M 206 880 L 206 380 C 206 200 340 120 506 100 C 672 120 806 200 806 380 L 806 880 Z" fill="#123a4a" stroke="url(#es-gold2)" stroke-width="8" />
+  <path d="M 236 880 L 236 392 C 236 228 356 152 506 134 C 656 152 776 228 776 392 L 776 880 Z" fill="#7fa8b8" opacity="0.55" />
+  ${rain}
+  <path d="M 236 520 Q 506 470 776 520 L 776 880 L 236 880 Z" fill="#0f4a3a" opacity="0.9" />
+  <rect x="236" y="880" width="540" height="14" fill="#d4a64a" />
+  <g>
+    <path d="M 330 640 L 430 640 L 420 800 L 340 800 Z" fill="url(#es-steel)" stroke="#5a6a70" stroke-width="2.5" />
+    <ellipse cx="380" cy="640" rx="50" ry="10" fill="#f2f5f6" stroke="#5a6a70" stroke-width="2" />
+    <ellipse cx="380" cy="640" rx="38" ry="6" fill="url(#es-coffee)" />
+    <path d="M 430 680 Q 470 700 430 730" fill="none" stroke="#5a6a70" stroke-width="4" />
+    <path d="M 360 600 Q 372 580 360 562 M 392 600 Q 404 578 392 558" fill="none" stroke="#fff" stroke-width="3" opacity="0.7" stroke-linecap="round" />
+  </g>
+  <g>
+    <path d="M 580 640 L 680 640 L 670 800 L 590 800 Z" fill="url(#es-steel)" stroke="#5a6a70" stroke-width="2.5" />
+    <ellipse cx="630" cy="640" rx="50" ry="10" fill="#f2f5f6" stroke="#5a6a70" stroke-width="2" />
+    <ellipse cx="630" cy="640" rx="38" ry="6" fill="url(#es-coffee)" />
+    <path d="M 580 680 Q 540 700 580 730" fill="none" stroke="#5a6a70" stroke-width="4" />
+    <path d="M 610 600 Q 622 580 610 562 M 642 600 Q 654 578 642 558" fill="none" stroke="#fff" stroke-width="3" opacity="0.7" stroke-linecap="round" />
+  </g>
+  <g transform="translate(506, 906)">
+    <path d="M -120 0 Q -60 -26 0 0 Q 60 -26 120 0 L 120 34 L -120 34 Z" fill="#faf5e9" stroke="#17614c" stroke-width="3" />
+    <line x1="0" y1="0" x2="0" y2="34" stroke="#17614c" stroke-width="2.5" />
+    <line x1="-78" y1="8" x2="-30" y2="8" stroke="#c19a3f" stroke-width="2" />
+    <line x1="-78" y1="18" x2="-44" y2="18" stroke="#c19a3f" stroke-width="2" />
+    <line x1="30" y1="8" x2="78" y2="8" stroke="#c19a3f" stroke-width="2" />
+    <line x1="44" y1="18" x2="78" y2="18" stroke="#c19a3f" stroke-width="2" />
+    <circle cx="0" cy="-12" r="12" fill="none" stroke="#d4a64a" stroke-width="4" />
+    <circle cx="0" cy="-12" r="4" fill="#e88b23" />
+  </g>
+  <defs><linearGradient id="es-gold2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0cb78" /><stop offset="100%" stop-color="#9e7424" /></linearGradient></defs>
+</svg>`;
+}
+
+function buildTempleDetailsSvg() {
+  const lotus = Array.from({ length: 12 }, (_, i) => {
+    const a = i * 30;
+    return `<ellipse cx="506" cy="470" rx="20" ry="86" fill="#e8c85a" opacity="0.9" stroke="#8a5a12" stroke-width="2" transform="rotate(${a} 506 560)" />`;
+  }).join('\n');
+  const lotusInner = Array.from({ length: 8 }, (_, i) => {
+    const a = i * 45 + 22;
+    return `<ellipse cx="506" cy="500" rx="14" ry="52" fill="#b4552d" opacity="0.85" transform="rotate(${a} 506 560)" />`;
+  }).join('\n');
+  const jasmineStrings = [0, 1, 2].map((i) => {
+    const y0 = 190 + i * 26;
+    const dots = Array.from({ length: 11 }, (_, j) => {
+      const x = 120 + j * 76;
+      const y = y0 + Math.sin(j * 0.8) * 10;
+      return `<circle cx="${x}" cy="${y}" r="11" fill="#fdf8ec" stroke="#cbb98a" stroke-width="1.5" /><circle cx="${x}" cy="${y}" r="4" fill="#e8c85a" />`;
+    }).join('\n');
+    return `<path d="M 100 ${y0} Q 506 ${y0 + 34} 912 ${y0}" fill="none" stroke="#8a6a3a" stroke-width="2.5" />${dots}`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="td2-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3e2c6" />
+      <stop offset="100%" stop-color="#e0c49a" />
+    </linearGradient>
+    <radialGradient id="td2-stone" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#e8d9b8" />
+      <stop offset="100%" stop-color="#c9a06a" />
+    </radialGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#td2-bg)" />
+  <rect x="44" y="44" width="924" height="924" fill="none" stroke="#b4552d" stroke-width="4" opacity="0.55" />
+  <rect x="76" y="330" width="860" height="560" rx="8" fill="#e8d9b8" stroke="#b4552d" stroke-width="3" />
+  <rect x="100" y="354" width="812" height="512" rx="4" fill="none" stroke="#b4552d" stroke-width="1.5" opacity="0.6" />
+  ${jasmineStrings}
+  ${lotus}
+  ${lotusInner}
+  <circle cx="506" cy="560" r="52" fill="#faf0de" stroke="#8a5a12" stroke-width="3" />
+  <circle cx="506" cy="560" r="22" fill="#b4552d" />
+  <circle cx="506" cy="560" r="8" fill="#e8c85a" />
+  <g transform="translate(506, 800)">
+    <ellipse cx="0" cy="26" rx="72" ry="16" fill="#c79232" stroke="#5c2f1a" stroke-width="3" />
+    <path d="M -40 22 Q -52 -6 -30 4 Q -14 -14 0 -18 Q 14 -14 30 4 Q 52 -6 40 22 Z" fill="#d4a64a" stroke="#5c2f1a" stroke-width="2.5" />
+    <path d="M -8 -14 Q 0 -52 8 -14 Q 0 -24 -8 -14 Z" fill="#f5b921" />
+    <ellipse cx="0" cy="-34" rx="7" ry="14" fill="#fff3c4" />
+  </g>
+</svg>`;
+}
+
+function buildTemplePavilionSvg() {
+  const tiers = [0, 1, 2, 3].map((i) => {
+    const w = 420 - i * 78;
+    const y = 300 - i * 78;
+    return `<rect x="${506 - w / 2}" y="${y}" width="${w}" height="66" rx="6" fill="${i % 2 ? '#c9683b' : '#b4552d'}" stroke="#f6dfb8" stroke-width="2.5" />
+    ${Array.from({ length: Math.max(3, 7 - i * 1) }, (_, j) => {
+      const n = Math.max(3, 7 - i);
+      const x = 506 - w / 2 + 30 + (j * (w - 60)) / (n - 1);
+      return `<rect x="${x - 12}" y="${y + 16}" width="24" height="34" rx="10" fill="#f6dfb8" opacity="0.85" />`;
+    }).join('')}`;
+  }).join('\n');
+  const pillars = [0, 1, 2, 3].map((i) => {
+    const x = 200 + i * 204;
+    return `<rect x="${x}" y="560" width="46" height="300" fill="#c9683b" stroke="#5c2f1a" stroke-width="3" />
+    <rect x="${x - 10}" y="540" width="66" height="24" rx="4" fill="#d4a64a" stroke="#5c2f1a" stroke-width="2" />
+    <rect x="${x - 10}" y="856" width="66" height="24" rx="4" fill="#d4a64a" stroke="#5c2f1a" stroke-width="2" />`;
+  }).join('\n');
+  const flowerStrings = [0, 1, 2].map((i) => {
+    const y0 = 600 + i * 44;
+    return `<path d="M 180 ${y0} Q 506 ${y0 + 46} 832 ${y0}" fill="none" stroke="#8a6a3a" stroke-width="2" />
+    ${Array.from({ length: 12 }, (_, j) => {
+      const x = 200 + j * 56;
+      const y = y0 + Math.sin((j / 11) * Math.PI) * 34;
+      return `<circle cx="${x}" cy="${y}" r="10" fill="${j % 2 ? '#f4b53f' : '#e88b23'}" stroke="#7a3e08" stroke-width="1.5" />`;
+    }).join('')}`;
+  }).join('\n');
+  const lamps = Array.from({ length: 6 }, (_, i) => {
+    const x = 170 + i * 135;
+    return `<ellipse cx="${x}" cy="928" rx="24" ry="9" fill="#c79232" />
+    <path d="M ${x - 7} 922 Q ${x} 896 ${x + 7} 922 Z" fill="#f5b921" />`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="tp-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6c98a" />
+      <stop offset="55%" stop-color="#f0a868" />
+      <stop offset="100%" stop-color="#e07840" />
+    </linearGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#tp-sky)" />
+  <circle cx="506" cy="240" r="72" fill="#fdf3d3" opacity="0.95" />
+  <circle cx="506" cy="240" r="96" fill="none" stroke="#fdf3d3" stroke-width="2" opacity="0.5" stroke-dasharray="4 10" />
+  ${tiers}
+  <polygon points="506,60 540,116 472,116" fill="#d4a64a" stroke="#5c2f1a" stroke-width="3" />
+  <circle cx="506" cy="132" r="14" fill="#faf0de" stroke="#5c2f1a" stroke-width="3" />
+  <rect x="120" y="520" width="772" height="40" rx="6" fill="#87381a" stroke="#d4a64a" stroke-width="3" />
+  ${pillars}
+  ${flowerStrings}
+  <rect x="120" y="880" width="772" height="80" fill="#7c3318" />
+  <rect x="120" y="872" width="772" height="10" fill="#d4a64a" />
+  ${lamps}
+  <rect x="44" y="44" width="924" height="924" fill="none" stroke="#f6dfb8" stroke-width="3" opacity="0.7" />
+</svg>`;
+}
+
+function buildTempleStorySvg() {
+  const baskets = [0, 1].map((i) => {
+    const x = 250 + i * 512;
+    const colors = i === 0 ? ['#fdf8ec', '#e8c85a'] : ['#e88b23', '#f4b53f'];
+    const flowers = Array.from({ length: 7 }, (_, j) => {
+      const fx = x - 54 + j * 18;
+      const fy = 700 - Math.abs(j - 3) * 12;
+      return `<circle cx="${fx}" cy="${fy}" r="13" fill="${colors[j % 2]}" stroke="#7a3e08" stroke-width="1.5" />`;
+    }).join('\n');
+    return `<path d="M ${x - 70} 706 L ${x + 70} 706 L ${x + 52} 800 L ${x - 52} 800 Z" fill="#8a5a2b" stroke="#5c2f1a" stroke-width="3" />
+    <rect x="${x - 78}" y="700" width="156" height="12" rx="4" fill="#a06a35" stroke="#5c2f1a" stroke-width="2" />
+    ${flowers}`;
+  }).join('\n');
+  const birds = [[300, 210], [360, 180], [660, 200], [720, 168]].map(([x, y]) =>
+    `<path d="M ${x} ${y} Q ${x + 12} ${y - 10} ${x + 24} ${y} Q ${x + 36} ${y - 10} ${x + 48} ${y}" fill="none" stroke="#5c2f1a" stroke-width="3" stroke-linecap="round" />`,
+  ).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1012 1012" width="1012" height="1012">
+  <defs>
+    <linearGradient id="ts-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbeecb" />
+      <stop offset="60%" stop-color="#f3d9a8" />
+      <stop offset="100%" stop-color="#e8c48d" />
+    </linearGradient>
+    <linearGradient id="ts-stone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c9683b" />
+      <stop offset="100%" stop-color="#87381a" />
+    </linearGradient>
+  </defs>
+  <rect width="1012" height="1012" fill="url(#ts-sky)" />
+  <circle cx="506" cy="200" r="58" fill="#fdf3d3" opacity="0.9" />
+  ${birds}
+  <rect x="44" y="44" width="924" height="924" fill="none" stroke="#b4552d" stroke-width="4" opacity="0.55" />
+  <path d="M 150 920 L 150 300 C 150 160 300 90 506 80 C 712 90 862 160 862 300 L 862 920 Z" fill="url(#ts-stone)" stroke="#5c2f1a" stroke-width="5" />
+  <path d="M 190 920 L 190 320 C 190 196 322 130 506 120 C 690 130 822 196 822 320 L 822 920 Z" fill="#f9ecdc" stroke="#d4a64a" stroke-width="4" />
+  <path d="M 240 920 L 240 360 C 240 250 350 180 506 172 C 662 180 772 250 772 360 L 772 920 Z" fill="#4e1e0f" />
+  <circle cx="506" cy="180" r="30" fill="#faf0de" stroke="#d4a64a" stroke-width="4" />
+  <circle cx="506" cy="180" r="12" fill="#b4552d" />
+  <path d="M 506 210 L 506 260" stroke="#d4a64a" stroke-width="4" />
+  <path d="M 240 560 Q 506 500 772 560" fill="none" stroke="#d4a64a" stroke-width="3" stroke-dasharray="10 8" opacity="0.8" />
+  <g>
+    <path d="M 420 620 L 420 920 M 592 620 L 592 920" stroke="#d4a64a" stroke-width="3" opacity="0.6" />
+    <ellipse cx="506" cy="640" rx="60" ry="90" fill="none" stroke="#d4a64a" stroke-width="3" />
+    <ellipse cx="506" cy="640" rx="34" ry="56" fill="#f6dfb8" opacity="0.9" />
+  </g>
+  ${baskets}
+  <rect x="120" y="900" width="772" height="40" rx="4" fill="#b4552d" stroke="#d4a64a" stroke-width="3" />
+</svg>`;
+}
+
 const specs = [
   { id: 'emerald-arch', build: buildEmeraldArchSvg },
   { id: 'temple-doors', build: buildTempleDoorsSvg },
   { id: 'sealed-in-gold', build: buildSealedInGoldSvg },
   { id: 'peacock-hall-3d', build: buildPeacockHall3dSvg },
+  { id: 'emerald-details', build: buildEmeraldDetailsSvg },
+  { id: 'emerald-pavilion', build: buildEmeraldPavilionSvg },
+  { id: 'emerald-story', build: buildEmeraldStorySvg },
+  { id: 'temple-details', build: buildTempleDetailsSvg },
+  { id: 'temple-pavilion', build: buildTemplePavilionSvg },
+  { id: 'temple-story', build: buildTempleStorySvg },
 ];
 
 async function main() {

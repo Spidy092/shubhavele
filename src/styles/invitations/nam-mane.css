@@ -1,0 +1,1695 @@
+/* Nam Mane — self-contained per-template housewarming stylesheet
+   Palette: clay #f1e6cf, teak #7a4a2b, brass #c9973f, terracotta #b4552d, leaf green #5a6b3f, ink #2e2118. */
+
+.nm {
+  --nm-clay: #f1e6cf;
+  --nm-clay-bright: #f8f1e3;
+  --nm-clay-deep: #e2d1b1;
+  --nm-teak: #7a4a2b;
+  --nm-teak-dark: #4f2d18;
+  --nm-brass: #c9973f;
+  --nm-brass-bright: #e5be6c;
+  --nm-brass-ink: #6e4e13;
+  --nm-terracotta: #b4552d;
+  --nm-terracotta-dark: #8c3d1c;
+  --nm-leaf: #5a6b3f;
+  --nm-leaf-dark: #3e4b2a;
+  --nm-ink: #2e2118;
+  --nm-ink-soft: #594335;
+  --nm-chalk: #fffdf7;
+  --nm-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", Georgia, serif;
+  --nm-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --nm-shadow: 0 16px 32px rgba(46, 33, 24, 0.1), 0 4px 10px rgba(122, 74, 43, 0.08);
+  --nm-wrap: min(calc(100% - 1.5rem), 70rem);
+
+  min-height: 100vh;
+  background-color: var(--nm-clay);
+  background-image:
+    radial-gradient(780px 380px at 14% 4%, rgba(90, 107, 63, 0.1) 0%, transparent 62%),
+    radial-gradient(720px 380px at 88% 36%, rgba(180, 85, 45, 0.09) 0%, transparent 60%),
+    radial-gradient(660px 380px at 50% 82%, rgba(201, 151, 63, 0.11) 0%, transparent 62%);
+  color: var(--nm-ink);
+  font-family: var(--nm-sans);
+  line-height: 1.65;
+  overflow-x: clip;
+  position: relative;
+}
+
+body.nm-locked {
+  overflow: hidden;
+}
+
+.nm ::selection {
+  background: var(--nm-brass-bright);
+  color: var(--nm-ink);
+}
+
+.nm :where(button, [role="button"], select, summary, input, textarea, a.nm-btn, a.nm-utility, a.nm-text-action) {
+  min-height: 44px;
+}
+
+.nm :focus-visible {
+  outline: 2.5px solid var(--nm-teak-dark);
+  outline-offset: 3px;
+}
+
+.nm-wrap {
+  width: var(--nm-wrap);
+  margin-inline: auto;
+}
+
+/* ---------- Cover overlay: carved teak front door swinging open to reveal lit doorway ---------- */
+html:not(.js) .nm-cover {
+  display: none !important;
+}
+
+.nm-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow-y: auto;
+  background:
+    radial-gradient(560px 360px at 50% 35%, rgba(201, 151, 63, 0.2), transparent 68%),
+    linear-gradient(180deg, #3a2011 0%, var(--nm-teak-dark) 100%);
+  transition: opacity 0.28s ease 0.36s;
+}
+
+.nm-cover--open,
+.nm-cover.opened {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nm-cover--gone {
+  display: none;
+}
+
+.nm-cover-doorframe {
+  position: relative;
+  width: min(430px, 100%);
+  padding: 12px;
+  border-radius: 14px;
+  background: #2e2118;
+  border: 2px solid var(--nm-brass);
+  box-shadow: 0 28px 58px rgba(16, 9, 4, 0.6);
+  perspective: 1200px;
+}
+
+.nm-cover-lit-doorway {
+  position: absolute;
+  inset: 12px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 44%, #fff6dd 0%, #e5be6c 38%, #b4552d 85%, #4f2d18 100%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.nm-cover-lamp-glow {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 253, 247, 0.85) 0%, transparent 70%);
+}
+
+.nm-cover-lamp-svg {
+  position: relative;
+  z-index: 1;
+}
+
+.nm-cover-door {
+  position: relative;
+  z-index: 2;
+  border-radius: 10px;
+  padding: 16px 14px 22px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(46, 33, 24, 0.08) 0 18px,
+      transparent 18px 36px
+    ),
+    linear-gradient(180deg, #885433 0%, var(--nm-teak) 56%, #613920 100%);
+  border: 2px solid var(--nm-brass);
+  box-shadow: inset 0 0 0 6px rgba(79, 45, 24, 0.55);
+  text-align: center;
+  transform-origin: left center;
+  transition: transform 0.52s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.nm-cover--open .nm-cover-door,
+.nm-cover.opened .nm-cover-door {
+  transform: rotateY(-84deg) translateX(-14%);
+}
+
+.nm-cover-toran {
+  margin: 0 auto 10px;
+  max-width: 300px;
+}
+
+.nm-cover-toran svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.nm-cover-plaque {
+  background: var(--nm-clay);
+  border: 1.5px solid var(--nm-brass);
+  border-radius: 10px;
+  padding: 18px 14px 20px;
+  color: var(--nm-ink);
+  box-shadow: 0 10px 22px rgba(30, 18, 10, 0.32);
+}
+
+.nm-cover-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-leaf-dark);
+  margin: 0;
+}
+
+.nm-cover-greeting {
+  font-family: var(--nm-sans);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--nm-terracotta-dark);
+  margin: 6px 0 2px;
+}
+
+.nm-cover-names {
+  font-family: var(--nm-serif);
+  font-weight: 600;
+  font-size: clamp(1.9rem, 7vw, 2.55rem);
+  line-height: 1.06;
+  color: var(--nm-teak-dark);
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.nm-cover-names .nm-amp {
+  font-style: italic;
+  color: var(--nm-terracotta);
+  font-size: 0.88em;
+}
+
+.nm-cover-date {
+  font-family: var(--nm-serif);
+  font-size: 0.96rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-ink);
+  margin: 4px 0 2px;
+}
+
+.nm-cover-place {
+  font-size: 0.85rem;
+  color: var(--nm-ink-soft);
+  margin: 0 0 16px;
+}
+
+.nm-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: 1.5px solid var(--nm-brass-bright);
+  border-radius: 999px;
+  background: var(--nm-teak-dark);
+  color: var(--nm-chalk);
+  font-family: var(--nm-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  cursor: pointer;
+  box-shadow: 0 10px 20px rgba(46, 33, 24, 0.28);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.nm-cover-btn:hover {
+  transform: translateY(-1px);
+  background: var(--nm-terracotta-dark);
+}
+
+.nm-cover-btn:focus-visible {
+  outline: 3px solid var(--nm-teak-dark);
+  outline-offset: 4px;
+}
+
+.nm-cover-knocker {
+  margin: 14px auto 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3.5px solid var(--nm-brass-bright);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+}
+
+.nm-cover-knocker span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nm-brass);
+}
+
+/* ---------- Demo Header ---------- */
+.nm-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  min-height: 70px;
+  border-bottom: 1.5px solid var(--nm-teak);
+  position: relative;
+  z-index: 2;
+}
+
+.nm-demo-header > div {
+  display: flex;
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.nm-demo-header > div span {
+  font-size: 0.82rem;
+  color: var(--nm-ink-soft);
+}
+
+.nm-demo-header > div a,
+.nm-demo-footer-bar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--nm-teak-dark);
+}
+
+@media (max-width: 760px) {
+  .nm-demo-header > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-block: 0.25rem;
+  }
+  .nm-demo-header > div span {
+    font-size: 0.74rem;
+  }
+  .nm-demo-header > div a {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Main Column & Shared Typography ---------- */
+.nm-column {
+  position: relative;
+  z-index: 2;
+  width: var(--nm-wrap);
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 0 0 64px;
+}
+
+.nm-section {
+  padding: 36px 0 12px;
+}
+
+@media (min-width: 760px) {
+  .nm-section {
+    padding: 52px 0 16px;
+  }
+}
+
+.nm-section-head {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.nm-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-variant-caps: all-small-caps;
+  color: var(--nm-terracotta-dark);
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.nm-title {
+  font-family: var(--nm-serif);
+  font-weight: 600;
+  font-size: clamp(1.85rem, 6vw, 2.55rem);
+  color: var(--nm-teak-dark);
+  margin: 0;
+  line-height: 1.08;
+}
+
+.nm-lead {
+  font-size: 1rem;
+  line-height: 1.72;
+  color: var(--nm-ink-soft);
+  margin: 0;
+  max-width: 58ch;
+  overflow-wrap: anywhere;
+}
+
+.nm-lead--center {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.nm-divider {
+  margin: 26px auto 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 24rem;
+}
+
+.nm-divider span {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--nm-brass), transparent);
+}
+
+/* ---------- Scroll reveal (JS-gated) ---------- */
+html.js .nm-rv {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s cubic-bezier(0.22, 0.8, 0.3, 1), transform 0.6s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js .nm-rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- (1) Hero — Threshold Bar + Doorway Art Left / Host Details Right ---------- */
+.nm-hero {
+  padding-top: 20px;
+}
+
+.nm-threshold-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--nm-leaf-dark);
+  color: var(--nm-chalk);
+  border-bottom: 3px solid var(--nm-brass);
+  border-radius: 10px 10px 0 0;
+}
+
+.nm-greeting-pill {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--nm-brass-bright);
+  letter-spacing: 0.02em;
+}
+
+.nm-lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--nm-brass-bright);
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 253, 247, 0.1);
+}
+
+.nm-lang-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--nm-chalk);
+  padding: 0 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nm-lang-toggle button[aria-pressed="true"] {
+  background: var(--nm-brass-bright);
+  color: var(--nm-ink);
+}
+
+.nm-lang-toggle button:focus-visible {
+  outline: 2px solid var(--nm-chalk);
+  outline-offset: -3px;
+}
+
+.nm-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 20px 14px 26px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  box-shadow: var(--nm-shadow);
+}
+
+@media (min-width: 820px) {
+  .nm-hero-grid {
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 36px;
+    padding: 34px 34px 38px;
+  }
+}
+
+.nm-scene {
+  position: relative;
+  width: min(400px, 100%);
+  margin: 0 auto;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: var(--nm-teak);
+  border: 2px solid var(--nm-teak-dark);
+  box-shadow: var(--nm-shadow);
+  perspective: 1200px;
+}
+
+.nm-scene-toran {
+  margin-bottom: 6px;
+}
+
+.nm-scene-toran svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.nm-scene-inner {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.nm-scene-img {
+  width: 100%;
+  display: block;
+  border-radius: 6px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  backface-visibility: hidden;
+  transition: transform 0.72s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.nm-scene.flipped .nm-scene-img {
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
+.nm-scene-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(280px 180px at 50% 18%, rgba(229, 190, 108, 0.2), transparent 72%),
+    linear-gradient(180deg, var(--nm-teak) 0%, var(--nm-teak-dark) 100%);
+  color: var(--nm-clay-bright);
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  overflow-y: auto;
+  border: 1.5px solid var(--nm-brass);
+  backface-visibility: hidden;
+  transform: rotateY(-180deg);
+  transition: transform 0.72s cubic-bezier(0.22, 0.8, 0.3, 1);
+  pointer-events: none;
+}
+
+.nm-scene.flipped .nm-scene-back {
+  transform: rotateY(0deg);
+  pointer-events: auto;
+}
+
+.nm-scene-back-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--nm-brass-bright);
+  font-weight: 700;
+}
+
+.nm-scene-back-title {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.3rem, 4.5vw, 1.65rem);
+  line-height: 1.15;
+  color: var(--nm-chalk);
+}
+
+.nm-scene-back-body {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--nm-clay);
+  max-width: 34ch;
+}
+
+.nm-scene-caption {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--nm-teak-dark);
+  color: var(--nm-brass-bright);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  text-align: center;
+}
+
+.nm-hero-copy {
+  min-width: 0;
+}
+
+.nm-salutation {
+  font-family: var(--nm-serif);
+  font-style: italic;
+  font-size: 1.26rem;
+  font-weight: 600;
+  color: var(--nm-leaf-dark);
+  margin: 0 0 8px;
+}
+
+.nm-hero-names {
+  font-family: var(--nm-serif);
+  font-weight: 600;
+  font-size: clamp(2.45rem, 10vw, 4.25rem);
+  color: var(--nm-teak-dark);
+  line-height: 0.98;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.nm-hero-subtitle {
+  font-family: var(--nm-serif);
+  font-style: italic;
+  font-size: clamp(1.1rem, 3.8vw, 1.4rem);
+  color: var(--nm-terracotta-dark);
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+
+.nm-hero-date {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.04rem, 3.4vw, 1.24rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-teak-dark);
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--nm-clay-deep);
+}
+
+.nm-hero-place {
+  font-size: 0.82rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-ink-soft);
+  margin: 6px 0 0;
+}
+
+.nm-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+  .nm-stage-actions {
+    padding-right: 58px;
+  }
+}
+
+/* ---------- Buttons & Cards ---------- */
+.nm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  appearance: none;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1.5px solid var(--nm-teak);
+  color: var(--nm-teak-dark);
+  background: var(--nm-clay-bright);
+  font-family: var(--nm-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  padding: 12px 22px;
+  border-radius: 999px;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  box-shadow: 0 6px 16px rgba(46, 33, 24, 0.12);
+  text-align: center;
+}
+
+.nm-btn:hover {
+  transform: translateY(-1px);
+  background: var(--nm-clay);
+}
+
+.nm-btn--solid {
+  background: var(--nm-teak-dark);
+  color: var(--nm-chalk);
+  border-color: var(--nm-teak-dark);
+}
+
+.nm-btn--solid:hover {
+  background: var(--nm-terracotta-dark);
+  border-color: var(--nm-terracotta-dark);
+  color: var(--nm-chalk);
+}
+
+.nm-utility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.05rem;
+  border: 1.5px solid var(--nm-teak);
+  border-radius: 999px;
+  background: var(--nm-clay-bright);
+  color: var(--nm-teak-dark);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nm-utility:hover {
+  background: var(--nm-clay-deep);
+}
+
+.nm-text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--nm-teak-dark);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.nm-btn-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+.nm-card {
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-brass);
+  border-radius: 12px;
+  box-shadow: var(--nm-shadow);
+  padding: 20px 14px;
+}
+
+@media (min-width: 600px) {
+  .nm-card {
+    padding: 28px 28px;
+  }
+}
+
+/* ---------- (2) Our New Home — Story Card + 3 Milestones ---------- */
+.nm-home-story {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: center;
+  padding: 18px 14px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  border-radius: 12px;
+  box-shadow: var(--nm-shadow);
+}
+
+@media (min-width: 720px) {
+  .nm-home-story {
+    grid-template-columns: 0.88fr 1.12fr;
+    gap: 30px;
+    padding: 26px 28px;
+  }
+}
+
+.nm-story-art {
+  margin: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid var(--nm-brass);
+}
+
+.nm-story-art img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.nm-story-copy {
+  min-width: 0;
+}
+
+.nm-story-lead-title {
+  font-family: var(--nm-serif);
+  font-style: italic;
+  font-size: clamp(1.45rem, 4.5vw, 1.95rem);
+  color: var(--nm-teak-dark);
+  margin: 0 0 10px;
+}
+
+.nm-milestones-wrap {
+  margin-top: 26px;
+}
+
+.nm-subhead {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.35rem, 4vw, 1.7rem);
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  margin: 0 0 14px;
+  text-align: center;
+}
+
+.nm-milestones-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 700px) {
+  .nm-milestones-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.nm-milestone {
+  padding: 18px 16px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-brass);
+  border-top: 4px solid var(--nm-leaf);
+  border-radius: 10px;
+  box-shadow: var(--nm-shadow);
+  min-width: 0;
+}
+
+.nm-milestone-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nm-milestone-pin {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--nm-teak-dark);
+  color: var(--nm-brass-bright);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.nm-milestone-year {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-terracotta-dark);
+}
+
+.nm-milestone h4 {
+  font-family: var(--nm-serif);
+  font-size: 1.28rem;
+  line-height: 1.2;
+  color: var(--nm-teak-dark);
+  margin: 0 0 6px;
+}
+
+.nm-milestone p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--nm-ink-soft);
+}
+
+/* ---------- (3) The Day — Relaxed Timeline (#details) ---------- */
+.nm-utility-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.nm-dayof-banner {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--nm-brass);
+  background: var(--nm-clay-bright);
+  color: var(--nm-teak-dark);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: center;
+  max-width: 100%;
+}
+
+.nm-guest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.nm-status {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  min-height: 1.2em;
+}
+
+.nm-timeline-card {
+  margin-top: 20px;
+  padding: 20px 16px 26px;
+  border-radius: 12px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  box-shadow: var(--nm-shadow);
+}
+
+@media (min-width: 600px) {
+  .nm-timeline-card {
+    padding: 28px 30px;
+  }
+}
+
+.nm-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--nm-leaf);
+}
+
+.nm-timeline-head h3 {
+  font-family: var(--nm-serif);
+  font-size: 1.7rem;
+  color: var(--nm-teak-dark);
+  margin: 0;
+}
+
+.nm-timezone {
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-leaf-dark);
+  margin: 0;
+}
+
+.nm-timeline {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0 0 0 14px;
+  border-left: 2.5px solid var(--nm-brass);
+  display: grid;
+  gap: 18px;
+}
+
+.nm-timeline-item {
+  position: relative;
+  padding-left: 20px;
+}
+
+.nm-timeline-dot {
+  position: absolute;
+  left: -23px;
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--nm-leaf);
+  border: 2.5px solid var(--nm-clay-bright);
+  box-shadow: 0 0 0 1.5px var(--nm-teak);
+}
+
+.nm-timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--nm-clay);
+  border: 1px solid var(--nm-clay-deep);
+}
+
+@media (min-width: 560px) {
+  .nm-timeline-body {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+  }
+}
+
+.nm-timeline-time {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.22rem, 4vw, 1.48rem);
+  font-weight: 700;
+  color: var(--nm-terracotta-dark);
+  white-space: nowrap;
+}
+
+.nm-timeline-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(0.98rem, 3.2vw, 1.1rem);
+  font-weight: 600;
+  color: var(--nm-ink);
+}
+
+.nm-timeline-step {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--nm-clay-bright);
+  border: 1px solid var(--nm-brass);
+  color: var(--nm-teak-dark);
+}
+
+/* ---------- (4) Find Our Home ---------- */
+.nm-venue-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+  align-items: center;
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  box-shadow: var(--nm-shadow);
+}
+
+@media (min-width: 720px) {
+  .nm-venue-card {
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 30px;
+    padding: 28px 30px;
+  }
+}
+
+.nm-venue-name {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.55rem, 5vw, 2.05rem);
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  margin: 2px 0 4px;
+}
+
+.nm-venue-city {
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-leaf-dark);
+  margin: 0 0 12px;
+}
+
+.nm-venue-actions {
+  margin-top: 18px;
+}
+
+.nm-venue-art {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid var(--nm-brass);
+}
+
+.nm-venue-art img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- (5) Countdown — Brass Door-Knocker Tiles ---------- */
+.nm-knocker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+@media (min-width: 600px) {
+  .nm-knocker-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.nm-knocker-tile {
+  padding: 20px 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--nm-teak) 0%, var(--nm-teak-dark) 100%);
+  border: 2px solid var(--nm-brass);
+  box-shadow: var(--nm-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.nm-knocker-ring {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 4px solid var(--nm-brass-bright);
+  background: var(--nm-clay-bright);
+  box-shadow: inset 0 2px 6px rgba(46, 33, 24, 0.25), 0 6px 12px rgba(0, 0, 0, 0.25);
+  display: grid;
+  place-items: center;
+}
+
+.nm-knocker-ring::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--nm-brass-bright);
+  border: 2px solid var(--nm-teak-dark);
+}
+
+.nm-cd-num {
+  font-family: var(--nm-serif);
+  font-size: clamp(1.85rem, 5.5vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--nm-teak-dark);
+}
+
+.nm-cd-lbl {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-brass-bright);
+}
+
+.nm-countdown {
+  margin-top: 16px;
+  font-family: var(--nm-serif);
+  font-style: italic;
+  font-size: 1.24rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+}
+
+/* ---------- (6) Gallery — Home Art Grid + Lightbox ---------- */
+.nm-gallery-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 640px) {
+  .nm-gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.nm-gallery-card {
+  margin: 0;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--nm-shadow);
+  min-width: 0;
+}
+
+.nm-gallery-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.nm-gallery-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.nm-gallery-card:hover img {
+  transform: scale(1.04);
+}
+
+.nm-gallery-card figcaption {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1.5px solid var(--nm-brass);
+}
+
+.nm-gallery-tag {
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-leaf-dark);
+}
+
+.nm-gallery-caption {
+  font-family: var(--nm-serif);
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+}
+
+.nm-hint {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--nm-ink-soft);
+  font-weight: 600;
+}
+
+.nm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(46, 33, 24, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+}
+
+.nm-lightbox img {
+  max-width: min(560px, 100%);
+  max-height: 74vh;
+  width: auto;
+  border-radius: 10px;
+  border: 3px solid var(--nm-brass);
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
+}
+
+.nm-lightbox-caption {
+  color: var(--nm-clay);
+  font-family: var(--nm-serif);
+  font-style: italic;
+  font-size: 1.24rem;
+  text-align: center;
+}
+
+.nm-lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid var(--nm-brass-bright);
+  background: var(--nm-teak-dark);
+  color: var(--nm-chalk);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.nm-lightbox-close:focus-visible {
+  outline: 2px solid var(--nm-chalk);
+  outline-offset: 3px;
+}
+
+/* ---------- (7) House Blessings — Wishes Wall ---------- */
+.nm-wishes-list {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 600px) {
+  .nm-wishes-list {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+.nm-wishes-list .wish-card {
+  padding: 18px 16px;
+  border-radius: 10px;
+  background: var(--nm-clay-bright);
+  border: 1px solid var(--nm-clay-deep);
+  border-left: 4px solid var(--nm-terracotta);
+  box-shadow: var(--nm-shadow);
+}
+
+.nm-wishes-list .wish-card p {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  color: var(--nm-ink);
+}
+
+.nm-wishes-list .wish-author {
+  display: block;
+  padding-top: 8px;
+  border-top: 1px solid var(--nm-clay-deep);
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-leaf-dark);
+}
+
+.nm-wish-form {
+  margin-top: 18px;
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-brass);
+  display: grid;
+  gap: 12px;
+}
+
+.nm-wish-form label,
+.nm-attendance-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-teak-dark);
+  min-width: 0;
+}
+
+.nm-wish-form input,
+.nm-wish-form textarea,
+.nm-attendance-form input,
+.nm-attendance-form select,
+.nm-attendance-form textarea,
+.nm-edit-form input,
+.nm-edit-form textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--nm-teak);
+  border-radius: 8px;
+  background: var(--nm-clay);
+  color: var(--nm-ink);
+  font-family: var(--nm-sans);
+  font-size: 1rem;
+}
+
+.nm-wish-status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  min-height: 1.2em;
+}
+
+/* ---------- (8) Simple Attendance Form ---------- */
+.nm-attendance-intro {
+  margin-bottom: 16px;
+}
+
+.nm-attendance-form {
+  display: grid;
+  gap: 14px;
+}
+
+.nm-attendance-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .nm-attendance-fields {
+    grid-template-columns: 1.4fr 0.6fr;
+  }
+}
+
+.nm-attendance-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.nm-attendance-status {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--nm-leaf-dark);
+  min-height: 1.2em;
+}
+
+/* ---------- (9) Gift QR ---------- */
+.nm-gift-card {
+  display: grid;
+  gap: 18px;
+  align-items: center;
+  text-align: center;
+  padding: 22px 18px;
+  border-radius: 12px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-teak);
+  box-shadow: var(--nm-shadow);
+}
+
+@media (min-width: 580px) {
+  .nm-gift-card {
+    grid-template-columns: auto 1fr;
+    text-align: left;
+  }
+}
+
+.nm-gift-qr-frame {
+  justify-self: center;
+  padding: 10px;
+  background: #ffffff;
+  border: 2px solid var(--nm-brass);
+  border-radius: 10px;
+}
+
+.nm-gift-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--nm-clay);
+  border: 1px solid var(--nm-brass);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--nm-teak-dark);
+}
+
+.nm-gift-copy .nm-title {
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  margin-bottom: 6px;
+}
+
+.nm-gift-copy p:last-child {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--nm-ink-soft);
+}
+
+/* ---------- (10) Blessing ---------- */
+.nm-blessing-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.nm-blessing-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nm-blessing-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+}
+
+.nm-blessing-status {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  min-height: 1.2em;
+}
+
+/* ---------- (11) Edit Preview ---------- */
+.nm-edit-section details {
+  border-radius: 12px;
+  background: var(--nm-clay-bright);
+  border: 1.5px solid var(--nm-brass);
+  box-shadow: var(--nm-shadow);
+  padding: 14px 16px;
+}
+
+.nm-edit-section summary {
+  font-family: var(--nm-serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.nm-edit-section details > p {
+  color: var(--nm-ink-soft);
+  font-size: 0.92rem;
+  margin-top: 8px;
+}
+
+.nm-edit-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (min-width: 580px) {
+  .nm-edit-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.nm-edit-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--nm-teak-dark);
+  min-width: 0;
+}
+
+.nm-edit-message,
+.nm-edit-preview,
+.nm-edit-actions,
+.nm-edit-status {
+  grid-column: 1 / -1;
+}
+
+.nm-edit-preview {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--nm-clay);
+  border: 1px dashed var(--nm-terracotta);
+}
+
+.nm-edit-preview-title {
+  font-family: var(--nm-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  margin: 4px 0;
+}
+
+.nm-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nm-edit-status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--nm-teak-dark);
+  min-height: 1.2em;
+}
+
+/* ---------- Demo Footer ---------- */
+.nm-demo-footer {
+  padding: 34px 0 44px;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+
+.nm-mono {
+  font-family: var(--nm-serif);
+  font-size: 1.8rem;
+  color: var(--nm-teak-dark);
+  letter-spacing: 0.16em;
+  margin: 0;
+}
+
+.nm-footer-hosts {
+  color: var(--nm-ink-soft);
+  font-size: 0.94rem;
+  line-height: 1.7;
+  margin-top: 8px;
+}
+
+.nm-footer-tag {
+  font-size: 0.92rem;
+  color: var(--nm-leaf-dark);
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.nm-demo-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1.5px solid var(--nm-teak);
+}
+
+/* ---------- Floating Music Button ---------- */
+.nm-music-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--nm-brass-bright);
+  background: var(--nm-teak-dark);
+  color: var(--nm-chalk);
+  box-shadow: 0 12px 24px rgba(46, 33, 24, 0.34);
+  display: grid;
+  place-items: center;
+}
+
+.nm-bars {
+  display: flex;
+  gap: 2.5px;
+  align-items: flex-end;
+  height: 18px;
+}
+
+.nm-bars i {
+  width: 3.5px;
+  background: var(--nm-chalk);
+  border-radius: 2px;
+  height: 6px;
+}
+
+.nm-music-fab.playing .nm-bars i {
+  animation: nmEq 0.7s ease-in-out infinite alternate;
+}
+
+.nm-music-fab.playing .nm-bars i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.nm-music-fab.playing .nm-bars i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.nm-music-fab.playing .nm-bars i:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
+@keyframes nmEq {
+  from {
+    height: 5px;
+  }
+  to {
+    height: 17px;
+  }
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .nm *,
+  .nm *::before,
+  .nm *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+
+  html.js .nm-rv {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .nm-cover,
+  .nm-cover-door,
+  .nm-scene-img,
+  .nm-scene-back {
+    transition-duration: 0.001s !important;
+  }
+}

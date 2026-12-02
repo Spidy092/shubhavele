@@ -1,0 +1,740 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/mallige-morning.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 760px) calc(100vw - 40px), 320px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+const eventTimeFormatted = `${formatTime(localDate.split('T')[1])} IST`;
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((p) => p.trim());
+const venueHeading = venueParts[0] || 'Lalbagh Botanical Garden';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const storyArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Jasmine & brass on the verandah' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Fresh mallige buds on cream linen' },
+  { src: storyArt.src, alt: storyArt.alt, caption: 'Dawn light through the teak pillars' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const morningNotes = [
+  'Freshly brewed Chikmagalur filter coffee & jasmine garlands',
+  'The morning ceremony in the sunlit glasshouse lawn',
+  'Traditional South Indian lunch under the banyan shade',
+];
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="mm" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- 1. Full-screen morning cover -->
+    <div class="mm-cover" data-mm-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="mm-cover-card">
+        <svg class="mm-cover-sun" width="120" height="58" viewBox="0 0 120 58" aria-hidden="true">
+          <path d="M12 52 H108" stroke="#3e7a4e" stroke-width="1.5" />
+          <path d="M32 52 A28 28 0 0 1 88 52 Z" fill="#e8a33d" opacity="0.88" />
+          <path d="M60 10 V18 M34 20 L40 26 M86 20 L80 26 M20 36 L28 40 M100 36 L92 40" stroke="#3e7a4e" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="48" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
+          <circle cx="60" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
+          <circle cx="72" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
+        </svg>
+        <p class="mm-cover-kicker">Morning Wedding · Fresh Mallige</p>
+        <p class="mm-cover-names">
+          {firstPartner}
+          {secondPartner && <><span class="mm-amp"> &amp; </span>{secondPartner}</>}
+        </p>
+        <p class="mm-cover-date">{coverDateLabel}</p>
+        <p class="mm-cover-place">{template.city}</p>
+        <button class="mm-btn mm-btn--solid" data-mm-cover-open type="button">Step into the morning</button>
+      </div>
+    </div>
+
+    <!-- Demo header -->
+    <header class="mm-demo-header mm-wrap">
+      <BrandLogo compact />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="mm-main" id="main">
+      <!-- 2. Hero -->
+      <section class="mm-section mm-hero" aria-labelledby="invite-title">
+        <p class="mm-kicker mm-rv">Early Light &amp; Filter Coffee</p>
+        <h1 id="invite-title" class="mm-hero-names mm-rv" data-event-title>{template.title}</h1>
+        <p class="mm-hero-date mm-rv">
+          <time datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
+        </p>
+        <p class="mm-hero-place mm-rv">{heroPlace}</p>
+
+        <figure
+          id="opening-scene"
+          class="mm-scene mm-rv"
+          data-scene={opening.type}
+          style={`--sequence:${opening.duration}ms`}
+        >
+          <div class="mm-scene-inner">
+            <img
+              class="mm-scene-img"
+              src={art.src}
+              srcset={srcsetFor(art.src)}
+              sizes={artSizes}
+              alt={art.alt}
+              width="506"
+              height="506"
+              fetchpriority="high"
+            />
+            <div class="mm-scene-back" data-scene-back aria-hidden="true">
+              <p class="mm-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+              <p class="mm-scene-back-title">{backTitle}</p>
+              <p class="mm-scene-back-body">{backBody}</p>
+            </div>
+          </div>
+        </figure>
+
+        <div class="mm-stage-actions">
+          <button type="button" class="mm-btn mm-btn--solid" data-open aria-controls="opening-scene" hidden>
+            {opening.label}
+          </button>
+          <a href="#details" class="mm-text-action" data-skip>Go to event details</a>
+          <button type="button" class="mm-text-action" data-replay hidden>Back to cover</button>
+          <button type="button" class="mm-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+            See the back
+          </button>
+        </div>
+
+        <!-- Sunrise divider -->
+        <div class="mm-sunrise-divider mm-rv" aria-hidden="true">
+          <span class="mm-line"></span>
+          <svg width="52" height="26" viewBox="0 0 52 26">
+            <path d="M2 23 H50" stroke="#3e7a4e" stroke-width="1.3" />
+            <path d="M14 23 A12 12 0 0 1 38 23 Z" fill="#e8a33d" />
+          </svg>
+          <span class="mm-line"></span>
+        </div>
+      </section>
+
+      <!-- 3. Event Details (#details FIRST) -->
+      <section class="mm-section" id="details" aria-labelledby="details-title">
+        <div class="mm-guest-bar mm-rv">
+          <div class="mm-guest-panel" data-guest-panel>
+            <p class="mm-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="mm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <p class="mm-kicker mm-rv">Come Early for Coffee</p>
+        <h2 id="details-title" class="mm-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="mm-lead mm-rv" data-event-description>{template.description}</p>
+
+        {families && (
+          <div class="mm-families mm-rv">
+            <div class="mm-family-col">
+              <span class="mm-family-label">Parents of the Groom</span>
+              <p class="mm-family-names">{families.groom}</p>
+            </div>
+            <div class="mm-family-col">
+              <span class="mm-family-label">Parents of the Bride</span>
+              <p class="mm-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+
+        <div class="mm-dayof-banner mm-rv" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="mm-guest-tools mm-rv">
+          <button type="button" data-music class="mm-utility" hidden>Play music</button>
+          <button type="button" data-share class="mm-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="mm-status" data-status></p>
+
+        <div class="mm-details-grid mm-rv">
+          {template.schedule.length > 0 && (
+            <div class="mm-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="mm-timezone">India Standard Time</p>
+              <ol class="mm-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="mm-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p class="mm-venue-text" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="mm-venue-actions">
+              <a
+                class="mm-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="mm-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Sunrise Timeline of Events -->
+      <section class="mm-section" aria-labelledby="events-title">
+        <p class="mm-kicker mm-rv">From Coffee to Feast</p>
+        <h2 id="events-title" class="mm-title mm-rv">A Morning in Bloom</h2>
+        <div class="mm-sunrise-timeline mm-rv">
+          <div class="mm-sunrise-arc" aria-hidden="true"></div>
+          <ol class="mm-sunrise-steps">
+            {template.schedule.map((entry, idx) => (
+              <li class="mm-sunrise-step">
+                <span class="mm-sun-dot" aria-hidden="true"></span>
+                <time class="mm-sunrise-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
+                <h3>{entry.label}</h3>
+                <p>{morningNotes[idx] ?? 'Among the garden trees.'}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="mm-btn-row mm-rv">
+          <a
+            class="mm-btn mm-btn--solid"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. The Garden (Venue) -->
+      <section class="mm-section" aria-labelledby="garden-title">
+        <p class="mm-kicker mm-rv">Bengaluru Morning</p>
+        <h2 id="garden-title" class="mm-title mm-rv">The Garden</h2>
+        <div class="mm-garden-grid mm-rv">
+          <div class="mm-garden-art">
+            <img
+              src={storyArt.src}
+              srcset={srcsetFor(storyArt.src)}
+              sizes={artSizes}
+              alt={storyArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+          <div class="mm-garden-copy">
+            <p class="mm-garden-name">{venueHeading}</p>
+            <p class="mm-garden-city">{template.city}</p>
+            <p class="mm-lead">
+              Morning shade beneath hundred-year-old rain trees, a short walk from the West Gate and Lalbagh Metro.
+            </p>
+            {directions && (
+              <div class="mm-btn-row mm-btn-row--left">
+                <a class="mm-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Open in Google Maps
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Countdown + Sunrise Progress Bar (NO cd tiles) -->
+      <section class="mm-section" aria-labelledby="countdown-title">
+        <div class="mm-countdown-card mm-rv">
+          <p class="mm-kicker">Dawn Approaching</p>
+          <h2 id="countdown-title" class="mm-title">Counting Down to Dawn</h2>
+          <p class="mm-countdown" data-countdown hidden></p>
+          <div class="mm-progress-wrap">
+            <progress class="mm-sunrise-progress" data-mm-progress max="100" value="65" aria-label="Progress toward wedding morning"></progress>
+            <span class="mm-progress-caption" data-mm-progress-label>The morning sun is rising</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Story Timeline with Jasmine Buds -->
+      <section class="mm-section" aria-labelledby="story-title">
+        <p class="mm-kicker mm-rv">Along the Way</p>
+        <h2 id="story-title" class="mm-title mm-rv">Our Story So Far</h2>
+        <p class="mm-lead mm-rv">{story?.body ?? template.description}</p>
+        {milestones && milestones.length > 0 && (
+          <div class="mm-timeline mm-rv">
+            {milestones.map((m) => (
+              <article class="mm-milestone">
+                <span class="mm-jasmine-bud" aria-hidden="true"></span>
+                <span class="mm-yr">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 8. Morning Light (Gallery) -->
+      <section class="mm-section" aria-labelledby="gallery-title">
+        <p class="mm-kicker mm-rv">Morning Frames</p>
+        <h2 id="gallery-title" class="mm-title mm-rv">Morning Light</h2>
+        <div class="mm-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="mm-rv">
+              <button
+                type="button"
+                class="mm-gallery-trigger"
+                data-mm-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="mm-hint mm-rv">Select a picture to inspect it full size</p>
+      </section>
+
+      <!-- 9. RSVP (BEFORE Wishes) -->
+      <section class="mm-section" id="rsvp" aria-labelledby="rsvp-title">
+        <p class="mm-kicker mm-rv">Save Your Cup of Coffee</p>
+        <h2 id="rsvp-title" class="mm-title mm-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="mm-card mm-rv">
+          <form class="mm-rsvp-form" data-rsvp>
+            <div class="mm-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="mm-rsvp-row" data-rsvp-row>
+                  <div>
+                    <label class="mm-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="mm-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="mm-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="mm-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="mm-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="mm-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="mm-rsvp-actions">
+              <button type="submit" class="mm-btn mm-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="mm-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 10. Wishes wall -->
+      <section class="mm-section" id="wishes" aria-labelledby="wishes-title">
+        <p class="mm-kicker mm-rv">Morning Notes</p>
+        <h2 id="wishes-title" class="mm-title mm-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="mm-wishes-list mm-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May every morning bring fresh mallige and hot filter coffee at the kitchen table.</p>
+            <span class="wish-author">— Geetha Mami, Jayanagar</span>
+          </li>
+          <li class="wish-card">
+            <p>From Sunday darshini breakfasts to Lalbagh dawn — so thrilled for Kavya and Rohan!</p>
+            <span class="wish-author">— Siddharth &amp; Pooja</span>
+          </li>
+          <li class="wish-card">
+            <p>See you at 8:30 sharp with a cup in hand. Blessings to both families.</p>
+            <span class="wish-author">— Venkat Uncle, Malleswaram</span>
+          </li>
+        </ul>
+        <form class="mm-card mm-wish-form mm-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="mm-btn mm-btn--solid">Leave a wish (demo)</button>
+          <p class="mm-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 11. Gift QR -->
+      <section class="mm-section" id="gift-qr" aria-labelledby="gift-qr-title">
+        <div class="mm-card mm-upi-card mm-rv">
+          <div class="mm-upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#1f4028" />)}
+            </svg>
+          </div>
+          <div class="mm-upi-copy">
+            <p class="mm-upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="mm-title">Blessings &amp; gift QR</h2>
+            <p>No live UPI ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. Blessing -->
+      <section class="mm-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="mm-card mm-blessing-card">
+          <div class="mm-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="mm-blessing-copy">
+            <h2 id="blessing-title" class="mm-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="mm-lead">Shower Kavya &amp; Rohan with virtual jasmine petals.</p>
+            <button type="button" class="mm-btn mm-btn--solid" data-bless>Send a blessing</button>
+            <p class="mm-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. Edit panel -->
+      <section class="mm-section mm-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="mm-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="mm-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="mm-edit-preview">
+              <p class="mm-kicker">Live preview</p>
+              <p class="mm-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {eventTimeFormatted}</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="mm-edit-actions">
+              <button class="mm-btn mm-btn--solid" type="submit">Update preview</button>
+              <button class="mm-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="mm-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="mm-demo-footer mm-wrap">
+      <div class="mm-demo-footer-bar">
+        <BrandLogo />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="mm-music-fab"
+      type="button"
+      data-mm-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" fill="#e8a33d" />
+        <circle cx="12" cy="5" r="2.2" fill="currentColor" />
+        <circle cx="19" cy="12" r="2.2" fill="currentColor" />
+        <circle cx="12" cy="19" r="2.2" fill="currentColor" />
+        <circle cx="5" cy="12" r="2.2" fill="currentColor" />
+      </svg>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="mm-lightbox"
+      data-mm-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="mm-lightbox-close" data-mm-lb-close type="button" aria-label="Close">✕</button>
+      <img data-mm-lb-img src={art.src} alt="" />
+      <p class="mm-lightbox-caption" data-mm-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-mm-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-mm-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-mm-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Sunrise progress bar driven by data-date ---------- */
+    const progressEl = root.querySelector<HTMLProgressElement>('[data-mm-progress]');
+    const progressLabel = root.querySelector<HTMLElement>('[data-mm-progress-label]');
+    const updateProgress = () => {
+      if (!progressEl) return;
+      const targetMs = Date.parse(root.dataset.date ?? '');
+      if (!Number.isFinite(targetMs)) return;
+      const daysRemaining = Math.max(0, (targetMs - Date.now()) / 86400000);
+      const pct = Math.min(100, Math.max(8, Math.round(100 - Math.min(daysRemaining, 365) / 3.65)));
+      progressEl.value = pct;
+      if (progressLabel) {
+        progressLabel.textContent = daysRemaining <= 0 ? 'Wedding morning has arrived' : `${pct}% of the way to wedding dawn`;
+      }
+    };
+    updateProgress();
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('mm-locked');
+        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('mm-cover--open', 'mm-cover--gone');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('mm-cover--open');
+          const duration = Number(root.dataset.duration) || 1000;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('mm-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('mm-cover--open', 'mm-cover--gone');
+        document.body.classList.add('mm-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.mm-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.1 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-mm-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-mm-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-mm-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-mm-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-mm-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+
+    /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
+    const syncAttributeGroup = (selector: string, attrs: string[]) => {
+      const links = [...root.querySelectorAll<HTMLAnchorElement>(selector)];
+      if (links.length < 2) return;
+      const primary = links[0];
+      const syncAll = () => {
+        for (let i = 1; i < links.length; i += 1) {
+          const target = links[i];
+          const href = primary.getAttribute('href');
+          if (href === null) target.removeAttribute('href');
+          else target.setAttribute('href', href);
+          target.hidden = primary.hidden;
+        }
+      };
+      const syncObserver = new MutationObserver(syncAll);
+      syncObserver.observe(primary, { attributes: true, attributeFilter: attrs });
+    };
+
+    syncAttributeGroup('[data-directions]', ['href', 'hidden']);
+    syncAttributeGroup('[data-calendar]', ['href']);
+  }
+</script>

@@ -1,0 +1,299 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitation.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, features, story } = template;
+const isWedding = template.category === 'wedding';
+const weddingScenes = [
+  'lamps',
+  'jasmine',
+  'garlands',
+  'envelope',
+  'kolam',
+  'peacock-arch',
+  'temple-doors',
+  'wax-seal',
+  'card-3d',
+];
+const weddingScene = weddingScenes.includes(opening.type) ? opening.type : undefined;
+const motifCount: Record<string, number> = {
+  lamps: 3,
+  jasmine: 6,
+  garlands: 6,
+  envelope: 2,
+  kolam: 8,
+  'peacock-arch': 6,
+  'temple-doors': 2,
+  'wax-seal': 1,
+  'card-3d': 1,
+};
+const motifs = weddingScene ? (motifCount[weddingScene] ?? 0) : 0;
+const bookChapter = opening.type === 'book' ? story : undefined;
+const cloudCover = opening.type === 'clouds' ? opening.cover : undefined;
+const chapterOpening = Boolean(bookChapter || cloudCover);
+const coverArt = cloudCover ?? art.src;
+const artSources = art.src.replace('.webp', '-small.webp') + ' 380w, ' + art.src + ' 506w';
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 560px';
+const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(date)).replace(' ', 'T');
+const eventDay = localDate.split('T')[0];
+const directions = template.venue ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue) : '';
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+const backArt = story?.art ?? gallery?.[0] ?? art;
+const qrRects: [number, number, number, number][] = [
+  // Top-left finder
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  // Top-right finder
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  // Bottom-left finder
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  // Purely decorative symmetric timing & filler blocks (encodes nothing)
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <div class:list={['invitation', template.theme]} data-invitation data-wedding={isWedding ? '' : undefined} data-wedding-scene={weddingScene} data-chapter-opening={chapterOpening ? '' : undefined} data-date={date} data-duration={opening.duration}>
+    <header class="demo-header wrap">
+      <BrandLogo compact />
+      <div><span>Fictional demo</span><a href="/#collection">All invitations</a></div>
+    </header>
+    <main id="main">
+      <section class="stage wrap" aria-labelledby="invite-title">
+        <div class="stage-copy">
+          <p class="template-name">{template.occasion} <span aria-hidden="true">/</span> {template.name}</p>
+          {template.greeting && <p class="greeting" lang="kn">{template.greeting}</p>}
+          <h1 id="invite-title" data-event-title>{template.title}</h1>
+          <p class="subtitle">{template.subtitle}</p>
+          <p class="on-date"><time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time> <span aria-hidden="true">·</span> {template.city}</p>
+          <div class="stage-actions">
+            <button type="button" class="cta" data-open aria-controls={(chapterOpening || isWedding) ? 'opening-scene' : undefined} hidden>{opening.label}</button>
+            <a href="#details" class="text-action" data-skip>Go to event details</a>
+            {(chapterOpening || isWedding) && <button type="button" class="opening-replay text-action" data-replay hidden>Back to cover</button>}
+            {isWedding && <button type="button" class="opening-flip text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>}
+          </div>
+          {isWedding && <div class="wedding-sound" data-wedding-sound hidden>
+            <button type="button" data-music class="utility" hidden>Play music</button>
+            <span data-sound-hint>Touching the cover starts music.</span>
+          </div>}
+        </div>
+        <figure id="opening-scene" class="scene" data-scene={opening.type} data-cover-alt={bookChapter ? art.alt : cloudCover ? 'Painted blue clouds covering the night sky' : undefined} style={`--sequence:${opening.duration}ms`}>
+          <img src={art.src} srcset={artSources} sizes={artSizes} alt={art.alt} data-opening-art={cloudCover ? '' : undefined} width="506" height="506" fetchpriority="high" />
+          {bookChapter && <img class="chapter-art" data-opening-art src={bookChapter.art.src} alt={bookChapter.art.alt} width="506" height="506" />}
+          {!weddingScene && <div class="scene-decoration" aria-hidden="true">
+            <span class="layer-left">{chapterOpening && <img src={coverArt} srcset={bookChapter ? artSources : undefined} sizes={bookChapter ? artSizes : undefined} alt="" width={cloudCover ? 988 : 506} height={cloudCover ? 988 : 506} />}</span>
+            <span class="layer-right">{cloudCover && <img src={cloudCover} alt="" width="988" height="988" />}</span>
+            <span class="scene-light">✧</span>
+          </div>}
+          {weddingScene && motifs > 0 && <div class="wedding-ornaments" aria-hidden="true">
+            {Array.from({ length: motifs }, (_, index) => <span style={`--motif:${index}`}></span>)}
+          </div>}
+          {isWedding && <div class="wedding-gesture" data-gesture hidden aria-hidden="true">
+            {opening.type === 'lamps' && <div class="lantern-model" data-lantern></div>}
+            {opening.type === 'envelope' && <div class="scratch-card" data-scratch>
+              <span>{opening.cardLine}</span>
+              <strong data-scratch-date>{formatDate(date)}</strong>
+              <canvas></canvas>
+            </div>}
+            {opening.type === 'kolam' && <canvas class="kolam-trail" data-kolam></canvas>}
+            {opening.hint && <span class="gesture-hint" data-gesture-hint>{opening.hint}</span>}
+          </div>}
+          {opening.type === 'lamps' && <button type="button" class="turn-lantern utility" data-turn-lantern hidden>Turn the lantern</button>}
+          {!bookChapter && <figcaption>{template.scene}</figcaption>}
+          {isWedding && <div class="scene-back" data-scene-back aria-hidden="true">
+            <img src={backArt.src} alt="" width="506" height="506" loading="lazy" />
+            <div class="scene-back-copy">
+              <p class="eyebrow" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+              <p class="scene-back-title">{backTitle}</p>
+              <p>{backBody}</p>
+            </div>
+          </div>}
+        </figure>
+      </section>
+      <section class="day-of-section wrap" aria-label="Save the date">
+        <div class="day-of-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+      </section>
+      {bookChapter && <section class="story book-story wrap" aria-labelledby="story-title">
+        <img src={bookChapter.art.src} alt={bookChapter.art.alt} width="506" height="506" loading="lazy" />
+        <div class="story-copy"><h2 id="story-title">{bookChapter.title}</h2><p>{bookChapter.body}</p></div>
+      </section>}
+      <section class="event-details" id="details" aria-labelledby="details-title">
+        {isWedding && <div class="wrap wedding-guest-bar">
+          <div class="guest-greeting-panel" data-guest-panel>
+            <p class="guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>}
+        <div class="wrap details-grid">
+          <div class="event-letter">
+            {!weddingScene && <p class="eyebrow">The invitation</p>}
+            <h2 id="details-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+            <p data-event-description>{template.description}</p>
+            {features.countdown && <p class="countdown" data-countdown hidden></p>}
+            <div class="guest-tools">
+              {features.music && <button type="button" data-music class="utility" hidden>Play music</button>}
+              {features.share && <button type="button" data-share class="utility" hidden>Share demo link</button>}
+              {features.music && <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>}
+            </div>
+            <p role="status" data-status></p>
+          </div>
+          <div class="logistics">
+            {template.schedule.length > 0 && <div><h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3><p class="time-zone">India Standard Time</p><ol>{template.schedule.map(entry => <li><time datetime={entry.time}>{formatTime(entry.time)}</time><span>{entry.label}</span></li>)}</ol></div>}
+            <div class="venue">
+              <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+              <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+              {isWedding && <a class="utility calendar-link" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>}
+              <a class="text-action" data-directions href={directions || undefined} hidden={!directions}>Get directions</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      {isWedding && template.schedule.length > 0 && <section class="rsvp-section wrap" id="rsvp" aria-labelledby="rsvp-title">
+        <div class="rsvp-card">
+          <h2 id="rsvp-title" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+          <form class="rsvp-form" data-rsvp>
+            <div class="rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="rsvp-row" data-rsvp-row>
+                  <div class="rsvp-fn">
+                    <label class="rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span class="rsvp-row-state" data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="rsvp-actions">
+              <button type="submit" class="cta" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">Confirm RSVP (demo)</button>
+            </div>
+            <p class="rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>}
+      {isWedding && <section class="wishes-section wrap" id="wishes" aria-labelledby="wishes-title">
+        <h2 id="wishes-title" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <div class="wishes-layout">
+          <ul class="wishes-list" data-wishes-list>
+            <li class="wish-card">
+              <p>Wishing you both a lifetime of quiet mornings, music, and warm rain.</p>
+              <span class="wish-author">— Rohan &amp; Meera, Mysuru</span>
+            </li>
+            <li class="wish-card">
+              <p>Cannot wait to see the courtyard lit up in marigold and emerald.</p>
+              <span class="wish-author">— Kavitha, Jayanagar</span>
+            </li>
+            <li class="wish-card">
+              <p>Saving both days on our calendar — see you bright and early.</p>
+              <span class="wish-author">— Vikram &amp; Anjali, Indiranagar</span>
+            </li>
+          </ul>
+          <form class="wish-form" data-wish-form>
+            <label>
+              <span>Your name</span>
+              <input type="text" name="author" required maxlength="60" />
+            </label>
+            <label>
+              <span>Your wish</span>
+              <textarea name="message" required maxlength="280" rows="3"></textarea>
+            </label>
+            <button type="submit" class="utility">Leave a wish (demo)</button>
+            <p class="wish-status" role="status" data-wish-status></p>
+          </form>
+        </div>
+      </section>}
+      {story && !bookChapter && <section class="story wrap" aria-labelledby="story-title">
+        <img src={story.art.src} alt={story.art.alt} width="506" height="506" loading="lazy" />
+        <div class="story-copy"><p class="eyebrow" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p><h2 id="story-title">{story.title}</h2><p>{story.body}</p></div>
+      </section>}
+      {gallery && gallery.length > 0 && <section class="gallery wrap" aria-labelledby="gallery-title">
+        <h2 id="gallery-title" data-en="A closer look" data-kn="ಹತ್ತಿರದಿಂದ ನೋಡಿ">A closer look</h2>
+        <div>{gallery.map(image => <img src={image.src} alt={image.alt} width="506" height="506" loading="lazy" />)}</div>
+      </section>}
+      {isWedding && <section class="upi-section wrap" id="gift-qr" aria-labelledby="gift-qr-title">
+        <div class="upi-card">
+          <div class="upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#221b19" />)}
+            </svg>
+          </div>
+          <div class="upi-copy">
+            <p class="upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title">Blessings &amp; gift QR</h2>
+            <p>No live UPI ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>}
+      {isWedding && <section class="wedding-blessing wrap" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="wedding-petals" aria-hidden="true" data-petals></div>
+        <div class="blessing-copy">
+          <h2 id="blessing-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+          <p>Shower the couple with virtual petals in this demo.</p>
+          <button type="button" class="cta" data-bless>Send a blessing</button>
+          <p class="blessing-status" role="status" data-blessing-status></p>
+        </div>
+      </section>}
+      <section class="edit-section wrap" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>{`Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template.${isWedding ? ' Changes appear as you type.' : ''}`}</p>
+          <form data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            {isWedding && <div class="editor-wedding-preview">
+              <p class="eyebrow">Live preview</p>
+              <p class="editor-wedding-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>}
+            <div class="edit-actions"><button class="cta" type="submit">Update preview</button><button class="utility" type="reset">Restore demo values</button></div>
+            <p role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+    <footer class="demo-footer wrap"><BrandLogo /><a href="/#collection">Browse more invitations</a></footer>
+  </div>
+</Base>
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+  const invitation = document.querySelector<HTMLElement>('[data-invitation]');
+  if (invitation) wireInvitation(invitation);
+</script>

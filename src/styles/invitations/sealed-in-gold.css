@@ -1,0 +1,1623 @@
+/* Sealed in Gold — self-contained per-template invitation stylesheet
+   Palette: deep crimson (#7a1f2b), antique gold (#d4a64a), letterpress ivory (#fbf5ea).
+   Character: formal cotton-paper letterpress, double hairline rules, gatefold wax seal that cracks in two. */
+
+.sig {
+  --crimson: #7a1f2b;
+  --crimson-deep: #4e1019;
+  --crimson-dark: #33080f;
+  --gold: #d4a64a;
+  --gold-bright: #f3deb0;
+  --gold-ink: #7a5410;
+  --ivory: #fbf5ea;
+  --ivory-warm: #f2e6d3;
+  --ivory-deep: #e4d1b4;
+  --paper: #fffdf8;
+  --ink: #3c1018;
+  --ink-soft: #66363e;
+  --sig-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
+  --sig-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --sig-shadow: 0 18px 42px rgba(78, 16, 25, 0.11), 0 4px 12px rgba(78, 16, 25, 0.06);
+  --sig-wrap: min(calc(100% - 2rem), 66rem);
+
+  min-height: 100vh;
+  background-color: var(--ivory);
+  color: var(--ink);
+  font-family: var(--sig-sans);
+  line-height: 1.65;
+  background-image:
+    radial-gradient(900px 480px at 50% -4%, rgba(212, 166, 74, 0.14) 0%, transparent 65%),
+    radial-gradient(740px 420px at 6% 32%, rgba(122, 31, 43, 0.05) 0%, transparent 60%),
+    radial-gradient(740px 420px at 94% 72%, rgba(212, 166, 74, 0.1) 0%, transparent 62%);
+  overflow-x: clip;
+  position: relative;
+}
+
+body.sig-locked {
+  overflow: hidden;
+}
+
+.sig ::selection {
+  background: var(--gold-bright);
+  color: var(--crimson-dark);
+}
+
+.sig :where(button, [role="button"], select, summary, input, textarea, a.sig-btn, a.sig-utility, a.sig-text-action) {
+  min-height: 44px;
+}
+
+.sig :focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 3px;
+}
+
+.sig-wrap {
+  width: var(--sig-wrap);
+  margin-inline: auto;
+}
+
+.sig-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Gold-foil burst canvas ---------- */
+.sig-burst-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 75;
+  pointer-events: none;
+}
+
+/* ---------- Cover Overlay: Gatefold + Cracking Gold Wax Seal ---------- */
+html:not(.js) .sig-cover {
+  display: none !important;
+}
+
+.sig-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+  background: radial-gradient(760px 520px at 50% 42%, #7a1f2b 0%, #4e1019 60%, #2c070d 100%);
+}
+
+.sig-gate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.2%;
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(255, 253, 248, 0.96) 0%, rgba(242, 230, 211, 0.98) 100%);
+  box-shadow: inset 0 0 0 12px var(--ivory), inset 0 0 0 14px rgba(212, 166, 74, 0.55);
+  transition: transform 0.85s cubic-bezier(0.68, 0, 0.22, 1);
+}
+
+.sig-gate::before {
+  content: "";
+  position: absolute;
+  inset: 24px;
+  border: 1px solid rgba(122, 31, 43, 0.35);
+  pointer-events: none;
+}
+
+.sig-gate--left {
+  left: 0;
+  border-right: 2px solid var(--gold);
+}
+
+.sig-gate--right {
+  right: 0;
+  border-left: 2px solid var(--gold);
+}
+
+.sig-cover--open .sig-gate--left {
+  transform: translateX(-106%);
+}
+
+.sig-cover--open .sig-gate--right {
+  transform: translateX(106%);
+}
+
+.sig-cover--gone {
+  display: none;
+}
+
+.sig-cover-sheet {
+  position: relative;
+  z-index: 3;
+  width: min(400px, calc(100% - 1rem));
+  padding: 28px 20px 26px;
+  text-align: center;
+  background: var(--paper);
+  border: 2px solid var(--gold);
+  box-shadow:
+    0 24px 54px rgba(26, 4, 8, 0.45),
+    inset 0 0 0 6px var(--ivory),
+    inset 0 0 0 7px rgba(122, 31, 43, 0.32);
+  transition: opacity 0.5s ease 0.18s, transform 0.65s ease 0.12s;
+}
+
+.sig-cover--open .sig-cover-sheet {
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+}
+
+.sig-cover-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--crimson);
+  font-weight: 700;
+  margin: 0;
+}
+
+.sig-cover-names {
+  font-family: var(--sig-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(2rem, 8.5vw, 2.9rem);
+  line-height: 1.08;
+  color: var(--crimson-deep);
+  margin: 10px 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.sig-cover-names .sig-amp {
+  color: var(--gold-ink);
+  font-size: 0.78em;
+}
+
+.sig-cover-date {
+  font-family: var(--sig-serif);
+  font-size: 0.98rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--crimson);
+  font-weight: 600;
+  margin: 6px 0 2px;
+}
+
+.sig-cover-place {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  margin: 0 0 14px;
+}
+
+/* Wax seal sitting across the gatefold seam */
+.sig-seal-stage {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  margin: 6px auto 16px;
+  display: grid;
+  place-items: center;
+}
+
+.sig-seal-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 166, 74, 0.55), transparent 68%);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.35s ease, transform 0.5s ease;
+  pointer-events: none;
+}
+
+.sig-cover--open .sig-seal-glow {
+  opacity: 1;
+  transform: scale(1.35);
+}
+
+.sig-seal {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+
+.sig-seal-half {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.25, 1), opacity 0.45s ease 0.25s;
+}
+
+.sig-seal-half--left {
+  transform-origin: 42% 56%;
+}
+
+.sig-seal-half--right {
+  transform-origin: 58% 56%;
+}
+
+.sig-cover--open .sig-seal-half--left {
+  transform: translate(-54px, -6px) rotate(-18deg);
+  opacity: 0;
+}
+
+.sig-cover--open .sig-seal-half--right {
+  transform: translate(54px, 8px) rotate(18deg);
+  opacity: 0;
+}
+
+.sig-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: 1px solid var(--crimson-dark);
+  background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-deep) 100%);
+  color: var(--gold-bright);
+  font-family: var(--sig-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(51, 8, 15, 0.28);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.sig-cover-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+/* ---------- Demo Header & Footer ---------- */
+.sig-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 70px;
+  border-bottom: 1px solid var(--ivory-deep);
+  position: relative;
+  z-index: 2;
+}
+
+.sig-demo-header > div {
+  display: flex;
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.sig-demo-header > div span {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.sig-demo-header > div a,
+.sig-demo-footer-bar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+@media (max-width: 760px) {
+  .sig-demo-header > div {
+    gap: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-block: 0.25rem;
+  }
+  .sig-demo-header > div span {
+    font-size: 0.74rem;
+  }
+  .sig-demo-header > div a {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Column, Letterpress Typography & Rules ---------- */
+.sig-column {
+  position: relative;
+  z-index: 2;
+}
+
+.sig-section {
+  width: var(--sig-wrap);
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 44px 0 12px;
+  text-align: center;
+}
+
+@media (min-width: 760px) {
+  .sig-section {
+    padding: 58px 0 16px;
+  }
+}
+
+.sig-kicker {
+  font-size: 0.74rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--crimson);
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.sig-title {
+  font-family: var(--sig-serif);
+  font-weight: 500;
+  font-size: clamp(1.95rem, 6.5vw, 2.75rem);
+  color: var(--crimson-deep);
+  margin: 0 0 12px;
+  line-height: 1.08;
+}
+
+.sig-lead {
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: var(--ink-soft);
+  margin: 0 auto;
+  max-width: 52ch;
+  overflow-wrap: anywhere;
+}
+
+.sig-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 240px;
+  margin: 14px auto 20px;
+}
+
+.sig-rule-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+.sig-rule-line--r {
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+
+/* ---------- Letterpress Card Surface ---------- */
+.sig-sheet {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--crimson);
+  box-shadow:
+    var(--sig-shadow),
+    inset 0 0 0 5px var(--ivory),
+    inset 0 0 0 6px rgba(212, 166, 74, 0.7);
+  padding: 26px 20px;
+  margin-top: 20px;
+}
+
+@media (min-width: 600px) {
+  .sig-sheet {
+    padding: 32px 28px;
+  }
+}
+
+/* ---------- Scroll reveal (JS-gated) ---------- */
+html.js .sig-rv {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s cubic-bezier(0.22, 0.8, 0.3, 1), transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js .sig-rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 1. Hero ---------- */
+.sig-hero {
+  padding-top: 30px;
+}
+
+.sig-scene {
+  position: relative;
+  width: min(410px, 100%);
+  margin: 14px auto 0;
+  padding: 12px;
+  background: var(--paper);
+  border: 2px solid var(--gold);
+  box-shadow:
+    var(--sig-shadow),
+    inset 0 0 0 4px var(--ivory),
+    inset 0 0 0 5px rgba(122, 31, 43, 0.35);
+  perspective: 1200px;
+}
+
+.sig-scene-inner {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.sig-scene-img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  backface-visibility: hidden;
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1), filter 0.45s ease;
+}
+
+.sig-scene.opened .sig-scene-img {
+  filter: contrast(1.03);
+}
+
+.sig-scene.flipped .sig-scene-img {
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
+.sig-scene-back {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(320px 200px at 50% 10%, rgba(212, 166, 74, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--crimson), var(--crimson-deep));
+  color: var(--paper);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  overflow-y: auto;
+  border: 1px solid var(--gold);
+  backface-visibility: hidden;
+  transform: rotateY(-180deg);
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+  pointer-events: none;
+}
+
+.sig-scene.flipped .sig-scene-back {
+  transform: rotateY(0deg);
+  pointer-events: auto;
+}
+
+.sig-scene-back-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.sig-scene-back-title {
+  font-family: var(--sig-serif);
+  font-size: clamp(1.3rem, 4.5vw, 1.75rem);
+  line-height: 1.15;
+  color: var(--paper);
+}
+
+.sig-scene-back-body {
+  font-size: 0.92rem;
+  line-height: 1.58;
+  color: var(--ivory-warm);
+  max-width: 34ch;
+}
+
+.sig-scene-seal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 4px 12px;
+  border: 1px solid var(--gold);
+  background: var(--ivory);
+  font-size: 0.74rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+.sig-scene.opened .sig-scene-seal-tag {
+  background: var(--crimson);
+  color: var(--gold-bright);
+}
+
+.sig-hero-names {
+  font-family: var(--sig-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(2.5rem, 11vw, 4.3rem);
+  color: var(--crimson-deep);
+  line-height: 1.03;
+  margin: 22px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.sig-hero-date {
+  font-family: var(--sig-serif);
+  font-size: clamp(1.05rem, 3.6vw, 1.28rem);
+  letter-spacing: 0.14em;
+  color: var(--crimson);
+  text-transform: uppercase;
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.sig-hero-place {
+  letter-spacing: 0.18em;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.sig-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+  .sig-stage-actions {
+    padding-right: 68px;
+  }
+}
+
+/* ---------- Buttons & utilities ---------- */
+.sig-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  appearance: none;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid var(--crimson);
+  color: var(--crimson);
+  background: var(--paper);
+  font-family: var(--sig-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 12px 22px;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  text-align: center;
+}
+
+.sig-btn:hover {
+  background: var(--ivory-warm);
+  transform: translateY(-1px);
+}
+
+.sig-btn--solid {
+  background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-deep) 100%);
+  color: var(--gold-bright);
+  border-color: var(--crimson-dark);
+  box-shadow: 0 10px 22px rgba(78, 16, 25, 0.22);
+}
+
+.sig-btn--solid:hover {
+  background: linear-gradient(180deg, #8e2433 0%, var(--crimson) 100%);
+  color: var(--paper);
+}
+
+.sig-utility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--crimson);
+  background: var(--paper);
+  color: var(--crimson);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sig-utility:hover {
+  background: var(--ivory-warm);
+}
+
+.sig-text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--crimson);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.sig-btn-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+/* ---------- 2. Countdown Tiles ("Counting the Days") ---------- */
+.sig-count-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px auto 0;
+  max-width: 34rem;
+}
+
+@media (min-width: 520px) {
+  .sig-count-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.sig-tile {
+  position: relative;
+  padding: 18px 10px 14px;
+  background: var(--paper);
+  border: 1.5px solid var(--gold);
+  box-shadow:
+    0 10px 24px rgba(78, 16, 25, 0.09),
+    inset 0 0 0 4px var(--ivory),
+    inset 0 0 0 5px rgba(122, 31, 43, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.sig-tile::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  background: var(--crimson);
+  margin-bottom: 4px;
+}
+
+.sig-num {
+  font-family: var(--sig-serif);
+  font-size: clamp(2rem, 7vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--crimson-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-lbl {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  font-weight: 700;
+}
+
+.sig-countdown {
+  margin-top: 16px;
+  font-family: var(--sig-serif);
+  font-style: italic;
+  font-size: 1.25rem;
+  color: var(--crimson);
+}
+
+/* ---------- 3. You Are Invited (#details) ---------- */
+.sig-greeting {
+  font-size: 1.02rem;
+  color: var(--crimson-deep);
+  margin: 14px auto 0;
+  font-weight: 500;
+  max-width: 44ch;
+}
+
+.sig-families {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin: 22px auto 0;
+  padding: 20px 18px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 4px var(--ivory);
+  text-align: center;
+}
+
+@media (min-width: 560px) {
+  .sig-families {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .sig-family-col + .sig-family-col {
+    border-left: 1px solid var(--ivory-deep);
+    padding-left: 20px;
+  }
+}
+
+.sig-family-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.sig-family-names {
+  font-family: var(--sig-serif);
+  font-size: 1.32rem;
+  color: var(--crimson-deep);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.sig-guest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--gold);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 3px var(--ivory);
+  text-align: left;
+}
+
+.sig-guest-greeting {
+  font-family: var(--sig-serif);
+  font-size: 1.32rem;
+  color: var(--crimson-deep);
+  font-weight: 600;
+}
+
+.sig-lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--crimson);
+  background: var(--ivory);
+}
+
+.sig-lang-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--crimson);
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sig-lang-toggle button[aria-pressed="true"] {
+  background: var(--crimson);
+  color: var(--gold-bright);
+}
+
+.sig-dayof-banner {
+  margin: 18px auto 0;
+  padding: 12px 16px;
+  background: var(--ivory-warm);
+  border-left: 4px solid var(--crimson);
+  border-right: 4px solid var(--crimson);
+  color: var(--crimson-deep);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.sig-guest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.sig-status {
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--crimson);
+  font-weight: 600;
+}
+
+.sig-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .sig-details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.sig-details-card {
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  padding: 22px 20px;
+}
+
+.sig-details-card h3 {
+  font-family: var(--sig-serif);
+  font-size: 1.65rem;
+  color: var(--crimson-deep);
+  margin: 0 0 6px;
+}
+
+.sig-timezone {
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.sig-schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sig-schedule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ivory-deep);
+}
+
+.sig-schedule-list li:last-child {
+  border-bottom: 0;
+}
+
+.sig-schedule-list time {
+  font-weight: 700;
+  color: var(--crimson);
+  font-size: 0.9rem;
+}
+
+.sig-venue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+/* ---------- 4. Story Milestones ("Letters Between Two Cities") ---------- */
+.sig-story-art {
+  width: min(360px, 100%);
+  margin: 24px auto 0;
+  padding: 10px;
+  background: var(--paper);
+  border: 2px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+}
+
+.sig-story-art img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.sig-milestones {
+  position: relative;
+  text-align: left;
+  margin: 34px auto 0;
+  max-width: 38rem;
+  padding-left: 34px;
+}
+
+.sig-milestones::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 14px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold), var(--crimson), var(--gold));
+}
+
+.sig-milestone {
+  position: relative;
+  padding: 0 0 26px;
+}
+
+.sig-milestone:last-child {
+  padding-bottom: 0;
+}
+
+.sig-wax-dot {
+  position: absolute;
+  left: -34px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--gold-bright) 0 4px, var(--gold) 5px 8px, var(--crimson) 8.5px);
+  border: 2px solid var(--crimson-deep);
+  box-shadow: 0 0 0 3px var(--ivory);
+}
+
+.sig-milestone-year {
+  display: block;
+  font-size: 0.74rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.sig-milestone h3 {
+  font-family: var(--sig-serif);
+  font-size: 1.5rem;
+  color: var(--crimson-deep);
+  margin: 0 0 6px;
+}
+
+.sig-milestone p {
+  color: var(--ink-soft);
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+/* ---------- 5. Events List ("The Day in Gold") ---------- */
+.sig-letter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.sig-letter-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 4px;
+  border-bottom: 1px dashed var(--gold);
+}
+
+.sig-letter-line:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 520px) {
+  .sig-letter-line {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+.sig-letter-time {
+  font-size: 0.86rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--crimson);
+  white-space: nowrap;
+}
+
+.sig-letter-label {
+  font-family: var(--sig-serif);
+  font-size: 1.38rem;
+  color: var(--crimson-deep);
+}
+
+/* ---------- 6. Venue ("The Gilded Courtyard") ---------- */
+.sig-venue-art {
+  width: min(440px, 100%);
+  margin: 22px auto 0;
+  padding: 10px;
+  background: var(--paper);
+  border: 2px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+}
+
+.sig-venue-art img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.sig-venue-heading {
+  font-family: var(--sig-serif);
+  font-size: clamp(1.55rem, 5vw, 2.05rem);
+  color: var(--crimson-deep);
+  margin: 20px 0 4px;
+  font-weight: 600;
+}
+
+.sig-venue-city {
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+/* ---------- 7. Gallery ("Sealed Moments") ---------- */
+.sig-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+@media (min-width: 600px) {
+  .sig-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sig-gallery figure {
+  margin: 0;
+}
+
+.sig-gallery-trigger {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1.5px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  transition: transform 0.25s ease;
+}
+
+.sig-gallery-trigger:hover {
+  transform: translateY(-2px);
+}
+
+.sig-gallery-trigger img {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.sig-gallery figcaption {
+  margin-top: 8px;
+  font-family: var(--sig-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+}
+
+.sig-hint {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- 8. Wishes ("Wishes in Gold") ---------- */
+.sig-wishes-list {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  text-align: left;
+}
+
+.sig-wishes-list .wish-card {
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  border-left: 4px solid var(--crimson);
+  padding: 16px 18px;
+  box-shadow: 0 6px 16px rgba(78, 16, 25, 0.06);
+}
+
+.sig-wishes-list .wish-card p {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.sig-wishes-list .wish-author {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+.sig-wish-form {
+  margin-top: 20px;
+  padding: 20px 18px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 4px var(--ivory);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.sig-wish-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--crimson-deep);
+}
+
+.sig-wish-form input,
+.sig-wish-form textarea,
+.sig-edit-form input,
+.sig-edit-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--crimson);
+  background: var(--ivory);
+  color: var(--ink);
+}
+
+.sig-wish-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--crimson);
+}
+
+/* ---------- 9. RSVP ---------- */
+.sig-rsvp-form {
+  text-align: left;
+}
+
+.sig-rsvp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sig-rsvp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--ivory);
+  border: 1px solid var(--ivory-deep);
+}
+
+@media (min-width: 520px) {
+  .sig-rsvp-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.sig-rsvp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--crimson-deep);
+  cursor: pointer;
+}
+
+.sig-rsvp-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  accent-color: var(--crimson);
+}
+
+.sig-rsvp-fn-meta {
+  margin: 2px 0 0 30px;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.sig-rsvp-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sig-rsvp-guests select {
+  padding: 6px 10px;
+  border: 1px solid var(--crimson);
+  background: var(--paper);
+  color: var(--crimson-deep);
+  font-weight: 600;
+}
+
+.sig-rsvp-meals {
+  margin: 18px 0 0;
+  padding: 14px;
+  border: 1px solid var(--ivory-deep);
+  background: var(--ivory);
+}
+
+.sig-rsvp-meals legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--crimson-deep);
+  font-size: 0.92rem;
+}
+
+.sig-rsvp-meal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 6px;
+}
+
+.sig-rsvp-meal-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.sig-rsvp-meal-options input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--crimson);
+}
+
+.sig-rsvp-actions {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.sig-rsvp-status {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--crimson);
+  text-align: center;
+}
+
+/* ---------- 10. Gift QR ---------- */
+.sig-upi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 20px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .sig-upi-card {
+    flex-direction: row;
+    text-align: left;
+  }
+}
+
+.sig-upi-qr-frame {
+  flex: none;
+  padding: 10px;
+  background: #ffffff;
+  border: 2px solid var(--gold);
+}
+
+.sig-upi-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  background: var(--ivory-warm);
+  border: 1px solid var(--gold);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--crimson-deep);
+}
+
+.sig-upi-copy p:last-child {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+}
+
+/* ---------- 11. Blessing ---------- */
+.sig-blessing-card {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 20px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: var(--sig-shadow), inset 0 0 0 5px var(--ivory);
+}
+
+.sig-blessing-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sig-blessing-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.sig-blessing-copy .sig-btn {
+  margin-top: 16px;
+}
+
+.sig-blessing-status {
+  margin-top: 10px;
+  font-weight: 600;
+  color: var(--crimson);
+}
+
+/* ---------- 12. Edit Preview ---------- */
+.sig-edit-section details {
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 4px var(--ivory);
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.sig-edit-section summary {
+  display: flex;
+  align-items: center;
+  font-family: var(--sig-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--crimson-deep);
+  cursor: pointer;
+}
+
+.sig-edit-section details > p {
+  margin: 10px 0 16px;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+
+.sig-edit-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .sig-edit-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sig-edit-message,
+  .sig-edit-preview,
+  .sig-edit-actions,
+  .sig-edit-status {
+    grid-column: 1 / -1;
+  }
+}
+
+.sig-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--crimson-deep);
+}
+
+.sig-edit-preview {
+  padding: 14px 16px;
+  background: var(--ivory-warm);
+  border: 1px solid var(--gold);
+}
+
+.sig-edit-preview-title {
+  font-family: var(--sig-serif);
+  font-size: 1.45rem;
+  color: var(--crimson-deep);
+  margin: 4px 0;
+}
+
+.sig-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sig-edit-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--crimson);
+}
+
+/* ---------- 13. Demo Footer ---------- */
+.sig-demo-footer {
+  padding: 36px 0 64px;
+  border-top: 1px solid var(--ivory-deep);
+  margin-top: 48px;
+  text-align: center;
+}
+
+.sig-mono {
+  font-family: var(--sig-serif);
+  font-size: 1.3rem;
+  letter-spacing: 0.24em;
+  color: var(--crimson);
+  margin: 8px 0 6px;
+}
+
+.sig-footer-couple {
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  margin: 0 0 22px;
+}
+
+.sig-demo-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ivory-deep);
+}
+
+/* ---------- Floating Music Button ---------- */
+.sig-music-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, var(--crimson), var(--crimson-deep));
+  color: var(--gold-bright);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(51, 8, 15, 0.35);
+  cursor: pointer;
+}
+
+.sig-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+
+.sig-bars i {
+  display: block;
+  width: 3px;
+  height: 6px;
+  background: var(--gold-bright);
+  border-radius: 2px;
+}
+
+.sig-music-fab.playing .sig-bars i {
+  animation: sigBarPulse 0.9s ease-in-out infinite alternate;
+}
+
+.sig-music-fab.playing .sig-bars i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.sig-music-fab.playing .sig-bars i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.sig-music-fab.playing .sig-bars i:nth-child(4) {
+  animation-delay: 0.54s;
+}
+
+@keyframes sigBarPulse {
+  from {
+    height: 5px;
+  }
+  to {
+    height: 16px;
+  }
+}
+
+/* ---------- Lightbox Dialog ---------- */
+.sig-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(34, 6, 11, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  gap: 14px;
+}
+
+.sig-lightbox-close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--gold);
+  background: var(--crimson);
+  color: var(--gold-bright);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sig-lightbox img {
+  max-width: min(560px, 92vw);
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border: 3px solid var(--gold);
+  background: var(--ivory);
+}
+
+.sig-lightbox-caption {
+  color: var(--gold-bright);
+  font-family: var(--sig-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .sig-gate,
+  .sig-cover-sheet,
+  .sig-seal-half,
+  .sig-seal-glow,
+  .sig-scene-img,
+  .sig-scene-back,
+  .sig-rv,
+  .sig-gallery-trigger,
+  .sig-btn,
+  .sig-cover-btn {
+    transition-duration: 0.01ms !important;
+  }
+
+  .sig-music-fab.playing .sig-bars i {
+    animation: none !important;
+  }
+
+  html.js .sig-rv {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

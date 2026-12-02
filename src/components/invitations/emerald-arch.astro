@@ -1,0 +1,1132 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/emerald-arch.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 760px) calc(50vw - 24px), 320px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+const dayBeforeDate = new Date(new Date(date).getTime() - 86400000).toISOString();
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((p) => p.trim());
+const venueHeading = venueParts[0] || 'The Palm Courtyard';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const haldiEntry = template.schedule.find((s) => /haldi/i.test(s.label)) ?? template.schedule[0];
+const weddingEntry =
+  template.schedule.find((s) => /muhurtham|wedding/i.test(s.label)) ??
+  template.schedule[4] ??
+  template.schedule[0];
+
+const fridayEntries = template.schedule.filter((s) => /^fri\b/i.test(s.label));
+const saturdayEntries = template.schedule.filter((s) => /^sat\b/i.test(s.label));
+
+const dayOneArt = gallery?.[0] ?? art;
+const dayTwoArt = gallery?.[1] ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Under the marigold arch' },
+  {
+    src: dayOneArt.src,
+    alt: dayOneArt.alt,
+    caption: 'Gold, marigold & silk',
+  },
+  {
+    src: dayTwoArt.src,
+    alt: dayTwoArt.alt,
+    caption: 'Where the lanterns glow',
+  },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="ea" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <canvas class="ea-petals-canvas" data-ea-petals-canvas aria-hidden="true"></canvas>
+
+    <svg class="ea-feather ea-feather--1" viewBox="0 0 100 160" aria-hidden="true">
+      <path d="M50,155 C20,110 14,60 50,6 C86,60 80,110 50,155Z" fill="#17614c" opacity=".55" />
+      <ellipse cx="50" cy="58" rx="15" ry="24" fill="#1d7a8c" />
+      <ellipse cx="50" cy="58" rx="8" ry="14" fill="#123a6e" />
+      <path d="M50,155 L50,20" stroke="#c19a3f" stroke-width="2.4" />
+    </svg>
+    <svg class="ea-feather ea-feather--2" viewBox="0 0 100 160" aria-hidden="true">
+      <path d="M50,155 C20,110 14,60 50,6 C86,60 80,110 50,155Z" fill="#17614c" opacity=".55" />
+      <ellipse cx="50" cy="58" rx="15" ry="24" fill="#1d7a8c" />
+      <ellipse cx="50" cy="58" rx="8" ry="14" fill="#123a6e" />
+      <path d="M50,155 L50,20" stroke="#c19a3f" stroke-width="2.4" />
+    </svg>
+
+    <!-- 1. Cover overlay -->
+    <div class="ea-cover" data-ea-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="ea-cover-panel ea-cover-panel--left" aria-hidden="true"></div>
+      <div class="ea-cover-panel ea-cover-panel--right" aria-hidden="true"></div>
+      <div class="ea-cover-inner">
+        <div class="ea-lanterns" aria-hidden="true">
+          <svg class="ea-lantern" width="30" height="52" viewBox="0 0 30 52">
+            <path d="M15,0 v10" stroke="#e3c878" stroke-width="1.6" />
+            <rect x="6" y="10" width="18" height="26" rx="7" fill="none" stroke="#e3c878" stroke-width="1.8" />
+            <ellipse cx="15" cy="23" rx="4.4" ry="7" fill="#f5b921" />
+            <path d="M9,40 h12 M15,36 v8" stroke="#e3c878" stroke-width="1.6" />
+          </svg>
+          <svg class="ea-lantern" width="30" height="52" viewBox="0 0 30 52">
+            <path d="M15,0 v10" stroke="#e3c878" stroke-width="1.6" />
+            <rect x="6" y="10" width="18" height="26" rx="7" fill="none" stroke="#e3c878" stroke-width="1.8" />
+            <ellipse cx="15" cy="23" rx="4.4" ry="7" fill="#f5b921" />
+            <path d="M9,40 h12 M15,36 v8" stroke="#e3c878" stroke-width="1.6" />
+          </svg>
+          <svg class="ea-lantern" width="30" height="52" viewBox="0 0 30 52">
+            <path d="M15,0 v10" stroke="#e3c878" stroke-width="1.6" />
+            <rect x="6" y="10" width="18" height="26" rx="7" fill="none" stroke="#e3c878" stroke-width="1.8" />
+            <ellipse cx="15" cy="23" rx="4.4" ry="7" fill="#f5b921" />
+            <path d="M9,40 h12 M15,36 v8" stroke="#e3c878" stroke-width="1.6" />
+          </svg>
+        </div>
+        <div class="ea-cover-arch">
+          <p class="ea-cover-kicker">Two families · One celebration</p>
+          <p class="ea-cover-names">
+            {firstPartner}
+            {secondPartner && <><span class="ea-amp"> &amp; </span>{secondPartner}</>}
+          </p>
+          <span class="ea-feather-mark" aria-hidden="true">
+            <svg width="44" height="66" viewBox="0 0 100 160">
+              <path d="M50,155 C20,110 14,60 50,6 C86,60 80,110 50,155Z" fill="#17614c" />
+              <ellipse cx="50" cy="58" rx="15" ry="24" fill="#2b93a8" />
+              <ellipse cx="50" cy="58" rx="8" ry="14" fill="#123a6e" />
+              <path d="M50,155 L50,20" stroke="#e3c878" stroke-width="3" />
+            </svg>
+          </span>
+          <p class="ea-cover-date">{coverDateLabel}</p>
+          <p class="ea-cover-place">{template.city}</p>
+        </div>
+        <button class="ea-btn-open" data-ea-cover-open type="button">Open the Invitation</button>
+      </div>
+    </div>
+    <canvas class="ea-burst-canvas" data-ea-burst aria-hidden="true"></canvas>
+
+    <!-- 2. Demo header -->
+    <header class="ea-demo-header ea-wrap">
+      <BrandLogo compact />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="ea-column" id="main">
+      <!-- 3. Hero -->
+      <section class="ea-hero" aria-labelledby="invite-title">
+        <p class="ea-kicker ea-rv">With the blessings of our families</p>
+        <figure id="opening-scene" class="ea-scene ea-rv ea-zoom" data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
+          <span class="ea-frame" aria-hidden="true"></span>
+          <img
+            class="ea-scene-img"
+            src={art.src}
+            srcset={srcsetFor(art.src)}
+            sizes={artSizes}
+            alt={art.alt}
+            width="506"
+            height="506"
+            fetchpriority="high"
+          />
+          <div class="ea-scene-back" data-scene-back aria-hidden="true">
+            <p class="ea-scene-back-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+            <p class="ea-scene-back-title">{backTitle}</p>
+            <p class="ea-scene-back-body">{backBody}</p>
+          </div>
+        </figure>
+        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-event-title>{template.title}</h1>
+        <p class="ea-hero-date ea-rv ea-d2">
+          <time datetime={date} data-event-date>{formatDate(date)}</time>
+        </p>
+        <p class="ea-hero-place ea-rv ea-d3">{heroPlace}</p>
+        <div class="ea-stage-actions">
+          <button type="button" class="ea-btn ea-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <a href="#details" class="ea-text-action" data-skip>Go to event details</a>
+          <button type="button" class="ea-text-action ea-opening-replay" data-replay hidden>Back to cover</button>
+          <button type="button" class="ea-text-action ea-opening-flip" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+        </div>
+        <div class="ea-ticker-wrap" aria-hidden="true">
+          <div class="ea-ticker">
+            <div class="ea-ticker-track">
+              <span>{firstPartner} <b>✦</b> {secondPartner || 'Celebration'}</span>
+              <span>13 · 02 · 2027</span>
+              <span>Haldi &amp; Mehendi — 12 Feb</span>
+              <span>Wedding — 13 Feb</span>
+              <span>{venueHeading}</span>
+              <span>{firstPartner} <b>✦</b> {secondPartner || 'Celebration'}</span>
+              <span>13 · 02 · 2027</span>
+              <span>Haldi &amp; Mehendi — 12 Feb</span>
+              <span>Wedding — 13 Feb</span>
+              <span>{venueHeading}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Invited section -->
+      <section aria-labelledby="invited-title">
+        <p class="ea-kicker ea-rv">Namaste &amp; Welcome</p>
+        <h2 id="invited-title" class="ea-title ea-rv ea-d1">You Are Invited</h2>
+        <div class="ea-rule ea-rv ea-d1" aria-hidden="true">
+          <span class="ea-ln"></span>
+          <svg width="18" height="18" viewBox="0 0 20 20">
+            <path d="M10,1 L13,7 L19,10 L13,13 L10,19 L7,13 L1,10 L7,7 Z" fill="#c19a3f" />
+          </svg>
+          <span class="ea-ln ea-ln--r"></span>
+        </div>
+        <p class="ea-lead ea-rv ea-d2" data-event-description>{template.description}</p>
+        {template.greeting && <p class="ea-greeting ea-rv ea-d2" lang="kn">{template.greeting}</p>}
+        {families && (
+          <div class="ea-card ea-rv ea-arch-in ea-d2">
+            <p class="ea-family"><small>Parents of the Groom</small>{families.groom}</p>
+            <div class="ea-amp-big" aria-hidden="true">&amp;</div>
+            <p class="ea-family"><small>Parents of the Bride</small>{families.bride}</p>
+            <p class="ea-family-note">request the honour of your presence at the wedding of their children</p>
+          </div>
+        )}
+        <div class="ea-guest-bar">
+          <div class="ea-guest-panel" data-guest-panel>
+            <p class="ea-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="ea-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Event details section -->
+      <section id="details" aria-labelledby="details-title">
+        <h2 id="details-title" class="ea-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="ea-lead">{template.description}</p>
+        <div class="ea-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+        <div class="ea-guest-tools">
+          <button type="button" data-music class="ea-utility" hidden>Play music</button>
+          <button type="button" data-share class="ea-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="ea-status" data-status></p>
+        <div class="ea-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="ea-card ea-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="ea-timezone">India Standard Time</p>
+              <ol class="ea-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="ea-card ea-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="ea-venue-actions">
+              <a class="ea-utility" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+              <a class="ea-text-action" data-directions href={directions || undefined} hidden={!directions}>Get directions</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Countdown section -->
+      <section aria-labelledby="countdown-title">
+        <p class="ea-kicker ea-rv">The Clock Is Ticking</p>
+        <h2 id="countdown-title" class="ea-title ea-rv ea-d1">Counting Down to “I Do”</h2>
+        <div class="ea-count-grid ea-rv ea-zoom ea-d2" role="timer" aria-label="Countdown to the wedding day">
+          <div class="ea-tile"><span class="ea-num" data-cd-days>--</span><span class="ea-lbl">Days</span></div>
+          <div class="ea-tile"><span class="ea-num" data-cd-hours>--</span><span class="ea-lbl">Hours</span></div>
+          <div class="ea-tile"><span class="ea-num" data-cd-mins>--</span><span class="ea-lbl">Minutes</span></div>
+          <div class="ea-tile"><span class="ea-num" data-cd-secs>--</span><span class="ea-lbl">Seconds</span></div>
+        </div>
+        <p class="ea-countdown ea-lead ea-rv ea-d3" data-countdown hidden></p>
+      </section>
+
+      <!-- 7. Scratch-to-reveal section -->
+      <section aria-labelledby="scratch-title">
+        <p class="ea-kicker ea-rv">Psst — A Secret Inside</p>
+        <h2 id="scratch-title" class="ea-title ea-rv ea-d1">Scratch to Reveal</h2>
+        <p class="ea-lead ea-rv ea-d2">Rub away the emerald foil to uncover the celebration dates.</p>
+        <div class="ea-scratch-wrap ea-rv ea-zoom ea-d2">
+          <div class="ea-scratch-under">
+            <p class="ea-kicker">Mark Your Calendar</p>
+            <div class="ea-scratch-dates">
+              {haldiEntry && (
+                <div class="ea-date-chip">
+                  <div class="ea-ev">Haldi &amp; Mehendi</div>
+                  <div class="ea-dt">{formatDate(dayBeforeDate)}</div>
+                  <div class="ea-tm">{formatTime(haldiEntry.time)} onwards</div>
+                </div>
+              )}
+              {weddingEntry && (
+                <div class="ea-date-chip">
+                  <div class="ea-ev">Wedding Ceremony</div>
+                  <div class="ea-dt" data-scratch-date>{formatDate(date)}</div>
+                  <div class="ea-tm">{formatTime(weddingEntry.time)} IST</div>
+                </div>
+              )}
+            </div>
+          </div>
+          <canvas
+            class="ea-scratch-canvas"
+            data-scratch
+            aria-label="Scratch card — rub with your finger or mouse to reveal the dates"
+          ></canvas>
+        </div>
+        <div class="ea-rail" aria-hidden="true"><i data-ea-scratch-progress></i></div>
+        <p class="ea-hint" data-ea-scratch-hint>Scratch the foil to reveal</p>
+        <button type="button" class="ea-btn ea-scratch-reveal-btn" data-ea-scratch-reveal>
+          Reveal the dates without scratching
+        </button>
+      </section>
+
+      <!-- 8. Story section -->
+      <section aria-labelledby="story-title">
+        <p class="ea-kicker ea-rv">How We Got Here</p>
+        <h2 id="story-title" class="ea-title ea-rv ea-d1">Our Story So Far</h2>
+        {story?.art && (
+          <div class="ea-story-art ea-rv ea-zoom ea-d1">
+            <img
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes="(max-width: 760px) 80vw, 320px"
+              alt={story.art.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        )}
+        {milestones && milestones.length > 0 && (
+          <div class="ea-story ea-rv ea-left ea-d2">
+            {milestones.map((m) => (
+              <div class="ea-milestone">
+                <span class="ea-dot" aria-hidden="true"></span>
+                <span class="ea-yr">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 9. Celebrations section -->
+      <section aria-labelledby="celebrations-title">
+        <p class="ea-kicker ea-rv">Two Days of Festivity</p>
+        <h2 id="celebrations-title" class="ea-title ea-rv ea-d1">The Celebrations</h2>
+        <div class="ea-event-grid">
+          <article class="ea-card ea-event ea-rv ea-left ea-d1" data-tilt>
+            <span class="ea-tag">Day One · Colour &amp; Music</span>
+            <h3>Haldi &amp; Mehendi</h3>
+            <p class="ea-when">{formatDate(dayBeforeDate)}</p>
+            <ul class="ea-event-times">
+              {fridayEntries.map((entry) => (
+                <li>
+                  <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                  <span>{entry.label.replace(/^Fri\s*·\s*/i, '')}</span>
+                </li>
+              ))}
+            </ul>
+            <img
+              src={dayOneArt.src}
+              srcset={srcsetFor(dayOneArt.src)}
+              sizes="(max-width: 560px) calc(100vw - 72px), 310px"
+              alt={dayOneArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </article>
+          <article class="ea-card ea-event ea-rv ea-right ea-d2" data-tilt>
+            <span class="ea-tag">Day Two · The Wedding</span>
+            <h3>Wedding Ceremony</h3>
+            <p class="ea-when">{formatDate(date)}</p>
+            <ul class="ea-event-times">
+              {saturdayEntries.map((entry) => (
+                <li>
+                  <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                  <span>{entry.label.replace(/^Sat\s*·\s*/i, '')}</span>
+                </li>
+              ))}
+            </ul>
+            <img
+              src={dayTwoArt.src}
+              srcset={srcsetFor(dayTwoArt.src)}
+              sizes="(max-width: 560px) calc(100vw - 72px), 310px"
+              alt={dayTwoArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </article>
+        </div>
+        <div class="ea-btn-row ea-rv ea-d3">
+          <a class="ea-btn ea-btn--solid" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 10. Venue section -->
+      <section aria-labelledby="venue-section-title">
+        <p class="ea-kicker ea-rv">Finding Us</p>
+        <h2 id="venue-section-title" class="ea-title ea-rv ea-d1">The Venue</h2>
+        <div class="ea-venue-img ea-rv ea-zoom ea-d1">
+          <img
+            src={dayTwoArt.src}
+            srcset={srcsetFor(dayTwoArt.src)}
+            sizes="(max-width: 760px) calc(100vw - 36px), 440px"
+            alt={dayTwoArt.alt}
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+        </div>
+        <p class="ea-venue-name ea-rv ea-d2">{venueHeading}</p>
+        <p class="ea-venue-addr ea-rv ea-d2">{template.city}</p>
+        <p class="ea-lead ea-rv ea-d2">
+          Valet parking is available at the main gate. The venue is a 10-minute walk from the nearest metro station.
+        </p>
+        {directions && (
+          <div class="ea-btn-row ea-rv ea-d3">
+            <a class="ea-btn" href={directions} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+          </div>
+        )}
+      </section>
+
+      <!-- 11. Gallery section -->
+      <section aria-labelledby="gallery-title">
+        <p class="ea-kicker ea-rv">Little Previews</p>
+        <h2 id="gallery-title" class="ea-title ea-rv ea-d1">Moments in Emerald</h2>
+        <div class="ea-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class:list={['ea-rv', idx === 0 ? 'ea-zoom ea-d1' : idx === 1 ? 'ea-left ea-d2' : 'ea-right ea-d3']}>
+              <button
+                type="button"
+                class="ea-gallery-trigger"
+                data-ea-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="ea-hint ea-rv">Select a picture to view it large</p>
+      </section>
+
+      <!-- 12. Wishes section -->
+      <section id="wishes" aria-labelledby="wishes-title">
+        <p class="ea-kicker ea-rv">Leave a Little Love</p>
+        <h2 id="wishes-title" class="ea-title ea-rv ea-d1" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <p class="ea-lead ea-rv ea-d2">Read warm notes from family and friends — and add a blessing of your own.</p>
+        <div class="ea-wishes-wall ea-rv ea-zoom ea-d2">
+          <ul class="ea-wishes-list" data-wishes-list>
+            <li class="wish-card">
+              <p>May your life together be full of train journeys, shared umbrellas and second helpings.</p>
+              <span class="wish-author">— Meena Aunty</span>
+            </li>
+            <li class="wish-card">
+              <p>Aarav finally finished a chapter — the best one yet. Congratulations, both!</p>
+              <span class="wish-author">— Rohan</span>
+            </li>
+            <li class="wish-card">
+              <p>Diya, welcome to the family. The dosa debate judges are ready when you are.</p>
+              <span class="wish-author">— Kavita Nair</span>
+            </li>
+          </ul>
+        </div>
+        <form class="ea-wish-form ea-rv ea-d3" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="ea-btn ea-btn--solid">Leave a wish (demo)</button>
+          <p class="ea-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 13. RSVP section -->
+      <section id="rsvp" aria-labelledby="rsvp-title">
+        <p class="ea-kicker ea-rv">Save Your Seat</p>
+        <h2 id="rsvp-title" class="ea-title ea-rv ea-d1" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="ea-card ea-rv ea-arch-in ea-d2">
+          <form class="ea-rsvp-form" data-rsvp>
+            <div class="ea-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="ea-rsvp-row" data-rsvp-row>
+                  <div class="ea-rsvp-fn">
+                    <label class="ea-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="ea-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span class="ea-rsvp-row-state" data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="ea-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="ea-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="ea-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="ea-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="ea-rsvp-actions">
+              <button type="submit" class="cta ea-btn ea-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">Confirm RSVP (demo)</button>
+            </div>
+            <p class="ea-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 14. Gift QR section -->
+      <section id="gift-qr" aria-labelledby="gift-qr-title">
+        <div class="ea-upi-card ea-rv ea-d1">
+          <div class="ea-upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#221b19" />)}
+            </svg>
+          </div>
+          <div class="ea-upi-copy">
+            <p class="ea-upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="ea-title">Blessings &amp; gift QR</h2>
+            <p>No live UPI ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 15. Blessing section -->
+      <section class="ea-blessing" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="ea-card ea-blessing-card">
+          <div class="ea-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="ea-blessing-copy">
+            <h2 id="blessing-title" class="ea-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="ea-lead">Shower the couple with virtual petals in this demo.</p>
+            <button type="button" class="ea-btn ea-btn--solid" data-bless>Send a blessing</button>
+            <p class="ea-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 16. Edit section -->
+      <section class="ea-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="ea-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="ea-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="ea-edit-preview">
+              <p class="ea-kicker">Live preview</p>
+              <p class="ea-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="ea-edit-actions">
+              <button class="ea-btn ea-btn--solid" type="submit">Update preview</button>
+              <button class="ea-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="ea-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 17. Demo footer -->
+    <footer class="ea-demo-footer ea-wrap">
+      <div class="ea-rule ea-rv" aria-hidden="true">
+        <span class="ea-ln"></span>
+        <svg width="18" height="18" viewBox="0 0 20 20">
+          <path d="M10,17 C4,12 2,9 2,6.2 C2,3.6 4,2 6.2,2 C8,2 9.4,3 10,4.2 C10.6,3 12,2 13.8,2 C16,2 18,3.6 18,6.2 C18,9 16,12 10,17Z" fill="#17614c" />
+        </svg>
+        <span class="ea-ln ea-ln--r"></span>
+      </div>
+      <p class="ea-mono ea-rv ea-d1">A ✦ D</p>
+      <p class="ea-footer-couple ea-rv ea-d2">{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
+      <p class="ea-hashtag ea-rv ea-d3">#AaravWedsDiya</p>
+      <div class="ea-demo-footer-bar">
+        <BrandLogo />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- 18. Floating music button -->
+    <button
+      class="ea-music-fab"
+      type="button"
+      data-ea-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <span class="ea-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="ea-lightbox"
+      data-ea-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="ea-lightbox-close" data-ea-lb-close type="button" aria-label="Close">✕</button>
+      <img data-ea-lb-img src={art.src} alt="" />
+      <p class="ea-lightbox-caption" data-ea-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-ea-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ea-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-ea-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    const PETAL_COLORS = ['#f5b921', '#f08c1e', '#e3c878', '#f7d774', '#e8a33d'];
+
+    /* ---------- Marigold petal burst ---------- */
+    const burstCanvas = root.querySelector<HTMLCanvasElement>('[data-ea-burst]');
+    const burstCtx = burstCanvas?.getContext('2d') ?? null;
+
+    function triggerBurst(cx: number, cy: number) {
+      if (!burstCanvas || !burstCtx || reducedMotion.matches) return;
+      burstCanvas.width = window.innerWidth;
+      burstCanvas.height = window.innerHeight;
+      const parts = Array.from({ length: 64 }, () => {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = 2 + Math.random() * 6.5;
+        return {
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp - 2.8,
+          s: 5 + Math.random() * 8,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.24,
+          c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
+          life: 1,
+        };
+      });
+      let start: number | null = null;
+      const step = (ts: number) => {
+        if (start === null) start = ts;
+        const elapsed = (ts - start) / 1000;
+        burstCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+        let alive = false;
+        for (const p of parts) {
+          if (p.life <= 0) continue;
+          alive = true;
+          p.vy += 0.09;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          p.life -= 0.012;
+          burstCtx.save();
+          burstCtx.translate(p.x, p.y);
+          burstCtx.rotate(p.rot);
+          burstCtx.globalAlpha = Math.max(p.life, 0);
+          burstCtx.fillStyle = p.c;
+          burstCtx.beginPath();
+          burstCtx.moveTo(0, -p.s);
+          burstCtx.bezierCurveTo(p.s * 0.9, -p.s * 0.3, p.s * 0.7, p.s * 0.7, 0, p.s);
+          burstCtx.bezierCurveTo(-p.s * 0.7, p.s * 0.7, -p.s * 0.9, -p.s * 0.3, 0, -p.s);
+          burstCtx.fill();
+          burstCtx.restore();
+        }
+        if (alive && elapsed < 3.5 && !reducedMotion.matches) {
+          requestAnimationFrame(step);
+        } else {
+          burstCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+        }
+      };
+      requestAnimationFrame(step);
+    }
+
+    /* ---------- Ambient marigold petal rain ---------- */
+    const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-ea-petals-canvas]');
+    const petalCtx = petalCanvas?.getContext('2d') ?? null;
+
+    if (petalCanvas && petalCtx) {
+      let w = 0;
+      let h = 0;
+      let rafId = 0;
+      interface Petal {
+        x: number;
+        y: number;
+        s: number;
+        vy: number;
+        sway: number;
+        phase: number;
+        rot: number;
+        vr: number;
+        c: string;
+        a: number;
+      }
+      let petals: Petal[] = [];
+
+      const makePetal = (seed: boolean): Petal => ({
+        x: Math.random() * w,
+        y: seed ? Math.random() * h : -30,
+        s: 5 + Math.random() * 9,
+        vy: 0.45 + Math.random() * 0.85,
+        sway: 18 + Math.random() * 34,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.02,
+        c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
+        a: 0.42 + Math.random() * 0.42,
+      });
+
+      const sizePetals = () => {
+        w = petalCanvas.width = window.innerWidth;
+        h = petalCanvas.height = window.innerHeight;
+        const count = w < 640 ? 18 : 30;
+        petals = Array.from({ length: count }, () => makePetal(true));
+      };
+
+      const drawPetal = (p: Petal, t: number) => {
+        const x = p.x + Math.sin(t / 1600 + p.phase) * p.sway * 0.4;
+        petalCtx.save();
+        petalCtx.translate(x, p.y);
+        petalCtx.rotate(p.rot + Math.sin(t / 900 + p.phase) * 0.5);
+        petalCtx.globalAlpha = p.a;
+        petalCtx.fillStyle = p.c;
+        petalCtx.beginPath();
+        petalCtx.moveTo(0, -p.s);
+        petalCtx.bezierCurveTo(p.s * 0.9, -p.s * 0.3, p.s * 0.7, p.s * 0.7, 0, p.s);
+        petalCtx.bezierCurveTo(-p.s * 0.7, p.s * 0.7, -p.s * 0.9, -p.s * 0.3, 0, -p.s);
+        petalCtx.fill();
+        petalCtx.restore();
+      };
+
+      const drawStaticPetals = () => {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        petalCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < Math.min(10, petals.length); i += 1) {
+          drawPetal(petals[i], 0);
+        }
+      };
+
+      const loop = (t: number) => {
+        if (reducedMotion.matches || document.hidden) {
+          rafId = 0;
+          return;
+        }
+        petalCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < petals.length; i += 1) {
+          const p = petals[i];
+          p.y += p.vy;
+          p.rot += p.vr;
+          if (p.y > h + 34) petals[i] = makePetal(false);
+          drawPetal(p, t);
+        }
+        rafId = requestAnimationFrame(loop);
+      };
+
+      const syncPetals = () => {
+        if (reducedMotion.matches) {
+          drawStaticPetals();
+        } else if (!document.hidden && !rafId) {
+          rafId = requestAnimationFrame(loop);
+        }
+      };
+
+      sizePetals();
+      syncPetals();
+      window.addEventListener('resize', () => {
+        sizePetals();
+        if (reducedMotion.matches) drawStaticPetals();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        } else {
+          syncPetals();
+        }
+      });
+      reducedMotion.addEventListener('change', syncPetals);
+    }
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('ea-locked');
+        if (musicFab) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('ea-cover--open', 'ea-cover--gone');
+          cover.hidden = true;
+        } else {
+          cover.classList.add('ea-cover--open');
+          const duration = Number(root.dataset.duration) || 900;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('ea-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('ea-cover--open', 'ea-cover--gone');
+        document.body.classList.add('ea-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        const rect = coverOpenBtn.getBoundingClientRect();
+        triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Scroll reveal ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.ea-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Scratch-to-reveal dates ---------- */
+    const scratchCanvas = root.querySelector<HTMLCanvasElement>('[data-scratch]');
+    const scratchProgress = root.querySelector<HTMLElement>('[data-ea-scratch-progress]');
+    const scratchHint = root.querySelector<HTMLElement>('[data-ea-scratch-hint]');
+    const scratchRevealBtn = root.querySelector<HTMLButtonElement>('[data-ea-scratch-reveal]');
+
+    if (scratchCanvas) {
+      const sctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+      let scratching = false;
+      let revealed = false;
+
+      const finishScratch = (burstIt: boolean) => {
+        if (revealed) return;
+        revealed = true;
+        scratchCanvas.classList.add('done');
+        if (scratchProgress) scratchProgress.style.width = '100%';
+        if (scratchHint) scratchHint.textContent = 'Revealed — see you in February!';
+        if (scratchRevealBtn) scratchRevealBtn.hidden = true;
+        if (burstIt) {
+          const r = scratchCanvas.getBoundingClientRect();
+          triggerBurst(r.left + r.width / 2, r.top + r.height / 2);
+        }
+      };
+
+      const paintFoil = () => {
+        if (!sctx || revealed) return;
+        const wrap = scratchCanvas.parentElement;
+        const under = wrap?.querySelector<HTMLElement>('.ea-scratch-under');
+        if (!wrap || !under) return;
+        const width = Math.max(240, wrap.clientWidth);
+        const height = Math.max(140, under.offsetHeight);
+        scratchCanvas.width = width;
+        scratchCanvas.height = height;
+
+        const grad = sctx.createLinearGradient(0, 0, width, height);
+        grad.addColorStop(0, '#0f4a3a');
+        grad.addColorStop(0.45, '#17614c');
+        grad.addColorStop(0.7, '#0a352b');
+        grad.addColorStop(1, '#12503d');
+        sctx.globalCompositeOperation = 'source-over';
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, width, height);
+
+        sctx.fillStyle = 'rgba(227, 200, 120, 0.25)';
+        for (let x = 16; x < width; x += 36) {
+          for (let y = 16; y < height; y += 36) {
+            sctx.save();
+            sctx.translate(x, y);
+            sctx.rotate(Math.PI / 4);
+            sctx.fillRect(-5, -5, 10, 10);
+            sctx.restore();
+          }
+        }
+        sctx.fillStyle = '#f7ecc4';
+        sctx.textAlign = 'center';
+        sctx.font = '600 22px Georgia, serif';
+        sctx.fillText('✦ SCRATCH HERE ✦', width / 2, height / 2 - 4);
+        sctx.font = '13px sans-serif';
+        sctx.fillStyle = 'rgba(247, 236, 196, 0.85)';
+        sctx.fillText('rub the emerald foil away', width / 2, height / 2 + 20);
+      };
+
+      const scratchAt = (event: PointerEvent) => {
+        if (!sctx) return;
+        const rect = scratchCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const cx = ((event.clientX - rect.left) * scratchCanvas.width) / rect.width;
+        const cy = ((event.clientY - rect.top) * scratchCanvas.height) / rect.height;
+        sctx.globalCompositeOperation = 'destination-out';
+        sctx.beginPath();
+        sctx.arc(cx, cy, 28, 0, Math.PI * 2);
+        sctx.fill();
+      };
+
+      const checkProgress = () => {
+        if (!sctx || revealed) return;
+        const pixels = sctx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+        let cleared = 0;
+        let total = 0;
+        for (let i = 3; i < pixels.length; i += 160) {
+          total += 1;
+          if (pixels[i] === 0) cleared += 1;
+        }
+        const pct = total ? Math.round((cleared / total) * 100) : 0;
+        if (scratchProgress) scratchProgress.style.width = `${Math.min(pct, 100)}%`;
+        if (pct >= 42) finishScratch(true);
+      };
+
+      if (reducedMotion.matches) {
+        finishScratch(false);
+      } else {
+        paintFoil();
+        window.addEventListener('resize', paintFoil);
+      }
+
+      let lastCheck = 0;
+      scratchCanvas.addEventListener('pointerdown', (event) => {
+        if (revealed || reducedMotion.matches) return;
+        scratching = true;
+        scratchCanvas.setPointerCapture(event.pointerId);
+        scratchAt(event);
+      });
+      scratchCanvas.addEventListener('pointermove', (event) => {
+        if (!scratching || revealed) return;
+        scratchAt(event);
+        const now = Date.now();
+        if (now - lastCheck > 140) {
+          lastCheck = now;
+          checkProgress();
+        }
+      });
+      const stopScratch = () => {
+        if (!scratching) return;
+        scratching = false;
+        checkProgress();
+      };
+      scratchCanvas.addEventListener('pointerup', stopScratch);
+      scratchCanvas.addEventListener('pointercancel', () => {
+        scratching = false;
+      });
+      scratchRevealBtn?.addEventListener('click', () => {
+        finishScratch(true);
+      });
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) finishScratch(false);
+      });
+    }
+
+    /* ---------- Pointer tilt on celebrations cards ---------- */
+    if (!reducedMotion.matches && window.matchMedia('(pointer: fine)').matches) {
+      root.querySelectorAll<HTMLElement>('[data-tilt]').forEach((card) => {
+        card.addEventListener('pointermove', (event) => {
+          if (reducedMotion.matches) return;
+          const rect = card.getBoundingClientRect();
+          const rx = ((event.clientY - rect.top) / rect.height - 0.5) * -8;
+          const ry = ((event.clientX - rect.left) / rect.width - 0.5) * 8;
+          card.style.transform = `perspective(800px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-3px)`;
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.transform = '';
+        });
+      });
+    }
+
+    /* ---------- Gallery Lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-ea-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-ea-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-ea-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-ea-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const src = trigger.dataset.full ?? '';
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = src;
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-ea-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+  }
+</script>

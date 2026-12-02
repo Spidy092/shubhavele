@@ -1,0 +1,638 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/mysuru-royal.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 760px) calc(100vw - 40px), 320px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+const eventTimeFormatted = `${formatTime(localDate.split('T')[1])} IST`;
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const venueParts = (template.venue ?? template.city).split(',').map((p) => p.trim());
+const venueHeading = venueParts[0] || 'Lalitha Mahal Palace';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const courtyardArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Under the palace sandstone arch' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Gold lattice & jasmine' },
+  { src: courtyardArt.src, alt: courtyardArt.alt, caption: 'Courtyard lamps at dusk' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const programmeNotes = [
+  'Filter coffee & warm mysore pak under the colonnade',
+  'Muhurtham amidst jasmine garlands & nadaswaram',
+  'Festive banana-leaf feast in the banquet hall',
+];
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="mr" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- Demo header -->
+    <header class="mr-demo-header mr-wrap">
+      <BrandLogo compact lightSurface />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="mr-main" id="main">
+      <!-- 1. Hero (cover-free palace-gate opening) -->
+      <section class="mr-section mr-hero" aria-labelledby="invite-title">
+        <p class="mr-kicker mr-rv">Palace Edition · {template.city}</p>
+        <h1 id="invite-title" class="mr-hero-names mr-rv" data-event-title>{template.title}</h1>
+        <p class="mr-hero-subtitle mr-rv">{template.subtitle}</p>
+
+        <figure
+          id="opening-scene"
+          class="mr-scene mr-rv"
+          data-scene={opening.type}
+          style={`--sequence:${opening.duration}ms`}
+        >
+          <div class="mr-scene-inner">
+            <div class="mr-scene-front">
+              <img
+                class="mr-scene-img"
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt={art.alt}
+                width="506"
+                height="506"
+                fetchpriority="high"
+              />
+              <span class="layer-left mr-gate mr-gate--left" aria-hidden="true"></span>
+              <span class="layer-right mr-gate mr-gate--right" aria-hidden="true"></span>
+            </div>
+            <div class="mr-scene-back" data-scene-back aria-hidden="true">
+              <p class="mr-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+              <p class="mr-scene-back-title">{backTitle}</p>
+              <p class="mr-scene-back-body">{backBody}</p>
+            </div>
+          </div>
+        </figure>
+
+        <div class="mr-stage-actions">
+          <button type="button" class="mr-btn mr-btn--gold" data-open aria-controls="opening-scene" hidden>
+            {opening.label}
+          </button>
+          <a href="#details" class="mr-text-action" data-skip>Go to event details</a>
+          <button type="button" class="mr-text-action" data-replay hidden>Back to cover</button>
+          <button type="button" class="mr-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+            See the back
+          </button>
+        </div>
+
+        {template.greeting && <p class="mr-greeting mr-rv" lang="kn">{template.greeting}</p>}
+
+        <!-- Gold programme masthead strip -->
+        <div class="mr-masthead mr-rv">
+          <span class="mr-masthead-item">Royal Programme</span>
+          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
+          <time class="mr-masthead-item" datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
+          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
+          <span class="mr-masthead-item">{heroPlace}</span>
+        </div>
+      </section>
+
+      <!-- 2. Countdown (Gold frames + countdown line) -->
+      <section class="mr-section mr-countdown-section" aria-labelledby="countdown-title">
+        <p class="mr-kicker mr-rv">The Hour Approaches</p>
+        <h2 id="countdown-title" class="mr-title mr-rv">Counting Down in Gold</h2>
+        <div class="mr-rule mr-rv" aria-hidden="true"><span></span><b>✦</b><span></span></div>
+        <div class="mr-count-grid mr-rv" role="timer" aria-label="Countdown to the wedding">
+          <div class="mr-tile"><span class="mr-num" data-cd-days>--</span><span class="mr-lbl">Days</span></div>
+          <div class="mr-tile"><span class="mr-num" data-cd-hours>--</span><span class="mr-lbl">Hours</span></div>
+          <div class="mr-tile"><span class="mr-num" data-cd-mins>--</span><span class="mr-lbl">Mins</span></div>
+          <div class="mr-tile"><span class="mr-num" data-cd-secs>--</span><span class="mr-lbl">Secs</span></div>
+        </div>
+        <p class="mr-countdown mr-rv" data-countdown hidden></p>
+      </section>
+
+      <!-- 3. Event details (#details) -->
+      <section class="mr-section" id="details" aria-labelledby="details-title">
+        <div class="mr-guest-bar mr-rv">
+          <div class="mr-guest-panel" data-guest-panel>
+            <p class="mr-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="mr-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <p class="mr-kicker mr-rv">The Proclamation</p>
+        <h2 id="details-title" class="mr-title mr-rv" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="mr-lead mr-rv" data-event-description>{template.description}</p>
+
+        {families && (
+          <div class="mr-families mr-rv">
+            <div class="mr-family-col">
+              <span class="mr-family-label">Parents of the Groom</span>
+              <p class="mr-family-names">{families.groom}</p>
+            </div>
+            <div class="mr-family-col">
+              <span class="mr-family-label">Parents of the Bride</span>
+              <p class="mr-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+
+        <div class="mr-dayof-banner mr-rv" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <div class="mr-guest-tools mr-rv">
+          <button type="button" data-music class="mr-utility" hidden>Play music</button>
+          <button type="button" data-share class="mr-utility" hidden>Share demo link</button>
+          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        </div>
+        <p role="status" class="mr-status" data-status></p>
+
+        <div class="mr-details-grid mr-rv">
+          {template.schedule.length > 0 && (
+            <div class="mr-card mr-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="mr-timezone">India Standard Time</p>
+              <ol class="mr-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="mr-card mr-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p class="mr-venue-text" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="mr-venue-actions">
+              <a
+                class="mr-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="mr-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Editorial Programme -->
+      <section class="mr-section" aria-labelledby="programme-title">
+        <p class="mr-kicker mr-rv">Morning Ceremonies</p>
+        <h2 id="programme-title" class="mr-title mr-rv">The Royal Programme</h2>
+        <div class="mr-rule mr-rv" aria-hidden="true"><span></span><b>✦</b><span></span></div>
+        <ol class="mr-programme mr-rv">
+          {template.schedule.map((entry, idx) => (
+            <li class="mr-programme-col">
+              <span class="mr-programme-num">0{idx + 1}</span>
+              <time class="mr-programme-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
+              <h3 class="mr-programme-name">{entry.label}</h3>
+              <p class="mr-programme-note">{programmeNotes[idx] ?? 'In the palace courtyard.'}</p>
+            </li>
+          ))}
+        </ol>
+        <div class="mr-btn-row mr-rv">
+          <a
+            class="mr-btn mr-btn--gold"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. The Palace (Venue) -->
+      <section class="mr-section" aria-labelledby="palace-title">
+        <p class="mr-kicker mr-rv">Setting</p>
+        <h2 id="palace-title" class="mr-title mr-rv">The Palace</h2>
+        <div class="mr-palace-grid mr-rv">
+          <div class="mr-palace-art">
+            <img
+              src={courtyardArt.src}
+              srcset={srcsetFor(courtyardArt.src)}
+              sizes={artSizes}
+              alt={courtyardArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+          <div class="mr-palace-copy">
+            <p class="mr-palace-name">{venueHeading}</p>
+            <p class="mr-palace-city">{template.city}</p>
+            <p class="mr-lead">
+              Morning light across the palace verandah, brass lamps along the colonnade, and seating beneath the royal arches.
+            </p>
+            {directions && (
+              <div class="mr-btn-row mr-btn-row--left">
+                <a class="mr-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Open in Google Maps
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Our Story So Far -->
+      <section class="mr-section" aria-labelledby="story-title">
+        <p class="mr-kicker mr-rv">Chronicle</p>
+        <h2 id="story-title" class="mr-title mr-rv">Our Story So Far</h2>
+        {story?.art && (
+          <div class="mr-story-art mr-rv">
+            <img
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes="(max-width: 760px) calc(100vw - 40px), 340px"
+              alt={story.art.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        )}
+        {milestones && milestones.length > 0 && (
+          <div class="mr-timeline mr-rv">
+            {milestones.map((m) => (
+              <article class="mr-milestone">
+                <span class="mr-dot" aria-hidden="true"></span>
+                <span class="mr-yr">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 7. Moments in Gold (Gallery) -->
+      <section class="mr-section" aria-labelledby="gallery-title">
+        <p class="mr-kicker mr-rv">Plates &amp; Folios</p>
+        <h2 id="gallery-title" class="mr-title mr-rv">Moments in Gold</h2>
+        <div class="mr-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="mr-rv">
+              <button
+                type="button"
+                class="mr-gallery-trigger"
+                data-mr-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="mr-hint mr-rv">Select any plate to inspect it full size</p>
+      </section>
+
+      <!-- 8. Wishes wall -->
+      <section class="mr-section" id="wishes" aria-labelledby="wishes-title">
+        <p class="mr-kicker mr-rv">Warm Regards</p>
+        <h2 id="wishes-title" class="mr-title mr-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="mr-wishes-list mr-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May your mornings in Mysuru always smell of fresh jasmine and filter coffee.</p>
+            <span class="wish-author">— Shanthala Ajji, Mysuru</span>
+          </li>
+          <li class="wish-card">
+            <p>From a wrong turn outside the palace gates to the grandest ceremony — congratulations, both!</p>
+            <span class="wish-author">— Vikram &amp; Ananya</span>
+          </li>
+          <li class="wish-card">
+            <p>Wishing Ira and Dhruv a lifetime of music, laughter and palace strolls.</p>
+            <span class="wish-author">— Prof. Subramanya, Bengaluru</span>
+          </li>
+        </ul>
+        <form class="mr-card mr-wish-form mr-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="mr-btn mr-btn--gold">Leave a wish (demo)</button>
+          <p class="mr-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 9. RSVP -->
+      <section class="mr-section" id="rsvp" aria-labelledby="rsvp-title">
+        <p class="mr-kicker mr-rv">Attendance</p>
+        <h2 id="rsvp-title" class="mr-title mr-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="mr-card mr-rv">
+          <form class="mr-rsvp-form" data-rsvp>
+            <div class="mr-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="mr-rsvp-row" data-rsvp-row>
+                  <div>
+                    <label class="mr-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="mr-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="mr-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="mr-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="mr-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="mr-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="mr-rsvp-actions">
+              <button type="submit" class="mr-btn mr-btn--gold" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="mr-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- 10. Gift QR -->
+      <section class="mr-section" id="gift-qr" aria-labelledby="gift-qr-title">
+        <div class="mr-card mr-upi-card mr-rv">
+          <div class="mr-upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#f5ecd7" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#14100c" />)}
+            </svg>
+          </div>
+          <div class="mr-upi-copy">
+            <p class="mr-upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="mr-title">Blessings &amp; gift QR</h2>
+            <p>No live UPI ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Blessing -->
+      <section class="mr-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="mr-card mr-blessing-card">
+          <div class="mr-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="mr-blessing-copy">
+            <h2 id="blessing-title" class="mr-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">A little blessing</h2>
+            <p class="mr-lead">Shower the couple with virtual petals in this demo.</p>
+            <button type="button" class="mr-btn mr-btn--gold" data-bless>Send a blessing</button>
+            <p class="mr-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. Edit panel -->
+      <section class="mr-section mr-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="mr-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="mr-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="mr-edit-preview">
+              <p class="mr-kicker">Live preview</p>
+              <p class="mr-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {eventTimeFormatted}</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="mr-edit-actions">
+              <button class="mr-btn mr-btn--gold" type="submit">Update preview</button>
+              <button class="mr-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="mr-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="mr-demo-footer mr-wrap">
+      <div class="mr-demo-footer-bar">
+        <BrandLogo lightSurface />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="mr-music-fab"
+      type="button"
+      data-mr-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="6" cy="18" r="3" fill="currentColor" />
+        <circle cx="18" cy="16" r="3" fill="currentColor" />
+      </svg>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="mr-lightbox"
+      data-mr-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="mr-lightbox-close" data-mr-lb-close type="button" aria-label="Close">✕</button>
+      <img data-mr-lb-img src={art.src} alt="" />
+      <p class="mr-lightbox-caption" data-mr-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-mr-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.mr-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.1 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-mr-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-mr-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-mr-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-mr-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-mr-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      musicFab.hidden = false;
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+
+    /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
+    const syncAttributeGroup = (selector: string, attrs: string[]) => {
+      const links = [...root.querySelectorAll<HTMLAnchorElement>(selector)];
+      if (links.length < 2) return;
+      const primary = links[0];
+      const syncAll = () => {
+        for (let i = 1; i < links.length; i += 1) {
+          const target = links[i];
+          const href = primary.getAttribute('href');
+          if (href === null) target.removeAttribute('href');
+          else target.setAttribute('href', href);
+          target.hidden = primary.hidden;
+        }
+      };
+      const syncObserver = new MutationObserver(syncAll);
+      syncObserver.observe(primary, { attributes: true, attributeFilter: attrs });
+    };
+
+    syncAttributeGroup('[data-directions]', ['href', 'hidden']);
+    syncAttributeGroup('[data-calendar]', ['href']);
+  }
+</script>

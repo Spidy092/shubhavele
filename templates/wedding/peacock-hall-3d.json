@@ -3,6 +3,7 @@
   "version": 1,
   "category": "wedding",
   "theme": "wedding",
+  "layout": "peacock-hall-3d",
   "name": "Peacock Hall 3D",
   "occasion": "Wedding",
   "title": "Ishita & Nikhil",
@@ -52,20 +53,41 @@
   ],
   "gallery": [
     {
-      "src": "/art/details.webp",
-      "alt": "Folded silk beside jasmine and invitation paper"
+      "src": "/art/peacock-feather.webp",
+      "alt": "A peacock feather sketch in teal and gold ink on cream paper"
     },
     {
-      "src": "/art/pavilion.webp",
-      "alt": "Flower strings draped from a garden pavilion"
+      "src": "/art/peacock-hall.webp",
+      "alt": "A teal peacock hall with gold arches, feather garlands and lanterns"
+    }
+  ],
+  "families": {
+    "groom": "Manjunath Rao & Geeta Rao",
+    "bride": "Suresh Kulkarni & Meera Kulkarni"
+  },
+  "milestones": [
+    {
+      "year": "2019 · Art class, Hubballi",
+      "title": "Opposite sides of the easel",
+      "body": "Ishita and Nikhil reached for the same bottle of teal ink during a Saturday still-life in Hubballi, each sketching the same peacock feather from opposite ends of the studio."
+    },
+    {
+      "year": "2022 · The first exhibition",
+      "title": "Two canvases, side by side",
+      "body": "Their joint student showcase hung two teal-and-gold studies next to each other. Guests assumed they were one diptych, and the two artists started planning together from that evening."
+    },
+    {
+      "year": "2026 · A feather, framed",
+      "title": "The studio keepsake",
+      "body": "Nikhil framed the original 2019 feather study with gold leaf and asked Ishita to build a whole room around it—leading both families to The Peacock Hall in Hubballi."
     }
   ],
   "story": {
     "title": "Two art students, one peacock feather.",
     "body": "Ishita and Nikhil met in an art class in Hubballi, sketching the same peacock feather from opposite ends of the room. Their hall is dressed in teal and gold, just like that first drawing.",
     "art": {
-      "src": "/art/story-wedding.webp",
-      "alt": "Garlands and garnet silk on sunlit sandstone steps"
+      "src": "/art/peacock-story.webp",
+      "alt": "Two sketchbooks open on a shared peacock-feather drawing in teal and gold"
     }
   }
 }

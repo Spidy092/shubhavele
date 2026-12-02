@@ -1,0 +1,832 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, type Template } from '../../lib/templates';
+import '../../styles/invitations/silk-and-kolam.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 44px), 440px';
+const gallerySizes = '(max-width: 600px) calc(100vw - 44px), 320px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const storyArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Kolam & folded wine silk', swatch: 'SWATCH 01 · KANCHIPURAM ZARI' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Terracotta tiles & rice-flour pulli', swatch: 'SWATCH 02 · TERRACOTTA COURTYARD' },
+  { src: storyArt.src, alt: storyArt.alt, caption: 'Doorstep lamp & jasmine strings', swatch: 'SWATCH 03 · DAWN THRESHOLD' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+
+const kolamPetalAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+const kolamPulliCoords: [number, number][] = [
+  [110, 44], [110, 176], [44, 110], [176, 110],
+  [64, 64], [156, 64], [64, 156], [156, 156],
+  [110, 110],
+];
+---
+<Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="sk" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+    <!-- 0. Cover overlay: terracotta doorstep panel with self-tracing white kolam SVG -->
+    <div class="sk-cover" data-sk-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="sk-cover-panel">
+        <div class="sk-cover-zari" aria-hidden="true"></div>
+        <div class="sk-cover-kolam-stage" aria-hidden="true">
+          <svg class="sk-cover-kolam" viewBox="0 0 220 220" width="220" height="220">
+            <circle cx="110" cy="110" r="96" class="sk-kolam-guide" />
+            <circle cx="110" cy="110" r="96" pathLength="100" class="sk-kolam-stroke sk-kolam-stroke--ring" />
+            <rect x="46" y="46" width="128" height="128" rx="8" pathLength="100" class="sk-kolam-stroke sk-kolam-stroke--square" />
+            <rect x="46" y="46" width="128" height="128" rx="8" transform="rotate(45 110 110)" pathLength="100" class="sk-kolam-stroke sk-kolam-stroke--diamond" />
+            {kolamPetalAngles.map((deg) => (
+              <path
+                d="M 110 86 C 126 62, 134 42, 110 22 C 86 42, 94 62, 110 86 Z"
+                transform={`rotate(${deg} 110 110)`}
+                pathLength="100"
+                class="sk-kolam-stroke sk-kolam-stroke--petal"
+              />
+            ))}
+            {kolamPulliCoords.map(([cx, cy]) => (
+              <circle cx={cx} cy={cy} r="3.4" class="sk-kolam-dot" />
+            ))}
+          </svg>
+        </div>
+
+        <div class="sk-cover-plaque">
+          <p class="sk-cover-kicker">Morning Wedding · Chennai</p>
+          <p class="sk-cover-names">
+            {firstPartner}
+            {secondPartner && <><span class="sk-amp"> &amp; </span>{secondPartner}</>}
+          </p>
+          <p class="sk-cover-date">{coverDateLabel}</p>
+          <p class="sk-cover-place">{template.venue ?? template.city}</p>
+          <button class="sk-cover-btn" data-sk-cover-open type="button">Open the Invitation</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Demo header -->
+    <header class="sk-demo-header sk-wrap">
+      <BrandLogo compact />
+      <div>
+        <span>Fictional demo</span>
+        <a href="/#collection">All invitations</a>
+      </div>
+    </header>
+
+    <main class="sk-column" id="main">
+      <!-- (1) Hero — doorstep scene figure data-scene="kolam" with flip card back -->
+      <section class="sk-section sk-hero" aria-labelledby="invite-title">
+        <div class="sk-masthead">
+          <p class="sk-masthead-edition">Vol. I · Kanchipuram &amp; Chennai</p>
+          <div class="sk-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+
+        <div class="sk-hero-frame sk-rv">
+          <div class="sk-hero-copy">
+            <div class="sk-guest-panel" data-guest-panel>
+              <p class="sk-salutation">Welcome, <span data-guest-name>Guest</span></p>
+            </div>
+            <p class="sk-kicker">Drawn at the Doorstep · Wedding Morning</p>
+            <h1 id="invite-title" class="sk-hero-names" data-event-title>{template.title}</h1>
+            <p class="sk-hero-subtitle">{template.subtitle}</p>
+            <p class="sk-hero-date">
+              <time datetime={date} data-event-date>{formatDate(date)}</time>
+            </p>
+            <p class="sk-hero-place">{heroPlace}</p>
+
+            <div class="sk-stage-actions">
+              <button type="button" class="sk-btn sk-btn--solid" data-open aria-controls="opening-scene" hidden>
+                {opening.label}
+              </button>
+              <a href="#details" class="sk-text-action" data-skip>Go to event details</a>
+              <button type="button" class="sk-text-action" data-replay hidden>Back to cover</button>
+              <button type="button" class="sk-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+                See the back
+              </button>
+            </div>
+          </div>
+
+          <figure
+            id="opening-scene"
+            class="sk-scene"
+            data-scene={opening.type}
+            style={`--sequence:${opening.duration}ms`}
+          >
+            <div class="sk-scene-inner">
+              <img
+                class="sk-scene-img"
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt={art.alt}
+                width="506"
+                height="506"
+                fetchpriority="high"
+              />
+              <div class="sk-scene-back" data-scene-back aria-hidden="true">
+                <p class="sk-scene-back-kicker" data-en="At the threshold" data-kn="ಹೊಸ್ತಿಲಲ್ಲಿ">At the threshold</p>
+                <p class="sk-scene-back-title">{backTitle}</p>
+                <p class="sk-scene-back-body">{backBody}</p>
+              </div>
+            </div>
+            <figcaption class="sk-scene-caption">{template.scene} · {template.city}</figcaption>
+          </figure>
+        </div>
+
+        {families && (
+          <div class="sk-families sk-rv">
+            <div class="sk-family-col">
+              <span class="sk-family-label">Parents of the Groom</span>
+              <p class="sk-family-names">{families.groom}</p>
+            </div>
+            <div class="sk-family-divider" aria-hidden="true">❖</div>
+            <div class="sk-family-col">
+              <span class="sk-family-label">Parents of the Bride</span>
+              <p class="sk-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <!-- White kolam line-motif divider -->
+      <div class="sk-kolam-divider" aria-hidden="true">
+        <svg viewBox="0 0 360 32" width="360" height="32">
+          <line x1="8" y1="16" x2="128" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <line x1="232" y1="16" x2="352" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <path d="M148 16 L164 6 L180 16 L164 26 Z M180 16 L196 6 L212 16 L196 26 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <circle cx="140" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="164" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="180" cy="16" r="3" fill="currentColor" />
+          <circle cx="196" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="220" cy="16" r="2.2" fill="currentColor" />
+        </svg>
+      </div>
+
+      <!-- (2) Story — EDITORIAL two-column: story intro + kolam-story art on left, milestones as numbered "drawn steps" on right -->
+      <section class="sk-section sk-story-section" aria-labelledby="story-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter I · The Threshold</p>
+          <h2 id="story-title" class="sk-title sk-title--light">Our Story at the Threshold</h2>
+        </div>
+
+        <div class="sk-story-grid sk-rv">
+          {story && (
+            <article class="sk-story-editorial">
+              <h3 class="sk-story-lead-title">{story.title}</h3>
+              <p class="sk-lead">{story.body}</p>
+              {story.art && (
+                <figure class="sk-story-art">
+                  <img
+                    src={story.art.src}
+                    srcset={srcsetFor(story.art.src)}
+                    sizes="(max-width: 760px) calc(100vw - 64px), 380px"
+                    alt={story.art.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                  />
+                </figure>
+              )}
+            </article>
+          )}
+
+          {milestones && milestones.length > 0 && (
+            <div class="sk-steps-panel">
+              <p class="sk-kicker">Three Drawn Steps</p>
+              <ol class="sk-steps-list">
+                {milestones.map((m, idx) => (
+                  <li class="sk-milestone sk-step-item">
+                    <div class="sk-step-meta">
+                      <span class="sk-step-num">Step 0{idx + 1}</span>
+                      <span class="sk-step-year">{m.year}</span>
+                    </div>
+                    <h3>{m.title}</h3>
+                    <p>{m.body}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <!-- White kolam line-motif divider -->
+      <div class="sk-kolam-divider" aria-hidden="true">
+        <svg viewBox="0 0 360 32" width="360" height="32">
+          <line x1="8" y1="16" x2="128" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <line x1="232" y1="16" x2="352" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <path d="M148 16 L164 6 L180 16 L164 26 Z M180 16 L196 6 L212 16 L196 26 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <circle cx="140" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="164" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="180" cy="16" r="3" fill="currentColor" />
+          <circle cx="196" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="220" cy="16" r="2.2" fill="currentColor" />
+        </svg>
+      </div>
+
+      <!-- (3) Events — morning programme as a ruled table (#details target) -->
+      <section class="sk-section" id="details" aria-labelledby="details-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter II · Morning Order</p>
+          <h2 id="details-title" class="sk-title sk-title--light" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
+            You’re invited.
+          </h2>
+        </div>
+
+        <p class="sk-lead sk-lead--center" data-event-description>{template.description}</p>
+
+        <div class="sk-utility-strip">
+          <div class="sk-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+            <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+          </div>
+          <div class="sk-guest-tools">
+            <button type="button" data-music class="sk-utility" hidden>Play music</button>
+            <button type="button" data-share class="sk-utility" hidden>Share demo link</button>
+            <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+          </div>
+        </div>
+        <p role="status" class="sk-status" data-status></p>
+
+        {template.schedule.length > 0 && (
+          <div class="sk-programme-card sk-rv">
+            <div class="sk-programme-head">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="sk-timezone">India Standard Time</p>
+            </div>
+            <table class="sk-programme-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Gathering</th>
+                </tr>
+              </thead>
+              <tbody>
+                {template.schedule.map((entry, idx) => (
+                  <tr class="sk-programme-row">
+                    <td class="sk-programme-time">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    </td>
+                    <td class="sk-programme-label">
+                      <span class="sk-programme-index">0{idx + 1}</span>
+                      <span>{entry.label}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div class="sk-btn-row">
+              <a
+                class="sk-btn sk-btn--solid"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <!-- White kolam line-motif divider -->
+      <div class="sk-kolam-divider" aria-hidden="true">
+        <svg viewBox="0 0 360 32" width="360" height="32">
+          <line x1="8" y1="16" x2="128" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <line x1="232" y1="16" x2="352" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <path d="M148 16 L164 6 L180 16 L164 26 Z M180 16 L196 6 L212 16 L196 26 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <circle cx="140" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="164" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="180" cy="16" r="3" fill="currentColor" />
+          <circle cx="196" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="220" cy="16" r="2.2" fill="currentColor" />
+        </svg>
+      </div>
+
+      <!-- (4) Venue with maps links -->
+      <section class="sk-section" aria-labelledby="venue-section-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter III · Place &amp; Arrival</p>
+          <h2 id="venue-section-title" class="sk-title sk-title--light" data-en="The Heritage Courtyard" data-kn="ಸಾಂಸ್ಕೃತಿಕ ಅಂಗಳ">
+            The Heritage Courtyard
+          </h2>
+        </div>
+
+        <div class="sk-venue-card sk-rv">
+          <div class="sk-venue-copy">
+            <p class="sk-kicker">East Coast Road · Chennai</p>
+            <p class="sk-venue-name" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <p class="sk-venue-city">{template.city}</p>
+            <p class="sk-lead">
+              Arrive early for filter coffee and warm tiffin beneath the red-tiled verandas; follow the white kolam stones from the main gate to the heritage courtyard.
+            </p>
+            <div class="sk-venue-actions">
+              <a
+                class="sk-btn sk-btn--solid"
+                data-directions
+                href={directions || undefined}
+                hidden={!directions}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Get directions
+              </a>
+            </div>
+          </div>
+          <div class="sk-venue-art">
+            <img
+              src={detailsArt.src}
+              srcset={srcsetFor(detailsArt.src)}
+              sizes={artSizes}
+              alt={detailsArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- White kolam line-motif divider -->
+      <div class="sk-kolam-divider" aria-hidden="true">
+        <svg viewBox="0 0 360 32" width="360" height="32">
+          <line x1="8" y1="16" x2="128" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <line x1="232" y1="16" x2="352" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+          <path d="M148 16 L164 6 L180 16 L164 26 Z M180 16 L196 6 L212 16 L196 26 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <circle cx="140" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="164" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="180" cy="16" r="3" fill="currentColor" />
+          <circle cx="196" cy="16" r="2.2" fill="currentColor" />
+          <circle cx="220" cy="16" r="2.2" fill="currentColor" />
+        </svg>
+      </div>
+
+      <!-- (5) Gallery — silk-swatch grid + lightbox -->
+      <section class="sk-section" aria-labelledby="gallery-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter IV · Loom &amp; Chalk</p>
+          <h2 id="gallery-title" class="sk-title sk-title--light">Silk &amp; Kolam Swatches</h2>
+        </div>
+
+        <div class="sk-swatch-grid">
+          {galleryItems.map((item, idx) => (
+            <figure class="sk-swatch-card sk-rv">
+              <div class="sk-swatch-zari" aria-hidden="true"></div>
+              <button
+                type="button"
+                class="sk-gallery-trigger"
+                data-sk-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>
+                <span class="sk-swatch-code">{item.swatch}</span>
+                <span class="sk-swatch-caption">{item.caption}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="sk-hint sk-rv">Select any swatch to inspect the artwork up close</p>
+      </section>
+
+      <!-- (6) Countdown as a kolam dot-grid of 4 tiles -->
+      <section class="sk-section sk-countdown-section" aria-labelledby="countdown-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter V · Dawn Approaches</p>
+          <h2 id="countdown-title" class="sk-title sk-title--light">Counting Down to Dawn</h2>
+        </div>
+
+        <div class="sk-kolam-countdown sk-rv" role="timer" aria-label="Countdown to the wedding morning">
+          <div class="sk-cd-tile">
+            <span class="sk-cd-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sk-cd-num" data-cd-days>--</span>
+            <span class="sk-cd-lbl">Days</span>
+          </div>
+          <div class="sk-cd-tile">
+            <span class="sk-cd-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sk-cd-num" data-cd-hours>--</span>
+            <span class="sk-cd-lbl">Hours</span>
+          </div>
+          <div class="sk-cd-tile">
+            <span class="sk-cd-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sk-cd-num" data-cd-mins>--</span>
+            <span class="sk-cd-lbl">Minutes</span>
+          </div>
+          <div class="sk-cd-tile">
+            <span class="sk-cd-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sk-cd-num" data-cd-secs>--</span>
+            <span class="sk-cd-lbl">Seconds</span>
+          </div>
+        </div>
+        <p class="sk-countdown sk-lead sk-lead--center sk-rv" data-countdown hidden></p>
+      </section>
+
+      <!-- (7) RSVP FIRST (before wishes) — per-function RSVP -->
+      <section id="rsvp" class="sk-section" aria-labelledby="rsvp-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter VI · Your Seat at the Courtyard</p>
+          <h2 id="rsvp-title" class="sk-title sk-title--light" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        </div>
+
+        <div class="sk-card sk-rv">
+          <form class="sk-rsvp-form" data-rsvp>
+            <div class="sk-rsvp-rows">
+              {template.schedule.map((entry, index) => (
+                <div class="sk-rsvp-row" data-rsvp-row>
+                  <div class="sk-rsvp-fn">
+                    <label class="sk-rsvp-check">
+                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
+                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
+                    </label>
+                    <p class="sk-rsvp-fn-meta">
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span aria-hidden="true"> · </span>
+                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
+                    </p>
+                  </div>
+                  <label class="sk-rsvp-guests">
+                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
+                    <span class="sk-sr"> ({entry.label})</span>
+                    <select name={`guests-${index}`} data-rsvp-guests>
+                      <option value="1">1</option>
+                      <option value="2" selected>2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <fieldset class="sk-rsvp-meals">
+              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
+              <div class="sk-rsvp-meal-options">
+                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
+                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
+                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
+              </div>
+            </fieldset>
+            <div class="sk-rsvp-actions">
+              <button type="submit" class="cta sk-btn sk-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
+                Confirm RSVP (demo)
+              </button>
+            </div>
+            <p class="sk-rsvp-status" role="status" data-rsvp-status></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- (8) Wishes wall (after RSVP) -->
+      <section id="wishes" class="sk-section" aria-labelledby="wishes-title">
+        <div class="sk-wine-band sk-rv">
+          <p class="sk-kicker sk-kicker--light">Chapter VII · Notes for Meera &amp; Karthik</p>
+          <h2 id="wishes-title" class="sk-title sk-title--light" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        </div>
+
+        <p class="sk-lead sk-lead--center sk-rv">Messages inked beside our morning kolam — add a blessing for Meera &amp; Karthik.</p>
+        <ul class="sk-wishes-list sk-rv" data-wishes-list>
+          <li class="wish-card">
+            <p>May your mornings always begin with fresh jasmine, hot filter coffee, and a white kolam at the gate.</p>
+            <span class="wish-author">— Vasantha Athai, Mylapore</span>
+          </li>
+          <li class="wish-card">
+            <p>From choosing Kanchipuram zari together to the museum courtyard — wishing you a lifetime of warmth!</p>
+            <span class="wish-author">— Siddharth &amp; Divya</span>
+          </li>
+          <li class="wish-card">
+            <p>Save us a spot near the brass kuthuvilakku and the morning pongal counter. So joyful for you both!</p>
+            <span class="wish-author">— Raghu Mama, Madurai</span>
+          </li>
+        </ul>
+        <form class="sk-wish-form sk-rv" data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="sk-btn sk-btn--solid">Add a wish (demo)</button>
+          <p class="sk-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- (9) Gift QR section #gift-qr (display-only) -->
+      <section id="gift-qr" class="sk-section" aria-labelledby="gift-qr-title">
+        <div class="sk-gift-card sk-rv">
+          <div class="sk-gift-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#2e1a12" />)}
+            </svg>
+          </div>
+          <div class="sk-gift-copy">
+            <p class="sk-gift-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="sk-title">Blessings &amp; gift QR</h2>
+            <p>No live payment ID, phone number or transfer link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (10) Blessing section [data-blessing] -->
+      <section class="sk-section sk-blessing" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="sk-card sk-blessing-card">
+          <div class="sk-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="sk-blessing-copy">
+            <h2 id="blessing-title" class="sk-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">
+              A little blessing
+            </h2>
+            <p class="sk-lead sk-lead--center">Shower the couple with virtual petals in this demo.</p>
+            <button type="button" class="sk-btn sk-btn--solid" data-bless>Send a blessing</button>
+            <p class="sk-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (11) Edit preview [data-edit-panel] -->
+      <section class="sk-section sk-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>
+            Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.
+          </p>
+          <form class="sk-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="sk-edit-message">
+              Invitation message
+              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+            </label>
+            <div class="sk-edit-preview">
+              <p class="sk-kicker">Live preview</p>
+              <p class="sk-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="sk-edit-actions">
+              <button class="sk-btn sk-btn--solid" type="submit">Update preview</button>
+              <button class="sk-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="sk-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="sk-demo-footer sk-wrap">
+      <p class="sk-mono">M ❖ K</p>
+      <p class="sk-footer-couple">
+        {template.title}<br />{formatDate(date)} · {template.venue ?? template.city}
+      </p>
+      <p class="sk-hashtag">#MeeraWedsKarthik</p>
+      <div class="sk-demo-footer-bar">
+        <BrandLogo />
+        <a href="/#collection">Browse more invitations</a>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="sk-music-fab"
+      type="button"
+      data-sk-music-fab
+      aria-label="Play or pause music"
+      aria-pressed="false"
+      hidden
+    >
+      <span class="sk-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="sk-lightbox"
+      data-sk-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="sk-lightbox-close" data-sk-lb-close type="button" aria-label="Close">✕</button>
+      <img data-sk-lb-img src={art.src} alt="" />
+      <p class="sk-lightbox-caption" data-sk-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-sk-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-sk-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-sk-music-fab]');
+    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
+    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('sk-locked');
+        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+
+        if (reducedMotion.matches || initial) {
+          cover.classList.add('opened', 'sk-cover--open', 'sk-cover--gone');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('opened', 'sk-cover--open');
+          const duration = Number(root.dataset.duration) || 1000;
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('sk-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, duration);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('opened', 'sk-cover--open', 'sk-cover--gone');
+        document.body.classList.add('sk-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.sk-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-sk-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-sk-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-sk-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-sk-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-sk-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button delegate ---------- */
+    if (musicFab && detailsMusicBtn && audio) {
+      const syncFab = () => {
+        const playing = !audio.paused;
+        musicFab.classList.toggle('playing', playing);
+        musicFab.setAttribute('aria-pressed', String(playing));
+      };
+      musicFab.addEventListener('click', () => {
+        detailsMusicBtn.click();
+      });
+      audio.addEventListener('play', syncFab);
+      audio.addEventListener('pause', syncFab);
+      syncFab();
+    }
+  }
+</script>

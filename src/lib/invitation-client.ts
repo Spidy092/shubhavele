@@ -606,24 +606,47 @@ export function wireInvitation(root: HTMLElement) {
     }
   }
   function refreshCountdown() {
-    if (!countdown) return;
+    const hasTiles = root.querySelector('[data-cd-days]') !== null;
+    if (!countdown && !hasTiles) return;
     const remaining = Date.parse(date) - Date.now();
     if (!Number.isFinite(remaining)) return;
     const minutes = Math.max(0, Math.ceil(remaining / 60000));
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor(minutes / 60) % 24;
     const unit = (value: number, word: string) => `${value} ${word}${value === 1 ? '' : 's'}`;
-    countdown.textContent =
-      remaining <= 0
-        ? 'The event date has passed.'
-        : days > 0
-          ? `${unit(days, 'day')} and ${unit(hours, 'hour')} to go`
-          : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} to go`;
-    countdown.hidden = false;
+    if (countdown) {
+      countdown.textContent =
+        remaining <= 0
+          ? 'The event date has passed.'
+          : days > 0
+            ? `${unit(days, 'day')} and ${unit(hours, 'hour')} to go`
+            : `${unit(hours, 'hour')} and ${unit(minutes % 60, 'minute')} to go`;
+      countdown.hidden = false;
+    }
+    // Extension point for per-template countdown tiles: a layout may render
+    // [data-cd-days], [data-cd-hours], [data-cd-mins] and [data-cd-secs]
+    // spans and they are kept in sync with the same remaining time.
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const tile = (selector: string, value: number) => {
+      const node = root.querySelector<HTMLElement>(selector);
+      if (node) node.textContent = pad(value);
+    };
+    if (remaining <= 0) {
+      tile('[data-cd-days]', 0);
+      tile('[data-cd-hours]', 0);
+      tile('[data-cd-mins]', 0);
+      tile('[data-cd-secs]', 0);
+    } else {
+      tile('[data-cd-days]', days);
+      tile('[data-cd-hours]', hours);
+      tile('[data-cd-mins]', minutes % 60);
+      tile('[data-cd-secs]', Math.floor((remaining % 60000) / 1000));
+    }
   }
-  if (countdown) {
+  if (countdown || root.querySelector('[data-cd-days]')) {
     refreshCountdown();
-    window.setInterval(refreshCountdown, 15000);
+    // Tick every second when a seconds tile is present, otherwise every 15s.
+    window.setInterval(refreshCountdown, root.querySelector('[data-cd-secs]') ? 1000 : 15000);
   }
 
   const editor = root.querySelector<HTMLFormElement>('[data-edit]');
