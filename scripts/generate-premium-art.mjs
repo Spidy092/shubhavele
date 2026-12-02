@@ -824,7 +824,7 @@ function buildNaaduBusSvg() {
     <rect x="330" y="300" width="352" height="52" rx="10" fill="#fdf3d3" stroke="#7a1f16" stroke-width="4" />
     <circle cx="360" cy="326" r="12" fill="#f5b921" />
     <circle cx="652" cy="326" r="12" fill="#f5b921" />
-    <rect x="380" y="312" width="252" height="28" rx="6" fill="#c0392b" opacity="0.25" />
+    <text x="506" y="326" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-size="30" font-weight="700" fill="#7a1f16">23 JAN 2027</text>
     <circle cx="210" cy="580" r="22" fill="#fdf3d3" stroke="#7a1f16" stroke-width="4" />
     <circle cx="802" cy="580" r="22" fill="#fdf3d3" stroke="#7a1f16" stroke-width="4" />
     <circle cx="210" cy="580" r="9" fill="#f5b921" />

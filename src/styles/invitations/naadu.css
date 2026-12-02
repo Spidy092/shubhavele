@@ -943,22 +943,22 @@ html.js .na-bus-arrived .na-bus-board {
 }
 
 .na-bus-reveal.na-cord-pulling .na-cord {
-  animation: na-cord-extend 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: na-cord-extend 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .na-bus-reveal.na-cord-pulling .na-bell {
-  animation: na-bell-pull-swing 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: na-bell-pull-swing 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes na-cord-extend {
   0% {
     height: 52px;
   }
-  45% {
-    height: 92px;
+  30% {
+    height: 110px;
   }
-  78% {
-    height: 76px;
+  70% {
+    height: 110px;
   }
   100% {
     height: 52px;
@@ -969,14 +969,17 @@ html.js .na-bus-arrived .na-bus-board {
   0% {
     transform: translateY(0) rotate(0deg);
   }
-  35% {
-    transform: translateY(4px) rotate(-18deg);
+  30% {
+    transform: translateY(10px) rotate(-25deg);
   }
-  65% {
-    transform: translateY(2px) rotate(18deg);
+  50% {
+    transform: translateY(10px) rotate(25deg);
   }
-  85% {
-    transform: translateY(0) rotate(-8deg);
+  70% {
+    transform: translateY(10px) rotate(-18deg);
+  }
+  88% {
+    transform: translateY(2px) rotate(8deg);
   }
   100% {
     transform: translateY(0) rotate(0deg);
@@ -1074,6 +1077,24 @@ html.js .na-bus-arrived .na-bus-board {
   scrollbar-width: none;
   padding: 2rem calc(50% - var(--na-slide-w) / 2) 1.4rem;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
+  user-select: none;
+}
+
+.na-polaroid-string.na-dragging {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  cursor: grabbing;
+}
+
+.na-polaroid-string.na-dragging .na-gallery-trigger {
+  cursor: grabbing;
+}
+
+.na-polaroid-string img {
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .na-polaroid-string::-webkit-scrollbar {

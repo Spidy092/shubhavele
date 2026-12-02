@@ -305,19 +305,90 @@ test('naadu bell cord animates pull before revealing the wedding date banner', a
   await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
 
   const cord = page.locator('[data-tap-reveal]');
+  const cordLine = page.locator('[data-na-cord]');
+  const bell = page.locator('[data-na-bell]');
   const busReveal = page.locator('.na-bus-reveal');
   const banner = page.locator('#na-bus-banner');
-  await cord.scrollIntoViewIfNeeded();
+  await busReveal.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(busReveal).toHaveClass(/in/);
   await expect(cord).toHaveAttribute('aria-expanded', 'false');
   await expect(banner).toBeHidden();
 
-  await cord.press('Enter');
-  // Cord pull animation runs (~580ms) before the banner appears.
-  // Read the mid-pull state in one shot: retrying assertions can first
-  // evaluate after the 580ms pull has finished under parallel load.
-  expect(await busReveal.getAttribute('class')).toMatch(/na-cord-pulling/);
-  expect(await cord.getAttribute('aria-expanded')).toBe('false');
-  expect(await banner.isHidden()).toBe(true);
+  const [initCordBox, initBellBox, initWrapBox] = await Promise.all([
+    cordLine.boundingBox(),
+    bell.boundingBox(),
+    busReveal.boundingBox(),
+  ]);
+  const initialCordHeight = initCordBox?.height ?? 0;
+  const initialBellOffset = (initBellBox?.y ?? 0) - (initWrapBox?.y ?? 0);
+  expect(initialCordHeight).toBeGreaterThan(40);
+
+  // Sample in-page at 200ms, 450ms, and 700ms after the real mouse click fires,
+  // avoiding Playwright IPC drift past the 1000ms timer under parallel suite load.
+  const samplePromise = page.evaluate(() => {
+    const cordBtn = document.querySelector<HTMLButtonElement>('[data-tap-reveal]')!;
+    const cordEl = document.querySelector<HTMLElement>('[data-na-cord]')!;
+    const bellEl = document.querySelector<HTMLElement>('[data-na-bell]')!;
+    const wrapEl = document.querySelector<HTMLElement>('.na-bus-reveal')!;
+    const bannerEl = document.querySelector<HTMLElement>('#na-bus-banner')!;
+    return new Promise<
+      Array<{
+        t: number;
+        cordH: number;
+        bellOffset: number;
+        expanded: string | null;
+        bannerHidden: boolean;
+        pulling: boolean;
+      }>
+    >((resolve) => {
+      const samples: Array<{
+        t: number;
+        cordH: number;
+        bellOffset: number;
+        expanded: string | null;
+        bannerHidden: boolean;
+        pulling: boolean;
+      }> = [];
+      const onStart = () => {
+        const t0 = performance.now();
+        const take = () => {
+          samples.push({
+            t: Math.round(performance.now() - t0),
+            cordH: cordEl.getBoundingClientRect().height,
+            bellOffset: bellEl.getBoundingClientRect().y - wrapEl.getBoundingClientRect().y,
+            expanded: cordBtn.getAttribute('aria-expanded'),
+            bannerHidden: Boolean(bannerEl.hidden) || getComputedStyle(bannerEl).display === 'none',
+            pulling: wrapEl.classList.contains('na-cord-pulling'),
+          });
+        };
+        setTimeout(take, 200);
+        setTimeout(take, 450);
+        setTimeout(() => {
+          take();
+          resolve(samples);
+        }, 700);
+      };
+      const observer = new MutationObserver(() => {
+        if (!wrapEl.classList.contains('na-cord-pulling')) return;
+        observer.disconnect();
+        onStart();
+      });
+      observer.observe(wrapEl, { attributes: true, attributeFilter: ['class'] });
+    });
+  });
+
+  await cord.click();
+  const samples = await samplePromise;
+  expect(samples).toHaveLength(3);
+  for (const s of samples) {
+    expect(s.pulling).toBe(true);
+    expect(s.expanded).toBe('false');
+    expect(s.bannerHidden).toBe(true);
+  }
+  const maxCordHeight = Math.max(...samples.map((s) => s.cordH));
+  const maxBellDrop = Math.max(...samples.map((s) => s.bellOffset - initialBellOffset));
+  expect(maxCordHeight).toBeGreaterThan(80);
+  expect(maxBellDrop).toBeGreaterThanOrEqual(20);
 
   await expect(cord).toHaveAttribute('aria-expanded', 'true');
   await expect(cord).toHaveText('Hide the date');
@@ -325,7 +396,7 @@ test('naadu bell cord animates pull before revealing the wedding date banner', a
   await expect(banner).toContainText('SATURDAY 23 January 2027');
   await expect(banner).toContainText('Save the date');
 
-  await cord.click();
+  await cord.press('Enter');
   await expect(cord).toHaveAttribute('aria-expanded', 'false');
   await expect(banner).toBeHidden();
 });
@@ -453,6 +524,29 @@ test('naadu scroll scenes and bus drive-in respond to scroll position', async ({
     parseFloat(getComputedStyle(el).getPropertyValue('--na-bus-scale') || '0'),
   );
   expect(arrivedBusScale).toBeGreaterThan(0.9);
+
+  // Verify the bus art itself renders the dark date text inside the roof board (half-scale 506x506).
+  const textPixelsInRoofBoard = await page.evaluate(async () => {
+    const res = await fetch('/art/naadu-bus.webp');
+    const blob = await res.blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    // SVG roof board interior (between yellow circles): x=380..632, y=308..344 -> half-scale x=190..316, y=154..172
+    const data = ctx.getImageData(190, 154, 126, 18).data;
+    let darkMaroonPixels = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      if (r < 160 && g < 90 && b < 80) darkMaroonPixels += 1;
+    }
+    return darkMaroonPixels;
+  });
+  expect(textPixelsInRoofBoard).toBeGreaterThan(80);
 });
 
 test('naadu moving trains cross viewport continuously without overflow', async ({ page }) => {
@@ -536,7 +630,29 @@ test('naadu polaroid carousel swipes, buttons and arrow keys update centred slid
   await expect(slides.nth(1)).toHaveClass(/na-polaroid--centre/);
   await expect(count).toHaveText('2 / 3');
 
-  // Next arrow button advances centred slide to 3 / 3.
+  // Mouse drag left on the track advances to 3 / 3 and does not open the lightbox.
+  const initialScrollLeft = await track.evaluate((el) => el.scrollLeft);
+  const trackBox = await track.boundingBox();
+  expect(trackBox).toBeTruthy();
+  if (trackBox) {
+    const y = trackBox.y + trackBox.height * 0.5;
+    await page.mouse.move(trackBox.x + trackBox.width * 0.72, y);
+    await page.mouse.down();
+    await page.mouse.move(trackBox.x + trackBox.width * 0.15, y, { steps: 10 });
+    await page.mouse.up();
+  }
+  await expect(page.locator('[data-na-lightbox]')).toBeHidden();
+  await expect(slides.nth(2)).toHaveAttribute('data-active', 'true');
+  await expect(slides.nth(2)).toHaveClass(/na-polaroid--centre/);
+  await expect(count).toHaveText('3 / 3');
+  const draggedScrollLeft = await track.evaluate((el) => el.scrollLeft);
+  expect(draggedScrollLeft).toBeGreaterThan(initialScrollLeft + 20);
+
+  // Previous arrow returns to 2 / 3, then Next advances centred slide to 3 / 3.
+  await page.getByRole('button', { name: 'Previous story photo' }).click();
+  await expect(slides.nth(1)).toHaveAttribute('data-active', 'true');
+  await expect(count).toHaveText('2 / 3');
+
   await page.getByRole('button', { name: 'Next story photo' }).click();
   await expect(slides.nth(2)).toHaveAttribute('data-active', 'true');
   await expect(slides.nth(2)).toHaveClass(/na-polaroid--centre/);

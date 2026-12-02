@@ -993,6 +993,22 @@ const events = [
     let activeSlide = 1;
     let carouselScrollRaf = 0;
 
+    const getNearestSlide = () => {
+      if (!track || !slides.length) return activeSlide;
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let nearest = activeSlide;
+      let bestDist = Infinity;
+      slides.forEach((slide, i) => {
+        const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
+        const dist = Math.abs(slideCenter - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearest = i;
+        }
+      });
+      return nearest;
+    };
+
     const setActiveSlide = (idx: number) => {
       activeSlide = idx;
       slides.forEach((slide, i) => {
@@ -1028,21 +1044,92 @@ const events = [
           if (carouselScrollRaf) return;
           carouselScrollRaf = requestAnimationFrame(() => {
             carouselScrollRaf = 0;
-            const center = track.scrollLeft + track.clientWidth / 2;
-            let nearest = activeSlide;
-            let bestDist = Infinity;
-            slides.forEach((slide, i) => {
-              const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
-              const dist = Math.abs(slideCenter - center);
-              if (dist < bestDist) {
-                bestDist = dist;
-                nearest = i;
-              }
-            });
+            const nearest = getNearestSlide();
             if (nearest !== activeSlide) setActiveSlide(nearest);
           });
         },
         { passive: true },
+      );
+
+      // Mouse/pen drag-to-scroll (touch keeps native scroll-snap via touch-action: pan-x).
+      let dragActive = false;
+      let dragCaptured = false;
+      let dragPointerId = -1;
+      let dragStartX = 0;
+      let dragStartScrollLeft = 0;
+      let maxDragDist = 0;
+      let suppressNextClick = false;
+
+      track.addEventListener('dragstart', (event) => {
+        event.preventDefault();
+      });
+
+      track.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch') return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        dragActive = true;
+        dragCaptured = false;
+        dragPointerId = event.pointerId;
+        dragStartX = event.clientX;
+        dragStartScrollLeft = track.scrollLeft;
+        maxDragDist = 0;
+        suppressNextClick = false;
+      });
+
+      track.addEventListener('pointermove', (event) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        const dx = event.clientX - dragStartX;
+        maxDragDist = Math.max(maxDragDist, Math.abs(dx));
+        if (maxDragDist > 4 && !dragCaptured) {
+          dragCaptured = true;
+          track.classList.add('na-dragging');
+          try {
+            track.setPointerCapture(event.pointerId);
+          } catch {
+            // Synthetic pointer events without an active pointer id need no capture.
+          }
+        }
+        if (dragCaptured) {
+          track.scrollLeft = dragStartScrollLeft - dx;
+        }
+      });
+
+      const finishPointerDrag = (event: PointerEvent) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        dragActive = false;
+        const wasCaptured = dragCaptured;
+        dragCaptured = false;
+        track.classList.remove('na-dragging');
+        if (wasCaptured) {
+          try {
+            if (track.hasPointerCapture(event.pointerId)) {
+              track.releasePointerCapture(event.pointerId);
+            }
+          } catch {
+            // Ignore if pointer capture already released.
+          }
+          goToSlide(getNearestSlide());
+        }
+        if (maxDragDist > 8) {
+          suppressNextClick = true;
+          window.setTimeout(() => {
+            suppressNextClick = false;
+          }, 0);
+        }
+      };
+
+      track.addEventListener('pointerup', finishPointerDrag);
+      track.addEventListener('pointercancel', finishPointerDrag);
+
+      track.addEventListener(
+        'click',
+        (event) => {
+          if (!suppressNextClick) return;
+          suppressNextClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },
+        true,
       );
 
       prevBtn?.addEventListener('click', () => goToSlide(activeSlide - 1));
@@ -1116,10 +1203,10 @@ const events = [
       if (event.key === 'ArrowRight') showPhoto((currentPhoto + 1) % triggers.length);
     });
 
-    /* ---------- Bell cord (600ms pull animation, then tap-reveal toggle) ---------- */
+    /* ---------- Bell cord (1000ms pull animation, then tap-reveal toggle) ---------- */
     // The cord + bell are decorative (the shared tap-reveal engine rewrites
     // the button's textContent on toggle, so they must live outside it);
-    // pulling animates the cord & bell for ~600ms before letting the engine
+    // pulling animates the cord & bell for ~1000ms before letting the engine
     // reveal the banner.
     const busReveal = root.querySelector<HTMLElement>('.na-bus-reveal');
     const cordWrap = root.querySelector<HTMLElement>('[data-na-cord-wrap]');
@@ -1148,7 +1235,7 @@ const events = [
           cordPulling = false;
           bypassCordDelay = true;
           cordBtn.click();
-        }, 580);
+        }, 1000);
       },
       true,
     );
