@@ -1,5 +1,13 @@
 # Project status
 
+**2026-12-03 · Homepage count fix — thirteen to fourteen (Antigravity one-word fix)**
+
+The live homepage said "All 13 invitations — try each opening as a guest." while the site has 14 templates. The only occurrence was `src/pages/index.astro` line 36 (the meta description on line 12 already said "fourteen"). Antigravity changed that one word, 13 → 14; no other file, line, layout or visual changed.
+
+- **Verification:** `npm run check` 0 errors (0 warnings, 59 hints); `npm run build` 16 pages; full `npx playwright test` **73 passed, 10 skipped (visual baselines opt-in), 0 failed**; Impeccable `detect --changed` 0 findings; screenshots in `design/review/homepage-count-fix/` at `1440/768/390/360` with zero console/page errors and zero horizontal overflow, the collection line reading "All 14 invitations" at every width (visually confirmed at 1440).
+- **Deployed 2026-12-03 to box-0dbbd6** (live at https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/): instabox CLI had been wiped by a VM restart, reinstalled `instabox@0.8.464` (saved login still worked); box already running. Backups `eight-weddings/dist-before-countfix-20261203` and `touch-calendar/site-before-countfix-20261203`; both `eight-weddings/dist` and `touch-calendar/site` replaced with the new 16-page build (tarball sha256-verified on the box); `rsvp-events.json` (already covering all 14 templates) restored into both new dists; `serve-demo.py` restarted with the same arguments (old server PID 24877 killed by exact PID). Live check: homepage 200 reading "All 14 invitations", all 14 invitation pages 200, research page 200.
+- **Pushed to GitHub:** commit "Fix homepage count: thirteen to fourteen" on top of the two Naadu motion-fix commits (`9c789df`, `dcbf86c`); `git push origin main` succeeded, `git status -sb` up to date with `origin/main`. The untracked `design/review/naadu-motion-fix/` screenshots folder was NOT pushed.
+
 **2026-12-02 · Naadu 3-gap interaction & bus-art fix**
 
 Diagnosis on the built Naadu route (`/invitations/naadu/`) identified three specific gaps (shared `src/lib/invitation-client.ts` was verified not to be the cause): (1) the bell-cord pull ran only 580ms (cord 52→92px, bell ±18°), too brief/subtle to catch reliably in frame sampling; (2) the polaroid carousel used native scroll-snap only, so mouse dragging left `scrollLeft` unchanged (`173 → 173`, count stuck at `2 / 3`); (3) the DOM `.na-bus-board` floated at ~9% in the sky while the bus roof board inside `public/art/naadu-bus.webp` was blank behind a 0.25-opacity red strip.
