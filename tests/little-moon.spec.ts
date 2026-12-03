@@ -13,8 +13,7 @@ test('little-moon cloud-lift opening, distinctive sections, and heading order', 
   const coverAlt = 'Painted blue clouds covering the night sky';
   await expect(openingArt).toHaveAttribute('alt', coverAlt);
 
-  await page.getByRole('button', { name: 'Lift the clouds' }).click();
-  await expect(scene).toHaveClass(/opened/);
+  await expect(scene).toHaveClass(/opened/, { timeout: 20000 });
   await expect(openingArt).not.toHaveAttribute('alt', coverAlt);
 
   await page.getByRole('button', { name: 'Back to cover' }).click();

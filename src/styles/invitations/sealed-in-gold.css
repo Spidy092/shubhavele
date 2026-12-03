@@ -19,6 +19,7 @@
   --sig-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --sig-shadow: 0 18px 42px rgba(78, 16, 25, 0.11), 0 4px 12px rgba(78, 16, 25, 0.06);
   --sig-wrap: min(calc(100% - 2rem), 66rem);
+  --scroll-accent: var(--gold);
 
   min-height: 100vh;
   background-color: var(--ivory);
@@ -68,6 +69,15 @@ body.sig-locked {
   border: 0;
 }
 
+.sig-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
 /* ---------- Gold-foil burst canvas ---------- */
 .sig-burst-canvas {
   position: fixed;
@@ -92,7 +102,8 @@ html:not(.js) .sig-cover {
   justify-content: center;
   overflow: hidden;
   padding: 16px;
-  background: radial-gradient(760px 520px at 50% 42%, #7a1f2b 0%, #4e1019 60%, #2c070d 100%);
+  background: transparent;
+  transition: opacity 0.28s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .sig-gate {
@@ -102,7 +113,7 @@ html:not(.js) .sig-cover {
   width: 50.2%;
   z-index: 2;
   background:
-    linear-gradient(180deg, rgba(255, 253, 248, 0.96) 0%, rgba(242, 230, 211, 0.98) 100%);
+    linear-gradient(180deg, rgba(255, 253, 248, 0.98) 0%, rgba(242, 230, 211, 0.99) 100%);
   box-shadow: inset 0 0 0 12px var(--ivory), inset 0 0 0 14px rgba(212, 166, 74, 0.55);
   transition: transform 0.85s cubic-bezier(0.68, 0, 0.22, 1);
 }
@@ -125,12 +136,37 @@ html:not(.js) .sig-cover {
   border-left: 2px solid var(--gold);
 }
 
+.sig-cover--playing .sig-gate--left {
+  animation: sigGateOpenLeft 4.8s cubic-bezier(0.23, 1, 0.32, 1) 6.4s forwards;
+}
+
+.sig-cover--playing .sig-gate--right {
+  animation: sigGateOpenRight 4.8s cubic-bezier(0.23, 1, 0.32, 1) 6.4s forwards;
+}
+
 .sig-cover--open .sig-gate--left {
   transform: translateX(-106%);
 }
 
 .sig-cover--open .sig-gate--right {
   transform: translateX(106%);
+}
+
+@keyframes sigGateOpenLeft {
+  to {
+    transform: translateX(-106%);
+  }
+}
+
+@keyframes sigGateOpenRight {
+  to {
+    transform: translateX(106%);
+  }
+}
+
+.sig-cover--open {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sig-cover--gone {
@@ -145,11 +181,59 @@ html:not(.js) .sig-cover {
   text-align: center;
   background: var(--paper);
   border: 2px solid var(--gold);
+  overflow: hidden;
   box-shadow:
     0 24px 54px rgba(26, 4, 8, 0.45),
     inset 0 0 0 6px var(--ivory),
     inset 0 0 0 7px rgba(122, 31, 43, 0.32);
   transition: opacity 0.5s ease 0.18s, transform 0.65s ease 0.12s;
+}
+
+.sig-card-edge-glow {
+  position: absolute;
+  inset: -45%;
+  z-index: 0;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 260deg,
+    rgba(212, 166, 74, 0.35) 300deg,
+    rgba(243, 222, 176, 0.72) 330deg,
+    transparent 360deg
+  );
+  animation: sigEdgeGlowSpin 3.6s linear infinite;
+}
+
+.sig-cover-sheet > :not(.sig-card-edge-glow) {
+  position: relative;
+  z-index: 1;
+}
+
+.sig-cover-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: var(--paper);
+  z-index: 0;
+  pointer-events: none;
+}
+
+@keyframes sigEdgeGlowSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sig-cover--playing .sig-cover-sheet {
+  animation: sigSheetRecede 1.6s cubic-bezier(0.23, 1, 0.32, 1) 6.1s forwards;
+}
+
+@keyframes sigSheetRecede {
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+    pointer-events: none;
+  }
 }
 
 .sig-cover--open .sig-cover-sheet {
@@ -247,6 +331,95 @@ html:not(.js) .sig-cover {
   transform-origin: 58% 56%;
 }
 
+.sig-seal-crack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sig-crack-main,
+.sig-crack-branch {
+  fill: none;
+  stroke: #fff6dc;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+}
+
+.sig-cover--playing .sig-crack-main {
+  animation: sigCrackDraw 2.4s cubic-bezier(0.23, 1, 0.32, 1) 1.8s forwards;
+}
+
+.sig-cover--playing .sig-crack-branch {
+  animation: sigCrackDraw 1.8s cubic-bezier(0.23, 1, 0.32, 1) 2.5s forwards;
+}
+
+@keyframes sigCrackDraw {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 100;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.sig-cover--playing .sig-seal-glow {
+  animation: sigSealGlowBurst 1.8s ease 4.2s forwards;
+}
+
+.sig-cover--playing .sig-seal-half--left {
+  animation: sigSealFallLeft 2s cubic-bezier(0.23, 1, 0.32, 1) 4.4s forwards;
+}
+
+.sig-cover--playing .sig-seal-half--right {
+  animation: sigSealFallRight 2s cubic-bezier(0.23, 1, 0.32, 1) 4.4s forwards;
+}
+
+@keyframes sigSealGlowBurst {
+  to {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes sigSealFallLeft {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(-12px, -3px) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-64px, 52px) rotate(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sigSealFallRight {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(12px, 2px) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(64px, 56px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
 .sig-cover--open .sig-seal-half--left {
   transform: translate(-54px, -6px) rotate(-18deg);
   opacity: 0;
@@ -257,28 +430,33 @@ html:not(.js) .sig-cover {
   opacity: 0;
 }
 
-.sig-cover-btn {
+.sig-cover-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.sig-cover-open-link,
+.sig-cover-skip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   appearance: none;
-  border: 1px solid var(--crimson-dark);
-  background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-deep) 100%);
-  color: var(--gold-bright);
+  border: 0;
+  background: transparent;
+  color: var(--crimson);
   font-family: var(--sig-sans);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  padding: 12px 24px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  padding: 6px 8px;
+  min-height: 44px;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(51, 8, 15, 0.28);
-  transition: transform 0.2s ease, filter 0.2s ease;
-}
-
-.sig-cover-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
+  opacity: 0.85;
 }
 
 /* ---------- Demo Header & Footer ---------- */
@@ -1716,40 +1894,38 @@ html.js .sig-rv.in {
   font-weight: 700;
 }
 
-.sig-venue-seal-card.revealed .sig-mini-seal-half--l {
+.sig-venue-seal-card.in .sig-mini-seal-half--l {
   transform: translateX(-12px) rotate(-14deg);
 }
 
-.sig-venue-seal-card.revealed .sig-mini-seal-half--r {
+.sig-venue-seal-card.in .sig-mini-seal-half--r {
   transform: translateX(12px) rotate(14deg);
 }
 
-.sig-venue-reveal[data-reveal-target] {
+.sig-venue-reveal {
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid rgba(212, 166, 74, 0.45);
 }
 
-.sig-venue-seal-card.revealed .sig-venue-reveal {
-  animation: sigRevealIn 0.28s ease;
-}
-
-@keyframes sigRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.sig-scratch-reveal-btn {
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
 html:not(.js) .sig-scratch-canvas,
 html:not(.js) .sig-scratch-reveal-btn,
 html:not(.js) .sig-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 

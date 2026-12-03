@@ -59,7 +59,14 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="lm" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="lm" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="lm-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="sparkles"
+      data-ambient-colors="#e8e6f2,#b9a8e3,#f5e5b8,#ffffff"
+      aria-hidden="true"
+    ></canvas>
     <!-- Demo header -->
     <header class="lm-demo-header lm-wrap">
       <BrandLogo compact lightSurface />
@@ -72,8 +79,8 @@ const qrRects: [number, number, number, number][] = [
     <main class="lm-column" id="main">
       <!-- 1. Hero with in-place cloud-lift opening -->
       <section class="lm-section lm-hero" aria-labelledby="invite-title">
-        <p class="lm-kicker lm-rv">{template.occasion} · {template.name}</p>
-        <p class="lm-parents lm-rv">Parents-to-be: <span>Nila &amp; Dev</span></p>
+        <p class="lm-kicker lm-rv" data-scroll-reveal>{template.occasion} · {template.name}</p>
+        <p class="lm-parents lm-rv" data-scroll-reveal>Parents-to-be: <span>Nila &amp; Dev</span></p>
         <figure
           id="opening-scene"
           class="lm-scene lm-rv"
@@ -81,7 +88,7 @@ const qrRects: [number, number, number, number][] = [
           data-cover-alt={coverAlt}
           data-reveal-alt={art.alt}
           style={`--sequence:${opening.duration}ms`}
-        >
+         data-scroll-reveal>
           <div class="lm-scene-inner">
             <div class="lm-scene-front">
               <img
@@ -114,14 +121,14 @@ const qrRects: [number, number, number, number][] = [
           <figcaption class="lm-scene-caption">{template.scene}</figcaption>
         </figure>
 
-        <h1 id="invite-title" class="lm-hero-names lm-rv" data-event-title>{template.title}</h1>
-        <p class="lm-hero-date lm-rv">
+        <h1 id="invite-title" class="lm-hero-names lm-rv" data-event-title data-scroll-reveal>{template.title}</h1>
+        <p class="lm-hero-date lm-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time>
         </p>
-        <p class="lm-hero-place lm-rv">{heroPlace}</p>
+        <p class="lm-hero-place lm-rv" data-scroll-reveal>{heroPlace}</p>
 
         <div class="lm-stage-actions">
-          <button type="button" class="lm-btn lm-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <button type="button" class="lm-text-action lm-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <a href="#details" class="lm-text-action" data-skip>Go to event details</a>
           <button type="button" class="lm-text-action" data-replay hidden>Back to cover</button>
           <button type="button" class="lm-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
@@ -136,14 +143,14 @@ const qrRects: [number, number, number, number][] = [
           <span class="lm-divider-line"></span>
         </div>
 
-        {template.greeting && <p class="lm-greeting lm-rv" lang="kn">{template.greeting}</p>}
+        {template.greeting && <p class="lm-greeting lm-rv" lang="kn" data-scroll-reveal>{template.greeting}</p>}
       </section>
 
       <!-- 2. Countdown star tiles -->
       <section class="lm-section" aria-labelledby="countdown-title">
-        <p class="lm-kicker lm-rv">Until the Teapot Pours</p>
-        <h2 id="countdown-title" class="lm-title lm-rv">Counting Down to Tea</h2>
-        <div class="lm-star-grid lm-rv" role="timer" aria-label="Countdown to the baby shower">
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Until the Teapot Pours</p>
+        <h2 id="countdown-title" class="lm-title lm-rv" data-scroll-reveal>Counting Down to Tea</h2>
+        <div class="lm-star-grid lm-rv" role="timer" aria-label="Countdown to the baby shower" data-scroll-reveal>
           <div class="lm-star-tile">
             <span class="lm-star-spark" aria-hidden="true">✦</span>
             <span class="lm-num" data-cd-days>--</span>
@@ -165,17 +172,17 @@ const qrRects: [number, number, number, number][] = [
             <span class="lm-lbl">Seconds</span>
           </div>
         </div>
-        <p class="lm-countdown lm-rv" data-countdown hidden></p>
+        <p class="lm-countdown lm-rv" data-countdown hidden data-scroll-reveal></p>
       </section>
 
       <!-- 3. Story milestones timeline -->
       <section class="lm-section" aria-labelledby="story-title">
-        <p class="lm-kicker lm-rv">Moonlit Milestones</p>
-        <h2 id="story-title" class="lm-title lm-rv">Waiting for the Little Moon</h2>
-        <p class="lm-lead lm-rv">{story?.body ?? template.description}</p>
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Moonlit Milestones</p>
+        <h2 id="story-title" class="lm-title lm-rv" data-scroll-reveal>Waiting for the Little Moon</h2>
+        <p class="lm-lead lm-rv" data-scroll-reveal>{story?.body ?? template.description}</p>
 
         {story?.art && (
-          <div class="lm-story-art lm-moon-frame lm-rv">
+          <div class="lm-story-art lm-moon-frame lm-rv" data-scroll-reveal>
             <img
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
@@ -189,25 +196,13 @@ const qrRects: [number, number, number, number][] = [
         )}
 
         {milestones && milestones.length > 0 && (
-          <div class="lm-milestones lm-rv">
+          <div class="lm-milestones lm-rv" data-scroll-reveal>
             {milestones.map((m, idx) => (
-              <div class="lm-milestone" data-reveal>
+              <div class="lm-milestone">
                 <span class="lm-star-dot" aria-hidden="true"></span>
                 <span class="lm-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <button
-                  type="button"
-                  class="lm-utility lm-moon-toggle"
-                  data-tap-reveal
-                  aria-expanded="false"
-                  aria-controls={`lm-moon-note-${idx}`}
-                  data-label-open="Reveal moon note"
-                  data-label-close="Hide moon note"
-                  hidden
-                >
-                  Reveal moon note
-                </button>
-                <p class="lm-milestone-body" id={`lm-moon-note-${idx}`} data-reveal-target>{m.body}</p>
+                <p class="lm-milestone-body">{m.body}</p>
               </div>
             ))}
           </div>
@@ -216,9 +211,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 4. The Afternoon schedule list -->
       <section class="lm-section" aria-labelledby="afternoon-title">
-        <p class="lm-kicker lm-rv">Order of the Tea</p>
-        <h2 id="afternoon-title" class="lm-title lm-rv">The Afternoon</h2>
-        <ol class="lm-afternoon-list lm-rv">
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Order of the Tea</p>
+        <h2 id="afternoon-title" class="lm-title lm-rv" data-scroll-reveal>The Afternoon</h2>
+        <ol class="lm-afternoon-list lm-rv" data-scroll-reveal>
           {template.schedule.map((entry) => (
             <li class="lm-afternoon-item">
               <span class="lm-star-dot" aria-hidden="true"></span>
@@ -227,7 +222,7 @@ const qrRects: [number, number, number, number][] = [
             </li>
           ))}
         </ol>
-        <div class="lm-btn-row lm-rv">
+        <div class="lm-btn-row lm-rv" data-scroll-reveal>
           <a
             class="lm-btn lm-btn--solid"
             data-calendar={template.id}
@@ -241,9 +236,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 5. Venue section -->
       <section class="lm-section" aria-labelledby="venue-section-title">
-        <p class="lm-kicker lm-rv">Where We Gather</p>
-        <h2 id="venue-section-title" class="lm-title lm-rv">Lalbagh Under the Moon</h2>
-        <div class="lm-venue-art lm-moon-frame lm-rv">
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Where We Gather</p>
+        <h2 id="venue-section-title" class="lm-title lm-rv" data-scroll-reveal>Lalbagh Under the Moon</h2>
+        <div class="lm-venue-art lm-moon-frame lm-rv" data-scroll-reveal>
           <img
             src={teaArt.src}
             srcset={srcsetFor(teaArt.src)}
@@ -254,13 +249,13 @@ const qrRects: [number, number, number, number][] = [
             loading="lazy"
           />
         </div>
-        <p class="lm-venue-heading lm-rv">{venueHeading}</p>
-        <p class="lm-venue-city lm-rv">{template.city}</p>
-        <p class="lm-lead lm-rv">
+        <p class="lm-venue-heading lm-rv" data-scroll-reveal>{venueHeading}</p>
+        <p class="lm-venue-city lm-rv" data-scroll-reveal>{template.city}</p>
+        <p class="lm-lead lm-rv" data-scroll-reveal>
           Warm tea beside the glasshouse lawns as afternoon light softens into early moonrise.
         </p>
         {directions && (
-          <div class="lm-btn-row lm-rv">
+          <div class="lm-btn-row lm-rv" data-scroll-reveal>
             <a class="lm-btn" data-lm-maps href={directions} target="_blank" rel="noopener noreferrer">
               Open in Google Maps
             </a>
@@ -270,20 +265,20 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 5b. Midnight starry scratch revealing the celebration date -->
       <section class="lm-section lm-scratch-section" aria-labelledby="scratch-title">
-        <p class="lm-kicker lm-rv">Starlight Keepsake</p>
-        <h2 id="scratch-title" class="lm-title lm-rv">Scratch the Night Sky</h2>
-        <p class="lm-lead lm-rv">Brush away the starry foil to reveal the baby shower date.</p>
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Starlight Keepsake</p>
+        <h2 id="scratch-title" class="lm-title lm-rv" data-scroll-reveal>Scratch the Night Sky</h2>
+        <p class="lm-lead lm-rv" data-scroll-reveal>Drag across the starry foil to reveal the baby shower date.</p>
         <div
           class="lm-scratch-wrap lm-rv"
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE STARLIGHT FOIL ✦"
-          data-scratch-sublabel="uncover the afternoon tea date"
+          data-scratch-sublabel="drag across the starlight foil"
           data-scratch-colors="#131b3a,#243266,#0c1228"
           data-scratch-ink="#e8e6f2"
           data-scratch-accent="rgba(185, 168, 227, 0.25)"
           data-scratch-threshold="42"
           data-scratch-revealed-text="Revealed — tea under the little moon!"
-        >
+         data-scroll-reveal>
           <div class="lm-scratch-under" data-scratch-under>
             <p class="lm-kicker">{story?.title ?? 'Tea under the moon'}</p>
             <p class="lm-scratch-date">{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
@@ -292,14 +287,11 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="lm-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the celebration date"
+            aria-label="Scratch card — drag to reveal the celebration date"
           ></canvas>
         </div>
         <div class="lm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="lm-hint" data-scratch-hint>Scratch the starry foil to reveal</p>
-        <button type="button" class="lm-btn lm-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the date without scratching
-        </button>
+        <p class="lm-hint" data-scratch-hint>Drag across the starry foil to reveal</p>
       </section>
 
       <!-- 6. Event details (#details) -->
@@ -365,11 +357,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 7. Gallery ("Moonlit Moments") -->
       <section class="lm-section" aria-labelledby="gallery-title">
-        <p class="lm-kicker lm-rv">Keepsakes</p>
-        <h2 id="gallery-title" class="lm-title lm-rv">Moonlit Moments</h2>
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Keepsakes</p>
+        <h2 id="gallery-title" class="lm-title lm-rv" data-scroll-reveal>Moonlit Moments</h2>
         <div class="lm-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="lm-rv">
+            <figure class="lm-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="lm-gallery-trigger"
@@ -392,14 +384,14 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="lm-hint lm-rv">Select any frame to view it full size</p>
+        <p class="lm-hint lm-rv" data-scroll-reveal>Select any frame to view it full size</p>
       </section>
 
       <!-- 8. Wishes wall ("Wishes for the Little One") -->
       <section id="wishes" class="lm-section" aria-labelledby="wishes-title">
-        <p class="lm-kicker lm-rv">Notes for Baby &amp; Parents</p>
-        <h2 id="wishes-title" class="lm-title lm-rv" data-en="Wishes for the Little One" data-kn="ಪುಟ್ಟ ಮಗುವಿಗೆ ಶುಭಾಶಯಗಳು">Wishes for the Little One</h2>
-        <ul class="lm-wishes-list lm-rv" data-wishes-list>
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Notes for Baby &amp; Parents</p>
+        <h2 id="wishes-title" class="lm-title lm-rv" data-en="Wishes for the Little One" data-kn="ಪುಟ್ಟ ಮಗುವಿಗೆ ಶುಭಾಶಯಗಳು" data-scroll-reveal>Wishes for the Little One</h2>
+        <ul class="lm-wishes-list lm-rv" data-wishes-list data-scroll-reveal>
           <li class="wish-card">
             <p>May your little moon arrive wrapped in calm nights, soft lullabies, and endless curiosity.</p>
             <span class="wish-author">— Meera Ajji, Mysuru</span>
@@ -413,7 +405,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Arun Uncle, Bengaluru</span>
           </li>
         </ul>
-        <form class="lm-wish-form lm-rv" data-wish-form>
+        <form class="lm-wish-form lm-rv" data-wish-form data-scroll-reveal>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -429,12 +421,12 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 9. Simple baby-shower attendance ("Will You Join Us?") -->
       <section id="attendance" class="lm-section" aria-labelledby="attendance-title">
-        <p class="lm-kicker lm-rv">Afternoon Tea</p>
-        <h2 id="attendance-title" class="lm-title lm-rv" data-en="Will You Join Us?" data-kn="ನೀವು ಬರುತ್ತೀರಾ?">Will You Join Us?</h2>
-        <p class="lm-lead lm-rv">
+        <p class="lm-kicker lm-rv" data-scroll-reveal>Afternoon Tea</p>
+        <h2 id="attendance-title" class="lm-title lm-rv" data-en="Will You Join Us?" data-kn="ನೀವು ಬರುತ್ತೀರಾ?" data-scroll-reveal>Will You Join Us?</h2>
+        <p class="lm-lead lm-rv" data-scroll-reveal>
           Let Nila &amp; Dev know if you can join for afternoon tea (demo only — nothing is stored or sent).
         </p>
-        <div class="lm-panel lm-rv">
+        <div class="lm-panel lm-rv" data-scroll-reveal>
           <form class="lm-attendance-form" data-lm-attendance>
             <label>
               <span>Your name</span>
@@ -470,7 +462,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. Gift QR -->
       <section id="gift-qr" class="lm-section" aria-labelledby="gift-qr-title">
-        <div class="lm-qr-card lm-rv">
+        <div class="lm-qr-card lm-rv" data-scroll-reveal>
           <div class="lm-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />

@@ -17,6 +17,7 @@
   --ll-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --ll-shadow: 0 16px 38px rgba(20, 82, 78, 0.08), 0 4px 12px rgba(20, 82, 78, 0.04);
   --ll-wrap: min(calc(100% - 2rem), 68rem);
+  --scroll-accent: var(--ll-lotus);
 
   min-height: 100vh;
   background:
@@ -65,40 +66,13 @@ body.ll-locked {
   border: 0;
 }
 
-/* ---------- Ambient drifting lamps ---------- */
-.ll-lamps-ambient {
+.ll-ambient-canvas {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   z-index: 0;
-  overflow: hidden;
-}
-
-.ll-lamp-dot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff8dc 0%, #f3c46b 55%, rgba(217, 106, 139, 0) 100%);
-  opacity: 0.55;
-  animation: llLampDrift 16s ease-in-out infinite;
-}
-
-.ll-lamp-dot--1 { left: 10%; top: 22%; animation-delay: 0s; }
-.ll-lamp-dot--2 { left: 82%; top: 18%; animation-delay: -4s; }
-.ll-lamp-dot--3 { left: 18%; top: 68%; animation-delay: -8s; }
-.ll-lamp-dot--4 { left: 76%; top: 62%; animation-delay: -11s; }
-.ll-lamp-dot--5 { left: 50%; top: 44%; animation-delay: -6s; }
-
-@keyframes llLampDrift {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateY(-22px) scale(1.25);
-    opacity: 0.75;
-  }
 }
 
 /* ---------- Full-screen dusk-pond cover (JS-only) ---------- */
@@ -117,7 +91,18 @@ html:not(.js) .ll-cover {
   background:
     radial-gradient(640px 420px at 50% 24%, rgba(246, 223, 228, 0.8), transparent 70%),
     linear-gradient(180deg, #d8d2ea 0%, #f6dfe4 50%, #cde7e0 100%);
-  transition: opacity 0.8s ease, transform 0.8s ease;
+  transition: opacity 0.45s cubic-bezier(0.23, 1, 0.32, 1), transform 0.55s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ll-cover--playing {
+  animation: llCoverLift 0.9s cubic-bezier(0.23, 1, 0.32, 1) 2.45s forwards;
+}
+
+@keyframes llCoverLift {
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
 }
 
 .ll-cover--open {
@@ -164,8 +149,72 @@ html:not(.js) .ll-cover {
   text-align: center;
 }
 
-.ll-cover-lotus {
+.ll-pond-stage {
+  position: relative;
+  width: 124px;
+  height: 76px;
   margin: 0 auto 12px;
+  display: grid;
+  place-items: center;
+}
+
+.ll-pond-ripple {
+  position: absolute;
+  inset: 14px 12px 2px;
+  border-radius: 50%;
+  border: 1px solid rgba(20, 82, 78, 0.25);
+  opacity: 0;
+  transform: scale(0.75);
+}
+
+.ll-cover--playing .ll-pond-ripple--1 {
+  animation: llRippleOut 2.2s cubic-bezier(0.23, 1, 0.32, 1) 0.25s infinite;
+}
+
+.ll-cover--playing .ll-pond-ripple--2 {
+  animation: llRippleOut 2.2s cubic-bezier(0.23, 1, 0.32, 1) 1.05s infinite;
+}
+
+@keyframes llRippleOut {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.ll-cover-lotus {
+  margin: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.ll-petal {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+}
+
+.ll-petal--outer-l { transform: rotate(22deg) scale(0.85); }
+.ll-petal--outer-r { transform: rotate(-22deg) scale(0.85); }
+.ll-petal--mid-l { transform: rotate(14deg) scale(0.9); }
+.ll-petal--mid-r { transform: rotate(-14deg) scale(0.9); }
+.ll-petal--center { transform: scale(0.88); }
+
+.ll-cover--playing .ll-petal--outer-l,
+.ll-cover--playing .ll-petal--outer-r,
+.ll-cover--playing .ll-petal--mid-l,
+.ll-cover--playing .ll-petal--mid-r,
+.ll-cover--playing .ll-petal--center {
+  animation: llLotusBloom 2.1s cubic-bezier(0.23, 1, 0.32, 1) 0.25s forwards;
+}
+
+@keyframes llLotusBloom {
+  to {
+    transform: rotate(0deg) scale(1);
+  }
 }
 
 .ll-cover-kicker {
@@ -204,7 +253,36 @@ html:not(.js) .ll-cover {
 .ll-cover-place {
   font-size: 0.9rem;
   color: var(--ll-teal-soft);
-  margin: 0 0 22px;
+  margin: 0 0 14px;
+}
+
+.ll-cover-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.ll-cover-open-link,
+.ll-cover-skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ll-teal);
+  font-family: var(--ll-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  padding: 6px 8px;
+  min-height: 44px;
+  cursor: pointer;
+  opacity: 0.85;
 }
 
 /* ---------- Demo Header & Footer ---------- */
@@ -1419,40 +1497,29 @@ html.js .ll-rv.in {
 }
 
 .ll-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ll-teal-soft);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
-.ll-card-toggle {
-  margin-top: 10px;
-  font-size: 0.85rem;
-}
-
-.ll-evening-note[data-reveal-target] {
+.ll-evening-note {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid rgba(201, 168, 106, 0.45);
 }
 
-.ll-evening-card.revealed .ll-evening-note {
-  animation: llRevealIn 0.28s ease;
-}
-
-@keyframes llRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 html:not(.js) .ll-scratch-canvas,
 html:not(.js) .ll-scratch-reveal-btn,
 html:not(.js) .ll-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 

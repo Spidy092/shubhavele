@@ -21,6 +21,7 @@
   --nm-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --nm-shadow: 0 16px 32px rgba(46, 33, 24, 0.1), 0 4px 10px rgba(122, 74, 43, 0.08);
   --nm-wrap: min(calc(100% - 1.5rem), 70rem);
+  --scroll-accent: var(--nm-brass);
 
   min-height: 100vh;
   background-color: var(--nm-clay);
@@ -33,6 +34,15 @@
   line-height: 1.65;
   overflow-x: clip;
   position: relative;
+}
+
+.nm-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 body.nm-locked {
@@ -147,6 +157,11 @@ html:not(.js) .nm-cover {
   transform: rotateY(-84deg) translateX(-14%);
 }
 
+.nm-cover--parting .nm-cover-door {
+  transform: rotateY(-84deg) translateX(-14%);
+  transition-duration: 2.6s;
+}
+
 .nm-cover-toran {
   margin: 0 auto 10px;
   max-width: 300px;
@@ -216,33 +231,38 @@ html:not(.js) .nm-cover {
   margin: 0 0 16px;
 }
 
-.nm-cover-btn {
+.nm-cover-actions {
+  margin-top: 16px;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  gap: 8px 18px;
+}
+
+.nm-cover-open-link,
+.nm-cover-skip {
   appearance: none;
-  border: 1.5px solid var(--nm-brass-bright);
-  border-radius: 999px;
-  background: var(--nm-teak-dark);
-  color: var(--nm-chalk);
+  border: 0;
+  background: transparent;
+  color: var(--nm-brass-bright);
   font-family: var(--nm-sans);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  padding: 12px 24px;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  padding: 4px 8px;
   cursor: pointer;
-  box-shadow: 0 10px 20px rgba(46, 33, 24, 0.28);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
-.nm-cover-btn:hover {
-  transform: translateY(-1px);
-  background: var(--nm-terracotta-dark);
-}
-
-.nm-cover-btn:focus-visible {
-  outline: 3px solid var(--nm-teak-dark);
+.nm-cover-open-link:focus-visible,
+.nm-cover-skip:focus-visible {
+  outline: 2px solid var(--nm-brass-bright);
   outline-offset: 4px;
 }
 
@@ -1749,40 +1769,29 @@ html.js .nm-rv.in {
 }
 
 .nm-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--nm-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
-.nm-house-toggle {
-  margin-top: 8px;
-  font-size: 0.85rem;
-}
-
-.nm-milestone-body[data-reveal-target] {
+.nm-milestone-body {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px dashed rgba(122, 74, 43, 0.25);
 }
 
-.nm-milestone.revealed .nm-milestone-body {
-  animation: nmRevealIn 0.26s ease;
-}
-
-@keyframes nmRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 html:not(.js) .nm-scratch-canvas,
 html:not(.js) .nm-scratch-reveal-btn,
 html:not(.js) .nm-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 

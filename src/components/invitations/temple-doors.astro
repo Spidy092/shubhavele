@@ -69,7 +69,14 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="td" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="td" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="8000">
+    <canvas
+      class="td-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="embers"
+      data-ambient-colors="#d4a64a,#f6dfb8,#e8a849,#b4552d"
+      aria-hidden="true"
+    ></canvas>
     <!-- 1. Cover overlay -->
     <div class="td-cover" data-td-cover role="dialog" aria-label="Wedding invitation cover" hidden>
       <div class="td-door td-door--left" aria-hidden="true"></div>
@@ -105,7 +112,10 @@ const qrRects: [number, number, number, number][] = [
           </p>
           <p class="td-cover-date">{coverDateLabel}</p>
           <p class="td-cover-place">{template.city}</p>
-          <button class="td-cover-btn" data-td-cover-open type="button">Open the Invitation</button>
+          <div class="td-cover-actions">
+            <button class="td-cover-open-link" data-td-cover-open type="button">Open the Invitation</button>
+            <a href="#details" class="td-cover-skip" data-cover-skip>Skip opening</a>
+          </div>
         </div>
       </div>
     </div>
@@ -122,10 +132,11 @@ const qrRects: [number, number, number, number][] = [
     <main class="td-column" id="main">
       <!-- 3. Hero -->
       <section class="td-section td-hero" aria-labelledby="invite-title">
-        <p class="td-kicker td-rv">With the blessings of our families</p>
+        <p class="td-kicker td-rv" data-scroll-reveal>With the blessings of our families</p>
         <figure
           id="opening-scene"
           class="td-scene td-carved-frame td-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
@@ -147,13 +158,13 @@ const qrRects: [number, number, number, number][] = [
             </div>
           </div>
         </figure>
-        <h1 id="invite-title" class="td-hero-names td-rv" data-event-title>{template.title}</h1>
-        <p class="td-hero-date td-rv">
+        <h1 id="invite-title" class="td-hero-names td-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="td-hero-date td-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)}</time>
         </p>
-        <p class="td-hero-place td-rv">{heroPlace}</p>
+        <p class="td-hero-place td-rv" data-scroll-reveal>{heroPlace}</p>
         <div class="td-stage-actions">
-          <button type="button" class="td-btn td-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <button type="button" class="td-text-action td-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <a href="#details" class="td-text-action" data-skip>Go to event details</a>
           <button type="button" class="td-text-action" data-replay hidden>Back to cover</button>
           <button type="button" class="td-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
@@ -172,17 +183,17 @@ const qrRects: [number, number, number, number][] = [
           </span>
           <span class="td-jasmine-strand"></span>
         </div>
-        {template.greeting && <p class="td-greeting td-rv" lang="kn">{template.greeting}</p>}
+        {template.greeting && <p class="td-greeting td-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
       </section>
 
       <!-- 4. Story FIRST -->
       <section class="td-section" aria-labelledby="story-title">
-        <p class="td-kicker td-rv">Our Journey</p>
-        <h2 id="story-title" class="td-title td-rv">Our Story So Far</h2>
-        <p class="td-lead td-rv">{template.description}</p>
+        <p class="td-kicker td-rv" data-scroll-reveal>Our Journey</p>
+        <h2 id="story-title" class="td-title td-rv" data-scroll-reveal>Our Story So Far</h2>
+        <p class="td-lead td-rv" data-scroll-reveal>{template.description}</p>
 
         {families && (
-          <div class="td-families td-rv">
+          <div class="td-families td-rv" data-scroll-reveal>
             <div class="td-family-col">
               <span class="td-family-label">Parents of the Groom</span>
               <p class="td-family-names">{families.groom}</p>
@@ -195,7 +206,7 @@ const qrRects: [number, number, number, number][] = [
         )}
 
         {story?.art && (
-          <div class="td-story-art td-carved-frame td-rv">
+          <div class="td-story-art td-carved-frame td-rv" data-scroll-reveal>
             <img
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
@@ -209,25 +220,13 @@ const qrRects: [number, number, number, number][] = [
         )}
 
         {milestones && milestones.length > 0 && (
-          <div class="td-milestones td-rv">
-            {milestones.map((m, idx) => (
-              <div class="td-milestone" data-reveal>
+          <div class="td-milestones">
+            {milestones.map((m) => (
+              <div class="td-milestone td-rv" data-scroll-reveal>
                 <span class="td-diya-dot" aria-hidden="true"></span>
                 <span class="td-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <button
-                  type="button"
-                  class="td-utility td-milestone-toggle"
-                  data-tap-reveal
-                  aria-expanded="false"
-                  aria-controls={`td-milestone-note-${idx}`}
-                  data-label-open="Read milestone"
-                  data-label-close="Hide milestone"
-                  hidden
-                >
-                  Read milestone
-                </button>
-                <p class="td-milestone-body" id={`td-milestone-note-${idx}`} data-reveal-target>{m.body}</p>
+                <p class="td-milestone-body">{m.body}</p>
               </div>
             ))}
           </div>
@@ -236,9 +235,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 5. Venue SECOND -->
       <section class="td-section" aria-labelledby="venue-section-title">
-        <p class="td-kicker td-rv">Sacred Mantapa</p>
-        <h2 id="venue-section-title" class="td-title td-rv">The Venue</h2>
-        <div class="td-venue-art td-carved-frame td-rv">
+        <p class="td-kicker td-rv" data-scroll-reveal>Sacred Mantapa</p>
+        <h2 id="venue-section-title" class="td-title td-rv" data-scroll-reveal>The Venue</h2>
+        <div class="td-venue-art td-carved-frame td-rv" data-scroll-reveal>
           <img
             src={pavilionArt.src}
             srcset={srcsetFor(pavilionArt.src)}
@@ -249,13 +248,13 @@ const qrRects: [number, number, number, number][] = [
             loading="lazy"
           />
         </div>
-        <p class="td-venue-heading td-rv">{venueHeading}</p>
-        <p class="td-venue-city td-rv">{template.city}</p>
-        <p class="td-lead td-rv">
+        <p class="td-venue-heading td-rv" data-scroll-reveal>{venueHeading}</p>
+        <p class="td-venue-city td-rv" data-scroll-reveal>{template.city}</p>
+        <p class="td-lead td-rv" data-scroll-reveal>
           Morning light through the mantapa doors; seating under the pillared hall.
         </p>
         {directions && (
-          <div class="td-btn-row td-rv">
+          <div class="td-btn-row td-rv" data-scroll-reveal>
             <a class="td-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
               Open in Google Maps
             </a>
@@ -265,10 +264,10 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 6. Celebrations -->
       <section class="td-section" aria-labelledby="celebrations-title">
-        <p class="td-kicker td-rv">Morning Rituals</p>
-        <h2 id="celebrations-title" class="td-title td-rv">The Celebrations</h2>
-        <p class="td-cel-sub td-rv">Order of the day</p>
-        <ol class="td-cel-timeline td-rv">
+        <p class="td-kicker td-rv" data-scroll-reveal>Morning Rituals</p>
+        <h2 id="celebrations-title" class="td-title td-rv" data-scroll-reveal>The Celebrations</h2>
+        <p class="td-cel-sub td-rv" data-scroll-reveal>Order of the day</p>
+        <ol class="td-cel-timeline td-rv" data-scroll-reveal>
           {template.schedule.map((entry) => (
             <li class="td-cel-item">
               <span class="td-diya-dot" aria-hidden="true"></span>
@@ -277,7 +276,7 @@ const qrRects: [number, number, number, number][] = [
             </li>
           ))}
         </ol>
-        <div class="td-btn-row td-rv">
+        <div class="td-btn-row td-rv" data-scroll-reveal>
           <a
             class="td-btn td-btn--solid"
             data-calendar={template.id}
@@ -291,14 +290,15 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 6b. Sandstone/brass scratch revealing the muhurtham time (calm tone, no burst) -->
       <section class="td-section td-scratch-section" aria-labelledby="scratch-title">
-        <p class="td-kicker td-rv">Sacred Hour</p>
-        <h2 id="scratch-title" class="td-title td-rv">Scratch for the Muhurtham</h2>
-        <p class="td-lead td-rv">Gently brush away the brass foil to uncover the morning muhurtham time.</p>
+        <p class="td-kicker td-rv" data-scroll-reveal>Sacred Hour</p>
+        <h2 id="scratch-title" class="td-title td-rv" data-scroll-reveal>Scratch for the Muhurtham</h2>
+        <p class="td-lead td-rv" data-scroll-reveal>Drag across the brass foil to uncover the morning muhurtham time.</p>
         <div
           class="td-scratch-wrap td-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE BRASS FOIL ✦"
-          data-scratch-sublabel="uncover the muhurtham hour"
+          data-scratch-sublabel="drag across the brass foil"
           data-scratch-colors="#c89643,#e8c67d,#9c6b27"
           data-scratch-ink="#2d1a0f"
           data-scratch-accent="rgba(78, 30, 15, 0.16)"
@@ -313,14 +313,11 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="td-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the muhurtham time"
+            aria-label="Scratch card — drag to reveal the muhurtham time"
           ></canvas>
         </div>
         <div class="td-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="td-hint" data-scratch-hint>Scratch the brass foil to reveal</p>
-        <button type="button" class="td-btn td-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the muhurtham without scratching
-        </button>
+        <p class="td-hint" data-scratch-hint>Drag across the brass foil to reveal</p>
       </section>
 
       <!-- 7. Event details -->
@@ -394,11 +391,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 9. Gallery -->
       <section class="td-section" aria-labelledby="gallery-title">
-        <p class="td-kicker td-rv">Glimpses</p>
-        <h2 id="gallery-title" class="td-title td-rv">Moments in Sandstone</h2>
+        <p class="td-kicker td-rv" data-scroll-reveal>Glimpses</p>
+        <h2 id="gallery-title" class="td-title td-rv" data-scroll-reveal>Moments in Sandstone</h2>
         <div class="td-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="td-rv">
+            <figure class="td-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="td-gallery-trigger"
@@ -421,14 +418,14 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="td-hint td-rv">Select any frame to view it full size</p>
+        <p class="td-hint td-rv" data-scroll-reveal>Select any frame to view it full size</p>
       </section>
 
       <!-- 10. RSVP (before wishes) -->
       <section id="rsvp" class="td-section" aria-labelledby="rsvp-title">
-        <p class="td-kicker td-rv">Be Our Guest</p>
-        <h2 id="rsvp-title" class="td-title td-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="td-panel td-rv">
+        <p class="td-kicker td-rv" data-scroll-reveal>Be Our Guest</p>
+        <h2 id="rsvp-title" class="td-title td-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="td-panel td-rv" data-scroll-reveal>
           <form class="td-rsvp-form" data-rsvp>
             <div class="td-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -477,9 +474,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 11. Wishes -->
       <section id="wishes" class="td-section" aria-labelledby="wishes-title">
-        <p class="td-kicker td-rv">Warm Notes</p>
-        <h2 id="wishes-title" class="td-title td-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <ul class="td-wishes-list td-rv" data-wishes-list>
+        <p class="td-kicker td-rv" data-scroll-reveal>Warm Notes</p>
+        <h2 id="wishes-title" class="td-title td-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="td-wishes-list td-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>May your mornings always carry the scent of fresh mallige from the market and sunlit walks together.</p>
             <span class="wish-author">— Lakshmi Ajji, Mysuru</span>
@@ -493,7 +490,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Raghu Uncle, Bengaluru</span>
           </li>
         </ul>
-        <form class="td-wish-form td-rv" data-wish-form>
+        <form class="td-wish-form td-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -509,7 +506,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 12. Gift QR -->
       <section id="gift-qr" class="td-section" aria-labelledby="gift-qr-title">
-        <div class="td-upi-card td-rv">
+        <div class="td-upi-card td-rv" data-scroll-reveal>
           <div class="td-upi-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -633,30 +630,37 @@ const qrRects: [number, number, number, number][] = [
         document.body.classList.remove('td-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('td-cover--open', 'td-cover--gone');
+          cover.classList.remove('td-cover--playing', 'td-cover--parting');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('td-cover--open');
-          const duration = Number(root.dataset.duration) || 900;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('td-cover--gone');
+            cover.classList.remove('td-cover--playing', 'td-cover--parting');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 260);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('td-cover--open', 'td-cover--gone');
+        cover.classList.remove('td-cover--open', 'td-cover--gone', 'td-cover--playing', 'td-cover--parting');
         document.body.classList.add('td-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          cover.classList.add('td-cover--playing');
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              if (!scene.classList.contains('opened')) cover.classList.add('td-cover--parting');
+            });
+          });
         }
       }
     };
@@ -675,31 +679,6 @@ const qrRects: [number, number, number, number][] = [
 
       coverOpenBtn?.addEventListener('click', () => {
         heroOpenBtn?.click();
-      });
-    }
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.td-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.12 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
       });
     }
 

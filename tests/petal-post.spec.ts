@@ -19,7 +19,7 @@ test('petal-post has its own sections and letter-first order', async ({ page }) 
 
   // Cover: rose cloth envelope opened by its own button.
   await expect(page.locator('.pp-cover')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(page.locator('.pp-cover')).toBeHidden();
 
   // Distinctive sections exist.
@@ -49,7 +49,7 @@ test('petal-post has its own sections and letter-first order', async ({ page }) 
 
 test('petal-post gallery lightbox opens and closes', async ({ page }) => {
   await page.goto('/invitations/petal-post/');
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await page.locator('[data-pp-gallery-item]').first().click();
   const lightbox = page.locator('[data-pp-lightbox]');
   await expect(lightbox).toBeVisible();

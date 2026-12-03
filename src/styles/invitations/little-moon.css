@@ -20,6 +20,7 @@
   --lm-shadow: 0 20px 44px rgba(8, 11, 26, 0.5), 0 4px 14px rgba(8, 11, 26, 0.35);
   --lm-wrap: min(calc(100% - 2rem), 64rem);
   --opening-ease: cubic-bezier(0.77, 0, 0.175, 1);
+  --scroll-accent: var(--lavender);
 
   min-height: 100vh;
   color: var(--silver);
@@ -37,6 +38,15 @@
     linear-gradient(180deg, #131932 0%, var(--navy) 46%, #161d38 100%);
   overflow-x: clip;
   position: relative;
+}
+
+.lm-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .lm ::selection {
@@ -1386,40 +1396,29 @@ html:not(.js) .lm-clouds {
 }
 
 .lm-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--silver-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
-.lm-moon-toggle {
-  margin-top: 8px;
-  font-size: 0.85rem;
-}
-
-.lm-milestone-body[data-reveal-target] {
+.lm-milestone-body {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid rgba(185, 168, 227, 0.28);
 }
 
-.lm-milestone.revealed .lm-milestone-body {
-  animation: lmRevealIn 0.26s ease;
-}
-
-@keyframes lmRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 html:not(.js) .lm-scratch-canvas,
 html:not(.js) .lm-scratch-reveal-btn,
 html:not(.js) .lm-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 
@@ -1436,10 +1435,6 @@ html:not(.js) [data-tap-reveal] {
   .lm-scratch-canvas,
   .lm-rail i {
     transition-duration: 0.01ms !important;
-  }
-
-  .lm-milestone.revealed .lm-milestone-body {
-    animation: none !important;
   }
 
   .lm-music-fab.playing {

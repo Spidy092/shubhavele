@@ -19,7 +19,7 @@ test('marigold-courtyard has its own sections and courtyard order', async ({ pag
 
   // Cover: marigold garland curtain opened by its own button.
   await expect(page.locator('.mc-cover')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(page.locator('.mc-cover')).toBeHidden();
 
   // Distinctive sections exist.
@@ -49,7 +49,7 @@ test('marigold-courtyard has its own sections and courtyard order', async ({ pag
 
 test('marigold-courtyard gallery lightbox opens and closes', async ({ page }) => {
   await page.goto('/invitations/marigold-courtyard/');
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await page.locator('[data-mc-gallery-item]').first().click();
   const lightbox = page.locator('[data-mc-lightbox]');
   await expect(lightbox).toBeVisible();

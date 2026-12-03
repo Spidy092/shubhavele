@@ -6,7 +6,7 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and loc
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/invitations/woodland-birthday/');
+  await page.goto('/invitations/woodland-birthday/', { waitUntil: 'domcontentloaded' });
 
   // Book opening: tap "Turn the page" -> scene .opened, replay works, skip focuses #details-title.
   const scene = page.locator('#opening-scene');

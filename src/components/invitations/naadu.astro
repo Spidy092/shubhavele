@@ -95,7 +95,7 @@ const events = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="4000">
     <canvas class="na-petals-canvas" data-na-petals-canvas aria-hidden="true"></canvas>
 
     <!-- Reusable storybook train (inline SVG symbol) -->
@@ -497,7 +497,7 @@ const events = [
             class="na-scratch-wrap"
             data-scratch-card
             data-scratch-label="✦ SCRATCH THE STUB ✦"
-            data-scratch-sublabel="rub the gold foil away"
+            data-scratch-sublabel="drag the gold foil away"
             data-scratch-colors="#8a6d1f,#b8933a,#6d5618,#a3852f"
             data-scratch-ink="#fdf3d3"
             data-scratch-accent="rgba(245, 185, 33, 0.3)"
@@ -512,14 +512,11 @@ const events = [
             <canvas
               class="na-scratch-canvas"
               data-scratch-canvas
-              aria-label="Scratch card — rub with your finger or mouse to reveal the wedding date"
+              aria-label="Scratch card — drag with your finger or mouse to reveal the wedding date"
             ></canvas>
           </div>
           <div class="na-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-          <p class="na-hint" data-scratch-hint data-na-scratch-hint>Scratch the foil to reveal</p>
-          <button type="button" class="na-btn na-scratch-reveal-btn" data-scratch-reveal>
-            Reveal the date without scratching
-          </button>
+          <p class="na-hint" data-scratch-hint data-na-scratch-hint>Drag across the foil to reveal</p>
         </div>
       </section>
 

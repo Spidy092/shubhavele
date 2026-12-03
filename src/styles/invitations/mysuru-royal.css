@@ -14,6 +14,7 @@
   --mr-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
   --mr-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --mr-wrap: min(calc(100% - 2rem), 68rem);
+  --scroll-accent: var(--mr-gold);
 
   min-height: 100vh;
   background:
@@ -55,6 +56,15 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+.mr-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* ---------- Demo Header & Footer ---------- */
@@ -293,6 +303,26 @@ html.js .mr-rv.in {
 
 .layer-right::after {
   left: 12px;
+}
+
+.mr-scene.opening .layer-left {
+  animation: mrGatePartLeft 3.1s cubic-bezier(0.23, 1, 0.32, 1) 0.2s forwards;
+}
+
+.mr-scene.opening .layer-right {
+  animation: mrGatePartRight 3.1s cubic-bezier(0.23, 1, 0.32, 1) 0.2s forwards;
+}
+
+@keyframes mrGatePartLeft {
+  to {
+    transform: translateX(-102%);
+  }
+}
+
+@keyframes mrGatePartRight {
+  to {
+    transform: translateX(102%);
+  }
 }
 
 .mr-scene.opened .layer-left {
@@ -1423,40 +1453,29 @@ html:not(.js) .layer-right {
 }
 
 .mr-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--mr-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
-.mr-programme-toggle {
-  margin-top: 10px;
-  font-size: 0.85rem;
-}
-
-.mr-programme-note[data-reveal-target] {
+.mr-programme-note {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--mr-line);
 }
 
-.mr-programme-col.revealed .mr-programme-note {
-  animation: mrRevealIn 0.28s ease;
-}
-
-@keyframes mrRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 html:not(.js) .mr-scratch-canvas,
 html:not(.js) .mr-scratch-reveal-btn,
 html:not(.js) .mr-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 

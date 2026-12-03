@@ -19,6 +19,7 @@
   --sk-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --sk-shadow: 0 18px 36px rgba(46, 26, 18, 0.1), 0 4px 12px rgba(107, 31, 46, 0.08);
   --sk-wrap: min(calc(100% - 1.75rem), 72rem);
+  --scroll-accent: var(--sk-wine);
 
   min-height: 100vh;
   background-color: var(--sk-paper);
@@ -68,6 +69,15 @@ body.sk-locked {
   border: 0;
 }
 
+.sk-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
 /* ---------- Cover overlay: terracotta doorstep panel + self-tracing white kolam ---------- */
 html:not(.js) .sk-cover {
   display: none !important;
@@ -85,7 +95,34 @@ html:not(.js) .sk-cover {
   background:
     radial-gradient(640px 420px at 50% 28%, rgba(217, 164, 65, 0.18), transparent 68%),
     linear-gradient(180deg, var(--sk-wine-dark) 0%, var(--sk-wine) 100%);
-  transition: opacity 0.36s ease 0.62s;
+  transition: opacity 0.36s ease 0.24s;
+}
+
+.sk-cover--playing {
+  animation: skCoverFade 0.85s cubic-bezier(0.22, 0.8, 0.3, 1) 3.6s forwards;
+}
+
+.sk-cover--playing .sk-cover-panel {
+  animation: skSilkCurtainPart 1.85s cubic-bezier(0.22, 1, 0.36, 1) 2.55s forwards;
+}
+
+@keyframes skSilkCurtainPart {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.97);
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes skCoverFade {
+  to {
+    opacity: 0;
+  }
 }
 
 .sk-cover--open,
@@ -167,25 +204,29 @@ html:not(.js) .sk-cover {
   stroke-dashoffset: 50;
 }
 
+.sk-cover--playing .sk-kolam-stroke,
 .sk-cover--open .sk-kolam-stroke,
 .sk-cover.opened .sk-kolam-stroke {
   opacity: 1;
-  animation: skKolamTrace 0.68s cubic-bezier(0.22, 0.8, 0.3, 1) forwards;
+  animation: skKolamTrace 1.25s cubic-bezier(0.22, 0.8, 0.3, 1) 0.2s forwards;
 }
 
+.sk-cover--playing .sk-kolam-stroke--square,
 .sk-cover--open .sk-kolam-stroke--square,
 .sk-cover.opened .sk-kolam-stroke--square {
-  animation-delay: 0.06s;
+  animation-delay: 0.45s;
 }
 
+.sk-cover--playing .sk-kolam-stroke--diamond,
 .sk-cover--open .sk-kolam-stroke--diamond,
 .sk-cover.opened .sk-kolam-stroke--diamond {
-  animation-delay: 0.12s;
+  animation-delay: 0.78s;
 }
 
+.sk-cover--playing .sk-kolam-stroke--petal,
 .sk-cover--open .sk-kolam-stroke--petal,
 .sk-cover.opened .sk-kolam-stroke--petal {
-  animation-delay: 0.18s;
+  animation-delay: 1.08s;
 }
 
 @keyframes skKolamTrace {
@@ -246,32 +287,43 @@ html:not(.js) .sk-cover {
   margin: 0 0 16px;
 }
 
-.sk-cover-btn {
+.sk-cover-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+}
+
+.sk-cover-open-link,
+.sk-cover-skip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   appearance: none;
-  border: 1.5px solid var(--sk-gold);
-  border-radius: 999px;
-  background: var(--sk-wine);
-  color: var(--sk-chalk);
+  border: 0;
+  background: transparent;
+  color: var(--sk-wine-dark);
   font-family: var(--sk-sans);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 12px 24px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  padding: 6px 10px;
+  min-height: 44px;
   cursor: pointer;
-  box-shadow: 0 10px 20px rgba(72, 17, 28, 0.28);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  opacity: 0.88;
+  transition: opacity 0.2s ease;
 }
 
-.sk-cover-btn:hover {
-  transform: translateY(-1px);
-  background: var(--sk-wine-dark);
+.sk-cover-open-link:hover,
+.sk-cover-skip:hover {
+  opacity: 1;
 }
 
-.sk-cover-btn:focus-visible {
+.sk-cover-open-link:focus-visible,
+.sk-cover-skip:focus-visible {
   outline: 3px solid var(--sk-wine-dark);
   outline-offset: 4px;
 }
@@ -441,6 +493,25 @@ html.js .sk-rv {
 
 html.js .sk-rv.in {
   opacity: 1;
+  transform: none;
+}
+
+.sk-btn--open-link {
+  border: 0;
+  background: transparent;
+  color: var(--sk-wine);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  padding: 6px 10px;
+  min-height: 44px;
+  box-shadow: none;
+  opacity: 0.88;
+}
+
+.sk-btn--open-link:hover {
+  background: rgba(92, 25, 39, 0.08);
   transform: none;
 }
 
@@ -1920,7 +1991,24 @@ html.js .sk-rv.in {
 }
 
 .sk-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--sk-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.sk-scratch-reveal-btn:hover {
+  opacity: 1;
+  color: var(--sk-wine);
 }
 
 .sk-step-toggle {
@@ -1928,6 +2016,7 @@ html.js .sk-rv.in {
   font-size: 0.84rem;
 }
 
+.sk-step-body,
 .sk-step-body[data-reveal-target] {
   margin-top: 10px;
   padding-top: 8px;

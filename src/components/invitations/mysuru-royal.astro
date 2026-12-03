@@ -63,7 +63,14 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="mr" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="mr" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="mr-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="motes"
+      data-ambient-colors="#f3d98b,#d4a64a,#b88c28,#fff2cc"
+      aria-hidden="true"
+    ></canvas>
     <!-- Demo header -->
     <header class="mr-demo-header mr-wrap">
       <BrandLogo compact lightSurface />
@@ -76,13 +83,14 @@ const qrRects: [number, number, number, number][] = [
     <main class="mr-main" id="main">
       <!-- 1. Hero (cover-free palace-gate opening) -->
       <section class="mr-section mr-hero" aria-labelledby="invite-title">
-        <p class="mr-kicker mr-rv">Palace Edition · {template.city}</p>
-        <h1 id="invite-title" class="mr-hero-names mr-rv" data-event-title>{template.title}</h1>
-        <p class="mr-hero-subtitle mr-rv">{template.subtitle}</p>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Palace Edition · {template.city}</p>
+        <h1 id="invite-title" class="mr-hero-names mr-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="mr-hero-subtitle mr-rv" data-scroll-reveal>{template.subtitle}</p>
 
         <figure
           id="opening-scene"
           class="mr-scene mr-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
@@ -110,7 +118,7 @@ const qrRects: [number, number, number, number][] = [
         </figure>
 
         <div class="mr-stage-actions">
-          <button type="button" class="mr-btn mr-btn--gold" data-open aria-controls="opening-scene" hidden>
+          <button type="button" class="mr-text-action mr-open-link" data-open aria-controls="opening-scene" hidden>
             {opening.label}
           </button>
           <a href="#details" class="mr-text-action" data-skip>Go to event details</a>
@@ -120,10 +128,10 @@ const qrRects: [number, number, number, number][] = [
           </button>
         </div>
 
-        {template.greeting && <p class="mr-greeting mr-rv" lang="kn">{template.greeting}</p>}
+        {template.greeting && <p class="mr-greeting mr-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
 
         <!-- Gold programme masthead strip -->
-        <div class="mr-masthead mr-rv">
+        <div class="mr-masthead mr-rv" data-scroll-reveal>
           <span class="mr-masthead-item">Royal Programme</span>
           <span class="mr-masthead-sep" aria-hidden="true">✦</span>
           <time class="mr-masthead-item" datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
@@ -134,28 +142,29 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 2. Countdown (Gold frames + countdown line) -->
       <section class="mr-section mr-countdown-section" aria-labelledby="countdown-title">
-        <p class="mr-kicker mr-rv">The Hour Approaches</p>
-        <h2 id="countdown-title" class="mr-title mr-rv">Counting Down in Gold</h2>
-        <div class="mr-rule mr-rv" aria-hidden="true"><span></span><b>✦</b><span></span></div>
-        <div class="mr-count-grid mr-rv" role="timer" aria-label="Countdown to the wedding">
+        <p class="mr-kicker mr-rv" data-scroll-reveal>The Hour Approaches</p>
+        <h2 id="countdown-title" class="mr-title mr-rv" data-scroll-reveal>Counting Down in Gold</h2>
+        <div class="mr-rule mr-rv" data-scroll-reveal aria-hidden="true"><span></span><b>✦</b><span></span></div>
+        <div class="mr-count-grid mr-rv" data-scroll-reveal role="timer" aria-label="Countdown to the wedding">
           <div class="mr-tile"><span class="mr-num" data-cd-days>--</span><span class="mr-lbl">Days</span></div>
           <div class="mr-tile"><span class="mr-num" data-cd-hours>--</span><span class="mr-lbl">Hours</span></div>
           <div class="mr-tile"><span class="mr-num" data-cd-mins>--</span><span class="mr-lbl">Mins</span></div>
           <div class="mr-tile"><span class="mr-num" data-cd-secs>--</span><span class="mr-lbl">Secs</span></div>
         </div>
-        <p class="mr-countdown mr-rv" data-countdown hidden></p>
+        <p class="mr-countdown mr-rv" data-scroll-reveal data-countdown hidden></p>
       </section>
 
       <!-- 2b. Gold-foil scratch card -->
       <section class="mr-section mr-scratch-section" aria-labelledby="scratch-title">
-        <p class="mr-kicker mr-rv">Royal Keepsake</p>
-        <h2 id="scratch-title" class="mr-title mr-rv">Scratch in Gold</h2>
-        <p class="mr-lead mr-rv">Brush away the gold leaf to uncover the wedding date and palace.</p>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Royal Keepsake</p>
+        <h2 id="scratch-title" class="mr-title mr-rv" data-scroll-reveal>Scratch in Gold</h2>
+        <p class="mr-lead mr-rv" data-scroll-reveal>Drag across the gold leaf to uncover the wedding date and palace.</p>
         <div
           class="mr-scratch-wrap mr-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH IN GOLD ✦"
-          data-scratch-sublabel="uncover the date & palace"
+          data-scratch-sublabel="drag across the gold foil"
           data-scratch-colors="#b88c28,#f3d98b,#8a661a"
           data-scratch-ink="#14100c"
           data-scratch-accent="rgba(20, 16, 12, 0.14)"
@@ -170,19 +179,16 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="mr-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the wedding date and venue"
+            aria-label="Scratch card — drag to reveal the wedding date and venue"
           ></canvas>
         </div>
         <div class="mr-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="mr-hint" data-scratch-hint>Scratch the gold leaf to reveal</p>
-        <button type="button" class="mr-btn mr-scratch-reveal-btn" data-scratch-reveal>
-          Reveal date &amp; venue without scratching
-        </button>
+        <p class="mr-hint" data-scratch-hint>Drag across the gold foil to reveal</p>
       </section>
 
       <!-- 3. Event details (#details) -->
       <section class="mr-section" id="details" aria-labelledby="details-title">
-        <div class="mr-guest-bar mr-rv">
+        <div class="mr-guest-bar mr-rv" data-scroll-reveal>
           <div class="mr-guest-panel" data-guest-panel>
             <p class="mr-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
@@ -192,12 +198,12 @@ const qrRects: [number, number, number, number][] = [
           </div>
         </div>
 
-        <p class="mr-kicker mr-rv">The Proclamation</p>
-        <h2 id="details-title" class="mr-title mr-rv" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
-        <p class="mr-lead mr-rv" data-event-description>{template.description}</p>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>The Proclamation</p>
+        <h2 id="details-title" class="mr-title mr-rv" data-scroll-reveal tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="mr-lead mr-rv" data-scroll-reveal data-event-description>{template.description}</p>
 
         {families && (
-          <div class="mr-families mr-rv">
+          <div class="mr-families mr-rv" data-scroll-reveal>
             <div class="mr-family-col">
               <span class="mr-family-label">Parents of the Groom</span>
               <p class="mr-family-names">{families.groom}</p>
@@ -209,18 +215,18 @@ const qrRects: [number, number, number, number][] = [
           </div>
         )}
 
-        <div class="mr-dayof-banner mr-rv" data-dayof-banner data-event-day={eventDay}>
+        <div class="mr-dayof-banner mr-rv" data-scroll-reveal data-dayof-banner data-event-day={eventDay}>
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
 
-        <div class="mr-guest-tools mr-rv">
+        <div class="mr-guest-tools mr-rv" data-scroll-reveal>
           <button type="button" data-music class="mr-utility" hidden>Play music</button>
           <button type="button" data-share class="mr-utility" hidden>Share demo link</button>
           <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         </div>
         <p role="status" class="mr-status" data-status></p>
 
-        <div class="mr-details-grid mr-rv">
+        <div class="mr-details-grid mr-rv" data-scroll-reveal>
           {template.schedule.length > 0 && (
             <div class="mr-card mr-details-card">
               <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
@@ -257,34 +263,22 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 4. Editorial Programme -->
       <section class="mr-section" aria-labelledby="programme-title">
-        <p class="mr-kicker mr-rv">Morning Ceremonies</p>
-        <h2 id="programme-title" class="mr-title mr-rv">The Royal Programme</h2>
-        <div class="mr-rule mr-rv" aria-hidden="true"><span></span><b>✦</b><span></span></div>
-        <ol class="mr-programme mr-rv">
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Morning Ceremonies</p>
+        <h2 id="programme-title" class="mr-title mr-rv" data-scroll-reveal>The Royal Programme</h2>
+        <div class="mr-rule mr-rv" data-scroll-reveal aria-hidden="true"><span></span><b>✦</b><span></span></div>
+        <ol class="mr-programme">
           {template.schedule.map((entry, idx) => (
-            <li class="mr-programme-col" data-reveal>
+            <li class="mr-programme-col mr-rv" data-scroll-reveal>
               <span class="mr-programme-num">0{idx + 1}</span>
               <time class="mr-programme-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
               <h3 class="mr-programme-name">{entry.label}</h3>
-              <button
-                type="button"
-                class="mr-utility mr-programme-toggle"
-                data-tap-reveal
-                aria-expanded="false"
-                aria-controls={`mr-prog-note-${idx}`}
-                data-label-open="Reveal ceremony note"
-                data-label-close="Hide ceremony note"
-                hidden
-              >
-                Reveal ceremony note
-              </button>
-              <p class="mr-programme-note" id={`mr-prog-note-${idx}`} data-reveal-target>
+              <p class="mr-programme-note">
                 {programmeNotes[idx] ?? 'In the palace courtyard.'}
               </p>
             </li>
           ))}
         </ol>
-        <div class="mr-btn-row mr-rv">
+        <div class="mr-btn-row mr-rv" data-scroll-reveal>
           <a
             class="mr-btn mr-btn--gold"
             data-calendar={template.id}
@@ -298,9 +292,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 5. The Palace (Venue) -->
       <section class="mr-section" aria-labelledby="palace-title">
-        <p class="mr-kicker mr-rv">Setting</p>
-        <h2 id="palace-title" class="mr-title mr-rv">The Palace</h2>
-        <div class="mr-palace-grid mr-rv">
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Setting</p>
+        <h2 id="palace-title" class="mr-title mr-rv" data-scroll-reveal>The Palace</h2>
+        <div class="mr-palace-grid mr-rv" data-scroll-reveal>
           <div class="mr-palace-art">
             <img
               src={courtyardArt.src}
@@ -331,10 +325,10 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 6. Our Story So Far -->
       <section class="mr-section" aria-labelledby="story-title">
-        <p class="mr-kicker mr-rv">Chronicle</p>
-        <h2 id="story-title" class="mr-title mr-rv">Our Story So Far</h2>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Chronicle</p>
+        <h2 id="story-title" class="mr-title mr-rv" data-scroll-reveal>Our Story So Far</h2>
         {story?.art && (
-          <div class="mr-story-art mr-rv">
+          <div class="mr-story-art mr-rv" data-scroll-reveal>
             <img
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
@@ -347,7 +341,7 @@ const qrRects: [number, number, number, number][] = [
           </div>
         )}
         {milestones && milestones.length > 0 && (
-          <div class="mr-timeline mr-rv">
+          <div class="mr-timeline mr-rv" data-scroll-reveal>
             {milestones.map((m) => (
               <article class="mr-milestone">
                 <span class="mr-dot" aria-hidden="true"></span>
@@ -362,11 +356,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 7. Moments in Gold (Gallery) -->
       <section class="mr-section" aria-labelledby="gallery-title">
-        <p class="mr-kicker mr-rv">Plates &amp; Folios</p>
-        <h2 id="gallery-title" class="mr-title mr-rv">Moments in Gold</h2>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Plates &amp; Folios</p>
+        <h2 id="gallery-title" class="mr-title mr-rv" data-scroll-reveal>Moments in Gold</h2>
         <div class="mr-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="mr-rv">
+            <figure class="mr-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="mr-gallery-trigger"
@@ -389,14 +383,14 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="mr-hint mr-rv">Select any plate to inspect it full size</p>
+        <p class="mr-hint mr-rv" data-scroll-reveal>Select any plate to inspect it full size</p>
       </section>
 
       <!-- 8. Wishes wall -->
       <section class="mr-section" id="wishes" aria-labelledby="wishes-title">
-        <p class="mr-kicker mr-rv">Warm Regards</p>
-        <h2 id="wishes-title" class="mr-title mr-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <ul class="mr-wishes-list mr-rv" data-wishes-list>
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Warm Regards</p>
+        <h2 id="wishes-title" class="mr-title mr-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="mr-wishes-list mr-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>May your mornings in Mysuru always smell of fresh jasmine and filter coffee.</p>
             <span class="wish-author">— Shanthala Ajji, Mysuru</span>
@@ -410,7 +404,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Prof. Subramanya, Bengaluru</span>
           </li>
         </ul>
-        <form class="mr-card mr-wish-form mr-rv" data-wish-form>
+        <form class="mr-card mr-wish-form mr-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -426,9 +420,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 9. RSVP -->
       <section class="mr-section" id="rsvp" aria-labelledby="rsvp-title">
-        <p class="mr-kicker mr-rv">Attendance</p>
-        <h2 id="rsvp-title" class="mr-title mr-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mr-card mr-rv">
+        <p class="mr-kicker mr-rv" data-scroll-reveal>Attendance</p>
+        <h2 id="rsvp-title" class="mr-title mr-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="mr-card mr-rv" data-scroll-reveal>
           <form class="mr-rsvp-form" data-rsvp>
             <div class="mr-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -477,7 +471,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. Gift QR -->
       <section class="mr-section" id="gift-qr" aria-labelledby="gift-qr-title">
-        <div class="mr-card mr-upi-card mr-rv">
+        <div class="mr-card mr-upi-card mr-rv" data-scroll-reveal>
           <div class="mr-upi-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#f5ecd7" />
@@ -582,31 +576,6 @@ const qrRects: [number, number, number, number][] = [
     const musicFab = root.querySelector<HTMLButtonElement>('[data-mr-music-fab]');
     const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
     const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.mr-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.1 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
-      });
-    }
 
     /* ---------- Gallery lightbox ---------- */
     const lightbox = root.querySelector<HTMLElement>('[data-mr-lightbox]');

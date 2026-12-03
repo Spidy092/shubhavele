@@ -76,17 +76,43 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="mm" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
-    <!-- 1. Full-screen morning cover -->
+  <div class="mm" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="mm-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="petals"
+      data-ambient-colors="#fffdf7,#eef3e8,#d7e3d1,#e8a33d"
+      aria-hidden="true"
+    ></canvas>
+
+    <!-- 1. Full-screen morning cover (Botanical Bloom jasmine vine & blossoms) -->
     <div class="mm-cover" data-mm-cover role="dialog" aria-label="Wedding invitation cover" hidden>
       <div class="mm-cover-card">
-        <svg class="mm-cover-sun" width="120" height="58" viewBox="0 0 120 58" aria-hidden="true">
-          <path d="M12 52 H108" stroke="#3e7a4e" stroke-width="1.5" />
-          <path d="M32 52 A28 28 0 0 1 88 52 Z" fill="#e8a33d" opacity="0.88" />
-          <path d="M60 10 V18 M34 20 L40 26 M86 20 L80 26 M20 36 L28 40 M100 36 L92 40" stroke="#3e7a4e" stroke-width="1.6" stroke-linecap="round" />
-          <circle cx="48" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
-          <circle cx="60" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
-          <circle cx="72" cy="52" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.2" />
+        <svg class="mm-cover-vine" width="168" height="72" viewBox="0 0 168 72" aria-hidden="true">
+          <path d="M12 56 Q48 16 84 36 T156 22" class="mm-vine-stem" pathLength="100" fill="none" stroke="#3e7a4e" stroke-width="2" stroke-linecap="round" />
+          <path d="M44 35 C38 25, 48 19, 54 27" class="mm-vine-leaf mm-vine-leaf--1" fill="#d7e3d1" stroke="#3e7a4e" stroke-width="1.2" />
+          <path d="M116 32 C122 21, 132 24, 127 34" class="mm-vine-leaf mm-vine-leaf--2" fill="#d7e3d1" stroke="#3e7a4e" stroke-width="1.2" />
+          <g class="mm-blossom mm-blossom--1" transform="translate(54 28)">
+            <circle cx="0" cy="-6" r="4.5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="6" cy="0" r="4.5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="6" r="4.5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="-6" cy="0" r="4.5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="0" r="3" fill="#e8a33d" />
+          </g>
+          <g class="mm-blossom mm-blossom--2" transform="translate(88 36)">
+            <circle cx="0" cy="-7" r="5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="7" cy="0" r="5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="7" r="5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="-7" cy="0" r="5" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="0" r="3.4" fill="#e8a33d" />
+          </g>
+          <g class="mm-blossom mm-blossom--3" transform="translate(132 24)">
+            <circle cx="0" cy="-5.5" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="5.5" cy="0" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="5.5" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="-5.5" cy="0" r="4" fill="#fffdf7" stroke="#3e7a4e" stroke-width="1.1" />
+            <circle cx="0" cy="0" r="2.8" fill="#e8a33d" />
+          </g>
         </svg>
         <p class="mm-cover-kicker">Morning Wedding · Fresh Mallige</p>
         <p class="mm-cover-names">
@@ -95,7 +121,10 @@ const qrRects: [number, number, number, number][] = [
         </p>
         <p class="mm-cover-date">{coverDateLabel}</p>
         <p class="mm-cover-place">{template.city}</p>
-        <button class="mm-btn mm-btn--solid" data-mm-cover-open type="button">Step into the morning</button>
+        <div class="mm-cover-actions">
+          <button class="mm-cover-open-link" data-mm-cover-open type="button">Step into the morning</button>
+          <a href="#details" class="mm-cover-skip" data-cover-skip>Skip opening</a>
+        </div>
       </div>
     </div>
 
@@ -111,16 +140,17 @@ const qrRects: [number, number, number, number][] = [
     <main class="mm-main" id="main">
       <!-- 2. Hero -->
       <section class="mm-section mm-hero" aria-labelledby="invite-title">
-        <p class="mm-kicker mm-rv">Early Light &amp; Filter Coffee</p>
-        <h1 id="invite-title" class="mm-hero-names mm-rv" data-event-title>{template.title}</h1>
-        <p class="mm-hero-date mm-rv">
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Early Light &amp; Filter Coffee</p>
+        <h1 id="invite-title" class="mm-hero-names mm-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="mm-hero-date mm-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
         </p>
-        <p class="mm-hero-place mm-rv">{heroPlace}</p>
+        <p class="mm-hero-place mm-rv" data-scroll-reveal>{heroPlace}</p>
 
         <figure
           id="opening-scene"
           class="mm-scene mm-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
@@ -144,7 +174,7 @@ const qrRects: [number, number, number, number][] = [
         </figure>
 
         <div class="mm-stage-actions">
-          <button type="button" class="mm-btn mm-btn--solid" data-open aria-controls="opening-scene" hidden>
+          <button type="button" class="mm-text-action mm-open-link" data-open aria-controls="opening-scene" hidden>
             {opening.label}
           </button>
           <a href="#details" class="mm-text-action" data-skip>Go to event details</a>
@@ -155,7 +185,7 @@ const qrRects: [number, number, number, number][] = [
         </div>
 
         <!-- Sunrise divider -->
-        <div class="mm-sunrise-divider mm-rv" aria-hidden="true">
+        <div class="mm-sunrise-divider mm-rv" data-scroll-reveal aria-hidden="true">
           <span class="mm-line"></span>
           <svg width="52" height="26" viewBox="0 0 52 26">
             <path d="M2 23 H50" stroke="#3e7a4e" stroke-width="1.3" />
@@ -167,14 +197,15 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 2b. Jasmine-white foil scratch revealing a morning blessing -->
       <section class="mm-section mm-scratch-section" aria-labelledby="scratch-title">
-        <p class="mm-kicker mm-rv">Dawn Note</p>
-        <h2 id="scratch-title" class="mm-title mm-rv">Scratch for a Morning Blessing</h2>
-        <p class="mm-lead mm-rv">Brush away the jasmine foil for a note from Kavya &amp; Rohan.</p>
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Dawn Note</p>
+        <h2 id="scratch-title" class="mm-title mm-rv" data-scroll-reveal>Scratch for a Morning Blessing</h2>
+        <p class="mm-lead mm-rv" data-scroll-reveal>Drag across the jasmine foil for a note from Kavya &amp; Rohan.</p>
         <div
           class="mm-scratch-wrap mm-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE JASMINE FOIL ✦"
-          data-scratch-sublabel="uncover a morning blessing"
+          data-scratch-sublabel="drag across the jasmine foil"
           data-scratch-colors="#eef3e8,#fffdf7,#d7e3d1"
           data-scratch-ink="#1f4028"
           data-scratch-accent="rgba(62, 122, 78, 0.16)"
@@ -189,19 +220,16 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="mm-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the morning blessing"
+            aria-label="Scratch card — drag to reveal the morning blessing"
           ></canvas>
         </div>
         <div class="mm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="mm-hint" data-scratch-hint>Scratch the jasmine foil to reveal</p>
-        <button type="button" class="mm-btn mm-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the blessing without scratching
-        </button>
+        <p class="mm-hint" data-scratch-hint>Drag across the jasmine foil to reveal</p>
       </section>
 
       <!-- 3. Event Details (#details FIRST) -->
       <section class="mm-section" id="details" aria-labelledby="details-title">
-        <div class="mm-guest-bar mm-rv">
+        <div class="mm-guest-bar mm-rv" data-scroll-reveal>
           <div class="mm-guest-panel" data-guest-panel>
             <p class="mm-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
@@ -211,12 +239,12 @@ const qrRects: [number, number, number, number][] = [
           </div>
         </div>
 
-        <p class="mm-kicker mm-rv">Come Early for Coffee</p>
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Come Early for Coffee</p>
         <h2 id="details-title" class="mm-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
-        <p class="mm-lead mm-rv" data-event-description>{template.description}</p>
+        <p class="mm-lead mm-rv" data-scroll-reveal data-event-description>{template.description}</p>
 
         {families && (
-          <div class="mm-families mm-rv">
+          <div class="mm-families mm-rv" data-scroll-reveal>
             <div class="mm-family-col">
               <span class="mm-family-label">Parents of the Groom</span>
               <p class="mm-family-names">{families.groom}</p>
@@ -228,18 +256,18 @@ const qrRects: [number, number, number, number][] = [
           </div>
         )}
 
-        <div class="mm-dayof-banner mm-rv" data-dayof-banner data-event-day={eventDay}>
+        <div class="mm-dayof-banner mm-rv" data-scroll-reveal data-dayof-banner data-event-day={eventDay}>
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
 
-        <div class="mm-guest-tools mm-rv">
+        <div class="mm-guest-tools mm-rv" data-scroll-reveal>
           <button type="button" data-music class="mm-utility" hidden>Play music</button>
           <button type="button" data-share class="mm-utility" hidden>Share demo link</button>
           <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         </div>
         <p role="status" class="mm-status" data-status></p>
 
-        <div class="mm-details-grid mm-rv">
+        <div class="mm-details-grid mm-rv" data-scroll-reveal>
           {template.schedule.length > 0 && (
             <div class="mm-card">
               <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
@@ -276,36 +304,24 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 4. Sunrise Timeline of Events -->
       <section class="mm-section" aria-labelledby="events-title">
-        <p class="mm-kicker mm-rv">From Coffee to Feast</p>
-        <h2 id="events-title" class="mm-title mm-rv">A Morning in Bloom</h2>
-        <div class="mm-sunrise-timeline mm-rv">
+        <p class="mm-kicker mm-rv" data-scroll-reveal>From Coffee to Feast</p>
+        <h2 id="events-title" class="mm-title mm-rv" data-scroll-reveal>A Morning in Bloom</h2>
+        <div class="mm-sunrise-timeline">
           <div class="mm-sunrise-arc" aria-hidden="true"></div>
           <ol class="mm-sunrise-steps">
             {template.schedule.map((entry, idx) => (
-              <li class="mm-sunrise-step" data-reveal>
+              <li class="mm-sunrise-step mm-rv" data-scroll-reveal>
                 <span class="mm-sun-dot" aria-hidden="true"></span>
                 <time class="mm-sunrise-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
                 <h3>{entry.label}</h3>
-                <button
-                  type="button"
-                  class="mm-utility mm-step-toggle"
-                  data-tap-reveal
-                  aria-expanded="false"
-                  aria-controls={`mm-step-note-${idx}`}
-                  data-label-open="Reveal morning note"
-                  data-label-close="Hide morning note"
-                  hidden
-                >
-                  Reveal morning note
-                </button>
-                <p class="mm-step-note" id={`mm-step-note-${idx}`} data-reveal-target>
+                <p class="mm-step-note">
                   {morningNotes[idx] ?? 'Among the garden trees.'}
                 </p>
               </li>
             ))}
           </ol>
         </div>
-        <div class="mm-btn-row mm-rv">
+        <div class="mm-btn-row mm-rv" data-scroll-reveal>
           <a
             class="mm-btn mm-btn--solid"
             data-calendar={template.id}
@@ -319,9 +335,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 5. The Garden (Venue) -->
       <section class="mm-section" aria-labelledby="garden-title">
-        <p class="mm-kicker mm-rv">Bengaluru Morning</p>
-        <h2 id="garden-title" class="mm-title mm-rv">The Garden</h2>
-        <div class="mm-garden-grid mm-rv">
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Bengaluru Morning</p>
+        <h2 id="garden-title" class="mm-title mm-rv" data-scroll-reveal>The Garden</h2>
+        <div class="mm-garden-grid mm-rv" data-scroll-reveal>
           <div class="mm-garden-art">
             <img
               src={storyArt.src}
@@ -352,7 +368,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 6. Countdown + Sunrise Progress Bar (NO cd tiles) -->
       <section class="mm-section" aria-labelledby="countdown-title">
-        <div class="mm-countdown-card mm-rv">
+        <div class="mm-countdown-card mm-rv" data-scroll-reveal>
           <p class="mm-kicker">Dawn Approaching</p>
           <h2 id="countdown-title" class="mm-title">Counting Down to Dawn</h2>
           <p class="mm-countdown" data-countdown hidden></p>
@@ -365,11 +381,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 7. Story Timeline with Jasmine Buds -->
       <section class="mm-section" aria-labelledby="story-title">
-        <p class="mm-kicker mm-rv">Along the Way</p>
-        <h2 id="story-title" class="mm-title mm-rv">Our Story So Far</h2>
-        <p class="mm-lead mm-rv">{story?.body ?? template.description}</p>
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Along the Way</p>
+        <h2 id="story-title" class="mm-title mm-rv" data-scroll-reveal>Our Story So Far</h2>
+        <p class="mm-lead mm-rv" data-scroll-reveal>{story?.body ?? template.description}</p>
         {milestones && milestones.length > 0 && (
-          <div class="mm-timeline mm-rv">
+          <div class="mm-timeline mm-rv" data-scroll-reveal>
             {milestones.map((m) => (
               <article class="mm-milestone">
                 <span class="mm-jasmine-bud" aria-hidden="true"></span>
@@ -384,11 +400,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 8. Morning Light (Gallery) -->
       <section class="mm-section" aria-labelledby="gallery-title">
-        <p class="mm-kicker mm-rv">Morning Frames</p>
-        <h2 id="gallery-title" class="mm-title mm-rv">Morning Light</h2>
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Morning Frames</p>
+        <h2 id="gallery-title" class="mm-title mm-rv" data-scroll-reveal>Morning Light</h2>
         <div class="mm-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="mm-rv">
+            <figure class="mm-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="mm-gallery-trigger"
@@ -411,14 +427,14 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="mm-hint mm-rv">Select a picture to inspect it full size</p>
+        <p class="mm-hint mm-rv" data-scroll-reveal>Select a picture to inspect it full size</p>
       </section>
 
       <!-- 9. RSVP (BEFORE Wishes) -->
       <section class="mm-section" id="rsvp" aria-labelledby="rsvp-title">
-        <p class="mm-kicker mm-rv">Save Your Cup of Coffee</p>
-        <h2 id="rsvp-title" class="mm-title mm-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mm-card mm-rv">
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Save Your Cup of Coffee</p>
+        <h2 id="rsvp-title" class="mm-title mm-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="mm-card mm-rv" data-scroll-reveal>
           <form class="mm-rsvp-form" data-rsvp>
             <div class="mm-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -467,9 +483,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. Wishes wall -->
       <section class="mm-section" id="wishes" aria-labelledby="wishes-title">
-        <p class="mm-kicker mm-rv">Morning Notes</p>
-        <h2 id="wishes-title" class="mm-title mm-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <ul class="mm-wishes-list mm-rv" data-wishes-list>
+        <p class="mm-kicker mm-rv" data-scroll-reveal>Morning Notes</p>
+        <h2 id="wishes-title" class="mm-title mm-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="mm-wishes-list mm-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>May every morning bring fresh mallige and hot filter coffee at the kitchen table.</p>
             <span class="wish-author">— Geetha Mami, Jayanagar</span>
@@ -483,7 +499,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Venkat Uncle, Malleswaram</span>
           </li>
         </ul>
-        <form class="mm-card mm-wish-form mm-rv" data-wish-form>
+        <form class="mm-card mm-wish-form mm-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -499,7 +515,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 11. Gift QR -->
       <section class="mm-section" id="gift-qr" aria-labelledby="gift-qr-title">
-        <div class="mm-card mm-upi-card mm-rv">
+        <div class="mm-card mm-upi-card mm-rv" data-scroll-reveal>
           <div class="mm-upi-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -641,30 +657,33 @@ const qrRects: [number, number, number, number][] = [
         document.body.classList.remove('mm-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('mm-cover--open', 'mm-cover--gone');
+          cover.classList.remove('mm-cover--playing');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('mm-cover--open');
-          const duration = Number(root.dataset.duration) || 1000;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('mm-cover--gone');
+            cover.classList.remove('mm-cover--playing');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 280);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('mm-cover--open', 'mm-cover--gone');
+        cover.classList.remove('mm-cover--open', 'mm-cover--gone', 'mm-cover--playing');
         document.body.classList.add('mm-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          void cover.offsetWidth;
+          cover.classList.add('mm-cover--playing');
         }
       }
     };
@@ -683,31 +702,6 @@ const qrRects: [number, number, number, number][] = [
 
       coverOpenBtn?.addEventListener('click', () => {
         heroOpenBtn?.click();
-      });
-    }
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.mm-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.1 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
       });
     }
 

@@ -76,28 +76,34 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="ll" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
-    <!-- Ambient drifting lamp dots -->
-    <div class="ll-lamps-ambient" aria-hidden="true">
-      <span class="ll-lamp-dot ll-lamp-dot--1"></span>
-      <span class="ll-lamp-dot ll-lamp-dot--2"></span>
-      <span class="ll-lamp-dot ll-lamp-dot--3"></span>
-      <span class="ll-lamp-dot ll-lamp-dot--4"></span>
-      <span class="ll-lamp-dot ll-lamp-dot--5"></span>
-    </div>
+  <div class="ll" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="ll-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="diyas-petals"
+      data-ambient-colors="#f6dfe4,#d96a8b,#c9a86a,#f7c873"
+      aria-hidden="true"
+    ></canvas>
 
-    <!-- 1. Full-screen dusk-pond cover -->
+    <!-- 1. Full-screen dusk-pond cover (Lotus Pond single lotus bloom) -->
     <div class="ll-cover" data-ll-cover role="dialog" aria-label="Wedding invitation cover" hidden>
       <div class="ll-cover-lamps" aria-hidden="true">
         <span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
       <div class="ll-cover-card">
-        <svg class="ll-cover-lotus" width="60" height="38" viewBox="0 0 60 38" aria-hidden="true">
-          <path d="M30 4 C38 14, 38 24, 30 30 C22 24, 22 14, 30 4 Z" fill="#f6dfe4" stroke="#d96a8b" stroke-width="1.5" />
-          <path d="M12 16 C22 16, 26 22, 30 30 C20 28, 14 24, 12 16 Z" fill="#e6e2f2" stroke="#d96a8b" stroke-width="1.5" />
-          <path d="M48 16 C38 16, 34 22, 30 30 C40 28, 46 24, 48 16 Z" fill="#e6e2f2" stroke="#d96a8b" stroke-width="1.5" />
-          <path d="M6 32 Q30 36 54 32" fill="none" stroke="#c9a86a" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
+        <div class="ll-pond-stage" aria-hidden="true">
+          <span class="ll-pond-ripple ll-pond-ripple--1"></span>
+          <span class="ll-pond-ripple ll-pond-ripple--2"></span>
+          <svg class="ll-cover-lotus" width="96" height="62" viewBox="0 0 96 62">
+            <ellipse cx="48" cy="50" rx="34" ry="8" fill="#cde7e0" opacity="0.7" />
+            <path d="M48 48 C28 45, 16 34, 14 22 C28 24, 38 33, 48 48 Z" class="ll-petal ll-petal--outer-l" fill="#e6e2f2" stroke="#d96a8b" stroke-width="1.4" />
+            <path d="M48 48 C68 45, 80 34, 82 22 C68 24, 58 33, 48 48 Z" class="ll-petal ll-petal--outer-r" fill="#e6e2f2" stroke="#d96a8b" stroke-width="1.4" />
+            <path d="M48 48 C34 40, 26 26, 28 13 C38 19, 44 31, 48 48 Z" class="ll-petal ll-petal--mid-l" fill="#f6dfe4" stroke="#d96a8b" stroke-width="1.4" />
+            <path d="M48 48 C62 40, 70 26, 68 13 C58 19, 52 31, 48 48 Z" class="ll-petal ll-petal--mid-r" fill="#f6dfe4" stroke="#d96a8b" stroke-width="1.4" />
+            <path d="M48 48 C39 34, 40 17, 48 6 C56 17, 57 34, 48 48 Z" class="ll-petal ll-petal--center" fill="#fff5f7" stroke="#d96a8b" stroke-width="1.5" />
+            <path d="M12 50 Q48 56 84 50" fill="none" stroke="#c9a86a" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
         <p class="ll-cover-kicker">By the Backwaters · Dusk Wedding</p>
         <p class="ll-cover-names">
           {firstPartner}
@@ -105,7 +111,10 @@ const qrRects: [number, number, number, number][] = [
         </p>
         <p class="ll-cover-date">{coverDateLabel}</p>
         <p class="ll-cover-place">{template.city}</p>
-        <button class="ll-pill-btn ll-pill-btn--solid" data-ll-cover-open type="button">Begin the evening</button>
+        <div class="ll-cover-actions">
+          <button class="ll-cover-open-link" data-ll-cover-open type="button">Begin the evening</button>
+          <a href="#details" class="ll-cover-skip" data-cover-skip>Skip opening</a>
+        </div>
       </div>
     </div>
 
@@ -121,16 +130,17 @@ const qrRects: [number, number, number, number][] = [
     <main class="ll-main" id="main">
       <!-- 2. Hero -->
       <section class="ll-section ll-hero" aria-labelledby="invite-title">
-        <p class="ll-kicker ll-rv">With Warmth &amp; Light</p>
-        <h1 id="invite-title" class="ll-hero-names ll-rv" data-event-title>{template.title}</h1>
-        <p class="ll-hero-date ll-rv">
+        <p class="ll-kicker ll-rv" data-scroll-reveal>With Warmth &amp; Light</p>
+        <h1 id="invite-title" class="ll-hero-names ll-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="ll-hero-date ll-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
         </p>
-        <p class="ll-hero-place ll-rv">{heroPlace}</p>
+        <p class="ll-hero-place ll-rv" data-scroll-reveal>{heroPlace}</p>
 
         <figure
           id="opening-scene"
           class="ll-scene ll-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
@@ -154,7 +164,7 @@ const qrRects: [number, number, number, number][] = [
         </figure>
 
         <div class="ll-stage-actions">
-          <button type="button" class="ll-pill-btn ll-pill-btn--solid" data-open aria-controls="opening-scene" hidden>
+          <button type="button" class="ll-text-action ll-open-link" data-open aria-controls="opening-scene" hidden>
             {opening.label}
           </button>
           <a href="#details" class="ll-text-action" data-skip>Go to event details</a>
@@ -165,7 +175,7 @@ const qrRects: [number, number, number, number][] = [
         </div>
 
         <!-- Floating lamp wavy divider -->
-        <div class="ll-wave-divider ll-rv" aria-hidden="true">
+        <div class="ll-wave-divider ll-rv" data-scroll-reveal aria-hidden="true">
           <svg viewBox="0 0 360 32" width="360" height="32">
             <path d="M0 18 Q45 6 90 18 T180 18 T270 18 T360 18" fill="none" stroke="#c9a86a" stroke-width="1.6" />
             <circle cx="90" cy="14" r="4" fill="#d96a8b" />
@@ -177,14 +187,15 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 2b. Silver-aqua foil scratch revealing the venue -->
       <section class="ll-section ll-scratch-section" aria-labelledby="scratch-title">
-        <p class="ll-kicker ll-rv">Waterfront Keepsake</p>
-        <h2 id="scratch-title" class="ll-title ll-rv">Scratch for the Venue</h2>
-        <p class="ll-lead ll-rv">Brush away the silver-aqua shimmer to reveal where the lamps are lit.</p>
+        <p class="ll-kicker ll-rv" data-scroll-reveal>Waterfront Keepsake</p>
+        <h2 id="scratch-title" class="ll-title ll-rv" data-scroll-reveal>Scratch for the Venue</h2>
+        <p class="ll-lead ll-rv" data-scroll-reveal>Drag across the silver-aqua shimmer to reveal where the lamps are lit.</p>
         <div
           class="ll-scratch-wrap ll-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH TO REVEAL ✦"
-          data-scratch-sublabel="brush the silver-aqua foil away"
+          data-scratch-sublabel="drag across the silver-aqua foil"
           data-scratch-colors="#7db8b0,#d9ece8,#3b7f78"
           data-scratch-ink="#0d2f2d"
           data-scratch-accent="rgba(20, 82, 78, 0.16)"
@@ -199,24 +210,21 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="ll-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the wedding venue"
+            aria-label="Scratch card — drag to reveal the wedding venue"
           ></canvas>
         </div>
         <div class="ll-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="ll-hint" data-scratch-hint>Scratch the shimmer to reveal</p>
-        <button type="button" class="ll-pill-btn ll-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the venue without scratching
-        </button>
+        <p class="ll-hint" data-scratch-hint>Drag across the shimmer foil to reveal</p>
       </section>
 
       <!-- 3. Story FIRST (horizontal floating lotus cards) -->
       <section class="ll-section" aria-labelledby="story-title">
-        <p class="ll-kicker ll-rv">How We Met</p>
-        <h2 id="story-title" class="ll-title ll-rv">Our Story So Far</h2>
-        <p class="ll-lead ll-rv">{story?.body ?? template.description}</p>
+        <p class="ll-kicker ll-rv" data-scroll-reveal>How We Met</p>
+        <h2 id="story-title" class="ll-title ll-rv" data-scroll-reveal>Our Story So Far</h2>
+        <p class="ll-lead ll-rv" data-scroll-reveal>{story?.body ?? template.description}</p>
 
         {families && (
-          <div class="ll-families ll-rv">
+          <div class="ll-families ll-rv" data-scroll-reveal>
             <div class="ll-family-pill">
               <span class="ll-family-label">Parents of the Groom</span>
               <p class="ll-family-names">{families.groom}</p>
@@ -229,7 +237,7 @@ const qrRects: [number, number, number, number][] = [
         )}
 
         {milestones && milestones.length > 0 && (
-          <div class="ll-lotus-row ll-rv">
+          <div class="ll-lotus-row ll-rv" data-scroll-reveal>
             {milestones.map((m) => (
               <article class="ll-lotus-card">
                 <span class="ll-lotus-year">{m.year}</span>
@@ -243,11 +251,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 4. Gallery FIRST (before countdown & events) -->
       <section class="ll-section" aria-labelledby="gallery-title">
-        <p class="ll-kicker ll-rv">Dusk Sketches</p>
-        <h2 id="gallery-title" class="ll-title ll-rv">Lights on the Water</h2>
+        <p class="ll-kicker ll-rv" data-scroll-reveal>Dusk Sketches</p>
+        <h2 id="gallery-title" class="ll-title ll-rv" data-scroll-reveal>Lights on the Water</h2>
         <div class="ll-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="ll-rv">
+            <figure class="ll-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="ll-gallery-trigger"
@@ -270,11 +278,11 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="ll-hint ll-rv">Tap any artwork to view it larger</p>
+        <p class="ll-hint ll-rv" data-scroll-reveal>Tap any artwork to view it larger</p>
       </section>
 
       <!-- 5. Countdown TEXT BAND ONLY (NO cd tiles) -->
-      <section class="ll-countdown-band ll-rv" aria-labelledby="countdown-title">
+      <section class="ll-countdown-band ll-rv" data-scroll-reveal aria-labelledby="countdown-title">
         <div class="ll-countdown-inner">
           <p class="ll-kicker">Until the Lamps Are Lit</p>
           <h2 id="countdown-title" class="ll-title">Counting the Lights</h2>
@@ -284,11 +292,11 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 6. Events (3 soft evening cards with lamp icons) -->
       <section class="ll-section" aria-labelledby="events-title">
-        <p class="ll-kicker ll-rv">Dusk Schedule</p>
-        <h2 id="events-title" class="ll-title ll-rv">An Evening by Lamplight</h2>
-        <div class="ll-evening-grid ll-rv">
+        <p class="ll-kicker ll-rv" data-scroll-reveal>Dusk Schedule</p>
+        <h2 id="events-title" class="ll-title ll-rv" data-scroll-reveal>An Evening by Lamplight</h2>
+        <div class="ll-evening-grid">
           {template.schedule.map((entry, idx) => (
-            <article class="ll-evening-card" data-reveal>
+            <article class="ll-evening-card ll-rv" data-scroll-reveal>
               <span class="ll-lamp-icon" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 28 28">
                   <path d="M14 4 Q18 10 14 14 Q10 10 14 4 Z" fill="#d96a8b" />
@@ -298,25 +306,13 @@ const qrRects: [number, number, number, number][] = [
               </span>
               <time class="ll-evening-time" datetime={entry.time}>{formatTime(entry.time)} IST</time>
               <h3>{entry.label}</h3>
-              <button
-                type="button"
-                class="ll-utility ll-card-toggle"
-                data-tap-reveal
-                aria-expanded="false"
-                aria-controls={`ll-evening-note-${idx}`}
-                data-label-open="Reveal celebration note"
-                data-label-close="Hide celebration note"
-                hidden
-              >
-                Reveal celebration note
-              </button>
-              <p class="ll-evening-note" id={`ll-evening-note-${idx}`} data-reveal-target>
+              <p class="ll-evening-note">
                 {eveningDescriptions[idx] ?? 'Beside the Bolgatty waterfront.'}
               </p>
             </article>
           ))}
         </div>
-        <div class="ll-btn-row ll-rv">
+        <div class="ll-btn-row ll-rv" data-scroll-reveal>
           <a
             class="ll-pill-btn ll-pill-btn--solid"
             data-calendar={template.id}
@@ -330,9 +326,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 7. Venue -->
       <section class="ll-section" aria-labelledby="venue-section-title">
-        <p class="ll-kicker ll-rv">By the Harbour</p>
-        <h2 id="venue-section-title" class="ll-title ll-rv">The Venue</h2>
-        <div class="ll-venue-card ll-rv">
+        <p class="ll-kicker ll-rv" data-scroll-reveal>By the Harbour</p>
+        <h2 id="venue-section-title" class="ll-title ll-rv" data-scroll-reveal>The Venue</h2>
+        <div class="ll-venue-card ll-rv" data-scroll-reveal>
           <div class="ll-venue-art">
             <img
               src={storyArt.src}
@@ -363,7 +359,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 8. Event Details (#details) -->
       <section class="ll-section" id="details" aria-labelledby="details-title">
-        <div class="ll-guest-bar ll-rv">
+        <div class="ll-guest-bar ll-rv" data-scroll-reveal>
           <div class="ll-guest-panel" data-guest-panel>
             <p class="ll-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
@@ -424,9 +420,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 9. Wishes wall -->
       <section class="ll-section" id="wishes" aria-labelledby="wishes-title">
-        <p class="ll-kicker ll-rv">Across the Water</p>
-        <h2 id="wishes-title" class="ll-title ll-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <ul class="ll-wishes-list ll-rv" data-wishes-list>
+        <p class="ll-kicker ll-rv" data-scroll-reveal>Across the Water</p>
+        <h2 id="wishes-title" class="ll-title ll-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <ul class="ll-wishes-list ll-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>From the Fort Kochi ferry to Bolgatty palace — wishing you calm waters and bright evenings always.</p>
             <span class="wish-author">— Mariamma Aunty, Kochi</span>
@@ -440,7 +436,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Suresh Nair, Kozhikode</span>
           </li>
         </ul>
-        <form class="ll-soft-card ll-wish-form ll-rv" data-wish-form>
+        <form class="ll-soft-card ll-wish-form ll-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -456,9 +452,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. RSVP -->
       <section class="ll-section" id="rsvp" aria-labelledby="rsvp-title">
-        <p class="ll-kicker ll-rv">Join Us at Dusk</p>
-        <h2 id="rsvp-title" class="ll-title ll-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="ll-soft-card ll-rv">
+        <p class="ll-kicker ll-rv" data-scroll-reveal>Join Us at Dusk</p>
+        <h2 id="rsvp-title" class="ll-title ll-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="ll-soft-card ll-rv" data-scroll-reveal>
           <form class="ll-rsvp-form" data-rsvp>
             <div class="ll-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -507,7 +503,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 11. Gift QR -->
       <section class="ll-section" id="gift-qr" aria-labelledby="gift-qr-title">
-        <div class="ll-soft-card ll-upi-card ll-rv">
+        <div class="ll-soft-card ll-upi-card ll-rv" data-scroll-reveal>
           <div class="ll-upi-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -630,30 +626,33 @@ const qrRects: [number, number, number, number][] = [
         document.body.classList.remove('ll-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('ll-cover--open', 'll-cover--gone');
+          cover.classList.remove('ll-cover--playing');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('ll-cover--open');
-          const duration = Number(root.dataset.duration) || 1000;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ll-cover--gone');
+            cover.classList.remove('ll-cover--playing');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 280);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('ll-cover--open', 'll-cover--gone');
+        cover.classList.remove('ll-cover--open', 'll-cover--gone', 'll-cover--playing');
         document.body.classList.add('ll-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          void cover.offsetWidth;
+          cover.classList.add('ll-cover--playing');
         }
       }
     };
@@ -672,31 +671,6 @@ const qrRects: [number, number, number, number][] = [
 
       coverOpenBtn?.addEventListener('click', () => {
         heroOpenBtn?.click();
-      });
-    }
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.ll-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.1 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
       });
     }
 

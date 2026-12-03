@@ -19,7 +19,7 @@ test('nam-mane housewarming has its own sections, order, and no wedding RSVP', a
 
   // Cover: teak front door opened by its own button.
   await expect(page.locator('.nm-cover')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(page.locator('.nm-cover')).toBeHidden();
 
   // Distinctive sections exist.
@@ -70,7 +70,7 @@ test('nam-mane housewarming has its own sections, order, and no wedding RSVP', a
 
 test('nam-mane gallery lightbox opens and closes', async ({ page }) => {
   await page.goto('/invitations/nam-mane/');
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await page.locator('[data-nm-gallery-item]').first().click();
   const lightbox = page.locator('[data-nm-lightbox]');
   await expect(lightbox).toBeVisible();

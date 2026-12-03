@@ -20,7 +20,7 @@ test('peacock-hall-3d cover, 3D card spin, sections, and heading order', async (
 
   const cover = page.locator('.ph-cover');
   await expect(cover).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(cover).toBeHidden();
 
   const cardScene = page.locator('[data-scene="card-3d"]');

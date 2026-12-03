@@ -69,7 +69,14 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="nm" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="nm" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="nm-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="motes"
+      data-ambient-colors="#e5be6c,#c9973f,#fff2cc,#b4552d"
+      aria-hidden="true"
+    ></canvas>
     <!-- 0. Cover overlay: teak front door panel that swings open to reveal the lit doorway -->
     <div class="nm-cover" data-nm-cover role="dialog" aria-label="Housewarming invitation cover" hidden>
       <div class="nm-cover-doorframe">
@@ -112,7 +119,10 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
             </p>
             <p class="nm-cover-date">{coverDateLabel}</p>
             <p class="nm-cover-place">{template.venue ?? template.city}</p>
-            <button class="nm-cover-btn" data-nm-cover-open type="button">Open the Invitation</button>
+            <div class="nm-cover-actions">
+              <button class="nm-cover-open-link" data-nm-cover-open type="button">Open the Invitation</button>
+              <a href="#details" class="nm-cover-skip" data-cover-skip>Skip opening</a>
+            </div>
           </div>
 
           <div class="nm-cover-knocker" aria-hidden="true">
@@ -142,7 +152,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </div>
         </div>
 
-        <div class="nm-hero-grid nm-rv">
+        <div class="nm-hero-grid nm-rv" data-scroll-reveal>
           <figure
             id="opening-scene"
             class="nm-scene"
@@ -201,7 +211,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
             <p class="nm-hero-place">{heroPlace}</p>
 
             <div class="nm-stage-actions">
-              <button type="button" class="nm-btn nm-btn--solid" data-open aria-controls="opening-scene" hidden>
+              <button type="button" class="nm-text-action nm-open-link" data-open aria-controls="opening-scene" hidden>
                 {opening.label}
               </button>
               <a
@@ -242,7 +252,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (2) Our New Home — story intro + nam-mane-story art + 3 milestones as "the story of this house" -->
       <section class="nm-section nm-story-section" aria-labelledby="story-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Keys, Coffee &amp; Courtyard" data-kn="ಹೊಸ ಮನೆಯ ಪಯಣ">
             Keys, Coffee &amp; Courtyard
           </p>
@@ -252,7 +262,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
         </div>
 
         {story && (
-          <article class="nm-home-story nm-rv">
+          <article class="nm-home-story nm-rv" data-scroll-reveal>
             {story.art && (
               <figure class="nm-story-art">
                 <img
@@ -274,31 +284,19 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
         )}
 
         {milestones && milestones.length > 0 && (
-          <div class="nm-milestones-wrap nm-rv">
+          <div class="nm-milestones-wrap nm-rv" data-scroll-reveal>
             <h3 class="nm-subhead" data-en="The Story of This House" data-kn="ಈ ಮನೆಯ ಕಥೆ">
               The Story of This House
             </h3>
             <ol class="nm-milestones-grid">
               {milestones.map((m, idx) => (
-                <li class="nm-milestone" data-reveal>
+                <li class="nm-milestone">
                   <div class="nm-milestone-head">
                     <span class="nm-milestone-pin" aria-hidden="true">0{idx + 1}</span>
                     <span class="nm-milestone-year">{m.year}</span>
                   </div>
                   <h4>{m.title}</h4>
-                  <button
-                    type="button"
-                    class="nm-utility nm-house-toggle"
-                    data-tap-reveal
-                    aria-expanded="false"
-                    aria-controls={`nm-house-note-${idx}`}
-                    data-label-open="Read house note"
-                    data-label-close="Hide house note"
-                    hidden
-                  >
-                    Read house note
-                  </button>
-                  <p class="nm-milestone-body" id={`nm-house-note-${idx}`} data-reveal-target>{m.body}</p>
+                  <p class="nm-milestone-body">{m.body}</p>
                 </li>
               ))}
             </ol>
@@ -308,22 +306,22 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (2b) Brass foil scratch revealing the housewarming date -->
       <section class="nm-section nm-scratch-section" aria-labelledby="scratch-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker">Brass Threshold</p>
           <h2 id="scratch-title" class="nm-title">Scratch for the Housewarming Date</h2>
         </div>
-        <p class="nm-lead nm-lead--center nm-rv">Rub away the brass foil to uncover when our doorway opens.</p>
+        <p class="nm-lead nm-lead--center nm-rv" data-scroll-reveal>Drag across the brass foil to uncover when our doorway opens.</p>
         <div
           class="nm-scratch-wrap nm-rv"
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE BRASS FOIL ✦"
-          data-scratch-sublabel="uncover the housewarming date"
+          data-scratch-sublabel="drag across the brass foil"
           data-scratch-colors="#b8842d,#e5be6c,#865f17"
           data-scratch-ink="#2e2118"
           data-scratch-accent="rgba(46, 33, 24, 0.16)"
           data-scratch-threshold="42"
           data-scratch-revealed-text="Revealed — our doorway is open!"
-        >
+         data-scroll-reveal>
           <div class="nm-scratch-under" data-scratch-under>
             <p class="nm-kicker">Grihapravesha</p>
             <p class="nm-scratch-date">{formatDate(date)}</p>
@@ -333,19 +331,16 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           <canvas
             class="nm-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the housewarming date"
+            aria-label="Scratch card — drag to reveal the housewarming date"
           ></canvas>
         </div>
         <div class="nm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="nm-hint" data-scratch-hint>Scratch the brass foil to reveal</p>
-        <button type="button" class="nm-btn nm-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the date without scratching
-        </button>
+        <p class="nm-hint" data-scratch-hint>Drag across the brass foil to reveal</p>
       </section>
 
       <!-- (3) The Day — schedule as a relaxed timeline inside #details -->
       <section class="nm-section" id="details" aria-labelledby="details-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="An Unhurried Afternoon" data-kn="ದಿನದ ವೇಳಾಪಟ್ಟಿ">
             An Unhurried Afternoon
           </p>
@@ -375,7 +370,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
         <p role="status" class="nm-status" data-status></p>
 
         {template.schedule.length > 0 && (
-          <div class="nm-timeline-card nm-rv">
+          <div class="nm-timeline-card nm-rv" data-scroll-reveal>
             <div class="nm-timeline-head">
               <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
               <p class="nm-timezone">India Standard Time</p>
@@ -410,7 +405,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (4) Find Our Home — venue section with nam-mane-details art + [data-directions] -->
       <section class="nm-section" aria-labelledby="venue-section-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Doorstep &amp; Directions" data-kn="ಮನೆಯ ವಿಳಾಸ">
             Doorstep &amp; Directions
           </p>
@@ -419,7 +414,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </h2>
         </div>
 
-        <div class="nm-venue-card nm-rv">
+        <div class="nm-venue-card nm-rv" data-scroll-reveal>
           <div class="nm-venue-copy">
             <p class="nm-kicker">Tree-Lined Lane · Jayanagar</p>
             <p class="nm-venue-name" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
@@ -456,7 +451,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (5) Countdown as brass-door-knocker tiles -->
       <section class="nm-section nm-countdown-section" aria-labelledby="countdown-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Until We Open the Door" data-kn="ಶುಭ ದಿನದ ಎಣಿಕೆ">
             Until We Open the Door
           </p>
@@ -465,7 +460,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </h2>
         </div>
 
-        <div class="nm-knocker-grid nm-rv" role="timer" aria-label="Countdown to the housewarming">
+        <div class="nm-knocker-grid nm-rv" role="timer" aria-label="Countdown to the housewarming" data-scroll-reveal>
           <div class="nm-knocker-tile">
             <div class="nm-knocker-ring">
               <span class="nm-cd-num" data-cd-days>--</span>
@@ -491,12 +486,12 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
             <span class="nm-cd-lbl">Seconds</span>
           </div>
         </div>
-        <p class="nm-countdown nm-lead nm-lead--center nm-rv" data-countdown hidden></p>
+        <p class="nm-countdown nm-lead nm-lead--center nm-rv" data-countdown hidden data-scroll-reveal></p>
       </section>
 
       <!-- (6) Gallery — home art grid + lightbox -->
       <section class="nm-section" aria-labelledby="gallery-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Corners of the House" data-kn="ಮನೆಯ ನೋಟಗಳು">
             Corners of the House
           </p>
@@ -507,7 +502,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
         <div class="nm-gallery-grid">
           {galleryItems.map((item, idx) => (
-            <figure class="nm-gallery-card nm-rv">
+            <figure class="nm-gallery-card nm-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="nm-gallery-trigger"
@@ -533,12 +528,12 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
             </figure>
           ))}
         </div>
-        <p class="nm-hint nm-rv">Select any frame to view it up close</p>
+        <p class="nm-hint nm-rv" data-scroll-reveal>Select any frame to view it up close</p>
       </section>
 
       <!-- (7) House Blessings — wishes wall (BEFORE attendance) -->
       <section id="wishes" class="nm-section" aria-labelledby="wishes-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Notes for the New Home" data-kn="ಹೊಸ ಮನೆಗೆ ಶುಭಾಶಯ">
             Notes for the New Home
           </p>
@@ -547,11 +542,11 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </h2>
         </div>
 
-        <p class="nm-lead nm-lead--center nm-rv">
+        <p class="nm-lead nm-lead--center nm-rv" data-scroll-reveal>
           Leave a blessing, toast, or warm wish for Ananya &amp; Kiran as they settle into their Jayanagar home.
         </p>
 
-        <ul class="nm-wishes-list nm-rv" data-wishes-list>
+        <ul class="nm-wishes-list nm-rv" data-wishes-list data-scroll-reveal>
           <li class="wish-card">
             <p>May your courtyard always hold the aroma of freshly brewed filter coffee and evening jasmine.</p>
             <span class="wish-author">— Lakshmi Doddamani, Basavanagudi</span>
@@ -566,7 +561,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </li>
         </ul>
 
-        <form class="nm-wish-form nm-rv" data-wish-form>
+        <form class="nm-wish-form nm-rv" data-wish-form data-scroll-reveal>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -582,7 +577,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (8) Attendance — SIMPLE local form (NO wedding RSVP attributes, NO meal radios) -->
       <section id="attendance" class="nm-section" aria-labelledby="attendance-title">
-        <div class="nm-section-head nm-rv">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Keep the Kettle On" data-kn="ಬರುವುದನ್ನು ತಿಳಿಸಿ">
             Keep the Kettle On
           </p>
@@ -591,7 +586,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           </h2>
         </div>
 
-        <div class="nm-card nm-rv">
+        <div class="nm-card nm-rv" data-scroll-reveal>
           <p class="nm-lead nm-attendance-intro">
             Let us know how many filter-coffee cups to set out on the courtyard bench.
           </p>
@@ -635,7 +630,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
 
       <!-- (9) Gift QR section #gift-qr (display-only) -->
       <section id="gift-qr" class="nm-section" aria-labelledby="gift-qr-title">
-        <div class="nm-gift-card nm-rv">
+        <div class="nm-gift-card nm-rv" data-scroll-reveal>
           <div class="nm-gift-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -769,8 +764,10 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
         document.body.classList.remove('nm-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('opened', 'nm-cover--open', 'nm-cover--gone');
+          cover.classList.remove('nm-cover--playing', 'nm-cover--parting');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
@@ -780,6 +777,7 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
           const duration = Number(root.dataset.duration) || 650;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('nm-cover--gone');
+            cover.classList.remove('nm-cover--playing', 'nm-cover--parting');
             cover.hidden = true;
             if (document.activeElement === coverOpenBtn) {
               heroOpenBtn?.focus({ preventScroll: true });
@@ -788,11 +786,19 @@ const toranLeaves = Array.from({ length: 9 }, (_, i) => i);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('opened', 'nm-cover--open', 'nm-cover--gone');
+        cover.classList.remove('opened', 'nm-cover--open', 'nm-cover--gone', 'nm-cover--playing', 'nm-cover--parting');
         document.body.classList.add('nm-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          cover.classList.add('nm-cover--playing');
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              if (!scene.classList.contains('opened')) cover.classList.add('nm-cover--parting');
+            });
+          });
         }
       }
     };

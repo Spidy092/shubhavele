@@ -74,7 +74,14 @@ const toranNotes = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="mc" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="mc" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="mc-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="petals"
+      data-ambient-colors="#e88b23,#f4b53f,#ffd26a,#d86e16"
+      aria-hidden="true"
+    ></canvas>
     <!-- 0. Cover overlay: curtain of marigold garland strands that lifts/rises away -->
     <div class="mc-cover" data-mc-cover role="dialog" aria-label="Wedding invitation cover" hidden>
       <div class="mc-curtain" aria-hidden="true">
@@ -102,7 +109,10 @@ const toranNotes = [
           </p>
           <p class="mc-cover-date">{coverDateLabel}</p>
           <p class="mc-cover-place">{template.city}</p>
-          <button class="mc-cover-btn" data-mc-cover-open type="button">Open the Invitation</button>
+          <div class="mc-cover-actions">
+            <button class="mc-cover-open-link" data-mc-cover-open type="button">Open the Invitation</button>
+            <a href="#details" class="mc-cover-skip" data-cover-skip>Skip opening</a>
+          </div>
         </div>
       </div>
     </div>
@@ -120,10 +130,11 @@ const toranNotes = [
     <main class="mc-column" id="main">
       <!-- (1) Hero with garland-framed scene + flip card back -->
       <section class="mc-section mc-hero" aria-labelledby="invite-title">
-        <p class="mc-kicker mc-rv">With the blessings of our families</p>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>With the blessings of our families</p>
         <figure
           id="opening-scene"
           class="mc-scene mc-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
@@ -158,15 +169,15 @@ const toranNotes = [
           </div>
         </figure>
 
-        <h1 id="invite-title" class="mc-hero-names mc-rv" data-event-title>{template.title}</h1>
-        <p class="mc-hero-subtitle mc-rv">{template.subtitle}</p>
-        <p class="mc-hero-date mc-rv">
+        <h1 id="invite-title" class="mc-hero-names mc-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="mc-hero-subtitle mc-rv" data-scroll-reveal>{template.subtitle}</p>
+        <p class="mc-hero-date mc-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)}</time>
         </p>
-        <p class="mc-hero-place mc-rv">{heroPlace}</p>
+        <p class="mc-hero-place mc-rv" data-scroll-reveal>{heroPlace}</p>
 
         <div class="mc-stage-actions">
-          <button type="button" class="mc-btn mc-btn--solid" data-open aria-controls="opening-scene" hidden>
+          <button type="button" class="mc-text-action mc-open-link" data-open aria-controls="opening-scene" hidden>
             {opening.label}
           </button>
           <a href="#details" class="mc-text-action" data-skip>Go to event details</a>
@@ -177,7 +188,7 @@ const toranNotes = [
         </div>
 
         {families && (
-          <div class="mc-families mc-rv">
+          <div class="mc-families mc-rv" data-scroll-reveal>
             <div class="mc-family-col">
               <span class="mc-family-label">Parents of the Groom</span>
               <p class="mc-family-names">{families.groom}</p>
@@ -203,9 +214,9 @@ const toranNotes = [
 
       <!-- (2) Countdown as sunburst tiles -->
       <section class="mc-section mc-countdown-section" aria-labelledby="countdown-title">
-        <p class="mc-kicker mc-rv">Sunlit Hours Ahead</p>
-        <h2 id="countdown-title" class="mc-title mc-rv">Counting Down to the Courtyard</h2>
-        <div class="mc-sunburst-grid mc-rv" role="timer" aria-label="Countdown to the wedding day">
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Sunlit Hours Ahead</p>
+        <h2 id="countdown-title" class="mc-title mc-rv" data-scroll-reveal>Counting Down to the Courtyard</h2>
+        <div class="mc-sunburst-grid mc-rv" data-scroll-reveal role="timer" aria-label="Countdown to the wedding day">
           <div class="mc-sun-tile">
             <span class="mc-sun-rays" aria-hidden="true"></span>
             <span class="mc-sun-num" data-cd-days>--</span>
@@ -227,19 +238,20 @@ const toranNotes = [
             <span class="mc-sun-lbl">Seconds</span>
           </div>
         </div>
-        <p class="mc-countdown mc-lead mc-rv" data-countdown hidden></p>
+        <p class="mc-countdown mc-lead mc-rv" data-scroll-reveal data-countdown hidden></p>
       </section>
 
       <!-- (2b) Marigold foil scratch revealing the wedding date -->
       <section class="mc-section mc-scratch-section" aria-labelledby="scratch-title">
-        <p class="mc-kicker mc-rv">Courtyard Keepsake</p>
-        <h2 id="scratch-title" class="mc-title mc-rv">Scratch for the Wedding Date</h2>
-        <p class="mc-lead mc-rv">Rub away the marigold foil to uncover the celebration date.</p>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Courtyard Keepsake</p>
+        <h2 id="scratch-title" class="mc-title mc-rv" data-scroll-reveal>Scratch for the Wedding Date</h2>
+        <p class="mc-lead mc-rv" data-scroll-reveal>Drag across the marigold foil to uncover the celebration date.</p>
         <div
           class="mc-scratch-wrap mc-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE MARIGOLD FOIL ✦"
-          data-scratch-sublabel="rub away the golden petals"
+          data-scratch-sublabel="drag across the golden petals"
           data-scratch-colors="#f4b53f,#e88b23,#c45f12"
           data-scratch-ink="#2b1a08"
           data-scratch-accent="rgba(122, 46, 14, 0.16)"
@@ -254,19 +266,16 @@ const toranNotes = [
           <canvas
             class="mc-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the wedding date"
+            aria-label="Scratch card — drag to reveal the wedding date"
           ></canvas>
         </div>
         <div class="mc-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="mc-hint" data-scratch-hint>Scratch the marigold foil to reveal</p>
-        <button type="button" class="mc-btn mc-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the date without scratching
-        </button>
+        <p class="mc-hint" data-scratch-hint>Drag across the marigold foil to reveal</p>
       </section>
 
       <!-- (3) Festival schedule — 3 schedule entries as horizontal day-strip with marigold dots -->
       <section class="mc-section" id="details" aria-labelledby="details-title">
-        <p class="mc-kicker mc-rv">Afternoon to Midnight</p>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Afternoon to Midnight</p>
         <h2 id="details-title" class="mc-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
           You’re invited.
         </h2>
@@ -284,31 +293,19 @@ const toranNotes = [
         <p role="status" class="mc-status" data-status></p>
 
         {template.schedule.length > 0 && (
-          <div class="mc-schedule-card mc-rv">
+          <div class="mc-schedule-card mc-rv" data-scroll-reveal>
             <div class="mc-schedule-head">
               <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
               <p class="mc-timezone">India Standard Time</p>
             </div>
             <ol class="mc-day-strip">
               {template.schedule.map((entry, idx) => (
-                <li class="mc-day-stop" data-reveal>
+                <li class="mc-day-stop">
                   <span class="mc-day-dot" aria-hidden="true"></span>
                   <span class="mc-day-step">Part 0{idx + 1}</span>
                   <time class="mc-day-time" datetime={entry.time}>{formatTime(entry.time)}</time>
                   <span class="mc-day-label">{entry.label}</span>
-                  <button
-                    type="button"
-                    class="mc-utility mc-stop-toggle"
-                    data-tap-reveal
-                    aria-expanded="false"
-                    aria-controls={`mc-stop-note-${idx}`}
-                    data-label-open="Reveal garland note"
-                    data-label-close="Hide garland note"
-                    hidden
-                  >
-                    Reveal garland note
-                  </button>
-                  <p class="mc-stop-note" id={`mc-stop-note-${idx}`} data-reveal-target>
+                  <p class="mc-stop-note">
                     {toranNotes[idx] ?? 'In the sunlit courtyard.'}
                   </p>
                 </li>
@@ -330,11 +327,11 @@ const toranNotes = [
 
       <!-- (4) Gallery (hero art + marigold-details + marigold-story, lightbox) -->
       <section class="mc-section" aria-labelledby="gallery-title">
-        <p class="mc-kicker mc-rv">Courtyard Glimpses</p>
-        <h2 id="gallery-title" class="mc-title mc-rv">Moments in Marigold</h2>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Courtyard Glimpses</p>
+        <h2 id="gallery-title" class="mc-title mc-rv" data-scroll-reveal>Moments in Marigold</h2>
         <div class="mc-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="mc-rv">
+            <figure class="mc-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="mc-gallery-trigger"
@@ -357,15 +354,15 @@ const toranNotes = [
             </figure>
           ))}
         </div>
-        <p class="mc-hint mc-rv">Select a picture to view it large</p>
+        <p class="mc-hint mc-rv" data-scroll-reveal>Select a picture to view it large</p>
       </section>
 
       <!-- (5) Story timeline (milestones rail) -->
       <section class="mc-section" aria-labelledby="story-title">
-        <p class="mc-kicker mc-rv">How We Met</p>
-        <h2 id="story-title" class="mc-title mc-rv">Our Story So Far</h2>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>How We Met</p>
+        <h2 id="story-title" class="mc-title mc-rv" data-scroll-reveal>Our Story So Far</h2>
         {story && (
-          <div class="mc-story-intro mc-rv">
+          <div class="mc-story-intro mc-rv" data-scroll-reveal>
             <h3 class="mc-story-lead-title">{story.title}</h3>
             <p class="mc-lead">{story.body}</p>
             {story.art && (
@@ -384,7 +381,7 @@ const toranNotes = [
           </div>
         )}
         {milestones && milestones.length > 0 && (
-          <div class="mc-timeline mc-rv">
+          <div class="mc-timeline mc-rv" data-scroll-reveal>
             {milestones.map((m) => (
               <div class="mc-milestone">
                 <span class="mc-milestone-dot" aria-hidden="true"></span>
@@ -399,9 +396,9 @@ const toranNotes = [
 
       <!-- (6) Venue with maps links -->
       <section class="mc-section" aria-labelledby="venue-section-title">
-        <p class="mc-kicker mc-rv">The Haveli</p>
-        <h2 id="venue-section-title" class="mc-title mc-rv" data-en="The Venue" data-kn="ಸ್ಥಳ">The Venue</h2>
-        <div class="mc-venue-card mc-rv">
+        <p class="mc-kicker mc-rv" data-scroll-reveal>The Haveli</p>
+        <h2 id="venue-section-title" class="mc-title mc-rv" data-scroll-reveal data-en="The Venue" data-kn="ಸ್ಥಳ">The Venue</h2>
+        <div class="mc-venue-card mc-rv" data-scroll-reveal>
           <div class="mc-venue-art">
             <img
               src={detailsArt.src}
@@ -437,10 +434,10 @@ const toranNotes = [
 
       <!-- (7) Wishes wall -->
       <section id="wishes" class="mc-section" aria-labelledby="wishes-title">
-        <p class="mc-kicker mc-rv">Notes for the Couple</p>
-        <h2 id="wishes-title" class="mc-title mc-rv" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <p class="mc-lead mc-rv">Warm blessings from family and friends — leave a note for Tara &amp; Arjun.</p>
-        <ul class="mc-wishes-list mc-rv" data-wishes-list>
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Notes for the Couple</p>
+        <h2 id="wishes-title" class="mc-title mc-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <p class="mc-lead mc-rv" data-scroll-reveal>Warm blessings from family and friends — leave a note for Tara &amp; Arjun.</p>
+        <ul class="mc-wishes-list mc-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>May your courtyard always echo with brass bells, folk songs, and unhurried morning chai.</p>
             <span class="wish-author">— Asha Mausi, Jaipur</span>
@@ -454,7 +451,7 @@ const toranNotes = [
             <span class="wish-author">— Kabir Uncle, Udaipur</span>
           </li>
         </ul>
-        <form class="mc-wish-form mc-rv" data-wish-form>
+        <form class="mc-wish-form mc-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -470,9 +467,9 @@ const toranNotes = [
 
       <!-- (8) Per-function RSVP -->
       <section id="rsvp" class="mc-section" aria-labelledby="rsvp-title">
-        <p class="mc-kicker mc-rv">Join the Courtyard</p>
-        <h2 id="rsvp-title" class="mc-title mc-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mc-card mc-rv">
+        <p class="mc-kicker mc-rv" data-scroll-reveal>Join the Courtyard</p>
+        <h2 id="rsvp-title" class="mc-title mc-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="mc-card mc-rv" data-scroll-reveal>
           <form class="mc-rsvp-form" data-rsvp>
             <div class="mc-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -521,7 +518,7 @@ const toranNotes = [
 
       <!-- (9) Gift QR section #gift-qr (display-only) -->
       <section id="gift-qr" class="mc-section" aria-labelledby="gift-qr-title">
-        <div class="mc-gift-card mc-rv">
+        <div class="mc-gift-card mc-rv" data-scroll-reveal>
           <div class="mc-gift-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -713,30 +710,37 @@ const toranNotes = [
         document.body.classList.remove('mc-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('mc-cover--open', 'mc-cover--gone');
+          cover.classList.remove('mc-cover--playing', 'mc-cover--parting');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('mc-cover--open');
-          const duration = Number(root.dataset.duration) || 1000;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('mc-cover--gone');
+            cover.classList.remove('mc-cover--playing', 'mc-cover--parting');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 260);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('mc-cover--open', 'mc-cover--gone');
+        cover.classList.remove('mc-cover--open', 'mc-cover--gone', 'mc-cover--playing', 'mc-cover--parting');
         document.body.classList.add('mc-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          cover.classList.add('mc-cover--playing');
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              if (!scene.classList.contains('opened')) cover.classList.add('mc-cover--parting');
+            });
+          });
         }
       }
     };
@@ -766,31 +770,6 @@ const toranNotes = [
       const rect = card?.getBoundingClientRect();
       if (rect) triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
     });
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.mc-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.12 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
-      });
-    }
 
     /* ---------- Gallery lightbox ---------- */
     const lightbox = root.querySelector<HTMLElement>('[data-mc-lightbox]');

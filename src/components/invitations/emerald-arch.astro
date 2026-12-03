@@ -87,8 +87,14 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="ea" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
-    <canvas class="ea-petals-canvas" data-ea-petals-canvas aria-hidden="true"></canvas>
+  <div class="ea" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="ea-petals-canvas"
+      data-ambient-particles
+      data-ambient-kind="sparks-petals"
+      data-ambient-colors="#f5b921,#f08c1e,#e3c878,#f7d774,#e8a33d"
+      aria-hidden="true"
+    ></canvas>
 
     <svg class="ea-feather ea-feather--1" viewBox="0 0 100 160" aria-hidden="true">
       <path d="M50,155 C20,110 14,60 50,6 C86,60 80,110 50,155Z" fill="#17614c" opacity=".55" />
@@ -145,7 +151,10 @@ const qrRects: [number, number, number, number][] = [
           <p class="ea-cover-date">{coverDateLabel}</p>
           <p class="ea-cover-place">{template.city}</p>
         </div>
-        <button class="ea-btn-open" data-ea-cover-open type="button">Open the Invitation</button>
+        <div class="ea-cover-actions">
+          <button class="ea-cover-open-link" data-ea-cover-open type="button">Open the Invitation</button>
+          <a href="#details" class="ea-cover-skip" data-cover-skip>Skip opening</a>
+        </div>
       </div>
     </div>
     <canvas class="ea-burst-canvas" data-ea-burst aria-hidden="true"></canvas>
@@ -162,8 +171,8 @@ const qrRects: [number, number, number, number][] = [
     <main class="ea-column" id="main">
       <!-- 3. Hero -->
       <section class="ea-hero" aria-labelledby="invite-title">
-        <p class="ea-kicker ea-rv">With the blessings of our families</p>
-        <figure id="opening-scene" class="ea-scene ea-rv ea-zoom" data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
+        <p class="ea-kicker ea-rv" data-scroll-reveal>With the blessings of our families</p>
+        <figure id="opening-scene" class="ea-scene ea-rv ea-zoom" data-scroll-reveal data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
           <span class="ea-frame" aria-hidden="true"></span>
           <img
             class="ea-scene-img"
@@ -181,13 +190,13 @@ const qrRects: [number, number, number, number][] = [
             <p class="ea-scene-back-body">{backBody}</p>
           </div>
         </figure>
-        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-event-title>{template.title}</h1>
-        <p class="ea-hero-date ea-rv ea-d2">
+        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="ea-hero-date ea-rv ea-d2" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)}</time>
         </p>
-        <p class="ea-hero-place ea-rv ea-d3">{heroPlace}</p>
+        <p class="ea-hero-place ea-rv ea-d3" data-scroll-reveal>{heroPlace}</p>
         <div class="ea-stage-actions">
-          <button type="button" class="ea-btn ea-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <button type="button" class="ea-text-action ea-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <a href="#details" class="ea-text-action" data-skip>Go to event details</a>
           <button type="button" class="ea-text-action ea-opening-replay" data-replay hidden>Back to cover</button>
           <button type="button" class="ea-text-action ea-opening-flip" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
@@ -212,19 +221,19 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 4. Invited section -->
       <section aria-labelledby="invited-title">
-        <p class="ea-kicker ea-rv">Namaste &amp; Welcome</p>
-        <h2 id="invited-title" class="ea-title ea-rv ea-d1">You Are Invited</h2>
-        <div class="ea-rule ea-rv ea-d1" aria-hidden="true">
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Namaste &amp; Welcome</p>
+        <h2 id="invited-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>You Are Invited</h2>
+        <div class="ea-rule ea-rv ea-d1" data-scroll-reveal aria-hidden="true">
           <span class="ea-ln"></span>
           <svg width="18" height="18" viewBox="0 0 20 20">
             <path d="M10,1 L13,7 L19,10 L13,13 L10,19 L7,13 L1,10 L7,7 Z" fill="#c19a3f" />
           </svg>
           <span class="ea-ln ea-ln--r"></span>
         </div>
-        <p class="ea-lead ea-rv ea-d2" data-event-description>{template.description}</p>
-        {template.greeting && <p class="ea-greeting ea-rv ea-d2" lang="kn">{template.greeting}</p>}
+        <p class="ea-lead ea-rv ea-d2" data-scroll-reveal data-event-description>{template.description}</p>
+        {template.greeting && <p class="ea-greeting ea-rv ea-d2" data-scroll-reveal lang="kn">{template.greeting}</p>}
         {families && (
-          <div class="ea-card ea-rv ea-arch-in ea-d2">
+          <div class="ea-card ea-rv ea-arch-in ea-d2" data-scroll-reveal>
             <p class="ea-family"><small>Parents of the Groom</small>{families.groom}</p>
             <div class="ea-amp-big" aria-hidden="true">&amp;</div>
             <p class="ea-family"><small>Parents of the Bride</small>{families.bride}</p>
@@ -297,13 +306,14 @@ const qrRects: [number, number, number, number][] = [
       <!-- 7. Scratch-to-reveal section -->
       <section aria-labelledby="scratch-title">
         <p class="ea-kicker ea-rv">Psst — A Secret Inside</p>
-        <h2 id="scratch-title" class="ea-title ea-rv ea-d1">Scratch to Reveal</h2>
-        <p class="ea-lead ea-rv ea-d2">Rub away the emerald foil to uncover the celebration dates.</p>
+        <h2 id="scratch-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>Scratch to Reveal</h2>
+        <p class="ea-lead ea-rv ea-d2" data-scroll-reveal>Drag across the emerald foil to uncover the celebration dates.</p>
         <div
           class="ea-scratch-wrap ea-rv ea-zoom ea-d2"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH HERE ✦"
-          data-scratch-sublabel="rub the emerald foil away"
+          data-scratch-sublabel="drag across the emerald foil"
           data-scratch-colors="#0f4a3a,#17614c,#0a352b,#12503d"
           data-scratch-ink="#f7ecc4"
           data-scratch-accent="rgba(227, 200, 120, 0.25)"
@@ -336,18 +346,15 @@ const qrRects: [number, number, number, number][] = [
           ></canvas>
         </div>
         <div class="ea-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="ea-hint" data-scratch-hint data-ea-scratch-hint>Scratch the foil to reveal</p>
-        <button type="button" class="ea-btn ea-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the dates without scratching
-        </button>
+        <p class="ea-hint" data-scratch-hint data-ea-scratch-hint>Drag across the emerald foil to reveal</p>
       </section>
 
       <!-- 8. Story section -->
       <section aria-labelledby="story-title">
-        <p class="ea-kicker ea-rv">How We Got Here</p>
-        <h2 id="story-title" class="ea-title ea-rv ea-d1">Our Story So Far</h2>
+        <p class="ea-kicker ea-rv" data-scroll-reveal>How We Got Here</p>
+        <h2 id="story-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>Our Story So Far</h2>
         {story?.art && (
-          <div class="ea-story-art ea-rv ea-zoom ea-d1">
+          <div class="ea-story-art ea-rv ea-zoom ea-d1" data-scroll-reveal>
             <img
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
@@ -360,7 +367,7 @@ const qrRects: [number, number, number, number][] = [
           </div>
         )}
         {milestones && milestones.length > 0 && (
-          <div class="ea-story ea-rv ea-left ea-d2">
+          <div class="ea-story ea-rv ea-left ea-d2" data-scroll-reveal>
             {milestones.map((m) => (
               <div class="ea-milestone">
                 <span class="ea-dot" aria-hidden="true"></span>
@@ -375,10 +382,10 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 9. Celebrations section -->
       <section aria-labelledby="celebrations-title">
-        <p class="ea-kicker ea-rv">Two Days of Festivity</p>
-        <h2 id="celebrations-title" class="ea-title ea-rv ea-d1">The Celebrations</h2>
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Two Days of Festivity</p>
+        <h2 id="celebrations-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>The Celebrations</h2>
         <div class="ea-event-grid">
-          <article class="ea-card ea-event ea-rv ea-left ea-d1" data-tilt>
+          <article class="ea-card ea-event ea-rv ea-left ea-d1" data-scroll-reveal data-tilt>
             <span class="ea-tag">Day One · Colour &amp; Music</span>
             <h3>Haldi &amp; Mehendi</h3>
             <p class="ea-when">{formatDate(dayBeforeDate)}</p>
@@ -400,7 +407,7 @@ const qrRects: [number, number, number, number][] = [
               loading="lazy"
             />
           </article>
-          <article class="ea-card ea-event ea-rv ea-right ea-d2" data-tilt>
+          <article class="ea-card ea-event ea-rv ea-right ea-d2" data-scroll-reveal data-tilt>
             <span class="ea-tag">Day Two · The Wedding</span>
             <h3>Wedding Ceremony</h3>
             <p class="ea-when">{formatDate(date)}</p>
@@ -423,7 +430,7 @@ const qrRects: [number, number, number, number][] = [
             />
           </article>
         </div>
-        <div class="ea-btn-row ea-rv ea-d3">
+        <div class="ea-btn-row ea-rv ea-d3" data-scroll-reveal>
           <a class="ea-btn ea-btn--solid" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>
             Add to calendar
           </a>
@@ -432,9 +439,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. Venue section -->
       <section aria-labelledby="venue-section-title">
-        <p class="ea-kicker ea-rv">Finding Us</p>
-        <h2 id="venue-section-title" class="ea-title ea-rv ea-d1">The Venue</h2>
-        <div class="ea-venue-img ea-rv ea-zoom ea-d1">
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Finding Us</p>
+        <h2 id="venue-section-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>The Venue</h2>
+        <div class="ea-venue-img ea-rv ea-zoom ea-d1" data-scroll-reveal>
           <img
             src={dayTwoArt.src}
             srcset={srcsetFor(dayTwoArt.src)}
@@ -445,13 +452,13 @@ const qrRects: [number, number, number, number][] = [
             loading="lazy"
           />
         </div>
-        <p class="ea-venue-name ea-rv ea-d2">{venueHeading}</p>
-        <p class="ea-venue-addr ea-rv ea-d2">{template.city}</p>
-        <p class="ea-lead ea-rv ea-d2">
+        <p class="ea-venue-name ea-rv ea-d2" data-scroll-reveal>{venueHeading}</p>
+        <p class="ea-venue-addr ea-rv ea-d2" data-scroll-reveal>{template.city}</p>
+        <p class="ea-lead ea-rv ea-d2" data-scroll-reveal>
           Valet parking is available at the main gate. The venue is a 10-minute walk from the nearest metro station.
         </p>
         {directions && (
-          <div class="ea-btn-row ea-rv ea-d3">
+          <div class="ea-btn-row ea-rv ea-d3" data-scroll-reveal>
             <a class="ea-btn" href={directions} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
           </div>
         )}
@@ -459,42 +466,49 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 11. Gallery section -->
       <section aria-labelledby="gallery-title">
-        <p class="ea-kicker ea-rv">Little Previews</p>
-        <h2 id="gallery-title" class="ea-title ea-rv ea-d1">Moments in Emerald</h2>
-        <div class="ea-gallery">
-          {galleryItems.map((item, idx) => (
-            <figure class:list={['ea-rv', idx === 0 ? 'ea-zoom ea-d1' : idx === 1 ? 'ea-left ea-d2' : 'ea-right ea-d3']}>
-              <button
-                type="button"
-                class="ea-gallery-trigger"
-                data-ea-gallery-item
-                data-full={item.src}
-                data-caption={item.caption}
-                aria-label={`Enlarge: ${item.caption}`}
-              >
-                <img
-                  src={item.src}
-                  srcset={srcsetFor(item.src)}
-                  sizes={idx === 0 ? artSizes : gallerySizes}
-                  alt={item.alt}
-                  width="506"
-                  height="506"
-                  loading="lazy"
-                />
-              </button>
-              <figcaption>{item.caption}</figcaption>
-            </figure>
-          ))}
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Little Previews</p>
+        <h2 id="gallery-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>Moments in Emerald</h2>
+        <div class="ea-gallery-carousel" data-ea-gallery-carousel>
+          <div class="ea-gallery" data-ea-gallery-track tabindex="0" role="region" aria-label="Wedding moments gallery strip">
+            {galleryItems.map((item, idx) => (
+              <figure class="ea-gallery-slide" data-ea-gallery-slide>
+                <button
+                  type="button"
+                  class="ea-gallery-trigger"
+                  data-ea-gallery-item
+                  data-full={item.src}
+                  data-caption={item.caption}
+                  aria-label={`Enlarge: ${item.caption}`}
+                >
+                  <img
+                    src={item.src}
+                    srcset={srcsetFor(item.src)}
+                    sizes={idx === 0 ? artSizes : gallerySizes}
+                    alt={item.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                </button>
+                <figcaption>{item.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <div class="ea-gallery-nav">
+            <button type="button" class="ea-gallery-arrow" data-ea-gallery-prev aria-label="Previous gallery photo">←</button>
+            <span class="ea-gallery-hint-inline">Drag or swipe strip · Tap photo to enlarge</span>
+            <button type="button" class="ea-gallery-arrow" data-ea-gallery-next aria-label="Next gallery photo">→</button>
+          </div>
         </div>
-        <p class="ea-hint ea-rv">Select a picture to view it large</p>
       </section>
 
       <!-- 12. Wishes section -->
       <section id="wishes" aria-labelledby="wishes-title">
-        <p class="ea-kicker ea-rv">Leave a Little Love</p>
-        <h2 id="wishes-title" class="ea-title ea-rv ea-d1" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
-        <p class="ea-lead ea-rv ea-d2">Read warm notes from family and friends — and add a blessing of your own.</p>
-        <div class="ea-wishes-wall ea-rv ea-zoom ea-d2">
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Leave a Little Love</p>
+        <h2 id="wishes-title" class="ea-title ea-rv ea-d1" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <p class="ea-lead ea-rv ea-d2" data-scroll-reveal>Read warm notes from family and friends — and add a blessing of your own.</p>
+        <div class="ea-wishes-wall ea-rv ea-zoom ea-d2" data-scroll-reveal>
           <ul class="ea-wishes-list" data-wishes-list>
             <li class="wish-card">
               <p>May your life together be full of train journeys, shared umbrellas and second helpings.</p>
@@ -510,7 +524,7 @@ const qrRects: [number, number, number, number][] = [
             </li>
           </ul>
         </div>
-        <form class="ea-wish-form ea-rv ea-d3" data-wish-form>
+        <form class="ea-wish-form ea-rv ea-d3" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -526,9 +540,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 13. RSVP section -->
       <section id="rsvp" aria-labelledby="rsvp-title">
-        <p class="ea-kicker ea-rv">Save Your Seat</p>
-        <h2 id="rsvp-title" class="ea-title ea-rv ea-d1" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="ea-card ea-rv ea-arch-in ea-d2">
+        <p class="ea-kicker ea-rv" data-scroll-reveal>Save Your Seat</p>
+        <h2 id="rsvp-title" class="ea-title ea-rv ea-d1" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="ea-card ea-rv ea-arch-in ea-d2" data-scroll-reveal>
           <form class="ea-rsvp-form" data-rsvp>
             <div class="ea-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -631,16 +645,16 @@ const qrRects: [number, number, number, number][] = [
 
     <!-- 17. Demo footer -->
     <footer class="ea-demo-footer ea-wrap">
-      <div class="ea-rule ea-rv" aria-hidden="true">
+      <div class="ea-rule ea-rv" data-scroll-reveal aria-hidden="true">
         <span class="ea-ln"></span>
         <svg width="18" height="18" viewBox="0 0 20 20">
           <path d="M10,17 C4,12 2,9 2,6.2 C2,3.6 4,2 6.2,2 C8,2 9.4,3 10,4.2 C10.6,3 12,2 13.8,2 C16,2 18,3.6 18,6.2 C18,9 16,12 10,17Z" fill="#17614c" />
         </svg>
         <span class="ea-ln ea-ln--r"></span>
       </div>
-      <p class="ea-mono ea-rv ea-d1">A ✦ D</p>
-      <p class="ea-footer-couple ea-rv ea-d2">{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
-      <p class="ea-hashtag ea-rv ea-d3">#AaravWedsDiya</p>
+      <p class="ea-mono ea-rv ea-d1" data-scroll-reveal>A ✦ D</p>
+      <p class="ea-footer-couple ea-rv ea-d2" data-scroll-reveal>{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
+      <p class="ea-hashtag ea-rv ea-d3" data-scroll-reveal>#AaravWedsDiya</p>
       <div class="ea-demo-footer-bar">
         <BrandLogo />
         <a href="/#collection">Browse more invitations</a>
@@ -752,113 +766,6 @@ const qrRects: [number, number, number, number][] = [
       requestAnimationFrame(step);
     }
 
-    /* ---------- Ambient marigold petal rain ---------- */
-    const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-ea-petals-canvas]');
-    const petalCtx = petalCanvas?.getContext('2d') ?? null;
-
-    if (petalCanvas && petalCtx) {
-      let w = 0;
-      let h = 0;
-      let rafId = 0;
-      interface Petal {
-        x: number;
-        y: number;
-        s: number;
-        vy: number;
-        sway: number;
-        phase: number;
-        rot: number;
-        vr: number;
-        c: string;
-        a: number;
-      }
-      let petals: Petal[] = [];
-
-      const makePetal = (seed: boolean): Petal => ({
-        x: Math.random() * w,
-        y: seed ? Math.random() * h : -30,
-        s: 5 + Math.random() * 9,
-        vy: 0.45 + Math.random() * 0.85,
-        sway: 18 + Math.random() * 34,
-        phase: Math.random() * Math.PI * 2,
-        rot: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.02,
-        c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
-        a: 0.42 + Math.random() * 0.42,
-      });
-
-      const sizePetals = () => {
-        w = petalCanvas.width = window.innerWidth;
-        h = petalCanvas.height = window.innerHeight;
-        const count = w < 640 ? 18 : 30;
-        petals = Array.from({ length: count }, () => makePetal(true));
-      };
-
-      const drawPetal = (p: Petal, t: number) => {
-        const x = p.x + Math.sin(t / 1600 + p.phase) * p.sway * 0.4;
-        petalCtx.save();
-        petalCtx.translate(x, p.y);
-        petalCtx.rotate(p.rot + Math.sin(t / 900 + p.phase) * 0.5);
-        petalCtx.globalAlpha = p.a;
-        petalCtx.fillStyle = p.c;
-        petalCtx.beginPath();
-        petalCtx.moveTo(0, -p.s);
-        petalCtx.bezierCurveTo(p.s * 0.9, -p.s * 0.3, p.s * 0.7, p.s * 0.7, 0, p.s);
-        petalCtx.bezierCurveTo(-p.s * 0.7, p.s * 0.7, -p.s * 0.9, -p.s * 0.3, 0, -p.s);
-        petalCtx.fill();
-        petalCtx.restore();
-      };
-
-      const drawStaticPetals = () => {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-        petalCtx.clearRect(0, 0, w, h);
-        for (let i = 0; i < Math.min(10, petals.length); i += 1) {
-          drawPetal(petals[i], 0);
-        }
-      };
-
-      const loop = (t: number) => {
-        if (reducedMotion.matches || document.hidden) {
-          rafId = 0;
-          return;
-        }
-        petalCtx.clearRect(0, 0, w, h);
-        for (let i = 0; i < petals.length; i += 1) {
-          const p = petals[i];
-          p.y += p.vy;
-          p.rot += p.vr;
-          if (p.y > h + 34) petals[i] = makePetal(false);
-          drawPetal(p, t);
-        }
-        rafId = requestAnimationFrame(loop);
-      };
-
-      const syncPetals = () => {
-        if (reducedMotion.matches) {
-          drawStaticPetals();
-        } else if (!document.hidden && !rafId) {
-          rafId = requestAnimationFrame(loop);
-        }
-      };
-
-      sizePetals();
-      syncPetals();
-      window.addEventListener('resize', () => {
-        sizePetals();
-        if (reducedMotion.matches) drawStaticPetals();
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        } else {
-          syncPetals();
-        }
-      });
-      reducedMotion.addEventListener('change', syncPetals);
-    }
-
     /* ---------- Cover delegation & MutationObserver ---------- */
     let hideCoverTimer: number | undefined;
     let wasOpened = false;
@@ -872,27 +779,37 @@ const qrRects: [number, number, number, number][] = [
         document.body.classList.remove('ea-locked');
         if (musicFab) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('ea-cover--open', 'ea-cover--gone');
+          cover.classList.remove('ea-cover--playing', 'ea-cover--parting');
           cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
         } else {
           cover.classList.add('ea-cover--open');
-          const duration = Number(root.dataset.duration) || 900;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ea-cover--gone');
+            cover.classList.remove('ea-cover--playing', 'ea-cover--parting');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 260);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('ea-cover--open', 'ea-cover--gone');
+        cover.classList.remove('ea-cover--open', 'ea-cover--gone', 'ea-cover--playing', 'ea-cover--parting');
         document.body.classList.add('ea-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          cover.classList.add('ea-cover--playing');
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              if (!scene.classList.contains('opened')) cover.classList.add('ea-cover--parting');
+            });
+          });
         }
       }
     };
@@ -913,31 +830,6 @@ const qrRects: [number, number, number, number][] = [
         const rect = coverOpenBtn.getBoundingClientRect();
         triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
         heroOpenBtn?.click();
-      });
-    }
-
-    /* ---------- Scroll reveal ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.ea-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.12 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
       });
     }
 
@@ -964,7 +856,105 @@ const qrRects: [number, number, number, number][] = [
       });
     }
 
-    /* ---------- Gallery Lightbox ---------- */
+    /* ---------- Gallery drag/swipe strip + Lightbox ---------- */
+    const galleryTrack = root.querySelector<HTMLElement>('[data-ea-gallery-track]');
+    const gallerySlides = [...root.querySelectorAll<HTMLElement>('[data-ea-gallery-slide]')];
+    const galleryPrev = root.querySelector<HTMLButtonElement>('[data-ea-gallery-prev]');
+    const galleryNext = root.querySelector<HTMLButtonElement>('[data-ea-gallery-next]');
+    let suppressGalleryClick = false;
+
+    if (galleryTrack && gallerySlides.length) {
+      let dragActive = false;
+      let dragCaptured = false;
+      let dragPointerId = -1;
+      let dragStartX = 0;
+      let dragStartScroll = 0;
+      let maxDrag = 0;
+
+      galleryTrack.addEventListener('dragstart', (event) => event.preventDefault());
+      galleryTrack.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch') return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        dragActive = true;
+        dragCaptured = false;
+        dragPointerId = event.pointerId;
+        dragStartX = event.clientX;
+        dragStartScroll = galleryTrack.scrollLeft;
+        maxDrag = 0;
+        suppressGalleryClick = false;
+      });
+      galleryTrack.addEventListener('pointermove', (event) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        const dx = event.clientX - dragStartX;
+        maxDrag = Math.max(maxDrag, Math.abs(dx));
+        if (maxDrag > 4 && !dragCaptured) {
+          dragCaptured = true;
+          galleryTrack.classList.add('ea-dragging');
+          try {
+            galleryTrack.setPointerCapture(event.pointerId);
+          } catch {
+            // Ignore synthetic pointer events
+          }
+        }
+        if (dragCaptured) {
+          galleryTrack.scrollLeft = dragStartScroll - dx;
+        }
+      });
+      const finishGalleryDrag = (event: PointerEvent) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        dragActive = false;
+        const wasCaptured = dragCaptured;
+        dragCaptured = false;
+        galleryTrack.classList.remove('ea-dragging');
+        if (wasCaptured) {
+          try {
+            if (galleryTrack.hasPointerCapture(event.pointerId)) {
+              galleryTrack.releasePointerCapture(event.pointerId);
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        if (maxDrag > 8) {
+          suppressGalleryClick = true;
+          window.setTimeout(() => {
+            suppressGalleryClick = false;
+          }, 0);
+        }
+      };
+      galleryTrack.addEventListener('pointerup', finishGalleryDrag);
+      galleryTrack.addEventListener('pointercancel', finishGalleryDrag);
+      galleryTrack.addEventListener(
+        'click',
+        (event) => {
+          if (!suppressGalleryClick) return;
+          suppressGalleryClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },
+        true,
+      );
+
+      const stepGallery = (dir: number) => {
+        const slideWidth = gallerySlides[0]?.offsetWidth || 240;
+        galleryTrack.scrollBy({
+          left: dir * (slideWidth + 12),
+          behavior: reducedMotion.matches ? 'auto' : 'smooth',
+        });
+      };
+      galleryPrev?.addEventListener('click', () => stepGallery(-1));
+      galleryNext?.addEventListener('click', () => stepGallery(1));
+      galleryTrack.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          stepGallery(-1);
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          stepGallery(1);
+        }
+      });
+    }
+
     const lightbox = root.querySelector<HTMLElement>('[data-ea-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-ea-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-ea-lb-caption]');

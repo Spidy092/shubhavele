@@ -25,6 +25,7 @@
   --na-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --na-shadow: 0 18px 40px rgba(18, 58, 42, 0.18), 0 4px 14px rgba(18, 58, 42, 0.08);
   --na-wrap: min(calc(100% - 2rem), 68rem);
+  --scroll-accent: var(--na-marigold);
 
   min-height: 100vh;
   color: var(--na-ink);
@@ -1603,7 +1604,17 @@ html.js .na-bus-arrived .na-bus-board {
 }
 
 .na-scratch-reveal-btn {
-  margin-top: 0.9rem;
+  margin-top: 0.4rem;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--na-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
 /* ---------- Before you come ---------- */

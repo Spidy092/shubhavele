@@ -34,7 +34,8 @@ for (const route of routes) {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/invitations/' + route.slug + '/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(route.title);
-    await page.getByRole('button', { name: route.action }).press('Enter');
+    // Openings auto-play; wait for the scene instead of pressing the old open action.
+    await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     await page.getByRole('button', { name: 'View event details' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'You’re invited.' })).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
@@ -77,13 +78,15 @@ test('reduced motion, skip during reveal, and touch controls', async ({ browser 
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 650 } });
   const page = await context.newPage();
   await page.goto('/invitations/mysuru-royal/');
-  await page.getByRole('button', { name: 'Enter the courtyard' }).tap();
+  // The skip link works without opening first.
   await page.getByRole('link', { name: 'Go to event details' }).tap();
   await expect(page.locator('#details-title')).toBeFocused();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
+  // Under reduced motion the opening finishes instantly on load.
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/);
   expect(await page.locator('.layer-left').evaluate(element => parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThan(0.001);
-  await page.getByRole('button', { name: 'Enter the courtyard' }).tap();
+  await expect(page.getByRole('button', { name: 'View event details' })).toBeVisible();
   await page.getByRole('button', { name: 'View event details' }).tap();
   await expect(page.locator('#details-title')).toBeFocused();
   await context.close();
@@ -97,9 +100,8 @@ test('editable Kannada and long content, missing venue, reset, audio and sharing
   }));
   await page.goto('/invitations/nam-mane/');
   await expect(page.locator('p[lang=kn]').first()).toHaveText('ನಮ್ಮ ಮನೆಗೆ ಸ್ವಾಗತ');
-  // The per-template cover is a full-screen veil: open the invitation first
-  // so the edit form behind it is reachable.
-  await page.getByRole('button', { name: 'Ring the doorbell' }).press('Enter');
+  // The cover auto-plays open; wait for it so the edit form behind it is reachable.
+  await expect(page.locator('.nm-cover')).toBeHidden({ timeout: 10000 });
   await page.getByText('Try your own details').click();
   const longTitle = 'ಅನನ್ಯ ಮತ್ತು ಕಿರಣ್ ' + 'Mahadevaswamy'.repeat(8);
   await page.getByLabel('Names or event title').fill(longTitle);
@@ -143,7 +145,7 @@ test('details are available without JavaScript', async ({ browser }) => {
 
 test('axe checks WCAG A and AA rules on home and the four open demo states', async ({ page }) => {
   // 14 pages × settle-walk + axe scan needs headroom under full-suite load.
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const scan = () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   // Scroll-reveal sections sit at opacity 0 (or mid-fade) until they enter
   // the viewport, and axe blends those partial opacities into its contrast
@@ -164,11 +166,10 @@ test('axe checks WCAG A and AA rules on home and the four open demo states', asy
   await page.goto('/');
   await settleReveals();
   expect((await scan()).violations.map(item => item.id)).toEqual([]);
-  for (const { slug, action } of routes) {
+  for (const { slug } of routes) {
     await page.goto('/invitations/' + slug + '/');
-    // Keyboard path: per-template layouts (emerald-arch, temple-doors) open
-    // behind a full-screen cover, so press Enter rather than clicking through it.
-    await page.getByRole('button', { name: action }).press('Enter');
+    // Openings auto-play; wait for the scene before settling reveals.
+    await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     await page.getByText('Try your own details').click();
     await settleReveals();
     expect((await scan()).violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) })), slug).toEqual([]);
@@ -183,7 +184,7 @@ for (const {slug, action, scene} of [
     const context = await browser.newContext({hasTouch: true, viewport: {width: 360, height: 780}});
     try {
       const page = await context.newPage();
-      await page.goto('/invitations/' + slug + '/');
+      await page.goto('/invitations/' + slug + '/', { waitUntil: 'domcontentloaded' });
       const artwork = page.locator('[data-scene=' + scene + ']');
       const open = page.getByRole('button', {name: action});
       const skip = page.getByRole('link', {name: 'Go to event details'});
@@ -245,8 +246,8 @@ test('homepage lists 14 templates and mood selector switches Emerald Arch moods'
 
 test('emerald-arch RSVP form submits locally with no network request', async ({ page }) => {
   await page.goto('/invitations/emerald-arch/');
-  // Open the cover first: the RSVP form sits behind it.
-  await page.getByRole('button', { name: 'Open the arch' }).press('Enter');
+  // The cover auto-plays open; the RSVP form sits behind it.
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await page.getByRole('radio', { name: 'Jain' }).check();
   const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
   await submitBtn.scrollIntoViewIfNeeded();
@@ -280,8 +281,8 @@ test('personalised ?guest= greets safely and rejects script injection', async ({
 
 test('language toggle switches RSVP heading to Kannada and back', async ({ page }) => {
   await page.goto('/invitations/emerald-arch/');
-  // Open the cover first: the toggle sits behind it.
-  await page.getByRole('button', { name: 'Open the arch' }).press('Enter');
+  // The cover auto-plays open; the toggle sits behind it.
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   const langGroup = page.getByRole('group', { name: 'Language' });
   const enBtn = langGroup.getByRole('button', { name: 'English' });
   const knBtn = langGroup.getByRole('button', { name: 'ಕನ್ನಡ' });
@@ -312,8 +313,8 @@ test('UPI gift QR block is display-only with no payment payload', async ({ page 
 
 test('See the back flips the opening scene and reveals the story on the reverse', async ({ page }) => {
   await page.goto('/invitations/emerald-arch/');
-  // Open the cover first: the hero scene sits behind it.
-  await page.getByRole('button', { name: 'Open the arch' }).press('Enter');
+  // The cover auto-plays open; the hero scene sits behind it.
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   const flipBtn = page.locator('[data-flip]');
   const scene = page.locator('#opening-scene');
   const backFace = scene.locator('[data-scene-back]');

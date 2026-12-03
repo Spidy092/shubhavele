@@ -15,6 +15,7 @@
   --wb-serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
   --wb-sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
   --wb-wrap: min(calc(100% - 2rem), 64rem);
+  --scroll-accent: var(--wb-fox);
 
   min-height: 100vh;
   background:
@@ -26,6 +27,15 @@
   line-height: 1.66;
   overflow-x: clip;
   position: relative;
+}
+
+.wb-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .wb ::selection {
@@ -1188,40 +1198,29 @@ html.js .wb-rv.in {
 }
 
 .wb-scratch-reveal-btn {
-  margin-top: 12px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--wb-bark);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  opacity: 0.85;
+  padding: 4px 8px;
 }
 
-.wb-plan-toggle {
-  margin-top: 8px;
-  font-size: 0.85rem;
-}
-
-.wb-plan-note[data-reveal-target] {
+.wb-plan-note {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px dashed rgba(107, 74, 47, 0.26);
 }
 
-.wb-plan-body.revealed .wb-plan-note {
-  animation: wbRevealIn 0.26s ease;
-}
-
-@keyframes wbRevealIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 html:not(.js) .wb-scratch-canvas,
 html:not(.js) .wb-scratch-reveal-btn,
 html:not(.js) .wb-rail,
-html:not(.js) [data-scratch-hint],
-html:not(.js) [data-tap-reveal] {
+html:not(.js) [data-scratch-hint] {
   display: none;
 }
 
@@ -1234,10 +1233,6 @@ html:not(.js) [data-tap-reveal] {
   .wb-scratch-canvas,
   .wb-rail i {
     transition-duration: 0.01ms !important;
-  }
-
-  .wb-plan-body.revealed .wb-plan-note {
-    animation: none !important;
   }
 
   html.js .wb-rv {

@@ -19,7 +19,7 @@ test('sealed-in-gold has wax-seal cover, tiles, milestones and letterpress secti
 
   // Cover: wax-seal gatefold visible, opened by its own button.
   await expect(page.locator('.sig-cover')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(page.locator('.sig-cover')).toBeHidden();
 
   // Countdown tiles (4) and milestones (3).

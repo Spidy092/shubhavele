@@ -1106,3 +1106,10 @@ html:has(.invitation){background:#f8ebd8}
     grid-template-columns: 1fr;
   }
 }
+
+/* Scratch card keyboard path (fix round, 2026-12-03): the card is tabbable
+   and focus alone reveals it, so the focus ring must be unmistakable. */
+[data-scratch-card]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}

@@ -69,7 +69,14 @@ const qrRects: [number, number, number, number][] = [
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={template.subtitle} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="ph" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="ph" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3200">
+    <canvas
+      class="ph-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="sparkles"
+      data-ambient-colors="#d4a64a,#f3dc9f,#4ab5a5,#fae4b2"
+      aria-hidden="true"
+    ></canvas>
     <!-- 1. Mini 3D card cover overlay -->
     <div class="ph-cover" data-ph-cover role="dialog" aria-label="Wedding invitation cover" hidden>
       <div class="ph-cover-stage">
@@ -90,7 +97,10 @@ const qrRects: [number, number, number, number][] = [
           </p>
           <p class="ph-cover-date">{coverDateLabel}</p>
           <p class="ph-cover-place">{template.city}</p>
-          <button class="ph-cover-btn" data-ph-cover-open type="button">Open the Invitation</button>
+          <div class="ph-cover-actions">
+            <button class="ph-cover-open-link" data-ph-cover-open type="button">Open the Invitation</button>
+            <a href="#details" class="ph-cover-skip" data-cover-skip>Skip opening</a>
+          </div>
         </div>
       </div>
     </div>
@@ -107,16 +117,18 @@ const qrRects: [number, number, number, number][] = [
     <main class="ph-column" id="main">
       <!-- 3. Hero with interactive 3D card -->
       <section class="ph-section ph-hero" aria-labelledby="invite-title">
-        <p class="ph-kicker ph-rv">With the blessings of our families</p>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>With the blessings of our families</p>
         <figure
           id="opening-scene"
           class="ph-scene ph-rv"
+          data-scroll-reveal
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
           <div class="ph-card-stage" data-ph-card-stage>
             <div class="ph-card-flipper">
               <div class="ph-card-face ph-card-front">
+                <span class="ph-card-edge-glow" aria-hidden="true"></span>
                 <span class="ph-card-corner ph-card-corner--tl" aria-hidden="true"></span>
                 <span class="ph-card-corner ph-card-corner--tr" aria-hidden="true"></span>
                 <span class="ph-card-corner ph-card-corner--bl" aria-hidden="true"></span>
@@ -133,7 +145,7 @@ const qrRects: [number, number, number, number][] = [
                     fetchpriority="high"
                     draggable="false"
                   />
-                  <span class="ph-card-sheen" aria-hidden="true"></span>
+                  <span class="ph-card-sheen" data-ph-sheen aria-hidden="true"></span>
                 </div>
                 <div class="ph-card-plate">
                   <span class="ph-card-monogram">I &amp; N</span>
@@ -141,37 +153,45 @@ const qrRects: [number, number, number, number][] = [
                 </div>
               </div>
               <div class="ph-card-face ph-scene-back" data-scene-back aria-hidden="true">
-                <p class="ph-scene-back-kicker" data-en="Our story" data-kn="ನಮ್ಮ ಕಥೆ">Our story</p>
+                <span class="ph-card-edge-glow" aria-hidden="true"></span>
+                <p class="ph-scene-back-kicker" data-en="Celebration Events" data-kn="ಸಂಭ್ರಮದ ಕಾರ್ಯಕ್ರಮಗಳು">Celebration Events</p>
                 <p class="ph-scene-back-title">{backTitle}</p>
-                <p class="ph-scene-back-body">{backBody}</p>
+                <ol class="ph-scene-back-events">
+                  {template.schedule.map((entry) => (
+                    <li>
+                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                      <span>{entry.label}</span>
+                    </li>
+                  ))}
+                </ol>
                 <p class="ph-scene-back-stamp">{coverDateLabel} · Hubballi</p>
               </div>
             </div>
           </div>
         </figure>
-        <p class="ph-card-hint" data-ph-card-hint>{opening.hint ?? 'Drag to tilt and spin the card'}</p>
-        <h1 id="invite-title" class="ph-hero-names ph-rv" data-event-title>{template.title}</h1>
-        <p class="ph-hero-date ph-rv">
+        <p class="ph-card-hint" data-ph-card-hint>Drag to spin in 3D · Move cursor to tilt · Scroll to zoom · Full spin reveals events</p>
+        <h1 id="invite-title" class="ph-hero-names ph-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="ph-hero-date ph-rv" data-scroll-reveal>
           <time datetime={date} data-event-date>{formatDate(date)}</time>
         </p>
-        <p class="ph-hero-place ph-rv">{heroPlace}</p>
+        <p class="ph-hero-place ph-rv" data-scroll-reveal>{heroPlace}</p>
         <div class="ph-stage-actions">
-          <button type="button" class="ph-btn ph-btn--solid" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
-          <button type="button" class="ph-btn ph-btn--aqua" data-ph-spin aria-controls="opening-scene">Spin the card</button>
-          <button type="button" class="ph-btn" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+          <button type="button" class="ph-text-action ph-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <button type="button" class="ph-text-action ph-alt-action" data-ph-spin aria-controls="opening-scene">Spin the card</button>
+          <button type="button" class="ph-text-action ph-alt-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
           <a href="#details" class="ph-text-action" data-skip>Go to event details</a>
           <button type="button" class="ph-text-action" data-replay hidden>Back to cover</button>
         </div>
-        {template.greeting && <p class="ph-greeting ph-rv" lang="kn">{template.greeting}</p>}
+        {template.greeting && <p class="ph-greeting ph-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
       </section>
 
       <!-- 4. Gallery FIRST: Peacock Moments -->
       <section class="ph-section" aria-labelledby="gallery-title">
-        <p class="ph-kicker ph-rv">Studio &amp; Hall Previews</p>
-        <h2 id="gallery-title" class="ph-title ph-rv">Peacock Moments</h2>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Studio &amp; Hall Previews</p>
+        <h2 id="gallery-title" class="ph-title ph-rv" data-scroll-reveal>Peacock Moments</h2>
         <div class="ph-gallery">
           {galleryItems.map((item, idx) => (
-            <figure class="ph-rv">
+            <figure class="ph-rv" data-scroll-reveal>
               <button
                 type="button"
                 class="ph-gallery-trigger"
@@ -195,14 +215,14 @@ const qrRects: [number, number, number, number][] = [
             </figure>
           ))}
         </div>
-        <p class="ph-hint ph-rv">Tilt any card or select it to view full size</p>
+        <p class="ph-hint ph-rv" data-scroll-reveal>Tilt any card or select it to view full size</p>
       </section>
 
       <!-- 5. Countdown Ring: Until the Hall Opens -->
       <section class="ph-section" aria-labelledby="countdown-title">
-        <p class="ph-kicker ph-rv">Save the Morning</p>
-        <h2 id="countdown-title" class="ph-title ph-rv">Until the Hall Opens</h2>
-        <div class="ph-count-ring ph-rv" role="timer" aria-label="Countdown to the wedding day">
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Save the Morning</p>
+        <h2 id="countdown-title" class="ph-title ph-rv" data-scroll-reveal>Until the Hall Opens</h2>
+        <div class="ph-count-ring ph-rv" data-scroll-reveal role="timer" aria-label="Countdown to the wedding day">
           <div class="ph-count-ring-center" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24">
               <ellipse cx="12" cy="12" rx="6" ry="9" fill="#14655a" stroke="#d4a64a" stroke-width="1.2" />
@@ -215,16 +235,16 @@ const qrRects: [number, number, number, number][] = [
           <div class="ph-tile ph-tile--mins"><span class="ph-num" data-cd-mins>--</span><span class="ph-lbl">Mins</span></div>
           <div class="ph-tile ph-tile--secs"><span class="ph-num" data-cd-secs>--</span><span class="ph-lbl">Secs</span></div>
         </div>
-        <p class="ph-countdown ph-rv" data-countdown hidden></p>
+        <p class="ph-countdown ph-rv" data-scroll-reveal data-countdown hidden></p>
       </section>
 
       <!-- 6. Story Milestones Timeline: Two Artists, One Feather -->
       <section class="ph-section" aria-labelledby="story-title">
-        <p class="ph-kicker ph-rv">Sketchbooks &amp; Gold Ink</p>
-        <h2 id="story-title" class="ph-title ph-rv">Two Artists, One Feather</h2>
-        <p class="ph-lead ph-rv">{story?.body ?? template.description}</p>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Sketchbooks &amp; Gold Ink</p>
+        <h2 id="story-title" class="ph-title ph-rv" data-scroll-reveal>Two Artists, One Feather</h2>
+        <p class="ph-lead ph-rv" data-scroll-reveal>{story?.body ?? template.description}</p>
         {story?.art && (
-          <div class="ph-story-art ph-rv">
+          <div class="ph-story-art ph-rv" data-scroll-reveal>
             <img
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
@@ -237,25 +257,13 @@ const qrRects: [number, number, number, number][] = [
           </div>
         )}
         {milestones && milestones.length > 0 && (
-          <div class="ph-milestones ph-rv">
-            {milestones.map((m, idx) => (
-              <div class="ph-milestone" data-reveal>
+          <div class="ph-milestones">
+            {milestones.map((m) => (
+              <div class="ph-milestone ph-rv" data-scroll-reveal>
                 <span class="ph-feather-dot" aria-hidden="true"></span>
                 <span class="ph-milestone-year">{m.year}</span>
                 <h3>{m.title}</h3>
-                <button
-                  type="button"
-                  class="ph-utility ph-feather-toggle"
-                  data-tap-reveal
-                  aria-expanded="false"
-                  aria-controls={`ph-feather-note-${idx}`}
-                  data-label-open="Reveal feather note"
-                  data-label-close="Hide feather note"
-                  hidden
-                >
-                  Reveal feather note
-                </button>
-                <p class="ph-milestone-body" id={`ph-feather-note-${idx}`} data-reveal-target>{m.body}</p>
+                <p class="ph-milestone-body">{m.body}</p>
               </div>
             ))}
           </div>
@@ -264,9 +272,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 7. Events list: The Day Unfolds -->
       <section class="ph-section" aria-labelledby="events-title">
-        <p class="ph-kicker ph-rv">Order of the Day</p>
-        <h2 id="events-title" class="ph-title ph-rv">The Day Unfolds</h2>
-        <div class="ph-events-card ph-rv">
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Order of the Day</p>
+        <h2 id="events-title" class="ph-title ph-rv" data-scroll-reveal>The Day Unfolds</h2>
+        <div class="ph-events-card ph-rv" data-scroll-reveal>
           <ol class="ph-events-list">
             {template.schedule.map((entry) => (
               <li class="ph-events-item">
@@ -276,7 +284,7 @@ const qrRects: [number, number, number, number][] = [
             ))}
           </ol>
         </div>
-        <div class="ph-btn-row ph-rv">
+        <div class="ph-btn-row ph-rv" data-scroll-reveal>
           <a
             class="ph-btn ph-btn--solid"
             data-calendar={template.id}
@@ -290,9 +298,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 8. Venue section: The Peacock Hall -->
       <section class="ph-section" aria-labelledby="venue-section-title">
-        <p class="ph-kicker ph-rv">Hubballi, Karnataka</p>
-        <h2 id="venue-section-title" class="ph-title ph-rv">The Peacock Hall</h2>
-        <div class="ph-venue-art ph-rv">
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Hubballi, Karnataka</p>
+        <h2 id="venue-section-title" class="ph-title ph-rv" data-scroll-reveal>The Peacock Hall</h2>
+        <div class="ph-venue-art ph-rv" data-scroll-reveal>
           <img
             src={hallArt.src}
             srcset={srcsetFor(hallArt.src)}
@@ -303,13 +311,13 @@ const qrRects: [number, number, number, number][] = [
             loading="lazy"
           />
         </div>
-        <p class="ph-venue-heading ph-rv">{venueHeading}</p>
-        <p class="ph-venue-city ph-rv">{template.city}</p>
-        <p class="ph-lead ph-rv">
+        <p class="ph-venue-heading ph-rv" data-scroll-reveal>{venueHeading}</p>
+        <p class="ph-venue-city ph-rv" data-scroll-reveal>{template.city}</p>
+        <p class="ph-lead ph-rv" data-scroll-reveal>
           Morning coffee under the teal colonnade; music and garlands beneath the golden hall arches.
         </p>
         {directions && (
-          <div class="ph-btn-row ph-rv">
+          <div class="ph-btn-row ph-rv" data-scroll-reveal>
             <a class="ph-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
               Open in Google Maps
             </a>
@@ -319,14 +327,15 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 8b. Peacock-teal foil scratch revealing the wedding date -->
       <section class="ph-section ph-scratch-section" aria-labelledby="scratch-title">
-        <p class="ph-kicker ph-rv">Teal &amp; Gold Foil</p>
-        <h2 id="scratch-title" class="ph-title ph-rv">Scratch for the Wedding Date</h2>
-        <p class="ph-lead ph-rv">Brush away the peacock-teal foil to reveal the celebration date.</p>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Teal &amp; Gold Foil</p>
+        <h2 id="scratch-title" class="ph-title ph-rv" data-scroll-reveal>Scratch for the Wedding Date</h2>
+        <p class="ph-lead ph-rv" data-scroll-reveal>Drag across the peacock-teal foil to reveal the celebration date.</p>
         <div
           class="ph-scratch-wrap ph-rv"
+          data-scroll-reveal
           data-scratch-card
           data-scratch-label="✦ SCRATCH THE PEACOCK FOIL ✦"
-          data-scratch-sublabel="uncover the morning date"
+          data-scratch-sublabel="drag across the peacock foil"
           data-scratch-colors="#0d4d52,#1a7a78,#072b33"
           data-scratch-ink="#f3dc9f"
           data-scratch-accent="rgba(212, 166, 74, 0.24)"
@@ -341,24 +350,21 @@ const qrRects: [number, number, number, number][] = [
           <canvas
             class="ph-scratch-canvas"
             data-scratch-canvas
-            aria-label="Scratch card — rub to reveal the wedding date"
+            aria-label="Scratch card — drag to reveal the wedding date"
           ></canvas>
         </div>
         <div class="ph-rail" aria-hidden="true"><i data-scratch-progress></i></div>
-        <p class="ph-hint" data-scratch-hint>Scratch the peacock foil to reveal</p>
-        <button type="button" class="ph-btn ph-scratch-reveal-btn" data-scratch-reveal>
-          Reveal the date without scratching
-        </button>
+        <p class="ph-hint" data-scratch-hint>Drag across the peacock foil to reveal</p>
       </section>
 
       <!-- 9. Details section (#details): You Are Invited -->
       <section class="ph-section" id="details" aria-labelledby="details-title">
-        <p class="ph-kicker ph-rv">Save the Date</p>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Save the Date</p>
         <h2 id="details-title" class="ph-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
         <p class="ph-lead" data-event-description>{template.description}</p>
 
         {families && (
-          <div class="ph-families ph-rv">
+          <div class="ph-families ph-rv" data-scroll-reveal>
             <div class="ph-family-col">
               <span class="ph-family-label">Parents of the Groom</span>
               <p class="ph-family-names">{families.groom}</p>
@@ -428,10 +434,10 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 10. Wishes wall: Wishes in Teal -->
       <section id="wishes" class="ph-section" aria-labelledby="wishes-title">
-        <p class="ph-kicker ph-rv">Notes for the Couple</p>
-        <h2 id="wishes-title" class="ph-title ph-rv" data-en="Wishes in Teal" data-kn="ನವಿಲು ಶುಭಾಶಯಗಳು">Wishes in Teal</h2>
-        <p class="ph-lead ph-rv">Leave a brush-stroke note for Ishita &amp; Nikhil to keep alongside their sketchbooks.</p>
-        <ul class="ph-wishes-list ph-rv" data-wishes-list>
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Notes for the Couple</p>
+        <h2 id="wishes-title" class="ph-title ph-rv" data-scroll-reveal data-en="Wishes in Teal" data-kn="ನವಿಲು ಶುಭಾಶಯಗಳು">Wishes in Teal</h2>
+        <p class="ph-lead ph-rv" data-scroll-reveal>Leave a brush-stroke note for Ishita &amp; Nikhil to keep alongside their sketchbooks.</p>
+        <ul class="ph-wishes-list ph-rv" data-scroll-reveal data-wishes-list>
           <li class="wish-card">
             <p>From opposite ends of the Hubballi studio to the same home — may your palettes always complement each other.</p>
             <span class="wish-author">— Vidya Madam, Hubballi</span>
@@ -445,7 +451,7 @@ const qrRects: [number, number, number, number][] = [
             <span class="wish-author">— Shobha Aunty, Dharwad</span>
           </li>
         </ul>
-        <form class="ph-wish-form ph-rv" data-wish-form>
+        <form class="ph-wish-form ph-rv" data-scroll-reveal data-wish-form>
           <label>
             <span>Your name</span>
             <input type="text" name="author" required maxlength="60" />
@@ -461,9 +467,9 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 11. RSVP -->
       <section id="rsvp" class="ph-section" aria-labelledby="rsvp-title">
-        <p class="ph-kicker ph-rv">Kindly Reply</p>
-        <h2 id="rsvp-title" class="ph-title ph-rv" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="ph-panel ph-rv">
+        <p class="ph-kicker ph-rv" data-scroll-reveal>Kindly Reply</p>
+        <h2 id="rsvp-title" class="ph-title ph-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
+        <div class="ph-panel ph-rv" data-scroll-reveal>
           <form class="ph-rsvp-form" data-rsvp>
             <div class="ph-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -512,7 +518,7 @@ const qrRects: [number, number, number, number][] = [
 
       <!-- 12. Gift QR -->
       <section id="gift-qr" class="ph-section" aria-labelledby="gift-qr-title">
-        <div class="ph-qr-card ph-rv">
+        <div class="ph-qr-card ph-rv" data-scroll-reveal>
           <div class="ph-qr-frame">
             <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
               <rect width="130" height="130" fill="#ffffff" />
@@ -634,30 +640,32 @@ const qrRects: [number, number, number, number][] = [
         document.body.classList.remove('ph-locked');
         if (musicFab && detailsMusicBtn) musicFab.hidden = false;
 
-        if (reducedMotion.matches || initial) {
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        if (instant) {
           cover.classList.add('ph-cover--open', 'ph-cover--gone');
+          cover.classList.remove('ph-cover--playing');
           cover.hidden = true;
           if (!initial && document.activeElement === coverOpenBtn) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('ph-cover--open');
-          const duration = Number(root.dataset.duration) || 900;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ph-cover--gone');
+            cover.classList.remove('ph-cover--playing');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
-          }, duration);
+          }, 260);
         }
       } else {
         cover.hidden = false;
-        cover.classList.remove('ph-cover--open', 'ph-cover--gone');
+        cover.classList.remove('ph-cover--open', 'ph-cover--gone', 'ph-cover--playing');
         document.body.classList.add('ph-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          cover.classList.add('ph-cover--playing');
         }
       }
     };
@@ -679,101 +687,213 @@ const qrRects: [number, number, number, number][] = [
       });
     }
 
-    /* ---------- Interactive 3D card: drag-to-tilt + 360 spin ---------- */
+    /* ---------- Interactive 3D card: drag-to-rotate, cursor tilt, wheel zoom, 360° events reveal ---------- */
     const cardStage = root.querySelector<HTMLElement>('[data-ph-card-stage]');
+    const sheenEl = root.querySelector<HTMLElement>('[data-ph-sheen]');
     const spinBtn = root.querySelector<HTMLButtonElement>('[data-ph-spin]');
+    const flipBtn = root.querySelector<HTMLButtonElement>('[data-flip]');
+    const sceneBack = root.querySelector<HTMLElement>('[data-scene-back]');
     const cardHint = root.querySelector<HTMLElement>('[data-ph-card-hint]');
 
     if (scene && cardStage) {
-      let dragState: { id: number; startX: number; startY: number; baseRx: number; baseRy: number } | undefined;
-      let currentRx = 0;
-      let currentRy = 0;
+      let dragState:
+        | { id: number; startX: number; startY: number; lastX: number; baseRx: number; baseRy: number; spinTravel: number }
+        | undefined;
+      let rotX = 0;
+      let rotY = 0;
+      let tiltX = 0;
+      let tiltY = 0;
+      let zoom = 1;
       let spinTimer: number | undefined;
 
-      const setTilt = (rx: number, ry: number) => {
-        currentRx = rx;
-        currentRy = ry;
-        cardStage.style.setProperty('--ph-rx', `${rx.toFixed(2)}deg`);
-        cardStage.style.setProperty('--ph-ry', `${ry.toFixed(2)}deg`);
-        const sheenX = Math.max(5, Math.min(95, 50 + ry * 1.1));
-        const sheenY = Math.max(5, Math.min(95, 50 - rx * 1.3));
-        cardStage.style.setProperty('--ph-sheen-x', `${sheenX.toFixed(1)}%`);
-        cardStage.style.setProperty('--ph-sheen-y', `${sheenY.toFixed(1)}%`);
+      const syncBackVisibility = () => {
+        const normY = ((rotY % 360) + 360) % 360;
+        const backFacing = (normY > 90 && normY < 270) || scene.classList.contains('flipped');
+        scene.classList.toggle('ph-showing-back', backFacing);
+        sceneBack?.setAttribute('aria-hidden', String(!backFacing));
       };
 
-      const resetTilt = () => {
+      const applyCardTransform = (smooth = false) => {
+        cardStage.style.transition = smooth ? 'transform 280ms cubic-bezier(0.23, 1, 0.32, 1)' : 'none';
+        const rx = rotX + tiltX;
+        const ry = rotY + tiltY;
+        cardStage.style.transform = `scale(${zoom.toFixed(3)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        cardStage.dataset.rotX = rotX.toFixed(1);
+        cardStage.dataset.rotY = rotY.toFixed(1);
+        cardStage.dataset.tiltX = tiltX.toFixed(1);
+        cardStage.dataset.tiltY = tiltY.toFixed(1);
+        cardStage.dataset.zoom = zoom.toFixed(3);
+        if (sheenEl) {
+          const sx = Math.max(5, Math.min(95, 50 + (ry % 180) * 0.6));
+          const sy = Math.max(5, Math.min(95, 50 - rx * 1.1));
+          sheenEl.style.background = `radial-gradient(260px 260px at ${sx.toFixed(1)}% ${sy.toFixed(1)}%, rgba(243, 220, 159, 0.28), rgba(74, 181, 165, 0.1) 45%, transparent 70%)`;
+        }
+        syncBackVisibility();
+      };
+
+      const resetCardPose = () => {
         dragState = undefined;
-        scene.classList.remove('ph-card--dragging');
-        setTilt(0, 0);
+        rotX = 0;
+        rotY = 0;
+        tiltX = 0;
+        tiltY = 0;
+        zoom = 1;
+        scene.classList.remove('ph-card--dragging', 'ph-card--tilting', 'flipped');
+        flipBtn?.setAttribute('aria-pressed', 'false');
+        if (flipBtn) flipBtn.textContent = 'See the back';
+        applyCardTransform(false);
       };
 
       const syncReducedMotionCard = () => {
         if (reducedMotion.matches) {
           window.clearTimeout(spinTimer);
           scene.classList.remove('ph-card--spinning');
-          resetTilt();
+          resetCardPose();
+          cardStage.style.transform = '';
           if (cardHint) cardHint.hidden = true;
-        } else if (cardHint) {
-          cardHint.hidden = false;
+        } else {
+          if (cardHint) cardHint.hidden = false;
+          applyCardTransform(false);
         }
       };
 
       syncReducedMotionCard();
       reducedMotion.addEventListener('change', syncReducedMotionCard);
 
+      // Sync [data-flip] clicks with direct transform writes (avoiding double rotation).
+      // Only react when the flipped state itself changes: the tilt/drag
+      // handlers also toggle classes on this scene, and syncing on those
+      // would wipe the live tilt back to zero on every pointer move.
+      let lastFlipped = scene.classList.contains('flipped');
+      const flipObserver = new MutationObserver(() => {
+        if (reducedMotion.matches || dragState || scene.classList.contains('ph-card--spinning')) return;
+        const flipped = scene.classList.contains('flipped');
+        if (flipped === lastFlipped) return;
+        lastFlipped = flipped;
+        rotX = 0;
+        tiltX = 0;
+        tiltY = 0;
+        rotY = flipped ? 180 : 0;
+        applyCardTransform(true);
+      });
+      flipObserver.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      // Pointer drag rotates the card freely in 3D (1:1 tracking, direct transform writes)
       cardStage.addEventListener('pointerdown', (event: PointerEvent) => {
         if (reducedMotion.matches || !event.isPrimary || event.button !== 0) return;
-        scene.classList.remove('ph-card--spinning');
+        window.clearTimeout(spinTimer);
+        scene.classList.remove('ph-card--spinning', 'ph-card--tilting');
+        tiltX = 0;
+        tiltY = 0;
         dragState = {
           id: event.pointerId,
           startX: event.clientX,
           startY: event.clientY,
-          baseRx: currentRx,
-          baseRy: currentRy,
+          lastX: event.clientX,
+          baseRx: rotX,
+          baseRy: rotY,
+          spinTravel: 0,
         };
         scene.classList.add('ph-card--dragging');
-        cardStage.setPointerCapture(event.pointerId);
+        try {
+          cardStage.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore synthetic pointer events
+        }
       });
 
       cardStage.addEventListener('pointermove', (event: PointerEvent) => {
         if (!dragState || dragState.id !== event.pointerId || reducedMotion.matches) return;
         const dx = event.clientX - dragState.startX;
         const dy = event.clientY - dragState.startY;
-        const nextRx = Math.max(-28, Math.min(28, dragState.baseRx - dy * 0.35));
-        const nextRy = dragState.baseRy + dx * 0.48;
-        setTilt(nextRx, nextRy);
+        dragState.spinTravel += Math.abs(event.clientX - dragState.lastX) * 0.85;
+        dragState.lastX = event.clientX;
+        rotX = Math.max(-75, Math.min(75, dragState.baseRx - dy * 0.45));
+        rotY = dragState.baseRy + dx * 0.85;
+        applyCardTransform(false);
       });
 
       const endDrag = (event: PointerEvent) => {
         if (!dragState || dragState.id !== event.pointerId) return;
+        const netSpin = Math.abs(rotY - dragState.baseRy);
+        const fullSpin = dragState.spinTravel >= 330 || netSpin >= 330;
         dragState = undefined;
         scene.classList.remove('ph-card--dragging');
-        setTilt(0, 0);
+        if (fullSpin) {
+          // A full 360-degree spin reveals the events list on the back face
+          rotX = 0;
+          const revolutions = Math.round(rotY / 360);
+          rotY = revolutions * 360 + 180;
+          scene.classList.add('flipped');
+          flipBtn?.setAttribute('aria-pressed', 'true');
+          if (flipBtn) flipBtn.textContent = 'See the front';
+          applyCardTransform(true);
+        } else {
+          syncBackVisibility();
+        }
       };
 
       cardStage.addEventListener('pointerup', endDrag);
       cardStage.addEventListener('pointercancel', endDrag);
 
-      cardStage.addEventListener('animationend', () => {
-        window.clearTimeout(spinTimer);
-        scene.classList.remove('ph-card--spinning');
+      // Desktop pointer-move tilt over the 3D scene
+      scene.addEventListener('pointermove', (event: PointerEvent) => {
+        if (dragState || reducedMotion.matches || event.pointerType === 'touch') return;
+        if (scene.classList.contains('ph-card--spinning')) return;
+        const rect = scene.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = (event.clientX - rect.left) / rect.width - 0.5;
+        const ny = (event.clientY - rect.top) / rect.height - 0.5;
+        tiltX = -ny * 18;
+        tiltY = nx * 20;
+        scene.classList.add('ph-card--tilting');
+        applyCardTransform(false);
       });
+
+      scene.addEventListener('pointerleave', () => {
+        if (dragState || reducedMotion.matches) return;
+        tiltX = 0;
+        tiltY = 0;
+        scene.classList.remove('ph-card--tilting');
+        applyCardTransform(true);
+      });
+
+      // Scroll wheel over the 3D scene zooms the card
+      scene.addEventListener(
+        'wheel',
+        (event: WheelEvent) => {
+          if (reducedMotion.matches) return;
+          event.preventDefault();
+          zoom = Math.max(0.78, Math.min(1.38, zoom - event.deltaY * 0.0012));
+          applyCardTransform(false);
+        },
+        { passive: false },
+      );
 
       spinBtn?.addEventListener('click', () => {
         if (reducedMotion.matches) return;
         window.clearTimeout(spinTimer);
-        resetTilt();
-        scene.classList.remove('ph-card--spinning');
-        void scene.offsetWidth;
+        tiltX = 0;
+        tiltY = 0;
+        rotX = 0;
+        const targetIsBack = !scene.classList.contains('flipped');
         scene.classList.add('ph-card--spinning');
+        rotY = rotY + (targetIsBack ? 540 : 180);
+        cardStage.style.transition = 'transform 1.2s cubic-bezier(0.23, 1, 0.32, 1)';
+        cardStage.style.transform = `scale(${zoom.toFixed(3)}) rotateX(0deg) rotateY(${rotY.toFixed(2)}deg)`;
+        cardStage.dataset.rotY = rotY.toFixed(1);
+        scene.classList.toggle('flipped', targetIsBack);
+        flipBtn?.setAttribute('aria-pressed', String(targetIsBack));
+        if (flipBtn) flipBtn.textContent = targetIsBack ? 'See the front' : 'See the back';
+        syncBackVisibility();
         spinTimer = window.setTimeout(() => {
           scene.classList.remove('ph-card--spinning');
-        }, 1450);
+        }, 1250);
       });
     }
 
     /* ---------- Gallery tilt-on-hover ---------- */
-    if (window.matchMedia('(pointer: fine)').matches) {
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       root.querySelectorAll<HTMLElement>('[data-ph-tilt]').forEach((card) => {
         card.addEventListener('pointermove', (event: PointerEvent) => {
           if (reducedMotion.matches) return;
@@ -786,31 +906,6 @@ const qrRects: [number, number, number, number][] = [
         card.addEventListener('pointerleave', () => {
           card.style.transform = '';
         });
-      });
-    }
-
-    /* ---------- Scroll reveal (JS-gated) ---------- */
-    const revealEls = [...root.querySelectorAll<HTMLElement>('.ph-rv')];
-    const revealAll = () => {
-      for (const el of revealEls) el.classList.add('in');
-    };
-    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-      revealAll();
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.12 },
-      );
-      for (const el of revealEls) io.observe(el);
-      reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) revealAll();
       });
     }
 

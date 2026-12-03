@@ -22,3 +22,12 @@ img{display:block;width:100%;height:auto}
 .eyebrow{font-size:.78rem;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
 @media(max-width:760px){:root{--wrap:calc(100% - 2.5rem)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+/* Scratch card keyboard path (fix round, 2026-12-03): the card is tabbable
+   and focus alone reveals it. base.css is the sheet loaded on every
+   invitation page (invitation.css is legacy-only), so the rule lives here
+   too — same selector, same ring. */
+[data-scratch-card]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}

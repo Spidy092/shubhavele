@@ -17,11 +17,10 @@ test('mysuru-royal has cover-free gate opening, distinctive sections and editori
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/invitations/mysuru-royal/');
 
-  // Cover-free opening: palace gates inside #opening-scene open directly via [data-open].
+  // Cover-free opening: palace gates inside #opening-scene auto-play open on load.
   const scene = page.locator('#opening-scene');
   await expect(page.locator('.layer-left')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Enter the courtyard' }).click();
-  await expect(scene).toHaveClass(/opened/);
+  await expect(scene).toHaveClass(/opened/, { timeout: 20000 });
 
   // Replay closes the gates again.
   await page.getByRole('button', { name: 'Back to cover' }).click();

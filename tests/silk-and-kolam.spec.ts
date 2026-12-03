@@ -19,7 +19,7 @@ test('silk-and-kolam has its own sections and editorial order', async ({ page })
 
   // Cover: terracotta doorstep panel with kolam opened by its own button.
   await expect(page.locator('.sk-cover')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await expect(page.locator('.sk-cover')).toBeHidden();
 
   // Distinctive sections exist.
@@ -54,7 +54,7 @@ test('silk-and-kolam has its own sections and editorial order', async ({ page })
 
 test('silk-and-kolam gallery lightbox opens and closes', async ({ page }) => {
   await page.goto('/invitations/silk-and-kolam/');
-  await page.getByRole('button', { name: 'Open the Invitation' }).click();
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
   await page.locator('[data-sk-gallery-item]').first().click();
   const lightbox = page.locator('[data-sk-lightbox]');
   await expect(lightbox).toBeVisible();

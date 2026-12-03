@@ -58,9 +58,6 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
     const hint =
       card.querySelector<HTMLElement>('[data-scratch-hint]') ??
       scope.querySelector<HTMLElement>('[data-scratch-hint]');
-    const revealBtn =
-      card.querySelector<HTMLButtonElement>('[data-scratch-reveal]') ??
-      scope.querySelector<HTMLButtonElement>('[data-scratch-reveal]');
     const under =
       card.querySelector<HTMLElement>('[data-scratch-under]') ??
       ([...card.children].find((child) => child !== canvas) as HTMLElement | undefined);
@@ -89,7 +86,6 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
       card.classList.add('done');
       if (progress) progress.style.width = '100%';
       if (hint) hint.textContent = revealedText;
-      if (revealBtn) revealBtn.hidden = true;
       if (burst) {
         card.dispatchEvent(
           new CustomEvent('shubhavele:scratch-revealed', {
@@ -99,6 +95,19 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
         );
       }
     };
+
+    // Keyboard path (fix round, 2026-12-03 — replaces the removed
+    // scratch-reveal button): the card itself is tabbable and
+    // focusing it with the keyboard clears the foil. The :focus-visible
+    // guard is load-bearing: a mouse user clicking the card to start
+    // dragging focuses it too, but mouse focus does not match
+    // :focus-visible, so the click must NOT clear the foil.
+    card.tabIndex = 0;
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', `Scratch card — ${label} — focus to reveal`);
+    card.addEventListener('focus', () => {
+      if (!revealed && card.matches(':focus-visible')) finishScratch(true);
+    });
 
     const paintFoil = (force = false) => {
       if (revealed || !under) return;
@@ -227,9 +236,6 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
     canvas.addEventListener('pointerup', stopScratch);
     canvas.addEventListener('pointercancel', () => {
       scratching = false;
-    });
-    revealBtn?.addEventListener('click', () => {
-      finishScratch(true);
     });
     preference.addEventListener('change', () => {
       if (preference.matches) finishScratch(false);
@@ -467,6 +473,381 @@ function wireWeddingScene(
   return { reset, opened: openLantern, stopMotion, turn };
 }
 
+function wireScrollProgress(root: HTMLElement) {
+  if (!root.hasAttribute('data-autoplay-ms') && !root.hasAttribute('data-scroll-progress')) return;
+  if (root.querySelector('[data-scroll-progress]')) return;
+
+  const track = document.createElement('div');
+  track.className = 'sh-scroll-progress';
+  track.setAttribute('data-scroll-progress', '');
+  track.setAttribute('aria-hidden', 'true');
+  track.style.cssText =
+    'position:fixed;top:0;left:0;right:0;height:3px;z-index:85;pointer-events:none;background:transparent;';
+
+  const bar = document.createElement('span');
+  bar.setAttribute('data-scroll-progress-bar', '');
+  bar.style.cssText =
+    'display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--scroll-accent,currentColor);';
+  track.append(bar);
+  root.prepend(track);
+
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    const doc = document.documentElement;
+    const maxScroll = doc.scrollHeight - window.innerHeight;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+    bar.style.transform = `scaleX(${progress.toFixed(4)})`;
+    bar.dataset.progress = progress.toFixed(3);
+  };
+  const schedule = () => {
+    if (!raf) raf = window.requestAnimationFrame(update);
+  };
+
+  update();
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('pagehide', () => {
+    if (raf) window.cancelAnimationFrame(raf);
+    raf = 0;
+  });
+}
+
+function wireScrollReveals(root: HTMLElement, preference: MediaQueryList) {
+  const revealEls = [...root.querySelectorAll<HTMLElement>('[data-scroll-reveal]')];
+  if (!revealEls.length) return;
+
+  const reveal = (el: HTMLElement) => {
+    el.classList.add('in');
+    el.dataset.scrollReveal = 'visible';
+  };
+  const revealAll = () => {
+    for (const el of revealEls) reveal(el);
+  };
+
+  if (!('IntersectionObserver' in window) || preference.matches) {
+    revealAll();
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          reveal(entry.target as HTMLElement);
+          io.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.06, rootMargin: '0px 0px -12px 0px' },
+  );
+  for (const el of revealEls) io.observe(el);
+  preference.addEventListener('change', () => {
+    if (preference.matches) {
+      io.disconnect();
+      revealAll();
+    }
+  });
+}
+
+function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
+  const canvases = [...root.querySelectorAll<HTMLCanvasElement>('[data-ambient-particles]')];
+  for (const canvas of canvases) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    const kind = canvas.dataset.ambientKind || 'sparkles';
+    const colors = (canvas.dataset.ambientColors || '#d4a64a,#f3d98b,#fae4b2')
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    interface Particle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      sway: number;
+      phase: number;
+      rot: number;
+      vr: number;
+      alpha: number;
+      color: string;
+      variant: 'spark' | 'petal' | 'leaf' | 'orb';
+    }
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId = 0;
+    let lastTime = 0;
+    let particles: Particle[] = [];
+
+    // Colour weighting (visible-screen fix round, 2026-12-03): pick from the
+    // template's own data-ambient-colors list only, but weight toward the
+    // darkest, most saturated entries — near-white colours on a light page
+    // change almost no screen pixels even at full alpha. Weight is computed
+    // from the hex values, so no template's list is edited.
+    const colorWeights = colors.map((c) => {
+      const match = /^#([0-9a-f]{6})$/i.exec(c);
+      if (!match) return 1;
+      const r = parseInt(match[1].slice(0, 2), 16) / 255;
+      const g = parseInt(match[1].slice(2, 4), 16) / 255;
+      const b = parseInt(match[1].slice(4, 6), 16) / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const hi = Math.max(r, g, b);
+      const lo = Math.min(r, g, b);
+      const sat = hi === 0 ? 0 : (hi - lo) / hi;
+      return 0.04 + (1 - lum) * (0.35 + 0.65 * sat);
+    });
+    const totalWeight = colorWeights.reduce((sum, w) => sum + w, 0) || 1;
+    const pickColor = () => {
+      let roll = Math.random() * totalWeight;
+      for (let i = 0; i < colors.length; i += 1) {
+        roll -= colorWeights[i];
+        if (roll <= 0) return colors[i];
+      }
+      return colors[colors.length - 1] || '#d4a64a';
+    };
+
+    const chooseVariant = (): Particle['variant'] => {
+      if (kind === 'petals') return 'petal';
+      if (kind === 'petals-leaves') return Math.random() > 0.48 ? 'leaf' : 'petal';
+      if (kind === 'sparks-petals') return Math.random() > 0.45 ? 'petal' : 'spark';
+      if (kind === 'diyas-petals') return Math.random() > 0.45 ? 'orb' : 'petal';
+      if (kind === 'leaves-fireflies') return Math.random() > 0.45 ? 'leaf' : 'orb';
+      if (kind === 'embers' || kind === 'motes') return 'orb';
+      return 'spark';
+    };
+
+    const makeParticle = (seed: boolean): Particle => {
+      const small = width < 640;
+      const variant = chooseVariant();
+      const rising =
+        kind === 'sparkles' ||
+        kind === 'embers' ||
+        kind === 'motes' ||
+        kind === 'shimmer' ||
+        (kind === 'sparks-petals' && variant === 'spark') ||
+        (kind === 'diyas-petals' && variant === 'orb') ||
+        (kind === 'leaves-fireflies' && variant === 'orb');
+
+      let vy = 0;
+      let vx = 0;
+      let size = 4;
+      let alpha = 0.6;
+
+      // Sizes, alphas and speeds raised in the visible-screen fix round
+      // (2026-12-03): the round-1 values were small, dim and slow, so most
+      // particles changed <1% of visible screen pixels over 2s. Alphas sit
+      // near opaque and the pulse floor keeps particles visible at all times.
+      if (kind === 'petals-leaves') {
+        vy = 170 + Math.random() * 170;
+        vx = (Math.random() - 0.5) * 20;
+        size = small ? 10 + Math.random() * 8 : 13 + Math.random() * 10;
+        alpha = 0.85 + Math.random() * 0.15;
+      } else if (variant === 'petal' || variant === 'leaf') {
+        vy = 75 + Math.random() * 85;
+        vx = (Math.random() - 0.5) * 24;
+        size = small ? 8 + Math.random() * 7 : 9.5 + Math.random() * 9.5;
+        alpha = 0.8 + Math.random() * 0.2;
+      } else if (variant === 'orb') {
+        vy = -(50 + Math.random() * 70);
+        vx = (Math.random() - 0.5) * 28;
+        size = 5.5 + Math.random() * 6;
+        alpha = 0.85 + Math.random() * 0.15;
+      } else {
+        vy = -(55 + Math.random() * 80);
+        vx = (Math.random() - 0.5) * 32;
+        size = 4.5 + Math.random() * 5;
+        alpha = 0.85 + Math.random() * 0.15;
+      }
+
+      const y = seed
+        ? Math.random() * height
+        : rising
+          ? height + 24 + Math.random() * 30
+          : -24 - Math.random() * 30;
+
+      return {
+        x: Math.random() * width,
+        y,
+        vx,
+        vy,
+        size,
+        sway: 16 + Math.random() * 28,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 1.4,
+        alpha,
+        color: pickColor(),
+        variant,
+      };
+    };
+
+    const sizeCanvas = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = (() => {
+        // Densities tuned so the VISIBLE SCREEN pixel-change over 2s clears
+        // 1% on every template (criterion 4, measured on screenshots, not
+        // on canvas pixels — the round-1 canvas-only numbers did not
+        // reproduce). Small spark/orb kinds need far more, larger and faster
+        // particles than petal kinds for the same changed area.
+        if (width < 640) {
+          if (kind === 'petals-leaves') return 90;
+          if (kind === 'sparkles' || kind === 'shimmer') return 140;
+          if (kind === 'sparks-petals' || kind === 'petals') return 80;
+          if (kind === 'leaves-fireflies') return 70;
+          return 85;
+        }
+        if (kind === 'petals-leaves') return 150;
+        if (kind === 'sparkles' || kind === 'shimmer') return 240;
+        if (kind === 'sparks-petals') return 130;
+        if (kind === 'petals') return 120;
+        if (kind === 'leaves-fireflies') return 110;
+        return 140;
+      })();
+      particles = Array.from({ length: count }, () => makeParticle(true));
+    };
+
+    const drawParticle = (p: Particle, t: number) => {
+      const x = p.x + Math.sin(t / 1200 + p.phase) * p.sway * 0.65;
+      const pulse =
+        p.variant === 'spark' || p.variant === 'orb'
+          ? 0.85 + 0.15 * Math.sin(t / 550 + p.phase)
+          : 1;
+      ctx.save();
+      ctx.translate(x, p.y);
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha * pulse));
+      ctx.fillStyle = p.color;
+
+      if (p.variant === 'petal') {
+        ctx.rotate(p.rot + Math.sin(t / 900 + p.phase) * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size);
+        ctx.bezierCurveTo(p.size * 0.9, -p.size * 0.3, p.size * 0.7, p.size * 0.7, 0, p.size);
+        ctx.bezierCurveTo(-p.size * 0.7, p.size * 0.7, -p.size * 0.9, -p.size * 0.3, 0, -p.size);
+        ctx.fill();
+      } else if (p.variant === 'leaf') {
+        ctx.rotate(p.rot + Math.sin(t / 850 + p.phase) * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size * 1.2);
+        ctx.quadraticCurveTo(p.size * 0.72, -p.size * 0.1, 0, p.size * 1.2);
+        ctx.quadraticCurveTo(-p.size * 0.72, -p.size * 0.1, 0, -p.size * 1.2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(18, 58, 42, 0.32)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size * 0.85);
+        ctx.lineTo(0, p.size * 0.85);
+        ctx.stroke();
+      } else if (p.variant === 'orb') {
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 2.2);
+        grad.addColorStop(0, p.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.rotate(p.rot);
+        const r = p.size * 1.35;
+        const inner = r * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(inner, -inner);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(inner, inner);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-inner, inner);
+        ctx.lineTo(-r, 0);
+        ctx.lineTo(-inner, -inner);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const drawStaticFrame = () => {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+      lastTime = 0;
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < Math.min(10, particles.length); i += 1) {
+        drawParticle(particles[i], 0);
+      }
+    };
+
+    const loop = (t: number) => {
+      if (preference.matches || document.hidden) {
+        rafId = 0;
+        lastTime = 0;
+        return;
+      }
+      const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0.016;
+      lastTime = t;
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particles.length; i += 1) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        if (p.vy > 0 && p.y > height + 36) {
+          particles[i] = makeParticle(false);
+        } else if (p.vy < 0 && p.y < -36) {
+          particles[i] = makeParticle(false);
+        } else if (p.x < -40) {
+          p.x = width + 20;
+        } else if (p.x > width + 40) {
+          p.x = -20;
+        }
+        drawParticle(p, t);
+      }
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    const sync = () => {
+      if (preference.matches) {
+        drawStaticFrame();
+      } else if (!document.hidden && !rafId) {
+        lastTime = 0;
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    sizeCanvas();
+    sync();
+    window.addEventListener('resize', () => {
+      sizeCanvas();
+      if (preference.matches) drawStaticFrame();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+        lastTime = 0;
+      } else {
+        sync();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    });
+    preference.addEventListener('change', sync);
+  }
+}
+
 export function wireInvitation(root: HTMLElement) {
   const button = root.querySelector<HTMLButtonElement>('[data-open]');
   const scene = root.querySelector<HTMLElement>('[data-scene]');
@@ -507,11 +888,23 @@ export function wireInvitation(root: HTMLElement) {
   }
 
   const skipLink = root.querySelector<HTMLAnchorElement>('[data-skip]');
+  const coverSkipLinks = [...root.querySelectorAll<HTMLAnchorElement>('[data-cover-skip]')];
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]');
   const flipButton = root.querySelector<HTMLButtonElement>('[data-flip]');
   const sceneBack = scene?.querySelector<HTMLElement>('[data-scene-back]');
   const artwork = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
   const revealAlt = artwork?.alt;
+  const autoplayMs = Number(root.dataset.autoplayMs);
+  let autoplayTimer: number | undefined;
+
+  function clearAutoplay() {
+    if (autoplayTimer !== undefined) {
+      window.clearTimeout(autoplayTimer);
+      autoplayTimer = undefined;
+    }
+    scene?.classList.remove('opening');
+    root.removeAttribute('data-opening-playing');
+  }
 
   function setFlipped(flipped: boolean) {
     if (!scene || !flipButton) return;
@@ -542,21 +935,50 @@ export function wireInvitation(root: HTMLElement) {
     if (!open) sceneControls?.reset();
   }
 
-  function openScene(keyboard = false) {
+  function openScene(keyboard = false, fromAutoplay = false) {
     if (!scene) return;
+    clearAutoplay();
     if (scene.classList.contains('flipped')) setFlipped(false);
     if (scene.classList.contains('opened')) return;
-    startMusic();
+    if (!fromAutoplay) {
+      startMusic();
+      if (Number.isFinite(autoplayMs) && autoplayMs > 0) {
+        scene.dataset.instantOpen = 'true';
+      }
+    } else {
+      delete scene.dataset.instantOpen;
+    }
     scene.classList.toggle('skipped', enhanced && keyboard);
     setSceneOpen(true);
     void sceneControls?.opened();
     if (hasWeddingScene) void playOpeningMotion();
   }
 
+  function startAutoplay() {
+    if (!scene || !Number.isFinite(autoplayMs) || autoplayMs <= 0) return;
+    if (scene.classList.contains('opened')) return;
+    clearAutoplay();
+    if (preference.matches) {
+      scene.dataset.instantOpen = 'true';
+      openScene(true, true);
+      return;
+    }
+    scene.classList.add('opening');
+    root.setAttribute('data-opening-playing', '');
+    autoplayTimer = window.setTimeout(() => {
+      autoplayTimer = undefined;
+      scene.classList.remove('opening');
+      root.removeAttribute('data-opening-playing');
+      openScene(false, true);
+    }, autoplayMs);
+  }
+
   function showDetails(skip = false) {
+    clearAutoplay();
     cancelOpeningMotion();
-    if (skip) {
-      scene?.classList.add('skipped');
+    if (skip && scene) {
+      scene.classList.add('skipped');
+      scene.dataset.instantOpen = 'true';
       sceneControls?.stopMotion();
     }
     setSceneOpen(true);
@@ -576,7 +998,7 @@ export function wireInvitation(root: HTMLElement) {
         showDetails();
         return;
       }
-      openScene(event.detail === 0);
+      openScene(event.detail === 0, false);
     });
   }
 
@@ -584,15 +1006,24 @@ export function wireInvitation(root: HTMLElement) {
     ?.querySelector('[data-turn-lantern]')
     ?.addEventListener('click', () => sceneControls?.turn());
   replay?.addEventListener('click', (event) => {
+    clearAutoplay();
     cancelOpeningMotion();
+    if (scene) delete scene.dataset.instantOpen;
     scene?.classList.toggle('skipped', event.detail === 0);
     button?.focus({ preventScroll: true });
     setSceneOpen(false);
+    startAutoplay();
   });
   skipLink?.addEventListener('click', (event) => {
     event.preventDefault();
     showDetails(true);
   });
+  for (const coverSkip of coverSkipLinks) {
+    coverSkip.addEventListener('click', (event) => {
+      event.preventDefault();
+      showDetails(true);
+    });
+  }
 
   const blessing = root.querySelector<HTMLElement>('[data-blessing]');
   const petals = blessing?.querySelector<HTMLElement>('[data-petals]');
@@ -958,4 +1389,19 @@ export function wireInvitation(root: HTMLElement) {
 
   wireScratchCards(root, preference);
   wireTapReveals(root);
+  wireScrollProgress(root);
+  wireScrollReveals(root, preference);
+  wireAmbientParticles(root, preference);
+
+  if (Number.isFinite(autoplayMs) && autoplayMs > 0) {
+    preference.addEventListener('change', () => {
+      if (preference.matches) {
+        clearAutoplay();
+        if (scene) scene.dataset.instantOpen = 'true';
+        openScene(true, true);
+      }
+    });
+    window.addEventListener('pagehide', clearAutoplay);
+    startAutoplay();
+  }
 }
