@@ -29,6 +29,72 @@ const categories = templates.filter(
           <a class="hero-action" href="#collection">Explore invitations</a>
         </div>
       </section>
+      <section class="showcase" aria-labelledby="showcase-title" data-showcase>
+        <div class="wrap showcase-head">
+          <h2 id="showcase-title">Most Popular Invitation Templates</h2>
+          <p class="showcase-strip">
+            {templates.map((item, idx) => (
+              <>
+                {idx > 0 && <span class="showcase-sep" aria-hidden="true"> · </span>}
+                <span>{item.name}</span>
+              </>
+            ))}{' — all fourteen, in one turning ring.'}
+          </p>
+        </div>
+        <div class="showcase-stage" data-showcase-stage>
+          <div class="showcase-ring wrap" data-showcase-ring data-front-index="0">
+            {templates.map((item, index) => (
+              <a
+                class="showcase-card"
+                href={`/invitations/${item.id}/`}
+                style={`--i: ${index}`}
+                data-showcase-card={index}
+                data-showcase-name={item.name}
+                data-front={index === 0 ? 'true' : 'false'}
+                draggable="false"
+              >
+                <div class="showcase-thumb">
+                  <img
+                    src={item.art.src}
+                    srcset={item.art.src.replace('.webp', '-small.webp') + ' 380w, ' + item.art.src + ' 506w'}
+                    sizes="(max-width: 620px) 180px, 260px"
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                    draggable="false"
+                    alt={item.art.alt}
+                  />
+                </div>
+                <div class="showcase-card-meta">
+                  <span class="showcase-occasion">{item.occasion}</span>
+                  <h3 class="showcase-name">{item.name}</h3>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+        <div class="wrap showcase-footer">
+          <div class="showcase-controls" data-showcase-controls hidden>
+            <div class="showcase-arrows">
+              <button type="button" class="showcase-arrow" data-showcase-prev aria-label="Previous template">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <button type="button" class="showcase-arrow" data-showcase-next aria-label="Next template">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+            <p class="showcase-status" aria-live="polite" data-showcase-status>Showing Mysuru Royal — 1 of 14</p>
+          </div>
+          <a class="showcase-browse" href="#collection">Browse All Templates</a>
+        </div>
+        <script>
+          import '../lib/showcase-carousel';
+        </script>
+      </section>
       <section class="collection" id="collection" aria-labelledby="collection-title">
         <div class="wrap">
           <div class="section-head">

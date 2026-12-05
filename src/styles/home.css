@@ -351,3 +351,254 @@ body:has(.house-lights) { background: var(--pearl); }
 @media (prefers-reduced-motion: reduce) {
   .mood-preview { transition: none; }
 }
+
+/* ---------- Most Popular Invitation Templates (3D Showcase) ---------- */
+.showcase {
+  background: var(--stage);
+  color: var(--pearl);
+  border-block-start: 1px solid rgba(246, 242, 235, 0.14);
+  padding-block: clamp(2.1rem, 4.5vw, 3.8rem) clamp(2.4rem, 5vw, 4.2rem);
+}
+.showcase-head {
+  margin-bottom: clamp(1.25rem, 3vw, 2.1rem);
+}
+.showcase-head h2 {
+  font: 500 clamp(2.2rem, 4.6vw, 4.2rem)/.95 var(--film-type);
+  letter-spacing: -.018em;
+  color: var(--pearl);
+}
+.showcase-strip {
+  margin-top: .72rem;
+  max-width: 72ch;
+  font-size: .9rem;
+  line-height: 1.55;
+  color: #dcd4c8;
+}
+.showcase-sep {
+  color: var(--amber);
+}
+.showcase-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-block: .35rem .5rem;
+}
+.showcase-ring {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.showcase-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  background: #221b28;
+  border: 1px solid rgba(246, 242, 235, 0.18);
+  color: var(--pearl);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.showcase-card:hover,
+.showcase-card:focus-visible {
+  border-color: var(--amber);
+}
+.showcase-card:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
+}
+.showcase-thumb {
+  aspect-ratio: 1.15;
+  overflow: hidden;
+  background: #120e15;
+}
+.showcase-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.showcase-card-meta {
+  padding: .68rem .78rem .78rem;
+  display: grid;
+  gap: .18rem;
+}
+.showcase-occasion {
+  font-size: .74rem;
+  font-weight: 650;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.showcase-name {
+  margin: 0;
+  font: 500 clamp(1.35rem, 2.3vw, 1.78rem)/1.02 var(--film-type);
+  color: var(--pearl);
+}
+.showcase-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-top: 1.45rem;
+}
+.showcase-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.1rem;
+}
+.showcase-arrows {
+  display: inline-flex;
+  gap: .5rem;
+}
+.showcase-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid rgba(246, 242, 235, 0.32);
+  background: #221b28;
+  color: var(--pearl);
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+.showcase-arrow:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: #2b2232;
+}
+.showcase-arrow:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+.showcase-status {
+  margin: 0;
+  font-size: .9rem;
+  color: #dcd4c8;
+  font-variant-numeric: tabular-nums;
+}
+.showcase-browse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: .6rem 1.25rem;
+  background: var(--amber);
+  color: #20150e;
+  font-weight: 650;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+.showcase-browse:hover {
+  background: #ffbf76;
+}
+.showcase-browse:focus-visible {
+  outline: 2px solid var(--pearl);
+  outline-offset: 3px;
+}
+
+@media (min-width: 480px) {
+  .showcase-ring {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 768px) {
+  .showcase-ring {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+}
+@media (min-width: 1100px) {
+  .showcase-ring {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.3rem;
+  }
+}
+
+/* Active 3D rotating ring mode */
+.showcase.carousel-active .showcase-stage {
+  perspective: 1200px;
+  perspective-origin: 50% 48%;
+  padding-block: clamp(1.2rem, 3vw, 2.2rem) clamp(1.5rem, 3.5vw, 2.4rem);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(ellipse 56% 72% at 50% 50%, rgba(239, 173, 97, 0.12), transparent 72%);
+}
+.showcase.carousel-active .showcase-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--stage) 0%,
+    transparent clamp(1.25rem, 6vw, 4.5rem),
+    transparent calc(100% - clamp(1.25rem, 6vw, 4.5rem)),
+    var(--stage) 100%
+  );
+}
+.showcase.carousel-active.is-dragging .showcase-stage {
+  cursor: grabbing;
+}
+.showcase.carousel-active .showcase-ring {
+  --card-w: 164px;
+  --card-h: 248px;
+  --ring-r: 359px;
+  display: block;
+  position: relative;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin-inline: auto;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(-1 * var(--ring-r))) rotateY(var(--ring-angle, 0deg));
+  will-change: transform;
+}
+.showcase.carousel-active .showcase-card {
+  position: absolute;
+  inset: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform: rotateY(calc(var(--i) * 360deg / 14)) translateZ(var(--ring-r));
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 18px 36px rgba(8, 5, 10, 0.55);
+}
+.showcase.carousel-active .showcase-card[data-front="true"] {
+  border-color: rgba(239, 173, 97, 0.78);
+  box-shadow: 0 22px 46px rgba(8, 5, 10, 0.75);
+}
+.showcase.carousel-active .showcase-thumb {
+  aspect-ratio: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+@media (min-width: 480px) {
+  .showcase.carousel-active .showcase-ring {
+    --card-w: 192px;
+    --card-h: 282px;
+    --ring-r: 421px;
+  }
+}
+@media (min-width: 768px) {
+  .showcase.carousel-active .showcase-ring {
+    --card-w: 224px;
+    --card-h: 322px;
+    --ring-r: 491px;
+  }
+}
+@media (min-width: 1024px) {
+  .showcase.carousel-active .showcase-ring {
+    --card-w: 260px;
+    --card-h: 366px;
+    --ring-r: 570px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-card,
+  .showcase-arrow {
+    transition: none;
+  }
+}

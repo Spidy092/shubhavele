@@ -1,0 +1,299 @@
+const STEP_COUNT = 14;
+const STEP_DEG = 360 / STEP_COUNT;
+const AUTO_DEG_PER_SEC = -9; // 1 full revolution in 40s (360 / 40 = 9 deg/s)
+const RESUME_DELAY_MS = 3000;
+const STEP_DURATION_MS = 360;
+const DRAG_DEG_PER_PX = 0.42; // 100px drag = 42deg (> 1 card step of 25.714deg)
+const DRAG_THRESHOLD_PX = 6;
+
+function computeRingRadius(cardWidth: number): number {
+  return (cardWidth / 2) / Math.tan(Math.PI / STEP_COUNT);
+}
+
+function getFrontIndex(angleDeg: number): number {
+  const normalized = (((-angleDeg) % 360) + 360) % 360;
+  return Math.round(normalized / STEP_DEG) % STEP_COUNT;
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function initShowcaseCarousel(showcase: HTMLElement): void {
+  const stage = showcase.querySelector<HTMLElement>('[data-showcase-stage]');
+  const ring = showcase.querySelector<HTMLElement>('[data-showcase-ring]');
+  const controls = showcase.querySelector<HTMLElement>('[data-showcase-controls]');
+  const status = showcase.querySelector<HTMLElement>('[data-showcase-status]');
+  const prevBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-prev]');
+  const nextBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-next]');
+  const cards = [...showcase.querySelectorAll<HTMLElement>('[data-showcase-card]')];
+
+  if (!stage || !ring || !controls || !status || !prevBtn || !nextBtn || cards.length !== STEP_COUNT) {
+    return;
+  }
+
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let active = false;
+  let rafId = 0;
+  let lastTime = 0;
+  let ringAngle = 0;
+  let currentFront = 0;
+  let isHovered = false;
+  let isFocusedWithin = false;
+  let isDragging = false;
+  let isPaused = false;
+  let resumeTimer = 0;
+
+  let animatingStep = false;
+  let targetStep = 0;
+  let stepStartAngle = 0;
+  let stepTargetAngle = 0;
+  let stepStartTime = 0;
+
+  let activePointerId: number | null = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragStartAngle = 0;
+  let dragMoved = 0;
+  let suppressNextClick = false;
+
+  const updateRadius = () => {
+    if (!active) return;
+    const cardWidth = cards[0].offsetWidth;
+    if (cardWidth > 0) {
+      ring.style.setProperty('--ring-r', `${computeRingRadius(cardWidth).toFixed(2)}px`);
+    }
+  };
+
+  const syncFrontState = (force = false) => {
+    const nextFront = getFrontIndex(ringAngle);
+    if (!force && nextFront === currentFront) return;
+    currentFront = nextFront;
+    ring.dataset.frontIndex = String(currentFront);
+    for (let i = 0; i < cards.length; i += 1) {
+      cards[i].dataset.front = i === currentFront ? 'true' : 'false';
+    }
+    const name = cards[currentFront]?.dataset.showcaseName ?? '';
+    status.textContent = `Showing ${name} — ${currentFront + 1} of ${STEP_COUNT}`;
+  };
+
+  const renderAngle = () => {
+    ring.style.setProperty('--ring-angle', `${ringAngle.toFixed(3)}deg`);
+    syncFrontState();
+  };
+
+  const clearResumeTimer = () => {
+    if (resumeTimer) {
+      window.clearTimeout(resumeTimer);
+      resumeTimer = 0;
+    }
+  };
+
+  const scheduleResume = () => {
+    clearResumeTimer();
+    isPaused = true;
+    resumeTimer = window.setTimeout(() => {
+      resumeTimer = 0;
+      isPaused = false;
+    }, RESUME_DELAY_MS);
+  };
+
+  const startStepTo = (nextStep: number) => {
+    targetStep = nextStep;
+    stepStartAngle = ringAngle;
+    stepTargetAngle = -targetStep * STEP_DEG;
+    stepStartTime = performance.now();
+    animatingStep = true;
+    scheduleResume();
+  };
+
+  const stepBy = (delta: number) => {
+    if (!active) return;
+    const baseStep = animatingStep ? targetStep : Math.round(-ringAngle / STEP_DEG);
+    startStepTo(baseStep + delta);
+  };
+
+  const tick = (now: number) => {
+    if (!active) return;
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
+    lastTime = now;
+
+    if (animatingStep) {
+      const progress = Math.min((now - stepStartTime) / STEP_DURATION_MS, 1);
+      ringAngle = stepStartAngle + (stepTargetAngle - stepStartAngle) * easeOutCubic(progress);
+      if (progress >= 1) {
+        ringAngle = stepTargetAngle;
+        animatingStep = false;
+      }
+      renderAngle();
+    } else if (!isHovered && !isFocusedWithin && !isDragging && !isPaused) {
+      ringAngle += AUTO_DEG_PER_SEC * dt;
+      renderAngle();
+    }
+
+    rafId = window.requestAnimationFrame(tick);
+  };
+
+  const activate = () => {
+    if (active) return;
+    active = true;
+    showcase.classList.add('carousel-active');
+    controls.hidden = false;
+    lastTime = 0;
+    updateRadius();
+    renderAngle();
+    syncFrontState(true);
+    rafId = window.requestAnimationFrame(tick);
+  };
+
+  const deactivate = () => {
+    if (!active) return;
+    active = false;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    clearResumeTimer();
+    isHovered = false;
+    isFocusedWithin = false;
+    isDragging = false;
+    isPaused = false;
+    animatingStep = false;
+    showcase.classList.remove('carousel-active', 'is-dragging');
+    controls.hidden = true;
+    ring.style.removeProperty('--ring-angle');
+    ring.style.removeProperty('--ring-r');
+  };
+
+  prevBtn.addEventListener('click', () => stepBy(-1));
+  nextBtn.addEventListener('click', () => stepBy(1));
+
+  stage.addEventListener('pointerenter', (event) => {
+    if (!active || event.pointerType === 'touch') return;
+    isHovered = true;
+    clearResumeTimer();
+  });
+
+  stage.addEventListener('pointerleave', (event) => {
+    if (!active || event.pointerType === 'touch') return;
+    isHovered = false;
+    scheduleResume();
+  });
+
+  stage.addEventListener('focusin', (event) => {
+    if (!active) return;
+    isFocusedWithin = true;
+    clearResumeTimer();
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-showcase-card]') : null;
+    if (target) {
+      const idx = Number(target.dataset.showcaseCard);
+      if (Number.isFinite(idx) && idx !== currentFront) {
+        const currentStep = animatingStep ? targetStep : Math.round(-ringAngle / STEP_DEG);
+        const currentMod = ((currentStep % STEP_COUNT) + STEP_COUNT) % STEP_COUNT;
+        let diff = idx - currentMod;
+        if (diff > STEP_COUNT / 2) diff -= STEP_COUNT;
+        if (diff < -STEP_COUNT / 2) diff += STEP_COUNT;
+        startStepTo(currentStep + diff);
+      }
+    }
+  });
+
+  stage.addEventListener('focusout', (event) => {
+    if (!active) return;
+    const nextTarget = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!nextTarget || !stage.contains(nextTarget)) {
+      isFocusedWithin = false;
+      scheduleResume();
+    }
+  });
+
+  stage.addEventListener('pointerdown', (event) => {
+    if (!active) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    activePointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragStartAngle = ringAngle;
+    dragMoved = 0;
+    animatingStep = false;
+  });
+
+  stage.addEventListener('pointermove', (event) => {
+    if (!active || event.pointerId !== activePointerId) return;
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+
+    if (!isDragging) {
+      if (Math.abs(dx) > DRAG_THRESHOLD_PX && Math.abs(dx) >= Math.abs(dy)) {
+        isDragging = true;
+        dragMoved = Math.abs(dx);
+        clearResumeTimer();
+        showcase.classList.add('is-dragging');
+        try {
+          stage.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer capture may fail in synthetic tests; drag tracking still works.
+        }
+      } else if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        activePointerId = null;
+        return;
+      }
+    }
+
+    if (isDragging) {
+      dragMoved = Math.max(dragMoved, Math.abs(dx));
+      ringAngle = dragStartAngle + dx * DRAG_DEG_PER_PX;
+      renderAngle();
+    }
+  });
+
+  const endDrag = (event: PointerEvent) => {
+    if (event.pointerId !== activePointerId) return;
+    activePointerId = null;
+    if (isDragging) {
+      isDragging = false;
+      showcase.classList.remove('is-dragging');
+      suppressNextClick = dragMoved > DRAG_THRESHOLD_PX;
+      if (suppressNextClick) {
+        window.setTimeout(() => {
+          suppressNextClick = false;
+        }, 0);
+      }
+      scheduleResume();
+    }
+  };
+
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  stage.addEventListener(
+    'click',
+    (event) => {
+      if (suppressNextClick) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppressNextClick = false;
+      }
+    },
+    true,
+  );
+
+  const resizeObserver = new ResizeObserver(updateRadius);
+  resizeObserver.observe(stage);
+  window.addEventListener('resize', updateRadius, { passive: true });
+
+  const syncMotionPreference = () => {
+    if (reducedMotionQuery.matches) {
+      deactivate();
+    } else {
+      activate();
+    }
+  };
+
+  reducedMotionQuery.addEventListener('change', syncMotionPreference);
+  syncMotionPreference();
+}
+
+for (const showcase of document.querySelectorAll<HTMLElement>('[data-showcase]')) {
+  initShowcaseCarousel(showcase);
+}

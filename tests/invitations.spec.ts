@@ -24,7 +24,7 @@ test('collection filters open the correct live demo', async ({ page }) => {
   await page.getByRole('button', { name: 'Baby shower' }).click();
   await expect(page.locator('.invite-grid article:visible')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Baby shower' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: /Little Moon/ }).click();
+  await page.locator('.invite-grid').getByRole('link', { name: /Little Moon/ }).click();
   await expect(page).toHaveURL(/\/invitations\/little-moon\/$/);
 });
 
