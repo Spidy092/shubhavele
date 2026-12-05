@@ -11,12 +11,31 @@ const categories = templates.filter(
 ---
 <Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore fourteen interactive Indian wedding invitations by Shubhavele.">
   <div class="house-lights">
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    <div class="scroll-progress" aria-hidden="true" data-scroll-progress></div>
     <main id="main">
-      <section class="house-hero" aria-labelledby="hero-title">
+      <section class="house-hero" aria-labelledby="hero-title" data-hero>
         <picture class="hero-scene" aria-hidden="true">
           <source media="(max-width: 620px)" srcset="/art/house-lights-mobile-small.webp 430w, /art/house-lights-mobile.webp 790w" sizes="100vw" />
           <img src="/art/house-lights-wide.webp" srcset="/art/house-lights-mid.webp 1050w, /art/house-lights-wide.webp 1560w" sizes="100vw" width="1560" height="678" alt="" fetchpriority="high" />
         </picture>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-motes" aria-hidden="true">
+          <span class="hero-mote" style="--x:9%;--size:8px;--dur:19s;--delay:-3s;--drift:14px;--alpha:0.82"></span>
+          <span class="hero-mote" style="--x:16%;--size:6px;--dur:22s;--delay:-11s;--drift:-10px;--alpha:0.72"></span>
+          <span class="hero-mote" style="--x:22%;--size:10px;--dur:18s;--delay:-7s;--drift:18px;--alpha:0.86"></span>
+          <span class="hero-mote" style="--x:29%;--size:7px;--dur:24s;--delay:-16s;--drift:-14px;--alpha:0.75"></span>
+          <span class="hero-mote" style="--x:35%;--size:11px;--dur:20s;--delay:-5s;--drift:12px;--alpha:0.88"></span>
+          <span class="hero-mote" style="--x:42%;--size:7px;--dur:21s;--delay:-14s;--drift:-16px;--alpha:0.74"></span>
+          <span class="hero-mote" style="--x:49%;--size:9px;--dur:19s;--delay:-9s;--drift:15px;--alpha:0.82"></span>
+          <span class="hero-mote" style="--x:56%;--size:6px;--dur:23s;--delay:-19s;--drift:-11px;--alpha:0.72"></span>
+          <span class="hero-mote" style="--x:63%;--size:10px;--dur:18s;--delay:-2s;--drift:16px;--alpha:0.86"></span>
+          <span class="hero-mote" style="--x:70%;--size:7px;--dur:22s;--delay:-13s;--drift:-15px;--alpha:0.78"></span>
+          <span class="hero-mote" style="--x:77%;--size:10px;--dur:20s;--delay:-8s;--drift:11px;--alpha:0.88"></span>
+          <span class="hero-mote" style="--x:83%;--size:6px;--dur:24s;--delay:-17s;--drift:-12px;--alpha:0.72"></span>
+          <span class="hero-mote" style="--x:89%;--size:9px;--dur:21s;--delay:-6s;--drift:14px;--alpha:0.8"></span>
+          <span class="hero-mote" style="--x:26%;--size:8px;--dur:23s;--delay:-20s;--drift:9px;--alpha:0.78"></span>
+        </div>
         <header class="site-header wrap">
           <BrandLogo lightSurface />
           <nav aria-label="Main navigation">
@@ -164,7 +183,7 @@ const categories = templates.filter(
               <h3>Aarav Nair &amp; Diya Shetty</h3>
               <p class="mood-meta">Sat 13 Feb 2027 · The Palm Courtyard, Bengaluru</p>
               <p class="mood-desc" data-mood-desc>Deep emerald, antique gold, and marigold swags for Aarav &amp; Diya’s celebration.</p>
-              <span class="mood-cta">Open Emerald Arch demo</span>
+              <span class="mood-cta" data-mood-cta>Open Emerald Arch demo</span>
             </div>
           </a>
           <p class="sr" aria-live="polite" data-mood-status></p>
@@ -185,9 +204,9 @@ const categories = templates.filter(
       <section class="faq wrap" aria-labelledby="faq-title">
         <h2 id="faq-title">A few details</h2>
         <div>
-          <details><summary>Do guests need an app?</summary><p>The demos open in a browser on your phone or computer.</p></details>
-          <details><summary>Can guests skip the opening?</summary><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Wedding covers start music when guests open or touch the artwork. The sound control can pause it.</p></details>
-          <details><summary>What happens to the details I edit?</summary><p>Demo edits stay in the current page. Reloading restores the fictional sample, and sharing sends the original demo link.</p></details>
+          <details><summary>Do guests need an app?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>The demos open in a browser on your phone or computer.</p></div></div></details>
+          <details><summary>Can guests skip the opening?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Wedding covers start music when guests open or touch the artwork. The sound control can pause it.</p></div></div></details>
+          <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Demo edits stay in the current page. Reloading restores the fictional sample, and sharing sends the original demo link.</p></div></div></details>
         </div>
       </section>
     </main>
@@ -204,6 +223,8 @@ const categories = templates.filter(
   </div>
 </Base>
 <script>
+  import { transitionMoodPreview } from '../lib/home-sections';
+
   const filters = document.querySelector<HTMLElement>('.filters');
   const result = document.querySelector('[data-filter-result]');
   const grid = document.querySelector('.invite-grid');
@@ -233,6 +254,8 @@ const categories = templates.filter(
 
   interface MoodConfig {
     label: string;
+    href: string;
+    cta: string;
     art: string;
     alt: string;
     desc: string;
@@ -240,18 +263,24 @@ const categories = templates.filter(
   const moods: Record<string, MoodConfig> = {
     'emerald-arch': {
       label: 'Mood · Emerald Arch',
+      href: '/invitations/emerald-arch/',
+      cta: 'Open Emerald Arch demo',
       art: '/art/emerald-arch.webp',
       alt: 'A deep emerald and gold geometric peacock arch framing marigold garlands on an ivory ground.',
       desc: 'Deep emerald, antique gold, and marigold swags for Aarav & Diya’s celebration.',
     },
     'mysuru-royal': {
       label: 'Mood · Mysuru Royal',
+      href: '/invitations/mysuru-royal/',
+      cta: 'Open Mysuru Royal demo',
       art: '/art/wedding.webp',
       alt: 'Sandstone palace arch framed with garnet silk and jasmine.',
       desc: 'Same names, dates, and Bengaluru venue translated into sandstone, garnet silk, and parting palace doors.',
     },
     'mallige-morning': {
       label: 'Mood · Mallige Morning',
+      href: '/invitations/mallige-morning/',
+      cta: 'Open Mallige Morning demo',
       art: '/art/mallige-morning.webp',
       alt: 'Braided jasmine buds, banana leaf, and brass filter-coffee tumbler in crisp morning daylight.',
       desc: 'Same Aarav & Diya celebration restyled in crisp ivory, garden green, and parting jasmine garlands.',
@@ -262,22 +291,22 @@ const categories = templates.filter(
   const moodArt = document.querySelector<HTMLImageElement>('[data-mood-art]');
   const moodBadge = document.querySelector<HTMLElement>('[data-mood-badge]');
   const moodDesc = document.querySelector<HTMLElement>('[data-mood-desc]');
+  const moodCta = document.querySelector<HTMLElement>('[data-mood-cta]');
   const moodStatus = document.querySelector<HTMLElement>('[data-mood-status]');
 
   function applyMood(key: string) {
     const config = moods[key];
-    if (!config || !moodPreview) return;
+    if (!config || !moodPreview || moodPreview.dataset.activeMood === key) return;
     moodControls?.querySelectorAll<HTMLButtonElement>('[data-mood]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.dataset.mood === key));
     });
     moodPreview.dataset.activeMood = key;
-    if (moodArt) {
-      moodArt.src = config.art;
-      moodArt.alt = config.alt;
-    }
+    moodPreview.href = config.href;
     if (moodBadge) moodBadge.textContent = config.label;
     if (moodDesc) moodDesc.textContent = config.desc;
+    if (moodCta) moodCta.textContent = config.cta;
     if (moodStatus) moodStatus.textContent = `Showing ${config.label}`;
+    transitionMoodPreview(moodPreview, moodArt, config.art, config.alt);
   }
 
   moodControls?.addEventListener('click', (event) => {
