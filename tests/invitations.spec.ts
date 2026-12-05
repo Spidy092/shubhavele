@@ -20,7 +20,7 @@ const routes = [
 
 test('collection filters open the correct live demo', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('The evening');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Every celebration');
   await page.getByRole('button', { name: 'Baby shower' }).click();
   await expect(page.locator('.invite-grid article:visible')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Baby shower' })).toHaveAttribute('aria-pressed', 'true');
