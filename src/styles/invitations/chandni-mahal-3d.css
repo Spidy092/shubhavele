@@ -232,15 +232,17 @@ body.cm-locked {
 }
 
 .cm-btn--ghost {
-  background: var(--cm-surface);
-  color: var(--cm-ink);
-  border-color: var(--cm-rule);
+  background: transparent;
+  color: var(--cm-gold-2);
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 
 .cm-btn--ghost:hover {
-  background: var(--cm-surface-2);
-  border-color: var(--cm-gold);
-  color: var(--cm-gold-2);
+  background: var(--cm-surface);
+  border-color: transparent;
+  color: var(--cm-ink);
 }
 
 .cm-btn:active {
@@ -282,6 +284,7 @@ body.cm-locked {
 .cm-main {
   position: relative;
   z-index: 2;
+  overflow-x: clip;
   padding-bottom: var(--space-16);
 }
 
@@ -329,9 +332,7 @@ body.cm-locked {
 
 .cm-monogram {
   margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border: var(--rule-hair) solid var(--cm-rule-gold);
-  background: var(--cm-surface);
+  padding: var(--space-1) 0;
   font-family: var(--font-display);
   font-size: clamp(1.375rem, 3.6vw, 1.875rem);
   font-weight: 600;
@@ -343,15 +344,18 @@ body.cm-locked {
 .cm-countdown {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: 0;
   width: min(100%, 22rem);
 }
 
 .cm-cd-unit {
   padding: var(--space-1) var(--space-2);
-  border: var(--rule-hair) solid var(--cm-rule);
-  background: var(--cm-bg-deep);
+  background: transparent;
   text-align: center;
+}
+
+.cm-cd-unit + .cm-cd-unit {
+  border-left: var(--rule-hair) solid var(--cm-rule);
 }
 
 .cm-cd-num {
@@ -463,11 +467,10 @@ body.cm-locked {
 
 .cm-scene {
   position: relative;
-  width: 100%;
-  max-width: 34rem;
+  width: calc(100% + var(--space-8));
+  margin-inline: calc(-1 * var(--space-4));
   min-height: 330px;
   padding: var(--space-5) var(--space-3) var(--space-4);
-  border: var(--rule-hair) solid var(--cm-rule);
   background: var(--cm-bg-deep);
   overflow: hidden;
   display: flex;
@@ -481,12 +484,22 @@ body.cm-locked {
   -webkit-user-select: none;
 }
 
+@media (max-width: 480px) {
+  .cm-scene {
+    width: calc(100% + var(--space-4));
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
 .cm-scene[data-dragging="true"] {
   cursor: grabbing;
 }
 
 @media (min-width: 880px) {
   .cm-scene {
+    width: 100%;
+    max-width: 34rem;
+    margin-inline: 0;
     min-height: 480px;
     padding: var(--space-8) var(--space-6) var(--space-6);
   }
@@ -898,10 +911,8 @@ body.cm-locked {
 
 /* ---------- Darkroom Architectural Bands ---------- */
 .cm-band {
-  margin-top: var(--space-12);
+  margin-top: var(--space-10);
   padding: var(--space-8) var(--space-5);
-  border-top: var(--rule-hair) solid var(--cm-rule);
-  border-bottom: var(--rule-hair) solid var(--cm-rule);
   background: var(--cm-surface-glass);
 }
 
@@ -983,7 +994,6 @@ body.cm-locked {
 
 .cm-family-cell {
   padding: var(--space-5);
-  border: var(--rule-hair) solid var(--cm-rule);
   background: var(--cm-bg-deep);
 }
 
@@ -1016,7 +1026,6 @@ body.cm-locked {
 
 .cm-event-item {
   padding: var(--space-6) var(--space-5);
-  border: var(--rule-hair) solid var(--cm-rule-gold);
   background: var(--cm-surface);
   display: flex;
   flex-direction: column;
@@ -1095,7 +1104,6 @@ body.cm-locked {
 }
 
 .cm-media-frame {
-  border: var(--rule-hair) solid var(--cm-rule-gold);
   background: var(--cm-bg-deep);
   overflow: hidden;
   max-width: 24rem;
@@ -1194,7 +1202,7 @@ body.cm-locked {
 
 .cm-wishes-list .wish-card {
   padding: var(--space-5);
-  border: var(--rule-hair) solid var(--cm-rule);
+  border: 0;
   background: var(--cm-bg-deep);
   color: var(--cm-ink);
   display: flex;
@@ -1264,7 +1272,6 @@ body.cm-locked {
 
 .cm-rsvp-row {
   padding: var(--space-4);
-  border: var(--rule-hair) solid var(--cm-rule);
   background: var(--cm-bg-deep);
   display: flex;
   flex-wrap: wrap;
@@ -1310,7 +1317,7 @@ body.cm-locked {
 .cm-meals {
   margin: 0;
   padding: var(--space-4);
-  border: var(--rule-hair) solid var(--cm-rule);
+  border: 0;
   background: var(--cm-bg-deep);
 }
 
@@ -1449,36 +1456,42 @@ body.cm-locked {
   color: var(--cm-gold);
 }
 
-.cm-footer-bar .studio-footer-links a {
+.cm-footer-bar .studio-footer-links a,
+.cm-footer-bar .studio-footer-links button {
   color: var(--cm-ink);
 }
 
 /* ---------- Floating Music FAB ---------- */
 .cm-music-fab {
   position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
+  top: 14px;
+  right: 14px;
   z-index: 50;
-  min-width: 44px;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--cm-radius);
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
   border: var(--rule-hair) solid var(--cm-gold);
   background: var(--cm-bg-deep);
   color: var(--cm-gold-2);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
   font-family: var(--font-body);
-  font-size: 0.875rem;
-  font-weight: 600;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.cm-music-fab.playing {
+  background: var(--cm-gold-2);
+  color: var(--cm-gold-ink);
+  border-color: var(--cm-gold-2);
 }
 
 .cm-music-fab:hover {
   background: var(--cm-surface);
   border-color: var(--cm-gold-2);
+  color: var(--cm-gold-2);
 }
 
 .cm-music-fab:active {

@@ -106,15 +106,6 @@ const metaDescription = getTemplateMetaDescription(template);
       </div>
     </div>
 
-    <!-- 2. Demo header -->
-    <header class="ph-demo-header ph-wrap">
-      <BrandLogo compact lightSurface />
-      <div>
-        <span>Fictional demo</span>
-        <a href="/#collection">All invitations</a>
-      </div>
-    </header>
-
     <main class="ph-column" id="main">
       <!-- 3. Hero with interactive 3D card -->
       <section class="ph-section ph-hero" aria-labelledby="invite-title">
@@ -390,11 +381,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
 
-        <div class="ph-guest-tools">
-          <button type="button" data-music class="ph-utility" hidden>Play music</button>
-          <button type="button" data-share class="ph-utility" hidden>Share demo link</button>
-          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
-        </div>
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="ph-status" data-status></p>
 
         <div class="ph-details-grid">
@@ -578,9 +565,11 @@ const metaDescription = getTemplateMetaDescription(template);
       <p class="ph-footer-couple">{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
       <div class="ph-demo-footer-bar">
         <BrandLogo lightSurface />
+        <a class="ph-made-with" href="/">Made with Shubhavele</a>
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
@@ -590,8 +579,10 @@ const metaDescription = getTemplateMetaDescription(template);
     <button
       class="ph-music-fab"
       type="button"
+      data-music
+      data-music-icon
       data-ph-music-fab
-      aria-label="Play or pause music"
+      aria-label="Play music"
       aria-pressed="false"
       hidden
     >
@@ -628,8 +619,6 @@ const metaDescription = getTemplateMetaDescription(template);
     const cover = root.querySelector<HTMLElement>('[data-ph-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ph-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-ph-music-fab]');
-    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
-    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
 
     /* ---------- Cover delegation & MutationObserver on scene class ---------- */
     let hideCoverTimer: number | undefined;
@@ -642,7 +631,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       if (opened) {
         document.body.classList.remove('ph-locked');
-        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+        if (musicFab) musicFab.hidden = false;
 
         const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
         if (instant) {
@@ -950,21 +939,6 @@ const metaDescription = getTemplateMetaDescription(template);
         closeLightbox();
       }
     });
-
-    /* ---------- Floating music button delegate ---------- */
-    if (musicFab && detailsMusicBtn && audio) {
-      const syncFab = () => {
-        const playing = !audio.paused;
-        musicFab.classList.toggle('playing', playing);
-        musicFab.setAttribute('aria-pressed', String(playing));
-      };
-      musicFab.addEventListener('click', () => {
-        detailsMusicBtn.click();
-      });
-      audio.addEventListener('play', syncFab);
-      audio.addEventListener('pause', syncFab);
-      syncFab();
-    }
 
     /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
     const syncAttributeGroup = (selector: string, attrs: string[]) => {

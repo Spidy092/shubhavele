@@ -39,7 +39,8 @@ img{display:block;width:100%;height:auto}
   gap: 0.15rem 1.15rem;
 }
 
-.studio-footer-links a {
+.studio-footer-links a,
+.studio-footer-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -47,4 +48,12 @@ img{display:block;width:100%;height:auto}
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.studio-footer-links button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }

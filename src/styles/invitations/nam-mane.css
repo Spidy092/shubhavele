@@ -310,9 +310,9 @@ html:not(.js) .nm-cover {
   color: var(--nm-ink-soft);
 }
 
-.nm-demo-header > div a,
 .nm-demo-footer-bar > a,
-.nm-demo-footer-bar .studio-footer-links a {
+.nm-demo-footer-bar .studio-footer-links a,
+.nm-demo-footer-bar .studio-footer-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -434,8 +434,7 @@ html.js .nm-rv.in {
   padding: 10px 14px;
   background: var(--nm-leaf-dark);
   color: var(--nm-chalk);
-  border-bottom: 3px solid var(--nm-brass);
-  border-radius: 10px 10px 0 0;
+  border-radius: 10px;
 }
 
 .nm-greeting-pill {
@@ -448,10 +447,9 @@ html.js .nm-rv.in {
 
 .nm-lang-toggle {
   display: inline-flex;
-  border: 1px solid var(--nm-brass-bright);
   border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 253, 247, 0.1);
+  background: rgba(255, 253, 247, 0.14);
 }
 
 .nm-lang-toggle button {
@@ -480,36 +478,36 @@ html.js .nm-rv.in {
   grid-template-columns: 1fr;
   gap: 24px;
   align-items: center;
-  padding: 20px 14px 26px;
-  background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
-  border-top: 0;
-  border-radius: 0 0 12px 12px;
-  box-shadow: var(--nm-shadow);
+  padding: 20px 0 26px;
+  background: transparent;
 }
 
 @media (min-width: 820px) {
   .nm-hero-grid {
     grid-template-columns: 0.95fr 1.05fr;
     gap: 36px;
-    padding: 34px 34px 38px;
+    padding: 34px 0 38px;
   }
 }
 
 .nm-scene {
   position: relative;
-  width: min(400px, 100%);
-  margin: 0 auto;
-  padding: 10px 12px 12px;
-  border-radius: 12px;
-  background: var(--nm-teak);
-  border: 2px solid var(--nm-teak-dark);
-  box-shadow: var(--nm-shadow);
+  width: calc(100% + 1.5rem);
+  margin: 0 -0.75rem;
+  padding: 0;
   perspective: 1200px;
+}
+
+@media (min-width: 820px) {
+  .nm-scene {
+    width: 100%;
+    margin: 0;
+  }
 }
 
 .nm-scene-toran {
   margin-bottom: 6px;
+  padding-inline: 0.75rem;
 }
 
 .nm-scene-toran svg {
@@ -526,11 +524,17 @@ html.js .nm-rv.in {
 .nm-scene-img {
   width: 100%;
   display: block;
-  border-radius: 6px;
+  border-radius: 0;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   backface-visibility: hidden;
   transition: transform 0.72s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@media (min-width: 820px) {
+  .nm-scene-img {
+    border-radius: 8px;
+  }
 }
 
 .nm-scene.flipped .nm-scene-img {
@@ -662,12 +666,6 @@ html.js .nm-rv.in {
   margin-top: 20px;
 }
 
-@media (max-width: 760px) {
-  .nm-stage-actions {
-    padding-right: 58px;
-  }
-}
-
 /* ---------- Buttons & Cards ---------- */
 .nm-btn {
   display: inline-flex;
@@ -754,9 +752,7 @@ html.js .nm-rv.in {
 
 .nm-card {
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-brass);
   border-radius: 12px;
-  box-shadow: var(--nm-shadow);
   padding: 20px 14px;
 }
 
@@ -774,9 +770,7 @@ html.js .nm-rv.in {
   align-items: center;
   padding: 18px 14px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
   border-radius: 12px;
-  box-shadow: var(--nm-shadow);
 }
 
 @media (min-width: 720px) {
@@ -791,7 +785,6 @@ html.js .nm-rv.in {
   margin: 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid var(--nm-brass);
 }
 
 .nm-story-art img {
@@ -844,10 +837,7 @@ html.js .nm-rv.in {
 .nm-milestone {
   padding: 18px 16px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-brass);
-  border-top: 4px solid var(--nm-leaf);
   border-radius: 10px;
-  box-shadow: var(--nm-shadow);
   min-width: 0;
 }
 
@@ -906,7 +896,6 @@ html.js .nm-rv.in {
 .nm-dayof-banner {
   padding: 10px 18px;
   border-radius: 999px;
-  border: 1.5px solid var(--nm-brass);
   background: var(--nm-clay-bright);
   color: var(--nm-teak-dark);
   font-size: 0.92rem;
@@ -936,8 +925,6 @@ html.js .nm-rv.in {
   padding: 20px 16px 26px;
   border-radius: 12px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
-  box-shadow: var(--nm-shadow);
 }
 
 @media (min-width: 600px) {
@@ -1005,7 +992,6 @@ html.js .nm-rv.in {
   padding: 12px 14px;
   border-radius: 10px;
   background: var(--nm-clay);
-  border: 1px solid var(--nm-clay-deep);
 }
 
 @media (min-width: 560px) {
@@ -1056,8 +1042,6 @@ html.js .nm-rv.in {
   padding: 20px 16px;
   border-radius: 12px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
-  box-shadow: var(--nm-shadow);
 }
 
 @media (min-width: 720px) {
@@ -1092,7 +1076,6 @@ html.js .nm-rv.in {
 .nm-venue-art {
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid var(--nm-brass);
 }
 
 .nm-venue-art img {
@@ -1102,60 +1085,39 @@ html.js .nm-rv.in {
   display: block;
 }
 
-/* ---------- (5) Countdown — Brass Door-Knocker Tiles ---------- */
+/* ---------- (5) Countdown — Borderless Row ---------- */
 .nm-knocker-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  max-width: 44rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  max-width: 34rem;
   margin: 0 auto;
-}
-
-@media (min-width: 600px) {
-  .nm-knocker-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  padding-block: 10px;
+  border-top: 1px solid rgba(79, 45, 24, 0.2);
+  border-bottom: 1px solid rgba(79, 45, 24, 0.2);
 }
 
 .nm-knocker-tile {
-  padding: 20px 10px 16px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, var(--nm-teak) 0%, var(--nm-teak-dark) 100%);
-  border: 2px solid var(--nm-brass);
-  box-shadow: var(--nm-shadow);
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   text-align: center;
 }
 
+.nm-knocker-tile + .nm-knocker-tile {
+  border-left: 1px solid rgba(79, 45, 24, 0.16);
+}
+
 .nm-knocker-ring {
-  position: relative;
-  width: 86px;
-  height: 86px;
-  border-radius: 50%;
-  border: 4px solid var(--nm-brass-bright);
-  background: var(--nm-clay-bright);
-  box-shadow: inset 0 2px 6px rgba(46, 33, 24, 0.25), 0 6px 12px rgba(0, 0, 0, 0.25);
   display: grid;
   place-items: center;
 }
 
-.nm-knocker-ring::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--nm-brass-bright);
-  border: 2px solid var(--nm-teak-dark);
-}
-
 .nm-cd-num {
   font-family: var(--nm-serif);
-  font-size: clamp(1.85rem, 5.5vw, 2.35rem);
+  font-size: clamp(1.85rem, 5.5vw, 2.65rem);
   font-weight: 700;
   line-height: 1;
   color: var(--nm-teak-dark);
@@ -1166,7 +1128,7 @@ html.js .nm-rv.in {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   font-weight: 700;
-  color: var(--nm-brass-bright);
+  color: var(--nm-terracotta-dark);
 }
 
 .nm-countdown {
@@ -1194,10 +1156,8 @@ html.js .nm-rv.in {
 .nm-gallery-card {
   margin: 0;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: var(--nm-shadow);
   min-width: 0;
 }
 
@@ -1323,9 +1283,6 @@ html.js .nm-rv.in {
   padding: 18px 16px;
   border-radius: 10px;
   background: var(--nm-clay-bright);
-  border: 1px solid var(--nm-clay-deep);
-  border-left: 4px solid var(--nm-terracotta);
-  box-shadow: var(--nm-shadow);
 }
 
 .nm-wishes-list .wish-card p {
@@ -1350,7 +1307,6 @@ html.js .nm-rv.in {
   padding: 20px 16px;
   border-radius: 12px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-brass);
   display: grid;
   gap: 12px;
 }
@@ -1438,8 +1394,6 @@ html.js .nm-rv.in {
   padding: 22px 18px;
   border-radius: 12px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-teak);
-  box-shadow: var(--nm-shadow);
 }
 
 @media (min-width: 580px) {
@@ -1516,8 +1470,6 @@ html.js .nm-rv.in {
 .nm-edit-section details {
   border-radius: 12px;
   background: var(--nm-clay-bright);
-  border: 1.5px solid var(--nm-brass);
-  box-shadow: var(--nm-shadow);
   padding: 14px 16px;
 }
 
@@ -1633,23 +1585,23 @@ html.js .nm-rv.in {
   gap: 1rem;
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1.5px solid var(--nm-teak);
+  border-top: 1px solid rgba(79, 45, 24, 0.2);
 }
 
 /* ---------- Floating Music Button ---------- */
 .nm-music-fab {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 14px;
+  right: 14px;
   z-index: 50;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid var(--nm-brass-bright);
+  border: 1.5px solid var(--nm-brass-bright);
   background: var(--nm-teak-dark);
   color: var(--nm-chalk);
-  box-shadow: 0 12px 24px rgba(46, 33, 24, 0.34);
+  box-shadow: 0 8px 20px rgba(46, 33, 24, 0.28);
   display: grid;
   place-items: center;
 }
@@ -1702,11 +1654,9 @@ html.js .nm-rv.in {
   position: relative;
   max-width: 34rem;
   margin: 18px auto 0;
-  border: 2px solid var(--nm-brass);
   border-radius: 12px;
   background: var(--nm-clay-bright);
   overflow: hidden;
-  box-shadow: var(--nm-shadow);
 }
 
 .nm-scratch-under {

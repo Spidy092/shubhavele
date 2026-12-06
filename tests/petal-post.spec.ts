@@ -409,19 +409,18 @@ test('petal-post music: single load attempt logged, envelope tap starts song, to
   await page.waitForTimeout(450);
   const stateAfterTap = await page.evaluate(() => {
     const audio = document.querySelector('[data-audio]') as HTMLAudioElement;
-    const btn = document.querySelector('[data-music]') as HTMLButtonElement;
+    const musicBtns = document.querySelectorAll('[data-music]');
     const fab = document.querySelector('[data-pp-music-fab]') as HTMLButtonElement;
-    const br = btn.getBoundingClientRect();
     const fr = fab.getBoundingClientRect();
     return {
       audioCount: document.querySelectorAll('audio').length,
+      musicBtnCount: musicBtns.length,
+      isSameEl: musicBtns[0] === fab,
       src: audio.getAttribute('src'),
       paused: audio.paused,
       volume: audio.volume,
       loop: audio.loop,
-      btnText: btn.textContent?.trim(),
-      btnW: br.width,
-      btnH: br.height,
+      btnLabel: fab.getAttribute('aria-label'),
       fabW: fr.width,
       fabH: fr.height,
       fabVisible: !fab.hidden && getComputedStyle(fab).display !== 'none',
@@ -429,23 +428,23 @@ test('petal-post music: single load attempt logged, envelope tap starts song, to
   });
 
   expect(stateAfterTap.audioCount).toBe(1);
+  expect(stateAfterTap.musicBtnCount).toBe(1);
+  expect(stateAfterTap.isSameEl).toBe(true);
   expect(stateAfterTap.src).toBe('/audio/bollywood-romance.mp3');
   expect(stateAfterTap.paused).toBe(false);
   expect(stateAfterTap.volume).toBeCloseTo(0.35, 2);
   expect(stateAfterTap.loop).toBe(true);
-  expect(stateAfterTap.btnText).toBe('Pause music');
-  expect(stateAfterTap.btnW).toBeGreaterThanOrEqual(44);
-  expect(stateAfterTap.btnH).toBeGreaterThanOrEqual(44);
+  expect(stateAfterTap.btnLabel).toBe('Pause music');
   expect(stateAfterTap.fabVisible).toBe(true);
   expect(stateAfterTap.fabW).toBeGreaterThanOrEqual(44);
   expect(stateAfterTap.fabH).toBeGreaterThanOrEqual(44);
 
   await page.locator('[data-music]').click();
-  await expect(page.locator('[data-music]')).toHaveText('Play music');
+  await expect(page.locator('[data-music]')).toHaveAttribute('aria-label', 'Play music');
   expect(await page.evaluate(() => (document.querySelector('[data-audio]') as HTMLAudioElement).paused)).toBe(true);
 
   await page.locator('[data-music]').click();
-  await expect(page.locator('[data-music]')).toHaveText('Pause music');
+  await expect(page.locator('[data-music]')).toHaveAttribute('aria-label', 'Pause music');
   expect(await page.evaluate(() => (document.querySelector('[data-audio]') as HTMLAudioElement).paused)).toBe(false);
 
   await page.locator('[data-replay]').click();

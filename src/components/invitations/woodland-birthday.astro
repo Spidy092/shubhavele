@@ -76,15 +76,6 @@ const metaDescription = getTemplateMetaDescription(template);
       data-ambient-colors="#5a6b3a,#7a9a4d,#6b4a2f,#d97b2f,#f5b921"
       aria-hidden="true"
     ></canvas>
-    <!-- Demo header -->
-    <header class="wb-demo-header wb-wrap">
-      <BrandLogo compact />
-      <div>
-        <span>Fictional demo</span>
-        <a href="/#collection">All invitations</a>
-      </div>
-    </header>
-
     <main class="wb-main" id="main">
       <!-- 1. Hero (Book chapter opening, NO full-screen cover) -->
       <section class="wb-section wb-hero" aria-labelledby="invite-title">
@@ -337,11 +328,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
 
-        <div class="wb-guest-tools">
-          <button type="button" data-music class="wb-utility" hidden>Play music</button>
-          <button type="button" data-share class="wb-utility" hidden>Share demo link</button>
-          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
-        </div>
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="wb-status" data-status></p>
 
         <div class="wb-details-grid">
@@ -507,8 +494,10 @@ const metaDescription = getTemplateMetaDescription(template);
       <div class="wb-demo-footer-bar">
         <BrandLogo />
         <div class="studio-footer-links">
+          <a class="wb-made-with" href="/">Made with Shubhavele</a>
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
@@ -519,7 +508,9 @@ const metaDescription = getTemplateMetaDescription(template);
       class="wb-music-fab"
       type="button"
       data-wb-music-fab
-      aria-label="Play or pause music"
+      data-music
+      data-music-icon
+      aria-label="Play music"
       aria-pressed="false"
       hidden
     >
@@ -555,8 +546,6 @@ const metaDescription = getTemplateMetaDescription(template);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-wb-music-fab]');
-    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
-    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
 
     /* ---------- Simple birthday RSVP form (local only, no network) ---------- */
     const wbRsvpForm = root.querySelector<HTMLFormElement>('[data-wb-rsvp]');
@@ -636,20 +625,9 @@ const metaDescription = getTemplateMetaDescription(template);
       }
     });
 
-    /* ---------- Floating music button delegate ---------- */
-    if (musicFab && detailsMusicBtn && audio) {
+    /* ---------- Floating music button visibility (direct [data-music]) ---------- */
+    if (musicFab) {
       musicFab.hidden = false;
-      const syncFab = () => {
-        const playing = !audio.paused;
-        musicFab.classList.toggle('playing', playing);
-        musicFab.setAttribute('aria-pressed', String(playing));
-      };
-      musicFab.addEventListener('click', () => {
-        detailsMusicBtn.click();
-      });
-      audio.addEventListener('play', syncFab);
-      audio.addEventListener('pause', syncFab);
-      syncFab();
     }
 
     /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */

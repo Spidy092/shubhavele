@@ -354,9 +354,9 @@ html:not(.js) .sk-cover {
   color: var(--sk-ink-soft);
 }
 
-.sk-demo-header > div a,
 .sk-demo-footer-bar > a,
-.sk-demo-footer-bar .studio-footer-links a {
+.sk-demo-footer-bar .studio-footer-links a,
+.sk-demo-footer-bar .studio-footer-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -408,10 +408,7 @@ html:not(.js) .sk-cover {
   margin-bottom: 24px;
   background: var(--sk-wine);
   color: var(--sk-paper);
-  border-top: 3px solid var(--sk-gold);
-  border-bottom: 3px solid var(--sk-terracotta);
   border-radius: 10px;
-  box-shadow: var(--sk-shadow);
 }
 
 @media (min-width: 760px) {
@@ -476,7 +473,6 @@ html:not(.js) .sk-cover {
   align-items: center;
   justify-content: center;
   max-width: 24rem;
-  border: 1px solid var(--sk-gold);
 }
 
 .sk-kolam-divider svg {
@@ -530,8 +526,7 @@ html.js .sk-rv.in {
   padding: 10px 16px;
   background: var(--sk-wine);
   color: var(--sk-paper);
-  border-bottom: 3px solid var(--sk-gold);
-  border-radius: 10px 10px 0 0;
+  border-radius: 10px;
 }
 
 .sk-masthead-edition {
@@ -544,10 +539,9 @@ html.js .sk-rv.in {
 
 .sk-lang-toggle {
   display: inline-flex;
-  border: 1px solid var(--sk-gold-soft);
   border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 253, 248, 0.12);
+  background: rgba(255, 253, 248, 0.14);
 }
 
 .sk-lang-toggle button {
@@ -576,19 +570,15 @@ html.js .sk-rv.in {
   grid-template-columns: 1fr;
   gap: 26px;
   align-items: center;
-  padding: 24px 16px 28px;
-  background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
-  border-top: 0;
-  border-radius: 0 0 12px 12px;
-  box-shadow: var(--sk-shadow);
+  padding: 24px 0 28px;
+  background: transparent;
 }
 
 @media (min-width: 820px) {
   .sk-hero-frame {
     grid-template-columns: 1.05fr 0.95fr;
     gap: 36px;
-    padding: 36px 36px 40px;
+    padding: 36px 0 40px;
   }
 }
 
@@ -654,22 +644,19 @@ html.js .sk-rv.in {
   margin-top: 22px;
 }
 
-@media (max-width: 760px) {
-  .sk-stage-actions {
-    padding-right: 60px;
-  }
-}
-
 .sk-scene {
   position: relative;
-  width: min(410px, 100%);
-  margin: 0 auto;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--sk-terracotta);
-  border: 2px solid var(--sk-wine);
-  box-shadow: var(--sk-shadow);
+  width: calc(100% + 1.75rem);
+  margin: 0 -0.875rem;
+  padding: 0;
   perspective: 1200px;
+}
+
+@media (min-width: 820px) {
+  .sk-scene {
+    width: 100%;
+    margin: 0;
+  }
 }
 
 .sk-scene-inner {
@@ -680,11 +667,17 @@ html.js .sk-rv.in {
 .sk-scene-img {
   width: 100%;
   display: block;
-  border-radius: 6px;
+  border-radius: 0;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   backface-visibility: hidden;
   transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@media (min-width: 820px) {
+  .sk-scene-img {
+    border-radius: 8px;
+  }
 }
 
 .sk-scene.flipped .sk-scene-img {
@@ -764,7 +757,6 @@ html.js .sk-rv.in {
   margin-top: 20px;
   padding: 18px 20px;
   background: var(--sk-paper-bright);
-  border: 1px solid var(--sk-gold);
   border-radius: 10px;
 }
 
@@ -883,9 +875,7 @@ html.js .sk-rv.in {
 
 .sk-card {
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-gold);
   border-radius: 12px;
-  box-shadow: var(--sk-shadow);
   padding: 22px 16px;
 }
 
@@ -940,9 +930,7 @@ html.js .sk-rv.in {
 .sk-story-editorial {
   padding: 22px 18px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
   border-radius: 12px;
-  box-shadow: var(--sk-shadow);
   min-width: 0;
 }
 
@@ -958,7 +946,6 @@ html.js .sk-rv.in {
   margin: 18px 0 0;
   border-radius: 8px;
   overflow: hidden;
-  border: 2px solid var(--sk-gold);
 }
 
 .sk-story-art img {
@@ -969,9 +956,7 @@ html.js .sk-rv.in {
 .sk-steps-panel {
   padding: 22px 18px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-gold);
   border-radius: 12px;
-  box-shadow: var(--sk-shadow);
   min-width: 0;
 }
 
@@ -1054,7 +1039,6 @@ html.js .sk-rv.in {
 .sk-dayof-banner {
   padding: 10px 20px;
   border-radius: 999px;
-  border: 1.5px solid var(--sk-gold);
   background: var(--sk-paper-bright);
   color: var(--sk-wine-dark);
   font-size: 0.92rem;
@@ -1084,8 +1068,6 @@ html.js .sk-rv.in {
   padding: 22px 16px 26px;
   border-radius: 12px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
-  box-shadow: var(--sk-shadow);
 }
 
 @media (min-width: 600px) {
@@ -1179,8 +1161,6 @@ html.js .sk-rv.in {
   padding: 22px 18px;
   border-radius: 12px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
-  box-shadow: var(--sk-shadow);
 }
 
 @media (min-width: 720px) {
@@ -1215,7 +1195,6 @@ html.js .sk-rv.in {
 .sk-venue-art {
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid var(--sk-gold);
 }
 
 .sk-venue-art img {
@@ -1239,10 +1218,8 @@ html.js .sk-rv.in {
 .sk-swatch-card {
   margin: 0;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: var(--sk-shadow);
   min-width: 0;
 }
 
@@ -1254,7 +1231,6 @@ html.js .sk-rv.in {
     var(--sk-wine) 12px 18px,
     var(--sk-gold-soft) 18px 26px
   );
-  border-bottom: 1.5px solid var(--sk-wine);
 }
 
 .sk-gallery-trigger {
@@ -1359,79 +1335,53 @@ html.js .sk-rv.in {
   outline-offset: 3px;
 }
 
-/* ---------- (6) Countdown — Kolam Dot-Grid of 4 Tiles ---------- */
+/* ---------- (6) Countdown — Borderless Row ---------- */
 .sk-kolam-countdown {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  max-width: 44rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  max-width: 34rem;
   margin: 0 auto;
-}
-
-@media (min-width: 600px) {
-  .sk-kolam-countdown {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  padding-block: 10px;
+  border-top: 1px solid rgba(107, 31, 46, 0.2);
+  border-bottom: 1px solid rgba(107, 31, 46, 0.2);
 }
 
 .sk-cd-tile {
   position: relative;
-  padding: 22px 12px 18px;
-  border-radius: 10px;
-  background: var(--sk-terracotta);
-  border: 2px solid var(--sk-wine);
-  color: var(--sk-chalk);
+  padding: 8px 6px;
+  background: transparent;
+  color: var(--sk-wine);
   text-align: center;
-  box-shadow: var(--sk-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
 }
 
+.sk-cd-tile + .sk-cd-tile {
+  border-left: 1px solid rgba(107, 31, 46, 0.16);
+}
+
 .sk-cd-dots {
-  position: absolute;
-  inset: 8px;
-  pointer-events: none;
+  display: none;
 }
-
-.sk-cd-dots i {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--sk-chalk);
-  opacity: 0.9;
-}
-
-.sk-cd-dots i:nth-child(1) { top: 0; left: 0; }
-.sk-cd-dots i:nth-child(2) { top: 0; right: 0; }
-.sk-cd-dots i:nth-child(3) { bottom: 0; left: 0; }
-.sk-cd-dots i:nth-child(4) { bottom: 0; right: 0; }
 
 .sk-cd-num {
   font-family: var(--sk-serif);
-  font-size: clamp(2rem, 6vw, 2.8rem);
+  font-size: clamp(1.85rem, 5.5vw, 2.75rem);
   font-weight: 700;
   line-height: 1;
-  color: var(--sk-chalk);
-  background: var(--sk-wine-dark);
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--sk-gold);
-  min-width: 64px;
+  color: var(--sk-wine);
 }
 
 .sk-cd-lbl {
-  margin-top: 6px;
+  margin-top: 2px;
   font-size: 0.72rem;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   font-weight: 700;
-  color: var(--sk-chalk);
-  background: rgba(46, 26, 18, 0.72);
-  padding: 2px 8px;
-  border-radius: 4px;
+  color: var(--sk-terracotta-dark);
 }
 
 .sk-countdown {
@@ -1461,7 +1411,6 @@ html.js .sk-rv.in {
   padding: 14px;
   border-radius: 10px;
   background: var(--sk-paper);
-  border: 1px solid var(--sk-paper-deep);
 }
 
 @media (min-width: 540px) {
@@ -1521,7 +1470,7 @@ html.js .sk-rv.in {
 .sk-rsvp-meals {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--sk-paper-deep);
+  border: 0;
   border-radius: 10px;
   background: var(--sk-paper);
 }
@@ -1592,9 +1541,6 @@ html.js .sk-rv.in {
   padding: 18px 16px;
   border-radius: 10px;
   background: var(--sk-paper-bright);
-  border: 1px solid var(--sk-paper-deep);
-  border-top: 4px solid var(--sk-wine);
-  box-shadow: var(--sk-shadow);
 }
 
 .sk-wishes-list .wish-card p {
@@ -1619,7 +1565,6 @@ html.js .sk-rv.in {
   padding: 20px 18px;
   border-radius: 12px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-gold);
   display: grid;
   gap: 12px;
 }
@@ -1668,8 +1613,6 @@ html.js .sk-rv.in {
   padding: 24px 20px;
   border-radius: 12px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-wine);
-  box-shadow: var(--sk-shadow);
 }
 
 @media (min-width: 580px) {
@@ -1746,8 +1689,6 @@ html.js .sk-rv.in {
 .sk-edit-section details {
   border-radius: 12px;
   background: var(--sk-paper-bright);
-  border: 1.5px solid var(--sk-gold);
-  box-shadow: var(--sk-shadow);
   padding: 14px 18px;
 }
 
@@ -1865,23 +1806,23 @@ html.js .sk-rv.in {
   gap: 1rem;
   margin-top: 26px;
   padding-top: 18px;
-  border-top: 1.5px solid var(--sk-wine);
+  border-top: 1px solid rgba(107, 31, 46, 0.2);
 }
 
 /* ---------- Floating Music Button ---------- */
 .sk-music-fab {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 14px;
+  right: 14px;
   z-index: 50;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid var(--sk-gold);
+  border: 1.5px solid var(--sk-gold);
   background: var(--sk-wine);
   color: var(--sk-chalk);
-  box-shadow: 0 12px 24px rgba(46, 26, 18, 0.34);
+  box-shadow: 0 8px 20px rgba(46, 26, 18, 0.28);
   display: grid;
   place-items: center;
 }
@@ -1934,10 +1875,8 @@ html.js .sk-rv.in {
   position: relative;
   max-width: 34rem;
   margin: 18px auto 0;
-  border: 2px solid var(--sk-wine);
   background: var(--sk-paper-bright);
   overflow: hidden;
-  box-shadow: var(--sk-shadow);
 }
 
 .sk-scratch-under {

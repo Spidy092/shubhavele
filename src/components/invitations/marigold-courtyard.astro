@@ -119,15 +119,6 @@ const metaDescription = getTemplateMetaDescription(template);
     </div>
     <canvas class="mc-burst-canvas" data-mc-burst aria-hidden="true"></canvas>
 
-    <!-- Demo header -->
-    <header class="mc-demo-header mc-wrap">
-      <BrandLogo compact />
-      <div>
-        <span>Fictional demo</span>
-        <a href="/#collection">All invitations</a>
-      </div>
-    </header>
-
     <main class="mc-column" id="main">
       <!-- (1) Hero with garland-framed scene + flip card back -->
       <section class="mc-section mc-hero" aria-labelledby="invite-title">
@@ -285,11 +276,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
 
-        <div class="mc-guest-tools">
-          <button type="button" data-music class="mc-utility" hidden>Play music</button>
-          <button type="button" data-share class="mc-utility" hidden>Share demo link</button>
-          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
-        </div>
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="mc-status" data-status></p>
 
         {template.schedule.length > 0 && (
@@ -588,9 +575,11 @@ const metaDescription = getTemplateMetaDescription(template);
       <p class="mc-hashtag">#TaraWedsArjun</p>
       <div class="mc-demo-footer-bar">
         <BrandLogo />
+        <a class="mc-made-with" href="/">Made with Shubhavele</a>
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
@@ -600,8 +589,10 @@ const metaDescription = getTemplateMetaDescription(template);
     <button
       class="mc-music-fab"
       type="button"
+      data-music
+      data-music-icon
       data-mc-music-fab
-      aria-label="Play or pause music"
+      aria-label="Play music"
       aria-pressed="false"
       hidden
     >
@@ -638,8 +629,6 @@ const metaDescription = getTemplateMetaDescription(template);
     const cover = root.querySelector<HTMLElement>('[data-mc-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-mc-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-mc-music-fab]');
-    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
-    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
 
     const PETAL_COLORS = ['#e88b23', '#f4b53f', '#ffd26a', '#d86e16', '#3d6b35'];
 
@@ -712,7 +701,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       if (opened) {
         document.body.classList.remove('mc-locked');
-        if (musicFab && detailsMusicBtn) musicFab.hidden = false;
+        if (musicFab) musicFab.hidden = false;
 
         const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
         if (instant) {
@@ -812,20 +801,5 @@ const metaDescription = getTemplateMetaDescription(template);
         closeLightbox();
       }
     });
-
-    /* ---------- Floating music button delegate ---------- */
-    if (musicFab && detailsMusicBtn && audio) {
-      const syncFab = () => {
-        const playing = !audio.paused;
-        musicFab.classList.toggle('playing', playing);
-        musicFab.setAttribute('aria-pressed', String(playing));
-      };
-      musicFab.addEventListener('click', () => {
-        detailsMusicBtn.click();
-      });
-      audio.addEventListener('play', syncFab);
-      audio.addEventListener('pause', syncFab);
-      syncFab();
-    }
   }
 </script>

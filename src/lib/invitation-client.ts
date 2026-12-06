@@ -1096,9 +1096,16 @@ export function wireInvitation(root: HTMLElement) {
     let loadAttempted = false;
     let removeFirstGesture: (() => void) | undefined;
     const syncMusic = () => {
+      const playing = !audio.paused;
+      const label = playing ? 'Pause music' : 'Play music';
       for (const musicButton of musicButtons) {
-        musicButton.setAttribute('aria-pressed', String(!audio.paused));
-        musicButton.textContent = audio.paused ? 'Play music' : 'Pause music';
+        musicButton.setAttribute('aria-pressed', String(playing));
+        musicButton.classList.toggle('playing', playing);
+        if (musicButton.hasAttribute('data-music-icon')) {
+          musicButton.setAttribute('aria-label', label);
+        } else {
+          musicButton.textContent = label;
+        }
       }
     };
     const markStarted = () => {
@@ -1128,7 +1135,9 @@ export function wireInvitation(root: HTMLElement) {
     audio.addEventListener('play', syncMusic);
     audio.addEventListener('pause', syncMusic);
     for (const musicButton of musicButtons) {
-      musicButton.hidden = false;
+      if (!musicButton.hasAttribute('data-music-icon')) {
+        musicButton.hidden = false;
+      }
       musicButton.addEventListener('click', () => {
         markStarted();
         if (audio.paused) void playMusic();

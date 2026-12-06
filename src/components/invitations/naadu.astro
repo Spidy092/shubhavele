@@ -135,15 +135,6 @@ const metaDescription = getTemplateMetaDescription(template);
       </defs>
     </svg>
 
-    <!-- Demo header -->
-    <header class="na-demo-header na-wrap">
-      <BrandLogo compact />
-      <div>
-        <span>Fictional demo</span>
-        <a href="/#collection">All invitations</a>
-      </div>
-    </header>
-
     <main class="na-column" id="main">
       <!-- 1. Cover / hero + ticket gate -->
       <section class="na-hero" aria-labelledby="invite-title">
@@ -243,11 +234,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <div class="na-dayof-banner" data-dayof-banner data-event-day={eventDay}>
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
         </div>
-        <div class="na-guest-tools">
-          <button type="button" data-music class="na-utility" hidden>Play music</button>
-          <button type="button" data-share class="na-utility" hidden>Share demo link</button>
-          <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
-        </div>
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="na-status" data-status></p>
         <div class="na-details-grid">
           {template.schedule.length > 0 && (
@@ -618,9 +605,6 @@ const metaDescription = getTemplateMetaDescription(template);
           <p class="na-wish-status" role="status" data-wish-status></p>
           <p class="na-wish-note">Your wish will be shown on this invitation (demo only, nothing stored or sent).</p>
         </form>
-        <div class="na-share-row na-rv">
-          <button type="button" class="na-btn na-btn--solid" data-share hidden>Share the invitation</button>
-        </div>
       </section>
 
       <!-- 13. Edit section -->
@@ -663,34 +647,29 @@ const metaDescription = getTemplateMetaDescription(template);
       <p class="na-hashtag na-rv na-d3">#AnandWedsDivya</p>
       <div class="na-demo-footer-bar">
         <BrandLogo />
+        <a class="na-made-with" href="/">Made with Shubhavele</a>
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
     </footer>
 
-    <!-- Floating music + share buttons (bottom-left, like the demo) -->
+    <!-- Floating music button (top-right) -->
     <div class="na-fabs">
       <button
         class="na-fab na-fab--music"
         type="button"
+        data-music
+        data-music-icon
         data-na-music-fab
-        aria-label="Play or pause music"
+        aria-label="Play music"
         aria-pressed="false"
         hidden
       >
         <span aria-hidden="true">♪</span>
-      </button>
-      <button
-        class="na-fab na-fab--share"
-        type="button"
-        data-na-share-fab
-        aria-label="Share the invitation"
-        hidden
-      >
-        <span aria-hidden="true">↗</span>
       </button>
     </div>
 
@@ -723,10 +702,8 @@ const metaDescription = getTemplateMetaDescription(template);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-na-music-fab]');
-    const shareFab = root.querySelector<HTMLButtonElement>('[data-na-share-fab]');
-    const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
-    const detailsShareBtn = root.querySelector<HTMLButtonElement>('[data-share]');
-    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
+
+    if (musicFab) musicFab.hidden = false;
 
     /* ---------- Ticket punch state ---------- */
     // The shared client adds .opened to the scene when the ticket is punched;
@@ -739,8 +716,6 @@ const metaDescription = getTemplateMetaDescription(template);
       const syncPunch = () => {
         const opened = scene.classList.contains('opened');
         root.classList.toggle('na-punched', opened);
-        if (musicFab) musicFab.hidden = !opened;
-        if (shareFab) shareFab.hidden = !opened;
         if (opened && !wasOpened && !reducedMotion.matches) {
           window.clearTimeout(punchTimer);
           root.classList.add('na-punching');
@@ -1279,25 +1254,5 @@ const metaDescription = getTemplateMetaDescription(template);
         chaiScene.classList.remove('na-sipping');
       }, 3200);
     });
-
-    /* ---------- Floating music / share buttons delegate ---------- */
-    if (musicFab && detailsMusicBtn && audio) {
-      const syncFab = () => {
-        const playing = !audio.paused;
-        musicFab.classList.toggle('playing', playing);
-        musicFab.setAttribute('aria-pressed', String(playing));
-      };
-      musicFab.addEventListener('click', () => {
-        detailsMusicBtn.click();
-      });
-      audio.addEventListener('play', syncFab);
-      audio.addEventListener('pause', syncFab);
-      syncFab();
-    }
-    if (shareFab && detailsShareBtn) {
-      shareFab.addEventListener('click', () => {
-        detailsShareBtn.click();
-      });
-    }
   }
 </script>

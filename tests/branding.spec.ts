@@ -19,8 +19,18 @@ test('approved branding loads at its original aspect ratio without crowding navi
       await page.setViewportSize({width, height: 860});
       await page.goto(path);
       const links = page.getByRole('link', {name:'Shubhavele home'});
-      await expect(links).toHaveCount(2);
-      for (const [position, link] of (await links.all()).entries()) {
+      if (path === '/') {
+        await expect(links).toHaveCount(2);
+        const nav = await page.getByRole('navigation', {name:'Main navigation'}).boundingBox();
+        const logo = await links.first().boundingBox();
+        expect(logo!.x + logo!.width).toBeLessThan(nav!.x);
+      } else {
+        await expect(links).toHaveCount(1);
+        await expect(page.locator('header')).toHaveCount(0);
+        await expect(page.getByRole('link', {name:'Made with Shubhavele', exact:true})).toHaveAttribute('href', '/');
+        await expect(page.getByRole('link', {name:'Browse more invitations', exact:true})).toHaveAttribute('href', '/#collection');
+      }
+      for (const link of await links.all()) {
         await expect(link).toHaveAttribute('href','/');
         const art = await link.getByRole('img', {name:'Shubhavele'}).evaluate(async img => {
           const image = img as HTMLImageElement;
@@ -28,15 +38,9 @@ test('approved branding loads at its original aspect ratio without crowding navi
           const rect = image.getBoundingClientRect();
           return {src: new URL(image.currentSrc).pathname, natural: image.naturalWidth / image.naturalHeight, rendered: rect.width / rect.height};
         });
-        const compact = path !== '/' && position === 0 && width <= 480;
-        expect(art.src).toBe(compact ? '/brand/brand-symbol.webp' : '/brand/logo-transparent.webp');
+        expect(art.src).toBe('/brand/logo-transparent.webp');
         expect(art.rendered).toBeCloseTo(art.natural, 2);
       }
-      const logo = await links.first().boundingBox();
-      const nav = await (path === '/'
-        ? page.getByRole('navigation', {name:'Main navigation'})
-        : page.getByRole('link', {name:'All invitations',exact:true})).boundingBox();
-      expect(logo!.x + logo!.width).toBeLessThan(nav!.x);
       const {scrollWidth, clientWidth} = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,

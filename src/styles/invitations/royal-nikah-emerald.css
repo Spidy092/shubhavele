@@ -390,17 +390,21 @@ html.js .rne-cover--open {
   justify-content: center;
   min-height: 44px;
   padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: transparent;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--rne-gold-2);
   text-decoration: underline;
   text-underline-offset: 0.22em;
+  cursor: pointer;
 }
 
 /* ---------- Main & Hero ---------- */
 .rne-main {
   position: relative;
   z-index: 2;
+  overflow-x: clip;
   padding-bottom: var(--space-16);
 }
 
@@ -451,11 +455,13 @@ html.js .rne-cover--open {
 }
 
 .rne-cd-unit {
-  padding: var(--space-2) var(--space-2);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--space-2);
-  background: var(--rne-surface-soft);
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
   text-align: center;
+}
+
+.rne-cd-unit + .rne-cd-unit {
+  border-left: 1px solid rgba(212, 166, 74, 0.24);
 }
 
 .rne-cd-num {
@@ -515,7 +521,8 @@ html.js .rne-cover--open {
 .rne-hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
   margin-top: var(--space-2);
 }
 
@@ -537,15 +544,31 @@ html.js .rne-cover--open {
 
 .rne-arch-stage {
   position: relative;
-  width: min(100%, 26rem);
+  width: calc(100% + var(--space-8));
+  margin-inline: calc(-1 * var(--space-4));
   aspect-ratio: 1 / 1.04;
-  border-radius: var(--radius-arch);
-  border: 1.5px solid var(--rne-border-gold);
+  border-radius: 0;
+  border: 0;
   background: var(--rne-bg-deep);
   overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
+}
+
+@media (max-width: 480px) {
+  .rne-arch-stage {
+    width: calc(100% + var(--space-6));
+    margin-inline: calc(-1 * var(--space-3));
+  }
+}
+
+@media (min-width: 820px) {
+  .rne-arch-stage {
+    width: 100%;
+    margin-inline: 0;
+    border-radius: var(--radius-arch);
+  }
 }
 
 .rne-arch-stage[data-dragging="true"] {
@@ -642,16 +665,16 @@ html.js .rne-cover--open {
 /* ---------- Arch-lit Scroll Sections ---------- */
 .rne-section {
   position: relative;
-  margin-top: var(--space-12);
+  margin-top: var(--space-10);
   padding: var(--space-8) var(--space-5);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--radius-card);
   background: var(--rne-surface-soft);
 }
 
 @media (min-width: 760px) {
   .rne-section {
-    margin-top: var(--space-16);
+    margin-top: var(--space-14);
     padding: var(--space-10) var(--space-10);
   }
 }
@@ -660,7 +683,7 @@ html.js .rne-cover--open {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-card);
-  border: 1.5px solid var(--rne-border-gold);
+  background: radial-gradient(ellipse 68% 45% at 50% 0%, rgba(212, 166, 74, 0.12), transparent 72%);
   pointer-events: none;
   opacity: 1;
   transform: scale(1);
@@ -769,7 +792,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-family-block {
   padding: var(--space-5);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--space-3);
   background: var(--rne-bg-deep);
   color: var(--color-ink);
@@ -805,7 +828,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-event-card {
   padding: var(--space-6) var(--space-5);
-  border: 1px solid var(--rne-border-gold);
+  border: 0;
   border-radius: 140px 140px var(--space-4) var(--space-4);
   background: var(--rne-bg-deep);
   color: var(--color-ink);
@@ -871,7 +894,6 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-portrait-frame {
   border-radius: var(--radius-arch);
-  border: 1.5px solid var(--rne-border-gold);
   overflow: hidden;
   background: var(--rne-bg-deep);
   max-width: 24rem;
@@ -880,7 +902,6 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-landscape-frame {
   border-radius: var(--space-3);
-  border: 1.5px solid var(--rne-border-gold);
   overflow: hidden;
   background: var(--rne-bg-deep);
 }
@@ -914,7 +935,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-milestone {
   padding: var(--space-5);
-  border: 1px solid var(--rne-border-gold);
+  border: 0;
   background: var(--rne-bg-deep);
   border-radius: var(--radius-card);
 }
@@ -956,7 +977,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .wish-card {
   padding: var(--space-5);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--space-3);
   background: var(--rne-bg-deep);
   color: var(--color-ink);
@@ -1025,7 +1046,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 
 .rne-rsvp-row {
   padding: var(--space-4);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--space-3);
   background: var(--rne-bg-deep);
   display: flex;
@@ -1072,7 +1093,7 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 .rne-meals {
   margin: 0;
   padding: var(--space-4);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--space-3);
   background: var(--rne-bg-deep);
 }
@@ -1206,34 +1227,39 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
   text-underline-offset: 0.2em;
 }
 
-.rne-footer-bar .studio-footer-links a {
+.rne-footer-bar .studio-footer-links a,
+.rne-footer-bar .studio-footer-links button {
   color: var(--color-ink);
 }
 
 /* ---------- Floating Music FAB ---------- */
 .rne-music-fab {
   position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
+  top: 14px;
+  right: 14px;
   z-index: 50;
-  min-width: 44px;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-pill);
-  border: 1.5px solid var(--color-accent);
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--color-accent);
   background: var(--rne-bg-deep);
   color: var(--rne-gold-2);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: 0.875rem;
-  font-weight: 600;
+  justify-content: center;
   box-shadow: var(--rne-shadow);
   cursor: pointer;
 }
 
+.rne-music-fab.playing {
+  background: var(--rne-gold-2);
+  color: var(--rne-bg-deep);
+}
+
 .rne-music-fab:hover {
   background: var(--rne-surface);
+  color: var(--rne-gold-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

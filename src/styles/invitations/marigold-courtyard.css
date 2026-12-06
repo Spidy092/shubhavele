@@ -345,9 +345,9 @@ html:not(.js) .mc-cover {
   color: var(--mc-ink-soft);
 }
 
-.mc-demo-header > div a,
 .mc-demo-footer-bar > a,
-.mc-demo-footer-bar .studio-footer-links a {
+.mc-demo-footer-bar .studio-footer-links a,
+.mc-demo-footer-bar .studio-footer-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -443,14 +443,17 @@ html.js .mc-rv.in {
 
 .mc-scene {
   position: relative;
-  width: min(410px, 100%);
-  margin: 18px auto 0;
-  padding: 12px;
-  border-radius: 210px 210px 24px 24px;
-  background: var(--mc-cream-soft);
-  border: 2px solid var(--mc-marigold);
-  box-shadow: var(--mc-shadow), inset 0 0 0 5px var(--mc-cream-deep);
+  width: calc(100% + 32px);
+  margin: 18px -16px 0;
+  padding: 0;
   perspective: 1200px;
+}
+
+@media (min-width: 760px) {
+  .mc-scene {
+    width: min(440px, 100%);
+    margin: 18px auto 0;
+  }
 }
 
 .mc-garland-frame {
@@ -476,11 +479,17 @@ html.js .mc-rv.in {
 .mc-scene-img {
   width: 100%;
   display: block;
-  border-radius: 196px 196px 14px 14px;
+  border-radius: 0;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   backface-visibility: hidden;
   transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@media (min-width: 760px) {
+  .mc-scene-img {
+    border-radius: 196px 196px 14px 14px;
+  }
 }
 
 .mc-scene.flipped .mc-scene-img {
@@ -584,13 +593,6 @@ html.js .mc-rv.in {
   margin-top: 22px;
 }
 
-/* Keep the action row clear of the fixed music button on narrow screens. */
-@media (max-width: 760px) {
-  .mc-stage-actions {
-    padding-right: 68px;
-  }
-}
-
 .mc-families {
   display: grid;
   grid-template-columns: 1fr;
@@ -599,9 +601,7 @@ html.js .mc-rv.in {
   margin: 26px auto 0;
   padding: 20px 18px;
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-marigold);
-  border-radius: 16px;
-  box-shadow: var(--mc-shadow);
+  border-radius: 14px;
 }
 
 @media (min-width: 560px) {
@@ -643,7 +643,6 @@ html.js .mc-rv.in {
   margin-top: 18px;
   padding: 12px 16px;
   border-radius: 14px;
-  border: 1px solid var(--mc-cream-deep);
   background: var(--mc-cream-soft);
   text-align: left;
 }
@@ -765,54 +764,35 @@ html.js .mc-rv.in {
 
 .mc-card {
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-marigold);
-  border-radius: 18px;
-  box-shadow: var(--mc-shadow);
+  border-radius: 14px;
   padding: 24px 18px;
   margin-top: 20px;
 }
 
-/* ---------- (2) Countdown as Sunburst Tiles ---------- */
+/* ---------- (2) Countdown — Borderless Row ---------- */
 .mc-sunburst-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
   max-width: 34rem;
   margin: 20px auto 0;
-}
-
-@media (min-width: 520px) {
-  .mc-sunburst-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  padding-block: 10px;
+  border-top: 1px solid rgba(122, 46, 14, 0.2);
+  border-bottom: 1px solid rgba(122, 46, 14, 0.2);
 }
 
 .mc-sun-tile {
   position: relative;
-  padding: 22px 8px 16px;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 50% 30%, rgba(244, 181, 63, 0.36), transparent 72%),
-    linear-gradient(180deg, var(--mc-cream-soft) 0%, #fde6b4 100%);
-  border: 2px solid var(--mc-marigold);
-  box-shadow: 0 12px 24px rgba(122, 46, 14, 0.14);
-  overflow: hidden;
+  padding: 8px 6px;
+  background: transparent;
+}
+
+.mc-sun-tile + .mc-sun-tile {
+  border-left: 1px solid rgba(122, 46, 14, 0.16);
 }
 
 .mc-sun-rays {
-  position: absolute;
-  top: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(232, 139, 35, 0.16) 0deg 12deg,
-    transparent 12deg 24deg
-  );
-  pointer-events: none;
+  display: none;
 }
 
 .mc-sun-num {
@@ -847,7 +827,6 @@ html.js .mc-rv.in {
   margin: 18px auto 0;
   padding: 10px 18px;
   border-radius: 999px;
-  border: 1px solid var(--mc-marigold);
   background: #fdecc8;
   color: var(--mc-maroon);
   font-size: 0.92rem;
@@ -874,9 +853,7 @@ html.js .mc-rv.in {
 
 .mc-schedule-card {
   background: var(--mc-cream-soft);
-  border: 1.5px solid var(--mc-marigold);
-  border-radius: 20px;
-  box-shadow: var(--mc-shadow);
+  border-radius: 14px;
   padding: 24px 18px;
   margin-top: 18px;
 }
@@ -935,7 +912,6 @@ html.js .mc-rv.in {
   padding: 14px 16px;
   border-radius: 14px;
   background: var(--mc-cream);
-  border: 1px solid var(--mc-cream-deep);
 }
 
 .mc-day-dot {
@@ -1020,11 +996,9 @@ html.js .mc-rv.in {
 
 .mc-gallery figure {
   margin: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 2px solid var(--mc-marigold);
   background: var(--mc-cream-soft);
-  box-shadow: var(--mc-shadow);
   position: relative;
 }
 
@@ -1137,8 +1111,6 @@ html.js .mc-rv.in {
   margin: 22px auto 0;
   border-radius: 180px 180px 16px 16px;
   overflow: hidden;
-  border: 2px solid var(--mc-marigold);
-  box-shadow: var(--mc-shadow);
 }
 
 .mc-story-art img {
@@ -1170,8 +1142,6 @@ html.js .mc-rv.in {
   margin-bottom: 18px;
   border-radius: 14px;
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-cream-deep);
-  box-shadow: 0 8px 18px rgba(122, 46, 14, 0.08);
 }
 
 .mc-milestone:last-child {
@@ -1219,10 +1189,8 @@ html.js .mc-rv.in {
   align-items: center;
   margin-top: 18px;
   padding: 20px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--mc-cream-soft);
-  border: 1.5px solid var(--mc-marigold);
-  box-shadow: var(--mc-shadow);
   text-align: center;
 }
 
@@ -1236,7 +1204,6 @@ html.js .mc-rv.in {
 .mc-venue-art {
   border-radius: 140px 140px 14px 14px;
   overflow: hidden;
-  border: 2px solid var(--mc-marigold);
 }
 
 .mc-venue-art img {
@@ -1286,9 +1253,6 @@ html.js .mc-rv.in {
   padding: 18px 16px 14px;
   border-radius: 14px;
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-marigold);
-  border-top: 4px solid var(--mc-marigold);
-  box-shadow: 0 8px 18px rgba(122, 46, 14, 0.08);
 }
 
 .mc-wishes-list .wish-card p {
@@ -1309,9 +1273,8 @@ html.js .mc-rv.in {
 .mc-wish-form {
   margin-top: 18px;
   padding: 20px 18px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-marigold);
   display: grid;
   gap: 12px;
   text-align: left;
@@ -1371,7 +1334,6 @@ html.js .mc-rv.in {
   padding: 14px;
   border-radius: 12px;
   background: var(--mc-cream);
-  border: 1px solid var(--mc-cream-deep);
 }
 
 @media (min-width: 520px) {
@@ -1431,7 +1393,7 @@ html.js .mc-rv.in {
 .mc-rsvp-meals {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--mc-cream-deep);
+  border: 0;
   border-radius: 12px;
   background: var(--mc-cream);
 }
@@ -1489,10 +1451,8 @@ html.js .mc-rv.in {
   align-items: center;
   text-align: center;
   padding: 24px 20px;
-  border-radius: 18px;
+  border-radius: 14px;
   background: var(--mc-cream-soft);
-  border: 1.5px solid var(--mc-marigold);
-  box-shadow: var(--mc-shadow);
 }
 
 @media (min-width: 560px) {
@@ -1566,10 +1526,8 @@ html.js .mc-rv.in {
 
 /* ---------- (11) Edit preview ---------- */
 .mc-edit-section details {
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--mc-cream-soft);
-  border: 1px solid var(--mc-marigold);
-  box-shadow: var(--mc-shadow);
   padding: 14px 18px;
   text-align: left;
 }
@@ -1694,17 +1652,17 @@ html.js .mc-rv.in {
 /* ---------- Floating music button ---------- */
 .mc-music-fab {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 14px;
+  right: 14px;
   z-index: 50;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid var(--mc-maroon);
+  border: 1.5px solid var(--mc-maroon);
   background: linear-gradient(180deg, var(--mc-marigold-2), var(--mc-marigold));
   color: var(--mc-ink);
-  box-shadow: 0 12px 24px rgba(79, 28, 7, 0.28);
+  box-shadow: 0 8px 20px rgba(79, 28, 7, 0.24);
   display: grid;
   place-items: center;
 }
@@ -1757,11 +1715,9 @@ html.js .mc-rv.in {
   position: relative;
   max-width: 34rem;
   margin: 18px auto 0;
-  border: 1.5px solid var(--mc-gold, var(--mc-marigold-2));
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--mc-cream-soft);
   overflow: hidden;
-  box-shadow: var(--mc-shadow);
 }
 
 .mc-scratch-under {

@@ -69,15 +69,6 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
   >
     <canvas class="cm-ambient-canvas" data-cm-ambient aria-hidden="true"></canvas>
 
-    <!-- 1. Demo header -->
-    <header class="cm-header cm-wrap">
-      <BrandLogo compact lightSurface />
-      <div class="cm-header-links">
-        <span>Fictional demo</span>
-        <a href="/#collection">All invitations</a>
-      </div>
-    </header>
-
     <main class="cm-main" id="main">
       <!-- 2. Hero = The 3D Moonlit Palace Scene -->
       <section class="cm-hero cm-wrap" aria-labelledby="invite-title">
@@ -116,8 +107,6 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
             <button type="button" class="cm-btn cm-btn--ghost" data-open aria-controls="opening-scene" hidden>
               {opening.label}
             </button>
-            <button type="button" class="cm-btn cm-btn--ghost" data-music hidden>Play music</button>
-            <button type="button" class="cm-btn cm-btn--ghost" data-share hidden>Share demo link</button>
             <a href="#details" class="cm-link-quiet" data-skip>Skip opening</a>
             <audio data-audio data-music-autoplay="once" src="/audio/studio-chimes.wav" preload="none" loop></audio>
           </div>
@@ -533,6 +522,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
@@ -542,17 +532,18 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
     <button
       class="cm-music-fab"
       type="button"
+      data-music
+      data-music-icon
       data-cm-music-fab
-      aria-label="Play or pause music"
+      aria-label="Play music"
       aria-pressed="false"
       hidden
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path d="M6 12.5V3.5L13 2V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
         <circle cx="4.5" cy="12.5" r="2" stroke="currentColor" stroke-width="1.5" />
         <circle cx="11.5" cy="11" r="2" stroke="currentColor" stroke-width="1.5" />
       </svg>
-      <span data-cm-music-fab-label>Music</span>
     </button>
   </div>
 </Base>
@@ -580,10 +571,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
     const palaceWindows = [...root.querySelectorAll<HTMLElement>('[data-cm-window]')];
     const ambientCanvas = root.querySelector<HTMLCanvasElement>('[data-cm-ambient]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-cm-music-fab]');
-    const musicFabLabel = root.querySelector<HTMLElement>('[data-cm-music-fab-label]');
-    const heroMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
     const skipBtn = root.querySelector<HTMLAnchorElement>('[data-skip]');
-    const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
 
     const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
 
@@ -668,7 +656,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
         };
 
         const getTextBoxes = () => {
-          const els = root.querySelectorAll<HTMLElement>('.cm-header, .cm-hero-copy, .cm-band, .cm-footer');
+          const els = root.querySelectorAll<HTMLElement>('.cm-hero-copy, .cm-band, .cm-footer');
           const boxes: { left: number; top: number; right: number; bottom: number }[] = [];
           for (const el of els) {
             const r = el.getBoundingClientRect();
@@ -1227,26 +1215,9 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
       });
     }
 
-    /* ---------- Music FAB delegate (visible once scrolled on narrow viewports so hero card stays clear) ---------- */
-    if (musicFab && heroMusicBtn && audio) {
-      const syncFabVisibility = () => {
-        const narrow = window.innerWidth < 880;
-        musicFab.hidden = narrow && window.scrollY < 160;
-      };
-      const syncFab = () => {
-        const playing = !audio.paused;
-        musicFab.setAttribute('aria-pressed', String(playing));
-        if (musicFabLabel) musicFabLabel.textContent = playing ? 'Pause' : 'Music';
-      };
-      musicFab.addEventListener('click', () => {
-        heroMusicBtn.click();
-      });
-      audio.addEventListener('play', syncFab);
-      audio.addEventListener('pause', syncFab);
-      window.addEventListener('scroll', syncFabVisibility, { passive: true });
-      window.addEventListener('resize', syncFabVisibility, { passive: true });
-      syncFabVisibility();
-      syncFab();
+    /* ---------- Reveal top-right music FAB ---------- */
+    if (musicFab) {
+      musicFab.hidden = false;
     }
   }
 </script>

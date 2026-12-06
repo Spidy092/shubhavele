@@ -459,33 +459,7 @@ html:not(.js) .sig-cover {
   opacity: 0.85;
 }
 
-/* ---------- Demo Header & Footer ---------- */
-.sig-demo-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 70px;
-  border-bottom: 1px solid var(--ivory-deep);
-  position: relative;
-  z-index: 2;
-}
-
-.sig-demo-header > div {
-  display: flex;
-  gap: 0.35rem 1.25rem;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  text-align: right;
-}
-
-.sig-demo-header > div span {
-  font-size: 0.82rem;
-  color: var(--ink-soft);
-}
-
-.sig-demo-header > div a,
+/* ---------- Footer ---------- */
 .sig-demo-footer-bar > a,
 .sig-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
@@ -494,21 +468,6 @@ html:not(.js) .sig-cover {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--crimson);
-}
-
-@media (max-width: 760px) {
-  .sig-demo-header > div {
-    gap: 0;
-    flex-direction: column;
-    align-items: flex-end;
-    padding-block: 0.25rem;
-  }
-  .sig-demo-header > div span {
-    font-size: 0.74rem;
-  }
-  .sig-demo-header > div a {
-    font-size: 0.82rem;
-  }
 }
 
 /* ---------- Column, Letterpress Typography & Rules ---------- */
@@ -577,16 +536,13 @@ html:not(.js) .sig-cover {
   background: linear-gradient(90deg, var(--gold), transparent);
 }
 
-/* ---------- Letterpress Card Surface ---------- */
+/* ---------- Letterpress Surface ---------- */
 .sig-sheet {
   position: relative;
   background: var(--paper);
-  border: 1px solid var(--crimson);
-  box-shadow:
-    var(--sig-shadow),
-    inset 0 0 0 5px var(--ivory),
-    inset 0 0 0 6px rgba(212, 166, 74, 0.7);
-  padding: 26px 20px;
+  border: 0;
+  box-shadow: 0 12px 32px rgba(78, 16, 25, 0.06);
+  padding: 24px 16px;
   margin-top: 20px;
 }
 
@@ -610,21 +566,24 @@ html.js .sig-rv.in {
 
 /* ---------- 1. Hero ---------- */
 .sig-hero {
-  padding-top: 30px;
+  padding-top: 18px;
 }
 
 .sig-scene {
   position: relative;
-  width: min(410px, 100%);
+  width: min(460px, 100%);
   margin: 14px auto 0;
-  padding: 12px;
-  background: var(--paper);
-  border: 2px solid var(--gold);
-  box-shadow:
-    var(--sig-shadow),
-    inset 0 0 0 4px var(--ivory),
-    inset 0 0 0 5px rgba(122, 31, 43, 0.35);
+  padding: 0;
+  background: transparent;
+  border: 0;
   perspective: 1200px;
+}
+
+@media (max-width: 639px) {
+  .sig-scene {
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+  }
 }
 
 .sig-scene-inner {
@@ -753,14 +712,8 @@ html.js .sig-rv.in {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.65rem 1rem;
+  gap: 0.65rem 1.15rem;
   margin-top: 22px;
-}
-
-@media (max-width: 760px) {
-  .sig-stage-actions {
-    padding-right: 68px;
-  }
 }
 
 /* ---------- Buttons & utilities ---------- */
@@ -771,16 +724,17 @@ html.js .sig-rv.in {
   gap: 8px;
   appearance: none;
   cursor: pointer;
-  text-decoration: none;
-  border: 1px solid var(--crimson);
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  border: 0;
   color: var(--crimson);
-  background: var(--paper);
+  background: transparent;
   font-family: var(--sig-sans);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 12px 22px;
+  padding: 10px 14px;
   transition: transform 0.2s ease, background-color 0.2s ease;
   text-align: center;
 }
@@ -793,7 +747,8 @@ html.js .sig-rv.in {
 .sig-btn--solid {
   background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-deep) 100%);
   color: var(--gold-bright);
-  border-color: var(--crimson-dark);
+  text-decoration: none;
+  padding: 12px 22px;
   box-shadow: 0 10px 22px rgba(78, 16, 25, 0.22);
 }
 
@@ -807,13 +762,14 @@ html.js .sig-rv.in {
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--crimson);
-  background: var(--paper);
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  background: transparent;
   color: var(--crimson);
   font-size: 0.86rem;
   font-weight: 700;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
   cursor: pointer;
 }
 
@@ -844,43 +800,28 @@ html.js .sig-rv.in {
   margin-top: 22px;
 }
 
-/* ---------- 2. Countdown Tiles ("Counting the Days") ---------- */
+/* ---------- 2. Countdown Numerals ("Counting the Days") ---------- */
 .sig-count-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
   margin: 22px auto 0;
   max-width: 34rem;
 }
 
-@media (min-width: 520px) {
-  .sig-count-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
 .sig-tile {
   position: relative;
-  padding: 18px 10px 14px;
-  background: var(--paper);
-  border: 1.5px solid var(--gold);
-  box-shadow:
-    0 10px 24px rgba(78, 16, 25, 0.09),
-    inset 0 0 0 4px var(--ivory),
-    inset 0 0 0 5px rgba(122, 31, 43, 0.22);
+  padding: 10px 6px;
+  background: transparent;
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
 }
 
-.sig-tile::before {
-  content: "";
-  width: 22px;
-  height: 2px;
-  background: var(--crimson);
-  margin-bottom: 4px;
+.sig-tile + .sig-tile {
+  border-left: 1px solid rgba(212, 166, 74, 0.45);
 }
 
 .sig-num {
@@ -922,10 +863,9 @@ html.js .sig-rv.in {
   grid-template-columns: 1fr;
   gap: 14px;
   margin: 22px auto 0;
-  padding: 20px 18px;
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 4px var(--ivory);
+  padding: 18px 16px;
+  background: var(--ivory-warm);
+  border: 0;
   text-align: center;
 }
 
@@ -965,10 +905,9 @@ html.js .sig-rv.in {
   justify-content: space-between;
   gap: 12px;
   margin: 22px 0 0;
-  padding: 14px 18px;
-  border: 1px solid var(--gold);
-  background: var(--paper);
-  box-shadow: inset 0 0 0 3px var(--ivory);
+  padding: 14px 16px;
+  border: 0;
+  background: var(--ivory-warm);
   text-align: left;
 }
 
@@ -1005,8 +944,6 @@ html.js .sig-rv.in {
   margin: 18px auto 0;
   padding: 12px 16px;
   background: var(--ivory-warm);
-  border-left: 4px solid var(--crimson);
-  border-right: 4px solid var(--crimson);
   color: var(--crimson-deep);
   font-weight: 600;
   font-size: 0.95rem;
@@ -1055,10 +992,9 @@ html.js .sig-rv.in {
 }
 
 .sig-details-card {
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
-  padding: 22px 20px;
+  background: var(--ivory);
+  border: 0;
+  padding: 22px 18px;
 }
 
 .sig-details-card h3 {
@@ -1115,10 +1051,9 @@ html.js .sig-rv.in {
 .sig-story-art {
   width: min(360px, 100%);
   margin: 24px auto 0;
-  padding: 10px;
-  background: var(--paper);
-  border: 2px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .sig-story-art img {
@@ -1228,10 +1163,9 @@ html.js .sig-rv.in {
 .sig-venue-art {
   width: min(440px, 100%);
   margin: 22px auto 0;
-  padding: 10px;
-  background: var(--paper);
-  border: 2px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .sig-venue-art img {
@@ -1277,11 +1211,10 @@ html.js .sig-rv.in {
 .sig-gallery-trigger {
   display: block;
   width: 100%;
-  padding: 9px;
+  padding: 0;
   cursor: pointer;
-  background: var(--paper);
-  border: 1.5px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  background: transparent;
+  border: 0;
   transition: transform 0.25s ease;
 }
 
@@ -1320,11 +1253,9 @@ html.js .sig-rv.in {
 }
 
 .sig-wishes-list .wish-card {
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  border-left: 4px solid var(--crimson);
+  background: var(--ivory);
+  border: 0;
   padding: 16px 18px;
-  box-shadow: 0 6px 16px rgba(78, 16, 25, 0.06);
 }
 
 .sig-wishes-list .wish-card p {
@@ -1342,9 +1273,8 @@ html.js .sig-rv.in {
 .sig-wish-form {
   margin-top: 20px;
   padding: 20px 18px;
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 4px var(--ivory);
+  background: var(--ivory-warm);
+  border: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1393,9 +1323,10 @@ html.js .sig-rv.in {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  background: var(--ivory);
-  border: 1px solid var(--ivory-deep);
+  padding: 14px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ivory-deep);
 }
 
 @media (min-width: 520px) {
@@ -1448,8 +1379,8 @@ html.js .sig-rv.in {
 
 .sig-rsvp-meals {
   margin: 18px 0 0;
-  padding: 14px;
-  border: 1px solid var(--ivory-deep);
+  padding: 14px 16px;
+  border: 0;
   background: var(--ivory);
 }
 
@@ -1502,9 +1433,8 @@ html.js .sig-rv.in {
   align-items: center;
   gap: 18px;
   padding: 24px 20px;
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 4px var(--ivory);
+  background: var(--ivory);
+  border: 0;
   text-align: center;
 }
 
@@ -1545,9 +1475,8 @@ html.js .sig-rv.in {
   position: relative;
   overflow: hidden;
   padding: 28px 20px;
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: var(--sig-shadow), inset 0 0 0 5px var(--ivory);
+  background: var(--ivory-warm);
+  border: 0;
 }
 
 .sig-blessing-petals {
@@ -1574,9 +1503,8 @@ html.js .sig-rv.in {
 
 /* ---------- 12. Edit Preview ---------- */
 .sig-edit-section details {
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 4px var(--ivory);
+  background: var(--ivory);
+  border: 0;
   padding: 16px 18px;
   text-align: left;
 }
@@ -1684,13 +1612,13 @@ html.js .sig-rv.in {
 /* ---------- Floating Music Button ---------- */
 .sig-music-fab {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 40;
-  width: 50px;
-  height: 50px;
+  top: 14px;
+  right: 14px;
+  z-index: 50;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  border: 2px solid var(--gold);
+  border: 1.5px solid var(--gold);
   background: linear-gradient(180deg, var(--crimson), var(--crimson-deep));
   color: var(--gold-bright);
   display: inline-flex;
@@ -1792,10 +1720,10 @@ html.js .sig-rv.in {
   position: relative;
   max-width: 34rem;
   margin: 18px auto 0;
-  border: 2px solid var(--gold);
-  background: var(--paper);
+  border: 0;
+  background: var(--ivory);
   overflow: hidden;
-  box-shadow: var(--sig-shadow);
+  box-shadow: 0 10px 24px rgba(78, 16, 25, 0.08);
 }
 
 .sig-scratch-under {
@@ -1857,9 +1785,8 @@ html.js .sig-rv.in {
   max-width: 36rem;
   margin: 22px auto 0;
   padding: 24px 20px;
-  border: 1.5px solid var(--gold);
-  background: var(--paper);
-  box-shadow: var(--sig-shadow);
+  border: 0;
+  background: var(--ivory);
   text-align: center;
 }
 

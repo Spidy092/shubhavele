@@ -41,7 +41,8 @@ for (const route of routes) {
     await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Get directions' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps/);
     await expect(page.locator('[data-countdown]')).toContainText(/to go|has passed/);
-    await page.getByRole('link', { name: 'All invitations' }).click();
+    await expect(page.locator('header')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Browse more invitations' }).click();
     await expect(page).toHaveURL(/\/#collection$/);
     expect(errors).toEqual([]);
   });
@@ -122,9 +123,7 @@ test('editable Kannada and long content, missing venue, reset, audio and sharing
   }));
   expect(scrollWidth).toBe(clientWidth);
   // Opening the invitation autostarts the cover music on data-wedding roots,
-  // so pause first if it is already playing, then exercise the toggle.
-  // Nam-mane also has a floating music FAB ("Play or pause music"), so match
-  // the [data-music] utility button by its exact name.
+  // so pause first if it is already playing, then exercise the single music FAB toggle.
   const pauseButton = page.getByRole('button', { name: 'Pause music', exact: true });
   if (await pauseButton.count()) await pauseButton.click();
   await expect(page.locator('audio')).toHaveJSProperty('paused', true);
