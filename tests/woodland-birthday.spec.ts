@@ -8,7 +8,7 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and loc
 
   await page.goto('/invitations/woodland-birthday/', { waitUntil: 'domcontentloaded' });
 
-  // Book opening: tap "Turn the page" -> scene .opened, replay works, skip focuses #details-title.
+  // Book opening: tap "Turn the page" -> scene .opened, replay works, open button focuses #details-title.
   const scene = page.locator('#opening-scene');
   await page.getByRole('button', { name: 'Turn the page' }).tap();
   await expect(scene).toHaveClass(/opened/);
@@ -16,7 +16,10 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and loc
   await page.getByRole('button', { name: 'Back to cover' }).tap();
   await expect(scene).not.toHaveClass(/opened/);
 
-  await page.getByRole('link', { name: 'Go to event details' }).tap();
+  await expect(page.locator('[data-skip]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Turn the page' }).tap();
+  await expect(scene).toHaveClass(/opened/);
+  await page.getByRole('button', { name: 'View event details' }).tap();
   await expect(page.locator('#details-title')).toBeFocused();
 
   // No wedding per-function RSVP or meal radios.

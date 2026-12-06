@@ -1064,5 +1064,24 @@
   "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
   "rights": "Fictional demo artwork; original procedural art, no third-party source.",
   "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Pink and peach sunset sky with a low sun, dark palm silhouettes, the blue train crossing a green field, birds in the evening sky."
+ },
+ {
+  "asset": "public/audio/bollywood-romance.mp3",
+  "title": "Bollywood Romance",
+  "artist": "VibeWave Studio",
+  "createdOn": "2026-12-06",
+  "source": "https://vibewave.net/music/bollywood-romance (MP3: https://cdn.sanity.io/files/bpybbvow/production/36a7aa5ce7a58f95f0543b08f885b0aa8e78818b.mp3)",
+  "creator": "VibeWave Studio",
+  "method": "Downloaded royalty-free 76 BPM instrumental MP3 (180s, piano, strings, sitar, light tabla; 128 kbps 48 kHz stereo) matched to the shortlisted garden-wedding mood ('Din Shagna Da' style). Pixabay Music returned Cloudflare 403 challenge, so VibeWave fallback per brief was used.",
+  "rights": "VibeWave 100% royalty-free and non-copyrighted license; cleared for commercial wedding and digital invitation use with no signup or royalties.",
+  "template": "petal-post",
+  "shortlist": [
+   "Hindi 1 (Mood Pick): Din Shagna Da — Jasleen Royal, Neeraj Rajawat (Phillauri) — https://open.spotify.com/track/7oxCMxoXa8n3fCcuJUxEys | https://www.jiosaavn.com/song/din-shagna-da/Bw0DZyBmX3c",
+   "Hindi 2: Raataan Lambiyan — Jubin Nautiyal & Asees Kaur (Shershaah) — https://www.youtube.com/watch?v=Dm6YRJHy64c",
+   "Hindi 3: Kudmayi — Pritam, Sachet Tandon / Shahid Mallya (Rocky Aur Rani Kii Prem Kahaani) — https://open.spotify.com/track/2uEgOtPGQzVzLrodf5zjb3",
+   "English 1: Perfect — Ed Sheeran — https://open.spotify.com/track/0tgVpDi06FyKpA1z0VMD4v",
+   "English 2: A Thousand Years — Christina Perri — https://open.spotify.com/track/6lanRgr6wXibZr8KgzXxBl",
+   "English 3: Canon in D Major — Johann Pachelbel (public-domain composition; Kevin MacLeod CC-BY recording) — https://commons.wikimedia.org/wiki/File:Canon_in_D_Major_(ISRC_USUAN1100301).mp3"
+  ]
  }
 ]

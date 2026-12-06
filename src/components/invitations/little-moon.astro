@@ -130,7 +130,6 @@ const metaDescription = getTemplateMetaDescription(template);
 
         <div class="lm-stage-actions">
           <button type="button" class="lm-text-action lm-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
-          <a href="#details" class="lm-text-action" data-skip>Go to event details</a>
           <button type="button" class="lm-text-action" data-replay hidden>Back to cover</button>
           <button type="button" class="lm-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
         </div>
@@ -570,7 +569,6 @@ const metaDescription = getTemplateMetaDescription(template);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const openingArt = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
-    const skipLink = root.querySelector<HTMLAnchorElement>('[data-skip]');
     const replayBtn = root.querySelector<HTMLButtonElement>('[data-replay]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-lm-music-fab]');
     const detailsMusicBtn = root.querySelector<HTMLButtonElement>('[data-music]');
@@ -584,7 +582,6 @@ const metaDescription = getTemplateMetaDescription(template);
           const nextAlt = opened ? scene.dataset.revealAlt : scene.dataset.coverAlt;
           if (nextAlt) openingArt.alt = nextAlt;
         }
-        if (skipLink) skipLink.hidden = opened;
         if (replayBtn) replayBtn.hidden = !opened;
       };
 

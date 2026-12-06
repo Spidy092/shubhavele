@@ -77,10 +77,13 @@ test('all routes fit seven viewports and load local images', async ({ page }) =>
 test('reduced motion, skip during reveal, and touch controls', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 650 } });
   const page = await context.newPage();
-  await page.goto('/invitations/mysuru-royal/');
-  // The skip link works without opening first.
-  await page.getByRole('link', { name: 'Go to event details' }).tap();
+  // Cover-skip link works directly from the cover overlay before opening finishes.
+  await page.goto('/invitations/petal-post/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-cover-skip]').tap();
   await expect(page.locator('#details-title')).toBeFocused();
+
+  await page.goto('/invitations/mysuru-royal/');
+  await expect(page.locator('[data-skip]')).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   // Under reduced motion the opening finishes instantly on load.
@@ -136,9 +139,9 @@ test('details are available without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/invitations/mysuru-royal/');
-  await page.getByRole('link', { name: 'Go to event details' }).click();
-  await expect(page).toHaveURL(/#details$/);
   await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get directions' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enter the courtyard' })).toHaveCount(0);
   await context.close();
 });
@@ -187,28 +190,25 @@ for (const {slug, action, scene} of [
       await page.goto('/invitations/' + slug + '/', { waitUntil: 'domcontentloaded' });
       const artwork = page.locator('[data-scene=' + scene + ']');
       const open = page.getByRole('button', {name: action});
-      const skip = page.getByRole('link', {name: 'Go to event details'});
       const replay = page.getByRole('button', {name: 'Back to cover'});
 
       const openingArt = artwork.locator('[data-opening-art]');
       const coverAlt = await openingArt.getAttribute('alt');
-      await expect(skip).toBeVisible();
+      await expect(page.locator('[data-skip]')).toHaveCount(0);
       await expect(replay).toBeHidden();
       await open.tap();
       await expect(artwork).toHaveClass(/opened/);
       await expect(openingArt).not.toHaveAttribute('alt', coverAlt ?? '');
-      await expect(skip).toBeHidden();
       await expect(replay).toBeVisible();
 
       await replay.tap();
       await expect(artwork).not.toHaveClass(/opened/);
       await expect(open).toBeFocused();
       await expect(openingArt).toHaveAttribute('alt', coverAlt ?? '');
-      await expect(skip).toBeVisible();
 
-      await skip.tap();
+      await open.tap();
+      await page.getByRole('button', {name: 'View event details'}).tap();
       await expect(page.locator('#details-title')).toBeFocused();
-      await expect(artwork).toHaveClass(/skipped/);
       await expect(page.getByRole('heading', {name: 'Schedule'})).toBeVisible();
       await expect(page.getByRole('link', {name: 'Get directions'})).toBeVisible();
     } finally {
