@@ -110,7 +110,7 @@ test('petal-post responsive layout, button centring, venue wrap, dates and no du
       };
     });
 
-    expect(metrics.scrollWidth, `overflow at ${width}`).toBe(metrics.vw);
+    expect(metrics.scrollWidth, `overflow at ${width}`).toBeLessThanOrEqual(metrics.vw);
     if (width <= 390) {
       expect(Math.abs(metrics.btnCentreOffset), `btn centre at ${width}`).toBeLessThanOrEqual(4);
     }
