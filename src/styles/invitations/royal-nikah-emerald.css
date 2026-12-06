@@ -1,0 +1,1275 @@
+/* Hallmark · shape: arch-framed-invitation · genre: editorial · theme: Hedgerow (deal 2/3) · job: attend · hero: arch-framed-split · nav: minimal-bar · footer: studio-mast · imagery: illustrations · signature: monogram stamped on the arch · hedgerow: hedge · axes: dark/high-contrast-serif/chromatic-green · posture: drenched · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P9 H9 E9 S9 R9 V9 · weakest: R, enforced :root tokens, 4px spacing scale, instant focus-visible, no width/height/top/left motion */
+
+:root {
+  --rne-bg: #072219;
+  --rne-bg-deep: #041610;
+  --rne-surface: #0c3125;
+  --rne-surface-raised: #113e2f;
+  --rne-surface-soft: rgba(12, 49, 37, 0.92);
+  --rne-ink: #f7f0de;
+  --rne-ink-2: #e2d7ba;
+  --rne-muted: #c2b594;
+  --rne-gold: #d8b25c;
+  --rne-gold-2: #edd28b;
+  --rne-gold-deep: #9c7726;
+  --rne-gold-dim: rgba(216, 178, 92, 0.28);
+  --rne-gold-glow: rgba(237, 210, 139, 0.22);
+  --rne-border: #235847;
+  --rne-border-gold: rgba(216, 178, 92, 0.48);
+  --rne-shadow: 0 18px 38px rgba(4, 22, 16, 0.45);
+
+  --color-paper: var(--rne-bg);
+  --color-paper-2: var(--rne-bg-deep);
+  --color-paper-3: var(--rne-surface);
+  --color-ink: var(--rne-ink);
+  --color-ink-2: var(--rne-ink-2);
+  --color-muted: var(--rne-muted);
+  --color-rule: var(--rne-border);
+  --color-accent: var(--rne-gold);
+  --color-accent-2: var(--rne-gold-2);
+  --color-accent-ink: #072219;
+  --color-focus: #edd28b;
+
+  --font-display: "Cormorant Garamond Variable", "Noto Sans Kannada", Georgia, serif;
+  --font-body: "DM Sans Variable", "Noto Sans Kannada", system-ui, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  --radius-card: 16px;
+  --radius-arch: 240px 240px 16px 16px;
+  --radius-pill: 999px;
+  --container: 72rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-arch: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-mid: 420ms;
+  --dur-arch: 850ms;
+  --lattice-x: 0px;
+  --lattice-y: 0px;
+  --lattice-reveal: 0.16;
+}
+
+html,
+body {
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  scrollbar-color: var(--rne-gold-deep) var(--rne-bg-deep);
+}
+
+body.rne-locked {
+  overflow: hidden;
+}
+
+.rne {
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: clip;
+  background:
+    radial-gradient(920px 520px at 14% 0%, var(--rne-surface) 0%, transparent 62%),
+    radial-gradient(840px 560px at 88% 12%, var(--rne-surface-raised) 0%, transparent 60%),
+    var(--rne-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  line-height: 1.6;
+}
+
+.rne ::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.rne :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  transition: none;
+}
+
+.rne h1,
+.rne h2,
+.rne h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+
+.rne-wrap {
+  width: min(calc(100% - var(--space-8)), var(--container));
+  margin-inline: auto;
+}
+
+@media (max-width: 480px) {
+  .rne-wrap {
+    width: calc(100% - var(--space-6));
+  }
+}
+
+.rne-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Ambient night sky canvas ---------- */
+.rne-sky-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---------- Cover overlay (JS-only via html.js) ---------- */
+html:not(.js) .rne-cover {
+  display: none !important;
+}
+
+.rne-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+
+.rne-cover-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 320px at 50% 28%, var(--rne-gold-glow), transparent 72%),
+    linear-gradient(180deg, var(--rne-surface-raised), var(--rne-bg-deep));
+  transition: transform 5.2s var(--ease-arch) 0.08s;
+}
+
+.rne-cover-door--left {
+  left: 0;
+  border-right: 1px solid var(--rne-border-gold);
+}
+
+.rne-cover-door--right {
+  right: 0;
+  border-left: 1px solid var(--rne-border-gold);
+}
+
+.rne-cover--parting .rne-cover-door--left {
+  transform: translateX(-105%);
+}
+
+.rne-cover--parting .rne-cover-door--right {
+  transform: translateX(105%);
+}
+
+.rne-cover--open .rne-cover-door {
+  transition: transform 0.6s var(--ease-arch) 0s;
+}
+
+.rne-cover--open .rne-cover-door--left {
+  transform: translateX(-105%);
+}
+
+.rne-cover--open .rne-cover-door--right {
+  transform: translateX(105%);
+}
+
+.rne-cover-card {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 90vw);
+  text-align: center;
+  padding: var(--space-8) var(--space-5) var(--space-6);
+  border: 1.5px solid var(--rne-border-gold);
+  border-radius: var(--radius-arch);
+  background: var(--rne-surface-soft);
+  transition: opacity var(--dur-mid) var(--ease-out), transform var(--dur-mid) var(--ease-out);
+}
+
+html.js .rne-cover--open .rne-cover-card {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+}
+
+html.js .rne-cover--open {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0.18s;
+}
+
+.rne-cover--gone {
+  display: none;
+}
+
+.rne-calligraphy {
+  display: block;
+  width: 172px;
+  height: 68px;
+  margin: 0 auto var(--space-3);
+  color: var(--rne-gold-2);
+}
+
+.rne-section-crown {
+  display: block;
+}
+
+.rne-calligraphy-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: rneDrawStroke 2.2s var(--ease-arch) forwards;
+}
+
+.rne-calligraphy-path--2 {
+  animation-delay: 0.35s;
+}
+
+.rne-calligraphy-path--3 {
+  animation-delay: 0.7s;
+}
+
+.rne-calligraphy-path--4 {
+  animation-delay: 1s;
+}
+
+@keyframes rneDrawStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rne-cover-monogram {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1.5px solid var(--rne-border-gold);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--rne-gold-2);
+}
+
+.rne-cover-names {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 6vw, 2.35rem);
+  line-height: 1.1;
+  color: var(--color-ink);
+  margin: var(--space-2) 0;
+}
+
+.rne-cover-meta,
+.rne-cover-place {
+  margin: var(--space-1) 0 0;
+  font-size: 0.95rem;
+  color: var(--color-ink-2);
+}
+
+.rne-cover-actions {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Header ---------- */
+.rne-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 68px;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.rne-header-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rne-header-links span {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.rne-header-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- Buttons & links ---------- */
+.rne-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--color-accent);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.rne-btn--primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.rne-btn--primary:hover {
+  background: var(--color-accent-2);
+  border-color: var(--color-accent-2);
+  transform: translateY(-1px);
+}
+
+.rne-btn--ghost {
+  background: var(--rne-surface);
+  color: var(--rne-gold-2);
+  border-color: var(--rne-border-gold);
+}
+
+.rne-btn--ghost:hover {
+  background: var(--rne-surface-raised);
+  border-color: var(--color-accent-2);
+}
+
+.rne-btn:active {
+  transform: translateY(1px);
+}
+
+.rne-btn:disabled {
+  background: var(--rne-surface);
+  color: var(--color-muted);
+  border-color: var(--color-rule);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.rne-link-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+/* ---------- Main & Hero ---------- */
+.rne-main {
+  position: relative;
+  z-index: 2;
+  padding-bottom: var(--space-16);
+}
+
+.rne-hero {
+  padding-block: var(--space-5) var(--space-10);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (min-width: 820px) {
+  .rne-hero {
+    padding-block: var(--space-8) var(--space-12);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: var(--space-10);
+  }
+}
+
+.rne-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.rne-monogram {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--rne-border-gold);
+  border-radius: var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 3.6vw, 1.875rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  color: var(--rne-gold-2);
+  background: var(--rne-surface);
+}
+
+/* Countdown directly under monogram */
+.rne-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: min(100%, 24rem);
+}
+
+.rne-cd-unit {
+  padding: var(--space-2) var(--space-2);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--space-2);
+  background: var(--rne-surface-soft);
+  text-align: center;
+}
+
+.rne-cd-num {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 4vw, 1.875rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--rne-gold-2);
+}
+
+.rne-cd-lbl {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.rne-countdown-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.rne-hero-title {
+  margin: var(--space-1) 0 0;
+  font-size: clamp(2.125rem, 5.4vw, 3.5rem);
+  color: var(--color-ink);
+}
+
+.rne-hero-sub {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 1.0625rem;
+  color: var(--color-ink-2);
+}
+
+.rne-hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rne-hero-date {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.8vw, 1.5rem);
+  color: var(--rne-gold-2);
+}
+
+.rne-hero-venue {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-ink-2);
+}
+
+.rne-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.rne-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 0.9375rem;
+  color: var(--rne-gold-2);
+}
+
+/* ---------- Interactive Arch Stage (drag shifts lattice + reveals names) ---------- */
+.rne-hero-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.rne-arch-stage {
+  position: relative;
+  width: min(100%, 26rem);
+  aspect-ratio: 1 / 1.04;
+  border-radius: var(--radius-arch);
+  border: 1.5px solid var(--rne-border-gold);
+  background: var(--rne-bg-deep);
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.rne-arch-stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.rne-arch-seal {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--space-1);
+  background: var(--rne-surface);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--rne-gold-2);
+  pointer-events: none;
+}
+
+.rne-arch-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.rne-arch-lattice {
+  position: absolute;
+  inset: -12px;
+  z-index: 2;
+  pointer-events: none;
+  color: var(--rne-gold-2);
+  opacity: 0.65;
+  transform: translate3d(var(--lattice-x), var(--lattice-y), 0);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.rne-arch-stage[data-dragging="true"] .rne-arch-lattice {
+  transition: none;
+}
+
+.rne-arch-lattice svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rne-gold-names {
+  position: absolute;
+  inset-inline: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 3;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rne-border-gold);
+  border-radius: var(--space-3);
+  background: var(--rne-surface-soft);
+  text-align: center;
+  pointer-events: none;
+  opacity: var(--lattice-reveal);
+  transform: translate3d(calc(var(--lattice-x) * 0.25), 0, 0);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.rne-arch-stage:focus-visible .rne-gold-names,
+.rne-arch-stage[data-arch-revealed="true"] .rne-gold-names {
+  opacity: 1;
+}
+
+.rne-gold-names-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-gold-names-date {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.rne-arch-hint {
+  margin: 0;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+/* ---------- Arch-lit Scroll Sections ---------- */
+.rne-section {
+  position: relative;
+  margin-top: var(--space-12);
+  padding: var(--space-8) var(--space-5);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--rne-surface-soft);
+}
+
+@media (min-width: 760px) {
+  .rne-section {
+    margin-top: var(--space-16);
+    padding: var(--space-10) var(--space-10);
+  }
+}
+
+.rne-arch-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+  border: 1.5px solid var(--rne-border-gold);
+  pointer-events: none;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity var(--dur-arch) var(--ease-out), transform var(--dur-arch) var(--ease-out);
+}
+
+html.js [data-arch-section]:not(.is-lit) .rne-arch-halo {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+html.js [data-arch-section] .rne-section-inner {
+  transition: transform var(--dur-arch) var(--ease-arch);
+}
+
+html.js [data-arch-section]:not(.is-lit) .rne-section-inner {
+  transform: translateY(16px);
+}
+
+html.js [data-arch-section].is-lit .rne-section-inner {
+  transform: translateY(0);
+}
+
+.rne-section-crown {
+  width: 92px;
+  height: 36px;
+  margin: 0 auto var(--space-3);
+  color: var(--rne-gold);
+  opacity: 1;
+  transition: opacity var(--dur-arch) var(--ease-out), transform var(--dur-arch) var(--ease-out);
+}
+
+html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
+  opacity: 0.25;
+  transform: scale(0.94);
+}
+
+.rne-section-title {
+  margin: 0 0 var(--space-4);
+  text-align: center;
+  font-size: clamp(1.875rem, 4.4vw, 2.75rem);
+  color: var(--color-ink);
+}
+
+.rne-section-intro {
+  margin: 0 auto var(--space-6);
+  max-width: 54ch;
+  text-align: center;
+  font-size: 1.03125rem;
+  color: var(--color-ink-2);
+}
+
+.rne-bismillah {
+  margin: 0 auto var(--space-4);
+  max-width: 52ch;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  color: var(--rne-gold-2);
+}
+
+.rne-lead {
+  margin: 0 auto var(--space-4);
+  max-width: 54ch;
+  text-align: center;
+  font-size: 1.03125rem;
+  color: var(--color-ink-2);
+}
+
+.rne-guest-note {
+  margin: 0 auto var(--space-3);
+  text-align: center;
+  font-size: 1rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-dayof-banner {
+  margin: 0 auto var(--space-6);
+  padding: var(--space-2) var(--space-4);
+  max-width: max-content;
+  border-top: 1px solid var(--rne-border-gold);
+  border-bottom: 1px solid var(--rne-border-gold);
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+}
+
+.rne-dayof-banner p {
+  margin: 0;
+}
+
+/* ---------- Families Grid ---------- */
+.rne-families-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 680px) {
+  .rne-families-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.rne-family-block {
+  padding: var(--space-5);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--space-3);
+  background: var(--rne-bg-deep);
+  color: var(--color-ink);
+  text-align: center;
+}
+
+.rne-family-role {
+  margin: 0 0 var(--space-1);
+  font-size: 0.9rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-family-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  color: var(--color-ink);
+}
+
+/* ---------- Programme Events Grid ---------- */
+.rne-events-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 780px) {
+  .rne-events-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.rne-event-card {
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--rne-border-gold);
+  border-radius: 140px 140px var(--space-4) var(--space-4);
+  background: var(--rne-bg-deep);
+  color: var(--color-ink);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rne-event-title {
+  margin: var(--space-2) 0 0;
+  font-size: 1.75rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-event-date {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.rne-event-time {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-ink-2);
+}
+
+.rne-event-venue {
+  margin: var(--space-1) 0 0;
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+
+.rne-event-dress {
+  margin: auto 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+  font-size: 0.9375rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-center-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+/* ---------- Couple & Venue Split Grids ---------- */
+.rne-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (min-width: 780px) {
+  .rne-split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--space-8);
+  }
+}
+
+.rne-portrait-frame {
+  border-radius: var(--radius-arch);
+  border: 1.5px solid var(--rne-border-gold);
+  overflow: hidden;
+  background: var(--rne-bg-deep);
+  max-width: 24rem;
+  margin-inline: auto;
+}
+
+.rne-landscape-frame {
+  border-radius: var(--space-3);
+  border: 1.5px solid var(--rne-border-gold);
+  overflow: hidden;
+  background: var(--rne-bg-deep);
+}
+
+.rne-split-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.rne-split-copy h3 {
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  color: var(--rne-gold-2);
+}
+
+.rne-split-copy p {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Story Milestones ---------- */
+.rne-milestones {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 44rem;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rne-milestone {
+  padding: var(--space-5);
+  border: 1px solid var(--rne-border-gold);
+  background: var(--rne-bg-deep);
+  border-radius: var(--radius-card);
+}
+
+.rne-milestone-year {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+}
+
+.rne-milestone h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+  color: var(--color-ink);
+}
+
+.rne-milestone p {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Wishes Wall ---------- */
+.rne-wishes-list {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .rne-wishes-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wish-card {
+  padding: var(--space-5);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--space-3);
+  background: var(--rne-bg-deep);
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.wish-card p {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.wish-author {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+}
+
+/* ---------- Forms (Wishes & RSVP & Edit) ---------- */
+.rne-form {
+  max-width: 42rem;
+  margin-inline: auto;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rne-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rne-field span {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.rne-form input[type="text"],
+.rne-form input[type="datetime-local"],
+.rne-form textarea,
+.rne-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rne-border-gold);
+  border-radius: var(--space-2);
+  background: var(--rne-bg-deep);
+  color: var(--color-ink);
+  caret-color: var(--rne-gold-2);
+}
+
+.rne-form input:disabled,
+.rne-form textarea:disabled,
+.rne-form select:disabled {
+  background: var(--rne-surface);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.rne-rsvp-rows {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rne-rsvp-row {
+  padding: var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--space-3);
+  background: var(--rne-bg-deep);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rne-rsvp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.rne-rsvp-check input,
+.rne-meals input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-accent);
+}
+
+.rne-rsvp-fn-meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.rne-rsvp-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rne-rsvp-guests select {
+  width: auto;
+  min-width: 72px;
+}
+
+.rne-meals {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--space-3);
+  background: var(--rne-bg-deep);
+}
+
+.rne-meals legend {
+  padding-inline: var(--space-2);
+  font-weight: 600;
+  color: var(--rne-gold-2);
+}
+
+.rne-meal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.rne-meal-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.rne-rsvp-status,
+.rne-wish-status,
+.rne-edit-status {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--rne-gold-2);
+}
+
+.rne-rsvp-status:empty,
+.rne-wish-status:empty {
+  display: none;
+}
+
+.rne-confirm-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--rne-border-gold);
+  background: var(--rne-surface-raised);
+  color: var(--color-ink);
+}
+
+.rne-rsvp-status:empty + .rne-confirm-brand,
+.rne-wish-status:empty + .rne-confirm-brand {
+  display: none;
+}
+
+.rne-confirm-mono {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+}
+
+/* ---------- Personalization disclosure ---------- */
+.rne-edit-details {
+  max-width: 44rem;
+  margin: var(--space-6) auto 0;
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-rule);
+}
+
+.rne-edit-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rne-gold-2);
+}
+
+.rne-edit-note {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.rne-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- Footer ---------- */
+.rne-footer {
+  position: relative;
+  z-index: 2;
+  padding-block: var(--space-10) var(--space-16);
+  border-top: 1px solid var(--color-rule);
+  text-align: center;
+}
+
+.rne-footer-monogram {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--rne-gold-2);
+}
+
+.rne-footer-couple {
+  margin: 0 0 var(--space-6);
+  color: var(--color-ink-2);
+}
+
+.rne-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+
+.rne-made-with {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--rne-gold-2);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.rne-footer-bar .studio-footer-links a {
+  color: var(--color-ink);
+}
+
+/* ---------- Floating Music FAB ---------- */
+.rne-music-fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 50;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--color-accent);
+  background: var(--rne-bg-deep);
+  color: var(--rne-gold-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--rne-shadow);
+  cursor: pointer;
+}
+
+.rne-music-fab:hover {
+  background: var(--rne-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rne-calligraphy-path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .rne-cover-door,
+  .rne-cover-card,
+  .rne-cover,
+  .rne-arch-halo,
+  .rne-section-inner,
+  .rne-section-crown,
+  .rne-arch-lattice,
+  .rne-gold-names,
+  .rne-btn {
+    transition: none !important;
+  }
+
+  html.js [data-arch-section]:not(.is-lit) .rne-arch-halo,
+  html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
+    opacity: 1;
+    transform: none;
+  }
+
+  html.js [data-arch-section]:not(.is-lit) .rne-section-inner {
+    transform: none;
+  }
+}

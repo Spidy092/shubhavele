@@ -71,6 +71,13 @@ export const templateSchema = z.object({
     time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
     label: requiredText,
   })).default([]),
+  events: z.array(z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    label: requiredText,
+    venue: requiredText,
+    dressCode: requiredText.optional(),
+  })).optional(),
 });
 export type Template = z.infer<typeof templateSchema>;
 
@@ -99,6 +106,9 @@ const sequence = [
   'woodland-birthday',
   'nam-mane',
   'little-moon',
+  'royal-nikah-emerald',
+  'kalyanam',
+  'chandni-mahal-3d',
 ];
 export const templates = [...catalogue.values()].sort(
   (a, b) =>

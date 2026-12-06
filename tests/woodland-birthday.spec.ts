@@ -32,9 +32,18 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and loc
   await expect(page.locator('.wb-milestone')).toHaveCount(3);
 
   // Simple birthday RSVP submits locally with no network request.
+  const guestInput = page.locator('[data-wb-rsvp] input[name="guestName"]');
+  await guestInput.scrollIntoViewIfNeeded();
+  await page.evaluate(async () => {
+    await Promise.all([...document.images].map((img) => {
+      img.loading = 'eager';
+      return img.decode().catch(() => {});
+    }));
+  });
+  await page.waitForLoadState('networkidle');
   const networkRequests: string[] = [];
   page.on('request', (request) => networkRequests.push(request.url()));
-  await page.locator('[data-wb-rsvp] input[name="guestName"]').fill('Asha & Kabir');
+  await guestInput.fill('Asha & Kabir');
   await page.getByRole('button', { name: 'Send birthday RSVP (demo)' }).click();
   await expect(page.locator('[data-wb-rsvp-status]')).toHaveText(
     'Thank you — see you under the trees! (Demo only, nothing stored or sent.)',

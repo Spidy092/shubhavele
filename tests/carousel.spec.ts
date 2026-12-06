@@ -12,13 +12,16 @@ const expectedTemplates = [
   { id: 'sealed-in-gold', name: 'Sealed in Gold' },
   { id: 'peacock-hall-3d', name: 'Peacock Hall 3D' },
   { id: 'naadu', name: 'Naadu' },
+  { id: 'royal-nikah-emerald', name: 'Royal Nikah Emerald' },
+  { id: 'kalyanam', name: 'Kalyanam' },
+  { id: 'chandni-mahal-3d', name: 'Chandni Mahal 3D' },
   { id: 'woodland-birthday', name: 'Woodland Birthday' },
   { id: 'nam-mane', name: 'Nam Mane' },
   { id: 'little-moon', name: 'Little Moon' },
 ];
 
-test.describe('Fourteen invitation templates 3D showcase carousel', () => {
-  test('renders 14 ordered cards directly above #collection and every linked route returns 200', async ({ page, request }) => {
+test.describe('Seventeen invitation templates 3D showcase carousel', () => {
+  test('renders 17 ordered cards directly above #collection and every linked route returns 200', async ({ page, request }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -44,7 +47,7 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
     expect(boxes.isPreviousSibling).toBe(true);
     expect(boxes.sBottom).toBeLessThanOrEqual(boxes.cTop + 2);
 
-    await expect(showcase.locator('#showcase-title')).toHaveText('Fourteen invitation templates');
+    await expect(showcase.locator('#showcase-title')).toHaveText('Seventeen invitation templates');
     const stripText = await showcase.locator('.showcase-strip').innerText();
     let lastPos = -1;
     for (const item of expectedTemplates) {
@@ -52,10 +55,10 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
       expect(pos, `${item.name} in strip`).toBeGreaterThan(lastPos);
       lastPos = pos;
     }
-    expect(stripText).toContain('— all fourteen, in one turning ring.');
+    expect(stripText).toContain('— all seventeen, in one turning ring.');
 
     const cards = showcase.locator('[data-showcase-card]');
-    await expect(cards).toHaveCount(14);
+    await expect(cards).toHaveCount(17);
     for (let i = 0; i < expectedTemplates.length; i += 1) {
       const card = cards.nth(i);
       const href = await card.getAttribute('href');
@@ -89,7 +92,7 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
     };
 
     const s0 = await sample();
-    expect(s0.statusText).toMatch(/^Showing .+ — \d+ of 14$/);
+    expect(s0.statusText).toMatch(/^Showing .+ — \d+ of 17$/);
 
     await page.waitForTimeout(5000);
     const s5 = await sample();
@@ -110,7 +113,7 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
     expect(delta20).toBeGreaterThan(135);
     expect(delta20).toBeLessThan(225);
     expect(s5.angle).not.toBe(s0.angle);
-    expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of 14`);
+    expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of 17`);
   });
 
   test('pauses while pointer hovers the stage (5s) and resumes 3s after hover ends', async ({ page }) => {
@@ -164,17 +167,17 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
 
     const startIdx = Number(await ring.getAttribute('data-front-index'));
     await nextBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((startIdx + 1) % 14), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((startIdx + 1) % 17), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     const afterFirstNext = Number(await ring.getAttribute('data-front-index'));
     await nextBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((afterFirstNext + 1) % 14), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((afterFirstNext + 1) % 17), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     const afterSecondNext = Number(await ring.getAttribute('data-front-index'));
     await prevBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((afterSecondNext + 13) % 14), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((afterSecondNext + 16) % 17), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     // Drag horizontally by > 100px on the stage.
@@ -255,14 +258,14 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
     await touchCtx.close();
   });
 
-  test('renders static 14-card grid under reduced motion and without JavaScript', async ({ browser }) => {
+  test('renders static 17-card grid under reduced motion and without JavaScript', async ({ browser }) => {
     const rmCtx = await browser.newContext({ reducedMotion: 'reduce' });
     const rmPage = await rmCtx.newPage();
     await rmPage.goto('/');
     const rmShowcase = rmPage.locator('section.showcase');
     await expect(rmShowcase).not.toHaveClass(/carousel-active/);
     await expect(rmShowcase.locator('[data-showcase-controls]')).toBeHidden();
-    await expect(rmShowcase.locator('[data-showcase-card]')).toHaveCount(14);
+    await expect(rmShowcase.locator('[data-showcase-card]')).toHaveCount(17);
     await expect(rmShowcase.locator('[data-showcase-card]').first()).toBeVisible();
     await expect(rmShowcase.locator('[data-showcase-card]').last()).toBeVisible();
     const angleBefore = await rmShowcase.locator('[data-showcase-ring]').evaluate((el) =>
@@ -281,7 +284,7 @@ test.describe('Fourteen invitation templates 3D showcase carousel', () => {
     await noJsPage.goto('/');
     const noJsShowcase = noJsPage.locator('section.showcase');
     await expect(noJsShowcase).not.toHaveClass(/carousel-active/);
-    await expect(noJsShowcase.locator('[data-showcase-card]')).toHaveCount(14);
+    await expect(noJsShowcase.locator('[data-showcase-card]')).toHaveCount(17);
     await expect(noJsShowcase.locator('[data-showcase-card]').first()).toBeVisible();
     await expect(noJsShowcase.locator('[data-showcase-card]').last()).toBeVisible();
     await expect(noJsShowcase.getByRole('link', { name: 'Browse All Templates' })).toBeVisible();

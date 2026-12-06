@@ -1,18 +1,16 @@
-const STEP_COUNT = 14;
-const STEP_DEG = 360 / STEP_COUNT;
 const AUTO_DEG_PER_SEC = -9; // 1 full revolution in 40s (360 / 40 = 9 deg/s)
 const RESUME_DELAY_MS = 3000;
 const STEP_DURATION_MS = 360;
-const DRAG_DEG_PER_PX = 0.42; // 100px drag = 42deg (> 1 card step of 25.714deg)
+const DRAG_DEG_PER_PX = 0.42; // 100px drag = 42deg (> 1 card step)
 const DRAG_THRESHOLD_PX = 6;
 
-function computeRingRadius(cardWidth: number): number {
-  return (cardWidth / 2) / Math.tan(Math.PI / STEP_COUNT);
+function computeRingRadius(cardWidth: number, stepCount: number): number {
+  return (cardWidth / 2) / Math.tan(Math.PI / stepCount);
 }
 
-function getFrontIndex(angleDeg: number): number {
+function getFrontIndex(angleDeg: number, stepCount: number, stepDeg: number): number {
   const normalized = (((-angleDeg) % 360) + 360) % 360;
-  return Math.round(normalized / STEP_DEG) % STEP_COUNT;
+  return Math.round(normalized / stepDeg) % stepCount;
 }
 
 function easeOutCubic(t: number): number {
@@ -28,9 +26,12 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
   const nextBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-next]');
   const cards = [...showcase.querySelectorAll<HTMLElement>('[data-showcase-card]')];
 
-  if (!stage || !ring || !controls || !status || !prevBtn || !nextBtn || cards.length !== STEP_COUNT) {
+  if (!stage || !ring || !controls || !status || !prevBtn || !nextBtn || cards.length < 2) {
     return;
   }
+
+  const stepCount = cards.length;
+  const stepDeg = 360 / stepCount;
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let active = false;
@@ -61,12 +62,12 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     if (!active) return;
     const cardWidth = cards[0].offsetWidth;
     if (cardWidth > 0) {
-      ring.style.setProperty('--ring-r', `${computeRingRadius(cardWidth).toFixed(2)}px`);
+      ring.style.setProperty('--ring-r', `${computeRingRadius(cardWidth, stepCount).toFixed(2)}px`);
     }
   };
 
   const syncFrontState = (force = false) => {
-    const nextFront = getFrontIndex(ringAngle);
+    const nextFront = getFrontIndex(ringAngle, stepCount, stepDeg);
     if (!force && nextFront === currentFront) return;
     currentFront = nextFront;
     ring.dataset.frontIndex = String(currentFront);
@@ -74,7 +75,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
       cards[i].dataset.front = i === currentFront ? 'true' : 'false';
     }
     const name = cards[currentFront]?.dataset.showcaseName ?? '';
-    status.textContent = `Showing ${name} — ${currentFront + 1} of ${STEP_COUNT}`;
+    status.textContent = `Showing ${name} — ${currentFront + 1} of ${stepCount}`;
   };
 
   const renderAngle = () => {
@@ -101,7 +102,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
   const startStepTo = (nextStep: number) => {
     targetStep = nextStep;
     stepStartAngle = ringAngle;
-    stepTargetAngle = -targetStep * STEP_DEG;
+    stepTargetAngle = -targetStep * stepDeg;
     stepStartTime = performance.now();
     animatingStep = true;
     scheduleResume();
@@ -109,7 +110,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
 
   const stepBy = (delta: number) => {
     if (!active) return;
-    const baseStep = animatingStep ? targetStep : Math.round(-ringAngle / STEP_DEG);
+    const baseStep = animatingStep ? targetStep : Math.round(-ringAngle / stepDeg);
     startStepTo(baseStep + delta);
   };
 
@@ -188,11 +189,11 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     if (target) {
       const idx = Number(target.dataset.showcaseCard);
       if (Number.isFinite(idx) && idx !== currentFront) {
-        const currentStep = animatingStep ? targetStep : Math.round(-ringAngle / STEP_DEG);
-        const currentMod = ((currentStep % STEP_COUNT) + STEP_COUNT) % STEP_COUNT;
+        const currentStep = animatingStep ? targetStep : Math.round(-ringAngle / stepDeg);
+        const currentMod = ((currentStep % stepCount) + stepCount) % stepCount;
         let diff = idx - currentMod;
-        if (diff > STEP_COUNT / 2) diff -= STEP_COUNT;
-        if (diff < -STEP_COUNT / 2) diff += STEP_COUNT;
+        if (diff > stepCount / 2) diff -= stepCount;
+        if (diff < -stepCount / 2) diff += stepCount;
         startStepTo(currentStep + diff);
       }
     }

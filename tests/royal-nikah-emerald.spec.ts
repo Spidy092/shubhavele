@@ -1,0 +1,360 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { inflateSync } from 'node:zlib';
+
+const URL = '/invitations/royal-nikah-emerald/';
+
+function decodePngPixels(buf: Buffer) {
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 6;
+  const idatChunks: Buffer[] = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('ascii', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      colorType = data[9];
+    } else if (type === 'IDAT') {
+      idatChunks.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    pos += 12 + len;
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idatChunks));
+  const out = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (stride + 1);
+    const filter = raw[rowStart];
+    const outRow = y * stride;
+    const prevRow = (y - 1) * stride;
+    for (let x = 0; x < stride; x += 1) {
+      const val = raw[rowStart + 1 + x];
+      const a = x >= bpp ? out[outRow + x - bpp] : 0;
+      const b = y > 0 ? out[prevRow + x] : 0;
+      const c = y > 0 && x >= bpp ? out[prevRow + x - bpp] : 0;
+      let recon = val;
+      if (filter === 1) recon = (val + a) & 0xff;
+      else if (filter === 2) recon = (val + b) & 0xff;
+      else if (filter === 3) recon = (val + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        const pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        recon = (val + pr) & 0xff;
+      }
+      out[outRow + x] = recon;
+    }
+  }
+  return { width, height, bpp, data: out };
+}
+
+function diffPngPct(bufA: Buffer, bufB: Buffer): number {
+  const a = decodePngPixels(bufA);
+  const b = decodePngPixels(bufB);
+  const totalPixels = a.width * a.height;
+  let changed = 0;
+  for (let i = 0; i < totalPixels; i += 1) {
+    const off = i * a.bpp;
+    const maxD = Math.max(
+      Math.abs(a.data[off] - b.data[off]),
+      Math.abs(a.data[off + 1] - b.data[off + 1]),
+      Math.abs(a.data[off + 2] - b.data[off + 2]),
+    );
+    if (maxD > 4) changed += 1;
+  }
+  return (changed / totalPixels) * 100;
+}
+
+test('auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero console/page errors', async ({ page }) => {
+  test.setTimeout(45000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(URL, { waitUntil: 'domcontentloaded' });
+
+  const scene = page.locator('[data-scene]');
+  const cover = page.locator('[data-rne-cover]');
+  const leftDoor = page.locator('.rne-cover-door--left');
+
+  // t = 0s: cover closed, doors at 0
+  await expect(cover).toBeVisible();
+  await expect(scene).not.toHaveClass(/opened/);
+  const doorAt0 = await leftDoor.evaluate((el) => getComputedStyle(el).transform);
+
+  // t = 5s: parting in progress (doors displaced, not yet finished)
+  await page.waitForTimeout(5000);
+  const doorAt5 = await leftDoor.evaluate((el) => getComputedStyle(el).transform);
+  expect(doorAt5).not.toBe(doorAt0);
+
+  // t = 10s: fully open
+  await page.waitForTimeout(5000);
+  await expect(scene).toHaveClass(/opened/);
+  await expect(cover).toBeHidden();
+
+  // t = 15s: stays open, hero fits 1280x800
+  await page.waitForTimeout(5000);
+  await expect(scene).toHaveClass(/opened/);
+  const heroFit = await page.evaluate(() => {
+    const h1 = document.querySelector('h1')!.getBoundingClientRect();
+    const sub = document.querySelector('.rne-hero-sub')!.getBoundingClientRect();
+    const openBtn = document.querySelector('[data-open]')!.getBoundingClientRect();
+    return {
+      h1Bottom: h1.bottom,
+      subBottom: sub.bottom,
+      btnBottom: openBtn.bottom,
+    };
+  });
+  expect(heroFit.h1Bottom).toBeLessThanOrEqual(800);
+  expect(heroFit.subBottom).toBeLessThanOrEqual(800);
+  expect(heroFit.btnBottom).toBeLessThanOrEqual(800);
+  expect(errors).toEqual([]);
+});
+
+test('monogram visible at 390px without scroll, countdown ticks, drag shifts lattice and lights names, scroll lights arches, >1% ambient motion', async ({ page }) => {
+  test.setTimeout(45000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+
+  // Signature monogram on the cover at 0s (zero scroll)
+  const coverMonoBox = await page.locator('[data-rne-cover-monogram]').boundingBox();
+  expect(coverMonoBox).not.toBeNull();
+  expect(coverMonoBox!.y).toBeGreaterThanOrEqual(0);
+  expect(coverMonoBox!.y + coverMonoBox!.height).toBeLessThanOrEqual(844);
+
+  // Wait for cover to open
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
+  await expect(page.locator('[data-rne-cover]')).toBeHidden();
+
+  // Top hero monogram + countdown visible in first viewport with ZERO scrolling at 390px
+  const scrollY = await page.evaluate(() => window.scrollY);
+  expect(scrollY).toBe(0);
+  const heroMono = page.locator('[data-rne-hero-monogram]');
+  await expect(heroMono).toBeVisible();
+  await expect(heroMono).toHaveText('A & Z');
+  const heroMonoBox = await heroMono.boundingBox();
+  expect(heroMonoBox).not.toBeNull();
+  expect(heroMonoBox!.y).toBeGreaterThanOrEqual(0);
+  expect(heroMonoBox!.y + heroMonoBox!.height).toBeLessThanOrEqual(844);
+
+  // Countdown ticks
+  const sec1 = await page.locator('[data-cd-secs]').textContent();
+  await page.waitForTimeout(1250);
+  const sec2 = await page.locator('[data-cd-secs]').textContent();
+  expect(sec1).toMatch(/^\d{2}$/);
+  expect(sec2).toMatch(/^\d{2}$/);
+  expect(sec2).not.toBe(sec1);
+
+  // Ambient sky canvas sits behind content and changes >1% of pixels over 2s
+  const zOrder = await page.evaluate(() => {
+    const sky = getComputedStyle(document.querySelector('[data-rne-sky]')!).zIndex;
+    const main = getComputedStyle(document.querySelector('#main')!).zIndex;
+    return { sky: Number(sky), main: Number(main) };
+  });
+  expect(zOrder.sky).toBeLessThan(zOrder.main);
+
+  // Switch to desktop 1440x900 for clean ambient starfield + drag measurement
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(150);
+  const shot1 = await page.screenshot();
+  await page.waitForTimeout(2000);
+  const shot2 = await page.screenshot();
+  const changedPct = diffPngPct(shot1, shot2);
+  expect(changedPct).toBeGreaterThan(1.0);
+
+  // Drag across the arch shifts the gold lattice and lights the couple names
+  const stage = page.locator('[data-rne-arch-stage]');
+  const lattice = page.locator('[data-rne-lattice]');
+  const goldNames = page.locator('[data-rne-gold-names]');
+  await stage.scrollIntoViewIfNeeded();
+  const beforeTransform = await lattice.evaluate((el) => getComputedStyle(el).transform);
+  const beforeOpacity = Number(await goldNames.evaluate((el) => getComputedStyle(el).opacity));
+
+  const stageBox = (await stage.boundingBox())!;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.3, stageBox.y + stageBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.72, stageBox.y + stageBox.height * 0.45, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(120);
+
+  const afterTransform = await lattice.evaluate((el) => getComputedStyle(el).transform);
+  const afterOpacity = Number(await goldNames.evaluate((el) => getComputedStyle(el).opacity));
+  expect(afterTransform).not.toBe(beforeTransform);
+  expect(afterOpacity).toBeGreaterThan(beforeOpacity);
+  await expect(stage).toHaveAttribute('data-arch-revealed', 'true');
+
+  // Scroll lights the arches one by one
+  const laterArch = page.locator('#rsvp');
+  expect(await laterArch.getAttribute('data-arch-lit')).toBe('false');
+  await page.locator('#details').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await expect(page.locator('#details')).toHaveAttribute('data-arch-lit', 'true');
+  await page.locator('#programme').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await expect(page.locator('#programme')).toHaveAttribute('data-arch-lit', 'true');
+  await laterArch.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await expect(laterArch).toHaveAttribute('data-arch-lit', 'true');
+
+  expect(errors).toEqual([]);
+});
+
+test('dates, events, branding, RSVP confirmation, og:title, overflow across 5 viewports, and axe WCAG AA', async ({ page }) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
+
+  // Canonical date & events
+  await expect(page.locator('[data-event-date]')).toContainText('Sunday, 14 February 2027');
+  await expect(page.locator('[data-event-date]')).toContainText('11:00 AM IST');
+  const programme = page.locator('#programme');
+  await expect(programme).toContainText('Mehendi');
+  await expect(programme).toContainText('Sat 13 Feb 2027');
+  await expect(programme).toContainText('4:00 PM IST');
+  await expect(programme).toContainText('green & gold');
+  await expect(programme).toContainText('Nikah');
+  await expect(programme).toContainText('Sun 14 Feb 2027');
+  await expect(programme).toContainText('11:00 AM IST');
+  await expect(programme).toContainText('emerald & gold');
+  await expect(programme).toContainText('Walima Reception');
+  await expect(programme).toContainText('7:00 PM IST');
+  await expect(programme).toContainText('ivory & gold');
+
+  // Share preview metadata
+  const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
+  const ogDesc = await page.locator('meta[property="og:description"]').getAttribute('content');
+  const ogImg = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(ogTitle).toContain('Ayesha Rahman & Zayd Khan');
+  expect(ogTitle).toContain('Shubhavele');
+  expect(ogDesc).toBeTruthy();
+  expect(ogImg).toContain('/art/royal-nikah-emerald.webp');
+
+  // Footer branding & contacts
+  const footer = page.locator('.rne-footer');
+  const madeWith = footer.getByRole('link', { name: 'Made with Shubhavele' });
+  await expect(madeWith).toBeVisible();
+  await expect(madeWith).toHaveAttribute('href', '/');
+  await expect(footer.getByRole('link', { name: 'invitation@bhaivatech.com' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: '+91 88613 31340' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Browse more invitations' })).toHaveAttribute('href', '/#collection');
+
+  // Music toggle works before checking RSVP network requests
+  const playBtn = page.getByRole('button', { name: 'Play music', exact: true });
+  await playBtn.click();
+  await expect(page.getByRole('button', { name: 'Pause music', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('audio')).toHaveJSProperty('loop', true);
+  await expect(page.locator('audio')).toHaveJSProperty('volume', 0.35);
+  await page.getByRole('button', { name: 'Pause music', exact: true }).click();
+  await expect(page.locator('audio')).toHaveJSProperty('paused', true);
+  await page.waitForLoadState('networkidle');
+
+  // RSVP submit reveals monogram + Made with Shubhavele locally with zero network calls
+  const rsvpBrand = page.locator('[data-rne-rsvp-brand]');
+  await expect(rsvpBrand).toBeHidden();
+  const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
+  await submitBtn.scrollIntoViewIfNeeded();
+  await page.evaluate(async () => {
+    await Promise.all([...document.images].map((img) => {
+      img.loading = 'eager';
+      return img.decode().catch(() => {});
+    }));
+  });
+  await page.waitForLoadState('networkidle');
+  const requests: string[] = [];
+  page.on('request', (req) => requests.push(req.url()));
+  await submitBtn.click();
+  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you');
+  await expect(rsvpBrand).toBeVisible();
+  await expect(rsvpBrand).toContainText('A & Z');
+  await expect(rsvpBrand).toContainText('Made with Shubhavele');
+  expect(requests).toEqual([]);
+
+  // Zero horizontal overflow at 320, 360, 390, 768, 1440
+  for (const [width, height] of [[320, 568], [360, 780], [390, 844], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all([...document.images].map((img) => {
+        img.loading = 'eager';
+        return img.decode();
+      }));
+    });
+    const diff = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(diff, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(0);
+  }
+
+  // Settle all sections and run axe WCAG AA
+  await page.evaluate(async () => {
+    const step = Math.ceil(window.innerHeight / 2);
+    for (let y = 0; y <= document.body.scrollHeight; y += step) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await page.waitForTimeout(300);
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(axe.violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('keyboard open, skip link, reduced-motion and no-JS keep content visible', async ({ browser }) => {
+  // Skip link works directly from cover
+  const skipCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const skipPage = await skipCtx.newPage();
+  await skipPage.goto(URL, { waitUntil: 'domcontentloaded' });
+  await skipPage.locator('[data-cover-skip]').click();
+  await expect(skipPage.locator('#details-title')).toBeFocused();
+  await skipCtx.close();
+
+  // Keyboard Enter on cover open button opens cover immediately
+  const kbCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const kbPage = await kbCtx.newPage();
+  await kbPage.goto(URL, { waitUntil: 'domcontentloaded' });
+  await kbPage.locator('[data-rne-cover-open]').focus();
+  await kbPage.keyboard.press('Enter');
+  await expect(kbPage.locator('[data-scene]')).toHaveClass(/opened/);
+  await expect(kbPage.locator('[data-rne-cover]')).toBeHidden();
+  await kbCtx.close();
+
+  // Reduced motion opens immediately
+  const rmCtx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
+  const rmPage = await rmCtx.newPage();
+  await rmPage.goto(URL);
+  await expect(rmPage.locator('[data-scene]')).toHaveClass(/opened/);
+  await expect(rmPage.locator('[data-rne-cover]')).toBeHidden();
+  await rmCtx.close();
+
+  // No-JS renders full invitation immediately
+  const noJsCtx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const noJsPage = await noJsCtx.newPage();
+  await noJsPage.goto(URL);
+  await expect(noJsPage.getByRole('heading', { level: 1 })).toHaveText('Ayesha Rahman & Zayd Khan');
+  await expect(noJsPage.getByRole('heading', { name: 'Wedding Programme' })).toBeVisible();
+  await expect(noJsPage.getByRole('link', { name: 'Get directions' })).toBeVisible();
+  await noJsCtx.close();
+});

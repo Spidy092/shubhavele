@@ -25,6 +25,9 @@ const ALL_PAGES = [
   '/invitations/nam-mane/',
   '/invitations/peacock-hall-3d/',
   '/invitations/petal-post/',
+  '/invitations/royal-nikah-emerald/',
+  '/invitations/kalyanam/',
+  '/invitations/chandni-mahal-3d/',
   '/invitations/sealed-in-gold/',
   '/invitations/silk-and-kolam/',
   '/invitations/temple-doors/',
@@ -454,7 +457,7 @@ test('petal-post music: single load attempt logged, envelope tap starts song, to
   await context.close();
 });
 
-test('all 16 pages have exact business contact links in the footer', async ({ page }) => {
+test('all 19 pages have exact business contact links in the footer', async ({ page }) => {
   for (const route of ALL_PAGES) {
     await page.goto(route, { waitUntil: 'domcontentloaded' });
     const footerContact = await page.evaluate(() => {

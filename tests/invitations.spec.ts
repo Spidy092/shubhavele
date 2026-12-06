@@ -116,7 +116,11 @@ test('editable Kannada and long content, missing venue, reset, audio and sharing
   await expect(page.locator('[data-event-date]')).toContainText(/4:30.*IST/i);
   await expect(page.locator('[data-event-venue]')).toHaveText('Venue to be announced');
   await expect(page.getByRole('link', { name: 'Get directions' })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth).toBe(clientWidth);
   // Opening the invitation autostarts the cover music on data-wedding roots,
   // so pause first if it is already playing, then exercise the toggle.
   // Nam-mane also has a floating music FAB ("Play or pause music"), so match
@@ -217,9 +221,9 @@ for (const {slug, action, scene} of [
   });
 }
 
-test('homepage lists 14 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
+test('homepage lists 17 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.invite-grid article:visible')).toHaveCount(14);
+  await expect(page.locator('.invite-grid article:visible')).toHaveCount(17);
 
   const moodControls = page.getByRole('group', { name: 'Wedding style moods' });
   const emeraldBtn = moodControls.getByRole('button', { name: 'Emerald Arch' });

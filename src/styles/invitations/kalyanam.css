@@ -1,0 +1,1448 @@
+/* Hallmark · shape: wedding-arc-grid · genre: editorial · theme: Brutal (deal 1/3) · job: attend · hero: poster-kolam-split · nav: ruled-bar · footer: studio-mast · imagery: illustrations · signature: monogram woven into the kolam · axes: light/display-condensed/chromatic-yellow · posture: drenched · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, cut decorative dividers in favour of shared 3px Brutal grid rules and one turmeric wash field */
+
+:root {
+  --ky-paper: #f8f1d8;
+  --ky-paper-2: #efe3b6;
+  --ky-paper-3: #e3d08f;
+  --ky-turmeric: #f5b921;
+  --ky-turmeric-wash: #f7c948;
+  --ky-turmeric-deep: #d99708;
+  --ky-green: #0f3a26;
+  --ky-green-2: #174c33;
+  --ky-green-deep: #092618;
+  --ky-green-muted: #244f38;
+  --ky-marigold: #b84a06;
+  --ky-crimson: #9b2619;
+  --ky-focus: #092618;
+
+  --ky-font-display: "Barlow Condensed", "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --ky-font-body: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-30: 120px;
+
+  --rule-hair: 1px;
+  --rule-bar: 3px;
+  --radius-card: 0px;
+  --radius-pill: 0px;
+  --shadow-card: none;
+  --container: 76rem;
+  --tracking-display: -0.025em;
+  --display-weight: 800;
+
+  --ease-arc: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 420ms;
+  --dur-kolam: 1800ms;
+  --dur-bloom: 900ms;
+}
+
+html,
+body {
+  overflow-x: clip;
+  scrollbar-color: var(--ky-turmeric-deep) var(--ky-paper-2);
+}
+
+html:has(.ky),
+html:has(.ky) body {
+  background-color: var(--ky-paper);
+  color: var(--ky-green);
+}
+
+body.ky-locked {
+  overflow: hidden;
+}
+
+.ky {
+  --color-paper: var(--ky-paper);
+  --color-paper-2: var(--ky-paper-2);
+  --color-paper-3: var(--ky-paper-3);
+  --color-ink: var(--ky-green);
+  --color-ink-2: var(--ky-green-2);
+  --color-muted: var(--ky-green-muted);
+  --color-rule: var(--ky-green);
+  --color-accent: var(--ky-turmeric);
+  --color-accent-ink: var(--ky-green-deep);
+  --color-focus: var(--ky-focus);
+  --font-display: var(--ky-font-display);
+  --font-body: var(--ky-font-body);
+  --radius-card: 0px;
+  --radius-pill: 0px;
+  --scroll-accent: var(--ky-marigold);
+
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.ky ::selection {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ky :focus-visible {
+  outline: var(--rule-bar) solid var(--color-focus);
+  outline-offset: 3px;
+  transition: none;
+}
+
+.ky h1,
+.ky h2,
+.ky h3 {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-style: normal;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+
+.ky h1,
+.ky h2 {
+  text-transform: uppercase;
+}
+
+.ky-wrap {
+  width: min(calc(100% - var(--space-8)), var(--container));
+  margin-inline: auto;
+}
+
+@media (max-width: 480px) {
+  .ky-wrap {
+    width: calc(100% - var(--space-6));
+  }
+}
+
+.ky-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Scroll-driven Turmeric Wash & Ambient Marigold Petals ---------- */
+html:not(.js) .ky-turmeric-wash {
+  display: none;
+}
+
+.ky-turmeric-wash {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--ky-turmeric-wash);
+  transform-origin: top center;
+  will-change: transform, opacity;
+}
+
+html.js .ky-turmeric-wash {
+  transform: scaleY(0);
+  opacity: 0;
+}
+
+.ky-petals-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---------- Auto-playing Kolam Cover Gate (JS-only via html.js) ---------- */
+html:not(.js) .ky-cover {
+  display: none !important;
+}
+
+.ky-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--dur-mid) var(--ease-arc);
+}
+
+.ky-cover-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  z-index: 1;
+  pointer-events: none;
+  background-color: var(--ky-turmeric-wash);
+  transition: transform 4.8s var(--ease-arc) 0.08s;
+}
+
+.ky-cover-panel--left {
+  left: 0;
+  border-right: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-cover-panel--right {
+  right: 0;
+  border-left: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-cover--parting .ky-cover-panel--left {
+  transform: translateX(-104%);
+}
+
+.ky-cover--parting .ky-cover-panel--right {
+  transform: translateX(104%);
+}
+
+.ky-cover--open .ky-cover-panel {
+  transition: transform 0.6s var(--ease-arc) 0s;
+}
+
+.ky-cover--open .ky-cover-panel--left {
+  transform: translateX(-104%);
+}
+
+.ky-cover--open .ky-cover-panel--right {
+  transform: translateX(104%);
+}
+
+.ky-cover-card {
+  position: relative;
+  z-index: 2;
+  width: min(26rem, 92vw);
+  padding: var(--space-6) var(--space-5);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background-color: var(--color-paper);
+  text-align: center;
+  transition: opacity var(--dur-mid) var(--ease-arc), transform var(--dur-mid) var(--ease-arc);
+}
+
+html.js .ky-cover--open .ky-cover-card {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+}
+
+html.js .ky-cover--open {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0.18s;
+}
+
+.ky-cover--gone {
+  display: none;
+}
+
+.ky-cover-kolam-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 11.5rem;
+  height: 7.5rem;
+  margin: 0 auto var(--space-3);
+}
+
+.ky-cover-kolam-svg {
+  width: 100%;
+  height: 100%;
+  color: var(--color-ink);
+}
+
+.ky-cover-monogram {
+  position: absolute;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--ky-turmeric);
+  border: var(--rule-bar) solid var(--color-rule);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.ky-cover-names {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  font-weight: var(--display-weight);
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.ky-cover-meta,
+.ky-cover-place {
+  margin: var(--space-1) 0 0;
+  font-size: 0.95rem;
+  color: var(--color-ink-2);
+}
+
+.ky-cover-actions {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Self-drawing SVG Kolam ---------- */
+.ky-kolam-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: kyKolamDraw var(--dur-kolam) var(--ease-arc) forwards;
+}
+
+.ky-kolam-stroke--2 {
+  animation-delay: 0.28s;
+}
+
+.ky-kolam-stroke--3 {
+  animation-delay: 0.56s;
+}
+
+.ky-kolam-stroke--4 {
+  animation-delay: 0.84s;
+}
+
+@keyframes kyKolamDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Header ---------- */
+.ky-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 64px;
+  padding-block: var(--space-2);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+}
+
+.ky-header-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+
+.ky-header-links span {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.ky-header-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ky-header-links a:hover {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* ---------- Brutal Controls ---------- */
+.ky-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-5);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear;
+}
+
+.ky-btn--primary {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.ky-btn--primary:hover {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ky-btn--paper {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.ky-btn--paper:hover {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ky-btn:active {
+  transform: translateY(1px);
+}
+
+.ky-btn:disabled {
+  background-color: var(--color-paper-2);
+  color: var(--color-muted);
+  border-color: var(--color-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ky-link-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ky-link-quiet:hover {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* ---------- Main & Hero ---------- */
+.ky-main {
+  position: relative;
+  z-index: 2;
+  padding-bottom: var(--space-16);
+}
+
+.ky-hero {
+  padding-block: var(--space-4) var(--space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .ky-hero {
+    padding-block: var(--space-6) var(--space-10);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-8);
+    align-items: center;
+  }
+}
+
+.ky-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Top monogram + countdown directly underneath (visible at 390px with zero scroll) */
+.ky-brand-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+}
+
+.ky-monogram-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-turmeric);
+}
+
+.ky-monogram {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 4.5vw, 2.125rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--color-accent-ink);
+}
+
+.ky-monogram-crest {
+  width: 5.5rem;
+  height: 2.25rem;
+  color: var(--color-accent-ink);
+  flex: none;
+}
+
+.ky-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ky-cd-unit {
+  padding: var(--space-2) var(--space-1);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+  text-align: center;
+}
+
+.ky-cd-num {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 4vw, 1.875rem);
+  font-weight: var(--display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.ky-cd-lbl {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.ky-countdown-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.ky-hero-title {
+  margin: 0;
+  font-size: clamp(2.35rem, 6.2vw, 4.25rem);
+  color: var(--color-ink);
+}
+
+.ky-hero-sub {
+  margin: 0;
+  max-width: 54ch;
+  font-size: 1.0625rem;
+  color: var(--color-ink-2);
+}
+
+/* Signature Kolam with woven monogram under the couple names */
+.ky-hero-kolam {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+}
+
+.ky-hero-kolam-svg {
+  width: 7.5rem;
+  height: 4.5rem;
+  color: var(--color-ink);
+  flex: none;
+}
+
+.ky-hero-kolam-woven {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 7.5rem;
+  height: 4.5rem;
+  flex: none;
+}
+
+.ky-hero-kolam-woven svg {
+  width: 100%;
+  height: 100%;
+  color: var(--color-ink);
+}
+
+.ky-hero-kolam-mark {
+  position: absolute;
+  padding: 2px var(--space-2);
+  background-color: var(--ky-turmeric);
+  border: var(--rule-hair) solid var(--color-rule);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--color-accent-ink);
+}
+
+.ky-hero-kolam-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ky-hero-date {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.8vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+
+.ky-hero-venue {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.ky-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ky-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.ky-status:empty {
+  display: none;
+}
+
+/* Hero visual column */
+.ky-hero-visual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ky-hero-frame {
+  position: relative;
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-turmeric);
+  padding: var(--space-2);
+  max-width: 28rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.ky-hero-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: var(--rule-bar) solid var(--color-rule);
+}
+
+/* ---------- Sections ---------- */
+.ky-section {
+  margin-top: var(--space-16);
+  padding: var(--space-8) var(--space-5);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+}
+
+@media (min-width: 760px) {
+  .ky-section {
+    margin-top: var(--space-30);
+    padding: var(--space-10) var(--space-8);
+  }
+
+  .ky-section--arc {
+    margin-top: var(--space-24);
+  }
+}
+
+.ky-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-section-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  color: var(--color-ink);
+}
+
+.ky-lead {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 1.0625rem;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Families Grid (Shared 3px Brutal Rules) ---------- */
+.ky-families-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
+  margin-top: var(--space-5);
+}
+
+@media (min-width: 680px) {
+  .ky-families-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ky-family-cell {
+  padding: var(--space-5);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+}
+
+.ky-family-role {
+  margin: 0 0 var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.ky-family-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--color-ink);
+}
+
+.ky-guest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-turmeric);
+}
+
+.ky-guest-note,
+.ky-dayof-banner p {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-accent-ink);
+}
+
+/* ---------- The Wedding Arc (4 Event Cards = THE ONE Canonical Programme) ---------- */
+.ky-section--arc {
+  background-color: var(--color-paper);
+}
+
+.ky-arc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
+}
+
+@media (min-width: 640px) {
+  .ky-arc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1040px) {
+  .ky-arc-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.ky-event-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+  transition: background-color var(--dur-fast) linear;
+}
+
+.ky-event-cell[data-stage-tone="haldi"] {
+  background-color: var(--ky-turmeric);
+}
+
+.ky-event-cell[data-stage-tone="mehendi"] {
+  background-color: var(--color-paper-2);
+}
+
+.ky-event-cell[data-stage-tone="wedding"] {
+  background-color: var(--ky-green);
+  color: var(--color-paper);
+}
+
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-title,
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-date,
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-time,
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-venue,
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-step,
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-dress {
+  color: var(--color-paper);
+}
+
+.ky-event-cell[data-stage-tone="wedding"] .ky-event-dress {
+  border-top-color: var(--ky-turmeric);
+  color: var(--ky-turmeric);
+}
+
+.ky-event-step {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.ky-event-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  color: var(--color-ink);
+}
+
+.ky-event-date {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ky-event-time {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+.ky-event-venue {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.ky-event-dress {
+  margin: auto 0 0;
+  padding-top: var(--space-3);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* Muhurtham bloom stage inside Wedding Arc */
+.ky-bloom-stage {
+  position: relative;
+  margin-top: var(--space-6);
+  padding: var(--space-6) var(--space-5);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-green);
+  color: var(--color-paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  overflow: hidden;
+}
+
+@media (min-width: 780px) {
+  .ky-bloom-stage {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: var(--space-8);
+    padding: var(--space-6);
+  }
+}
+
+.ky-bloom-halo {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ky-turmeric);
+  opacity: 0.14;
+  transform: scale(1);
+  pointer-events: none;
+  transition: transform var(--dur-bloom) var(--ease-arc), opacity var(--dur-bloom) var(--ease-arc);
+}
+
+html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-halo {
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.ky-bloom-stage.is-bloomed .ky-bloom-halo {
+  opacity: 0.14;
+  transform: scale(1);
+}
+
+.ky-bloom-art {
+  position: relative;
+  z-index: 1;
+  border: var(--rule-bar) solid var(--ky-turmeric);
+  background-color: var(--ky-green-deep);
+  max-width: 22rem;
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.ky-bloom-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: saturate(1.08) contrast(1.02);
+  transform: scale(1);
+  opacity: 1;
+  transition: filter var(--dur-bloom) var(--ease-arc), transform var(--dur-bloom) var(--ease-arc), opacity var(--dur-bloom) var(--ease-arc);
+}
+
+html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-art img {
+  filter: saturate(0.18) contrast(1.04);
+  transform: scale(0.95);
+  opacity: 0.82;
+}
+
+.ky-bloom-stage.is-bloomed .ky-bloom-art img {
+  filter: saturate(1.08) contrast(1.02);
+  transform: scale(1);
+  opacity: 1;
+}
+
+.ky-bloom-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ky-bloom-copy h3 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  color: var(--ky-turmeric);
+}
+
+.ky-bloom-copy p {
+  margin: 0;
+  color: var(--color-paper);
+}
+
+.ky-bloom-actions {
+  margin-top: var(--space-2);
+}
+
+.ky-btn--turmeric {
+  background-color: var(--ky-turmeric);
+  color: var(--color-accent-ink);
+  border-color: var(--ky-turmeric);
+}
+
+.ky-btn--turmeric:hover {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  border-color: var(--color-paper);
+}
+
+/* ---------- Couple & Venue Split ---------- */
+.ky-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (min-width: 780px) {
+  .ky-split {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    gap: var(--space-8);
+  }
+}
+
+.ky-photo-frame {
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+  max-width: 25rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.ky-photo-frame--wide {
+  max-width: 30rem;
+}
+
+.ky-photo-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ky-split-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ky-split-copy h3 {
+  margin: 0;
+  font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  color: var(--color-ink);
+}
+
+.ky-split-copy p {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Story Table (Brutal Ruled Index) ---------- */
+.ky-story-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-story-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  background-color: var(--color-paper);
+  transition: background-color var(--dur-fast) linear;
+}
+
+.ky-story-row:last-child {
+  border-bottom: 0;
+}
+
+.ky-story-row:hover {
+  background-color: var(--ky-turmeric);
+}
+
+@media (min-width: 720px) {
+  .ky-story-row {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+.ky-story-year {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: var(--display-weight);
+  line-height: 1.05;
+  color: var(--color-ink);
+}
+
+.ky-story-body h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ky-story-body p {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Travel Grid ---------- */
+.ky-travel-box {
+  padding: var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ky-travel-box p {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+/* ---------- Wishes Wall ---------- */
+.ky-wishes-list {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
+}
+
+@media (min-width: 780px) {
+  .ky-wishes-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ky .wish-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-card);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+.ky .wish-card p {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.ky .wish-author {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+
+/* ---------- Forms (Wishes, RSVP, Edit) ---------- */
+.ky-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ky-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ky-field span {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ky-form input[type="text"],
+.ky-form input[type="datetime-local"],
+.ky-form textarea,
+.ky-form select {
+  width: 100%;
+  min-height: 50px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  caret-color: var(--color-ink);
+}
+
+.ky-form input:disabled,
+.ky-form textarea:disabled,
+.ky-form select:disabled {
+  background-color: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.ky-rsvp-rows {
+  display: grid;
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-rsvp-row {
+  padding: var(--space-4);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ky-rsvp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.ky-rsvp-check input,
+.ky-meals input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-ink);
+}
+
+.ky-rsvp-fn-meta {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.ky-rsvp-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.ky-rsvp-guests select {
+  width: auto;
+  min-width: 72px;
+}
+
+.ky-meals {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+}
+
+.ky-meals legend {
+  padding-inline: var(--space-2);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ky-meal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.ky-meal-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ky-rsvp-status,
+.ky-wish-status,
+.ky-edit-status {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ky-rsvp-status:empty,
+.ky-wish-status:empty,
+.ky-edit-status:empty {
+  display: none;
+}
+
+.ky-confirm-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-turmeric);
+  color: var(--color-accent-ink);
+  font-weight: 700;
+}
+
+.ky-rsvp-status:empty + .ky-confirm-brand,
+.ky-wish-status:empty + .ky-confirm-brand {
+  display: none;
+}
+
+.ky-confirm-mono {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+}
+
+/* ---------- Closing & Edit Panel ---------- */
+.ky-edit-details {
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper-2);
+}
+
+.ky-edit-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.ky-edit-note {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+}
+
+.ky-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- Footer ---------- */
+.ky-footer {
+  position: relative;
+  z-index: 2;
+  padding-block: var(--space-10) var(--space-16);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--color-paper);
+  text-align: center;
+}
+
+.ky-footer-monogram {
+  display: inline-block;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: var(--rule-bar) solid var(--color-rule);
+  background-color: var(--ky-turmeric);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--color-accent-ink);
+}
+
+.ky-footer-couple {
+  margin: 0 0 var(--space-6);
+  color: var(--color-ink-2);
+}
+
+.ky-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: var(--rule-bar) solid var(--color-rule);
+}
+
+.ky-made-with {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ky-made-with:hover {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ky-footer-bar .studio-footer-links a {
+  color: var(--color-ink);
+}
+
+/* ---------- Floating Music Toggle ---------- */
+.ky-music-fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 50;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  background-color: var(--ky-turmeric);
+  color: var(--color-accent-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ky-music-fab:hover {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ky-kolam-stroke {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .ky-cover-panel,
+  .ky-cover-card,
+  .ky-cover,
+  .ky-bloom-halo,
+  .ky-bloom-art img,
+  .ky-event-cell,
+  .ky-story-row,
+  .ky-btn {
+    transition: none !important;
+  }
+
+  .ky-turmeric-wash {
+    display: none !important;
+  }
+
+  .ky-bloom-stage .ky-bloom-art img {
+    filter: none;
+    transform: none;
+    opacity: 1;
+  }
+}

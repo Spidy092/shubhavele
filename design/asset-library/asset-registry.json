@@ -1083,5 +1083,167 @@
    "English 2: A Thousand Years — Christina Perri — https://open.spotify.com/track/6lanRgr6wXibZr8KgzXxBl",
    "English 3: Canon in D Major — Johann Pachelbel (public-domain composition; Kevin MacLeod CC-BY recording) — https://commons.wikimedia.org/wiki/File:Canon_in_D_Major_(ISRC_USUAN1100301).mp3"
   ]
+ },
+ {
+  "asset": "public/art/royal-nikah-emerald.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 framing in deep emerald and antique gold: an Islamic pointed arch with gold lattice tracery, glowing brass lanterns, and marigold garlands beneath a starry night sky."
+ },
+ {
+  "asset": "public/art/royal-nikah-emerald-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380w square mobile crop matching the hero arch illustration: deep emerald Islamic arch with gold lattice, glowing lanterns, and marigold garlands under a night sky."
+ },
+ {
+  "asset": "public/art/royal-nikah-couple.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 framing in emerald, ivory, and gold: fictional bride in a deep emerald lehenga and groom in an ivory sherwani standing beneath a gilded Islamic arch."
+ },
+ {
+  "asset": "public/art/royal-nikah-couple-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching the couple portrait beneath the gold arch in emerald and ivory tones."
+ },
+ {
+  "asset": "public/art/royal-nikah-venue.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 architectural view of The Emerald Court hall in deep emerald and warm gold with arched doorways, marble floor reflections, and suspended brass lanterns."
+ },
+ {
+  "asset": "public/art/royal-nikah-venue-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching The Emerald Court courtyard hall with arched doorways and brass lanterns."
+ },
+ {
+  "asset": "public/art/kalyanam.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 Telugu wedding mandapam with white floor kolam, marigold garlands, banana stems, and brass oil lamps in turmeric yellow and deep green."
+ },
+ {
+  "asset": "public/art/kalyanam-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x380 mobile crop matching the Kalyanam Telugu wedding mandapam with white kolam, marigold garlands, banana stems, and brass lamps."
+ },
+ {
+  "asset": "public/art/kalyanam-couple.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 Telugu couple illustration showing Ananya in a red and gold Kanjeevaram saree and Vikram in a cream dhoti kurta under a marigold toran."
+ },
+ {
+  "asset": "public/art/kalyanam-couple-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching the Kalyanam couple beneath the marigold toran."
+ },
+ {
+  "asset": "public/art/kalyanam-venue.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 view of The Lotus Convention hall featuring a marigold-draped kalyana mandapam, green drapes, banana stems, floor kolam, and brass lamps."
+ },
+ {
+  "asset": "public/art/kalyanam-venue-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching The Lotus Convention hall with marigold garlands and glowing brass lamps."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 nocturnal framing of a white marble lake palace in Udaipur under a luminous full moon, with an indigo-and-gold invitation card on a carved brass pedestal surrounded by lotus ripples."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x380 mobile crop matching the moonlit Udaipur lake palace, full moon, and indigo-and-gold card on a brass pedestal."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d-couple.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 illustration of Meera in an indigo-and-gold lehenga and Arjun in a midnight-blue sherwani standing on a palace marble terrace beneath the full moon."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d-couple-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching Meera and Arjun on the moonlit palace terrace."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d-venue.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 courtyard view of The Moonlit Palace at night with a still indigo reflecting pool, floating diyas, marigold petals, and warm gold palace arches."
+ },
+ {
+  "asset": "public/art/chandni-mahal-3d-venue-small.webp",
+  "createdOn": "2026-12-06",
+  "source": "Muse image generation, 2026-12-06, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching The Moonlit Palace courtyard reflecting pool and floating diyas."
  }
 ]

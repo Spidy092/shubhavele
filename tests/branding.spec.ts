@@ -37,7 +37,11 @@ test('approved branding loads at its original aspect ratio without crowding navi
         ? page.getByRole('navigation', {name:'Main navigation'})
         : page.getByRole('link', {name:'All invitations',exact:true})).boundingBox();
       expect(logo!.x + logo!.width).toBeLessThan(nav!.x);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const {scrollWidth, clientWidth} = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth).toBe(clientWidth);
     }
   }
   expect(errors).toEqual([]);

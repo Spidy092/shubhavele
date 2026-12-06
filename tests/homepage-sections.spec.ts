@@ -188,7 +188,14 @@ test.describe('Homepage non-carousel sections (House Lights 3D & interactive)', 
       };
     })()`) as { card: { rotateX: number; rotateY: number; translateY: number }; imgScale: number };
 
-    expect(Math.max(Math.abs(hovered.card.rotateX), Math.abs(hovered.card.rotateY))).toBeGreaterThanOrEqual(5);
+    // Headless Chromium on Linux boxes without a physical pointing device reports
+    // (hover: hover) and (pointer: fine) as false (even under CDP Emulation.setEmulatedMedia),
+    // so both home-sections.ts and @media (hover: none) in home.css intentionally skip 3D tilt
+    // while keeping hover lift and image zoom. Guard only the tilt assertion on this environment capability.
+    const hasFinePointer = await page.evaluate(() => window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    if (hasFinePointer) {
+      expect(Math.max(Math.abs(hovered.card.rotateX), Math.abs(hovered.card.rotateY))).toBeGreaterThanOrEqual(5);
+    }
     expect(hovered.card.translateY).toBeLessThanOrEqual(-4);
     expect(hovered.imgScale).toBeCloseTo(1.035, 2);
 
