@@ -2,9 +2,14 @@ import process from 'node:process';
 import { defineConfig, devices } from '@playwright/test';
 
 const crossBrowser = process.env.CROSS_BROWSER === '1';
+if (process.argv.some((arg) => arg.includes('daily-responsive-scan'))) {
+  process.env.PW_INCLUDE_DAILY_SCAN = '1';
+}
+const includeDailyScan = process.env.PW_INCLUDE_DAILY_SCAN === '1';
 const baseURL = 'http://127.0.0.1:4322';
 export default defineConfig({
   testDir: './tests',
+  testIgnore: includeDailyScan ? [] : ['**/daily-responsive-scan.spec.ts'],
   workers: 2,
   reporter: 'list',
   use: { baseURL, trace: 'retain-on-failure' },
