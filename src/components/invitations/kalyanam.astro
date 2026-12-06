@@ -581,6 +581,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
     /* ---------- Cover synchronization with wireInvitation ---------- */
     let hideCoverTimer: number | undefined;
     let wasOpened = false;
+    let keyboardOpen = false;
 
     const applyCoverState = (opened: boolean, initial = false) => {
       window.clearTimeout(hideCoverTimer);
@@ -591,44 +592,40 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
         document.body.classList.remove('ky-locked');
         if (musicFab) musicFab.hidden = false;
 
+        const isKeyboard = keyboardOpen;
+        keyboardOpen = false;
+        if (isKeyboard) scene?.classList.add('skipped');
+
         const instant =
           reducedMotion.matches ||
           initial ||
+          isKeyboard ||
           scene?.classList.contains('skipped');
 
         if (instant) {
           cover.classList.add('ky-cover--open', 'ky-cover--gone');
-          cover.classList.remove('ky-cover--parting');
           cover.hidden = true;
-          if (!initial && document.activeElement === coverOpenBtn) {
+          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
           cover.classList.add('ky-cover--open');
-          const delay = scene?.dataset.instantOpen === 'true' ? 620 : 420;
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ky-cover--gone');
-            cover.classList.remove('ky-cover--parting');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn) {
+            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
               heroOpenBtn?.focus({ preventScroll: true });
             }
-          }, delay);
+          }, 1080);
         }
       } else {
+        keyboardOpen = false;
         cover.hidden = false;
-        cover.classList.remove('ky-cover--open', 'ky-cover--gone', 'ky-cover--parting');
+        cover.classList.remove('ky-cover--open', 'ky-cover--gone');
         document.body.classList.add('ky-locked');
         if (musicFab) musicFab.hidden = true;
         if (!initial && mainEl.contains(document.activeElement)) {
           coverOpenBtn?.focus({ preventScroll: true });
-        }
-        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              if (!scene.classList.contains('opened')) cover.classList.add('ky-cover--parting');
-            });
-          });
         }
       }
     };
@@ -645,8 +642,23 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
       });
       observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
 
-      coverOpenBtn?.addEventListener('click', () => {
-        heroOpenBtn?.click();
+      heroOpenBtn?.addEventListener(
+        'click',
+        (event) => {
+          keyboardOpen = event.detail === 0;
+        },
+        { capture: true },
+      );
+
+      coverOpenBtn?.addEventListener('click', (event) => {
+        // Preserve event.detail so genuine keyboard activation (0) skips while pointer clicks (>= 1) animate.
+        heroOpenBtn?.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: event.detail,
+          }),
+        );
       });
     }
 

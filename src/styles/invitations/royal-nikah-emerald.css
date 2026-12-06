@@ -159,7 +159,6 @@ html:not(.js) .rne-cover {
   padding: var(--space-4);
   overflow: hidden;
   opacity: 1;
-  transition: opacity var(--dur-mid) var(--ease-out);
 }
 
 .rne-cover-door {
@@ -172,7 +171,7 @@ html:not(.js) .rne-cover {
   background:
     radial-gradient(420px 320px at 50% 28%, var(--rne-gold-glow), transparent 72%),
     linear-gradient(180deg, var(--rne-surface-raised), var(--rne-bg-deep));
-  transition: transform 5.2s var(--ease-arch) 0.08s;
+  transform: translateX(0);
 }
 
 .rne-cover-door--left {
@@ -185,16 +184,8 @@ html:not(.js) .rne-cover {
   border-left: 1px solid var(--rne-border-gold);
 }
 
-.rne-cover--parting .rne-cover-door--left {
-  transform: translateX(-105%);
-}
-
-.rne-cover--parting .rne-cover-door--right {
-  transform: translateX(105%);
-}
-
 .rne-cover--open .rne-cover-door {
-  transition: transform 0.6s var(--ease-arch) 0s;
+  transition: transform 900ms cubic-bezier(0.38, 0.12, 0.62, 0.88) 0s;
 }
 
 .rne-cover--open .rne-cover-door--left {
@@ -214,19 +205,19 @@ html:not(.js) .rne-cover {
   border: 1.5px solid var(--rne-border-gold);
   border-radius: var(--radius-arch);
   background: var(--rne-surface-soft);
-  transition: opacity var(--dur-mid) var(--ease-out), transform var(--dur-mid) var(--ease-out);
 }
 
 html.js .rne-cover--open .rne-cover-card {
   opacity: 0;
   transform: scale(0.96);
   pointer-events: none;
+  transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
 }
 
 html.js .rne-cover--open {
   opacity: 0;
   pointer-events: none;
-  transition-delay: 0.18s;
+  transition: opacity 180ms var(--ease-out) 880ms;
 }
 
 .rne-cover--gone {

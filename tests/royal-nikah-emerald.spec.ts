@@ -89,18 +89,49 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero co
   const cover = page.locator('[data-rne-cover]');
   const leftDoor = page.locator('.rne-cover-door--left');
 
-  // t = 0s: cover closed, doors at 0
+  // t = 0s: cover closed, doors at center
   await expect(cover).toBeVisible();
   await expect(scene).not.toHaveClass(/opened/);
-  const doorAt0 = await leftDoor.evaluate((el) => getComputedStyle(el).transform);
+  const leftAt0 = (await leftDoor.boundingBox())!;
+  expect(leftAt0.x + leftAt0.width).toBeGreaterThanOrEqual(620);
+  const closedShot = await page.screenshot();
 
-  // t = 5s: parting in progress (doors displaced, not yet finished)
-  await page.waitForTimeout(5000);
-  const doorAt5 = await leftDoor.evaluate((el) => getComputedStyle(el).transform);
-  expect(doorAt5).not.toBe(doorAt0);
+  // Auto-open fires (~7.2s): doors visibly part over ~900ms while cover stays visible
+  await page.waitForFunction(
+    () => document.querySelector('[data-scene]')?.classList.contains('opened'),
+    null,
+    { timeout: 10000 },
+  );
+  const autoStart = Date.now();
+  await page.waitForTimeout(350);
+  const stateAt350 = await page.evaluate(() => {
+    const c = document.querySelector('[data-rne-cover]') as HTMLElement;
+    const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
+    return { hidden: c.hidden, display: getComputedStyle(c).display, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
+  });
+  const shot350 = await page.screenshot();
+  expect(stateAt350.hidden).toBe(false);
+  expect(stateAt350.display).not.toBe('none');
+  expect(stateAt350.opacity).toBe(1);
+  expect(stateAt350.rightEdge).toBeGreaterThan(150);
+  expect(stateAt350.rightEdge).toBeLessThan(580);
+  expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
+
+  const wait700 = 700 - (Date.now() - autoStart);
+  if (wait700 > 0) await page.waitForTimeout(wait700);
+  const stateAt700 = await page.evaluate(() => {
+    const c = document.querySelector('[data-rne-cover]') as HTMLElement;
+    const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
+    return { hidden: c.hidden, display: getComputedStyle(c).display, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
+  });
+  expect(stateAt700.hidden).toBe(false);
+  expect(stateAt700.display).not.toBe('none');
+  expect(stateAt700.opacity).toBe(1);
+  expect(stateAt700.rightEdge).toBeLessThan(stateAt350.rightEdge);
+  expect(stateAt700.rightEdge).toBeGreaterThan(20);
 
   // t = 10s: fully open
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(2000);
   await expect(scene).toHaveClass(/opened/);
   await expect(cover).toBeHidden();
 
@@ -338,8 +369,59 @@ test('keyboard open, skip link, reduced-motion and no-JS keep content visible', 
   await kbPage.locator('[data-rne-cover-open]').focus();
   await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-scene]')).toHaveClass(/opened/);
+  await expect(kbPage.locator('[data-scene]')).toHaveClass(/skipped/);
   await expect(kbPage.locator('[data-rne-cover]')).toBeHidden();
+  await expect(kbPage.locator('[data-open]')).toBeFocused();
   await kbCtx.close();
+
+  // Pointer click on cover button visibly parts doors at ~350ms & ~700ms, then hides, and replay restores cover
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const clickCtx = await browser.newContext({ viewport: { width, height } });
+    const clickPage = await clickCtx.newPage();
+    await clickPage.goto(URL, { waitUntil: 'domcontentloaded' });
+    await clickPage.waitForTimeout(200);
+    const closedShot = await clickPage.screenshot();
+    const btnBox = (await clickPage.locator('[data-rne-cover-open]').boundingBox())!;
+    const t0 = Date.now();
+    await clickPage.mouse.click(btnBox.x + btnBox.width / 2, btnBox.y + btnBox.height / 2);
+
+    await clickPage.waitForTimeout(350 - (Date.now() - t0));
+    const st350 = await clickPage.evaluate(() => {
+      const c = document.querySelector('[data-rne-cover]') as HTMLElement;
+      const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
+      return { hidden: c.hidden, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
+    });
+    const shot350 = await clickPage.screenshot();
+    expect(st350.hidden).toBe(false);
+    expect(st350.opacity).toBe(1);
+    expect(st350.rightEdge).toBeGreaterThan(width * 0.15);
+    expect(st350.rightEdge).toBeLessThan(width * 0.45);
+    expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
+
+    const rem700 = 700 - (Date.now() - t0);
+    if (rem700 > 0) await clickPage.waitForTimeout(rem700);
+    const st700 = await clickPage.evaluate(() => {
+      const c = document.querySelector('[data-rne-cover]') as HTMLElement;
+      const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
+      return { hidden: c.hidden, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
+    });
+    expect(st700.hidden).toBe(false);
+    expect(st700.opacity).toBe(1);
+    expect(st700.rightEdge).toBeLessThan(st350.rightEdge);
+    expect(st700.rightEdge).toBeGreaterThan(5);
+
+    await expect(clickPage.locator('[data-rne-cover]')).toBeHidden({ timeout: 2500 });
+    await expect(clickPage.locator('[data-open]')).toBeFocused();
+    await expect(clickPage.locator('[data-rne-music-fab]')).toBeVisible();
+
+    await clickPage.locator('[data-replay]').click();
+    await expect(clickPage.locator('[data-rne-cover]')).toBeVisible();
+    const restoredEdge = await clickPage.evaluate(() =>
+      document.querySelector('.rne-cover-door--left')!.getBoundingClientRect().right,
+    );
+    expect(restoredEdge).toBeGreaterThanOrEqual(width * 0.48);
+    await clickCtx.close();
+  }
 
   // Reduced motion opens immediately
   const rmCtx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
