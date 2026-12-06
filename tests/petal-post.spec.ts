@@ -83,7 +83,7 @@ test('petal-post responsive layout, button centring, venue wrap, dates and no du
     await page.waitForTimeout(450);
 
     const metrics = await page.evaluate(() => {
-      const vw = window.innerWidth;
+      const vw = document.documentElement.clientWidth;
       const openBtn = document.querySelector('[data-open]') as HTMLElement;
       const br = openBtn.getBoundingClientRect();
       const place = document.querySelector('.pp-hero-place') as HTMLElement;
