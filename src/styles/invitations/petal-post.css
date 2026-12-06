@@ -362,7 +362,8 @@ html:not(.js) .pp-cover {
 }
 
 .pp-demo-header > div a,
-.pp-demo-footer-bar > a {
+.pp-demo-footer-bar > a,
+.pp-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -677,6 +678,15 @@ html.js .pp-rv.in {
 @media (max-width: 760px) {
   .pp-stage-actions {
     padding-right: 64px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pp-btn.pp-btn--open-link {
+    padding-inline: 10px;
+    letter-spacing: 0.04em;
+    font-size: 0.74rem;
+    white-space: nowrap;
   }
 }
 

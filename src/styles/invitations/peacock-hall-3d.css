@@ -259,7 +259,8 @@ html:not(.js) .ph-cover {
 }
 
 .ph-demo-header > div a,
-.ph-demo-footer-bar > a {
+.ph-demo-footer-bar > a,
+.ph-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1341,6 +1342,7 @@ html.js .ph-rv.in {
   border: 1px solid var(--aqua);
   background: var(--teal-deep);
   color: var(--ink);
+  font-size: 1rem;
 }
 
 .ph-wish-status {
@@ -1421,6 +1423,7 @@ html.js .ph-rv.in {
   border: 1px solid var(--aqua);
   background: var(--teal-card);
   color: var(--ink);
+  font-size: 1rem;
   font-weight: 600;
 }
 

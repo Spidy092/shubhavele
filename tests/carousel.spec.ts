@@ -17,7 +17,7 @@ const expectedTemplates = [
   { id: 'little-moon', name: 'Little Moon' },
 ];
 
-test.describe('Most Popular Invitation Templates 3D showcase carousel', () => {
+test.describe('Fourteen invitation templates 3D showcase carousel', () => {
   test('renders 14 ordered cards directly above #collection and every linked route returns 200', async ({ page, request }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -44,7 +44,7 @@ test.describe('Most Popular Invitation Templates 3D showcase carousel', () => {
     expect(boxes.isPreviousSibling).toBe(true);
     expect(boxes.sBottom).toBeLessThanOrEqual(boxes.cTop + 2);
 
-    await expect(showcase.locator('#showcase-title')).toHaveText('Most Popular Invitation Templates');
+    await expect(showcase.locator('#showcase-title')).toHaveText('Fourteen invitation templates');
     const stripText = await showcase.locator('.showcase-strip').innerText();
     let lastPos = -1;
     for (const item of expectedTemplates) {

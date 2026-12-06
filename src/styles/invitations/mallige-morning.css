@@ -268,7 +268,8 @@ html:not(.js) .mm-cover {
 }
 
 .mm-demo-header > div a,
-.mm-demo-footer-bar > a {
+.mm-demo-footer-bar > a,
+.mm-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1098,6 +1099,7 @@ html.js .mm-rv.in {
   border: 1px solid var(--mm-leaf);
   background: var(--mm-white);
   color: var(--mm-deep);
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -1195,6 +1197,7 @@ html.js .mm-rv.in {
   border: 1px solid var(--mm-leaf);
   background: var(--mm-white);
   color: var(--mm-deep);
+  font-size: 1rem;
 }
 
 .mm-wish-status,

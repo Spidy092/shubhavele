@@ -95,7 +95,8 @@
 }
 
 .lm-demo-header > div a,
-.lm-demo-footer-bar > a {
+.lm-demo-footer-bar > a,
+.lm-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1057,6 +1058,7 @@ html:not(.js) .lm-clouds {
   border-radius: 10px;
   background: var(--navy-deep);
   color: var(--silver);
+  font-size: 1rem;
 }
 
 .lm-wish-status,

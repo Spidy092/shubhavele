@@ -346,7 +346,8 @@ html:not(.js) .mc-cover {
 }
 
 .mc-demo-header > div a,
-.mc-demo-footer-bar > a {
+.mc-demo-footer-bar > a,
+.mc-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

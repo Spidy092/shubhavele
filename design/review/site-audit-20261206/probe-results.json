@@ -1,0 +1,7899 @@
+[
+  {
+    "page": "home",
+    "url": "/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 447,
+        "overflow": 127
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 447,
+        "overflow": 127
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "WeddingPetal Post",
+        "w": 7,
+        "h": 211
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "HousewarmingNam Mane",
+        "w": 4,
+        "h": 215
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "text": "All",
+        "w": 32,
+        "h": 44
+      }
+    ],
+    "smallTargetCount": 3,
+    "h1": 1,
+    "h1Text": [
+      "Every celebrationstarts with an invitation."
+    ],
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "metaDesc": "Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 33,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Every celebrationstarts with an invitation.",
+      "H2:Fourteen invitation templates",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors",
+      "H3:Sealed in Gold",
+      "H3:Peacock Hall 3D",
+      "H3:Naadu",
+      "H3:Woodland Birthday",
+      "H3:Nam Mane",
+      "H3:Little Moon",
+      "H2:Our collection",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors"
+    ],
+    "links": 40
+  },
+  {
+    "page": "home",
+    "url": "/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 467,
+        "overflow": 107
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 467,
+        "overflow": 107
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 467,
+        "overflow": 107
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "WeddingPetal Post",
+        "w": 8,
+        "h": 210
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "HousewarmingNam Mane",
+        "w": 6,
+        "h": 215
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "text": "All",
+        "w": 32,
+        "h": 44
+      }
+    ],
+    "smallTargetCount": 3,
+    "h1": 1,
+    "h1Text": [
+      "Every celebrationstarts with an invitation."
+    ],
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "metaDesc": "Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 33,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Every celebrationstarts with an invitation.",
+      "H2:Fourteen invitation templates",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors",
+      "H3:Sealed in Gold",
+      "H3:Peacock Hall 3D",
+      "H3:Naadu",
+      "H3:Woodland Birthday",
+      "H3:Nam Mane",
+      "H3:Little Moon",
+      "H2:Our collection",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors"
+    ],
+    "links": 40
+  },
+  {
+    "page": "home",
+    "url": "/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingMarigold Courtyard",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-thumb",
+        "id": "",
+        "text": "",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 483,
+        "overflow": 93
+      },
+      {
+        "tag": "div",
+        "cls": "showcase-card-meta",
+        "id": "",
+        "text": "WeddingPetal Post",
+        "right": 483,
+        "overflow": 93
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "WeddingPetal Post",
+        "w": 8,
+        "h": 210
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "HousewarmingNam Mane",
+        "w": 6,
+        "h": 215
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "text": "All",
+        "w": 32,
+        "h": 44
+      }
+    ],
+    "smallTargetCount": 3,
+    "h1": 1,
+    "h1Text": [
+      "Every celebrationstarts with an invitation."
+    ],
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "metaDesc": "Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 33,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Every celebrationstarts with an invitation.",
+      "H2:Fourteen invitation templates",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors",
+      "H3:Sealed in Gold",
+      "H3:Peacock Hall 3D",
+      "H3:Naadu",
+      "H3:Woodland Birthday",
+      "H3:Nam Mane",
+      "H3:Little Moon",
+      "H2:Our collection",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors"
+    ],
+    "links": 40
+  },
+  {
+    "page": "home",
+    "url": "/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "WeddingPetal Post",
+        "w": 25,
+        "h": 256
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "HousewarmingNam Mane",
+        "w": 1,
+        "h": 269
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "text": "All",
+        "w": 32,
+        "h": 44
+      }
+    ],
+    "smallTargetCount": 3,
+    "h1": 1,
+    "h1Text": [
+      "Every celebrationstarts with an invitation."
+    ],
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "metaDesc": "Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 33,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Every celebrationstarts with an invitation.",
+      "H2:Fourteen invitation templates",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors",
+      "H3:Sealed in Gold",
+      "H3:Peacock Hall 3D",
+      "H3:Naadu",
+      "H3:Woodland Birthday",
+      "H3:Nam Mane",
+      "H3:Little Moon",
+      "H2:Our collection",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors"
+    ],
+    "links": 40
+  },
+  {
+    "page": "home",
+    "url": "/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "WeddingPetal Post",
+        "w": 3,
+        "h": 299
+      },
+      {
+        "tag": "a",
+        "cls": "showcase-card",
+        "text": "HousewarmingNam Mane",
+        "w": 36,
+        "h": 281
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "text": "All",
+        "w": 32,
+        "h": 44
+      }
+    ],
+    "smallTargetCount": 3,
+    "h1": 1,
+    "h1Text": [
+      "Every celebrationstarts with an invitation."
+    ],
+    "title": "Shubhavele · Digital invitations for life's celebrations",
+    "metaDesc": "Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 33,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Every celebrationstarts with an invitation.",
+      "H2:Fourteen invitation templates",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors",
+      "H3:Sealed in Gold",
+      "H3:Peacock Hall 3D",
+      "H3:Naadu",
+      "H3:Woodland Birthday",
+      "H3:Nam Mane",
+      "H3:Little Moon",
+      "H2:Our collection",
+      "H3:Mysuru Royal",
+      "H3:Lotus Lights",
+      "H3:Mallige Morning",
+      "H3:Marigold Courtyard",
+      "H3:Petal Post",
+      "H3:Silk & Kolam",
+      "H3:Emerald Arch",
+      "H3:Temple Doors"
+    ],
+    "links": 40
+  },
+  {
+    "page": "mysuru-royal",
+    "url": "/invitations/mysuru-royal/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "layer-right mr-gate mr-gate--right",
+        "id": "",
+        "text": "",
+        "right": 373,
+        "overflow": 53
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Ira & Dhruv"
+    ],
+    "title": "Mysuru Royal · Shubhavele demo",
+    "metaDesc": "Mysuru Royal (Wedding): A courtyard filled with jasmine, the rustle of silk, and a morning to remember. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ira & Dhruv",
+      "H2:Counting Down in Gold",
+      "H2:Scratch in Gold",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Royal Programme",
+      "H3:Welcome & coffee",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Palace",
+      "H2:Our Story So Far",
+      "H3:A wrong turn at the palace",
+      "H3:Coffee, then a second coffee",
+      "H3:The question under the arches",
+      "H2:Moments in Gold",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "mysuru-royal",
+    "url": "/invitations/mysuru-royal/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "layer-right mr-gate mr-gate--right",
+        "id": "",
+        "text": "",
+        "right": 425,
+        "overflow": 65
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Ira & Dhruv"
+    ],
+    "title": "Mysuru Royal · Shubhavele demo",
+    "metaDesc": "Mysuru Royal (Wedding): A courtyard filled with jasmine, the rustle of silk, and a morning to remember. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ira & Dhruv",
+      "H2:Counting Down in Gold",
+      "H2:Scratch in Gold",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Royal Programme",
+      "H3:Welcome & coffee",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Palace",
+      "H2:Our Story So Far",
+      "H3:A wrong turn at the palace",
+      "H3:Coffee, then a second coffee",
+      "H3:The question under the arches",
+      "H2:Moments in Gold",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "mysuru-royal",
+    "url": "/invitations/mysuru-royal/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "layer-right mr-gate mr-gate--right",
+        "id": "",
+        "text": "",
+        "right": 464,
+        "overflow": 74
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Ira & Dhruv"
+    ],
+    "title": "Mysuru Royal · Shubhavele demo",
+    "metaDesc": "Mysuru Royal (Wedding): A courtyard filled with jasmine, the rustle of silk, and a morning to remember. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ira & Dhruv",
+      "H2:Counting Down in Gold",
+      "H2:Scratch in Gold",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Royal Programme",
+      "H3:Welcome & coffee",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Palace",
+      "H2:Our Story So Far",
+      "H3:A wrong turn at the palace",
+      "H3:Coffee, then a second coffee",
+      "H3:The question under the arches",
+      "H2:Moments in Gold",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "mysuru-royal",
+    "url": "/invitations/mysuru-royal/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Ira & Dhruv"
+    ],
+    "title": "Mysuru Royal · Shubhavele demo",
+    "metaDesc": "Mysuru Royal (Wedding): A courtyard filled with jasmine, the rustle of silk, and a morning to remember. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ira & Dhruv",
+      "H2:Counting Down in Gold",
+      "H2:Scratch in Gold",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Royal Programme",
+      "H3:Welcome & coffee",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Palace",
+      "H2:Our Story So Far",
+      "H3:A wrong turn at the palace",
+      "H3:Coffee, then a second coffee",
+      "H3:The question under the arches",
+      "H2:Moments in Gold",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "mysuru-royal",
+    "url": "/invitations/mysuru-royal/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Ira & Dhruv"
+    ],
+    "title": "Mysuru Royal · Shubhavele demo",
+    "metaDesc": "Mysuru Royal (Wedding): A courtyard filled with jasmine, the rustle of silk, and a morning to remember. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ira & Dhruv",
+      "H2:Counting Down in Gold",
+      "H2:Scratch in Gold",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Royal Programme",
+      "H3:Welcome & coffee",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Palace",
+      "H2:Our Story So Far",
+      "H3:A wrong turn at the palace",
+      "H3:Coffee, then a second coffee",
+      "H3:The question under the arches",
+      "H2:Moments in Gold",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "lotus-lights",
+    "url": "/invitations/lotus-lights/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Diya & Neil"
+    ],
+    "title": "Lotus Lights · Shubhavele demo",
+    "metaDesc": "Lotus Lights (Wedding): Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Diya & Neil",
+      "H2:Scratch for the Venue",
+      "H2:Our Story So Far",
+      "H3:A ferry, two strangers",
+      "H3:Lamps in the rain",
+      "H3:The question at dusk",
+      "H2:Lights on the Water",
+      "H2:Counting the Lights",
+      "H2:An Evening by Lamplight",
+      "H3:Welcome",
+      "H3:Wedding ceremony",
+      "H3:Dinner",
+      "H2:The Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "lotus-lights",
+    "url": "/invitations/lotus-lights/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 18,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Diya & Neil"
+    ],
+    "title": "Lotus Lights · Shubhavele demo",
+    "metaDesc": "Lotus Lights (Wedding): Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Diya & Neil",
+      "H2:Scratch for the Venue",
+      "H2:Our Story So Far",
+      "H3:A ferry, two strangers",
+      "H3:Lamps in the rain",
+      "H3:The question at dusk",
+      "H2:Lights on the Water",
+      "H2:Counting the Lights",
+      "H2:An Evening by Lamplight",
+      "H3:Welcome",
+      "H3:Wedding ceremony",
+      "H3:Dinner",
+      "H2:The Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "lotus-lights",
+    "url": "/invitations/lotus-lights/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Diya & Neil"
+    ],
+    "title": "Lotus Lights · Shubhavele demo",
+    "metaDesc": "Lotus Lights (Wedding): Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Diya & Neil",
+      "H2:Scratch for the Venue",
+      "H2:Our Story So Far",
+      "H3:A ferry, two strangers",
+      "H3:Lamps in the rain",
+      "H3:The question at dusk",
+      "H2:Lights on the Water",
+      "H2:Counting the Lights",
+      "H2:An Evening by Lamplight",
+      "H3:Welcome",
+      "H3:Wedding ceremony",
+      "H3:Dinner",
+      "H2:The Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "lotus-lights",
+    "url": "/invitations/lotus-lights/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Diya & Neil"
+    ],
+    "title": "Lotus Lights · Shubhavele demo",
+    "metaDesc": "Lotus Lights (Wedding): Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Diya & Neil",
+      "H2:Scratch for the Venue",
+      "H2:Our Story So Far",
+      "H3:A ferry, two strangers",
+      "H3:Lamps in the rain",
+      "H3:The question at dusk",
+      "H2:Lights on the Water",
+      "H2:Counting the Lights",
+      "H2:An Evening by Lamplight",
+      "H3:Welcome",
+      "H3:Wedding ceremony",
+      "H3:Dinner",
+      "H2:The Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "lotus-lights",
+    "url": "/invitations/lotus-lights/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Diya & Neil"
+    ],
+    "title": "Lotus Lights · Shubhavele demo",
+    "metaDesc": "Lotus Lights (Wedding): Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Diya & Neil",
+      "H2:Scratch for the Venue",
+      "H2:Our Story So Far",
+      "H3:A ferry, two strangers",
+      "H3:Lamps in the rain",
+      "H3:The question at dusk",
+      "H2:Lights on the Water",
+      "H2:Counting the Lights",
+      "H2:An Evening by Lamplight",
+      "H3:Welcome",
+      "H3:Wedding ceremony",
+      "H3:Dinner",
+      "H2:The Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "mallige-morning",
+    "url": "/invitations/mallige-morning/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Coffee & welcome",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Kavya & Rohan"
+    ],
+    "title": "Mallige Morning · Shubhavele demo",
+    "metaDesc": "Mallige Morning (Wedding): Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Kavya & Rohan",
+      "H2:Scratch for a Morning Blessing",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:A Morning in Bloom",
+      "H3:Coffee & welcome",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Garden",
+      "H2:Counting Down to Dawn",
+      "H2:Our Story So Far",
+      "H3:The jasmine seller's corner",
+      "H3:Filter coffee for two",
+      "H3:A garland, a question",
+      "H2:Morning Light",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "mallige-morning",
+    "url": "/invitations/mallige-morning/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Coffee & welcome",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Kavya & Rohan"
+    ],
+    "title": "Mallige Morning · Shubhavele demo",
+    "metaDesc": "Mallige Morning (Wedding): Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Kavya & Rohan",
+      "H2:Scratch for a Morning Blessing",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:A Morning in Bloom",
+      "H3:Coffee & welcome",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Garden",
+      "H2:Counting Down to Dawn",
+      "H2:Our Story So Far",
+      "H3:The jasmine seller's corner",
+      "H3:Filter coffee for two",
+      "H3:A garland, a question",
+      "H2:Morning Light",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "mallige-morning",
+    "url": "/invitations/mallige-morning/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Coffee & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Kavya & Rohan"
+    ],
+    "title": "Mallige Morning · Shubhavele demo",
+    "metaDesc": "Mallige Morning (Wedding): Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Kavya & Rohan",
+      "H2:Scratch for a Morning Blessing",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:A Morning in Bloom",
+      "H3:Coffee & welcome",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Garden",
+      "H2:Counting Down to Dawn",
+      "H2:Our Story So Far",
+      "H3:The jasmine seller's corner",
+      "H3:Filter coffee for two",
+      "H3:A garland, a question",
+      "H2:Morning Light",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "mallige-morning",
+    "url": "/invitations/mallige-morning/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Coffee & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Kavya & Rohan"
+    ],
+    "title": "Mallige Morning · Shubhavele demo",
+    "metaDesc": "Mallige Morning (Wedding): Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Kavya & Rohan",
+      "H2:Scratch for a Morning Blessing",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:A Morning in Bloom",
+      "H3:Coffee & welcome",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Garden",
+      "H2:Counting Down to Dawn",
+      "H2:Our Story So Far",
+      "H3:The jasmine seller's corner",
+      "H3:Filter coffee for two",
+      "H3:A garland, a question",
+      "H2:Morning Light",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "mallige-morning",
+    "url": "/invitations/mallige-morning/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Coffee & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Kavya & Rohan"
+    ],
+    "title": "Mallige Morning · Shubhavele demo",
+    "metaDesc": "Mallige Morning (Wedding): Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 8,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Kavya & Rohan",
+      "H2:Scratch for a Morning Blessing",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:A Morning in Bloom",
+      "H3:Coffee & welcome",
+      "H3:Wedding ceremony",
+      "H3:Lunch",
+      "H2:The Garden",
+      "H2:Counting Down to Dawn",
+      "H2:Our Story So Far",
+      "H3:The jasmine seller's corner",
+      "H3:Filter coffee for two",
+      "H3:A garland, a question",
+      "H2:Morning Light",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "marigold-courtyard",
+    "url": "/invitations/marigold-courtyard/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner & dancing",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Tara & Arjun"
+    ],
+    "title": "Marigold Courtyard · Shubhavele demo",
+    "metaDesc": "Marigold Courtyard (Wedding): Join us under the marigolds as the courtyard fills with music, laughter, and dancing. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Tara & Arjun",
+      "H2:Counting Down to the Courtyard",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Moments in Marigold",
+      "H2:Our Story So Far",
+      "H3:A courtyard full of sunshine",
+      "H3:A festival tent and the wrong map",
+      "H3:Engagement under marigolds",
+      "H3:Choosing the sunlit haveli",
+      "H2:The Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "marigold-courtyard",
+    "url": "/invitations/marigold-courtyard/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner & dancing",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Tara & Arjun"
+    ],
+    "title": "Marigold Courtyard · Shubhavele demo",
+    "metaDesc": "Marigold Courtyard (Wedding): Join us under the marigolds as the courtyard fills with music, laughter, and dancing. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Tara & Arjun",
+      "H2:Counting Down to the Courtyard",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Moments in Marigold",
+      "H2:Our Story So Far",
+      "H3:A courtyard full of sunshine",
+      "H3:A festival tent and the wrong map",
+      "H3:Engagement under marigolds",
+      "H3:Choosing the sunlit haveli",
+      "H2:The Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "marigold-courtyard",
+    "url": "/invitations/marigold-courtyard/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner & dancing",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Tara & Arjun"
+    ],
+    "title": "Marigold Courtyard · Shubhavele demo",
+    "metaDesc": "Marigold Courtyard (Wedding): Join us under the marigolds as the courtyard fills with music, laughter, and dancing. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Tara & Arjun",
+      "H2:Counting Down to the Courtyard",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Moments in Marigold",
+      "H2:Our Story So Far",
+      "H3:A courtyard full of sunshine",
+      "H3:A festival tent and the wrong map",
+      "H3:Engagement under marigolds",
+      "H3:Choosing the sunlit haveli",
+      "H2:The Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "marigold-courtyard",
+    "url": "/invitations/marigold-courtyard/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner & dancing",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Tara & Arjun"
+    ],
+    "title": "Marigold Courtyard · Shubhavele demo",
+    "metaDesc": "Marigold Courtyard (Wedding): Join us under the marigolds as the courtyard fills with music, laughter, and dancing. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Tara & Arjun",
+      "H2:Counting Down to the Courtyard",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Moments in Marigold",
+      "H2:Our Story So Far",
+      "H3:A courtyard full of sunshine",
+      "H3:A festival tent and the wrong map",
+      "H3:Engagement under marigolds",
+      "H3:Choosing the sunlit haveli",
+      "H2:The Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "marigold-courtyard",
+    "url": "/invitations/marigold-courtyard/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner & dancing",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Tara & Arjun"
+    ],
+    "title": "Marigold Courtyard · Shubhavele demo",
+    "metaDesc": "Marigold Courtyard (Wedding): Join us under the marigolds as the courtyard fills with music, laughter, and dancing. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Tara & Arjun",
+      "H2:Counting Down to the Courtyard",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Moments in Marigold",
+      "H2:Our Story So Far",
+      "H3:A courtyard full of sunshine",
+      "H3:A festival tent and the wrong map",
+      "H3:Engagement under marigolds",
+      "H3:Choosing the sunlit haveli",
+      "H2:The Venue",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "petal-post",
+    "url": "/invitations/petal-post/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome tea",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Naina & Vihaan"
+    ],
+    "title": "Petal Post · Shubhavele demo",
+    "metaDesc": "Petal Post (Wedding): We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Naina & Vihaan",
+      "H2:Our Letters & Story",
+      "H3:A little love letter",
+      "H3:A first letter in a library book",
+      "H3:A posted proposal",
+      "H3:Choosing the botanical garden",
+      "H2:Scratch for the Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Address on the Envelope",
+      "H2:Postmarked Countdown",
+      "H2:Stamped Keepsakes",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "petal-post",
+    "url": "/invitations/petal-post/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome tea",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Naina & Vihaan"
+    ],
+    "title": "Petal Post · Shubhavele demo",
+    "metaDesc": "Petal Post (Wedding): We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Naina & Vihaan",
+      "H2:Our Letters & Story",
+      "H3:A little love letter",
+      "H3:A first letter in a library book",
+      "H3:A posted proposal",
+      "H3:Choosing the botanical garden",
+      "H2:Scratch for the Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Address on the Envelope",
+      "H2:Postmarked Countdown",
+      "H2:Stamped Keepsakes",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "petal-post",
+    "url": "/invitations/petal-post/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome tea",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Naina & Vihaan"
+    ],
+    "title": "Petal Post · Shubhavele demo",
+    "metaDesc": "Petal Post (Wedding): We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Naina & Vihaan",
+      "H2:Our Letters & Story",
+      "H3:A little love letter",
+      "H3:A first letter in a library book",
+      "H3:A posted proposal",
+      "H3:Choosing the botanical garden",
+      "H2:Scratch for the Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Address on the Envelope",
+      "H2:Postmarked Countdown",
+      "H2:Stamped Keepsakes",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "petal-post",
+    "url": "/invitations/petal-post/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome tea",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Naina & Vihaan"
+    ],
+    "title": "Petal Post · Shubhavele demo",
+    "metaDesc": "Petal Post (Wedding): We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Naina & Vihaan",
+      "H2:Our Letters & Story",
+      "H3:A little love letter",
+      "H3:A first letter in a library book",
+      "H3:A posted proposal",
+      "H3:Choosing the botanical garden",
+      "H2:Scratch for the Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Address on the Envelope",
+      "H2:Postmarked Countdown",
+      "H2:Stamped Keepsakes",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "petal-post",
+    "url": "/invitations/petal-post/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome tea",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Naina & Vihaan"
+    ],
+    "title": "Petal Post · Shubhavele demo",
+    "metaDesc": "Petal Post (Wedding): We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Naina & Vihaan",
+      "H2:Our Letters & Story",
+      "H3:A little love letter",
+      "H3:A first letter in a library book",
+      "H3:A posted proposal",
+      "H3:Choosing the botanical garden",
+      "H2:Scratch for the Venue",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Address on the Envelope",
+      "H2:Postmarked Countdown",
+      "H2:Stamped Keepsakes",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "silk-and-kolam",
+    "url": "/invitations/silk-and-kolam/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Breakfast & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Meera & Karthik"
+    ],
+    "title": "Silk & Kolam · Shubhavele demo",
+    "metaDesc": "Silk & Kolam (Wedding): Look for the white design at the doorstep. Customise this Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Meera & Karthik",
+      "H2:Our Story at the Threshold",
+      "H3:Drawn with love at the doorstep",
+      "H3:Meera draws her first kolam for Karthik",
+      "H3:A silk sari chosen together in Kanchipuram",
+      "H3:The museum courtyard booked",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Heritage Courtyard",
+      "H2:Silk & Kolam Swatches",
+      "H2:Counting Down to Dawn",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "silk-and-kolam",
+    "url": "/invitations/silk-and-kolam/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Breakfast & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Meera & Karthik"
+    ],
+    "title": "Silk & Kolam · Shubhavele demo",
+    "metaDesc": "Silk & Kolam (Wedding): Look for the white design at the doorstep. Customise this Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Meera & Karthik",
+      "H2:Our Story at the Threshold",
+      "H3:Drawn with love at the doorstep",
+      "H3:Meera draws her first kolam for Karthik",
+      "H3:A silk sari chosen together in Kanchipuram",
+      "H3:The museum courtyard booked",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Heritage Courtyard",
+      "H2:Silk & Kolam Swatches",
+      "H2:Counting Down to Dawn",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "silk-and-kolam",
+    "url": "/invitations/silk-and-kolam/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Breakfast & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Meera & Karthik"
+    ],
+    "title": "Silk & Kolam · Shubhavele demo",
+    "metaDesc": "Silk & Kolam (Wedding): Look for the white design at the doorstep. Customise this Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Meera & Karthik",
+      "H2:Our Story at the Threshold",
+      "H3:Drawn with love at the doorstep",
+      "H3:Meera draws her first kolam for Karthik",
+      "H3:A silk sari chosen together in Kanchipuram",
+      "H3:The museum courtyard booked",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Heritage Courtyard",
+      "H2:Silk & Kolam Swatches",
+      "H2:Counting Down to Dawn",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "silk-and-kolam",
+    "url": "/invitations/silk-and-kolam/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Breakfast & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Meera & Karthik"
+    ],
+    "title": "Silk & Kolam · Shubhavele demo",
+    "metaDesc": "Silk & Kolam (Wedding): Look for the white design at the doorstep. Customise this Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Meera & Karthik",
+      "H2:Our Story at the Threshold",
+      "H3:Drawn with love at the doorstep",
+      "H3:Meera draws her first kolam for Karthik",
+      "H3:A silk sari chosen together in Kanchipuram",
+      "H3:The museum courtyard booked",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Heritage Courtyard",
+      "H2:Silk & Kolam Swatches",
+      "H2:Counting Down to Dawn",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "silk-and-kolam",
+    "url": "/invitations/silk-and-kolam/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Breakfast & welcome",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 6,
+    "h1": 1,
+    "h1Text": [
+      "Meera & Karthik"
+    ],
+    "title": "Silk & Kolam · Shubhavele demo",
+    "metaDesc": "Silk & Kolam (Wedding): Look for the white design at the doorstep. Customise this Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Meera & Karthik",
+      "H2:Our Story at the Threshold",
+      "H3:Drawn with love at the doorstep",
+      "H3:Meera draws her first kolam for Karthik",
+      "H3:A silk sari chosen together in Kanchipuram",
+      "H3:The museum courtyard booked",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:The Heritage Courtyard",
+      "H2:Silk & Kolam Swatches",
+      "H2:Counting Down to Dawn",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 11
+  },
+  {
+    "page": "emerald-arch",
+    "url": "/invitations/emerald-arch/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "ea-ticker-track",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty13 · 02 · 2027Haldi & Mehendi — 12 F",
+        "right": 2301,
+        "overflow": 1981
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 2301,
+        "overflow": 1981
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Wedding — 13 Feb",
+        "right": 2030,
+        "overflow": 1710
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Haldi & Mehendi — 12 Feb",
+        "right": 1805,
+        "overflow": 1485
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "13 · 02 · 2027",
+        "right": 1489,
+        "overflow": 1169
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty",
+        "right": 1334,
+        "overflow": 1014
+      },
+      {
+        "tag": "b",
+        "cls": "",
+        "id": "",
+        "text": "✦",
+        "right": 1172,
+        "overflow": 852
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 1000,
+        "overflow": 680
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Haldi — Turmeric blessings in the mango grov",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Coastal lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Mehendi courtyard & folk evening",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Filter coffee welcome at the peacock arch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Wedding muhurtham under the mandapa",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Banana-leaf sadhya lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 20,
+        "h": 20
+      }
+    ],
+    "smallTargetCount": 9,
+    "h1": 1,
+    "h1Text": [
+      "Aarav Nair & Diya Shetty"
+    ],
+    "title": "Emerald Arch · Shubhavele demo",
+    "metaDesc": "Emerald Arch (Wedding): Two days of haldi, music, and vows beneath the courtyard palms. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Aarav Nair & Diya Shetty",
+      "H2:You Are Invited",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Counting Down to “I Do”",
+      "H2:Scratch to Reveal",
+      "H2:Our Story So Far",
+      "H3:A train, two window seats",
+      "H3:Filter coffee diplomacy",
+      "H3:A ring hidden in a book",
+      "H2:The Celebrations",
+      "H3:Haldi & Mehendi",
+      "H3:Wedding Ceremony",
+      "H2:The Venue",
+      "H2:Moments in Emerald",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "emerald-arch",
+    "url": "/invitations/emerald-arch/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "ea-ticker-track",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty13 · 02 · 2027Haldi & Mehendi — 12 F",
+        "right": 2305,
+        "overflow": 1945
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 2305,
+        "overflow": 1945
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Wedding — 13 Feb",
+        "right": 2034,
+        "overflow": 1674
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Haldi & Mehendi — 12 Feb",
+        "right": 1810,
+        "overflow": 1450
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "13 · 02 · 2027",
+        "right": 1493,
+        "overflow": 1133
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty",
+        "right": 1338,
+        "overflow": 978
+      },
+      {
+        "tag": "b",
+        "cls": "",
+        "id": "",
+        "text": "✦",
+        "right": 1177,
+        "overflow": 817
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 1005,
+        "overflow": 645
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Haldi — Turmeric blessings in the mango grov",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Coastal lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Mehendi courtyard & folk evening",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Filter coffee welcome at the peacock arch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Wedding muhurtham under the mandapa",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Banana-leaf sadhya lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 20,
+        "h": 20
+      }
+    ],
+    "smallTargetCount": 9,
+    "h1": 1,
+    "h1Text": [
+      "Aarav Nair & Diya Shetty"
+    ],
+    "title": "Emerald Arch · Shubhavele demo",
+    "metaDesc": "Emerald Arch (Wedding): Two days of haldi, music, and vows beneath the courtyard palms. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Aarav Nair & Diya Shetty",
+      "H2:You Are Invited",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Counting Down to “I Do”",
+      "H2:Scratch to Reveal",
+      "H2:Our Story So Far",
+      "H3:A train, two window seats",
+      "H3:Filter coffee diplomacy",
+      "H3:A ring hidden in a book",
+      "H2:The Celebrations",
+      "H3:Haldi & Mehendi",
+      "H3:Wedding Ceremony",
+      "H2:The Venue",
+      "H2:Moments in Emerald",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "emerald-arch",
+    "url": "/invitations/emerald-arch/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "ea-ticker-track",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty13 · 02 · 2027Haldi & Mehendi — 12 F",
+        "right": 2307,
+        "overflow": 1917
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 2307,
+        "overflow": 1917
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Wedding — 13 Feb",
+        "right": 2036,
+        "overflow": 1646
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Haldi & Mehendi — 12 Feb",
+        "right": 1812,
+        "overflow": 1422
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "13 · 02 · 2027",
+        "right": 1495,
+        "overflow": 1105
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty",
+        "right": 1340,
+        "overflow": 950
+      },
+      {
+        "tag": "b",
+        "cls": "",
+        "id": "",
+        "text": "✦",
+        "right": 1179,
+        "overflow": 789
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 1007,
+        "overflow": 617
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Haldi — Turmeric blessings in the mango grov",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Coastal lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Mehendi courtyard & folk evening",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Filter coffee welcome at the peacock arch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Wedding muhurtham under the mandapa",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Banana-leaf sadhya lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 20,
+        "h": 20
+      }
+    ],
+    "smallTargetCount": 9,
+    "h1": 1,
+    "h1Text": [
+      "Aarav Nair & Diya Shetty"
+    ],
+    "title": "Emerald Arch · Shubhavele demo",
+    "metaDesc": "Emerald Arch (Wedding): Two days of haldi, music, and vows beneath the courtyard palms. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Aarav Nair & Diya Shetty",
+      "H2:You Are Invited",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Counting Down to “I Do”",
+      "H2:Scratch to Reveal",
+      "H2:Our Story So Far",
+      "H3:A train, two window seats",
+      "H3:Filter coffee diplomacy",
+      "H3:A ring hidden in a book",
+      "H2:The Celebrations",
+      "H3:Haldi & Mehendi",
+      "H3:Wedding Ceremony",
+      "H2:The Venue",
+      "H2:Moments in Emerald",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "emerald-arch",
+    "url": "/invitations/emerald-arch/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "ea-ticker-track",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty13 · 02 · 2027Haldi & Mehendi — 12 F",
+        "right": 2326,
+        "overflow": 1558
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 2326,
+        "overflow": 1558
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Wedding — 13 Feb",
+        "right": 2054,
+        "overflow": 1286
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Haldi & Mehendi — 12 Feb",
+        "right": 1830,
+        "overflow": 1062
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "13 · 02 · 2027",
+        "right": 1514,
+        "overflow": 746
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty",
+        "right": 1359,
+        "overflow": 591
+      },
+      {
+        "tag": "b",
+        "cls": "",
+        "id": "",
+        "text": "✦",
+        "right": 1197,
+        "overflow": 429
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 1025,
+        "overflow": 257
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Haldi — Turmeric blessings in the mango grov",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Coastal lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Mehendi courtyard & folk evening",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Filter coffee welcome at the peacock arch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Wedding muhurtham under the mandapa",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Banana-leaf sadhya lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 20,
+        "h": 20
+      }
+    ],
+    "smallTargetCount": 9,
+    "h1": 1,
+    "h1Text": [
+      "Aarav Nair & Diya Shetty"
+    ],
+    "title": "Emerald Arch · Shubhavele demo",
+    "metaDesc": "Emerald Arch (Wedding): Two days of haldi, music, and vows beneath the courtyard palms. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Aarav Nair & Diya Shetty",
+      "H2:You Are Invited",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Counting Down to “I Do”",
+      "H2:Scratch to Reveal",
+      "H2:Our Story So Far",
+      "H3:A train, two window seats",
+      "H3:Filter coffee diplomacy",
+      "H3:A ring hidden in a book",
+      "H2:The Celebrations",
+      "H3:Haldi & Mehendi",
+      "H3:Wedding Ceremony",
+      "H2:The Venue",
+      "H2:Moments in Emerald",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "emerald-arch",
+    "url": "/invitations/emerald-arch/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "ea-ticker-track",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty13 · 02 · 2027Haldi & Mehendi — 12 F",
+        "right": 2665,
+        "overflow": 1225
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "The Palm Courtyard",
+        "right": 2665,
+        "overflow": 1225
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Wedding — 13 Feb",
+        "right": 2393,
+        "overflow": 953
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Haldi & Mehendi — 12 Feb",
+        "right": 2169,
+        "overflow": 729
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "13 · 02 · 2027",
+        "right": 1852,
+        "overflow": 412
+      },
+      {
+        "tag": "span",
+        "cls": "",
+        "id": "",
+        "text": "Aarav Nair ✦ Diya Shetty",
+        "right": 1697,
+        "overflow": 257
+      },
+      {
+        "tag": "b",
+        "cls": "",
+        "id": "",
+        "text": "✦",
+        "right": 1536,
+        "overflow": 96
+      },
+      {
+        "tag": "svg",
+        "cls": "ea-feather ea-feather--2",
+        "id": "",
+        "text": "",
+        "right": 1493,
+        "overflow": 53
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Haldi — Turmeric blessings in the mango grov",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Coastal lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Fri · Mehendi courtyard & folk evening",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Filter coffee welcome at the peacock arch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Wedding muhurtham under the mandapa",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Sat · Banana-leaf sadhya lunch",
+        "w": 22,
+        "h": 22
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 20,
+        "h": 20
+      }
+    ],
+    "smallTargetCount": 9,
+    "h1": 1,
+    "h1Text": [
+      "Aarav Nair & Diya Shetty"
+    ],
+    "title": "Emerald Arch · Shubhavele demo",
+    "metaDesc": "Emerald Arch (Wedding): Two days of haldi, music, and vows beneath the courtyard palms. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Aarav Nair & Diya Shetty",
+      "H2:You Are Invited",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Counting Down to “I Do”",
+      "H2:Scratch to Reveal",
+      "H2:Our Story So Far",
+      "H3:A train, two window seats",
+      "H3:Filter coffee diplomacy",
+      "H3:A ring hidden in a book",
+      "H2:The Celebrations",
+      "H3:Haldi & Mehendi",
+      "H3:Wedding Ceremony",
+      "H2:The Venue",
+      "H2:Moments in Emerald",
+      "H2:Wishes wall",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "temple-doors",
+    "url": "/invitations/temple-doors/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "td-door td-door--right",
+        "id": "",
+        "text": "",
+        "right": 484,
+        "overflow": 164
+      },
+      {
+        "tag": "svg",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 370,
+        "overflow": 50
+      },
+      {
+        "tag": "circle",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 349,
+        "overflow": 29
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & filter coffee",
+        "w": 14,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Blessings & flower shower",
+        "w": 13,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Traditional lunch",
+        "w": 17,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Saanvi & Aditya"
+    ],
+    "title": "Temple Doors · Shubhavele demo",
+    "metaDesc": "Temple Doors (Wedding): Join us as the carved temple doors part and the morning begins with flowers, music, and family. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Saanvi & Aditya",
+      "H2:Our Story So Far",
+      "H3:Coffee by the palace gates",
+      "H3:The same flower sellers",
+      "H3:A ring at dawn",
+      "H2:The Venue",
+      "H2:The Celebrations",
+      "H2:Scratch for the Muhurtham",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moments in Sandstone",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "temple-doors",
+    "url": "/invitations/temple-doors/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "td-door td-door--right",
+        "id": "",
+        "text": "",
+        "right": 546,
+        "overflow": 186
+      },
+      {
+        "tag": "svg",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 418,
+        "overflow": 58
+      },
+      {
+        "tag": "circle",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 394,
+        "overflow": 34
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & filter coffee",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Blessings & flower shower",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Traditional lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Saanvi & Aditya"
+    ],
+    "title": "Temple Doors · Shubhavele demo",
+    "metaDesc": "Temple Doors (Wedding): Join us as the carved temple doors part and the morning begins with flowers, music, and family. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Saanvi & Aditya",
+      "H2:Our Story So Far",
+      "H3:Coffee by the palace gates",
+      "H3:The same flower sellers",
+      "H3:A ring at dawn",
+      "H2:The Venue",
+      "H2:The Celebrations",
+      "H2:Scratch for the Muhurtham",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moments in Sandstone",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "temple-doors",
+    "url": "/invitations/temple-doors/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "td-door td-door--right",
+        "id": "",
+        "text": "",
+        "right": 591,
+        "overflow": 201
+      },
+      {
+        "tag": "svg",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 446,
+        "overflow": 56
+      },
+      {
+        "tag": "circle",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 421,
+        "overflow": 31
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & filter coffee",
+        "w": 18,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Blessings & flower shower",
+        "w": 17,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Traditional lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Saanvi & Aditya"
+    ],
+    "title": "Temple Doors · Shubhavele demo",
+    "metaDesc": "Temple Doors (Wedding): Join us as the carved temple doors part and the morning begins with flowers, music, and family. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Saanvi & Aditya",
+      "H2:Our Story So Far",
+      "H3:Coffee by the palace gates",
+      "H3:The same flower sellers",
+      "H3:A ring at dawn",
+      "H2:The Venue",
+      "H2:The Celebrations",
+      "H2:Scratch for the Muhurtham",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moments in Sandstone",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "temple-doors",
+    "url": "/invitations/temple-doors/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "td-door td-door--right",
+        "id": "",
+        "text": "",
+        "right": 1162,
+        "overflow": 394
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & filter coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Blessings & flower shower",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Traditional lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Saanvi & Aditya"
+    ],
+    "title": "Temple Doors · Shubhavele demo",
+    "metaDesc": "Temple Doors (Wedding): Join us as the carved temple doors part and the morning begins with flowers, music, and family. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Saanvi & Aditya",
+      "H2:Our Story So Far",
+      "H3:Coffee by the palace gates",
+      "H3:The same flower sellers",
+      "H3:A ring at dawn",
+      "H2:The Venue",
+      "H2:The Celebrations",
+      "H2:Scratch for the Muhurtham",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moments in Sandstone",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "temple-doors",
+    "url": "/invitations/temple-doors/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "div",
+        "cls": "td-door td-door--right",
+        "id": "",
+        "text": "",
+        "right": 2177,
+        "overflow": 737
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & filter coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Blessings & flower shower",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Traditional lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Saanvi & Aditya"
+    ],
+    "title": "Temple Doors · Shubhavele demo",
+    "metaDesc": "Temple Doors (Wedding): Join us as the carved temple doors part and the morning begins with flowers, music, and family. A Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Saanvi & Aditya",
+      "H2:Our Story So Far",
+      "H3:Coffee by the palace gates",
+      "H3:The same flower sellers",
+      "H3:A ring at dawn",
+      "H2:The Venue",
+      "H2:The Celebrations",
+      "H2:Scratch for the Muhurtham",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moments in Sandstone",
+      "H2:RSVP",
+      "H2:Wishes wall",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "sealed-in-gold",
+    "url": "/invitations/sealed-in-gold/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "sig-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 474,
+        "overflow": 154
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Reception & dinner",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Rhea & Kabir"
+    ],
+    "title": "Sealed in Gold · Shubhavele demo",
+    "metaDesc": "Sealed in Gold (Wedding): A gold-sealed letter, cracked open to share our day. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Rhea & Kabir",
+      "H2:Counting the Days",
+      "H2:Scratch the Crimson Seal",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Letters Between Two Cities",
+      "H3:The first folded note",
+      "H3:Letters between Bengaluru and Pune",
+      "H3:One address at last",
+      "H2:The Day in Gold",
+      "H2:The Gilded Courtyard",
+      "H2:Sealed Moments",
+      "H2:Wishes in Gold",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "sealed-in-gold",
+    "url": "/invitations/sealed-in-gold/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "sig-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 616,
+        "overflow": 256
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Reception & dinner",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Rhea & Kabir"
+    ],
+    "title": "Sealed in Gold · Shubhavele demo",
+    "metaDesc": "Sealed in Gold (Wedding): A gold-sealed letter, cracked open to share our day. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Rhea & Kabir",
+      "H2:Counting the Days",
+      "H2:Scratch the Crimson Seal",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Letters Between Two Cities",
+      "H3:The first folded note",
+      "H3:Letters between Bengaluru and Pune",
+      "H3:One address at last",
+      "H2:The Day in Gold",
+      "H2:The Gilded Courtyard",
+      "H2:Sealed Moments",
+      "H2:Wishes in Gold",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "sealed-in-gold",
+    "url": "/invitations/sealed-in-gold/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "sig-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 615,
+        "overflow": 225
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Reception & dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Rhea & Kabir"
+    ],
+    "title": "Sealed in Gold · Shubhavele demo",
+    "metaDesc": "Sealed in Gold (Wedding): A gold-sealed letter, cracked open to share our day. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Rhea & Kabir",
+      "H2:Counting the Days",
+      "H2:Scratch the Crimson Seal",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Letters Between Two Cities",
+      "H3:The first folded note",
+      "H3:Letters between Bengaluru and Pune",
+      "H3:One address at last",
+      "H2:The Day in Gold",
+      "H2:The Gilded Courtyard",
+      "H2:Sealed Moments",
+      "H2:Wishes in Gold",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "sealed-in-gold",
+    "url": "/invitations/sealed-in-gold/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "sig-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 915,
+        "overflow": 147
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Reception & dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Rhea & Kabir"
+    ],
+    "title": "Sealed in Gold · Shubhavele demo",
+    "metaDesc": "Sealed in Gold (Wedding): A gold-sealed letter, cracked open to share our day. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Rhea & Kabir",
+      "H2:Counting the Days",
+      "H2:Scratch the Crimson Seal",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Letters Between Two Cities",
+      "H3:The first folded note",
+      "H3:Letters between Bengaluru and Pune",
+      "H3:One address at last",
+      "H2:The Day in Gold",
+      "H2:The Gilded Courtyard",
+      "H2:Sealed Moments",
+      "H2:Wishes in Gold",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "sealed-in-gold",
+    "url": "/invitations/sealed-in-gold/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & coffee",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Reception & dinner",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Rhea & Kabir"
+    ],
+    "title": "Sealed in Gold · Shubhavele demo",
+    "metaDesc": "Sealed in Gold (Wedding): A gold-sealed letter, cracked open to share our day. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Rhea & Kabir",
+      "H2:Counting the Days",
+      "H2:Scratch the Crimson Seal",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Letters Between Two Cities",
+      "H3:The first folded note",
+      "H3:Letters between Bengaluru and Pune",
+      "H3:One address at last",
+      "H2:The Day in Gold",
+      "H2:The Gilded Courtyard",
+      "H2:Sealed Moments",
+      "H2:Wishes in Gold",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "peacock-hall-3d",
+    "url": "/invitations/peacock-hall-3d/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 528,
+        "overflow": 208
+      },
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 528,
+        "overflow": 208
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & breakfast",
+        "w": 15,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 16,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Evening reception",
+        "w": 17,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Ishita & Nikhil"
+    ],
+    "title": "Peacock Hall 3D · Shubhavele demo",
+    "metaDesc": "Peacock Hall 3D (Wedding): Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ishita & Nikhil",
+      "H2:Peacock Moments",
+      "H2:Until the Hall Opens",
+      "H2:Two Artists, One Feather",
+      "H3:Opposite sides of the easel",
+      "H3:Two canvases, side by side",
+      "H3:The studio keepsake",
+      "H2:The Day Unfolds",
+      "H2:The Peacock Hall",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes in Teal",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "peacock-hall-3d",
+    "url": "/invitations/peacock-hall-3d/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 585,
+        "overflow": 225
+      },
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 585,
+        "overflow": 225
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & breakfast",
+        "w": 18,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 19,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Evening reception",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Ishita & Nikhil"
+    ],
+    "title": "Peacock Hall 3D · Shubhavele demo",
+    "metaDesc": "Peacock Hall 3D (Wedding): Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ishita & Nikhil",
+      "H2:Peacock Moments",
+      "H2:Until the Hall Opens",
+      "H2:Two Artists, One Feather",
+      "H3:Opposite sides of the easel",
+      "H3:Two canvases, side by side",
+      "H3:The studio keepsake",
+      "H2:The Day Unfolds",
+      "H2:The Peacock Hall",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes in Teal",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "peacock-hall-3d",
+    "url": "/invitations/peacock-hall-3d/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 610,
+        "overflow": 220
+      },
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 610,
+        "overflow": 220
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & breakfast",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Evening reception",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Ishita & Nikhil"
+    ],
+    "title": "Peacock Hall 3D · Shubhavele demo",
+    "metaDesc": "Peacock Hall 3D (Wedding): Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ishita & Nikhil",
+      "H2:Peacock Moments",
+      "H2:Until the Hall Opens",
+      "H2:Two Artists, One Feather",
+      "H3:Opposite sides of the easel",
+      "H3:Two canvases, side by side",
+      "H3:The studio keepsake",
+      "H2:The Day Unfolds",
+      "H2:The Peacock Hall",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes in Teal",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "peacock-hall-3d",
+    "url": "/invitations/peacock-hall-3d/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 919,
+        "overflow": 151
+      },
+      {
+        "tag": "span",
+        "cls": "ph-card-edge-glow",
+        "id": "",
+        "text": "",
+        "right": 919,
+        "overflow": 151
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & breakfast",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Evening reception",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Ishita & Nikhil"
+    ],
+    "title": "Peacock Hall 3D · Shubhavele demo",
+    "metaDesc": "Peacock Hall 3D (Wedding): Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ishita & Nikhil",
+      "H2:Peacock Moments",
+      "H2:Until the Hall Opens",
+      "H2:Two Artists, One Feather",
+      "H3:Opposite sides of the easel",
+      "H3:Two canvases, side by side",
+      "H3:The studio keepsake",
+      "H2:The Day Unfolds",
+      "H2:The Peacock Hall",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes in Teal",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "peacock-hall-3d",
+    "url": "/invitations/peacock-hall-3d/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Welcome & breakfast",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Wedding ceremony",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Lunch",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Evening reception",
+        "w": 20,
+        "h": 20
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Non-veg",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "Jain",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 7,
+    "h1": 1,
+    "h1Text": [
+      "Ishita & Nikhil"
+    ],
+    "title": "Peacock Hall 3D · Shubhavele demo",
+    "metaDesc": "Peacock Hall 3D (Wedding): Tilt the card, spin it around, and step into our peacock hall for a morning of vows and celebration. A Shubhavele template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ishita & Nikhil",
+      "H2:Peacock Moments",
+      "H2:Until the Hall Opens",
+      "H2:Two Artists, One Feather",
+      "H3:Opposite sides of the easel",
+      "H3:Two canvases, side by side",
+      "H3:The studio keepsake",
+      "H2:The Day Unfolds",
+      "H2:The Peacock Hall",
+      "H2:Scratch for the Wedding Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Wishes in Teal",
+      "H2:RSVP",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 13
+  },
+  {
+    "page": "naadu",
+    "url": "/invitations/naadu/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 490,
+        "overflow": 170
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 486,
+        "overflow": 166
+      },
+      {
+        "tag": "figure",
+        "cls": "na-polaroid",
+        "id": "",
+        "text": "The paddy bund, our evening walk",
+        "right": 435,
+        "overflow": 115
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 435,
+        "overflow": 115
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 431,
+        "overflow": 111
+      },
+      {
+        "tag": "button",
+        "cls": "na-gallery-trigger",
+        "id": "",
+        "text": "",
+        "right": 428,
+        "overflow": 108
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 428,
+        "overflow": 108
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 422,
+        "overflow": 102
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Anand Menon & Divya Pillai"
+    ],
+    "title": "Naadu · Shubhavele demo",
+    "metaDesc": "Naadu (Wedding): Anand and Divya are getting married back home in Vellavoor. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 15,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Anand Menon & Divya Pillai",
+      "H2:Down the Orange Road",
+      "H2:Together with their families",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Wedding Special",
+      "H2:OUR STORY",
+      "H2:The Celebrations",
+      "H3:Engagement",
+      "H3:Mehendi",
+      "H3:Wedding",
+      "H3:Reception",
+      "H2:HOUR BY HOUR",
+      "H2:COUNTING THE DAYS TO THE WEDDING",
+      "H3:Scratch the Stub",
+      "H2:BEFORE YOU COME",
+      "H2:See you at home",
+      "H2:A ticket for the couple"
+    ],
+    "links": 19
+  },
+  {
+    "page": "naadu",
+    "url": "/invitations/naadu/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 527,
+        "overflow": 167
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 523,
+        "overflow": 163
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 468,
+        "overflow": 108
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 464,
+        "overflow": 104
+      },
+      {
+        "tag": "figure",
+        "cls": "na-polaroid",
+        "id": "",
+        "text": "The paddy bund, our evening walk",
+        "right": 455,
+        "overflow": 95
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 454,
+        "overflow": 94
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 451,
+        "overflow": 91
+      },
+      {
+        "tag": "button",
+        "cls": "na-gallery-trigger",
+        "id": "",
+        "text": "",
+        "right": 447,
+        "overflow": 87
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Anand Menon & Divya Pillai"
+    ],
+    "title": "Naadu · Shubhavele demo",
+    "metaDesc": "Naadu (Wedding): Anand and Divya are getting married back home in Vellavoor. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 15,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Anand Menon & Divya Pillai",
+      "H2:Down the Orange Road",
+      "H2:Together with their families",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Wedding Special",
+      "H2:OUR STORY",
+      "H2:The Celebrations",
+      "H3:Engagement",
+      "H3:Mehendi",
+      "H3:Wedding",
+      "H3:Reception",
+      "H2:HOUR BY HOUR",
+      "H2:COUNTING THE DAYS TO THE WEDDING",
+      "H3:Scratch the Stub",
+      "H2:BEFORE YOU COME",
+      "H2:See you at home",
+      "H2:A ticket for the couple"
+    ],
+    "links": 19
+  },
+  {
+    "page": "naadu",
+    "url": "/invitations/naadu/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 556,
+        "overflow": 166
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 553,
+        "overflow": 163
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 495,
+        "overflow": 105
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 492,
+        "overflow": 102
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 481,
+        "overflow": 91
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 478,
+        "overflow": 88
+      },
+      {
+        "tag": "figure",
+        "cls": "na-polaroid",
+        "id": "",
+        "text": "The paddy bund, our evening walk",
+        "right": 470,
+        "overflow": 80
+      },
+      {
+        "tag": "button",
+        "cls": "na-gallery-trigger",
+        "id": "",
+        "text": "",
+        "right": 462,
+        "overflow": 72
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Anand Menon & Divya Pillai"
+    ],
+    "title": "Naadu · Shubhavele demo",
+    "metaDesc": "Naadu (Wedding): Anand and Divya are getting married back home in Vellavoor. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 15,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Anand Menon & Divya Pillai",
+      "H2:Down the Orange Road",
+      "H2:Together with their families",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Wedding Special",
+      "H2:OUR STORY",
+      "H2:The Celebrations",
+      "H3:Engagement",
+      "H3:Mehendi",
+      "H3:Wedding",
+      "H3:Reception",
+      "H2:HOUR BY HOUR",
+      "H2:COUNTING THE DAYS TO THE WEDDING",
+      "H3:Scratch the Stub",
+      "H2:BEFORE YOU COME",
+      "H2:See you at home",
+      "H2:A ticket for the couple"
+    ],
+    "links": 19
+  },
+  {
+    "page": "naadu",
+    "url": "/invitations/naadu/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 999,
+        "overflow": 231
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 993,
+        "overflow": 225
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 905,
+        "overflow": 137
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 900,
+        "overflow": 132
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 883,
+        "overflow": 115
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 878,
+        "overflow": 110
+      },
+      {
+        "tag": "figure",
+        "cls": "na-polaroid",
+        "id": "",
+        "text": "The paddy bund, our evening walk",
+        "right": 777,
+        "overflow": 9
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Anand Menon & Divya Pillai"
+    ],
+    "title": "Naadu · Shubhavele demo",
+    "metaDesc": "Naadu (Wedding): Anand and Divya are getting married back home in Vellavoor. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 15,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Anand Menon & Divya Pillai",
+      "H2:Down the Orange Road",
+      "H2:Together with their families",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Wedding Special",
+      "H2:OUR STORY",
+      "H2:The Celebrations",
+      "H3:Engagement",
+      "H3:Mehendi",
+      "H3:Wedding",
+      "H3:Reception",
+      "H2:HOUR BY HOUR",
+      "H2:COUNTING THE DAYS TO THE WEDDING",
+      "H3:Scratch the Stub",
+      "H2:BEFORE YOU COME",
+      "H2:See you at home",
+      "H2:A ticket for the couple"
+    ],
+    "links": 19
+  },
+  {
+    "page": "naadu",
+    "url": "/invitations/naadu/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 1619,
+        "overflow": 179
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 1613,
+        "overflow": 173
+      },
+      {
+        "tag": "svg",
+        "cls": "na-train-runner",
+        "id": "",
+        "text": "",
+        "right": 1467,
+        "overflow": 27
+      },
+      {
+        "tag": "use",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 1461,
+        "overflow": 21
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Anand Menon & Divya Pillai"
+    ],
+    "title": "Naadu · Shubhavele demo",
+    "metaDesc": "Naadu (Wedding): Anand and Divya are getting married back home in Vellavoor. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 15,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Anand Menon & Divya Pillai",
+      "H2:Down the Orange Road",
+      "H2:Together with their families",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:The Wedding Special",
+      "H2:OUR STORY",
+      "H2:The Celebrations",
+      "H3:Engagement",
+      "H3:Mehendi",
+      "H3:Wedding",
+      "H3:Reception",
+      "H2:HOUR BY HOUR",
+      "H2:COUNTING THE DAYS TO THE WEDDING",
+      "H3:Scratch the Stub",
+      "H2:BEFORE YOU COME",
+      "H2:See you at home",
+      "H2:A ticket for the couple"
+    ],
+    "links": 19
+  },
+  {
+    "page": "woodland-birthday",
+    "url": "/invitations/woodland-birthday/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "yes",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "no",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 2,
+    "h1": 1,
+    "h1Text": [
+      "Tara turns seven"
+    ],
+    "title": "Woodland Birthday · Shubhavele demo",
+    "metaDesc": "Woodland Birthday (Birthday): Join us for woodland games and cake as Tara turns seven. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 10,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 2,
+    "headings": [
+      "H1:Tara turns seven",
+      "H2:Counting Down to Cake",
+      "H2:The Party Plan",
+      "H3:Meet by the garden",
+      "H3:Woodland games",
+      "H3:Cake & candles",
+      "H2:The Woods",
+      "H2:Follow the Fox",
+      "H3:A wobbly walk into the woods",
+      "H3:A birthday in the trees",
+      "H3:Seven candles, one big wish",
+      "H2:From the Woods",
+      "H2:Scratch for a Birthday Wish",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Birthday Wishes",
+      "H2:Will You Be There?",
+      "H2:Birthday gifts",
+      "H2:Send a birthday cheer"
+    ],
+    "links": 12
+  },
+  {
+    "page": "woodland-birthday",
+    "url": "/invitations/woodland-birthday/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "yes",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "no",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 2,
+    "h1": 1,
+    "h1Text": [
+      "Tara turns seven"
+    ],
+    "title": "Woodland Birthday · Shubhavele demo",
+    "metaDesc": "Woodland Birthday (Birthday): Join us for woodland games and cake as Tara turns seven. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 10,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 2,
+    "headings": [
+      "H1:Tara turns seven",
+      "H2:Counting Down to Cake",
+      "H2:The Party Plan",
+      "H3:Meet by the garden",
+      "H3:Woodland games",
+      "H3:Cake & candles",
+      "H2:The Woods",
+      "H2:Follow the Fox",
+      "H3:A wobbly walk into the woods",
+      "H3:A birthday in the trees",
+      "H3:Seven candles, one big wish",
+      "H2:From the Woods",
+      "H2:Scratch for a Birthday Wish",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Birthday Wishes",
+      "H2:Will You Be There?",
+      "H2:Birthday gifts",
+      "H2:Send a birthday cheer"
+    ],
+    "links": 12
+  },
+  {
+    "page": "woodland-birthday",
+    "url": "/invitations/woodland-birthday/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "yes",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "no",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 2,
+    "h1": 1,
+    "h1Text": [
+      "Tara turns seven"
+    ],
+    "title": "Woodland Birthday · Shubhavele demo",
+    "metaDesc": "Woodland Birthday (Birthday): Join us for woodland games and cake as Tara turns seven. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 10,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 2,
+    "headings": [
+      "H1:Tara turns seven",
+      "H2:Counting Down to Cake",
+      "H2:The Party Plan",
+      "H3:Meet by the garden",
+      "H3:Woodland games",
+      "H3:Cake & candles",
+      "H2:The Woods",
+      "H2:Follow the Fox",
+      "H3:A wobbly walk into the woods",
+      "H3:A birthday in the trees",
+      "H3:Seven candles, one big wish",
+      "H2:From the Woods",
+      "H2:Scratch for a Birthday Wish",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Birthday Wishes",
+      "H2:Will You Be There?",
+      "H2:Birthday gifts",
+      "H2:Send a birthday cheer"
+    ],
+    "links": 12
+  },
+  {
+    "page": "woodland-birthday",
+    "url": "/invitations/woodland-birthday/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "yes",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "no",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 2,
+    "h1": 1,
+    "h1Text": [
+      "Tara turns seven"
+    ],
+    "title": "Woodland Birthday · Shubhavele demo",
+    "metaDesc": "Woodland Birthday (Birthday): Join us for woodland games and cake as Tara turns seven. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 10,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 2,
+    "headings": [
+      "H1:Tara turns seven",
+      "H2:Counting Down to Cake",
+      "H2:The Party Plan",
+      "H3:Meet by the garden",
+      "H3:Woodland games",
+      "H3:Cake & candles",
+      "H2:The Woods",
+      "H2:Follow the Fox",
+      "H3:A wobbly walk into the woods",
+      "H3:A birthday in the trees",
+      "H3:Seven candles, one big wish",
+      "H2:From the Woods",
+      "H2:Scratch for a Birthday Wish",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Birthday Wishes",
+      "H2:Will You Be There?",
+      "H2:Birthday gifts",
+      "H2:Send a birthday cheer"
+    ],
+    "links": 12
+  },
+  {
+    "page": "woodland-birthday",
+    "url": "/invitations/woodland-birthday/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "yes",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "tag": "input",
+        "cls": "",
+        "text": "no",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 2,
+    "h1": 1,
+    "h1Text": [
+      "Tara turns seven"
+    ],
+    "title": "Woodland Birthday · Shubhavele demo",
+    "metaDesc": "Woodland Birthday (Birthday): Join us for woodland games and cake as Tara turns seven. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 10,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 2,
+    "headings": [
+      "H1:Tara turns seven",
+      "H2:Counting Down to Cake",
+      "H2:The Party Plan",
+      "H3:Meet by the garden",
+      "H3:Woodland games",
+      "H3:Cake & candles",
+      "H2:The Woods",
+      "H2:Follow the Fox",
+      "H3:A wobbly walk into the woods",
+      "H3:A birthday in the trees",
+      "H3:Seven candles, one big wish",
+      "H2:From the Woods",
+      "H2:Scratch for a Birthday Wish",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Birthday Wishes",
+      "H2:Will You Be There?",
+      "H2:Birthday gifts",
+      "H2:Send a birthday cheer"
+    ],
+    "links": 12
+  },
+  {
+    "page": "nam-mane",
+    "url": "/invitations/nam-mane/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Ananya & Kiran"
+    ],
+    "title": "Nam Mane · Shubhavele demo",
+    "metaDesc": "Nam Mane (Housewarming): Come through our new doorway for coffee, lunch and a long afternoon together. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ananya & Kiran",
+      "H2:Our New Home",
+      "H3:Coffee in the courtyard",
+      "H3:The Story of This House",
+      "H2:Scratch for the Housewarming Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Find Our Home",
+      "H2:Countdown to the Threshold",
+      "H2:Inside Nam Mane",
+      "H2:House Blessings",
+      "H2:Will You Join Us?",
+      "H2:Housewarming blessings & gift QR",
+      "H2:Bless this home"
+    ],
+    "links": 11
+  },
+  {
+    "page": "nam-mane",
+    "url": "/invitations/nam-mane/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Ananya & Kiran"
+    ],
+    "title": "Nam Mane · Shubhavele demo",
+    "metaDesc": "Nam Mane (Housewarming): Come through our new doorway for coffee, lunch and a long afternoon together. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ananya & Kiran",
+      "H2:Our New Home",
+      "H3:Coffee in the courtyard",
+      "H3:The Story of This House",
+      "H2:Scratch for the Housewarming Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Find Our Home",
+      "H2:Countdown to the Threshold",
+      "H2:Inside Nam Mane",
+      "H2:House Blessings",
+      "H2:Will You Join Us?",
+      "H2:Housewarming blessings & gift QR",
+      "H2:Bless this home"
+    ],
+    "links": 11
+  },
+  {
+    "page": "nam-mane",
+    "url": "/invitations/nam-mane/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Ananya & Kiran"
+    ],
+    "title": "Nam Mane · Shubhavele demo",
+    "metaDesc": "Nam Mane (Housewarming): Come through our new doorway for coffee, lunch and a long afternoon together. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ananya & Kiran",
+      "H2:Our New Home",
+      "H3:Coffee in the courtyard",
+      "H3:The Story of This House",
+      "H2:Scratch for the Housewarming Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Find Our Home",
+      "H2:Countdown to the Threshold",
+      "H2:Inside Nam Mane",
+      "H2:House Blessings",
+      "H2:Will You Join Us?",
+      "H2:Housewarming blessings & gift QR",
+      "H2:Bless this home"
+    ],
+    "links": 11
+  },
+  {
+    "page": "nam-mane",
+    "url": "/invitations/nam-mane/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Ananya & Kiran"
+    ],
+    "title": "Nam Mane · Shubhavele demo",
+    "metaDesc": "Nam Mane (Housewarming): Come through our new doorway for coffee, lunch and a long afternoon together. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ananya & Kiran",
+      "H2:Our New Home",
+      "H3:Coffee in the courtyard",
+      "H3:The Story of This House",
+      "H2:Scratch for the Housewarming Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Find Our Home",
+      "H2:Countdown to the Threshold",
+      "H2:Inside Nam Mane",
+      "H2:House Blessings",
+      "H2:Will You Join Us?",
+      "H2:Housewarming blessings & gift QR",
+      "H2:Bless this home"
+    ],
+    "links": 11
+  },
+  {
+    "page": "nam-mane",
+    "url": "/invitations/nam-mane/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "Ananya & Kiran"
+    ],
+    "title": "Nam Mane · Shubhavele demo",
+    "metaDesc": "Nam Mane (Housewarming): Come through our new doorway for coffee, lunch and a long afternoon together. A Shubhavele digital invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 9,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 1,
+    "headings": [
+      "H1:Ananya & Kiran",
+      "H2:Our New Home",
+      "H3:Coffee in the courtyard",
+      "H3:The Story of This House",
+      "H2:Scratch for the Housewarming Date",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H2:Find Our Home",
+      "H2:Countdown to the Threshold",
+      "H2:Inside Nam Mane",
+      "H2:House Blessings",
+      "H2:Will You Join Us?",
+      "H2:Housewarming blessings & gift QR",
+      "H2:Bless this home"
+    ],
+    "links": 11
+  },
+  {
+    "page": "little-moon",
+    "url": "/invitations/little-moon/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "lm-cloud-layer lm-cloud-layer--right",
+        "id": "",
+        "text": "",
+        "right": 484,
+        "overflow": 164
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 484,
+        "overflow": 164
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "For Nila & Dev"
+    ],
+    "title": "Little Moon · Shubhavele demo",
+    "metaDesc": "Little Moon (Baby shower): Join us for tea to celebrate the baby on the way. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 3,
+    "headings": [
+      "H1:For Nila & Dev",
+      "H2:Counting Down to Tea",
+      "H2:Waiting for the Little Moon",
+      "H3:A quiet evening on the verandah",
+      "H3:Lists folded into linen",
+      "H3:Gathering before the arrival",
+      "H2:The Afternoon",
+      "H2:Lalbagh Under the Moon",
+      "H2:Scratch the Night Sky",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moonlit Moments",
+      "H2:Wishes for the Little One",
+      "H2:Will You Join Us?",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "little-moon",
+    "url": "/invitations/little-moon/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "lm-cloud-layer lm-cloud-layer--right",
+        "id": "",
+        "text": "",
+        "right": 549,
+        "overflow": 189
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 549,
+        "overflow": 189
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "For Nila & Dev"
+    ],
+    "title": "Little Moon · Shubhavele demo",
+    "metaDesc": "Little Moon (Baby shower): Join us for tea to celebrate the baby on the way. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 3,
+    "headings": [
+      "H1:For Nila & Dev",
+      "H2:Counting Down to Tea",
+      "H2:Waiting for the Little Moon",
+      "H3:A quiet evening on the verandah",
+      "H3:Lists folded into linen",
+      "H3:Gathering before the arrival",
+      "H2:The Afternoon",
+      "H2:Lalbagh Under the Moon",
+      "H2:Scratch the Night Sky",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moonlit Moments",
+      "H2:Wishes for the Little One",
+      "H2:Will You Join Us?",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "little-moon",
+    "url": "/invitations/little-moon/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "lm-cloud-layer lm-cloud-layer--right",
+        "id": "",
+        "text": "",
+        "right": 599,
+        "overflow": 209
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 599,
+        "overflow": 209
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "For Nila & Dev"
+    ],
+    "title": "Little Moon · Shubhavele demo",
+    "metaDesc": "Little Moon (Baby shower): Join us for tea to celebrate the baby on the way. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 3,
+    "headings": [
+      "H1:For Nila & Dev",
+      "H2:Counting Down to Tea",
+      "H2:Waiting for the Little Moon",
+      "H3:A quiet evening on the verandah",
+      "H3:Lists folded into linen",
+      "H3:Gathering before the arrival",
+      "H2:The Afternoon",
+      "H2:Lalbagh Under the Moon",
+      "H2:Scratch the Night Sky",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moonlit Moments",
+      "H2:Wishes for the Little One",
+      "H2:Will You Join Us?",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "little-moon",
+    "url": "/invitations/little-moon/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "span",
+        "cls": "lm-cloud-layer lm-cloud-layer--right",
+        "id": "",
+        "text": "",
+        "right": 881,
+        "overflow": 113
+      },
+      {
+        "tag": "img",
+        "cls": "",
+        "id": "",
+        "text": "",
+        "right": 881,
+        "overflow": 113
+      }
+    ],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "For Nila & Dev"
+    ],
+    "title": "Little Moon · Shubhavele demo",
+    "metaDesc": "Little Moon (Baby shower): Join us for tea to celebrate the baby on the way. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 3,
+    "headings": [
+      "H1:For Nila & Dev",
+      "H2:Counting Down to Tea",
+      "H2:Waiting for the Little Moon",
+      "H3:A quiet evening on the verandah",
+      "H3:Lists folded into linen",
+      "H3:Gathering before the arrival",
+      "H2:The Afternoon",
+      "H2:Lalbagh Under the Moon",
+      "H2:Scratch the Night Sky",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moonlit Moments",
+      "H2:Wishes for the Little One",
+      "H2:Will You Join Us?",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "little-moon",
+    "url": "/invitations/little-moon/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [],
+    "smallTargetCount": 0,
+    "h1": 1,
+    "h1Text": [
+      "For Nila & Dev"
+    ],
+    "title": "Little Moon · Shubhavele demo",
+    "metaDesc": "Little Moon (Baby shower): Join us for tea to celebrate the baby on the way. An interactive Shubhavele invitation template.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 11,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 3,
+    "headings": [
+      "H1:For Nila & Dev",
+      "H2:Counting Down to Tea",
+      "H2:Waiting for the Little Moon",
+      "H3:A quiet evening on the verandah",
+      "H3:Lists folded into linen",
+      "H3:Gathering before the arrival",
+      "H2:The Afternoon",
+      "H2:Lalbagh Under the Moon",
+      "H2:Scratch the Night Sky",
+      "H2:You’re invited.",
+      "H3:Schedule",
+      "H3:Venue",
+      "H2:Moonlit Moments",
+      "H2:Wishes for the Little One",
+      "H2:Will You Join Us?",
+      "H2:Blessings & gift QR",
+      "H2:A little blessing"
+    ],
+    "links": 12
+  },
+  {
+    "page": "research-competitors",
+    "url": "/research/competitors/",
+    "viewport": 320,
+    "status": 200,
+    "errors": [],
+    "scrollW": 320,
+    "innerW": 320,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "table",
+        "cls": "feature-table",
+        "id": "",
+        "text": "Comparison of stated homepage features and public pricing ac",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "thead",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "th",
+        "cls": "",
+        "id": "",
+        "text": "Price (public)",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "tbody",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "td",
+        "cls": "",
+        "id": "",
+        "text": "₹1,499 / ₹1,999 / ₹3,999",
+        "right": 1051,
+        "overflow": 731
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Invifest✓✓ (Aangan)—✓✓✓Bilingual wording guides—₹2,499–₹15,9",
+        "right": 1051,
+        "overflow": 731
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "Home",
+        "w": 34,
+        "h": 44
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "azhaippu.com",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "invifest.com",
+        "w": 77,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "dilseinvite.in",
+        "w": 78,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "inviteflow.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "shareinvite.in",
+        "w": 83,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "gettoran.in",
+        "w": 68,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "futureproof.co.in",
+        "w": 107,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "mangalya.app",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "weddinsite.com",
+        "w": 101,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "tyingknot.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "wedsmint.com",
+        "w": 93,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 31,
+    "h1": 1,
+    "h1Text": [
+      "Indian wedding invitation landscape"
+    ],
+    "title": "Competitor Research · Shubhavele",
+    "metaDesc": "Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 2,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 0,
+    "headings": [
+      "H1:Indian wedding invitation landscape",
+      "H2:Detailed profiles: first seven",
+      "H3:Azhaippu",
+      "H3:Invifest",
+      "H3:Dil Se Invite",
+      "H3:InviteFlow",
+      "H3:ShareInvite",
+      "H3:Toran (GetToran)",
+      "H3:FutureProof",
+      "H2:Sites 8 to 15",
+      "H3:Mangalya",
+      "H3:Weddinsite",
+      "H3:TyingKnot",
+      "H3:Wedsmint",
+      "H3:Wedsaro",
+      "H3:Wedence",
+      "H3:DigitalInvite",
+      "H3:eInvit",
+      "H2:From ₹59 watermarks to ₹15,999 bespoke",
+      "H2:Homepage claims across all 15 sites",
+      "H2:Ideas to adapt in Shubhavele’s own voice",
+      "H3:Preview before paying, with working guest actions",
+      "H3:An interactive opening tied to the couple’s story",
+      "H3:Per-function and per-guest RSVP with live counts",
+      "H3:Personalised guest links alongside a wishes wall"
+    ],
+    "links": 39
+  },
+  {
+    "page": "research-competitors",
+    "url": "/research/competitors/",
+    "viewport": 360,
+    "status": 200,
+    "errors": [],
+    "scrollW": 360,
+    "innerW": 360,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "table",
+        "cls": "feature-table",
+        "id": "",
+        "text": "Comparison of stated homepage features and public pricing ac",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "thead",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "th",
+        "cls": "",
+        "id": "",
+        "text": "Price (public)",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "tbody",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "td",
+        "cls": "",
+        "id": "",
+        "text": "₹1,499 / ₹1,999 / ₹3,999",
+        "right": 1051,
+        "overflow": 691
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Invifest✓✓ (Aangan)—✓✓✓Bilingual wording guides—₹2,499–₹15,9",
+        "right": 1051,
+        "overflow": 691
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "Home",
+        "w": 34,
+        "h": 44
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "azhaippu.com",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "invifest.com",
+        "w": 77,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "dilseinvite.in",
+        "w": 78,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "inviteflow.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "shareinvite.in",
+        "w": 83,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "gettoran.in",
+        "w": 68,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "futureproof.co.in",
+        "w": 107,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "mangalya.app",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "weddinsite.com",
+        "w": 101,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "tyingknot.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "wedsmint.com",
+        "w": 93,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 31,
+    "h1": 1,
+    "h1Text": [
+      "Indian wedding invitation landscape"
+    ],
+    "title": "Competitor Research · Shubhavele",
+    "metaDesc": "Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 2,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 0,
+    "headings": [
+      "H1:Indian wedding invitation landscape",
+      "H2:Detailed profiles: first seven",
+      "H3:Azhaippu",
+      "H3:Invifest",
+      "H3:Dil Se Invite",
+      "H3:InviteFlow",
+      "H3:ShareInvite",
+      "H3:Toran (GetToran)",
+      "H3:FutureProof",
+      "H2:Sites 8 to 15",
+      "H3:Mangalya",
+      "H3:Weddinsite",
+      "H3:TyingKnot",
+      "H3:Wedsmint",
+      "H3:Wedsaro",
+      "H3:Wedence",
+      "H3:DigitalInvite",
+      "H3:eInvit",
+      "H2:From ₹59 watermarks to ₹15,999 bespoke",
+      "H2:Homepage claims across all 15 sites",
+      "H2:Ideas to adapt in Shubhavele’s own voice",
+      "H3:Preview before paying, with working guest actions",
+      "H3:An interactive opening tied to the couple’s story",
+      "H3:Per-function and per-guest RSVP with live counts",
+      "H3:Personalised guest links alongside a wishes wall"
+    ],
+    "links": 39
+  },
+  {
+    "page": "research-competitors",
+    "url": "/research/competitors/",
+    "viewport": 390,
+    "status": 200,
+    "errors": [],
+    "scrollW": 390,
+    "innerW": 390,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "table",
+        "cls": "feature-table",
+        "id": "",
+        "text": "Comparison of stated homepage features and public pricing ac",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "thead",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "th",
+        "cls": "",
+        "id": "",
+        "text": "Price (public)",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "tbody",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "td",
+        "cls": "",
+        "id": "",
+        "text": "₹1,499 / ₹1,999 / ₹3,999",
+        "right": 1051,
+        "overflow": 661
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Invifest✓✓ (Aangan)—✓✓✓Bilingual wording guides—₹2,499–₹15,9",
+        "right": 1051,
+        "overflow": 661
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "Home",
+        "w": 34,
+        "h": 44
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "azhaippu.com",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "invifest.com",
+        "w": 77,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "dilseinvite.in",
+        "w": 78,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "inviteflow.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "shareinvite.in",
+        "w": 83,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "gettoran.in",
+        "w": 68,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "futureproof.co.in",
+        "w": 107,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "mangalya.app",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "weddinsite.com",
+        "w": 101,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "tyingknot.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "wedsmint.com",
+        "w": 93,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 31,
+    "h1": 1,
+    "h1Text": [
+      "Indian wedding invitation landscape"
+    ],
+    "title": "Competitor Research · Shubhavele",
+    "metaDesc": "Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 2,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 0,
+    "headings": [
+      "H1:Indian wedding invitation landscape",
+      "H2:Detailed profiles: first seven",
+      "H3:Azhaippu",
+      "H3:Invifest",
+      "H3:Dil Se Invite",
+      "H3:InviteFlow",
+      "H3:ShareInvite",
+      "H3:Toran (GetToran)",
+      "H3:FutureProof",
+      "H2:Sites 8 to 15",
+      "H3:Mangalya",
+      "H3:Weddinsite",
+      "H3:TyingKnot",
+      "H3:Wedsmint",
+      "H3:Wedsaro",
+      "H3:Wedence",
+      "H3:DigitalInvite",
+      "H3:eInvit",
+      "H2:From ₹59 watermarks to ₹15,999 bespoke",
+      "H2:Homepage claims across all 15 sites",
+      "H2:Ideas to adapt in Shubhavele’s own voice",
+      "H3:Preview before paying, with working guest actions",
+      "H3:An interactive opening tied to the couple’s story",
+      "H3:Per-function and per-guest RSVP with live counts",
+      "H3:Personalised guest links alongside a wishes wall"
+    ],
+    "links": 39
+  },
+  {
+    "page": "research-competitors",
+    "url": "/research/competitors/",
+    "viewport": 768,
+    "status": 200,
+    "errors": [],
+    "scrollW": 768,
+    "innerW": 768,
+    "overflowPx": 0,
+    "offenders": [
+      {
+        "tag": "table",
+        "cls": "feature-table",
+        "id": "",
+        "text": "Comparison of stated homepage features and public pricing ac",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "thead",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "SiteRSVPPer-function RSVPCountdownGalleryMusicMapsMulti-lang",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "th",
+        "cls": "",
+        "id": "",
+        "text": "Price (public)",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "tbody",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Azhaippu✓ (top tier)—✓✓✓ add-on✓ per functionEnglish/Tamil—₹",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "td",
+        "cls": "",
+        "id": "",
+        "text": "₹1,499 / ₹1,999 / ₹3,999",
+        "right": 1077,
+        "overflow": 309
+      },
+      {
+        "tag": "tr",
+        "cls": "",
+        "id": "",
+        "text": "Invifest✓✓ (Aangan)—✓✓✓Bilingual wording guides—₹2,499–₹15,9",
+        "right": 1077,
+        "overflow": 309
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "Home",
+        "w": 41,
+        "h": 44
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "azhaippu.com",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "invifest.com",
+        "w": 77,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "dilseinvite.in",
+        "w": 78,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "inviteflow.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "shareinvite.in",
+        "w": 83,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "gettoran.in",
+        "w": 68,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "futureproof.co.in",
+        "w": 107,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "mangalya.app",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "weddinsite.com",
+        "w": 101,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "tyingknot.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "wedsmint.com",
+        "w": 93,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 31,
+    "h1": 1,
+    "h1Text": [
+      "Indian wedding invitation landscape"
+    ],
+    "title": "Competitor Research · Shubhavele",
+    "metaDesc": "Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 2,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 0,
+    "headings": [
+      "H1:Indian wedding invitation landscape",
+      "H2:Detailed profiles: first seven",
+      "H3:Azhaippu",
+      "H3:Invifest",
+      "H3:Dil Se Invite",
+      "H3:InviteFlow",
+      "H3:ShareInvite",
+      "H3:Toran (GetToran)",
+      "H3:FutureProof",
+      "H2:Sites 8 to 15",
+      "H3:Mangalya",
+      "H3:Weddinsite",
+      "H3:TyingKnot",
+      "H3:Wedsmint",
+      "H3:Wedsaro",
+      "H3:Wedence",
+      "H3:DigitalInvite",
+      "H3:eInvit",
+      "H2:From ₹59 watermarks to ₹15,999 bespoke",
+      "H2:Homepage claims across all 15 sites",
+      "H2:Ideas to adapt in Shubhavele’s own voice",
+      "H3:Preview before paying, with working guest actions",
+      "H3:An interactive opening tied to the couple’s story",
+      "H3:Per-function and per-guest RSVP with live counts",
+      "H3:Personalised guest links alongside a wishes wall"
+    ],
+    "links": 39
+  },
+  {
+    "page": "research-competitors",
+    "url": "/research/competitors/",
+    "viewport": 1440,
+    "status": 200,
+    "errors": [],
+    "scrollW": 1440,
+    "innerW": 1440,
+    "overflowPx": 0,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "Home",
+        "w": 41,
+        "h": 44
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "azhaippu.com",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "invifest.com",
+        "w": 77,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "dilseinvite.in",
+        "w": 78,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "inviteflow.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "shareinvite.in",
+        "w": 83,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "gettoran.in",
+        "w": 68,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "futureproof.co.in",
+        "w": 107,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "mangalya.app",
+        "w": 88,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "weddinsite.com",
+        "w": 101,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "tyingknot.in",
+        "w": 74,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "wedsmint.com",
+        "w": 93,
+        "h": 18
+      }
+    ],
+    "smallTargetCount": 31,
+    "h1": 1,
+    "h1Text": [
+      "Indian wedding invitation landscape"
+    ],
+    "title": "Competitor Research · Shubhavele",
+    "metaDesc": "Research notes from 1 Dec 2026 across 15 Indian digital wedding invitation sites: features, public pricing, and caveats.",
+    "viewportMeta": "width=device-width, initial-scale=1",
+    "imgs": 2,
+    "imgsNoAlt": 0,
+    "imgsEmptyAlt": 0,
+    "headings": [
+      "H1:Indian wedding invitation landscape",
+      "H2:Detailed profiles: first seven",
+      "H3:Azhaippu",
+      "H3:Invifest",
+      "H3:Dil Se Invite",
+      "H3:InviteFlow",
+      "H3:ShareInvite",
+      "H3:Toran (GetToran)",
+      "H3:FutureProof",
+      "H2:Sites 8 to 15",
+      "H3:Mangalya",
+      "H3:Weddinsite",
+      "H3:TyingKnot",
+      "H3:Wedsmint",
+      "H3:Wedsaro",
+      "H3:Wedence",
+      "H3:DigitalInvite",
+      "H3:eInvit",
+      "H2:From ₹59 watermarks to ₹15,999 bespoke",
+      "H2:Homepage claims across all 15 sites",
+      "H2:Ideas to adapt in Shubhavele’s own voice",
+      "H3:Preview before paying, with working guest actions",
+      "H3:An interactive opening tied to the couple’s story",
+      "H3:Per-function and per-guest RSVP with live counts",
+      "H3:Personalised guest links alongside a wishes wall"
+    ],
+    "links": 39
+  }
+]

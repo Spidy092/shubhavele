@@ -219,6 +219,9 @@
 
 .na-demo-header a,
 .na-demo-footer-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--na-deep);
   font-weight: 700;
 }
@@ -251,6 +254,7 @@
 
 .na-demo-footer-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -573,7 +577,10 @@
 }
 
 .na-scroll-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 0.55rem 1.3rem;
   border-radius: 999px;
   background: var(--na-deep);
@@ -1230,6 +1237,12 @@ html.js .na-bus-arrived .na-bus-board {
   font-style: italic;
   line-height: 1.25;
   text-align: center;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.na-polaroid.na-polaroid--centre figcaption {
+  opacity: 1;
 }
 
 /* ---------- Events signboards ---------- */
@@ -1303,12 +1316,17 @@ html.js .na-bus-arrived .na-bus-board {
 
 .na-event-links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 1.2rem;
-  margin: 0.8rem 0 0;
+  gap: 0.35rem 1rem;
+  margin: 0.55rem 0 0;
 }
 
 .na-event-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 0.35rem;
   color: var(--na-red);
   font-weight: 700;
   text-decoration: underline;

@@ -92,7 +92,8 @@
 }
 
 .mr-demo-header > div a,
-.mr-demo-footer-bar > a {
+.mr-demo-footer-bar > a,
+.mr-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1054,6 +1055,7 @@ html:not(.js) .layer-right {
   border: 1px solid var(--mr-line);
   background: var(--mr-ground);
   color: var(--mr-ivory);
+  font-size: 1rem;
 }
 
 .mr-wish-status,
@@ -1129,6 +1131,7 @@ html:not(.js) .layer-right {
   border: 1px solid var(--mr-gold);
   background: var(--mr-panel);
   color: var(--mr-ivory);
+  font-size: 1rem;
   font-weight: 600;
 }
 

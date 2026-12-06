@@ -161,12 +161,15 @@ html.js .hero-mote {
   letter-spacing: -.018em;
 }
 .section-head p { color: var(--programme-muted); font-size: .94rem; }
-.filters { display: flex; flex-wrap: wrap; gap: .05rem .7rem; margin-bottom: 1rem; }
+.filters-wrap { position: relative; margin-bottom: 1rem; }
+.filters-scroll-cue { display: none; }
+.filters { display: flex; flex-wrap: wrap; gap: .05rem .7rem; }
 .filters button {
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: .35rem .12rem;
+  padding: .35rem .45rem;
+  min-width: 32px;
   min-height: 44px;
   color: var(--programme-muted);
   font-size: .89rem;
@@ -334,7 +337,8 @@ html.js .faq-panel-inner {
   .hero-copy h1 { font-size: clamp(3.75rem, 12.5vw, 4.7rem); }
   .section-head { display: block; margin-bottom: .45rem; }
   .section-head p { margin-top: .45rem; }
-  .filters { column-gap: .52rem; margin-bottom: .7rem; }
+  .filters-wrap { margin-bottom: .7rem; }
+  .filters { column-gap: .52rem; }
   .filters button { font-size: .83rem; }
   .invite-grid { grid-template-columns: 1fr; row-gap: 1.25rem; }
   .invite-link .thumb { aspect-ratio: 1.52; }
@@ -348,19 +352,36 @@ html.js .faq-panel-inner {
   .site-header .brand-lockup picture { width: 4.5rem; }
   .site-header nav { gap: .6rem; }
   .site-header nav a { font-size: .77rem; }
+  .filters-wrap {
+    position: relative;
+  }
   .filters {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    column-gap: .85rem;
-    padding-right: 1.75rem;
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
+    column-gap: .65rem;
+    padding-right: 4.5rem;
   }
-  .filters[data-scroll-end="true"] {
-    -webkit-mask-image: none;
-    mask-image: none;
+  .filters-scroll-cue {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    padding-left: 2.4rem;
+    padding-right: .1rem;
+    font-size: .78rem;
+    font-weight: 650;
+    letter-spacing: .01em;
+    color: var(--programme-ink);
+    background: linear-gradient(90deg, rgba(246, 242, 235, 0) 0%, rgba(246, 242, 235, 0.95) 48%, var(--pearl) 68%);
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .filters-wrap[data-scroll-end="true"] .filters-scroll-cue {
+    opacity: 0;
   }
   .filters::-webkit-scrollbar { display: none; }
   .filters button { flex: 0 0 auto; white-space: nowrap; }
@@ -577,7 +598,7 @@ html.js .faq-panel-inner {
   }
 }
 
-/* ---------- Most Popular Invitation Templates (3D Showcase) ---------- */
+/* ---------- Fourteen Invitation Templates (3D Showcase) ---------- */
 .showcase {
   background: var(--stage);
   color: var(--pearl);
@@ -723,6 +744,15 @@ html.js .faq-panel-inner {
   outline-offset: 3px;
 }
 
+@media (max-width: 480px) {
+  .showcase.carousel-active .showcase-card:not([data-front="true"]) {
+    opacity: 0.42;
+  }
+  .showcase.carousel-active .showcase-card:not([data-front="true"]) .showcase-card-meta {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 @media (min-width: 480px) {
   .showcase-ring {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -799,6 +829,15 @@ html.js .faq-panel-inner {
   aspect-ratio: auto;
   flex: 1 1 auto;
   min-height: 0;
+}
+@media (max-width: 480px) {
+  .showcase.carousel-active .showcase-card:not([data-front="true"]) {
+    opacity: 0.42;
+  }
+  .showcase.carousel-active .showcase-card:not([data-front="true"]) .showcase-card-meta {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 @media (min-width: 480px) {
   .showcase.carousel-active .showcase-ring {

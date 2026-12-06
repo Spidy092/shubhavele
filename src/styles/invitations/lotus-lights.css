@@ -312,7 +312,8 @@ html:not(.js) .ll-cover {
 }
 
 .ll-demo-header > div a,
-.ll-demo-footer-bar > a {
+.ll-demo-footer-bar > a,
+.ll-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1095,6 +1096,7 @@ html.js .ll-rv.in {
   border: 1px solid rgba(20, 82, 78, 0.3);
   background: var(--ll-aqua-soft);
   color: var(--ll-teal);
+  font-size: 1rem;
 }
 
 .ll-wish-status,
@@ -1171,6 +1173,7 @@ html.js .ll-rv.in {
   border: 1px solid var(--ll-teal);
   background: var(--ll-paper);
   color: var(--ll-teal);
+  font-size: 1rem;
   font-weight: 600;
 }
 

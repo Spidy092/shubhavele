@@ -454,7 +454,7 @@ html:not(.js) .sig-cover {
   text-decoration: underline;
   text-underline-offset: 0.24em;
   padding: 6px 8px;
-  min-height: 44px;
+  min-height: 47px;
   cursor: pointer;
   opacity: 0.85;
 }
@@ -486,7 +486,8 @@ html:not(.js) .sig-cover {
 }
 
 .sig-demo-header > div a,
-.sig-demo-footer-bar > a {
+.sig-demo-footer-bar > a,
+.sig-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1368,6 +1369,7 @@ html.js .sig-rv.in {
   border: 1px solid var(--crimson);
   background: var(--ivory);
   color: var(--ink);
+  font-size: 1rem;
 }
 
 .sig-wish-status {
@@ -1440,6 +1442,7 @@ html.js .sig-rv.in {
   border: 1px solid var(--crimson);
   background: var(--paper);
   color: var(--crimson-deep);
+  font-size: 1rem;
   font-weight: 600;
 }
 

@@ -31,3 +31,20 @@ img{display:block;width:100%;height:auto}
   outline: 3px solid currentColor;
   outline-offset: 4px;
 }
+
+.studio-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 1.15rem;
+}
+
+.studio-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

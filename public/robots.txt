@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/sitemap.xml

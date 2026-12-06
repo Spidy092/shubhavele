@@ -82,7 +82,8 @@
 }
 
 .wb-demo-header > div a,
-.wb-demo-footer-bar > a {
+.wb-demo-footer-bar > a,
+.wb-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -866,6 +867,7 @@ html.js .wb-rv.in {
   border: 1.5px solid var(--wb-bark);
   background: var(--wb-paper);
   color: var(--wb-ink);
+  font-size: 1rem;
 }
 
 .wb-rsvp-fieldset {

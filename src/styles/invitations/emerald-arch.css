@@ -358,7 +358,8 @@ html:not(.js) .ea-cover {
 }
 
 .ea-demo-header > div a,
-.ea-demo-footer-bar > a:last-child {
+.ea-demo-footer-bar > a:last-child,
+.ea-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1460,6 +1461,8 @@ html:not(.js) [data-scratch-hint] {
 }
 
 .ea-gallery-arrow {
+  flex: 0 0 44px;
+  min-width: 44px;
   appearance: none;
   border: 1px solid var(--ea-gold);
   background: transparent;

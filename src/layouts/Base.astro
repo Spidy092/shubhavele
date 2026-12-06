@@ -6,7 +6,63 @@ import '@fontsource/noto-sans-kannada/kannada-400.css';
 import displayFont from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
 import italicFont from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2?url';
 import '../styles/base.css';
-const { title, description, demo = false } = Astro.props;
+const {
+  title,
+  description,
+  demo = false,
+  image = '/art/house-lights-wide.webp',
+  imageAlt = 'Courtyard archway lit with warm hanging lanterns at dusk.',
+  templateName,
+} = Astro.props;
+
+const siteOrigin = Astro.site ?? new URL('https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/');
+const siteRoot = siteOrigin.href;
+const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).href;
+const ogImageUrl = new URL(image, siteOrigin).href;
+const isHome = Astro.url.pathname === '/';
+
+const jsonLdGraph: Record<string, unknown>[] = [];
+if (isHome) {
+  jsonLdGraph.push(
+    {
+      '@type': 'Organization',
+      '@id': `${siteRoot}#organization`,
+      name: 'Shubhavele',
+      url: siteRoot,
+      email: 'invitation@bhaivatech.com',
+      telephone: '+91 88613 31340',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteRoot}#website`,
+      url: siteRoot,
+      name: 'Shubhavele',
+      publisher: { '@id': `${siteRoot}#organization` },
+    },
+  );
+}
+jsonLdGraph.push({
+  '@type': 'WebPage',
+  '@id': `${canonicalUrl}#webpage`,
+  url: canonicalUrl,
+  name: title,
+  description,
+  isPartOf: { '@id': `${siteRoot}#website` },
+});
+if (templateName) {
+  jsonLdGraph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteRoot },
+      { '@type': 'ListItem', position: 2, name: 'Collection', item: `${siteRoot}#collection` },
+      { '@type': 'ListItem', position: 3, name: templateName, item: canonicalUrl },
+    ],
+  });
+}
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': jsonLdGraph,
+};
 ---
 <!doctype html>
 <html lang="en">
@@ -14,10 +70,19 @@ const { title, description, demo = false } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    {demo && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin="anonymous" />
     {!demo && <link rel="preload" as="font" type="font/woff2" href={italicFont} crossorigin="anonymous" />}
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />

@@ -355,7 +355,8 @@ html:not(.js) .sk-cover {
 }
 
 .sk-demo-header > div a,
-.sk-demo-footer-bar > a {
+.sk-demo-footer-bar > a,
+.sk-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

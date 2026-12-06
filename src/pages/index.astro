@@ -9,7 +9,7 @@ const categories = templates.filter(
   (item, index, list) => list.findIndex((other) => other.category === item.category) === index,
 );
 ---
-<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore fourteen interactive Indian wedding invitations by Shubhavele.">
+<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore fourteen interactive Indian wedding invitations alongside birthday, housewarming, and baby shower demos by Shubhavele.">
   <div class="house-lights">
     <script is:inline>document.documentElement.classList.add('js');</script>
     <div class="scroll-progress" aria-hidden="true" data-scroll-progress></div>
@@ -50,7 +50,7 @@ const categories = templates.filter(
       </section>
       <section class="showcase" aria-labelledby="showcase-title" data-showcase>
         <div class="wrap showcase-head">
-          <h2 id="showcase-title">Most Popular Invitation Templates</h2>
+          <h2 id="showcase-title">Fourteen invitation templates</h2>
           <p class="showcase-strip">
             {templates.map((item, idx) => (
               <>
@@ -120,9 +120,12 @@ const categories = templates.filter(
             <h2 id="collection-title">Our collection</h2>
             <p>All 14 invitations — try each opening as a guest.</p>
           </div>
-          <div class="filters" role="group" aria-label="Filter by occasion" hidden>
-            <button type="button" data-filter="all" aria-label="All occasions" aria-pressed="true">All</button>
-            {categories.map(item => <button type="button" data-filter={item.category} aria-pressed="false">{item.occasion}</button>)}
+          <div class="filters-wrap" data-filters-wrap hidden>
+            <div class="filters" role="group" aria-label="Filter by occasion">
+              <button type="button" data-filter="all" aria-label="All occasions" aria-pressed="true">All</button>
+              {categories.map(item => <button type="button" data-filter={item.category} aria-pressed="false">{item.occasion}</button>)}
+            </div>
+            <span class="filters-scroll-cue" aria-hidden="true">Scroll ›</span>
           </div>
           <div class="invite-grid">
             {templates.map(item => (
@@ -215,6 +218,8 @@ const categories = templates.filter(
         <BrandLogo lightSurface />
         <p>Digital invitations for life’s celebrations.</p>
         <div class="footer-links">
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
           <a href="#collection">The collection</a>
           <a href="/research/competitors/">Competitor research</a>
         </div>
@@ -225,6 +230,7 @@ const categories = templates.filter(
 <script>
   import { transitionMoodPreview } from '../lib/home-sections';
 
+  const filtersWrap = document.querySelector<HTMLElement>('[data-filters-wrap]');
   const filters = document.querySelector<HTMLElement>('.filters');
   const result = document.querySelector('[data-filter-result]');
   const grid = document.querySelector('.invite-grid');
@@ -236,11 +242,13 @@ const categories = templates.filter(
     if (result) result.textContent = `${cards.filter(card => !card.hidden).length} shown`;
   }
   if (filters) {
+    if (filtersWrap) filtersWrap.hidden = false;
     filters.hidden = false;
     applyFilter('all');
     const syncFilterFade = () => {
       const atEnd = filters.scrollWidth <= filters.clientWidth + 1 || filters.scrollLeft + filters.clientWidth >= filters.scrollWidth - 2;
       filters.dataset.scrollEnd = String(atEnd);
+      if (filtersWrap) filtersWrap.dataset.scrollEnd = String(atEnd);
     };
     syncFilterFade();
     filters.addEventListener('scroll', syncFilterFade, { passive: true });

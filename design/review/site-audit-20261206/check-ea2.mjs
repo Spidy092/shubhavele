@@ -1,0 +1,13 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+const pg = await ctx.newPage();
+await pg.goto('http://127.0.0.1:4173/invitations/emerald-arch/', { waitUntil: 'domcontentloaded' });
+await pg.waitForTimeout(1200);
+const atLoad = await pg.evaluate(() => [...document.querySelectorAll('select')].map(el => { const r = el.getBoundingClientRect(); return { name: el.name, w: +r.width.toFixed(1), h: +r.height.toFixed(1) }; }));
+console.log('selects at-load:', JSON.stringify(atLoad));
+await pg.evaluate(async () => { await new Promise(r => { let y = 0; const t = setInterval(() => { y += 600; window.scrollTo(0, y); if (y >= document.body.scrollHeight) { clearInterval(t); r(null); } }, 60); }); });
+await pg.waitForTimeout(800);
+const after = await pg.evaluate(() => [...document.querySelectorAll('select')].map(el => { const r = el.getBoundingClientRect(); return { name: el.name, w: +r.width.toFixed(1), h: +r.height.toFixed(1) }; }));
+console.log('selects after-scroll:', JSON.stringify(after));
+await b.close();

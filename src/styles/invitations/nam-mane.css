@@ -311,7 +311,8 @@ html:not(.js) .nm-cover {
 }
 
 .nm-demo-header > div a,
-.nm-demo-footer-bar > a {
+.nm-demo-footer-bar > a,
+.nm-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

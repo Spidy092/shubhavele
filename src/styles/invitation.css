@@ -64,10 +64,10 @@ html:has(.invitation){background:#f8ebd8}
 .edit-section details>p{color:var(--muted)}
 .edit-section form{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}
 .edit-section label{display:grid;align-content:start;gap:.25rem;font-weight:650;font-size:.94rem;min-width:0}
-.edit-section :is(input,textarea){width:100%;min-width:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:.52rem}
+.edit-section :is(input,textarea){width:100%;min-width:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:.52rem;font-size:1rem}
 .edit-section .message,.edit-actions,[data-edit-status]{grid-column:1/-1}
-.demo-footer{border-bottom:0;border-top:1px solid var(--line);padding:.7rem 0}
-@media(max-width:760px){.demo-header,.demo-footer{min-height:65px}.demo-header>div{gap:0;flex-direction:column;align-items:flex-end;padding-block:.25rem}.demo-header>div a{font-size:.82rem;min-height:44px}.demo-header>div span{font-size:.73rem}.stage,.birthday .stage,.housewarming .stage{grid-template-columns:1fr;padding-block:2rem 2.4rem;gap:1.2rem}.stage h1{font-size:clamp(3.25rem,12vw,6rem)}.birthday .stage-copy,.birthday .scene{grid-column:auto;grid-row:auto}.baby-shower .scene{aspect-ratio:1.2}.event-details{padding-block:2.15rem}.details-grid,.edit-section form{grid-template-columns:1fr}.demo-footer>a:last-child{font-size:.78rem}}
+.demo-footer{border-bottom:0;border-top:1px solid var(--line);padding:.7rem 0;flex-wrap:wrap}
+@media(max-width:760px){.demo-header,.demo-footer{min-height:65px}.demo-header>div{gap:0;flex-direction:column;align-items:flex-end;padding-block:.25rem}.demo-header>div a{font-size:.82rem;min-height:44px}.demo-header>div span{font-size:.73rem}.stage,.birthday .stage,.housewarming .stage{grid-template-columns:1fr;padding-block:2rem 2.4rem;gap:1.2rem}.stage h1{font-size:clamp(3.25rem,12vw,6rem)}.birthday .stage-copy,.birthday .scene{grid-column:auto;grid-row:auto}.baby-shower .scene{aspect-ratio:1.2}.event-details{padding-block:2.15rem}.details-grid,.edit-section form{grid-template-columns:1fr}.demo-footer>a:last-child,.demo-footer .studio-footer-links a{font-size:.82rem}}
 
 .scene.skipped .scene-decoration span{transition-duration:0s}
 .stage-actions{min-height:48px;column-gap:.7rem}
@@ -929,6 +929,7 @@ html:has(.invitation){background:#f8ebd8}
   border: 1px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
+  font-size: 1rem;
 }
 
 .rsvp-meals {
@@ -1040,6 +1041,7 @@ html:has(.invitation){background:#f8ebd8}
   background: var(--paper);
   color: var(--ink);
   padding: 0.52rem;
+  font-size: 1rem;
 }
 
 .wish-status {

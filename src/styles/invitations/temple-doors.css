@@ -291,7 +291,7 @@ html:not(.js) .td-cover {
   text-decoration: underline;
   text-underline-offset: 0.24em;
   padding: 6px 8px;
-  min-height: 44px;
+  min-height: 47px;
   cursor: pointer;
   opacity: 0.88;
 }
@@ -329,7 +329,8 @@ html:not(.js) .td-cover {
 }
 
 .td-demo-header > div a,
-.td-demo-footer-bar > a {
+.td-demo-footer-bar > a,
+.td-demo-footer-bar .studio-footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1247,6 +1248,7 @@ html.js .td-rv.in {
   border: 1px solid var(--terra-text);
   background: var(--paper);
   color: var(--maroon);
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -1360,6 +1362,7 @@ html.js .td-rv.in {
   border: 1px solid var(--terra-text);
   background: var(--cream);
   color: var(--ink);
+  font-size: 1rem;
 }
 
 .td-wish-status {
