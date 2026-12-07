@@ -1,0 +1,1191 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, getTemplateMetaDescription, type Template } from '../../lib/templates';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-800.css';
+import '../../styles/invitations/rajdwar.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 32px), 460px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const formatEventDateShort = (isoDay: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
+    .format(new Date(`${isoDay}T00:00:00+05:30`))
+    .replace(',', '');
+
+const formatEventTimeUpper = (time24: string) => {
+  const [hours, minutes] = time24.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+};
+
+const canonicalDateText = `${formatDate(date)}, ${formatEventTimeUpper(localDate.split('T')[1])} IST`;
+
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const eventsList = template.events ?? [];
+const venueArt = gallery?.[0] ?? art;
+const metaDescription = getTemplateMetaDescription(template);
+
+const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
+---
+<Base
+  title={`${template.title} | ${template.name} | Shubhavele`}
+  description={metaDescription}
+  image={art.src}
+  imageAlt={art.alt}
+  templateName={template.name}
+  demo
+>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div
+    class="rj"
+    data-invitation
+    data-wedding
+    data-date={date}
+    data-duration={opening.duration}
+    data-autoplay-ms="6400"
+  >
+    <!-- Dusk-to-Night Sky, Lit Palace Windows & Drifting Marigold Petals behind ALL content -->
+    <canvas
+      class="rj-sky-canvas"
+      data-rj-sky
+      data-walk-progress="0"
+      data-sky-phase="dusk"
+      data-lit-windows="0"
+      aria-hidden="true"
+    ></canvas>
+
+    <!-- 1. Auto-playing CSS 3D Palace Gate Cover (0-6s, zero clicks) -->
+    <div
+      class="rj-cover"
+      data-rj-cover
+      role="dialog"
+      aria-modal="true"
+      aria-label="Palace gate wedding invitation cover"
+      hidden
+    >
+      <div class="rj-cover-door rj-cover-door--left" aria-hidden="true"></div>
+      <div class="rj-cover-door rj-cover-door--right" aria-hidden="true"></div>
+      <div class="rj-cover-seam" aria-hidden="true"></div>
+
+      <div class="rj-cover-stage">
+        <div class="rj-cover-keystone" data-rj-cover-keystone aria-hidden="true">
+          <svg class="rj-cover-keystone-arch" viewBox="0 0 64 30" fill="none">
+            <path d="M4,28 C12,10 24,4 32,2 C40,4 52,10 60,28" stroke="currentColor" stroke-width="2" />
+            <path d="M14,28 C20,16 26,11 32,10 C38,11 44,16 50,28" stroke="currentColor" stroke-width="1.2" />
+          </svg>
+          <p class="rj-cover-keystone-mono" data-rj-cover-monogram>R &amp; A</p>
+        </div>
+
+        <p class="rj-cover-place">{template.venue ?? template.city}</p>
+        <p class="rj-cover-names">{template.title}</p>
+        <p class="rj-cover-date">
+          {`${formatDate(date)}, ${template.occasion}`}
+        </p>
+
+        <div class="rj-cover-actions">
+          <button class="rj-btn rj-btn--primary" data-rj-cover-open type="button">{opening.label}</button>
+          <a href="#details" class="rj-link-quiet" data-cover-skip>Skip opening</a>
+        </div>
+        <p class="rj-cover-hint">{opening.hint ?? 'Tap to enter'}</p>
+      </div>
+    </div>
+
+    <main class="rj-main" id="main">
+      <!-- 2. Hero Royal Proclamation & Interactive CSS 3D Gate Doors -->
+      <section class="rj-hero rj-wrap" aria-labelledby="invite-title">
+        <div class="rj-hero-copy">
+          <!-- Signature Branding: Carved Gate Arch Keystone Monogram + Borderless Hairline Countdown -->
+          <header class="rj-keystone-header" role="presentation">
+            <div class="rj-keystone-row">
+              <div class="rj-keystone-seal">
+                <svg class="rj-keystone-arch" viewBox="0 0 56 32" fill="none" aria-hidden="true">
+                  <path d="M4,30 C12,11 21,5 28,2 C35,5 44,11 52,30" stroke="currentColor" stroke-width="2" />
+                  <path d="M14,30 C19,18 24,13 28,11 C32,13 37,18 42,30" stroke="currentColor" stroke-width="1.3" />
+                </svg>
+                <p class="rj-monogram" data-rj-hero-monogram>R &amp; A</p>
+              </div>
+              <p class="rj-keystone-place">{template.city}</p>
+            </div>
+
+            <div class="rj-countdown" role="timer" aria-label="Countdown to the Wedding">
+              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-days>--</span><span class="rj-cd-lbl">Days</span></div>
+              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-hours>--</span><span class="rj-cd-lbl">Hours</span></div>
+              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-mins>--</span><span class="rj-cd-lbl">Minutes</span></div>
+              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-secs>--</span><span class="rj-cd-lbl">Seconds</span></div>
+            </div>
+            <p class="rj-countdown-text" data-countdown hidden></p>
+          </header>
+
+          <h1 id="invite-title" class="rj-hero-title" data-event-title>{template.title}</h1>
+          <p class="rj-hero-sub">{template.subtitle}</p>
+          <p class="rj-hero-canonical">
+            <time datetime={date} data-event-date>{canonicalDateText}</time>
+            <span>, Wedding, </span>
+            <span data-event-venue>{template.venue ?? template.city}</span>
+          </p>
+
+          <div class="rj-hero-actions">
+            <button type="button" class="rj-btn rj-btn--primary" data-open aria-controls="opening-scene" hidden>
+              {opening.label}
+            </button>
+            <button
+              type="button"
+              class="rj-btn rj-btn--secondary"
+              data-rj-push-doors
+              aria-pressed="false"
+              aria-controls="opening-scene"
+            >
+              Push gates wider
+            </button>
+            <button type="button" class="rj-link-quiet" data-replay hidden>Replay gate</button>
+            <audio data-audio data-music-autoplay="once" src="/audio/bollywood-romance.mp3" preload="metadata" loop></audio>
+          </div>
+          <p role="status" class="rj-status" data-status></p>
+        </div>
+
+        <!-- Interactive CSS 3D Palace Gate Stage (drag doors wider or scroll to walk through) -->
+        <div class="rj-hero-visual">
+          <figure
+            id="opening-scene"
+            class="rj-gate-stage"
+            data-scene={opening.type}
+            data-rj-gate-stage
+            tabindex="0"
+            role="group"
+            aria-label="Rajdwar palace gate. Drag horizontally to swing the carved doors wider, or press Right and Left arrows."
+          >
+            <div
+              class="rj-gate-frame"
+              data-rj-gate-frame
+              data-gate-angle="66.0"
+              data-gate-recede="0"
+            >
+              <img
+                class="rj-gate-img"
+                data-opening-art
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt={art.alt}
+                width="506"
+                height="506"
+                fetchpriority="high"
+                draggable="false"
+              />
+              <div class="rj-gate-keystone-badge" data-rj-gate-keystone aria-hidden="true">
+                <span class="rj-gate-keystone-text">R &amp; A</span>
+              </div>
+              <div class="rj-gate-door rj-gate-door--left" data-rj-gate-door="left" aria-hidden="true">
+                <span class="rj-gate-door-lattice"></span>
+              </div>
+              <div class="rj-gate-door rj-gate-door--right" data-rj-gate-door="right" aria-hidden="true">
+                <span class="rj-gate-door-lattice"></span>
+              </div>
+            </div>
+            <figcaption class="rj-gate-caption">
+              Drag doors or scroll.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 3. Courtyard Threshold: Guest Greeting, Families & Invocation -->
+      <section
+        id="details"
+        class="rj-section rj-wrap"
+        aria-labelledby="details-title"
+        data-rj-walk-section="1"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="details-title" class="rj-section-title" tabindex="-1">Into the Courtyard</h2>
+        </div>
+
+        <div class="rj-courtyard-grid">
+          <div class="rj-courtyard-lead">
+            <p class="rj-guest-note" data-guest-panel>Dear <span data-guest-name>Guest</span>, welcome inside.</p>
+            <p class="rj-lead" data-event-description>{template.description}</p>
+            <div class="rj-dayof-line" data-dayof-banner data-event-day={eventDay}>
+              <p data-dayof-text>{`Save the date: ${formatDate(date)}`}</p>
+            </div>
+          </div>
+
+          <div class="rj-courtyard-side">
+            <blockquote class="rj-verse">
+              <p>“Walk in light, honour, and warmth beneath one roof.”</p>
+              <cite>Jaipur and Jodhpur blessing</cite>
+            </blockquote>
+
+            {families && (
+              <div class="rj-families-list">
+                <div class="rj-family-row">
+                  <span class="rj-family-role">Groom’s family</span>
+                  <span class="rj-family-name">{families.groom}</span>
+                </div>
+                <div class="rj-family-row">
+                  <span class="rj-family-role">Bride’s family</span>
+                  <span class="rj-family-name">{families.bride}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Palace Rooms — THE ONE Canonical Programme & Dress Code -->
+      <section
+        id="programme"
+        class="rj-section rj-wrap"
+        aria-labelledby="programme-title"
+        data-rj-walk-section="2"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="programme-title" class="rj-section-title">Three Palace Rooms</h2>
+          <p class="rj-lead">
+            The Rajwada Heritage Palace, Jaipur (IST).
+          </p>
+        </div>
+
+        <ol class="rj-rooms-list">
+          {eventsList.map((ev, index) => {
+            const roomTone = roomKeys[index] ?? 'wedding';
+            return (
+              <li
+                class={`rj-room rj-room--${roomTone}`}
+                data-rj-room={String(index)}
+                data-room-entered="false"
+              >
+                <span class="rj-room-num">{`0${index + 1}`}</span>
+                <h3 class="rj-room-title">{ev.label}</h3>
+                <div class="rj-room-where">
+                  <p class="rj-room-venue">{ev.venue}</p>
+                  {ev.dressCode && <p class="rj-room-dress">{`Dress code: ${ev.dressCode}`}</p>}
+                </div>
+                <div class="rj-room-when">
+                  <p class="rj-room-date">{formatEventDateShort(ev.date)}</p>
+                  <p class="rj-room-time">
+                    <time datetime={`${ev.date}T${ev.time}:00+05:30`}>{`${formatEventTimeUpper(ev.time)} IST`}</time>
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <!-- Dedicated Dress Code Palette Strip (flat color-block tiles, zero borders) -->
+        <div class="rj-dress-strip" aria-label="Dress code palette">
+          <div class="rj-dress-tile rj-dress-tile--sangeet">
+            <p class="rj-dress-event">Sangeet</p>
+            <p class="rj-dress-note">Royal blue &amp; silver</p>
+          </div>
+          <div class="rj-dress-tile rj-dress-tile--wedding">
+            <p class="rj-dress-event">Wedding</p>
+            <p class="rj-dress-note">Crimson &amp; gold</p>
+          </div>
+          <div class="rj-dress-tile rj-dress-tile--reception">
+            <p class="rj-dress-event">Reception</p>
+            <p class="rj-dress-note">Ivory &amp; gold</p>
+          </div>
+        </div>
+
+        <div class="rj-programme-actions">
+          <a
+            class="rj-btn rj-btn--primary"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. Venue, Travel & Guest Guide -->
+      <section
+        id="venue"
+        class="rj-section rj-wrap"
+        aria-labelledby="venue-title"
+        data-rj-walk-section="3"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="venue-title" class="rj-section-title">Palace Grounds and Arrival</h2>
+        </div>
+
+        <div class="rj-venue-grid">
+          <figure class="rj-figure rj-figure--landscape">
+            <img
+              src={venueArt.src}
+              srcset={srcsetFor(venueArt.src)}
+              sizes="(max-width: 760px) calc(100vw - 32px), 480px"
+              alt={venueArt.alt}
+              width="506"
+              height="337"
+              loading="lazy"
+            />
+            <figcaption>Palace courtyard at night.</figcaption>
+          </figure>
+
+          <div class="rj-venue-copy">
+            <h3>The Rajwada Heritage Palace</h3>
+            <p class="rj-venue-lead" data-event-venue>{template.venue ?? template.city}</p>
+
+            <dl class="rj-faq-list">
+              <div class="rj-faq-row">
+                <dt>Arrival</dt>
+                <dd>Valet drop at the gatehouse; step-free courtyard.</dd>
+              </div>
+              <div class="rj-faq-row">
+                <dt>Stays</dt>
+                <dd>Rooms in the East Wing and Amer Road.</dd>
+              </div>
+              <div class="rj-faq-row">
+                <dt>Weather</dt>
+                <dd>Evenings cool to 16°C; bring a shawl.</dd>
+              </div>
+            </dl>
+
+            {directions && (
+              <div class="rj-venue-actions">
+                <a class="rj-btn rj-btn--primary" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Get directions
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Meet the Couple -->
+      {story && (
+        <section
+          id="couple"
+          class="rj-section rj-wrap"
+          aria-labelledby="couple-title"
+          data-rj-walk-section="4"
+          data-walk-entered="false"
+        >
+          <div class="rj-section-head">
+            <h2 id="couple-title" class="rj-section-title">Meet the Couple</h2>
+          </div>
+
+          <div class="rj-couple-grid">
+            <figure class="rj-figure rj-figure--portrait">
+              <img
+                src={story.art.src}
+                srcset={srcsetFor(story.art.src)}
+                sizes="(max-width: 760px) calc(100vw - 32px), 400px"
+                alt={story.art.alt}
+                width="506"
+                height="632"
+                loading="lazy"
+              />
+              <figcaption>Rajveer and Anaya under the arch.</figcaption>
+            </figure>
+
+            <div class="rj-couple-editorial">
+              <h3>{story.title}</h3>
+              <p>{story.body}</p>
+
+              {milestones && milestones.length > 0 && (
+                <ol class="rj-milestones-list">
+                  {milestones.map((m) => (
+                    <li class="rj-milestone-row">
+                      <span class="rj-milestone-year">{m.year}</span>
+                      <div class="rj-milestone-copy">
+                        <h4>{m.title}</h4>
+                        <p>{m.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <!-- 7. Wishes Wall -->
+      <section
+        id="wishes"
+        class="rj-section rj-wrap"
+        aria-labelledby="wishes-title"
+        data-rj-walk-section="5"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="wishes-title" class="rj-section-title">Wishes Ledger</h2>
+          <p class="rj-lead">Notes from Jaipur and Jodhpur.</p>
+        </div>
+
+        <ul class="rj-wishes-list" data-wishes-list>
+          <li class="wish-card">
+            <p>May the lanterns burn bright every season.</p>
+            <span class="wish-author">Bhanwar Singh Rathore</span>
+          </li>
+          <li class="wish-card">
+            <p>From Mehrangarh to Jaipur, warm blessings.</p>
+            <span class="wish-author">Meenakshi Shekhawat</span>
+          </li>
+          <li class="wish-card">
+            <p>See the Jodhpur cousins on the Sangeet floor.</p>
+            <span class="wish-author">Pratap &amp; Kavya</span>
+          </li>
+        </ul>
+
+        <form class="rj-form" data-wish-form>
+          <label class="rj-field">
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label class="rj-field">
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <div>
+            <button type="submit" class="rj-btn rj-btn--primary">Leave a wish (demo)</button>
+          </div>
+          <p class="rj-wish-status" role="status" data-wish-status></p>
+          <div class="rj-confirm-brand" data-rj-wish-brand>
+            <span class="rj-confirm-mono" aria-hidden="true">R &amp; A</span>
+            <span>Made with Shubhavele</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- 8. RSVP -->
+      <section
+        id="rsvp"
+        class="rj-section rj-wrap"
+        aria-labelledby="rsvp-title"
+        data-rj-walk-section="6"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="rsvp-title" class="rj-section-title">RSVP</h2>
+          <p class="rj-lead">Select gatherings.</p>
+        </div>
+
+        <form class="rj-form" data-rsvp>
+          <div class="rj-rsvp-rows">
+            {eventsList.map((ev, index) => (
+              <div class="rj-rsvp-row" data-rsvp-row>
+                <div>
+                  <label class="rj-rsvp-check">
+                    <input type="checkbox" name={`attending-${index}`} value={ev.label} checked data-rsvp-attend />
+                    <span>Attending {ev.label}</span>
+                  </label>
+                  <p class="rj-rsvp-fn-meta">
+                    {`${formatEventDateShort(ev.date)}, ${formatEventTimeUpper(ev.time)} IST, `}
+                    <span data-rsvp-row-state>Attending</span>
+                  </p>
+                </div>
+                <label class="rj-rsvp-guests">
+                  <span>Guests</span>
+                  <span class="rj-sr"> ({ev.label})</span>
+                  <select name={`guests-${index}`} data-rsvp-guests>
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <fieldset class="rj-meals">
+            <legend>Dining preference</legend>
+            <div class="rj-meal-options">
+              <label><input type="radio" name="meal" value="Royal Thali (Veg)" checked /> <span>Royal Thali (Veg)</span></label>
+              <label><input type="radio" name="meal" value="Heritage Feast (Non-veg)" /> <span>Heritage Feast (Non-veg)</span></label>
+              <label><input type="radio" name="meal" value="Jain" /> <span>Jain</span></label>
+            </div>
+          </fieldset>
+
+          <div>
+            <button type="submit" class="rj-btn rj-btn--primary">Confirm RSVP (demo)</button>
+          </div>
+          <p class="rj-rsvp-status" role="status" data-rsvp-status></p>
+          <div class="rj-confirm-brand" data-rj-rsvp-brand>
+            <span class="rj-confirm-mono" aria-hidden="true">R &amp; A</span>
+            <span>Made with Shubhavele</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- 9. Manifesto Crimson Proclamation Closing & Editable Preview -->
+      <section
+        id="closing"
+        class="rj-section rj-closing-band rj-wrap"
+        aria-labelledby="closing-title"
+        data-rj-walk-section="7"
+        data-walk-entered="false"
+      >
+        <div class="rj-section-head">
+          <h2 id="closing-title" class="rj-section-title">With Gratitude</h2>
+          <p class="rj-lead">
+            Both families welcome you to Jaipur.
+          </p>
+        </div>
+
+        <details class="rj-edit-details" data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p class="rj-edit-note">Temporary local preview edits.</p>
+          <form class="rj-form" data-edit>
+            <label class="rj-field">
+              <span>Names or event title</span>
+              <input type="text" name="title" required maxlength="160" value={template.title} />
+            </label>
+            <label class="rj-field">
+              <span>Date and time in India</span>
+              <input type="datetime-local" name="date" required value={localDate} />
+            </label>
+            <label class="rj-field">
+              <span>Venue (optional)</span>
+              <input type="text" name="venue" maxlength="160" value={template.venue ?? ''} />
+            </label>
+            <label class="rj-field">
+              <span>Invitation message</span>
+              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+            </label>
+            <div class="rj-edit-actions">
+              <button class="rj-btn rj-btn--primary" type="submit">Update preview</button>
+              <button class="rj-btn rj-btn--secondary" type="reset">Restore demo values</button>
+            </div>
+            <p class="rj-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 10. Footer -->
+    <footer class="rj-footer rj-wrap">
+      <p class="rj-footer-monogram" aria-hidden="true">R &amp; A</p>
+      <p class="rj-footer-couple">
+        {template.title}
+        <br />
+        {`${formatDate(date)}, ${template.venue ?? template.city}`}
+      </p>
+      <div class="rj-footer-bar">
+        <BrandLogo lightSurface />
+        <a class="rj-made-with" href="/">Made with Shubhavele</a>
+        <div class="studio-footer-links">
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
+          <a href="/#collection">Browse more invitations</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Single Floating Music FAB Top-Right (46x46) -->
+    <button
+      class="rj-music-fab"
+      type="button"
+      data-music
+      data-music-icon
+      data-rj-music-fab
+      aria-label="Play music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M6 12.5V3.5L13 2V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="4.5" cy="12.5" r="2" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="11.5" cy="11" r="2" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </button>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../../lib/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-rj-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-rj-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-rj-music-fab]');
+
+    /* ---------- 1. Palace Gate Cover Sync with wireInvitation ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+    let keyboardOpen = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('rj-locked');
+        if (musicFab) musicFab.hidden = false;
+
+        const isKeyboard = keyboardOpen;
+        keyboardOpen = false;
+        if (isKeyboard) scene?.classList.add('skipped');
+
+        const instant =
+          reducedMotion.matches ||
+          initial ||
+          isKeyboard ||
+          scene?.classList.contains('skipped');
+
+        if (instant) {
+          cover.classList.add('rj-cover--open', 'rj-cover--gone');
+          cover.hidden = true;
+          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('rj-cover--open');
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('rj-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, 1040);
+        }
+      } else {
+        keyboardOpen = false;
+        cover.hidden = false;
+        cover.classList.remove('rj-cover--open', 'rj-cover--gone');
+        document.body.classList.add('rj-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      heroOpenBtn?.addEventListener(
+        'click',
+        (event) => {
+          keyboardOpen = event.detail === 0;
+        },
+        { capture: true },
+      );
+
+      coverOpenBtn?.addEventListener('click', (event) => {
+        heroOpenBtn?.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: event.detail,
+          }),
+        );
+      });
+    }
+
+    /* ---------- 2. Interactive CSS 3D Hero Gate Doors (drag wider, spring release, keyboard) ---------- */
+    const gateStage = root.querySelector<HTMLElement>('[data-rj-gate-stage]');
+    const gateFrame = root.querySelector<HTMLElement>('[data-rj-gate-frame]');
+    const pushDoorsBtn = root.querySelector<HTMLButtonElement>('[data-rj-push-doors]');
+
+    if (gateStage && gateFrame) {
+      const REST_ANGLE = 66;
+      const OPEN_ANGLE = 122;
+      let doorAngle = REST_ANGLE;
+      let doorVelocity = 0;
+      let dragging = false;
+      let dragId = -1;
+      let startX = 0;
+      let startAngle = REST_ANGLE;
+      let lastX = 0;
+      let lastTs = 0;
+      let outwardSign = 1;
+      let animRaf = 0;
+
+      const renderDoors = (angle: number) => {
+        doorAngle = Math.max(24, Math.min(126, angle));
+        const openRatio = Math.max(0, Math.min(1, (doorAngle - REST_ANGLE) / (OPEN_ANGLE - REST_ANGLE)));
+        gateFrame.style.setProperty('--door-deg', doorAngle.toFixed(2));
+        gateFrame.style.setProperty('--courtyard-zoom', (1 + openRatio * 0.16).toFixed(3));
+        gateFrame.setAttribute('data-gate-angle', doorAngle.toFixed(1));
+        const isWide = doorAngle >= 94;
+        gateStage.classList.toggle('is-wide', isWide);
+        if (pushDoorsBtn) {
+          pushDoorsBtn.setAttribute('aria-pressed', String(isWide));
+          pushDoorsBtn.textContent = isWide ? 'Close gates partway' : 'Push gates wider';
+        }
+      };
+
+      const stopDoorAnim = () => {
+        if (animRaf) window.cancelAnimationFrame(animRaf);
+        animRaf = 0;
+      };
+
+      const springDoorsTo = (target: number, initialVel = 0) => {
+        stopDoorAnim();
+        if (reducedMotion.matches) {
+          renderDoors(target);
+          return;
+        }
+        doorVelocity = initialVel;
+        let prevTs = performance.now();
+        const stiffness = 210;
+        const damping = 23;
+
+        const step = (now: number) => {
+          const dt = Math.min(0.032, Math.max(0.001, (now - prevTs) / 1000));
+          prevTs = now;
+          const displacement = doorAngle - target;
+          const accel = -stiffness * displacement - damping * doorVelocity;
+          doorVelocity += accel * dt;
+          const next = doorAngle + doorVelocity * dt;
+          renderDoors(next);
+
+          if (Math.abs(next - target) < 0.25 && Math.abs(doorVelocity) < 1.5) {
+            renderDoors(target);
+            animRaf = 0;
+          } else {
+            animRaf = window.requestAnimationFrame(step);
+          }
+        };
+        animRaf = window.requestAnimationFrame(step);
+      };
+
+      pushDoorsBtn?.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const nextTarget = doorAngle < 94 ? OPEN_ANGLE : REST_ANGLE;
+        springDoorsTo(nextTarget, 0);
+      });
+
+      gateStage.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        if (reducedMotion.matches) return;
+        stopDoorAnim();
+        dragging = true;
+        dragId = event.pointerId;
+        startX = event.clientX;
+        lastX = event.clientX;
+        lastTs = performance.now();
+        startAngle = doorAngle;
+        doorVelocity = 0;
+        const rect = gateStage.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        // Dragging outward from center (left door pulled left, right door pulled right) swings gates open
+        outwardSign = startX < centerX ? -1 : 1;
+        gateStage.setAttribute('data-dragging', 'true');
+        try {
+          gateStage.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore synthetic pointer capture failure
+        }
+      });
+
+      gateStage.addEventListener('pointermove', (event) => {
+        if (!dragging || event.pointerId !== dragId) return;
+        const now = performance.now();
+        const halfWidth = Math.max(120, gateStage.clientWidth * 0.5);
+        const dx = (event.clientX - startX) * outwardSign;
+        const nextAngle = startAngle + (dx / halfWidth) * 95;
+        const dt = Math.max(8, now - lastTs);
+        const instVel = ((((event.clientX - lastX) * outwardSign) / halfWidth) * 95) / (dt / 1000);
+        doorVelocity = doorVelocity * 0.4 + instVel * 0.6;
+        lastX = event.clientX;
+        lastTs = now;
+        renderDoors(nextAngle);
+      });
+
+      const finishGateDrag = (event: PointerEvent) => {
+        if (!dragging || event.pointerId !== dragId) return;
+        dragging = false;
+        gateStage.removeAttribute('data-dragging');
+        try {
+          if (gateStage.hasPointerCapture(event.pointerId)) {
+            gateStage.releasePointerCapture(event.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+        const projected = doorAngle + doorVelocity * 0.14;
+        const dest = projected >= 86 ? OPEN_ANGLE : REST_ANGLE;
+        springDoorsTo(dest, doorVelocity);
+      };
+
+      gateStage.addEventListener('pointerup', finishGateDrag);
+      gateStage.addEventListener('pointercancel', finishGateDrag);
+
+      gateStage.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          springDoorsTo(OPEN_ANGLE, 0);
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          springDoorsTo(REST_ANGLE, 0);
+        }
+      });
+
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) {
+          stopDoorAnim();
+          renderDoors(doorAngle >= 94 ? OPEN_ANGLE : REST_ANGLE);
+        }
+      });
+
+      renderDoors(REST_ANGLE);
+    }
+
+    /* ---------- 3. Scroll-Driven Walk-Through (Gate Recedes in 3D + Courtyard Rooms Enter) ---------- */
+    const walkSections = [...root.querySelectorAll<HTMLElement>('[data-rj-walk-section]')];
+    const roomEls = [...root.querySelectorAll<HTMLElement>('[data-rj-room]')];
+
+    const markAllEntered = () => {
+      for (const sec of walkSections) sec.setAttribute('data-walk-entered', 'true');
+      for (const room of roomEls) room.setAttribute('data-room-entered', 'true');
+    };
+
+    if (reducedMotion.matches || !('IntersectionObserver' in window)) {
+      markAllEntered();
+    } else {
+      const walkObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              const el = entry.target as HTMLElement;
+              if (el.hasAttribute('data-rj-walk-section')) el.setAttribute('data-walk-entered', 'true');
+              if (el.hasAttribute('data-rj-room')) el.setAttribute('data-room-entered', 'true');
+              walkObserver.unobserve(el);
+            }
+          }
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -20px 0px' },
+      );
+      for (const sec of walkSections) walkObserver.observe(sec);
+      for (const room of roomEls) walkObserver.observe(room);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) {
+          walkObserver.disconnect();
+          markAllEntered();
+        }
+      });
+    }
+
+    /* ---------- 4. Dusk-to-Night Sky, Lit Palace Windows & Marigold Petals Canvas ---------- */
+    const skyCanvas = root.querySelector<HTMLCanvasElement>('[data-rj-sky]');
+    const skyCtx = skyCanvas?.getContext('2d');
+
+    if (skyCanvas && skyCtx) {
+      interface Petal {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        size: number;
+        sway: number;
+        phase: number;
+        rot: number;
+        vr: number;
+        color: string;
+        alpha: number;
+      }
+
+      interface Star {
+        rx: number;
+        ry: number;
+        r: number;
+        phase: number;
+      }
+
+      const PETAL_COLORS = ['#f2a227', '#e87c18', '#f6c453', '#cc4426', '#d98a1c'];
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let rafId = 0;
+      let lastTs = 0;
+      let scrollRatio = 0;
+      let petals: Petal[] = [];
+      let stars: Star[] = [];
+
+      let seed = 20271120;
+      const rand = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+
+      const makePetal = (): Petal => {
+        const isPhone = width < 640;
+        return {
+          x: rand() * width,
+          y: rand() * height,
+          vx: 22 + rand() * 34,
+          vy: 42 + rand() * 58,
+          size: isPhone ? 6.5 + rand() * 5 : 8 + rand() * 6.5,
+          sway: 14 + rand() * 24,
+          phase: rand() * Math.PI * 2,
+          rot: rand() * Math.PI * 2,
+          vr: (rand() - 0.5) * 1.8,
+          color: PETAL_COLORS[Math.floor(rand() * PETAL_COLORS.length)],
+          alpha: 0.72 + rand() * 0.24,
+        };
+      };
+
+      const sizeSky = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        skyCanvas.width = Math.round(width * dpr);
+        skyCanvas.height = Math.round(height * dpr);
+        skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = width < 640 ? 48 : 82;
+        petals = Array.from({ length: count }, makePetal);
+        stars = Array.from({ length: 42 }, () => ({
+          rx: rand(),
+          ry: 0.05 + rand() * 0.55,
+          r: 0.9 + rand() * 1.5,
+          phase: rand() * Math.PI * 2,
+        }));
+      };
+
+      const updateScrollProgress = () => {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        scrollRatio = Math.min(1, Math.max(0, window.scrollY / max));
+        const litCount = Math.min(8, Math.floor(scrollRatio * 8.6));
+        const phase = scrollRatio < 0.32 ? 'dusk' : scrollRatio < 0.68 ? 'twilight' : 'night';
+        skyCanvas.setAttribute('data-walk-progress', scrollRatio.toFixed(3));
+        skyCanvas.setAttribute('data-sky-phase', phase);
+        skyCanvas.setAttribute('data-lit-windows', String(litCount));
+
+        if (gateFrame) {
+          const recede = Math.min(1, scrollRatio * 3.2);
+          gateFrame.setAttribute('data-gate-recede', recede.toFixed(3));
+          if (!reducedMotion.matches) {
+            gateFrame.style.setProperty('--gate-z', `${(-recede * 110).toFixed(1)}px`);
+            gateFrame.style.setProperty('--gate-scale', (1 - recede * 0.12).toFixed(3));
+          } else {
+            gateFrame.style.setProperty('--gate-z', '0px');
+            gateFrame.style.setProperty('--gate-scale', '1');
+          }
+        }
+      };
+
+      const drawSkyFrame = (tSec: number) => {
+        skyCtx.clearRect(0, 0, width, height);
+
+        // Dusk -> Twilight -> Night sky gradient deepening as you walk into the palace
+        const duskTopR = Math.round(52 - scrollRatio * 38);
+        const duskTopG = Math.round(38 - scrollRatio * 24);
+        const duskTopB = Math.round(78 - scrollRatio * 42);
+        const horizonR = Math.round(118 - scrollRatio * 96);
+        const horizonG = Math.round(44 - scrollRatio * 28);
+        const horizonB = Math.round(38 - scrollRatio * 12);
+
+        const skyGrad = skyCtx.createLinearGradient(0, 0, 0, height);
+        skyGrad.addColorStop(0, `rgba(${duskTopR}, ${duskTopG}, ${duskTopB}, 0.56)`);
+        skyGrad.addColorStop(0.65, `rgba(${horizonR}, ${horizonG}, ${horizonB}, 0.28)`);
+        skyGrad.addColorStop(1, 'rgba(24, 18, 16, 0.15)');
+        skyCtx.fillStyle = skyGrad;
+        skyCtx.fillRect(0, 0, width, height);
+
+        // Stars fade in as dusk deepens into night
+        const starVis = Math.max(0.15, Math.min(1, scrollRatio * 1.45));
+        for (let i = 0; i < stars.length; i += 1) {
+          const s = stars[i];
+          const twinkle = 0.55 + 0.45 * Math.sin(tSec * 2.1 + s.phase);
+          skyCtx.fillStyle = `rgba(246, 232, 196, ${(starVis * twinkle * 0.72).toFixed(3)})`;
+          skyCtx.beginPath();
+          skyCtx.arc(s.rx * width, s.ry * height, s.r, 0, Math.PI * 2);
+          skyCtx.fill();
+        }
+
+        // Distant palace jharokha windows along left & right flanks lighting up 1-by-1 with scroll
+        const litCount = Math.min(8, Math.floor(scrollRatio * 8.6));
+        const winPositions = [
+          [0.035, 0.22],
+          [0.955, 0.24],
+          [0.055, 0.42],
+          [0.935, 0.44],
+          [0.032, 0.62],
+          [0.958, 0.64],
+          [0.052, 0.80],
+          [0.938, 0.82],
+        ];
+        for (let w = 0; w < winPositions.length; w += 1) {
+          const isLit = w < litCount;
+          const wx = winPositions[w][0] * width;
+          const wy = winPositions[w][1] * height;
+          const ww = width < 640 ? 12 : 18;
+          const wh = width < 640 ? 18 : 26;
+
+          if (isLit) {
+            const glow = skyCtx.createRadialGradient(wx, wy, 2, wx, wy, ww * 2.4);
+            glow.addColorStop(0, 'rgba(245, 194, 88, 0.65)');
+            glow.addColorStop(1, 'rgba(245, 194, 88, 0)');
+            skyCtx.fillStyle = glow;
+            skyCtx.beginPath();
+            skyCtx.arc(wx, wy, ww * 2.4, 0, Math.PI * 2);
+            skyCtx.fill();
+          }
+
+          skyCtx.fillStyle = isLit ? 'rgba(246, 200, 96, 0.88)' : 'rgba(42, 32, 30, 0.55)';
+          skyCtx.beginPath();
+          skyCtx.moveTo(wx - ww / 2, wy + wh / 2);
+          skyCtx.lineTo(wx - ww / 2, wy - wh * 0.15);
+          skyCtx.quadraticCurveTo(wx, wy - wh * 0.65, wx + ww / 2, wy - wh * 0.15);
+          skyCtx.lineTo(wx + ww / 2, wy + wh / 2);
+          skyCtx.closePath();
+          skyCtx.fill();
+        }
+
+        // Drifting marigold petals — smaller & calmer across central reading lane so text contrast stays >= 8:1
+        for (let i = 0; i < petals.length; i += 1) {
+          const p = petals[i];
+          const px = p.x + Math.sin(tSec * 1.1 + p.phase) * p.sway * 0.55;
+          const inTextLane = px > width * 0.18 && px < width * 0.82;
+          const laneDim = inTextLane ? 0.52 : 1;
+          const size = p.size * (inTextLane ? 0.78 : 1.05);
+
+          skyCtx.save();
+          skyCtx.translate(px, p.y);
+          skyCtx.rotate(p.rot + Math.sin(tSec * 1.4 + p.phase) * 0.45);
+          skyCtx.globalAlpha = Math.min(0.95, p.alpha * laneDim);
+          skyCtx.fillStyle = p.color;
+          skyCtx.beginPath();
+          skyCtx.moveTo(0, -size);
+          skyCtx.bezierCurveTo(size * 0.9, -size * 0.3, size * 0.7, size * 0.7, 0, size);
+          skyCtx.bezierCurveTo(-size * 0.7, size * 0.7, -size * 0.9, -size * 0.3, 0, -size);
+          skyCtx.fill();
+          skyCtx.restore();
+        }
+      };
+
+      const loop = (now: number) => {
+        if (reducedMotion.matches || document.hidden) {
+          rafId = 0;
+          lastTs = 0;
+          return;
+        }
+        const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+        lastTs = now;
+        const tSec = now / 1000;
+
+        for (let i = 0; i < petals.length; i += 1) {
+          const p = petals[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vr * dt;
+          if (p.y > height + 24) {
+            p.y = -20;
+            p.x = rand() * width;
+          }
+          if (p.x > width + 24) {
+            p.x = -20;
+          }
+        }
+
+        drawSkyFrame(tSec);
+        rafId = window.requestAnimationFrame(loop);
+      };
+
+      const syncSky = () => {
+        updateScrollProgress();
+        if (reducedMotion.matches) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+          drawSkyFrame(0);
+        } else if (!document.hidden && !rafId) {
+          lastTs = 0;
+          rafId = window.requestAnimationFrame(loop);
+        }
+      };
+
+      sizeSky();
+      syncSky();
+      window.addEventListener(
+        'scroll',
+        () => {
+          updateScrollProgress();
+          if (reducedMotion.matches) drawSkyFrame(0);
+        },
+        { passive: true },
+      );
+      window.addEventListener('resize', () => {
+        sizeSky();
+        if (reducedMotion.matches) drawSkyFrame(0);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+          lastTs = 0;
+        } else {
+          syncSky();
+        }
+      });
+      window.addEventListener('pagehide', () => {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      });
+      reducedMotion.addEventListener('change', syncSky);
+    }
+
+    /* ---------- 5. Reveal Branded Confirmation (Monogram + Made with Shubhavele) ---------- */
+    const bindBrandConfirm = (statusSelector: string, brandSelector: string) => {
+      const statusNode = root.querySelector<HTMLElement>(statusSelector);
+      const brandNode = root.querySelector<HTMLElement>(brandSelector);
+      if (!statusNode || !brandNode) return;
+      const syncBrand = () => {
+        const hasText = Boolean(statusNode.textContent?.trim());
+        brandNode.classList.toggle('is-visible', hasText);
+      };
+      syncBrand();
+      const mo = new MutationObserver(syncBrand);
+      mo.observe(statusNode, { childList: true, characterData: true, subtree: true });
+    };
+
+    bindBrandConfirm('[data-rsvp-status]', '[data-rj-rsvp-brand]');
+    bindBrandConfirm('[data-wish-status]', '[data-rj-wish-brand]');
+  }
+</script>

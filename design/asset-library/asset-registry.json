@@ -1299,5 +1299,59 @@
   "method": "Generated illustration, resized to 506w and 380w WebP",
   "rights": "Fictional demo art. No text in image.",
   "artDirection": "Compact 380x253 landscape mobile crop matching the sunlit church interior with arched windows, candles, and checkered floor."
+ },
+ {
+  "asset": "public/art/rajdwar.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 twilight framing of a sandstone Rajasthani palace gatehouse with twin chhatri cupolas, marigold-draped archway, two royal guards in crimson and gold holding standards, hanging brass lanterns, and the lit palace courtyard beyond."
+ },
+ {
+  "asset": "public/art/rajdwar-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x380 mobile crop matching the sandstone palace gatehouse, royal guards, and marigold archway at twilight."
+ },
+ {
+  "asset": "public/art/rajdwar-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 illustration of Rajveer in a crimson-and-gold sherwani with gold safa and Anaya in a crimson-and-gold lehenga standing beneath a carved sandstone arch with marigold garlands and brass lanterns."
+ },
+ {
+  "asset": "public/art/rajdwar-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching Rajveer and Anaya beneath the carved sandstone palace arch."
+ },
+ {
+  "asset": "public/art/rajdwar-venue.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 courtyard view of The Rajwada Heritage Palace at night with warm glowing jharokha windows, marigold garlands, twin tiered fountains, and an indigo sky."
+ },
+ {
+  "asset": "public/art/rajdwar-venue-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching The Rajwada Heritage Palace courtyard at night with illuminated windows and twin fountains."
  }
 ]

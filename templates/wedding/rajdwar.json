@@ -1,0 +1,107 @@
+{
+  "id": "rajdwar",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "layout": "rajdwar",
+  "name": "Rajdwar",
+  "occasion": "Wedding",
+  "title": "Rajveer Singh Rathore & Anaya Shekhawat",
+  "subtitle": "Three royal evenings inside The Rajwada Heritage Palace, Jaipur.",
+  "date": "2027-11-20T18:30:00+05:30",
+  "city": "Jaipur, Rajasthan",
+  "venue": "The Rajwada Heritage Palace, Jaipur",
+  "description": "The Rathore family of Jaipur and the Shekhawat family of Jodhpur invite you on Saturday, 20 November 2027.",
+  "scene": "The palace gatehouse",
+  "art": {
+    "src": "/art/rajdwar.webp",
+    "alt": "Sandstone palace gatehouse at twilight with twin chhatri domes, carved archway draped in marigold garlands, two royal guards in crimson and gold holding standards, and a lit courtyard visible beyond."
+  },
+  "gallery": [
+    {
+      "src": "/art/rajdwar-venue.webp",
+      "alt": "Illuminated heritage palace courtyard at night with glowing jharokha windows, marigold garlands along the arcade, and twin marble fountains beneath an indigo sky."
+    }
+  ],
+  "story": {
+    "title": "From Jodhpur ramparts to Jaipur.",
+    "body": "Rajveer and Anaya met during a Mehrangarh rampart walk. Three winters between Jodhpur and Jaipur bring both households here this November.",
+    "art": {
+      "src": "/art/rajdwar-couple.webp",
+      "alt": "Rajveer in a crimson-and-gold sherwani with gold safa and Anaya in a crimson-and-gold lehenga standing beneath a carved sandstone arch framed by marigolds and brass lanterns."
+    }
+  },
+  "milestones": [
+    {
+      "year": "Winter 2024",
+      "title": "Mehrangarh ramparts",
+      "body": "A Jodhpur heritage walk turned into evening tea overlooking the blue city."
+    },
+    {
+      "year": "Monsoon 2025",
+      "title": "Pushkar stops",
+      "body": "Drives between Jaipur and Jodhpur filled family calendars with shared festivals."
+    },
+    {
+      "year": "Spring 2027",
+      "title": "Palace courtyard",
+      "body": "Both households set three November evenings at The Rajwada Heritage Palace."
+    }
+  ],
+  "families": {
+    "groom": "Rathore family, Jaipur",
+    "bride": "Shekhawat family, Jodhpur"
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "opening": {
+    "type": "doors",
+    "label": "Walk through the gate",
+    "duration": 1000,
+    "hint": "Tap to enter the palace",
+    "cardLine": "Saturday, 20 November 2027, Jaipur"
+  },
+  "schedule": [
+    {
+      "time": "19:00",
+      "label": "Fri 19 Nov, Sangeet at The Rajwada Heritage Palace"
+    },
+    {
+      "time": "18:30",
+      "label": "Sat 20 Nov, Wedding at The Rajwada Heritage Palace"
+    },
+    {
+      "time": "20:30",
+      "label": "Sat 20 Nov, Reception at The Rajwada Heritage Palace"
+    }
+  ],
+  "events": [
+    {
+      "date": "2027-11-19",
+      "time": "19:00",
+      "label": "Sangeet",
+      "venue": "The Rajwada Heritage Palace",
+      "dressCode": "royal blue & silver"
+    },
+    {
+      "date": "2027-11-20",
+      "time": "18:30",
+      "label": "Wedding",
+      "venue": "The Rajwada Heritage Palace",
+      "dressCode": "crimson & gold"
+    },
+    {
+      "date": "2027-11-20",
+      "time": "20:30",
+      "label": "Reception",
+      "venue": "The Rajwada Heritage Palace",
+      "dressCode": "ivory & gold"
+    }
+  ]
+}

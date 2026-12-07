@@ -1,0 +1,1510 @@
+/* Hallmark · shape: palace-gate-walkthrough · genre: editorial · theme: Manifesto (deal 1/3) · job: attend · hero: manifesto-gate-proclamation · nav: none · footer: studio-mast · imagery: illustrations · signature: monogram carved into the gate arch keystone · axes: dark/display-condensed/chromatic-crimson · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, cut boxed borders and tracked eyebrows in favour of Manifesto warm near-black ground, 4px proclamation bars, crimson-and-gold rooms, and CSS 3D palace-gate walk-through */
+
+:root {
+  --rj-paper: #181210;
+  --rj-paper-2: #221916;
+  --rj-paper-3: #2d201c;
+  --rj-surface-veil: rgba(24, 18, 16, 0.90);
+  --rj-surface-veil-2: rgba(34, 25, 22, 0.92);
+  --rj-ink: #f6efe4;
+  --rj-ink-2: #dfd3c3;
+  --rj-muted: #bba996;
+  --rj-rule: #4e3b33;
+  --rj-rule-strong: #e4d6c4;
+
+  --rj-crimson: #a81c24;
+  --rj-crimson-deep: #821319;
+  --rj-crimson-text: #ef7377;
+  --rj-crimson-ink: #fbf4ea;
+  --rj-gold: #e6b85c;
+  --rj-gold-soft: #c9973b;
+  --rj-gold-ink: #1a120c;
+  --rj-focus: #e6b85c;
+
+  --rj-room-sangeet: rgba(25, 34, 56, 0.92);
+  --rj-room-wedding: rgba(52, 20, 24, 0.92);
+  --rj-room-reception: rgba(42, 33, 25, 0.92);
+
+  --rj-swatch-sangeet: #1d2d52;
+  --rj-swatch-wedding: #8b1820;
+  --rj-swatch-reception: #efe4cf;
+  --rj-swatch-reception-ink: #1c1411;
+
+  --rj-door-wood: #3a1618;
+  --rj-door-wood-deep: rgba(27, 15, 13, 0.58);
+  --rj-door-brass: rgba(230, 184, 92, 0.55);
+  --rj-door-glow: rgba(230, 184, 92, 0.28);
+  --rj-cover-backdrop: rgba(20, 14, 12, 0.96);
+  --rj-shadow-veil: rgba(12, 8, 7, 0.48);
+  --rj-radius: 0px;
+
+  --rj-font-display: "Barlow Condensed", "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+  --rj-font-body: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-30: 120px;
+
+  --rule-hair: 1px;
+  --rule-bar: 4px;
+  --radius-card: 0px;
+  --radius-pill: 0px;
+  --shadow-card: none;
+  --container: 78rem;
+  --tracking-display: 0.004em;
+  --display-weight: 700;
+
+  --ease-press: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-gate: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;
+  --dur-gate: 1000ms;
+  --dur-room: 540ms;
+}
+
+html,
+body {
+  overflow-x: clip;
+  scrollbar-color: var(--rj-gold-soft) var(--rj-paper-2);
+}
+
+html:has(.rj),
+html:has(.rj) body {
+  background-color: var(--rj-paper);
+  color: var(--rj-ink);
+}
+
+body.rj-locked {
+  overflow-x: clip;
+  overflow-y: hidden;
+}
+
+.rj {
+  --color-paper: var(--rj-paper);
+  --color-paper-2: var(--rj-paper-2);
+  --color-paper-3: var(--rj-paper-3);
+  --color-ink: var(--rj-ink);
+  --color-ink-2: var(--rj-ink-2);
+  --color-muted: var(--rj-muted);
+  --color-rule: var(--rj-rule);
+  --color-accent: var(--rj-crimson);
+  --color-accent-ink: var(--rj-crimson-ink);
+  --color-focus: var(--rj-focus);
+  --font-display: var(--rj-font-display);
+  --font-body: var(--rj-font-body);
+  --scroll-accent: var(--rj-gold);
+
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  caret-color: var(--rj-gold);
+}
+
+.rj ::selection {
+  background-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+}
+
+.rj :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  transition: none;
+}
+
+.rj h1,
+.rj h2,
+.rj h3,
+.rj h4 {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+
+.rj-wrap {
+  width: min(calc(100% - var(--space-8)), var(--container));
+  margin-inline: auto;
+}
+
+@media (max-width: 480px) {
+  .rj-wrap {
+    width: calc(100% - var(--space-6));
+  }
+}
+
+.rj-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rj-rule {
+  margin: 0;
+  border: 0;
+}
+
+.rj-rule--hair {
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.rj-rule--bar {
+  border-top: var(--rule-bar) solid var(--rj-rule-strong);
+}
+
+.rj-rule--crimson {
+  border-top: var(--rule-bar) solid var(--rj-crimson);
+}
+
+/* ---------- Dusk-to-Night Sky, Palace Windows & Marigold Petals Canvas (behind ALL content) ---------- */
+.rj-sky-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---------- 1. Palace Gate Cover (auto-plays 0-6s, swings open in CSS 3D) ---------- */
+html:not(.js) .rj-cover {
+  display: none !important;
+}
+
+.rj-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: var(--rj-cover-backdrop);
+  perspective: 1800px;
+  opacity: 1;
+  transition: opacity 280ms var(--ease-press) 740ms;
+}
+
+.rj-cover-door {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background-color: var(--rj-door-wood);
+  border-block: var(--rule-bar) solid var(--rj-gold-soft);
+  backface-visibility: hidden;
+  pointer-events: none;
+  transition: transform var(--dur-gate) var(--ease-gate), opacity 240ms linear 780ms;
+}
+
+.rj-cover-door--left {
+  left: 0;
+  transform-origin: left center;
+  border-right: var(--rule-hair) solid var(--rj-door-brass);
+  transform: rotateY(0deg);
+}
+
+.rj-cover-door--right {
+  right: 0;
+  transform-origin: right center;
+  border-left: var(--rule-hair) solid var(--rj-door-brass);
+  transform: rotateY(0deg);
+}
+
+.rj-cover-seam {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 6px;
+  transform: translateX(-50%);
+  background-color: var(--rj-gold);
+  opacity: 0.14;
+  pointer-events: none;
+  animation: rjSeamUnlatch 5200ms var(--ease-press) forwards;
+}
+
+.js .rj-cover--open .rj-cover-door--left {
+  transform: rotateY(-108deg);
+  opacity: 0;
+}
+
+.js .rj-cover--open .rj-cover-door--right {
+  transform: rotateY(108deg);
+  opacity: 0;
+}
+
+.js .rj-cover--open .rj-cover-seam {
+  opacity: 0;
+}
+
+.js .rj-cover--open {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rj-cover--gone {
+  display: none;
+}
+
+.rj-cover-stage {
+  position: relative;
+  z-index: 2;
+  width: min(34rem, 100%);
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--rj-surface-veil);
+  border-top: var(--rule-bar) solid var(--rj-crimson);
+  border-bottom: var(--rule-bar) solid var(--rj-gold-soft);
+  text-align: center;
+  transition: transform 620ms var(--ease-press), opacity 420ms var(--ease-press);
+}
+
+.js .rj-cover--open .rj-cover-stage {
+  transform: scale(1.06);
+  opacity: 0;
+}
+
+.rj-cover-keystone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+}
+
+.rj-cover-keystone-arch {
+  width: 3rem;
+  height: 1.5rem;
+  color: var(--rj-gold);
+}
+
+.rj-cover-keystone-mono {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--rj-crimson-ink);
+}
+
+.rj-cover-place {
+  margin: 0 0 var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--rj-gold);
+}
+
+.rj-cover-names {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 6.2vw, 3.35rem);
+  font-weight: var(--display-weight);
+  text-transform: uppercase;
+  line-height: 1.02;
+  color: var(--color-ink);
+  animation: rjProclaimRise 900ms var(--ease-press) 200ms both;
+}
+
+.rj-cover-date {
+  margin: var(--space-3) auto 0;
+  max-width: 36ch;
+  font-size: 0.9375rem;
+  color: var(--color-ink-2);
+  animation: rjProclaimRise 900ms var(--ease-press) 500ms both;
+}
+
+.rj-cover-actions {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rj-cover-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+@keyframes rjSeamUnlatch {
+  0% {
+    opacity: 0.14;
+    transform: translateX(-50%) scaleX(1);
+  }
+  55% {
+    opacity: 0.55;
+    transform: translateX(-50%) scaleX(2.4);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateX(-50%) scaleX(4.2);
+  }
+}
+
+@keyframes rjProclaimRise {
+  from {
+    opacity: 0.25;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Manifesto Controls ---------- */
+.rj-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: var(--space-2) var(--space-5);
+  border: var(--rule-hair) solid var(--rj-rule-strong);
+  border-radius: var(--rj-radius);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear, border-color var(--dur-fast) linear;
+}
+
+.rj-btn--primary {
+  background-color: var(--rj-crimson);
+  border-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+}
+
+.rj-btn--primary:hover {
+  background-color: var(--rj-crimson-deep);
+  border-color: var(--rj-gold);
+}
+
+.rj-btn--secondary {
+  background-color: transparent;
+  border-color: var(--rj-ink-2);
+  color: var(--rj-ink);
+}
+
+.rj-btn--secondary:hover {
+  background-color: var(--rj-paper-3);
+  border-color: var(--rj-gold);
+  color: var(--rj-gold);
+}
+
+.rj-btn--on-crimson {
+  background-color: var(--rj-paper);
+  border-color: var(--rj-paper);
+  color: var(--rj-ink);
+}
+
+.rj-btn--on-crimson:hover {
+  background-color: var(--rj-paper-3);
+  border-color: var(--rj-gold);
+}
+
+.rj-btn:active,
+.rj-link-quiet:active {
+  transform: translateY(1px);
+}
+
+.rj-btn:disabled,
+.rj-link-quiet:disabled {
+  background-color: var(--rj-paper-2);
+  border-color: var(--rj-rule);
+  color: var(--rj-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.rj-link-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background-color: transparent;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rj-link-quiet:hover {
+  color: var(--rj-gold);
+}
+
+/* ---------- Main Stacking Layer above Sky Canvas ---------- */
+.rj-main,
+.rj-footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---------- 2. Hero Proclamation & CSS 3D Interactive Palace Gate ---------- */
+.rj-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-10);
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .rj-hero {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: var(--space-8);
+    min-height: min(92dvh, 770px);
+    padding-top: var(--space-5);
+    padding-bottom: var(--space-8);
+  }
+}
+
+.rj-hero-copy {
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  padding: var(--space-4);
+  background-color: var(--rj-surface-veil);
+}
+
+/* Signature Keystone Monogram + Borderless Hairline Countdown */
+.rj-keystone-header {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--rule-bar) solid var(--rj-crimson);
+}
+
+.rj-keystone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2) var(--space-4);
+  padding-right: var(--space-16);
+}
+
+.rj-keystone-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rj-keystone-arch {
+  width: 2.5rem;
+  height: 1.5rem;
+  color: var(--rj-gold);
+  flex: none;
+}
+
+.rj-monogram {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.4vw, 2.85rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--rj-gold);
+}
+
+.rj-keystone-place {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--rj-muted);
+}
+
+.rj-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-cd-unit {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+}
+
+.rj-cd-num {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--rj-ink);
+}
+
+.rj-cd-lbl {
+  font-size: 0.8125rem;
+  color: var(--rj-muted);
+}
+
+.rj-countdown-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rj-muted);
+}
+
+.rj-hero-title {
+  margin: 0;
+  font-size: clamp(2.15rem, 4.6vw, 3.65rem);
+  line-height: 1.02;
+}
+
+.rj-hero-sub {
+  margin: 0;
+  max-width: 50ch;
+  font-size: 1.0625rem;
+  color: var(--rj-ink-2);
+}
+
+.rj-hero-canonical {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-gold);
+}
+
+.rj-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+}
+
+.rj-status {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: 0.875rem;
+  color: var(--rj-crimson-text);
+}
+
+/* ---------- CSS 3D Interactive Palace Gate Visual ---------- */
+.rj-hero-visual {
+  perspective: 1400px;
+}
+
+.rj-gate-stage {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.rj-gate-stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.rj-gate-frame {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-height: 506px;
+  width: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  background-color: var(--rj-paper-2);
+  border-top: var(--rule-bar) solid var(--rj-gold-soft);
+  border-bottom: var(--rule-bar) solid var(--rj-crimson);
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  transform: perspective(1200px) translateZ(var(--gate-z, 0px)) scale(var(--gate-scale, 1));
+  transition: transform 140ms linear;
+}
+
+.rj-gate-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(var(--courtyard-zoom, 1));
+  transition: transform 220ms var(--ease-press);
+}
+
+.rj-gate-keystone-badge {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-4);
+  background-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+  border-bottom: 2px solid var(--rj-gold);
+  pointer-events: none;
+}
+
+.rj-gate-keystone-text {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--rj-crimson-ink);
+}
+
+.rj-gate-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 3;
+  background-color: var(--rj-door-wood);
+  border-block: var(--rule-bar) solid var(--rj-gold-soft);
+  backface-visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.rj-gate-door--left {
+  left: 0;
+  transform-origin: left center;
+  border-right: var(--rule-hair) solid var(--rj-gold);
+  align-items: flex-end;
+  transform: rotateY(calc(var(--door-deg, 66) * -1deg));
+}
+
+.rj-gate-door--right {
+  right: 0;
+  transform-origin: right center;
+  border-left: var(--rule-hair) solid var(--rj-gold);
+  align-items: flex-start;
+  transform: rotateY(calc(var(--door-deg, 66) * 1deg));
+}
+
+.rj-gate-door-lattice {
+  display: block;
+  width: 100%;
+  height: 62%;
+  border-top: var(--rule-hair) solid var(--rj-door-brass);
+  border-bottom: var(--rule-hair) solid var(--rj-door-brass);
+  background-color: var(--rj-door-wood-deep);
+}
+
+.rj-gate-caption {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--rj-surface-veil);
+  font-size: 0.875rem;
+  color: var(--rj-muted);
+}
+
+/* ---------- Walk-Through Sections & CSS 3D Depth ---------- */
+.rj-section {
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-16);
+  border-top: var(--rule-bar) solid var(--rj-rule-strong);
+  background-color: var(--rj-surface-veil);
+  padding-inline: var(--space-5);
+  margin-bottom: var(--space-12);
+  transform-style: preserve-3d;
+  transition: transform var(--dur-room) var(--ease-press), border-color var(--dur-room) linear;
+}
+
+@media (min-width: 760px) {
+  .rj-section {
+    padding-top: var(--space-20);
+    padding-bottom: var(--space-20);
+    padding-inline: var(--space-8);
+    margin-bottom: var(--space-16);
+  }
+}
+
+.js [data-rj-walk-section] {
+  transform: perspective(1400px) translate3d(0, 14px, -28px) rotateX(1.6deg);
+}
+
+.js [data-rj-walk-section][data-walk-entered="true"] {
+  transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg);
+  border-top-color: var(--rj-gold-soft);
+}
+
+.rj-section-head {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-8);
+}
+
+.rj-section-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 5vw, 3.6rem);
+  line-height: 1.02;
+}
+
+.rj-lead {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 1.0625rem;
+  color: var(--rj-ink-2);
+}
+
+/* ---------- 3. Courtyard Threshold (#details) ---------- */
+.rj-courtyard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+@media (min-width: 860px) {
+  .rj-courtyard-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: var(--space-10);
+  }
+}
+
+.rj-courtyard-lead {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.rj-guest-note {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--rj-gold);
+}
+
+.rj-dayof-line {
+  padding-top: var(--space-3);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+  color: var(--rj-ink-2);
+}
+
+.rj-dayof-line p {
+  margin: 0;
+}
+
+.rj-courtyard-side {
+  display: grid;
+  gap: var(--space-6);
+  align-content: start;
+}
+
+.rj-verse {
+  margin: 0;
+  padding: var(--space-5);
+  background-color: var(--rj-paper-2);
+  border-left: var(--rule-bar) solid var(--rj-crimson);
+}
+
+.rj-verse p {
+  margin: 0 0 var(--space-2);
+  font-size: 1.0625rem;
+  color: var(--rj-ink);
+}
+
+.rj-verse cite {
+  font-style: normal;
+  font-size: 0.9375rem;
+  color: var(--rj-muted);
+}
+
+.rj-families-list {
+  display: grid;
+}
+
+.rj-family-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-family-row:last-child {
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-family-role {
+  font-size: 0.9375rem;
+  color: var(--rj-muted);
+}
+
+.rj-family-name {
+  font-weight: 600;
+  color: var(--rj-ink);
+}
+
+/* ---------- 4. The Three Palace Rooms (THE ONE Canonical Programme) ---------- */
+.rj-rooms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rj-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+  border-left: var(--rule-bar) solid var(--rj-rule);
+  background-color: var(--rj-paper-2);
+  transform-style: preserve-3d;
+  transition: transform var(--dur-room) var(--ease-press), border-color var(--dur-room) linear;
+}
+
+@media (min-width: 820px) {
+  .rj-room {
+    grid-template-columns: minmax(0, 0.5fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+}
+
+.rj-room--sangeet {
+  background-color: var(--rj-room-sangeet);
+}
+
+.rj-room--wedding {
+  background-color: var(--rj-room-wedding);
+}
+
+.rj-room--reception {
+  background-color: var(--rj-room-reception);
+}
+
+.js .rj-room {
+  transform: perspective(1000px) translateZ(-22px) rotateX(1.5deg);
+}
+
+.js .rj-room[data-room-entered="true"] {
+  transform: perspective(1000px) translateZ(0) rotateX(0deg);
+  border-left-color: var(--rj-gold);
+}
+
+.rj-room-num {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--rj-gold);
+}
+
+.rj-room-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  line-height: 1.02;
+}
+
+.rj-room-where,
+.rj-room-when {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rj-room-venue,
+.rj-room-dress,
+.rj-room-date,
+.rj-room-time {
+  margin: 0;
+}
+
+.rj-room-venue,
+.rj-room-date {
+  font-weight: 600;
+  color: var(--rj-ink);
+}
+
+.rj-room-dress,
+.rj-room-time {
+  font-size: 0.9375rem;
+  color: var(--rj-ink-2);
+}
+
+/* Dedicated Dress Code Swatch Row (flat color-block tiles, zero borders) */
+.rj-dress-strip {
+  margin-top: var(--space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .rj-dress-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rj-dress-tile {
+  padding: var(--space-4) var(--space-5);
+}
+
+.rj-dress-tile--sangeet {
+  background-color: var(--rj-swatch-sangeet);
+  color: var(--rj-ink);
+}
+
+.rj-dress-tile--wedding {
+  background-color: var(--rj-swatch-wedding);
+  color: var(--rj-crimson-ink);
+}
+
+.rj-dress-tile--reception {
+  background-color: var(--rj-swatch-reception);
+  color: var(--rj-swatch-reception-ink);
+}
+
+.rj-dress-event {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: var(--display-weight);
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+.rj-dress-note {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.rj-programme-actions {
+  margin-top: var(--space-8);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- 5. Venue & Guest Guide ---------- */
+.rj-venue-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+@media (min-width: 860px) {
+  .rj-venue-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.rj-figure {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rj-figure img {
+  width: 100%;
+  height: auto;
+  border-top: var(--rule-bar) solid var(--rj-gold-soft);
+}
+
+.rj-figure--portrait img {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.rj-figure--landscape img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.rj-figure figcaption {
+  font-size: 0.875rem;
+  color: var(--rj-muted);
+}
+
+.rj-venue-copy {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rj-venue-copy h3 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+}
+
+.rj-venue-lead {
+  margin: 0;
+  font-weight: 600;
+  color: var(--rj-gold);
+}
+
+.rj-faq-list {
+  margin: 0;
+  display: grid;
+}
+
+.rj-faq-row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-faq-row:last-child {
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-faq-row dt {
+  font-weight: 700;
+  color: var(--rj-ink);
+}
+
+.rj-faq-row dd {
+  margin: 0;
+  color: var(--rj-ink-2);
+}
+
+.rj-venue-actions {
+  padding-top: var(--space-2);
+}
+
+/* ---------- 6. Meet the Couple ---------- */
+.rj-couple-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+@media (min-width: 860px) {
+  .rj-couple-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+}
+
+.rj-couple-editorial {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.rj-couple-editorial h3 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.4vw, 2.4rem);
+}
+
+.rj-couple-editorial > p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--rj-ink-2);
+}
+
+.rj-milestones-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.rj-milestone-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-milestone-row:last-child {
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+@media (min-width: 560px) {
+  .rj-milestone-row {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.rj-milestone-year {
+  font-weight: 700;
+  color: var(--rj-gold);
+}
+
+.rj-milestone-copy h4 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.45rem;
+}
+
+.rj-milestone-copy p {
+  margin: 0;
+  color: var(--rj-ink-2);
+}
+
+/* ---------- 7 & 8. Wishes Wall & RSVP ---------- */
+.rj-wishes-list {
+  list-style: none;
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .rj-wishes-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rj-wishes-list .wish-card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: space-between;
+  padding: var(--space-5);
+  background-color: var(--rj-paper-2);
+  color: var(--rj-ink);
+  border-top: var(--rule-bar) solid var(--rj-crimson);
+}
+
+.rj-wishes-list .wish-card p {
+  margin: 0;
+  color: var(--rj-ink);
+}
+
+.rj-wishes-list .wish-author {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-gold);
+}
+
+.rj-form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 44rem;
+}
+
+.rj-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rj-field span {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-ink);
+}
+
+.rj-field input,
+.rj-field textarea,
+.rj-rsvp-guests select {
+  width: 100%;
+  min-height: 46px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--rule-hair) solid var(--rj-muted);
+  border-radius: var(--rj-radius);
+  background-color: var(--rj-paper-2);
+  color: var(--rj-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.rj-field input:focus-visible,
+.rj-field textarea:focus-visible,
+.rj-rsvp-guests select:focus-visible {
+  outline: 2px solid var(--rj-gold);
+  outline-offset: 2px;
+}
+
+.rj-rsvp-rows {
+  display: grid;
+}
+
+.rj-rsvp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-4);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-rsvp-row:last-child {
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-rsvp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--rj-ink);
+  cursor: pointer;
+}
+
+.rj-rsvp-check input,
+.rj-meal-options input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--rj-crimson);
+}
+
+.rj-rsvp-fn-meta {
+  margin: 0;
+  padding-left: var(--space-8);
+  font-size: 0.875rem;
+  color: var(--rj-muted);
+}
+
+.rj-rsvp-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rj-rsvp-guests select {
+  width: auto;
+  min-width: 4.5rem;
+}
+
+.rj-meals {
+  margin: 0;
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-meals legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  color: var(--rj-ink);
+}
+
+.rj-meal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.rj-meal-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.rj-wish-status,
+.rj-rsvp-status,
+.rj-edit-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-weight: 600;
+  color: var(--rj-gold);
+}
+
+/* Branded confirmation mark shown after RSVP or wish submit */
+.rj-confirm-brand {
+  display: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--rj-paper-2);
+  border-left: var(--rule-bar) solid var(--rj-crimson);
+}
+
+.rj-confirm-brand.is-visible {
+  display: inline-flex;
+}
+
+.rj-confirm-mono {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--rj-gold);
+}
+
+/* ---------- 9. Manifesto Crimson Proclamation Closing & Editable Preview ---------- */
+.rj-closing-band {
+  background-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+  border-top-color: var(--rj-gold);
+}
+
+.rj-closing-band .rj-section-title,
+.rj-closing-band .rj-lead {
+  color: var(--rj-crimson-ink);
+}
+
+.rj-edit-details {
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  background-color: var(--rj-paper);
+  color: var(--rj-ink);
+}
+
+.rj-edit-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--rj-gold);
+}
+
+.rj-edit-note {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: 0.9375rem;
+  color: var(--rj-muted);
+}
+
+.rj-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- 10. Footer ---------- */
+.rj-footer {
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-16);
+  border-top: var(--rule-bar) solid var(--rj-rule-strong);
+  background-color: var(--rj-surface-veil);
+  padding-inline: var(--space-5);
+}
+
+@media (min-width: 760px) {
+  .rj-footer {
+    padding-inline: var(--space-8);
+  }
+}
+
+.rj-footer-monogram {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: var(--display-weight);
+  line-height: 1;
+  color: var(--rj-gold);
+}
+
+.rj-footer-couple {
+  margin: 0 0 var(--space-6);
+  color: var(--rj-ink-2);
+}
+
+.rj-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--rule-hair) solid var(--rj-rule);
+}
+
+.rj-made-with {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--rj-gold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- Single Floating Music FAB Top-Right (46x46) ---------- */
+.rj-music-fab {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--rule-hair) solid var(--rj-gold);
+  border-radius: 50%;
+  background-color: var(--rj-crimson);
+  color: var(--rj-crimson-ink);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) linear, transform var(--dur-fast) var(--ease-press);
+}
+
+.rj-music-fab:hover {
+  background-color: var(--rj-crimson-deep);
+}
+
+.rj-music-fab:active {
+  transform: scale(0.95);
+}
+
+.rj-music-fab.playing {
+  background-color: var(--rj-gold);
+  color: var(--rj-gold-ink);
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rj-cover,
+  .rj-cover-door,
+  .rj-cover-seam,
+  .rj-cover-stage,
+  .rj-cover-names,
+  .rj-cover-date,
+  .rj-gate-frame,
+  .rj-gate-img,
+  .rj-section,
+  .rj-room,
+  .rj-btn,
+  .rj-music-fab {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .js [data-rj-walk-section],
+  .js .rj-room {
+    transform: none !important;
+  }
+}

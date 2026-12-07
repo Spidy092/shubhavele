@@ -1,5 +1,32 @@
 [
  {
+  "shape": "palace-gate-walkthrough",
+  "theme": "manifesto",
+  "axes": "dark/display-condensed/chromatic-crimson",
+  "hero": "manifesto-gate-proclamation",
+  "nav": "none",
+  "footer": "studio-mast",
+  "imagery": "illustrations",
+  "entry": "auto-swing-3d-palace-gates-and-scroll-courtyard",
+  "fingerprint": "crimson-gold-palace-gate-walkthrough",
+  "sections": [
+   "cover",
+   "hero",
+   "courtyard",
+   "programme",
+   "venue",
+   "couple",
+   "wishes",
+   "rsvp",
+   "closing",
+   "footer"
+  ],
+  "signature": "monogram carved into the gate arch keystone",
+  "prompt": "Rajdwar royal palace gate wedding invitation template for Rajveer Singh Rathore & Anaya Shekhawat",
+  "date": "2026-12-07",
+  "mode": "build"
+ },
+ {
   "shape": "broadsheet-front-page",
   "theme": "newsprint",
   "axes": "light/slab-serif/warm",
