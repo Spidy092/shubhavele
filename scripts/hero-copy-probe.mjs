@@ -30,6 +30,10 @@ for (const id of IDS) {
     });
     rec.coverTap = tapped;
     await page.waitForTimeout(3000);
+    // The cover-open control may be a "Skip opening" link that scrolls the page down.
+    // Scroll back to the top so the hero copy is in the viewport before measuring.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(500);
     const m = await page.evaluate(() => {
       const vh = 844, vw = 390;
       const title = document.querySelector('#invite-title');

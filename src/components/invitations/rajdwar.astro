@@ -131,25 +131,12 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
                 </svg>
                 <p class="rj-monogram" data-rj-hero-monogram>R &amp; A</p>
               </div>
-              <p class="rj-keystone-place">{template.city}</p>
             </div>
-
-            <div class="rj-countdown" role="timer" aria-label="Countdown to the Wedding">
-              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-days>--</span><span class="rj-cd-lbl">Days</span></div>
-              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-hours>--</span><span class="rj-cd-lbl">Hours</span></div>
-              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-mins>--</span><span class="rj-cd-lbl">Minutes</span></div>
-              <div class="rj-cd-unit"><span class="rj-cd-num" data-cd-secs>--</span><span class="rj-cd-lbl">Seconds</span></div>
-            </div>
-            <p class="rj-countdown-text" data-countdown hidden></p>
           </header>
 
+          <p class="round-eyebrow">A celebration within the palace gates</p>
           <h1 id="invite-title" class="rj-hero-title" data-event-title>{template.title}</h1>
           <p class="rj-hero-sub">{template.subtitle}</p>
-          <p class="rj-hero-canonical">
-            <time datetime={date} data-event-date>{canonicalDateText}</time>
-            <span>, Wedding, </span>
-            <span data-event-venue>{template.venue ?? template.city}</span>
-          </p>
 
           <div class="rj-hero-actions">
             <button type="button" class="rj-btn rj-btn--primary" data-open aria-controls="opening-scene" hidden>
@@ -215,6 +202,13 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           </figure>
         </div>
       </section>
+      <section class="rj-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{canonicalDateText}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+
 
       <!-- 3. Courtyard Threshold: Guest Greeting, Families & Invocation -->
       <section
@@ -494,7 +488,8 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           <p class="rj-lead">Select gatherings.</p>
         </div>
 
-        <form class="rj-form" data-rsvp>
+        <details class="round-rsvp"><summary>Open RSVP</summary>
+          <form class="rj-form" data-rsvp>
           <div class="rj-rsvp-rows">
             {eventsList.map((ev, index) => (
               <div class="rj-rsvp-row" data-rsvp-row>
@@ -540,6 +535,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
             <span>Made with Shubhavele</span>
           </div>
         </form>
+          </details>
       </section>
 
       <!-- 9. Manifesto Crimson Proclamation Closing & Editable Preview -->

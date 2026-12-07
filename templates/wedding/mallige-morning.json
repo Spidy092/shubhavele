@@ -84,5 +84,15 @@
       "src": "/art/mallige-morning-story.webp",
       "alt": "A brass lamp and jasmine garland on a teak verandah at dawn"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/mallige-morning-couple.webp",
+      "alt": "Kavya and Rohan, illustrated in ivory and green, with jasmine and a brass lamp on a teak verandah at dawn"
+    },
+    "venue": {
+      "src": "/art/mallige-morning-mandap.webp",
+      "alt": "An illustrated wedding mandap with jasmine and brass lamps in a garden at dawn"
+    }
   }
 }

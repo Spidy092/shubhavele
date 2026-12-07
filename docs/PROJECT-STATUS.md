@@ -421,3 +421,6 @@ Silk and Kolam, Mysuru Royal, Naadu and Petal Post received hero/date-section ch
 ### 2026-12-07 — Round A Batch 2 hero corrections (local)
 
 Four hero layouts and Naadu's missing demo RSVP were updated. Node 24 check: 0 errors, 0 warnings, 85 hints; build: 22 pages. Browser measurements, interaction and image verification, screenshots and independent review remain outstanding at the coordinator's request. See [fix status](../round-a-batch2-fix-status.md).
+
+- 2026-12-07: Round A Batch 3 local implementation for Royal Nikah Emerald, Rajdwar, Classic Ivory, Kalyanam and Mallige Morning. Static build and type checks passed; browser, motion, RSVP and independent visual verification remain pending. See [batch status](../round-a-batch3-status.md).
+- 2026-12-07: Royal Nikah Emerald and Classic Ivory hero copy spacing corrected locally. Check: 0 errors, 85 hints; build: 22 pages. Browser measurements and interaction and visual review remain pending. See [fix status](../round-a-batch3-fix-status.md).

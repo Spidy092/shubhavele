@@ -1401,3 +1401,20 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 .rne-main details label {
   text-align: left;
 }
+
+/* Round A: a full-screen opening followed by the date. */
+.rne-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .75rem; }
+.rne-hero-copy { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.rne-hero-copy .round-eyebrow { margin: 0; }
+.rne-hero-title { width: min(65vw, 23rem); max-width: none; margin-inline: auto; font-size: clamp(3rem, 13vw, 3.5rem); text-shadow: 0 0 18px rgb(212 166 74 / calc(var(--lattice-reveal) * .8)); }
+.rne-hero .rne-hero-visual { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
+.rne-hero:has([data-scene].opened) [data-open] { display: none; }
+.rne-hero [data-replay], .rne-hero [data-flip], .rne-hero [data-rj-push-doors] { display: none; }
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary, .round-rsvp summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+
+.rne-hero .rne-gold-names-date { display: none; }

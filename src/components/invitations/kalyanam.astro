@@ -145,15 +145,9 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
                 <path class="ky-kolam-stroke ky-kolam-stroke--2" pathLength="1" d="M22,18 L44,10 L66,18 L44,26 Z" stroke="currentColor" stroke-width="1.6" />
               </svg>
             </div>
-            <div class="ky-countdown" role="timer" aria-label="Countdown to the wedding muhurtham">
-              <div class="ky-cd-unit"><span class="ky-cd-num" data-cd-days>--</span><span class="ky-cd-lbl">Days</span></div>
-              <div class="ky-cd-unit"><span class="ky-cd-num" data-cd-hours>--</span><span class="ky-cd-lbl">Hours</span></div>
-              <div class="ky-cd-unit"><span class="ky-cd-num" data-cd-mins>--</span><span class="ky-cd-lbl">Minutes</span></div>
-              <div class="ky-cd-unit"><span class="ky-cd-num" data-cd-secs>--</span><span class="ky-cd-lbl">Seconds</span></div>
-            </div>
           </div>
-          <p class="ky-countdown-text" data-countdown hidden></p>
 
+          <p class="round-eyebrow">Together beneath the wedding kolam</p>
           <h1 id="invite-title" class="ky-hero-title" data-event-title>{template.title}</h1>
           <p class="ky-hero-sub">{template.subtitle}</p>
 
@@ -184,13 +178,6 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
               </svg>
               <span class="ky-hero-kolam-mark">A &amp; V</span>
             </div>
-            <div class="ky-hero-kolam-meta">
-              <p class="ky-hero-date">
-                <time datetime={date} data-event-date>{canonicalDateText}</time>
-              </p>
-              <p class="ky-hero-venue">Wedding muhurtham</p>
-              <p class="ky-hero-venue" data-event-venue>{template.venue ?? template.city}</p>
-            </div>
           </div>
 
           <div class="ky-hero-actions">
@@ -217,6 +204,13 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           </div>
         </div>
       </section>
+      <section class="ky-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{canonicalDateText}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+
 
       <!-- 4. Invitation & Families -->
       <section id="details" class="ky-section ky-wrap" aria-labelledby="details-title">
@@ -425,7 +419,8 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           <h2 id="rsvp-title" class="ky-section-title">RSVP</h2>
           <p class="ky-lead">Confirm which gatherings you will join at The Lotus Convention.</p>
         </div>
-        <form class="ky-form" data-rsvp>
+        <details class="round-rsvp"><summary>Open RSVP</summary>
+          <form class="ky-form" data-rsvp>
           <div class="ky-rsvp-rows">
             {eventsList.map((ev, index) => (
               <div class="ky-rsvp-row" data-rsvp-row>
@@ -469,6 +464,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
             <span>Made with Shubhavele</span>
           </div>
         </form>
+          </details>
       </section>
 
       <!-- 11. Thank-you & Closing -->

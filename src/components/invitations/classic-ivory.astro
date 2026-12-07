@@ -137,22 +137,11 @@ const metaDescription = getTemplateMetaDescription(template);
               <p class="ci-monogram" data-ci-hero-monogram>S &amp; D</p>
             </div>
             <hr class="ci-rule ci-rule--hair" />
-            <div class="ci-countdown" role="timer" aria-label="Countdown to Holy Matrimony">
-              <div class="ci-cd-unit"><span class="ci-cd-num" data-cd-days>--</span><span class="ci-cd-lbl">Days</span></div>
-              <div class="ci-cd-unit"><span class="ci-cd-num" data-cd-hours>--</span><span class="ci-cd-lbl">Hours</span></div>
-              <div class="ci-cd-unit"><span class="ci-cd-num" data-cd-mins>--</span><span class="ci-cd-lbl">Minutes</span></div>
-              <div class="ci-cd-unit"><span class="ci-cd-num" data-cd-secs>--</span><span class="ci-cd-lbl">Seconds</span></div>
-            </div>
-            <p class="ci-countdown-text" data-countdown hidden></p>
           </header>
 
+          <p class="round-eyebrow">The wedding edition</p>
           <h1 id="invite-title" class="ci-hero-title" data-event-title>{template.title}</h1>
           <p class="ci-hero-sub">{template.subtitle}</p>
-          <p class="ci-hero-canonical">
-            <time datetime={date} data-event-date>{canonicalDateText}</time>
-            <span>, </span>
-            <span data-event-venue>{template.venue ?? template.city}</span>
-          </p>
 
           <div class="ci-hero-actions">
             <button type="button" class="ci-btn ci-btn--primary" data-open aria-controls="opening-scene" hidden>
@@ -251,6 +240,13 @@ const metaDescription = getTemplateMetaDescription(template);
           </figure>
         </div>
       </section>
+      <section class="ci-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{canonicalDateText}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+
 
       <!-- 3. Page I — Broadsheet Dispatch, Families & Verse (scroll turns page 1) -->
       <section
@@ -522,7 +518,8 @@ const metaDescription = getTemplateMetaDescription(template);
           <p class="ci-lead">Confirm which Sunday gatherings you will attend in Kochi.</p>
         </div>
 
-        <form class="ci-form" data-rsvp>
+        <details class="round-rsvp"><summary>Open RSVP</summary>
+          <form class="ci-form" data-rsvp>
           <div class="ci-rsvp-rows">
             {eventsList.map((ev, index) => (
               <div class="ci-rsvp-row" data-rsvp-row>
@@ -568,6 +565,7 @@ const metaDescription = getTemplateMetaDescription(template);
             <span>Made with Shubhavele</span>
           </div>
         </form>
+          </details>
       </section>
 
       <!-- 9. Thank-you & Closing + Editable Preview -->
