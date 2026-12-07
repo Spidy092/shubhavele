@@ -110,6 +110,8 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- 3. Hero with interactive 3D card -->
       <section class="ph-section ph-hero" aria-labelledby="invite-title">
         <p class="ph-kicker ph-rv" data-scroll-reveal>With the blessings of our families</p>
+        <h1 id="invite-title" class="ph-hero-names ph-rv" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="round-subtitle">{template.subtitle}</p>
         <figure
           id="opening-scene"
           class="ph-scene ph-rv"
@@ -117,7 +119,7 @@ const metaDescription = getTemplateMetaDescription(template);
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
-          <div class="ph-card-stage" data-ph-card-stage>
+          <div class="ph-card-stage" data-ph-card-stage tabindex="0" role="button" aria-label="Turn the peacock invitation card">
             <div class="ph-card-flipper">
               <div class="ph-card-face ph-card-front">
                 <span class="ph-card-edge-glow" aria-hidden="true"></span>
@@ -162,19 +164,20 @@ const metaDescription = getTemplateMetaDescription(template);
           </div>
         </figure>
         <p class="ph-card-hint" data-ph-card-hint>Drag to spin in 3D · Move cursor to tilt · Scroll to zoom · Full spin reveals events</p>
-        <h1 id="invite-title" class="ph-hero-names ph-rv" data-scroll-reveal data-event-title>{template.title}</h1>
-        <p class="ph-hero-date ph-rv" data-scroll-reveal>
-          <time datetime={date} data-event-date>{formatDate(date)}</time>
-        </p>
-        <p class="ph-hero-place ph-rv" data-scroll-reveal>{heroPlace}</p>
         <div class="ph-stage-actions">
           <button type="button" class="ph-text-action ph-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <button type="button" class="ph-text-action ph-alt-action" data-ph-spin aria-controls="opening-scene">Spin the card</button>
           <button type="button" class="ph-text-action ph-alt-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
           <button type="button" class="ph-text-action" data-replay hidden>Back to cover</button>
         </div>
-        {template.greeting && <p class="ph-greeting ph-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
       </section>
+      <section class="ph-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(date))}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
 
       <!-- 4. Gallery FIRST: Peacock Moments -->
       <section class="ph-section" aria-labelledby="gallery-title">
@@ -263,6 +266,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 7. Events list: The Day Unfolds -->
       <section class="ph-section" aria-labelledby="events-title">
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <p class="ph-kicker ph-rv" data-scroll-reveal>Order of the Day</p>
         <h2 id="events-title" class="ph-title ph-rv" data-scroll-reveal>The Day Unfolds</h2>
         <div class="ph-events-card ph-rv" data-scroll-reveal>
@@ -457,6 +461,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="ph-kicker ph-rv" data-scroll-reveal>Kindly Reply</p>
         <h2 id="rsvp-title" class="ph-title ph-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
         <div class="ph-panel ph-rv" data-scroll-reveal>
+          <details class="round-rsvp"><summary>Open RSVP</summary>
           <form class="ph-rsvp-form" data-rsvp>
             <div class="ph-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -500,6 +505,7 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <p class="ph-rsvp-status" role="status" data-rsvp-status></p>
           </form>
+        </details>
         </div>
       </section>
 
@@ -862,6 +868,10 @@ const metaDescription = getTemplateMetaDescription(template);
         },
         { passive: false },
       );
+
+      cardStage.addEventListener('keydown', (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); spinBtn?.click(); }
+      });
 
       spinBtn?.addEventListener('click', () => {
         if (reducedMotion.matches) return;

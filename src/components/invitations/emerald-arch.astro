@@ -164,6 +164,8 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- 3. Hero -->
       <section class="ea-hero" aria-labelledby="invite-title">
         <p class="ea-kicker ea-rv" data-scroll-reveal>With the blessings of our families</p>
+        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-scroll-reveal data-event-title>{template.title}</h1>
+        <p class="round-subtitle">{template.subtitle}</p>
         <figure id="opening-scene" class="ea-scene ea-rv ea-zoom" data-scroll-reveal data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
           <span class="ea-frame" aria-hidden="true"></span>
           <img
@@ -182,16 +184,20 @@ const metaDescription = getTemplateMetaDescription(template);
             <p class="ea-scene-back-body">{backBody}</p>
           </div>
         </figure>
-        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-scroll-reveal data-event-title>{template.title}</h1>
-        <p class="ea-hero-date ea-rv ea-d2" data-scroll-reveal>
-          <time datetime={date} data-event-date>{formatDate(date)}</time>
-        </p>
-        <p class="ea-hero-place ea-rv ea-d3" data-scroll-reveal>{heroPlace}</p>
         <div class="ea-stage-actions">
           <button type="button" class="ea-text-action ea-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <button type="button" class="ea-text-action ea-opening-replay" data-replay hidden>Back to cover</button>
           <button type="button" class="ea-text-action ea-opening-flip" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
         </div>
+      </section>
+      <section class="ea-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(date))}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
         <div class="ea-ticker-wrap" aria-hidden="true">
           <div class="ea-ticker">
             <div class="ea-ticker-track">
@@ -208,7 +214,6 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
           </div>
         </div>
-      </section>
 
       <!-- 4. Invited section -->
       <section aria-labelledby="invited-title">
@@ -369,6 +374,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 9. Celebrations section -->
       <section aria-labelledby="celebrations-title">
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <p class="ea-kicker ea-rv" data-scroll-reveal>Two Days of Festivity</p>
         <h2 id="celebrations-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>The Celebrations</h2>
         <div class="ea-event-grid">

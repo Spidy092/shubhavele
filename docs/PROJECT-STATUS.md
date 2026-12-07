@@ -424,3 +424,6 @@ Four hero layouts and Naadu's missing demo RSVP were updated. Node 24 check: 0 e
 
 - 2026-12-07: Round A Batch 3 local implementation for Royal Nikah Emerald, Rajdwar, Classic Ivory, Kalyanam and Mallige Morning. Static build and type checks passed; browser, motion, RSVP and independent visual verification remain pending. See [batch status](../round-a-batch3-status.md).
 - 2026-12-07: Royal Nikah Emerald and Classic Ivory hero copy spacing corrected locally. Check: 0 errors, 85 hints; build: 22 pages. Browser measurements and interaction and visual review remain pending. See [fix status](../round-a-batch3-fix-status.md).
+
+- 2026-12-07: Round A Batch 4 implementation and static verification recorded in [round-a-batch4-status.md](../round-a-batch4-status.md). Browser verification and independent visual review remain open.
+- 2026-12-07: Batch 4 hero corrections made locally for Emerald Arch, Peacock Hall 3D and Chandni Mahal 3D. Check: 0 errors, 0 warnings, 92 hints; build: 22 pages. Browser measurements, card and ticker visibility, interactions, and independent visual review remain open; see [fix status](../round-a-batch4-fix-status.md).

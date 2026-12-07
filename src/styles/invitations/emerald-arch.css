@@ -651,6 +651,13 @@ html.js .ea-rv.ea-d3 {
   font-weight: 400;
 }
 
+@media (max-width: 600px) {
+  .ea-ticker { transform: none; }
+  .ea-ticker-track { width: 100%; flex-wrap: wrap; justify-content: center; animation: none; white-space: normal; }
+  .ea-ticker-track span { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+  .ea-ticker-track span:nth-child(n + 6) { display: none; }
+}
+
 @keyframes eaTickMove {
   to {
     transform: translateX(-50%);
@@ -2208,4 +2215,24 @@ html:not(.js) .ea-rsvp-seal-btn {
   border-bottom: none;
   border-left: none;
   border-right: none;
+}
+
+/* Round A: full-screen opening and date below the fold. */
+.ea-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .5rem; }
+.ea-hero-names, .ea-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
+.ea-hero .ea-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
+.ea-hero:has([data-scene].opened) [data-open], .ea-hero [data-replay], .ea-hero [data-flip], .ea-hero [data-ea-spin] { display: none; }
+.ea-scene-back { backface-visibility: hidden; visibility: hidden; }
+.ea-scene.flipped .ea-scene-back { visibility: visible; }
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary, .round-rsvp summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+.round-couple figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-couple img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 480px) {
+  .ea-cover-kicker { max-width: 100%; padding-inline: .5rem; white-space: normal; overflow-wrap: anywhere; letter-spacing: .12em; }
 }

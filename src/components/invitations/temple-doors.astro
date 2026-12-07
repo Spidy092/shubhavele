@@ -151,10 +151,7 @@ const metaDescription = getTemplateMetaDescription(template);
           </div>
         </figure>
         <h1 id="invite-title" class="td-hero-names td-rv" data-scroll-reveal data-event-title>{template.title}</h1>
-        <p class="td-hero-date td-rv" data-scroll-reveal>
-          <time datetime={date} data-event-date>{formatDate(date)}</time>
-        </p>
-        <p class="td-hero-place td-rv" data-scroll-reveal>{heroPlace}</p>
+        <p class="round-subtitle">{template.subtitle}</p>
         <div class="td-stage-actions">
           <button type="button" class="td-text-action td-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <button type="button" class="td-text-action" data-replay hidden>Back to cover</button>
@@ -174,8 +171,14 @@ const metaDescription = getTemplateMetaDescription(template);
           </span>
           <span class="td-jasmine-strand"></span>
         </div>
-        {template.greeting && <p class="td-greeting td-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
       </section>
+      <section class="td-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(date))}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
 
       <!-- 4. Story FIRST -->
       <section class="td-section" aria-labelledby="story-title">
@@ -255,6 +258,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 6. Celebrations -->
       <section class="td-section" aria-labelledby="celebrations-title">
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <p class="td-kicker td-rv" data-scroll-reveal>Morning Rituals</p>
         <h2 id="celebrations-title" class="td-title td-rv" data-scroll-reveal>The Celebrations</h2>
         <p class="td-cel-sub td-rv" data-scroll-reveal>Order of the day</p>
@@ -413,6 +417,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="td-kicker td-rv" data-scroll-reveal>Be Our Guest</p>
         <h2 id="rsvp-title" class="td-title td-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
         <div class="td-panel td-rv" data-scroll-reveal>
+          <details class="round-rsvp"><summary>Open RSVP</summary>
           <form class="td-rsvp-form" data-rsvp>
             <div class="td-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -456,6 +461,7 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <p class="td-rsvp-status" role="status" data-rsvp-status></p>
           </form>
+        </details>
         </div>
       </section>
 

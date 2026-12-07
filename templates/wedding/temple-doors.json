@@ -89,5 +89,15 @@
       "src": "/art/temple-story.webp",
       "alt": "The Mysuru palace gate arch at dawn with baskets of jasmine and marigold"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/temple-doors-couple.webp",
+      "alt": "Saanvi and Aditya, illustrated in maroon temple silk and cream, before carved temple doors"
+    },
+    "venue": {
+      "src": "/art/temple-doors-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Temple Doors"
+    }
   }
 }

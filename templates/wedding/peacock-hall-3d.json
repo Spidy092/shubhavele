@@ -89,5 +89,15 @@
       "src": "/art/peacock-story.webp",
       "alt": "Two sketchbooks open on a shared peacock-feather drawing in teal and gold"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/peacock-hall-3d-couple.webp",
+      "alt": "Ishita and Nikhil as soft 3D characters in teal and gold, in a peacock hall"
+    },
+    "venue": {
+      "src": "/art/peacock-hall-3d-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Peacock Hall 3D"
+    }
   }
 }

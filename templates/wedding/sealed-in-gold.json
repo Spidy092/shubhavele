@@ -89,5 +89,15 @@
       "src": "/art/sealed-gold-story.webp",
       "alt": "A stack of gold-sealed letters tied with crimson ribbon beside a brass seal stamp"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/sealed-in-gold-couple.webp",
+      "alt": "Rhea and Kabir, illustrated in crimson and gold, with a gold wax seal and a letter"
+    },
+    "venue": {
+      "src": "/art/sealed-in-gold-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Sealed in Gold"
+    }
   }
 }

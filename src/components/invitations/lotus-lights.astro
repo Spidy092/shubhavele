@@ -124,10 +124,7 @@ const metaDescription = getTemplateMetaDescription(template);
       <section class="ll-section ll-hero" aria-labelledby="invite-title">
         <p class="ll-kicker ll-rv" data-scroll-reveal>With Warmth &amp; Light</p>
         <h1 id="invite-title" class="ll-hero-names ll-rv" data-scroll-reveal data-event-title>{template.title}</h1>
-        <p class="ll-hero-date ll-rv" data-scroll-reveal>
-          <time datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
-        </p>
-        <p class="ll-hero-place ll-rv" data-scroll-reveal>{heroPlace}</p>
+        <p class="round-subtitle">{template.subtitle}</p>
 
         <figure
           id="opening-scene"
@@ -175,6 +172,13 @@ const metaDescription = getTemplateMetaDescription(template);
           </svg>
         </div>
       </section>
+      <section class="ll-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(date))}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
 
       <!-- 2b. Silver-aqua foil scratch revealing the venue -->
       <section class="ll-section ll-scratch-section" aria-labelledby="scratch-title">
@@ -283,6 +287,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 6. Events (3 soft evening cards with lamp icons) -->
       <section class="ll-section" aria-labelledby="events-title">
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <p class="ll-kicker ll-rv" data-scroll-reveal>Dusk Schedule</p>
         <h2 id="events-title" class="ll-title ll-rv" data-scroll-reveal>An Evening by Lamplight</h2>
         <div class="ll-evening-grid">
@@ -442,6 +447,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="ll-kicker ll-rv" data-scroll-reveal>Join Us at Dusk</p>
         <h2 id="rsvp-title" class="ll-title ll-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
         <div class="ll-soft-card ll-rv" data-scroll-reveal>
+          <details class="round-rsvp"><summary>Open RSVP</summary>
           <form class="ll-rsvp-form" data-rsvp>
             <div class="ll-rsvp-rows">
               {template.schedule.map((entry, index) => (
@@ -485,6 +491,7 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <p class="ll-rsvp-status" role="status" data-rsvp-status></p>
           </form>
+        </details>
         </div>
       </section>
 

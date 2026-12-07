@@ -84,5 +84,15 @@
       "src": "/art/lotus-lights-story.webp",
       "alt": "Brass lamps floating on a lotus pond at dusk"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/lotus-lights-couple.webp",
+      "alt": "Diya and Neil, illustrated in blush pink and cream, holding a brass lamp beside a lotus pond at dusk"
+    },
+    "venue": {
+      "src": "/art/lotus-lights-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Lotus Lights"
+    }
   }
 }

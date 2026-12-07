@@ -73,37 +73,12 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
       <!-- 2. Hero = The 3D Moonlit Palace Scene -->
       <section class="cm-hero cm-wrap" aria-labelledby="invite-title">
         <div class="cm-hero-copy" data-cm-hero-copy>
-          <div class="cm-brand-band">
-            <p class="cm-monogram" data-cm-hero-monogram aria-hidden="true">M &amp; A</p>
-            <div class="cm-countdown" role="timer" aria-label="Countdown to the wedding under the moon">
-              <div class="cm-cd-unit"><span class="cm-cd-num" data-cd-days>--</span><span class="cm-cd-lbl">Days</span></div>
-              <div class="cm-cd-unit"><span class="cm-cd-num" data-cd-hours>--</span><span class="cm-cd-lbl">Hours</span></div>
-              <div class="cm-cd-unit"><span class="cm-cd-num" data-cd-mins>--</span><span class="cm-cd-lbl">Minutes</span></div>
-              <div class="cm-cd-unit"><span class="cm-cd-num" data-cd-secs>--</span><span class="cm-cd-lbl">Seconds</span></div>
-            </div>
-          </div>
-          <p class="cm-countdown-text" data-countdown hidden></p>
+          <p class="cm-kicker">With the blessings of our families</p>
 
           <h1 id="invite-title" class="cm-hero-title" data-event-title>{template.title}</h1>
           <p class="cm-hero-sub">{template.subtitle}</p>
 
-          <div class="cm-hero-meta">
-            <p class="cm-hero-date">
-              <time datetime={date} data-event-date>{canonicalDateText}</time>
-            </p>
-            <p class="cm-hero-venue" data-event-venue>{template.venue ?? template.city}</p>
-          </div>
-
           <div class="cm-hero-actions">
-            <button
-              type="button"
-              class="cm-btn cm-btn--primary"
-              data-cm-book-btn
-              aria-pressed="false"
-              aria-controls="cm-book"
-            >
-              Open kankotri
-            </button>
             <button type="button" class="cm-btn cm-btn--ghost" data-open aria-controls="opening-scene" hidden>
               {opening.label}
             </button>
@@ -210,8 +185,8 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
                     </div>
                     <p class="cm-card-monogram" data-cm-card-monogram aria-hidden="true">M &amp; A</p>
                     <div class="cm-leaf-bottom">
-                      <p class="cm-leaf-names">{template.title}</p>
-                      <p class="cm-leaf-date">26 March 2027, Udaipur</p>
+
+
                     </div>
                   </div>
 
@@ -236,6 +211,12 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
           </figure>
           <p class="cm-card-hint">Drag to tilt and spin; tap to open.</p>
         </div>
+      </section>
+      <section class="cm-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(date))}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
       </section>
 
       <!-- 3. Invitation & Families -->
@@ -423,7 +404,8 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
           <h2 id="rsvp-title" class="cm-band-title">RSVP</h2>
           <p class="cm-band-note">Confirm your attendance</p>
         </div>
-        <form class="cm-form" data-rsvp>
+        <details class="round-rsvp"><summary>Open RSVP</summary>
+          <form class="cm-form" data-rsvp>
           <div class="cm-rsvp-rows">
             {eventsList.map((ev, index) => (
               <div class="cm-rsvp-row" data-rsvp-row>
@@ -467,6 +449,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
             <span>Made with Shubhavele</span>
           </div>
         </form>
+        </details>
       </section>
 
       <!-- 10. Thank-you & Closing -->

@@ -2047,3 +2047,23 @@ html:not(.js) [data-scratch-hint] {
   border-left: none;
   border-right: none;
 }
+
+/* Round A: full-screen opening and date below the fold. */
+.ph-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .5rem; }
+.ph-hero-names, .ph-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
+.ph-hero .ph-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
+.ph-hero:has([data-scene].opened) [data-open], .ph-hero [data-replay], .ph-hero [data-flip], .ph-hero [data-ph-spin] { display: none; }
+.ph-scene-back { backface-visibility: hidden; visibility: hidden; }
+.ph-scene.flipped .ph-scene-back { visibility: visible; }
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary, .round-rsvp summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+.round-couple figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-couple img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ph-hero .ph-card-hint, .ph-hero .ph-card-plate { display: none; }
+
+.ph-scene.ph-showing-back .ph-scene-back { visibility: visible; }

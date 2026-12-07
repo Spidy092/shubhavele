@@ -97,5 +97,15 @@
       "src": "/art/emerald-story.webp",
       "alt": "Two steel tumblers of filter coffee beside an open book, seen through a rain-streaked train window"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/emerald-arch-couple.webp",
+      "alt": "Aarav and Diya, illustrated in emerald and gold wedding dress under a peacock arch"
+    },
+    "venue": {
+      "src": "/art/emerald-arch-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Emerald Arch"
+    }
   }
 }

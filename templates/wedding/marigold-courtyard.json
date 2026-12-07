@@ -83,5 +83,15 @@
   ],
   "languages": [
     "en"
-  ]
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/marigold-courtyard-couple.webp",
+      "alt": "Tara and Arjun, illustrated in marigold yellow and rust, under a marigold canopy in a haveli courtyard"
+    },
+    "venue": {
+      "src": "/art/marigold-courtyard-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Marigold Courtyard"
+    }
+  }
 }
