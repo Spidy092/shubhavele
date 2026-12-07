@@ -1245,5 +1245,59 @@
   "method": "Generated illustration, resized with PIL to 506w and 380w WebP",
   "rights": "Fictional demo art. No text in image.",
   "artDirection": "Compact 380x253 landscape mobile crop matching The Moonlit Palace courtyard reflecting pool and floating diyas."
+ },
+ {
+  "asset": "public/art/classic-ivory.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 classic ivory Kerala church facade with baroque stepped gable, arched wooden double doors, white rose and olive-gold garlands, two white doves on the cornice, warm candle lanterns, and palm fronds."
+ },
+ {
+  "asset": "public/art/classic-ivory-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x380 mobile crop matching the classic ivory Kerala church facade with arched wooden doors, white roses, doves, and candlelight."
+ },
+ {
+  "asset": "public/art/classic-ivory-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 framing of Sarah in a white lace wedding gown holding white lilies and David in a deep navy suit under a white floral stone arch, with Fort Kochi fishing nets and coconut palms in the background."
+ },
+ {
+  "asset": "public/art/classic-ivory-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching Sarah and David beneath the white floral arch with Kerala backwater palms behind."
+ },
+ {
+  "asset": "public/art/classic-ivory-venue.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 sunlit white church interior with timber ceiling beams, tall arched windows looking out to Kerala palms, rows of sill candles, golden sunbeams across a checkered aisle, and white altar blooms."
+ },
+ {
+  "asset": "public/art/classic-ivory-venue-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching the sunlit church interior with arched windows, candles, and checkered floor."
  }
 ]

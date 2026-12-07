@@ -1,0 +1,96 @@
+{
+  "id": "classic-ivory",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "layout": "classic-ivory",
+  "name": "Classic Ivory",
+  "occasion": "Wedding",
+  "title": "Sarah Thomas & David Mathew",
+  "subtitle": "Morning vows at St. Mary's Church and evening reception in Kochi.",
+  "date": "2027-04-25T11:00:00+05:30",
+  "city": "Kochi, Kerala",
+  "venue": "St. Mary's Church, Kochi",
+  "description": "The Thomas family of Kochi and the Mathew family of Kottayam invite you on Sunday, 25 April 2027.",
+  "scene": "The broadsheet front page",
+  "art": {
+    "src": "/art/classic-ivory.webp",
+    "alt": "Ivory-toned Kerala church facade with arched wooden doors, white rose and olive-gold garlands, two doves on the cornice, candlelight at the steps, and palm fronds."
+  },
+  "gallery": [
+    {
+      "src": "/art/classic-ivory-venue.webp",
+      "alt": "Sunlit white-walled church interior with tall arched windows, Kerala palm silhouettes, glowing candles, checkered floor, and white floral arrangements at the altar."
+    }
+  ],
+  "story": {
+    "title": "From Fort Kochi to Kottayam.",
+    "body": "Sarah and David met after Sunday choir near Fort Kochi. Four years of ferry crossings and family dinners brought both households to April.",
+    "art": {
+      "src": "/art/classic-ivory-couple.webp",
+      "alt": "Sarah in a white lace wedding gown holding white lilies and David in a navy suit beneath a white floral stone arch, with Kerala fishing nets and coconut palms behind."
+    }
+  },
+  "milestones": [
+    {
+      "year": "Autumn 2023",
+      "title": "Fort Kochi choir loft",
+      "body": "They sorted sheet music after service and shared tea on Princess Street."
+    },
+    {
+      "year": "Monsoon 2025",
+      "title": "Kottayam Sunday table",
+      "body": "Both families shared appam and stew while elders traded parish stories."
+    },
+    {
+      "year": "Spring 2026",
+      "title": "The April announcement",
+      "body": "St. Mary's Church confirmed the morning bells and Harbour View Hall set the evening."
+    }
+  ],
+  "families": {
+    "groom": "Mathew family, Kottayam",
+    "bride": "Thomas family, Kochi"
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "opening": {
+    "type": "book",
+    "label": "Open the invitation",
+    "duration": 900,
+    "hint": "Tap to open the paper",
+    "cardLine": "Sunday, 25 April 2027, Kochi"
+  },
+  "schedule": [
+    {
+      "time": "11:00",
+      "label": "Sun 25 Apr, Holy Matrimony at St. Mary's Church, Kochi"
+    },
+    {
+      "time": "19:00",
+      "label": "Sun 25 Apr, Reception at The Harbour View Hall, Kochi"
+    }
+  ],
+  "events": [
+    {
+      "date": "2027-04-25",
+      "time": "11:00",
+      "label": "Holy Matrimony",
+      "venue": "St. Mary's Church, Kochi",
+      "dressCode": "ivory & gold"
+    },
+    {
+      "date": "2027-04-25",
+      "time": "19:00",
+      "label": "Reception",
+      "venue": "The Harbour View Hall, Kochi",
+      "dressCode": "pastel & gold"
+    }
+  ]
+}
