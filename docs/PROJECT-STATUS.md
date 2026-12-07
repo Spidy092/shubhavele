@@ -409,3 +409,7 @@ The founder selected House Lights from the three [concepts](../design/review/DIR
 - [House Lights rules and approved identity](../DESIGN.md).
 
 The role of the local acceptance evidence is to verify the implementation and current interactions. Public field metrics and comparative quality scores remain unmeasured. The functional and static checks are local. Shipping beyond the pilot page, payment/auth integration and public deployment remain outside the requested scope.
+
+### 2026-12-07 — Round A Batch 1 pilot (verification blocked)
+
+Blush Minimal hero, RSVP presentation, shared music activation and optional artwork schema were changed locally. `npm run check` passed (0 errors) and `npm run build` built 22 pages using Node 24.22.1. Browser verification is blocked by sandbox socket restrictions; 390px screenshots, interaction/playback checks and independent visual review are still required. See [Batch 1 status](../round-a-batch1-status.md).

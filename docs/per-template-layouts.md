@@ -53,6 +53,7 @@ to `src/lib/invitation-client.ts` (see below) rather than forking the client.
 All pre-existing fields are unchanged. Per-template layouts add three
 optional fields:
 
+- `assets?: { couple?: { src, alt }, venue?: { src, alt } }` — optional portrait and venue artwork; `venue` remains the existing text field.
 - `layout?: string` — slug of the layout component (see above).
 - `milestones?: { year, title, body }[]` — story timeline entries, for
   layouts that render a timeline instead of a single story paragraph.

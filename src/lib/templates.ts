@@ -40,6 +40,7 @@ export const templateSchema = z.object({
   description: requiredText.max(500),
   scene: requiredText,
   art: asset,
+  assets: z.object({ couple: asset.optional(), venue: asset.optional() }).optional(),
   gallery: z.array(asset).optional(),
   story: z.object({ title: requiredText, body: requiredText, art: asset }).optional(),
   greeting: requiredText.optional(),

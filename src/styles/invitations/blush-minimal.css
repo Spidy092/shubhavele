@@ -1700,3 +1700,26 @@ html:not(.js) .bm-cover {
 .bm-main details label {
   text-align: left;
 }
+
+/* Round A: a centred signature and one interactive bloom. */
+.bm-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 1rem; min-height: 100svh; padding-block: 4rem 2rem; }
+.bm-hero-copy { justify-items: center; text-align: center; gap: .75rem; }
+.bm-hero-eyebrow { margin: 0; font-size: .85rem; }
+.bm-hero-title { width: min(65vw, 23rem); font-size: clamp(2.5rem, 11vw, 4.5rem); line-height: .95; }
+.bm-hero-title span { display: block; }
+.bm-hero-title .bm-hero-amp { font-size: .55em; line-height: 1.2; }
+.bm-hero-sub { max-width: 29ch; font-size: .9rem; }
+.bm-hero-visual { width: min(38vw, 170px); }
+.bm-bloom-stage { width: 100%; margin: 0; }
+.bm-bloom-frame { background: transparent; }
+.bm-bloom-caption { order: -1; font-size: .75rem; padding: 0; }
+.bm-save-date { display: grid; justify-items: center; gap: 1.5rem; }
+.bm-save-date .bm-countdown { width: min(100%, 26rem); }
+.bm-wishes-list .wish-card { justify-items: center; text-align: center; }
+.bm-wishes-list .wish-card p { margin-inline: auto; }
+.bm-footer { text-align: center; }
+.bm-footer-bar, .bm-footer .studio-footer-links { justify-content: center; }
+.bm-rsvp-envelope { max-width: 40rem; margin-inline: auto; }
+.bm-rsvp-envelope summary { cursor: pointer; display: inline-block; padding: 1rem 2rem; border: 1px solid var(--bm-rule-strong); color: var(--bm-rose-deep); }
+.bm-rsvp-envelope .bm-form { padding: 2rem 0 0; background: transparent; text-align: left; }
+.bm-rsvp-envelope:not([open]) > .bm-form { display: none; }

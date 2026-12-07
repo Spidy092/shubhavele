@@ -1293,8 +1293,6 @@ export function wireInvitation(root: HTMLElement) {
     const soundHint = root.querySelector<HTMLElement>('[data-sound-hint]');
     if (sound) sound.hidden = false;
     let started = false;
-    let loadAttempted = false;
-    let removeFirstGesture: (() => void) | undefined;
     const syncMusic = () => {
       const playing = !audio.paused;
       const label = playing ? 'Pause music' : 'Play music';
@@ -1310,8 +1308,6 @@ export function wireInvitation(root: HTMLElement) {
     };
     const markStarted = () => {
       started = true;
-      removeFirstGesture?.();
-      removeFirstGesture = undefined;
       if (soundHint) soundHint.hidden = true;
     };
     const playMusic = async () => {
@@ -1320,12 +1316,12 @@ export function wireInvitation(root: HTMLElement) {
         await audio.play();
         status('');
       } catch {
-        if (audio.paused) status('Music could not play. Use Play music to try again.');
+        syncMusic();
       }
     };
     if (isWedding) {
       startMusic = () => {
-        if (!started) {
+        if (!started && navigator.userActivation.isActive) {
           markStarted();
           void playMusic();
         }
@@ -1343,46 +1339,6 @@ export function wireInvitation(root: HTMLElement) {
         if (audio.paused) void playMusic();
         else audio.pause();
       });
-    }
-    if (audioAutoplayOnce) {
-      const onFirstGesture = (event: Event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest('[data-music], [data-pp-music-fab]')) {
-          removeFirstGesture?.();
-          removeFirstGesture = undefined;
-          return;
-        }
-        startMusic();
-      };
-      document.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
-      document.addEventListener('keydown', onFirstGesture, { capture: true });
-      removeFirstGesture = () => {
-        document.removeEventListener('pointerdown', onFirstGesture, { capture: true });
-        document.removeEventListener('keydown', onFirstGesture, { capture: true });
-      };
-
-      if (!loadAttempted) {
-        loadAttempted = true;
-        audio.volume = 0.35;
-        try {
-          const playResult = audio.play();
-          if (playResult && typeof playResult.then === 'function') {
-            playResult.then(
-              () => {
-                markStarted();
-                console.info('[wedding-music] load autoplay allowed');
-              },
-              (error: unknown) => {
-                const reason = error instanceof Error ? error.name : 'Blocked';
-                console.info(`[wedding-music] load autoplay rejected (${reason}); waiting for user gesture`);
-              },
-            );
-          }
-        } catch (error: unknown) {
-          const reason = error instanceof Error ? error.name : 'Blocked';
-          console.info(`[wedding-music] load autoplay rejected (${reason}); waiting for user gesture`);
-        }
-      }
     }
     window.addEventListener('pagehide', () => audio.pause());
   }

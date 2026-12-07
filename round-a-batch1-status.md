@@ -1,0 +1,9 @@
+# Round A, Batch 1 — 2026-12-07
+
+Implemented locally: Blush Minimal's centred single-column hero, compact names and copy, interactive SVG bloom, Save the Date section with date, venue, countdown, actions and calendar link; centred wishes and footer; unboxed RSVP form behind a native details envelope. Existing event data remains unchanged. Added optional `assets.couple` and `assets.venue` (`src`, `alt`) to the template schema; the existing top-level `venue` remains a text field. No image wiring for other batches.
+
+Music: the shared client attempted playback during automatic opening without user activation, and a rejected promise wrote the error into a general status region. The referenced MP3 exists and is recognized as MPEG audio. Removed load autoplay, gated automatic start on active user activation, and stopped publishing playback errors as page text. FAB remains the playback toggle. Browser playback has not been verified.
+
+Verification: Node 24.22.1; `npm run check` passed with 0 errors, 0 warnings, 81 hints; `npm run build` passed with 22 pages; `git diff --check` passed. The original Node 22.23.3 is below Astro's minimum 22.23.4. Playwright could not start its preview server (sandbox prohibits socket creation); direct Chromium launch also failed with `setsockopt: Operation not permitted`. Therefore 390px/desktop screenshots, hero measurements, real playback, countdown, RSVP, motion, all-template checks, full suite, Impeccable and independent visual review remain unverified. Existing tests also encode the previous hero layout and will need review against the new brief.
+
+Baseline probe for Blush Minimal: 53 words, 5 blocks, name width 87.9% and text height 57.7% at 390px. After measurements unavailable. The requested `/data/home/round-a-batch1-status.md` lies outside writable sandbox roots; this report is stored in the repository instead. No commit, push or deployment.

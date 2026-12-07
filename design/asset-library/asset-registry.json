@@ -982,7 +982,7 @@
   "creator": "Shubhavele project",
   "method": "Procedural SVG compositing rendered and exported to 506x506 WebP via sharp in scripts/generate-premium-art.mjs",
   "rights": "Fictional demo artwork; original procedural art, no third-party source.",
-  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside — the first meeting."
+  "artDirection": "Square centered 1:1 framing in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside \u2014 the first meeting."
  },
  {
   "asset": "public/art/naadu-photo-1-small.webp",
@@ -991,7 +991,7 @@
   "creator": "Shubhavele project",
   "method": "Procedural SVG compositing rendered and exported to 380x380 WebP via sharp in scripts/generate-premium-art.mjs",
   "rights": "Fictional demo artwork; original procedural art, no third-party source.",
-  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside — the first meeting."
+  "artDirection": "Compact 380w square mobile crop matching the main composition in flat sunlit vector tones. Two people at a small village tea shop counter with glasses of chai between them, warm evening light, palm outside \u2014 the first meeting."
  },
  {
   "asset": "public/art/naadu-photo-2.webp",
@@ -1076,12 +1076,12 @@
   "rights": "VibeWave 100% royalty-free and non-copyrighted license; cleared for commercial wedding and digital invitation use with no signup or royalties.",
   "template": "petal-post",
   "shortlist": [
-   "Hindi 1 (Mood Pick): Din Shagna Da — Jasleen Royal, Neeraj Rajawat (Phillauri) — https://open.spotify.com/track/7oxCMxoXa8n3fCcuJUxEys | https://www.jiosaavn.com/song/din-shagna-da/Bw0DZyBmX3c",
-   "Hindi 2: Raataan Lambiyan — Jubin Nautiyal & Asees Kaur (Shershaah) — https://www.youtube.com/watch?v=Dm6YRJHy64c",
-   "Hindi 3: Kudmayi — Pritam, Sachet Tandon / Shahid Mallya (Rocky Aur Rani Kii Prem Kahaani) — https://open.spotify.com/track/2uEgOtPGQzVzLrodf5zjb3",
-   "English 1: Perfect — Ed Sheeran — https://open.spotify.com/track/0tgVpDi06FyKpA1z0VMD4v",
-   "English 2: A Thousand Years — Christina Perri — https://open.spotify.com/track/6lanRgr6wXibZr8KgzXxBl",
-   "English 3: Canon in D Major — Johann Pachelbel (public-domain composition; Kevin MacLeod CC-BY recording) — https://commons.wikimedia.org/wiki/File:Canon_in_D_Major_(ISRC_USUAN1100301).mp3"
+   "Hindi 1 (Mood Pick): Din Shagna Da \u2014 Jasleen Royal, Neeraj Rajawat (Phillauri) \u2014 https://open.spotify.com/track/7oxCMxoXa8n3fCcuJUxEys | https://www.jiosaavn.com/song/din-shagna-da/Bw0DZyBmX3c",
+   "Hindi 2: Raataan Lambiyan \u2014 Jubin Nautiyal & Asees Kaur (Shershaah) \u2014 https://www.youtube.com/watch?v=Dm6YRJHy64c",
+   "Hindi 3: Kudmayi \u2014 Pritam, Sachet Tandon / Shahid Mallya (Rocky Aur Rani Kii Prem Kahaani) \u2014 https://open.spotify.com/track/2uEgOtPGQzVzLrodf5zjb3",
+   "English 1: Perfect \u2014 Ed Sheeran \u2014 https://open.spotify.com/track/0tgVpDi06FyKpA1z0VMD4v",
+   "English 2: A Thousand Years \u2014 Christina Perri \u2014 https://open.spotify.com/track/6lanRgr6wXibZr8KgzXxBl",
+   "English 3: Canon in D Major \u2014 Johann Pachelbel (public-domain composition; Kevin MacLeod CC-BY recording) \u2014 https://commons.wikimedia.org/wiki/File:Canon_in_D_Major_(ISRC_USUAN1100301).mp3"
   ]
  },
  {
@@ -1407,5 +1407,509 @@
   "method": "Generated illustration, resized to 506w and 380w WebP",
   "rights": "Fictional demo art. No text in image.",
   "artDirection": "Compact 380x253 landscape mobile crop matching The Ivory Lawn floral arches and Bandra sea horizon."
+ },
+ {
+  "asset": "public/art/emerald-arch-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft watercolour and flat illustration of Aarav Nair and Diya Shetty, full body, standing under a peacock-feather arch with marigold garlands; Aarav in a deep emerald sherwani with gold embroidery and round glasses, Diya in a gold-embroidered emerald lehenga with a gold nose pin and jasmine in her hair; deep emerald and gold on warm ivory."
+ },
+ {
+  "asset": "public/art/emerald-arch-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the emerald-arch couple portrait, same peacock-arch scene and deep emerald and gold palette."
+ },
+ {
+  "asset": "public/art/emerald-arch-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft watercolour mandap scene: a golden pavilion under a geometric peacock-feather arch in deep emerald and gold, draped with marigold garlands and brass lamps, palm trees and warm evening light; no people."
+ },
+ {
+  "asset": "public/art/emerald-arch-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the emerald-arch mandap scene, same peacock arch, golden pavilion and marigold garlands."
+ },
+ {
+  "asset": "public/art/lotus-lights-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft watercolour of a couple by a lotus pond at dusk, full body, holding a small lit brass lamp together; bride in a blush-pink silk saree with gold border and jasmine in her hair, groom in a cream kurta with a rose-pink stole; pink lotus, floating lamps and deep teal-green water."
+ },
+ {
+  "asset": "public/art/lotus-lights-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the lotus-lights couple portrait, same lotus pond at dusk and blush-pink and teal palette."
+ },
+ {
+  "asset": "public/art/lotus-lights-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft watercolour lotus-pond mandap scene at dusk: a pavilion with pink drapes and flowers beside a lotus pond, a brass bowl of floating lamps in the foreground, a palace behind; rose pink, gold and deep teal-green; no people."
+ },
+ {
+  "asset": "public/art/lotus-lights-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the lotus-lights mandap scene, same lotus pond, pavilion and floating lamps."
+ },
+ {
+  "asset": "public/art/mallige-morning-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 flat illustration with soft gradients of Kavya and Rohan, full body, on a teak verandah at dawn; Kavya in an ivory silk saree with a long jasmine braid, Rohan in a cream shirt and veshti, a small lit brass lamp between them; marigold, leaf green and deep green on cream, palm trees and banana leaves."
+ },
+ {
+  "asset": "public/art/mallige-morning-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the mallige-morning couple portrait, same teak verandah at dawn and ivory, green and marigold palette."
+ },
+ {
+  "asset": "public/art/mallige-morning-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 flat illustration with soft gradients of a wedding mandap on a teak verandah in a botanical garden at dawn, ivory jasmine curtains, a hanging brass lamp, marigold garlands and green leaves; no people."
+ },
+ {
+  "asset": "public/art/mallige-morning-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the mallige-morning mandap scene, same teak verandah, jasmine curtains and brass lamp."
+ },
+ {
+  "asset": "public/art/marigold-courtyard-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 rich painted illustration of Tara and Arjun, full body, in a sunlit haveli courtyard under a marigold canopy; Tara in a marigold yellow lehenga with a marigold gajra, Arjun in a rust sherwani with a cream safa, carved wooden lovebirds above them; marigold, terracotta and leaf green on cream."
+ },
+ {
+  "asset": "public/art/marigold-courtyard-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the marigold-courtyard couple portrait, same haveli courtyard, marigold canopy and carved lovebirds."
+ },
+ {
+  "asset": "public/art/marigold-courtyard-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 rich painted illustration of a wedding mandap in a sunlit Rajasthani haveli courtyard, a marigold canopy over carved wooden pillars, marigold garlands, terracotta walls and domes; no people."
+ },
+ {
+  "asset": "public/art/marigold-courtyard-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the marigold-courtyard mandap scene, same marigold canopy, carved pillars and terracotta walls."
+ },
+ {
+  "asset": "public/art/mysuru-royal-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 rich painted illustration in Mughal miniature warmth of Ira and Dhruv, full body, framed by a sandstone palace arch; Ira in a garnet silk saree with gold temple jewellery, Dhruv in a cream sherwani with gold buttons and a turban; jasmine garlands and warm lamp glow, gold and cream on near-black."
+ },
+ {
+  "asset": "public/art/mysuru-royal-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the mysuru-royal couple portrait, same sandstone arch, garnet silk and gold palette."
+ },
+ {
+  "asset": "public/art/mysuru-royal-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 rich painted illustration in Mughal miniature warmth of a wedding mandap in a palace courtyard at night, sandstone arches, garnet silk drapes, jasmine garlands and brass lamps; gold and cream on near-black, warm lamp glow; no people."
+ },
+ {
+  "asset": "public/art/mysuru-royal-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the mysuru-royal mandap scene, same palace courtyard, garnet drapes and jasmine garlands."
+ },
+ {
+  "asset": "public/art/naadu-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft-line storybook illustration of Anand and Divya, full body, in a Kerala village with paddy fields; Anand in a cream shirt and mundu, Divya in a cream-and-gold kasavu saree with jasmine in her hair and small gold earrings, a little blue train and coconut palms behind them; warm cream, terracotta and sunny yellow."
+ },
+ {
+  "asset": "public/art/naadu-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the naadu couple portrait, same Kerala village, blue train and coconut palms."
+ },
+ {
+  "asset": "public/art/naadu-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft-line storybook illustration of a wedding pandal on a Kerala village green, coconut palms and banana stems, a marigold toran, paddy fields behind; warm cream, terracotta and sunny yellow, morning light; no people."
+ },
+ {
+  "asset": "public/art/naadu-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the naadu mandap scene, same village green pandal, coconut palms and marigold toran."
+ },
+ {
+  "asset": "public/art/peacock-hall-3d-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft 3D-character illustration in Pixar style of Ishita and Nikhil, full body, in a peacock hall; Ishita in a teal lehenga with a peacock-feather hairpin, Nikhil in a teal sherwani with gold buttons; peacock feathers and gold medallions around them, teal, aqua and gold on ivory."
+ },
+ {
+  "asset": "public/art/peacock-hall-3d-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the peacock-hall-3d couple portrait, same soft 3D characters, teal and gold peacock hall."
+ },
+ {
+  "asset": "public/art/peacock-hall-3d-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft 3D-style illustration of a wedding hall interior, a teal and gold medallion ceiling, feather-inlaid pillars, jasmine garlands and gold sparks in the air; teal, aqua and gold on ivory; no people."
+ },
+ {
+  "asset": "public/art/peacock-hall-3d-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the peacock-hall-3d hall interior, same teal and gold medallion ceiling and feather-inlaid pillars."
+ },
+ {
+  "asset": "public/art/petal-post-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft watercolour illustration of Naina and Vihaan, full body, in a botanical garden; Naina in a blush pink lehenga with a rose in her hair, Vihaan in a blush sherwani, a rose-coloured envelope with a wax seal and scattered petals beside them; blush, rose and gold, soft petals in the air."
+ },
+ {
+  "asset": "public/art/petal-post-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the petal-post couple portrait, same botanical garden, blush pink and rose palette."
+ },
+ {
+  "asset": "public/art/petal-post-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft watercolour illustration of a wedding gazebo in a botanical garden, rose arches, scattered petals and a glasshouse behind; blush, rose and gold, soft morning light; no people."
+ },
+ {
+  "asset": "public/art/petal-post-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the petal-post gazebo scene, same rose arches, scattered petals and glasshouse."
+ },
+ {
+  "asset": "public/art/sealed-in-gold-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 painted portrait illustration of Rhea and Kabir, full body, in a gilded courtyard; Rhea in a crimson lehenga with gold jhumka earrings, Kabir in a crimson sherwani, a deep crimson letter fold with an embossed gold wax seal between them; crimson and gold on ivory, warm gold light."
+ },
+ {
+  "asset": "public/art/sealed-in-gold-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the sealed-in-gold couple portrait, same gilded courtyard, crimson and gold palette."
+ },
+ {
+  "asset": "public/art/sealed-in-gold-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 painted illustration of a wedding mandap in a gilded courtyard, crimson drapes, a large gold seal motif and brass lamps; crimson and gold on ivory, warm gold light; no people."
+ },
+ {
+  "asset": "public/art/sealed-in-gold-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the sealed-in-gold mandap scene, same crimson drapes, gold seal motif and brass lamps."
+ },
+ {
+  "asset": "public/art/silk-and-kolam-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 hand-painted watercolour illustration of Meera and Karthik, full body, at a heritage doorstep; Meera in a wine-coloured silk saree with jasmine in her hair and henna on her hands, Karthik in a cream veshti and angavastram, a white kolam drawn on terracotta tiles at their feet; gold, terracotta and wine on cream."
+ },
+ {
+  "asset": "public/art/silk-and-kolam-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the silk-and-kolam couple portrait, same heritage doorstep, wine silk and kolam."
+ },
+ {
+  "asset": "public/art/silk-and-kolam-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 hand-painted watercolour illustration of a wedding mandapam in a South Indian heritage museum, carved wooden pillars, a white kolam at the doorstep, brass lamps and folded wine-coloured silk; gold, terracotta and wine on cream; no people."
+ },
+ {
+  "asset": "public/art/silk-and-kolam-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the silk-and-kolam mandapam scene, same carved pillars, kolam and brass lamps."
+ },
+ {
+  "asset": "public/art/temple-doors-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 hand-painted watercolour illustration of Saanvi and Aditya, full body, before carved temple doors; Saanvi in a maroon temple silk saree with gold temple jewellery and jasmine in her hair, Aditya in a cream dhoti and angavastram; gold lotus accents, maroon and gold on cream."
+ },
+ {
+  "asset": "public/art/temple-doors-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the temple-doors couple portrait, same carved temple doors, maroon silk and gold palette."
+ },
+ {
+  "asset": "public/art/temple-doors-mandap.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 hand-painted watercolour illustration of a wedding mandapam in a South Indian temple, carved sandstone pillars, gold lotus accents, marigold torans and a temple gopuram behind; maroon and gold on cream; no people."
+ },
+ {
+  "asset": "public/art/temple-doors-mandap-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the temple-doors mandapam scene, same carved pillars, gold lotus and gopuram."
+ },
+ {
+  "asset": "public/art/woodland-birthday-child.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft-line storybook illustration of Tara, seven, in an orange party dress with a sky-blue bow, a friendly fox beside her, in a woodland; orange, sky blue and leaf green on cream."
+ },
+ {
+  "asset": "public/art/woodland-birthday-child-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the woodland-birthday child portrait, same orange dress, blue bow and fox friend."
+ },
+ {
+  "asset": "public/art/woodland-birthday-party.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft-line storybook illustration of a woodland birthday party, a candlelit cake with exactly seven candles on a tree stump, bunting between trees and a fox watching; orange, sky blue and leaf green on cream, warm afternoon light."
+ },
+ {
+  "asset": "public/art/woodland-birthday-party-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the woodland-birthday party scene, same seven-candle cake, bunting and fox."
+ },
+ {
+  "asset": "public/art/nam-mane-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 flat illustration with soft gradients of Ananya and Kiran, full body, at the teak doorway of their new home; Ananya in a green silk saree, Kiran in a cream kurta, a lit brass lamp between them and a mango-leaf toran above the door; terracotta, cream and gold, sunlit courtyard."
+ },
+ {
+  "asset": "public/art/nam-mane-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the nam-mane homeowners portrait, same teak doorway, brass lamp and mango-leaf toran."
+ },
+ {
+  "asset": "public/art/nam-mane-ritual.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 flat illustration with soft gradients of a housewarming ritual at a sunlit courtyard home, a mango-leaf toran over the doorway, a brass lamp, milk boiling over in a pot and a rangoli at the doorstep; terracotta, cream and gold; no people."
+ },
+ {
+  "asset": "public/art/nam-mane-ritual-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the nam-mane ritual scene, same mango-leaf toran, boiling milk and rangoli."
+ },
+ {
+  "asset": "public/art/little-moon-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 soft illustration of Nila and Dev, full body, in a moon garden at night; Nila in a lavender dress with a silver crescent hairpin, Dev in a navy kurta, a silver crescent moon and blue clouds above them; navy, lavender and moon gold."
+ },
+ {
+  "asset": "public/art/little-moon-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 380x475 small crop of the little-moon parents portrait, same moon garden, lavender dress and crescent moon."
+ },
+ {
+  "asset": "public/art/little-moon-garden.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 soft illustration of a moon garden at night, a silver crescent moon among blue clouds, stars and two tea cups on a small table; navy, lavender and moon gold; no people."
+ },
+ {
+  "asset": "public/art/little-moon-garden-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 380x253 small crop of the little-moon garden scene, same crescent moon, blue clouds and tea cups."
  }
 ]
