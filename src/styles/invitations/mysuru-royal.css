@@ -81,14 +81,34 @@
 /* ---------- Typography & Sections ---------- */
 .mr-main {
   position: relative;
+  z-index: 2;
 }
 
 .mr-section {
+  position: relative;
   width: var(--mr-wrap);
   max-width: 54rem;
   margin-inline: auto;
   padding: 46px 0 14px;
   text-align: center;
+}
+
+.mr-section:nth-of-type(even) {
+  background-color: #1b150f;
+  box-shadow: 0 0 0 100vmax #1b150f;
+  clip-path: inset(0 -100vmax);
+  padding-bottom: 42px;
+}
+
+.mr-join-art {
+  position: absolute;
+  top: -18px;
+  right: 0;
+  width: 68px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.65;
 }
 
 @media (min-width: 760px) {
@@ -908,20 +928,38 @@ html:not(.js) .layer-right {
 
 /* ---------- 7. Gallery ---------- */
 .mr-gallery {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
   margin-top: 22px;
+  margin-inline: -16px;
+  padding: 4px 22px 10px;
+  scrollbar-width: thin;
 }
 
-@media (min-width: 620px) {
+@media (min-width: 760px) {
   .mr-gallery {
+    display: grid;
     grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    overflow-x: visible;
+    margin-inline: 0;
+    padding: 0;
   }
 }
 
 .mr-gallery figure {
+  flex: 0 0 76%;
+  scroll-snap-align: center;
   margin: 0;
+  position: relative;
+}
+
+@media (min-width: 760px) {
+  .mr-gallery figure {
+    flex: none;
+  }
 }
 
 .mr-gallery-trigger {
@@ -929,7 +967,9 @@ html:not(.js) .layer-right {
   width: 100%;
   padding: 0;
   background: transparent;
-  border: 0;
+  border: 1.5px solid var(--mr-gold);
+  border-radius: 999px 999px 14px 14px;
+  overflow: hidden;
   cursor: pointer;
   transition: transform 0.25s ease;
 }
@@ -939,16 +979,26 @@ html:not(.js) .layer-right {
 }
 
 .mr-gallery-trigger img {
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
+  display: block;
+  width: 100%;
 }
 
 .mr-gallery figcaption {
-  margin-top: 8px;
+  position: relative;
+  z-index: 2;
+  margin: -18px auto 0;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #14100c;
+  border: 1px solid var(--mr-gold);
   font-family: var(--mr-serif);
   font-style: italic;
-  color: var(--mr-muted);
-  font-size: 1.02rem;
+  color: var(--mr-gold-hi);
+  font-size: 0.96rem;
 }
 
 .mr-hint {
@@ -1025,6 +1075,63 @@ html:not(.js) .layer-right {
 }
 
 /* ---------- 9. RSVP ---------- */
+.mr-rsvp-envelope {
+  margin-top: 18px;
+}
+
+html:not(.js) .mr-rsvp-seal-btn {
+  display: none;
+}
+
+.mr-rsvp-seal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(360px, 100%);
+  margin: 0 auto;
+  padding: 22px 20px;
+  border: 1.5px solid var(--mr-gold);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #241b13 0%, #17120d 100%);
+  color: var(--mr-ivory);
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+
+.mr-rsvp-seal-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--mr-gold-hi);
+}
+
+.mr-rsvp-seal-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--mr-gold);
+  color: #14100c;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.mr-rsvp-seal-title {
+  font-family: var(--mr-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--mr-gold-hi);
+}
+
+.mr-rsvp-seal-sub {
+  font-size: 0.86rem;
+  color: var(--mr-muted);
+}
+
+.mr-rsvp-panel {
+  margin-top: 18px;
+}
+
 .mr-rsvp-form {
   text-align: left;
 }
@@ -1260,6 +1367,8 @@ html:not(.js) .layer-right {
 
 /* ---------- Demo Footer & Music FAB & Lightbox ---------- */
 .mr-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 38px 0 64px;
   border-top: 1px solid var(--mr-line);
   margin-top: 48px;
@@ -1465,4 +1574,283 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.mr-column,
+.mr-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.mr-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .mr-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.mr-cover-names,
+.mr-hero-names,
+.mr-hero-title,
+.mr-gold-names,
+.mr-env-names,
+.mr-inside-names,
+.mr-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.mr-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.mr-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.mr-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.mr-programme {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.mr-column input,
+.mr-column textarea,
+.mr-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.mr-column h1,
+.mr-column h2,
+.mr-column h3,
+.mr-column h4,
+.mr-column p,
+.mr-column blockquote,
+.mr-column li,
+.mr-column figcaption,
+.mr-column span,
+.mr-column a,
+.mr-column time,
+.mr-column dt,
+.mr-column dd,
+.mr-column cite,
+.mr-column small,
+.mr-column strong,
+.mr-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.mr-column form h1,
+.mr-column form h2,
+.mr-column form h3,
+.mr-column form p,
+.mr-column form li,
+.mr-column form span,
+.mr-column form a,
+.mr-column form label,
+.mr-column details h1,
+.mr-column details h2,
+.mr-column details h3,
+.mr-column details p,
+.mr-column details li,
+.mr-column details span,
+.mr-column details label {
+  text-align: left;
+}
+
+/* ---------- Re-centring correction: main is .mr-main (not .mr-column) ---------- */
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.mr-main,
+.mr-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.mr-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .mr-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.mr-cover-names,
+.mr-hero-names,
+.mr-hero-title,
+.mr-gold-names,
+.mr-env-names,
+.mr-inside-names,
+.mr-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.mr-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.mr-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.mr-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.mr-programme {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.mr-main input,
+.mr-main textarea,
+.mr-main select {
+  text-align: left;
+}
+
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.mr-main h1,
+.mr-main h2,
+.mr-main h3,
+.mr-main h4,
+.mr-main p,
+.mr-main blockquote,
+.mr-main li,
+.mr-main figcaption,
+.mr-main span,
+.mr-main a,
+.mr-main time,
+.mr-main dt,
+.mr-main dd,
+.mr-main cite,
+.mr-main small,
+.mr-main strong,
+.mr-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.mr-main form h1,
+.mr-main form h2,
+.mr-main form h3,
+.mr-main form p,
+.mr-main form li,
+.mr-main form span,
+.mr-main form a,
+.mr-main form label,
+.mr-main details h1,
+.mr-main details h2,
+.mr-main details h3,
+.mr-main details p,
+.mr-main details li,
+.mr-main details span,
+.mr-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.mr-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.mr-families,
+.mr-families-list,
+.mr-families-band,
+.mr-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.mr-family-col,
+.mr-family-cell,
+.mr-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

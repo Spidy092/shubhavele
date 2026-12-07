@@ -53,6 +53,11 @@ body.pp-locked {
   outline-offset: 3px;
 }
 
+.pp h2[tabindex="-1"]:focus,
+.pp h2[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 .pp-wrap {
   width: var(--pp-wrap);
   margin-inline: auto;
@@ -2222,4 +2227,150 @@ html:not(.js) [data-tap-reveal] {
     opacity: 1;
     transition: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.pp-column,
+.pp-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.pp-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .pp-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.pp-cover-names,
+.pp-hero-names,
+.pp-hero-title,
+.pp-gold-names,
+.pp-env-names,
+.pp-inside-names,
+.pp-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.pp-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.pp-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.pp-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.pp-column input,
+.pp-column textarea,
+.pp-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.pp-column h1,
+.pp-column h2,
+.pp-column h3,
+.pp-column h4,
+.pp-column p,
+.pp-column blockquote,
+.pp-column li,
+.pp-column figcaption,
+.pp-column span,
+.pp-column a,
+.pp-column time,
+.pp-column dt,
+.pp-column dd,
+.pp-column cite,
+.pp-column small,
+.pp-column strong,
+.pp-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.pp-column form h1,
+.pp-column form h2,
+.pp-column form h3,
+.pp-column form p,
+.pp-column form li,
+.pp-column form span,
+.pp-column form a,
+.pp-column form label,
+.pp-column details h1,
+.pp-column details h2,
+.pp-column details h3,
+.pp-column details p,
+.pp-column details li,
+.pp-column details span,
+.pp-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.pp-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.pp-families,
+.pp-families-list,
+.pp-families-band,
+.pp-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.pp-family-col,
+.pp-family-cell,
+.pp-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

@@ -177,6 +177,15 @@ body.bm-locked {
 }
 
 /* ---------- Soft Blush Sunlight Breeze & Single Petal Canvas (behind ALL content) ---------- */
+.bm-sunbeams {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .bm-petal-canvas {
   position: fixed;
   inset: 0;
@@ -1335,6 +1344,10 @@ html:not(.js) .bm-cover {
   margin-top: var(--space-6);
 }
 
+.bm-edit-details:not([open]) > :not(summary) {
+  display: none;
+}
+
 .bm-edit-details summary {
   display: inline-flex;
   align-items: center;
@@ -1489,4 +1502,201 @@ html:not(.js) .bm-cover {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.bm-main,
+.bm-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.bm-section {
+  padding-top: var(--space-24);
+  padding-bottom: var(--space-20);
+}
+
+@media (min-width: 768px) {
+  .bm-section {
+    padding-top: var(--space-30);
+    padding-bottom: var(--space-24);
+  }
+}
+
+/* Names + headings: big type. */
+.bm-hero-title {
+  font-size: clamp(3rem, 10vw, 4.75rem);
+}
+
+.bm-section-title {
+  font-size: clamp(2.5rem, 7vw, 3.75rem);
+}
+
+.bm-section-head {
+  justify-items: center;
+}
+
+.bm-lead {
+  margin-inline: auto;
+}
+
+.bm-hero-sub {
+  margin-inline: auto;
+}
+
+.bm-hero-canonical {
+  border-top: none;
+}
+
+.bm-hero-actions {
+  justify-content: center;
+}
+
+/* Countdown: centred row, no hairline table rules. */
+.bm-countdown {
+  max-width: 26rem;
+  margin-inline: auto;
+  border-top: none;
+  border-bottom: none;
+}
+
+.bm-cd-unit {
+  justify-items: center;
+}
+
+/* "Dear Guest" + invitation: centred, air around it. */
+.bm-guest-note {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+}
+
+/* "Save the date": unbox it — a centred line, not a strip. */
+.bm-dayof-line {
+  background: transparent;
+  padding: var(--space-3) 0;
+}
+
+.bm-dayof-line p {
+  font-size: 1.125rem;
+}
+
+/* Quote: unbox it — centred, no card, no side bar, bigger. */
+.bm-verse {
+  background: transparent;
+  border-left: none;
+  padding: var(--space-6) 0;
+}
+
+.bm-verse p {
+  font-size: clamp(1.5rem, 3.4vw, 1.9rem);
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.bm-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-4);
+  border-top: none;
+}
+
+.bm-family-row:last-child {
+  border-bottom: none;
+}
+
+.bm-family-role {
+  font-size: 0.8125rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.bm-family-name {
+  font-size: 1.25rem;
+}
+
+/* Programme rows: centred stack, no hairlines, air between events. */
+.bm-programme-row {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding-block: var(--space-6);
+  border-top: none;
+}
+
+.bm-programme-row:last-child {
+  border-bottom: none;
+}
+
+@media (min-width: 760px) {
+  .bm-programme-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bm-prog-title {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+}
+
+/* Dress-code tiles: centre their text. */
+.bm-dress-tile {
+  text-align: center;
+}
+
+.bm-programme-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* Forms stay usable: labels centred, input text left-aligned. */
+.bm-main input,
+.bm-main textarea,
+.bm-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.bm-main h1,
+.bm-main h2,
+.bm-main h3,
+.bm-main h4,
+.bm-main p,
+.bm-main blockquote,
+.bm-main li,
+.bm-main figcaption,
+.bm-main span,
+.bm-main a,
+.bm-main time,
+.bm-main dt,
+.bm-main dd,
+.bm-main cite,
+.bm-main small,
+.bm-main strong,
+.bm-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.bm-main form h1,
+.bm-main form h2,
+.bm-main form h3,
+.bm-main form p,
+.bm-main form li,
+.bm-main form span,
+.bm-main form a,
+.bm-main form label,
+.bm-main details h1,
+.bm-main details h2,
+.bm-main details h3,
+.bm-main details p,
+.bm-main details li,
+.bm-main details span,
+.bm-main details label {
+  text-align: left;
 }

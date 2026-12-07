@@ -693,7 +693,7 @@ const metaDescription = getTemplateMetaDescription(template);
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -742,6 +742,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const PETAL_COLORS = ['#d95f0e', '#e88b23', '#c0392b', '#2f6b3a', '#4e8a3e', '#f0a500'];
 
     if (petalCanvas && petalCtx) {
+      const keepOut = createTextKeepOut();
       let w = 0;
       let h = 0;
       let dpr = 1;
@@ -792,10 +793,12 @@ const metaDescription = getTemplateMetaDescription(template);
 
       const drawPetal = (p: Petal, t: number) => {
         const x = p.x + Math.sin(t / 1100 + p.phase) * p.sway * 0.55;
+        const fade = keepOut.alphaFor(x, p.y, p.s * 1.25);
+        if (fade <= 0.02) return;
         petalCtx.save();
         petalCtx.translate(x, p.y);
         petalCtx.rotate(p.rot + Math.sin(t / 800 + p.phase) * 0.55);
-        petalCtx.globalAlpha = p.a;
+        petalCtx.globalAlpha = p.a * fade;
         petalCtx.fillStyle = p.c;
         petalCtx.beginPath();
         if (p.leaf) {
@@ -822,10 +825,12 @@ const metaDescription = getTemplateMetaDescription(template);
         cancelAnimationFrame(rafId);
         rafId = 0;
         lastTime = 0;
+        keepOut.refresh(true);
         petalCtx.clearRect(0, 0, w, h);
         for (let i = 0; i < Math.min(10, petals.length); i += 1) {
           drawPetal(petals[i], 0);
         }
+        keepOut.clear(petalCtx);
       };
 
       const loop = (t: number) => {
@@ -836,6 +841,7 @@ const metaDescription = getTemplateMetaDescription(template);
         }
         const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0.016;
         lastTime = t;
+        keepOut.refresh();
         petalCtx.clearRect(0, 0, w, h);
         for (let i = 0; i < petals.length; i += 1) {
           const p = petals[i];
@@ -844,6 +850,7 @@ const metaDescription = getTemplateMetaDescription(template);
           if (p.y > h + 40) petals[i] = makePetal(false);
           drawPetal(p, t);
         }
+        keepOut.clear(petalCtx);
         rafId = requestAnimationFrame(loop);
       };
 

@@ -73,6 +73,7 @@ const metaDescription = getTemplateMetaDescription(template);
     data-autoplay-ms="6200"
   >
     <!-- Stained-glass church light & subtle blossom drift canvas behind ALL content -->
+    <div class="ci-sunbeams" data-ci-sunbeams aria-hidden="true"></div>
     <canvas
       class="ci-glass-canvas"
       data-ci-stained-glass
@@ -651,7 +652,7 @@ const metaDescription = getTemplateMetaDescription(template);
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -1005,9 +1006,11 @@ const metaDescription = getTemplateMetaDescription(template);
     }
 
     /* ---------- 4. Stained-Glass Light Drift Canvas (scroll-reactive, safe contrast >4.5:1) ---------- */
+    const sunbeamsEl = root.querySelector<HTMLElement>('[data-ci-sunbeams]');
     const glassCanvas = root.querySelector<HTMLCanvasElement>('[data-ci-stained-glass]');
     const glassCtx = glassCanvas?.getContext('2d');
     if (glassCanvas && glassCtx) {
+      const keepOut = createTextKeepOut();
       interface LightMote {
         x: number;
         y: number;
@@ -1078,34 +1081,32 @@ const metaDescription = getTemplateMetaDescription(template);
       };
 
       const drawFrame = (tSec: number) => {
+        keepOut.refresh();
         glassCtx.clearRect(0, 0, width, height);
 
-        // Two sweeping stained-glass cathedral sunbeams that drift with time AND scroll
+        // Two sweeping stained-glass cathedral sunbeams on the CSS backdrop behind the canvas
         const sweepOffset = scrollRatio * width * 0.38 + Math.sin(tSec * 0.65) * 42;
         const bloomBoost = 0.08 + scrollRatio * 0.09;
+        if (sunbeamsEl) {
+          const b1x = Math.round(width * 0.24 + sweepOffset);
+          const b1y = Math.round(height * 0.28);
+          const b2x = Math.round(width * 0.78 - sweepOffset * 0.75);
+          const b2y = Math.round(height * 0.66);
+          const a1 = (0.17 + bloomBoost * 0.4).toFixed(3);
+          const a2 = (0.14 + bloomBoost * 0.35).toFixed(3);
+          sunbeamsEl.style.backgroundImage =
+            `radial-gradient(65vmax 65vmax at ${b1x}px ${b1y}px, rgba(226, 184, 108, ${a1}) 0%, rgba(226, 184, 108, 0) 68%), ` +
+            `radial-gradient(58vmax 58vmax at ${b2x}px ${b2y}px, rgba(214, 148, 134, ${a2}) 0%, rgba(214, 148, 134, 0) 68%)`;
+        }
 
-        const drawBeam = (cx: number, cy: number, radius: number, rgb: string, alpha: number) => {
-          const grad = glassCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-          grad.addColorStop(0, `rgba(${rgb}, ${alpha.toFixed(3)})`);
-          grad.addColorStop(0.55, `rgba(${rgb}, ${(alpha * 0.45).toFixed(3)})`);
-          grad.addColorStop(1, `rgba(${rgb}, 0)`);
-          glassCtx.fillStyle = grad;
-          glassCtx.beginPath();
-          glassCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-          glassCtx.fill();
-        };
-
-        drawBeam(width * 0.24 + sweepOffset, height * 0.28, Math.max(width, height) * 0.44, '226, 184, 108', 0.17 + bloomBoost * 0.4);
-        drawBeam(width * 0.78 - sweepOffset * 0.75, height * 0.66, Math.max(width, height) * 0.4, '214, 148, 134', 0.14 + bloomBoost * 0.35);
-
-        // Drifting stained-glass light motes — dimmed and smaller in the central reading lane
+        // Drifting stained-glass light motes — clear of text line boxes
         for (let i = 0; i < motes.length; i += 1) {
           const m = motes[i];
-          const inTextLane = m.x > width * 0.2 && m.x < width * 0.8;
-          const dim = inTextLane ? 0.58 : 1;
-          const radius = m.r * (inTextLane ? 0.76 : 1) * (1 + scrollRatio * 0.18);
+          const radius = m.r * (1 + scrollRatio * 0.18);
+          const fade = keepOut.alphaFor(m.x, m.y, radius);
+          if (fade <= 0.02) continue;
           const pulse = 0.82 + 0.18 * Math.sin(tSec * 1.4 + m.phase);
-          const alpha = m.alpha * dim * pulse;
+          const alpha = m.alpha * pulse * fade;
 
           const grad = glassCtx.createRadialGradient(m.x, m.y, 0, m.x, m.y, radius);
           grad.addColorStop(0, `rgba(${m.tint}, ${alpha.toFixed(3)})`);
@@ -1115,6 +1116,7 @@ const metaDescription = getTemplateMetaDescription(template);
           glassCtx.arc(m.x, m.y, radius, 0, Math.PI * 2);
           glassCtx.fill();
         }
+        keepOut.clear(glassCtx);
       };
 
       const loop = (now: number) => {

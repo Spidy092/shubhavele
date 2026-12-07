@@ -546,7 +546,7 @@ html:not(.js) .lm-clouds {
   font-size: 0.72rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--lavender);
+  color: var(--lavender-bright);
   font-weight: 700;
 }
 
@@ -1177,6 +1177,8 @@ html:not(.js) .lm-clouds {
 
 /* ---------- 13. Demo Footer ---------- */
 .lm-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 36px 0 68px;
   border-top: 1px solid rgba(158, 168, 228, 0.28);
   margin-top: 48px;
@@ -1398,4 +1400,109 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.lm-column,
+.lm-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.lm-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .lm-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.lm-cover-names,
+.lm-hero-names,
+.lm-hero-title,
+.lm-gold-names,
+.lm-env-names,
+.lm-inside-names,
+.lm-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.lm-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.lm-lead {
+  margin-inline: auto;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.lm-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.lm-column input,
+.lm-column textarea,
+.lm-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.lm-column h1,
+.lm-column h2,
+.lm-column h3,
+.lm-column h4,
+.lm-column p,
+.lm-column blockquote,
+.lm-column li,
+.lm-column figcaption,
+.lm-column span,
+.lm-column a,
+.lm-column time,
+.lm-column dt,
+.lm-column dd,
+.lm-column cite,
+.lm-column small,
+.lm-column strong,
+.lm-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.lm-column form h1,
+.lm-column form h2,
+.lm-column form h3,
+.lm-column form p,
+.lm-column form li,
+.lm-column form span,
+.lm-column form a,
+.lm-column form label,
+.lm-column details h1,
+.lm-column details h2,
+.lm-column details h3,
+.lm-column details p,
+.lm-column details li,
+.lm-column details span,
+.lm-column details label {
+  text-align: left;
 }

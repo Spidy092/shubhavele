@@ -453,6 +453,11 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 11. Gallery section -->
       <section aria-labelledby="gallery-title">
+        <svg class="ea-join-art" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+          <path d="M8 32 C22 14, 42 10, 68 22" stroke="#135e48" stroke-width="1.4" />
+          <path d="M24 20 C26 12, 34 10, 38 16 C32 22, 26 22, 24 20 Z" fill="#135e48" opacity="0.5" />
+          <path d="M46 15 C50 8, 58 8, 60 15 C54 19, 48 18, 46 15 Z" fill="#b48a28" opacity="0.6" />
+        </svg>
         <p class="ea-kicker ea-rv" data-scroll-reveal>Little Previews</p>
         <h2 id="gallery-title" class="ea-title ea-rv ea-d1" data-scroll-reveal>Moments in Emerald</h2>
         <div class="ea-gallery-carousel" data-ea-gallery-carousel>
@@ -529,8 +534,20 @@ const metaDescription = getTemplateMetaDescription(template);
       <section id="rsvp" aria-labelledby="rsvp-title">
         <p class="ea-kicker ea-rv" data-scroll-reveal>Save Your Seat</p>
         <h2 id="rsvp-title" class="ea-title ea-rv ea-d1" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="ea-card ea-rv ea-arch-in ea-d2" data-scroll-reveal>
-          <form class="ea-rsvp-form" data-rsvp>
+        <div class="ea-rsvp-envelope ea-rv ea-arch-in ea-d2" data-scroll-reveal data-rsvp-envelope>
+          <button
+            type="button"
+            class="ea-rsvp-seal-btn"
+            data-rsvp-open
+            aria-expanded="false"
+            aria-controls="ea-rsvp-panel"
+          >
+            <span class="ea-rsvp-seal-badge" aria-hidden="true">✦</span>
+            <span class="ea-rsvp-seal-title" data-en="Open RSVP card" data-kn="ಉಪಸ್ಥಿತಿ ಪತ್ರ ತೆರೆಯಿರಿ">Open RSVP card</span>
+            <span class="ea-rsvp-seal-sub">Tap the emerald seal to confirm your seat</span>
+          </button>
+          <div id="ea-rsvp-panel" class="ea-card ea-rsvp-panel" data-rsvp-panel>
+            <form class="ea-rsvp-form" data-rsvp>
             <div class="ea-rsvp-rows">
               {template.schedule.map((entry, index) => (
                 <div class="ea-rsvp-row" data-rsvp-row>
@@ -570,7 +587,8 @@ const metaDescription = getTemplateMetaDescription(template);
               <button type="submit" class="cta ea-btn ea-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">Confirm RSVP (demo)</button>
             </div>
             <p class="ea-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
+            </form>
+          </div>
         </div>
       </section>
 

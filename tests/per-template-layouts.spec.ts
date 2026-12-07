@@ -1283,6 +1283,7 @@ test('criterion 5: button inventory maps every button to a real action on all 14
     'naSip',
     'naPunch',
     'tapReveal',
+    'rsvpOpen',
   ]);
   const allowedKeyPattern =
     /CoverOpen$|LbClose$|GalleryItem$|GalleryPrev$|GalleryNext$|LbPrev$|LbNext$|CarouselPrev$|CarouselNext$|CarouselDot$|MusicFab$|ShareFab$/;

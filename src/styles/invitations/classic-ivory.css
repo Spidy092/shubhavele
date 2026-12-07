@@ -1408,6 +1408,10 @@ html.js .ci-page-folio:not(.is-turned) .ci-page-leaf {
   background-color: var(--ci-paper-2);
 }
 
+.ci-edit-details:not([open]) > :not(summary) {
+  display: none;
+}
+
 .ci-edit-details summary {
   min-height: 44px;
   display: flex;
@@ -1539,4 +1543,162 @@ html.js .ci-page-folio:not(.is-turned) .ci-page-leaf {
     transform: none !important;
     opacity: 1 !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.ci-main,
+.ci-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.ci-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .ci-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.ci-cover-names,
+.ci-hero-names,
+.ci-hero-title,
+.ci-gold-names,
+.ci-env-names,
+.ci-inside-names,
+.ci-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.ci-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.ci-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.ci-family-name {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.ci-programme-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.ci-main input,
+.ci-main textarea,
+.ci-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.ci-main h1,
+.ci-main h2,
+.ci-main h3,
+.ci-main h4,
+.ci-main p,
+.ci-main blockquote,
+.ci-main li,
+.ci-main figcaption,
+.ci-main span,
+.ci-main a,
+.ci-main time,
+.ci-main dt,
+.ci-main dd,
+.ci-main cite,
+.ci-main small,
+.ci-main strong,
+.ci-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.ci-main form h1,
+.ci-main form h2,
+.ci-main form h3,
+.ci-main form p,
+.ci-main form li,
+.ci-main form span,
+.ci-main form a,
+.ci-main form label,
+.ci-main details h1,
+.ci-main details h2,
+.ci-main details h3,
+.ci-main details p,
+.ci-main details li,
+.ci-main details span,
+.ci-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.ci-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.ci-families,
+.ci-families-list,
+.ci-families-band,
+.ci-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ci-family-col,
+.ci-family-cell,
+.ci-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

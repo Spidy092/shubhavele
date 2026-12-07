@@ -1597,6 +1597,8 @@ html.js .ph-rv.in {
 
 /* ---------- 13. Demo Footer ---------- */
 .ph-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 40px 0 68px;
   border-top: 1px solid rgba(74, 181, 165, 0.28);
   margin-top: 48px;
@@ -1886,4 +1888,162 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.ph-column,
+.ph-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.ph-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .ph-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.ph-cover-names,
+.ph-hero-names,
+.ph-hero-title,
+.ph-gold-names,
+.ph-env-names,
+.ph-inside-names,
+.ph-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.ph-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.ph-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.ph-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.ph-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.ph-column input,
+.ph-column textarea,
+.ph-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.ph-column h1,
+.ph-column h2,
+.ph-column h3,
+.ph-column h4,
+.ph-column p,
+.ph-column blockquote,
+.ph-column li,
+.ph-column figcaption,
+.ph-column span,
+.ph-column a,
+.ph-column time,
+.ph-column dt,
+.ph-column dd,
+.ph-column cite,
+.ph-column small,
+.ph-column strong,
+.ph-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.ph-column form h1,
+.ph-column form h2,
+.ph-column form h3,
+.ph-column form p,
+.ph-column form li,
+.ph-column form span,
+.ph-column form a,
+.ph-column form label,
+.ph-column details h1,
+.ph-column details h2,
+.ph-column details h3,
+.ph-column details p,
+.ph-column details li,
+.ph-column details span,
+.ph-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.ph-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.ph-families,
+.ph-families-list,
+.ph-families-band,
+.ph-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ph-family-col,
+.ph-family-cell,
+.ph-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

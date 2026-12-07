@@ -563,7 +563,7 @@ const metaDescription = getTemplateMetaDescription(template);
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -601,10 +601,17 @@ const metaDescription = getTemplateMetaDescription(template);
           isKeyboard ||
           scene?.classList.contains('skipped');
 
+        // Capture focus BEFORE the cover card becomes visibility:hidden
+        // (~280ms, CSS .rne-cover--open .rne-cover-card) - that moves
+        // focus to BODY, so checking activeElement inside the 1080ms
+        // timer would always miss. (Legibility round, 2026-12-07.)
+        const focusWasInCover =
+          document.activeElement === coverOpenBtn || cover.contains(document.activeElement);
+
         if (instant) {
           cover.classList.add('rne-cover--open', 'rne-cover--gone');
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
+          if (!initial && focusWasInCover) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
@@ -612,7 +619,7 @@ const metaDescription = getTemplateMetaDescription(template);
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('rne-cover--gone');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
+            if (focusWasInCover) {
               heroOpenBtn?.focus({ preventScroll: true });
             }
           }, 1080);
@@ -773,6 +780,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const skyCanvas = root.querySelector<HTMLCanvasElement>('[data-rne-sky]');
     const skyCtx = skyCanvas?.getContext('2d');
     if (skyCanvas && skyCtx) {
+      const keepOut = createTextKeepOut();
       interface SkyStar {
         x: number;
         y: number;
@@ -832,30 +840,19 @@ const metaDescription = getTemplateMetaDescription(template);
         });
       };
 
-      const textBoxes = () => {
-        const els = root.querySelectorAll<HTMLElement>('.rne-hero-copy, .rne-section-inner, .rne-footer');
-        const boxes: { left: number; top: number; right: number; bottom: number }[] = [];
-        for (const el of els) {
-          const r = el.getBoundingClientRect();
-          if (r.bottom < -28 || r.top > height + 28 || r.width < 1 || r.height < 1) continue;
-          boxes.push({ left: r.left - 28, top: r.top - 26, right: r.right + 28, bottom: r.bottom + 26 });
-        }
-        return boxes;
-      };
-
       const renderFrame = (timeSec: number) => {
+        keepOut.refresh();
         skyCtx.clearRect(0, 0, width, height);
-        const lanes = textBoxes();
 
         for (const s of stars) {
           if (scrollProgress < s.scrollThreshold) continue;
 
-          const inTextLane = lanes.some((b) => s.x >= b.left && s.x <= b.right && s.y >= b.top && s.y <= b.bottom);
-          const dimFactor = inTextLane ? 0.14 : 1;
-          const sizeFactor = inTextLane ? 0.48 : 1;
+          const rad = s.kind === 'mote' ? s.radius * 2.1 : s.radius * 1.45;
+          const fade = keepOut.alphaFor(s.x, s.y, rad);
+          if (fade <= 0.02) continue;
           const twinkle = 0.65 + 0.35 * Math.sin(timeSec * s.speed + s.phase);
-          const alpha = Math.min(0.88, (s.kind === 'mote' ? 0.62 : 0.78) * twinkle * dimFactor);
-          const r = s.radius * sizeFactor;
+          const alpha = Math.min(0.88, (s.kind === 'mote' ? 0.62 : 0.78) * twinkle * fade);
+          const r = s.radius;
 
           skyCtx.save();
           skyCtx.translate(s.x, s.y);
@@ -889,6 +886,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
           skyCtx.restore();
         }
+        keepOut.clear(skyCtx);
       };
 
       const tick = (ts: number) => {

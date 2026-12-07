@@ -78,6 +78,7 @@ const bloomPetals = [
     data-autoplay-ms="6600"
   >
     <!-- Soft Warm Blush Breeze & Single Floating Petal Canvas (behind ALL content) -->
+    <div class="bm-sunbeams" data-bm-sunbeams aria-hidden="true"></div>
     <canvas
       class="bm-petal-canvas"
       data-bm-petal-canvas
@@ -736,7 +737,7 @@ const bloomPetals = [
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -1123,10 +1124,12 @@ const bloomPetals = [
     }
 
     /* ---------- 4. Single Floating Petal & Warm Blush Sunlight Breeze Canvas (1 petal, never a shower) ---------- */
+    const sunbeamsEl = root.querySelector<HTMLElement>('[data-bm-sunbeams]');
     const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-bm-petal-canvas]');
     const petalCtx = petalCanvas?.getContext('2d');
 
     if (petalCanvas && petalCtx) {
+      const keepOut = createTextKeepOut();
       let width = 0;
       let height = 0;
       let dpr = 1;
@@ -1164,43 +1167,34 @@ const bloomPetals = [
       };
 
       const drawFrame = (tSec: number) => {
+        keepOut.refresh();
         petalCtx.clearRect(0, 0, width, height);
 
-        // Soft warm-blush afternoon sunbeams drifting across the paper (contrast >= 6.1:1 everywhere)
-        const breezeX = width * (0.18 + 0.64 * (0.5 + 0.5 * Math.sin(tSec * 1.15)));
-        const breezeY = height * (0.28 + 0.34 * (0.5 + 0.5 * Math.cos(tSec * 0.85)));
-        const radius = Math.max(width, height) * 0.48;
-        const grad = petalCtx.createRadialGradient(breezeX, breezeY, 0, breezeX, breezeY, radius);
-        grad.addColorStop(0, 'rgba(212, 140, 154, 0.21)');
-        grad.addColorStop(0.55, 'rgba(222, 166, 174, 0.11)');
-        grad.addColorStop(1, 'rgba(232, 188, 192, 0)');
-        petalCtx.fillStyle = grad;
-        petalCtx.fillRect(0, 0, width, height);
+        // Soft warm-blush afternoon sunbeams drifting across the paper on CSS backdrop
+        if (sunbeamsEl) {
+          const breezeX = Math.round(width * (0.18 + 0.64 * (0.5 + 0.5 * Math.sin(tSec * 1.15))));
+          const breezeY = Math.round(height * (0.28 + 0.34 * (0.5 + 0.5 * Math.cos(tSec * 0.85))));
+          const breeze2X = Math.round(width * (0.82 - 0.58 * (0.5 + 0.5 * Math.sin(tSec * 0.95))));
+          const breeze2Y = Math.round(height * (0.68 - 0.28 * (0.5 + 0.5 * Math.sin(tSec * 0.72))));
+          sunbeamsEl.style.backgroundImage =
+            `radial-gradient(64vmax 64vmax at ${breezeX}px ${breezeY}px, rgba(212, 140, 154, 0.21) 0%, rgba(222, 166, 174, 0.11) 55%, rgba(232, 188, 192, 0) 100%), ` +
+            `radial-gradient(54vmax 54vmax at ${breeze2X}px ${breeze2Y}px, rgba(226, 172, 146, 0.16) 0%, rgba(232, 188, 172, 0.07) 60%, rgba(232, 188, 172, 0) 100%)`;
+        }
 
-        const breeze2X = width * (0.82 - 0.58 * (0.5 + 0.5 * Math.sin(tSec * 0.95)));
-        const breeze2Y = height * (0.68 - 0.28 * (0.5 + 0.5 * Math.sin(tSec * 0.72)));
-        const grad2 = petalCtx.createRadialGradient(breeze2X, breeze2Y, 0, breeze2X, breeze2Y, radius * 0.85);
-        grad2.addColorStop(0, 'rgba(226, 172, 146, 0.16)');
-        grad2.addColorStop(0.6, 'rgba(232, 188, 172, 0.07)');
-        grad2.addColorStop(1, 'rgba(232, 188, 172, 0)');
-        petalCtx.fillStyle = grad2;
-        petalCtx.fillRect(0, 0, width, height);
-
-        // Draw the single drifting blush petal (dimmer across central reading lane so text contrast stays >= 7:1)
+        // Draw the single drifting blush petal (clear of text line boxes)
         const px = petal.x + Math.sin(tSec * 1.4 + petal.phase) * 24;
         const py = petal.y;
-        const inTextLane = px > width * 0.18 && px < width * 0.82;
-        const alpha = inTextLane ? 0.38 : 0.84;
         const size = width < 640 ? 15 : 20;
+        const fade = keepOut.alphaFor(px, py, size * 1.1);
 
         petalCanvas.setAttribute('data-petal-x', px.toFixed(1));
         petalCanvas.setAttribute('data-petal-y', py.toFixed(1));
 
-        if (py >= -30 && py <= height + 30) {
+        if (py >= -30 && py <= height + 30 && fade > 0.02) {
           petalCtx.save();
           petalCtx.translate(px, py);
           petalCtx.rotate(petal.rot + Math.sin(tSec * 1.8) * 0.45);
-          petalCtx.globalAlpha = alpha;
+          petalCtx.globalAlpha = 0.84 * fade;
 
           const pGrad = petalCtx.createLinearGradient(-size, -size, size, size);
           pGrad.addColorStop(0, '#f3c6cc');
@@ -1213,6 +1207,7 @@ const bloomPetals = [
           petalCtx.fill();
           petalCtx.restore();
         }
+        keepOut.clear(petalCtx);
       };
 
       const loop = (now: number) => {

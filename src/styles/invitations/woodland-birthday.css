@@ -69,6 +69,11 @@
 }
 
 /* ---------- Sections & Typography ---------- */
+.wb-main {
+  position: relative;
+  z-index: 2;
+}
+
 .wb-section {
   width: var(--wb-wrap);
   max-width: 50rem;
@@ -1005,6 +1010,8 @@ html.js .wb-rv.in {
 
 /* ---------- Footer, Music FAB, Lightbox ---------- */
 .wb-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 38px 0 64px;
   border-top: 2px dashed rgba(107, 74, 47, 0.28);
   margin-top: 48px;
@@ -1196,4 +1203,109 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.wb-main,
+.wb-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.wb-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .wb-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.wb-cover-names,
+.wb-hero-names,
+.wb-hero-title,
+.wb-gold-names,
+.wb-env-names,
+.wb-inside-names,
+.wb-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.wb-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.wb-lead {
+  margin-inline: auto;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.wb-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.wb-main input,
+.wb-main textarea,
+.wb-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.wb-main h1,
+.wb-main h2,
+.wb-main h3,
+.wb-main h4,
+.wb-main p,
+.wb-main blockquote,
+.wb-main li,
+.wb-main figcaption,
+.wb-main span,
+.wb-main a,
+.wb-main time,
+.wb-main dt,
+.wb-main dd,
+.wb-main cite,
+.wb-main small,
+.wb-main strong,
+.wb-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.wb-main form h1,
+.wb-main form h2,
+.wb-main form h3,
+.wb-main form p,
+.wb-main form li,
+.wb-main form span,
+.wb-main form a,
+.wb-main form label,
+.wb-main details h1,
+.wb-main details h2,
+.wb-main details h3,
+.wb-main details p,
+.wb-main details li,
+.wb-main details span,
+.wb-main details label {
+  text-align: left;
 }

@@ -245,7 +245,7 @@ html:not(.js) .nm-cover {
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--nm-brass-bright);
+  color: var(--nm-brass-ink);
   font-family: var(--nm-sans);
   font-size: 0.78rem;
   font-weight: 700;
@@ -262,7 +262,7 @@ html:not(.js) .nm-cover {
 
 .nm-cover-open-link:focus-visible,
 .nm-cover-skip:focus-visible {
-  outline: 2px solid var(--nm-brass-bright);
+  outline: 2px solid var(--nm-teak-dark);
   outline-offset: 4px;
 }
 
@@ -1767,4 +1767,97 @@ html:not(.js) [data-scratch-hint] {
   .nm-scene-back {
     transition-duration: 0.001s !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.nm-column,
+.nm-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.nm-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .nm-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.nm-cover-names,
+.nm-hero-names,
+.nm-hero-title,
+.nm-gold-names,
+.nm-env-names,
+.nm-inside-names,
+.nm-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.nm-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.nm-lead {
+  margin-inline: auto;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.nm-column input,
+.nm-column textarea,
+.nm-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.nm-column h1,
+.nm-column h2,
+.nm-column h3,
+.nm-column h4,
+.nm-column p,
+.nm-column blockquote,
+.nm-column li,
+.nm-column figcaption,
+.nm-column span,
+.nm-column a,
+.nm-column time,
+.nm-column dt,
+.nm-column dd,
+.nm-column cite,
+.nm-column small,
+.nm-column strong,
+.nm-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.nm-column form h1,
+.nm-column form h2,
+.nm-column form h3,
+.nm-column form p,
+.nm-column form li,
+.nm-column form span,
+.nm-column form a,
+.nm-column form label,
+.nm-column details h1,
+.nm-column details h2,
+.nm-column details h3,
+.nm-column details p,
+.nm-column details li,
+.nm-column details span,
+.nm-column details label {
+  text-align: left;
 }

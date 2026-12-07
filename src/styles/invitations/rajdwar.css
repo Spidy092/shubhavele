@@ -1384,6 +1384,10 @@ html:not(.js) .rj-cover {
   color: var(--rj-ink);
 }
 
+.rj-edit-details:not([open]) > :not(summary) {
+  display: none;
+}
+
 .rj-edit-details summary {
   display: inline-flex;
   align-items: center;
@@ -1507,4 +1511,162 @@ html:not(.js) .rj-cover {
   .js .rj-room {
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.rj-main,
+.rj-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.rj-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .rj-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.rj-cover-names,
+.rj-hero-names,
+.rj-hero-title,
+.rj-gold-names,
+.rj-env-names,
+.rj-inside-names,
+.rj-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.rj-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.rj-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.rj-family-name {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.rj-programme-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.rj-main input,
+.rj-main textarea,
+.rj-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.rj-main h1,
+.rj-main h2,
+.rj-main h3,
+.rj-main h4,
+.rj-main p,
+.rj-main blockquote,
+.rj-main li,
+.rj-main figcaption,
+.rj-main span,
+.rj-main a,
+.rj-main time,
+.rj-main dt,
+.rj-main dd,
+.rj-main cite,
+.rj-main small,
+.rj-main strong,
+.rj-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.rj-main form h1,
+.rj-main form h2,
+.rj-main form h3,
+.rj-main form p,
+.rj-main form li,
+.rj-main form span,
+.rj-main form a,
+.rj-main form label,
+.rj-main details h1,
+.rj-main details h2,
+.rj-main details h3,
+.rj-main details p,
+.rj-main details li,
+.rj-main details span,
+.rj-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.rj-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.rj-families,
+.rj-families-list,
+.rj-families-band,
+.rj-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.rj-family-col,
+.rj-family-cell,
+.rj-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

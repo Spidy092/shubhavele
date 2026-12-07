@@ -151,7 +151,7 @@ html:not(.js) .ea-cover {
   background:
     radial-gradient(380px 240px at 50% 20%, rgba(227, 200, 120, 0.14), transparent 70%),
     linear-gradient(180deg, #0d4433, #082a20);
-  transition: transform 2.9s cubic-bezier(0.23, 1, 0.32, 1) 0.2s;
+  transition: transform 2.6s cubic-bezier(0.23, 1, 0.32, 1) 0.35s;
 }
 
 .ea-cover-panel--left {
@@ -182,12 +182,13 @@ html:not(.js) .ea-cover {
   max-width: 520px;
   width: 100%;
   color: #f3ecd7;
-  transition: opacity 0.65s cubic-bezier(0.23, 1, 0.32, 1) 0.6s, transform 0.8s cubic-bezier(0.23, 1, 0.32, 1) 0.6s;
+  transition: opacity 0.25s ease 0s, transform 0.35s cubic-bezier(0.23, 1, 0.32, 1) 0s, visibility 0s linear 0.25s;
 }
 
 .ea-cover--parting .ea-cover-inner,
 .ea-cover--open .ea-cover-inner {
   opacity: 0;
+  visibility: hidden;
   transform: scale(1.04);
   pointer-events: none;
 }
@@ -239,7 +240,7 @@ html:not(.js) .ea-cover {
   border-radius: 170px 170px 14px 14px;
   padding: 24px 16px 18px;
   position: relative;
-  background: rgba(7, 36, 29, 0.42);
+  background: rgba(7, 36, 29, 0.92);
 }
 
 .ea-cover-arch::before {
@@ -362,6 +363,24 @@ html:not(.js) .ea-cover {
   position: relative;
   padding: 52px 0 8px;
   text-align: center;
+}
+
+.ea-column > section:nth-of-type(even) {
+  background-color: #f1ead9;
+  box-shadow: 0 0 0 100vmax #f1ead9;
+  clip-path: inset(0 -100vmax);
+  padding-bottom: 42px;
+}
+
+.ea-join-art {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  width: 68px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.72;
 }
 
 .ea-kicker {
@@ -1311,13 +1330,14 @@ html:not(.js) [data-scratch-hint] {
 
 .ea-gallery {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
   touch-action: pan-x;
   cursor: grab;
-  padding: 4px 2px 10px;
+  margin-inline: -16px;
+  padding: 4px 20px 12px;
   scrollbar-width: thin;
 }
 
@@ -1329,18 +1349,15 @@ html:not(.js) [data-scratch-hint] {
 }
 
 .ea-gallery figure {
-  flex: 0 0 clamp(210px, 74%, 320px);
+  flex: 0 0 clamp(210px, 76%, 320px);
   scroll-snap-align: center;
   margin: 0;
-  border-radius: 14px;
+  border-radius: 999px 999px 14px 14px;
+  border: 1.5px solid var(--ea-gold);
   overflow: hidden;
   position: relative;
-  box-shadow: 0 10px 24px rgba(10, 53, 43, 0.18);
-  height: 225px;
-}
-
-.ea-gallery figure:first-child {
-  border-radius: 140px 140px 14px 14px;
+  box-shadow: 0 10px 24px rgba(10, 53, 43, 0.16);
+  height: 256px;
 }
 
 .ea-gallery-trigger {
@@ -1369,15 +1386,17 @@ html:not(.js) [data-scratch-hint] {
 
 .ea-gallery figcaption {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 14px 10px;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ea-gold);
   color: #fff;
-  text-align: left;
+  text-align: center;
   font-family: var(--ea-serif);
-  font-size: 1.05rem;
-  background: linear-gradient(180deg, transparent, rgba(7, 36, 29, 0.82));
+  font-size: 1rem;
+  background: rgba(7, 36, 29, 0.92);
   pointer-events: none;
 }
 
@@ -1578,6 +1597,62 @@ html:not(.js) .ea-gallery-nav {
 }
 
 /* ---------- RSVP ---------- */
+.ea-rsvp-envelope {
+  margin-top: 16px;
+}
+
+html:not(.js) .ea-rsvp-seal-btn {
+  display: none;
+}
+
+.ea-rsvp-seal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(360px, 100%);
+  margin: 0 auto;
+  padding: 22px 20px;
+  border: 1.5px solid var(--ea-gold);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #0d4433 0%, #082a20 100%);
+  color: #f3ecd7;
+  cursor: pointer;
+  transition: transform 0.22s ease;
+}
+
+.ea-rsvp-seal-btn:hover {
+  transform: translateY(-2px);
+}
+
+.ea-rsvp-seal-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ea-gold);
+  color: #082a20;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.ea-rsvp-seal-title {
+  font-family: var(--ea-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #fdf6dd;
+}
+
+.ea-rsvp-seal-sub {
+  font-size: 0.86rem;
+  color: #e3c878;
+}
+
+.ea-rsvp-panel {
+  margin-top: 18px;
+}
+
 .ea-rsvp-form {
   display: grid;
   gap: 16px;
@@ -1975,4 +2050,162 @@ html:not(.js) .ea-gallery-nav {
   .ea-scratch-canvas {
     transition-duration: 0.001s !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.ea-column,
+.ea-column > section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.ea-column > section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .ea-column > section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.ea-cover-names,
+.ea-hero-names,
+.ea-hero-title,
+.ea-gold-names,
+.ea-env-names,
+.ea-inside-names,
+.ea-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.ea-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.ea-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.ea-family {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.ea-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.ea-column input,
+.ea-column textarea,
+.ea-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.ea-column h1,
+.ea-column h2,
+.ea-column h3,
+.ea-column h4,
+.ea-column p,
+.ea-column blockquote,
+.ea-column li,
+.ea-column figcaption,
+.ea-column span,
+.ea-column a,
+.ea-column time,
+.ea-column dt,
+.ea-column dd,
+.ea-column cite,
+.ea-column small,
+.ea-column strong,
+.ea-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.ea-column form h1,
+.ea-column form h2,
+.ea-column form h3,
+.ea-column form p,
+.ea-column form li,
+.ea-column form span,
+.ea-column form a,
+.ea-column form label,
+.ea-column details h1,
+.ea-column details h2,
+.ea-column details h3,
+.ea-column details p,
+.ea-column details li,
+.ea-column details span,
+.ea-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.ea-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.ea-families,
+.ea-families-list,
+.ea-families-band,
+.ea-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ea-family-col,
+.ea-family-cell,
+.ea-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

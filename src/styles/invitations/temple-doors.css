@@ -1451,6 +1451,8 @@ html.js .td-rv.in {
 
 /* ---------- 15. Demo Footer ---------- */
 .td-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 40px 0 64px;
   border-top: 1px solid var(--sand-2);
   margin-top: 48px;
@@ -1651,4 +1653,162 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.td-column,
+.td-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.td-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .td-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.td-cover-names,
+.td-hero-names,
+.td-hero-title,
+.td-gold-names,
+.td-env-names,
+.td-inside-names,
+.td-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.td-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.td-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.td-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.td-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.td-column input,
+.td-column textarea,
+.td-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.td-column h1,
+.td-column h2,
+.td-column h3,
+.td-column h4,
+.td-column p,
+.td-column blockquote,
+.td-column li,
+.td-column figcaption,
+.td-column span,
+.td-column a,
+.td-column time,
+.td-column dt,
+.td-column dd,
+.td-column cite,
+.td-column small,
+.td-column strong,
+.td-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.td-column form h1,
+.td-column form h2,
+.td-column form h3,
+.td-column form p,
+.td-column form li,
+.td-column form span,
+.td-column form a,
+.td-column form label,
+.td-column details h1,
+.td-column details h2,
+.td-column details h3,
+.td-column details p,
+.td-column details li,
+.td-column details span,
+.td-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.td-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.td-families,
+.td-families-list,
+.td-families-band,
+.td-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.td-family-col,
+.td-family-cell,
+.td-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

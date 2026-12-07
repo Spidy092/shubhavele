@@ -552,7 +552,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -590,10 +590,17 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           isKeyboard ||
           scene?.classList.contains('skipped');
 
+        // Capture focus BEFORE the cover card becomes visibility:hidden
+        // (~280ms, CSS .ky-cover--open .ky-cover-card) - that moves
+        // focus to BODY, so checking activeElement inside the 1080ms
+        // timer would always miss. (Legibility round, 2026-12-07.)
+        const focusWasInCover =
+          document.activeElement === coverOpenBtn || cover.contains(document.activeElement);
+
         if (instant) {
           cover.classList.add('ky-cover--open', 'ky-cover--gone');
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
+          if (!initial && focusWasInCover) {
             heroOpenBtn?.focus({ preventScroll: true });
           }
         } else {
@@ -601,7 +608,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ky-cover--gone');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
+            if (focusWasInCover) {
               heroOpenBtn?.focus({ preventScroll: true });
             }
           }, 1080);
@@ -734,6 +741,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
     const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-ky-petals]');
     const petalCtx = petalCanvas?.getContext('2d');
     if (petalCanvas && petalCtx) {
+      const keepOut = createTextKeepOut();
       const PETAL_PALETTE = ['#d96b12', '#c45208', '#e88c1e', '#b84a06', '#d98c0a'];
       const KOLAM_OFFSETS: [number, number][] = [
         [0, -0.42],
@@ -826,26 +834,13 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
         return rect;
       };
 
-      const getTextLane = () => {
-        const copyEl = root.querySelector<HTMLElement>('.ky-hero-copy');
-        if (!copyEl) {
-          return { left: width * 0.1, right: width * 0.9 };
-        }
-        const rect = copyEl.getBoundingClientRect();
-        return { left: rect.left - 28, right: rect.right + 28 };
-      };
-
       const renderFrame = (timeSec: number) => {
+        keepOut.refresh();
         petalCtx.clearRect(0, 0, width, height);
-        const textLane = getTextLane();
         const kolamRect = getKolamTargetBox();
         let gatheredCount = 0;
 
         for (const p of petals) {
-          const inTextLane = p.x >= textLane.left && p.x <= textLane.right;
-          const alpha = inTextLane ? 0.2 : 0.88;
-          const size = inTextLane ? p.size * 0.58 : p.size;
-
           if (p.gatherer && kolamRect) {
             const [ox, oy] = KOLAM_OFFSETS[p.slot];
             const tx = kolamRect.left + kolamRect.width * (0.5 + ox);
@@ -856,6 +851,11 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           }
 
           const drawX = p.x + Math.sin(timeSec * 1.4 + p.phase) * 7;
+          const fade = keepOut.alphaFor(drawX, p.y, p.size * 1.15);
+          if (fade <= 0.02) continue;
+          const alpha = 0.88 * fade;
+          const size = p.size;
+
           petalCtx.save();
           petalCtx.translate(drawX, p.y);
           petalCtx.rotate(p.rot + Math.sin(timeSec * 1.2 + p.phase) * 0.35);
@@ -869,6 +869,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           petalCtx.restore();
         }
 
+        keepOut.clear(petalCtx);
         petalCanvas.setAttribute('data-petals-gathered', String(gatheredCount));
       };
 

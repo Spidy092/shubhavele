@@ -1579,6 +1579,8 @@ html.js .sig-rv.in {
 
 /* ---------- 13. Demo Footer ---------- */
 .sig-demo-footer {
+  position: relative;
+  z-index: 2;
   padding: 36px 0 64px;
   border-top: 1px solid var(--ivory-deep);
   margin-top: 48px;
@@ -1886,4 +1888,162 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.sig-column,
+.sig-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.sig-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .sig-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.sig-cover-names,
+.sig-hero-names,
+.sig-hero-title,
+.sig-gold-names,
+.sig-env-names,
+.sig-inside-names,
+.sig-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.sig-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.sig-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.sig-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.sig-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.sig-column input,
+.sig-column textarea,
+.sig-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.sig-column h1,
+.sig-column h2,
+.sig-column h3,
+.sig-column h4,
+.sig-column p,
+.sig-column blockquote,
+.sig-column li,
+.sig-column figcaption,
+.sig-column span,
+.sig-column a,
+.sig-column time,
+.sig-column dt,
+.sig-column dd,
+.sig-column cite,
+.sig-column small,
+.sig-column strong,
+.sig-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.sig-column form h1,
+.sig-column form h2,
+.sig-column form h3,
+.sig-column form p,
+.sig-column form li,
+.sig-column form span,
+.sig-column form a,
+.sig-column form label,
+.sig-column details h1,
+.sig-column details h2,
+.sig-column details h3,
+.sig-column details p,
+.sig-column details li,
+.sig-column details span,
+.sig-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.sig-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.sig-families,
+.sig-families-list,
+.sig-families-band,
+.sig-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.sig-family-col,
+.sig-family-cell,
+.sig-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

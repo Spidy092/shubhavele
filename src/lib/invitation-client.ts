@@ -243,6 +243,31 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
   }
 }
 
+function wireRsvpEnvelopes(root: HTMLElement) {
+  const envelopes = root.querySelectorAll<HTMLElement>('[data-rsvp-envelope]');
+  for (const env of envelopes) {
+    const btn = env.querySelector<HTMLButtonElement>('[data-rsvp-open]');
+    const panel = env.querySelector<HTMLElement>('[data-rsvp-panel]');
+    if (!btn || !panel) continue;
+
+    const sync = (open: boolean) => {
+      btn.setAttribute('aria-expanded', String(open));
+      env.classList.toggle('is-open', open);
+      panel.hidden = !open;
+    };
+
+    sync(btn.getAttribute('aria-expanded') === 'true');
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('aria-expanded') !== 'true';
+      sync(next);
+      if (next) {
+        const focusTarget = panel.querySelector<HTMLElement>('input, select, textarea, button');
+        focusTarget?.focus({ preventScroll: true });
+      }
+    });
+  }
+}
+
 function wireTapReveals(root: HTMLElement) {
   const buttons = root.querySelectorAll<HTMLButtonElement>('[data-tap-reveal]');
   for (const btn of buttons) {
@@ -550,8 +575,166 @@ function wireScrollReveals(root: HTMLElement, preference: MediaQueryList) {
   });
 }
 
+export interface TextKeepOut {
+  alphaFor: (x: number, y: number, radius: number) => number;
+  clear: (ctx: CanvasRenderingContext2D) => void;
+  refresh: (force?: boolean) => void;
+}
+
+export function createTextKeepOut(): TextKeepOut {
+  let cachedNodes: Text[] = [];
+  let nodesDirty = true;
+  let boxes: { x: number; y: number; w: number; h: number }[] = [];
+  let lastScan = -1000;
+  let lastScrollX = -1;
+  let lastScrollY = -1;
+  let lastW = -1;
+  let lastH = -1;
+  let boxesDirty = true;
+
+  const collectTextNodes = () => {
+    const out: Text[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (node) => {
+        const el = node as Element;
+        if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'CANVAS', 'SVG', 'TEMPLATE'].includes(el.tagName)) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (el.closest('[hidden]') || el.closest('[aria-hidden="true"]')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    let el: Node | null;
+    while ((el = walker.nextNode())) {
+      for (const child of el.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE && child.textContent && child.textContent.trim().length > 0) {
+          out.push(child as Text);
+        }
+      }
+    }
+    cachedNodes = out;
+    nodesDirty = false;
+  };
+
+  if (typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(() => {
+      nodesDirty = true;
+      boxesDirty = true;
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden', 'class', 'style'],
+    });
+  }
+  window.addEventListener('scroll', () => { boxesDirty = true; }, { passive: true });
+  window.addEventListener('resize', () => { boxesDirty = true; }, { passive: true });
+
+  const refresh = (force = false) => {
+    const now = performance.now();
+    const sx = window.scrollX;
+    const sy = window.scrollY;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (
+      !force &&
+      !boxesDirty &&
+      !nodesDirty &&
+      sx === lastScrollX &&
+      sy === lastScrollY &&
+      vw === lastW &&
+      vh === lastH &&
+      // 60ms (not 140ms): cover text flips/rotates on open, and a stale box
+      // lets a particle land on a moving glyph (petal-post postmark @390,
+      // emerald-arch flip button @768). Transform reads are cheap (no layout).
+      now - lastScan < 60
+    ) {
+      return;
+    }
+    if (nodesDirty) collectTextNodes();
+    lastScan = now;
+    lastScrollX = sx;
+    lastScrollY = sy;
+    lastW = vw;
+    lastH = vh;
+    boxesDirty = false;
+
+    const next: { x: number; y: number; w: number; h: number }[] = [];
+    const visibleEls = new Map<Element, boolean>();
+    const range = document.createRange();
+
+    for (const txt of cachedNodes) {
+      const parent = txt.parentElement;
+      if (!parent || !parent.isConnected) continue;
+      let isVis = visibleEls.get(parent);
+      if (isVis === undefined) {
+        if (parent.closest('[hidden]') || parent.closest('[aria-hidden="true"]')) {
+          isVis = false;
+        } else {
+          const rect = parent.getBoundingClientRect();
+          if (rect.width < 2 || rect.height < 2 || rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) {
+            isVis = false;
+          } else {
+            const st = getComputedStyle(parent);
+            isVis = st.visibility !== 'hidden' && st.display !== 'none' && parseFloat(st.opacity) >= 0.08;
+          }
+        }
+        visibleEls.set(parent, isVis);
+      }
+      if (!isVis) continue;
+
+      range.selectNodeContents(txt);
+      for (const r of range.getClientRects()) {
+        if (r.width < 1 || r.height < 1) continue;
+        if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+        next.push({ x: r.x, y: r.y, w: r.width, h: r.height });
+      }
+    }
+    range.detach();
+    boxes = next;
+  };
+
+  const alphaFor = (x: number, y: number, radius: number): number => {
+    const pad = radius + 14;
+    const pad2 = pad * pad;
+    let minD2 = pad2;
+    for (let i = 0; i < boxes.length; i += 1) {
+      const b = boxes[i];
+      if (x + pad < b.x || x - pad > b.x + b.w || y + pad < b.y || y - pad > b.y + b.h) continue;
+      const dx = x < b.x ? b.x - x : x > b.x + b.w ? x - (b.x + b.w) : 0;
+      const dy = y < b.y ? b.y - y : y > b.y + b.h ? y - (b.y + b.h) : 0;
+      const d2 = dx * dx + dy * dy;
+      if (d2 === 0) return 0;
+      if (d2 < minD2) minD2 = d2;
+    }
+    if (minD2 >= pad2) return 1;
+    const d = Math.sqrt(minD2);
+    // Fade to zero before the particle halo can reach a text box: the halo
+    // extends "radius" from the centre, so only draw once the centre is clear
+    // of the box by the full halo radius plus a margin. A partial fade let a
+    // faint halo edge graze cover text (nam-mane @390, 0.0159 coverage).
+    return Math.max(0, Math.min(1, (d - radius) / 14));
+  };
+
+  const clear = (ctx: CanvasRenderingContext2D) => {
+    for (let i = 0; i < boxes.length; i += 1) {
+      const b = boxes[i];
+      // 6px margin (not 2px): erases a halo that landed just outside a box
+      // that moved since the last refresh.
+      ctx.clearRect(Math.floor(b.x) - 6, Math.floor(b.y) - 6, Math.ceil(b.w) + 12, Math.ceil(b.h) + 12);
+    }
+  };
+
+  return { alphaFor, clear, refresh };
+}
+
 function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
   const canvases = [...root.querySelectorAll<HTMLCanvasElement>('[data-ambient-particles]')];
+  const keepOut = canvases.length ? createTextKeepOut() : null;
   for (const canvas of canvases) {
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
@@ -655,7 +838,7 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
       } else if (variant === 'orb') {
         vy = -(50 + Math.random() * 70);
         vx = (Math.random() - 0.5) * 28;
-        size = 5.5 + Math.random() * 6;
+        size = small ? 4.2 + Math.random() * 4.0 : 4.8 + Math.random() * 4.5;
         alpha = 0.85 + Math.random() * 0.15;
       } else {
         vy = -(55 + Math.random() * 80);
@@ -670,8 +853,18 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
           ? height + 24 + Math.random() * 30
           : -24 - Math.random() * 30;
 
+      // Bias ~45% of particles toward the outer margins while letting the rest
+      // drift through artwork & vertical gaps, softly fading around text lines.
+      const edgeRoll = Math.random();
+      const x =
+        edgeRoll < 0.22
+          ? Math.random() * Math.max(36, width * 0.18)
+          : edgeRoll < 0.44
+            ? width - Math.random() * Math.max(36, width * 0.18)
+            : Math.random() * width;
+
       return {
-        x: Math.random() * width,
+        x,
         y,
         vx,
         vy,
@@ -718,13 +911,16 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
 
     const drawParticle = (p: Particle, t: number) => {
       const x = p.x + Math.sin(t / 1200 + p.phase) * p.sway * 0.65;
+      const rad = p.variant === 'orb' ? p.size * 1.9 : p.size * 1.35;
+      const fade = keepOut ? keepOut.alphaFor(x, p.y, rad) : 1;
+      if (fade <= 0.02) return;
       const pulse =
         p.variant === 'spark' || p.variant === 'orb'
           ? 0.85 + 0.15 * Math.sin(t / 550 + p.phase)
           : 1;
       ctx.save();
       ctx.translate(x, p.y);
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha * pulse));
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha * pulse * fade));
       ctx.fillStyle = p.color;
 
       if (p.variant === 'petal') {
@@ -748,16 +944,16 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
         ctx.lineTo(0, p.size * 0.85);
         ctx.stroke();
       } else if (p.variant === 'orb') {
-        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 2.2);
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 1.9);
         grad.addColorStop(0, p.color);
         grad.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(0, 0, p.size * 2.2, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.size * 1.9, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(0, 0, p.size * 0.9, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.size * 0.85, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.rotate(p.rot);
@@ -782,10 +978,12 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
       lastTime = 0;
+      keepOut?.refresh(true);
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < Math.min(10, particles.length); i += 1) {
         drawParticle(particles[i], 0);
       }
+      keepOut?.clear(ctx);
     };
 
     const loop = (t: number) => {
@@ -796,6 +994,7 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
       }
       const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0.016;
       lastTime = t;
+      keepOut?.refresh();
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < particles.length; i += 1) {
         const p = particles[i];
@@ -813,6 +1012,7 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
         }
         drawParticle(p, t);
       }
+      keepOut?.clear(ctx);
       rafId = window.requestAnimationFrame(loop);
     };
 
@@ -1444,6 +1644,7 @@ export function wireInvitation(root: HTMLElement) {
 
   wireScratchCards(root, preference);
   wireTapReveals(root);
+  wireRsvpEnvelopes(root);
   wireScrollProgress(root);
   wireScrollReveals(root, preference);
   wireAmbientParticles(root, preference);

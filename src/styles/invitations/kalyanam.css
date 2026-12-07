@@ -1310,6 +1310,10 @@ html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-art img {
   background-color: var(--color-paper-2);
 }
 
+.ky-edit-details:not([open]) > :not(summary) {
+  display: none;
+}
+
 .ky-edit-details summary {
   min-height: 44px;
   display: flex;
@@ -1446,4 +1450,150 @@ html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-art img {
     transform: none;
     opacity: 1;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.ky-main,
+.ky-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.ky-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .ky-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.ky-cover-names,
+.ky-hero-names,
+.ky-hero-title,
+.ky-gold-names,
+.ky-env-names,
+.ky-inside-names,
+.ky-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.ky-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.ky-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.ky-family-cell {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.ky-main input,
+.ky-main textarea,
+.ky-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.ky-main h1,
+.ky-main h2,
+.ky-main h3,
+.ky-main h4,
+.ky-main p,
+.ky-main blockquote,
+.ky-main li,
+.ky-main figcaption,
+.ky-main span,
+.ky-main a,
+.ky-main time,
+.ky-main dt,
+.ky-main dd,
+.ky-main cite,
+.ky-main small,
+.ky-main strong,
+.ky-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.ky-main form h1,
+.ky-main form h2,
+.ky-main form h3,
+.ky-main form p,
+.ky-main form li,
+.ky-main form span,
+.ky-main form a,
+.ky-main form label,
+.ky-main details h1,
+.ky-main details h2,
+.ky-main details h3,
+.ky-main details p,
+.ky-main details li,
+.ky-main details span,
+.ky-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.ky-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.ky-families,
+.ky-families-list,
+.ky-families-band,
+.ky-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ky-family-col,
+.ky-family-cell,
+.ky-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

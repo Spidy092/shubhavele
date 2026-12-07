@@ -1826,3 +1826,161 @@ html:not(.js) [data-scratch-hint] {
     transition-duration: 0.001s !important;
   }
 }
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.mc-column,
+.mc-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.mc-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .mc-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.mc-cover-names,
+.mc-hero-names,
+.mc-hero-title,
+.mc-gold-names,
+.mc-env-names,
+.mc-inside-names,
+.mc-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.mc-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.mc-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.mc-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.mc-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.mc-column input,
+.mc-column textarea,
+.mc-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.mc-column h1,
+.mc-column h2,
+.mc-column h3,
+.mc-column h4,
+.mc-column p,
+.mc-column blockquote,
+.mc-column li,
+.mc-column figcaption,
+.mc-column span,
+.mc-column a,
+.mc-column time,
+.mc-column dt,
+.mc-column dd,
+.mc-column cite,
+.mc-column small,
+.mc-column strong,
+.mc-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.mc-column form h1,
+.mc-column form h2,
+.mc-column form h3,
+.mc-column form p,
+.mc-column form li,
+.mc-column form span,
+.mc-column form a,
+.mc-column form label,
+.mc-column details h1,
+.mc-column details h2,
+.mc-column details h3,
+.mc-column details p,
+.mc-column details li,
+.mc-column details span,
+.mc-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.mc-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.mc-families,
+.mc-families-list,
+.mc-families-band,
+.mc-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.mc-family-col,
+.mc-family-cell,
+.mc-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
+}

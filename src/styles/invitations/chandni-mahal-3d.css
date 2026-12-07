@@ -1385,6 +1385,10 @@ body.cm-locked {
   border-top: var(--rule-hair) solid var(--cm-rule);
 }
 
+.cm-edit-details:not([open]) > :not(summary) {
+  display: none;
+}
+
 .cm-edit-details summary {
   min-height: 44px;
   display: flex;
@@ -1574,4 +1578,162 @@ html:not(.js) .cm-palace-win {
     opacity: 0.95;
     transform: scaleY(1);
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.cm-main,
+.cm-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.cm-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .cm-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.cm-cover-names,
+.cm-hero-names,
+.cm-hero-title,
+.cm-gold-names,
+.cm-env-names,
+.cm-inside-names,
+.cm-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.cm-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.cm-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.cm-family-cell {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.cm-inside-schedule {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.cm-main input,
+.cm-main textarea,
+.cm-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.cm-main h1,
+.cm-main h2,
+.cm-main h3,
+.cm-main h4,
+.cm-main p,
+.cm-main blockquote,
+.cm-main li,
+.cm-main figcaption,
+.cm-main span,
+.cm-main a,
+.cm-main time,
+.cm-main dt,
+.cm-main dd,
+.cm-main cite,
+.cm-main small,
+.cm-main strong,
+.cm-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.cm-main form h1,
+.cm-main form h2,
+.cm-main form h3,
+.cm-main form p,
+.cm-main form li,
+.cm-main form span,
+.cm-main form a,
+.cm-main form label,
+.cm-main details h1,
+.cm-main details h2,
+.cm-main details h3,
+.cm-main details p,
+.cm-main details li,
+.cm-main details span,
+.cm-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.cm-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.cm-families,
+.cm-families-list,
+.cm-families-band,
+.cm-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.cm-family-col,
+.cm-family-cell,
+.cm-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

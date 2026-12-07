@@ -549,7 +549,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -581,6 +581,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
     if (ambientCanvas) {
       const ctx = ambientCanvas.getContext('2d');
       if (ctx) {
+        const keepOut = createTextKeepOut();
         interface Firefly {
           x: number;
           y: number;
@@ -655,30 +656,16 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
           });
         };
 
-        const getTextBoxes = () => {
-          const els = root.querySelectorAll<HTMLElement>('.cm-hero-copy, .cm-band, .cm-footer');
-          const boxes: { left: number; top: number; right: number; bottom: number }[] = [];
-          for (const el of els) {
-            const r = el.getBoundingClientRect();
-            if (r.bottom < -16 || r.top > height + 16 || r.width < 1 || r.height < 1) continue;
-            boxes.push({ left: r.left - 16, top: r.top - 12, right: r.right + 16, bottom: r.bottom + 12 });
-          }
-          return boxes;
-        };
-
         const renderFrame = (timeSec: number) => {
+          keepOut.refresh();
           ctx.clearRect(0, 0, width, height);
 
-          // Attenuate particles over all visible text regions so contrast always exceeds 4.5:1
-          const lanes = getTextBoxes();
-
           for (const f of fireflies) {
-            const inTextLane = lanes.some((b) => f.x >= b.left && f.x <= b.right && f.y >= b.top && f.y <= b.bottom);
-            const dimFactor = inTextLane ? 0.14 : 1;
-            const sizeFactor = inTextLane ? 0.48 : 1;
+            const fade = keepOut.alphaFor(f.x, f.y, f.radius * 2.2);
+            if (fade <= 0.02) continue;
             const twinkle = 0.62 + 0.38 * Math.sin(timeSec * f.speed + f.phase);
-            const alpha = Math.min(0.9, 0.82 * twinkle * dimFactor);
-            const r = f.radius * sizeFactor;
+            const alpha = Math.min(0.9, 0.82 * twinkle * fade);
+            const r = f.radius;
 
             ctx.save();
             ctx.translate(f.x, f.y);
@@ -730,6 +717,7 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
               ctx.restore();
             }
           }
+          keepOut.clear(ctx);
         };
 
         const tick = (ts: number) => {

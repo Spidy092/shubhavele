@@ -71,6 +71,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
     data-autoplay-ms="6400"
   >
     <!-- Dusk-to-Night Sky, Lit Palace Windows & Drifting Marigold Petals behind ALL content -->
+    <div class="rj-sky-bg" data-rj-sky-bg aria-hidden="true"></div>
     <canvas
       class="rj-sky-canvas"
       data-rj-sky
@@ -627,7 +628,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
 </Base>
 
 <script>
-  import { wireInvitation } from '../../lib/invitation-client';
+  import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -910,10 +911,12 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
     }
 
     /* ---------- 4. Dusk-to-Night Sky, Lit Palace Windows & Marigold Petals Canvas ---------- */
+    const skyBgEl = root.querySelector<HTMLElement>('[data-rj-sky-bg]');
     const skyCanvas = root.querySelector<HTMLCanvasElement>('[data-rj-sky]');
     const skyCtx = skyCanvas?.getContext('2d');
 
     if (skyCanvas && skyCtx) {
+      const keepOut = createTextKeepOut();
       interface Petal {
         x: number;
         y: number;
@@ -1012,9 +1015,10 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
       };
 
       const drawSkyFrame = (tSec: number) => {
+        keepOut.refresh();
         skyCtx.clearRect(0, 0, width, height);
 
-        // Dusk -> Twilight -> Night sky gradient deepening as you walk into the palace
+        // Dusk -> Twilight -> Night sky gradient deepening as you walk into the palace (backdrop div)
         const duskTopR = Math.round(52 - scrollRatio * 38);
         const duskTopG = Math.round(38 - scrollRatio * 24);
         const duskTopB = Math.round(78 - scrollRatio * 42);
@@ -1022,21 +1026,22 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
         const horizonG = Math.round(44 - scrollRatio * 28);
         const horizonB = Math.round(38 - scrollRatio * 12);
 
-        const skyGrad = skyCtx.createLinearGradient(0, 0, 0, height);
-        skyGrad.addColorStop(0, `rgba(${duskTopR}, ${duskTopG}, ${duskTopB}, 0.56)`);
-        skyGrad.addColorStop(0.65, `rgba(${horizonR}, ${horizonG}, ${horizonB}, 0.28)`);
-        skyGrad.addColorStop(1, 'rgba(24, 18, 16, 0.15)');
-        skyCtx.fillStyle = skyGrad;
-        skyCtx.fillRect(0, 0, width, height);
+        if (skyBgEl) {
+          skyBgEl.style.background = `linear-gradient(180deg, rgba(${duskTopR}, ${duskTopG}, ${duskTopB}, 0.56) 0%, rgba(${horizonR}, ${horizonG}, ${horizonB}, 0.28) 65%, rgba(24, 18, 16, 0.15) 100%)`;
+        }
 
         // Stars fade in as dusk deepens into night
         const starVis = Math.max(0.15, Math.min(1, scrollRatio * 1.45));
         for (let i = 0; i < stars.length; i += 1) {
           const s = stars[i];
+          const sx = s.rx * width;
+          const sy = s.ry * height;
+          const fade = keepOut.alphaFor(sx, sy, s.r);
+          if (fade <= 0.02) continue;
           const twinkle = 0.55 + 0.45 * Math.sin(tSec * 2.1 + s.phase);
-          skyCtx.fillStyle = `rgba(246, 232, 196, ${(starVis * twinkle * 0.72).toFixed(3)})`;
+          skyCtx.fillStyle = `rgba(246, 232, 196, ${(starVis * twinkle * 0.72 * fade).toFixed(3)})`;
           skyCtx.beginPath();
-          skyCtx.arc(s.rx * width, s.ry * height, s.r, 0, Math.PI * 2);
+          skyCtx.arc(sx, sy, s.r, 0, Math.PI * 2);
           skyCtx.fill();
         }
 
@@ -1058,7 +1063,11 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           const wy = winPositions[w][1] * height;
           const ww = width < 640 ? 12 : 18;
           const wh = width < 640 ? 18 : 26;
+          const fade = keepOut.alphaFor(wx, wy, ww * 2.4);
+          if (fade <= 0.02) continue;
 
+          skyCtx.save();
+          skyCtx.globalAlpha = fade;
           if (isLit) {
             const glow = skyCtx.createRadialGradient(wx, wy, 2, wx, wy, ww * 2.4);
             glow.addColorStop(0, 'rgba(245, 194, 88, 0.65)');
@@ -1077,20 +1086,21 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           skyCtx.lineTo(wx + ww / 2, wy + wh / 2);
           skyCtx.closePath();
           skyCtx.fill();
+          skyCtx.restore();
         }
 
-        // Drifting marigold petals — smaller & calmer across central reading lane so text contrast stays >= 8:1
+        // Drifting marigold petals — clear of text line boxes
         for (let i = 0; i < petals.length; i += 1) {
           const p = petals[i];
           const px = p.x + Math.sin(tSec * 1.1 + p.phase) * p.sway * 0.55;
-          const inTextLane = px > width * 0.18 && px < width * 0.82;
-          const laneDim = inTextLane ? 0.52 : 1;
-          const size = p.size * (inTextLane ? 0.78 : 1.05);
+          const fade = keepOut.alphaFor(px, p.y, p.size * 1.1);
+          if (fade <= 0.02) continue;
+          const size = p.size * 1.05;
 
           skyCtx.save();
           skyCtx.translate(px, p.y);
           skyCtx.rotate(p.rot + Math.sin(tSec * 1.4 + p.phase) * 0.45);
-          skyCtx.globalAlpha = Math.min(0.95, p.alpha * laneDim);
+          skyCtx.globalAlpha = Math.min(0.95, p.alpha * fade);
           skyCtx.fillStyle = p.color;
           skyCtx.beginPath();
           skyCtx.moveTo(0, -size);
@@ -1099,6 +1109,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           skyCtx.fill();
           skyCtx.restore();
         }
+        keepOut.clear(skyCtx);
       };
 
       const loop = (now: number) => {

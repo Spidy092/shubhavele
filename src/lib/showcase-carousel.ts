@@ -1,4 +1,4 @@
-const AUTO_DEG_PER_SEC = -9; // 1 full revolution in 40s (360 / 40 = 9 deg/s)
+const SECONDS_PER_CARD = 4; // ~4s front-and-centre per card regardless of card count
 const RESUME_DELAY_MS = 3000;
 const STEP_DURATION_MS = 360;
 const DRAG_DEG_PER_PX = 0.42; // 100px drag = 42deg (> 1 card step)
@@ -32,6 +32,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
 
   const stepCount = cards.length;
   const stepDeg = 360 / stepCount;
+  const autoDegPerSec = -(stepDeg / SECONDS_PER_CARD);
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let active = false;
@@ -128,7 +129,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
       }
       renderAngle();
     } else if (!isHovered && !isFocusedWithin && !isDragging && !isPaused) {
-      ringAngle += AUTO_DEG_PER_SEC * dt;
+      ringAngle += autoDegPerSec * dt;
       renderAngle();
     }
 

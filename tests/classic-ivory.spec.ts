@@ -190,7 +190,13 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   const startY = stageBox.y + stageBox.height * 0.78;
   await page.mouse.move(startX, startY);
   await page.mouse.down();
-  await page.mouse.move(startX - stageBox.width * 0.25, startY, { steps: 8 });
+  // Slow peek drag: pause between steps so the release velocity stays
+  // low. A fast flick projects past -90 and flips to -180 (Apple
+  // projection in finishDrag); a peek must spring back to 0.
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(startX - (stageBox.width * 0.25 * i) / 8, startY);
+    await page.waitForTimeout(40);
+  }
   const peekAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(peekAngle).toBeLessThan(-25);
   expect(peekAngle).toBeGreaterThan(-70);

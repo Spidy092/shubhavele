@@ -299,7 +299,7 @@ html:not(.js) .ll-cover {
 /* ---------- Layout & Typography ---------- */
 .ll-main {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .ll-section {
@@ -1511,4 +1511,162 @@ html:not(.js) [data-scratch-hint] {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.ll-main,
+.ll-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.ll-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .ll-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.ll-cover-names,
+.ll-hero-names,
+.ll-hero-title,
+.ll-gold-names,
+.ll-env-names,
+.ll-inside-names,
+.ll-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.ll-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.ll-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.ll-family-pill {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.ll-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.ll-main input,
+.ll-main textarea,
+.ll-main select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.ll-main h1,
+.ll-main h2,
+.ll-main h3,
+.ll-main h4,
+.ll-main p,
+.ll-main blockquote,
+.ll-main li,
+.ll-main figcaption,
+.ll-main span,
+.ll-main a,
+.ll-main time,
+.ll-main dt,
+.ll-main dd,
+.ll-main cite,
+.ll-main small,
+.ll-main strong,
+.ll-main em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.ll-main form h1,
+.ll-main form h2,
+.ll-main form h3,
+.ll-main form p,
+.ll-main form li,
+.ll-main form span,
+.ll-main form a,
+.ll-main form label,
+.ll-main details h1,
+.ll-main details h2,
+.ll-main details h3,
+.ll-main details p,
+.ll-main details li,
+.ll-main details span,
+.ll-main details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.ll-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.ll-families,
+.ll-families-list,
+.ll-families-band,
+.ll-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ll-family-col,
+.ll-family-cell,
+.ll-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
 }

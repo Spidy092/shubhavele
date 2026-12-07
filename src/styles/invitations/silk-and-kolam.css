@@ -2048,3 +2048,161 @@ html:not(.js) [data-tap-reveal] {
     transition-duration: 0.001s !important;
   }
 }
+
+/* ---------- Re-centring (founder correction 2026-12-07) ----------
+   Centred, airy, one idea per screen — the Kreativ Marigold Sunshine
+   lesson. No dense left-aligned text blocks, no boxed textbook strips.
+   Everything centres; forms stay usable (inputs left-aligned). */
+.sk-column,
+.sk-section {
+  text-align: center;
+}
+
+/* Air between sections: generous blank gaps, one idea per screen. */
+.sk-section {
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 768px) {
+  .sk-section {
+    padding-top: 120px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Names: big type. (Selectors that do not exist are no-ops.) */
+.sk-cover-names,
+.sk-hero-names,
+.sk-hero-title,
+.sk-gold-names,
+.sk-env-names,
+.sk-inside-names,
+.sk-leaf-names {
+  font-size: clamp(2.9rem, 9vw, 4.5rem);
+}
+
+.sk-section-title {
+  font-size: clamp(2.3rem, 6.5vw, 3.5rem);
+}
+
+.sk-lead {
+  margin-inline: auto;
+}
+
+/* Family rows: centred stack (role above name), no hairlines. */
+.sk-family-col {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+/* Programme / schedule rows: centred stack, no hairlines. */
+.sk-schedule-list {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Forms stay usable: input text left-aligned. */
+.sk-column input,
+.sk-column textarea,
+.sk-column select {
+  text-align: left;
+}
+
+/* ---------- Re-centring pass 2 (founder correction 2026-12-07) ----------
+   Force-centre every content text element inside main. Pass 1 centred
+   the column + sections, but elements with an explicit text-align: left
+   (greeting, story timeline, schedule items, hero) still read left.
+   Forms stay usable: everything inside a form (or the edit panel)
+   keeps left-aligned text. */
+.sk-column h1,
+.sk-column h2,
+.sk-column h3,
+.sk-column h4,
+.sk-column p,
+.sk-column blockquote,
+.sk-column li,
+.sk-column figcaption,
+.sk-column span,
+.sk-column a,
+.sk-column time,
+.sk-column dt,
+.sk-column dd,
+.sk-column cite,
+.sk-column small,
+.sk-column strong,
+.sk-column em {
+  text-align: center;
+}
+
+/* Keep forms + edit panel usable (left-aligned text). */
+.sk-column form h1,
+.sk-column form h2,
+.sk-column form h3,
+.sk-column form p,
+.sk-column form li,
+.sk-column form span,
+.sk-column form a,
+.sk-column form label,
+.sk-column details h1,
+.sk-column details h2,
+.sk-column details h3,
+.sk-column details p,
+.sk-column details li,
+.sk-column details span,
+.sk-column details label {
+  text-align: left;
+}
+
+/* ---------- Family stack (re-centring pass 3, 2026-12-07) ----------
+   Family rows/columns stack into one centred column (role above name),
+   no hairlines. The row container (not the name span) is the flex
+   parent; the families list stacks its two columns vertically. */
+.sk-family-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  padding-block: 16px;
+}
+
+.sk-families,
+.sk-families-list,
+.sk-families-band,
+.sk-families-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.sk-family-col,
+.sk-family-cell,
+.sk-family-pill {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
+}

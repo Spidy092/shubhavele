@@ -76,7 +76,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     expect(errors).toEqual([]);
   });
 
-  test('auto-rotates continuously at ~9 deg/s (sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
+  test('auto-rotates continuously at ~4s per card (~4.5 deg/s for 20 cards, sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
     test.setTimeout(45000);
     await page.goto('/');
 
@@ -106,15 +106,15 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     await page.waitForTimeout(10000);
     const s20 = await sample();
 
-    // Must advance over 10s and 20s (~9 deg/s => ~90 deg at 10s, ~180 deg at 20s).
+    // Must advance over 10s and 20s (~4.5 deg/s => ~45 deg at 10s, ~90 deg at 20s).
     expect(s10.frontIndex).not.toBe(s0.frontIndex);
     expect(s20.frontIndex).not.toBe(s10.frontIndex);
     const delta10 = Math.abs(s10.angle - s0.angle);
     const delta20 = Math.abs(s20.angle - s0.angle);
-    expect(delta10).toBeGreaterThan(60);
-    expect(delta10).toBeLessThan(120);
-    expect(delta20).toBeGreaterThan(135);
-    expect(delta20).toBeLessThan(225);
+    expect(delta10).toBeGreaterThan(30);
+    expect(delta10).toBeLessThan(65);
+    expect(delta20).toBeGreaterThan(65);
+    expect(delta20).toBeLessThan(120);
     expect(s5.angle).not.toBe(s0.angle);
     expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of 20`);
   });
@@ -152,11 +152,11 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     );
     expect(beforeResume).toBeCloseTo(afterHover.angle, 1);
 
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(3000);
     const afterResume = await ring.evaluate((el) =>
       parseFloat((el as HTMLElement).style.getPropertyValue('--ring-angle') || '0'),
     );
-    expect(Math.abs(afterResume - afterHover.angle)).toBeGreaterThan(4);
+    expect(Math.abs(afterResume - afterHover.angle)).toBeGreaterThan(3);
   });
 
   test('horizontal drag (>100px) changes front card and arrows step one card per press', async ({ page }) => {

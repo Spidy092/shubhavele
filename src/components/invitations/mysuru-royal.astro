@@ -343,6 +343,12 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- 7. Moments in Gold (Gallery) -->
       <section class="mr-section" aria-labelledby="gallery-title">
+        <svg class="mr-join-art" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+          <path d="M6 34 C24 10, 56 10, 74 34" stroke="#e8c97a" stroke-width="1.4" />
+          <circle cx="40" cy="14" r="3.5" fill="#e8c97a" />
+          <circle cx="22" cy="22" r="2" fill="#d4a64a" />
+          <circle cx="58" cy="22" r="2" fill="#d4a64a" />
+        </svg>
         <p class="mr-kicker mr-rv" data-scroll-reveal>Plates &amp; Folios</p>
         <h2 id="gallery-title" class="mr-title mr-rv" data-scroll-reveal>Moments in Gold</h2>
         <div class="mr-gallery">
@@ -409,8 +415,20 @@ const metaDescription = getTemplateMetaDescription(template);
       <section class="mr-section" id="rsvp" aria-labelledby="rsvp-title">
         <p class="mr-kicker mr-rv" data-scroll-reveal>Attendance</p>
         <h2 id="rsvp-title" class="mr-title mr-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mr-card mr-rv" data-scroll-reveal>
-          <form class="mr-rsvp-form" data-rsvp>
+        <div class="mr-rsvp-envelope mr-rv" data-scroll-reveal data-rsvp-envelope>
+          <button
+            type="button"
+            class="mr-rsvp-seal-btn"
+            data-rsvp-open
+            aria-expanded="false"
+            aria-controls="mr-rsvp-panel"
+          >
+            <span class="mr-rsvp-seal-badge" aria-hidden="true">✦</span>
+            <span class="mr-rsvp-seal-title" data-en="Open RSVP card" data-kn="ಉಪಸ್ಥಿತಿ ಪತ್ರ ತೆರೆಯಿರಿ">Open RSVP card</span>
+            <span class="mr-rsvp-seal-sub">Tap the royal seal to reply &amp; choose meals</span>
+          </button>
+          <div id="mr-rsvp-panel" class="mr-card mr-rsvp-panel" data-rsvp-panel>
+            <form class="mr-rsvp-form" data-rsvp>
             <div class="mr-rsvp-rows">
               {template.schedule.map((entry, index) => (
                 <div class="mr-rsvp-row" data-rsvp-row>
@@ -452,7 +470,8 @@ const metaDescription = getTemplateMetaDescription(template);
               </button>
             </div>
             <p class="mr-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
+            </form>
+          </div>
         </div>
       </section>
 

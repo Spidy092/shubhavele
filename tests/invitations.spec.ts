@@ -251,6 +251,10 @@ test('emerald-arch RSVP form submits locally with no network request', async ({ 
   await page.goto('/invitations/emerald-arch/');
   // The cover auto-plays open; the RSVP form sits behind it.
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
+  // The RSVP form hides behind a tap-to-open envelope (legibility round,
+  // 2026-12-07) - open it before touching the meal radios.
+  await page.locator('[data-rsvp-open]').click();
+  await expect(page.locator('[data-rsvp-open]')).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('radio', { name: 'Jain' }).check();
   const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
   await submitBtn.scrollIntoViewIfNeeded();
