@@ -81,5 +81,15 @@
       "title": "Gathering before the arrival",
       "body": "Before the bassinet arrives home, Nila & Dev invite family and close friends to share afternoon tea, crescent biscuits, and wishes under the garden trees."
     }
-  ]
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/little-moon-couple.webp",
+      "alt": "Nila and Dev, illustrated in lavender and navy, under a silver crescent moon in the moon garden"
+    },
+    "venue": {
+      "src": "/art/little-moon-garden.webp",
+      "alt": "An illustrated moonlit garden set for a baby shower"
+    }
+  }
 }

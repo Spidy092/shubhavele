@@ -112,14 +112,12 @@ const metaDescription = getTemplateMetaDescription(template);
           </div>
 
           <div class="nm-cover-plaque">
-            <p class="nm-cover-kicker">{template.occasion} · {template.city}</p>
+            <p class="nm-cover-kicker">{template.occasion}</p>
             <p class="nm-cover-greeting" lang="kn">{template.greeting ?? 'ನಮ್ಮ ಮನೆಗೆ ಸ್ವಾಗತ'}</p>
             <p class="nm-cover-names">
               {firstHost}
               {secondHost && <><span class="nm-amp"> &amp; </span>{secondHost}</>}
             </p>
-            <p class="nm-cover-date">{coverDateLabel}</p>
-            <p class="nm-cover-place">{template.venue ?? template.city}</p>
             <div class="nm-cover-actions">
               <button class="nm-cover-open-link" data-nm-cover-open type="button">Open the Invitation</button>
               <a href="#details" class="nm-cover-skip" data-cover-skip>Skip opening</a>
@@ -136,15 +134,12 @@ const metaDescription = getTemplateMetaDescription(template);
     <main class="nm-column" id="main">
       <!-- (1) Hero — doorway scene figure data-scene="threshold" with flip card back -->
       <section class="nm-section nm-hero" aria-labelledby="invite-title">
-        <div class="nm-threshold-bar">
-          <p class="nm-greeting-pill" lang="kn">{template.greeting ?? 'ನಮ್ಮ ಮನೆಗೆ ಸ್ವಾಗತ'}</p>
-          <div class="nm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
-            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
-            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
-          </div>
-        </div>
-
         <div class="nm-hero-grid nm-rv" data-scroll-reveal>
+          <div class="nm-hero-copy">
+            <p class="nm-kicker">Housewarming · Grihapravesha</p>
+            <h1 id="invite-title" class="nm-hero-names" data-event-title>{template.title}</h1>
+            <p class="nm-hero-subtitle">{template.subtitle}</p>
+          </div>
           <figure
             id="opening-scene"
             class="nm-scene"
@@ -185,42 +180,53 @@ const metaDescription = getTemplateMetaDescription(template);
             <figcaption class="nm-scene-caption">{template.scene} · {template.city}</figcaption>
           </figure>
 
-          <div class="nm-hero-copy">
-            <div class="nm-guest-panel" data-guest-panel>
-              <p class="nm-salutation">
-                <span data-en="Welcome home," data-kn="ಸ್ವಾಗತ">Welcome home,</span>{' '}
-                <span data-guest-name>Guest</span>
-              </p>
-            </div>
-            <p class="nm-kicker" data-en="Housewarming · Grihapravesha" data-kn="ಗೃಹಪ್ರವೇಶ · ಆಹ್ವಾನ">
-              Housewarming · Grihapravesha
-            </p>
-            <h1 id="invite-title" class="nm-hero-names" data-event-title>{template.title}</h1>
-            <p class="nm-hero-subtitle">{template.subtitle}</p>
-            <p class="nm-hero-date">
-              <time datetime={date} data-event-date>{formatDate(date)}</time>
-            </p>
-            <p class="nm-hero-place">{heroPlace}</p>
-
-            <div class="nm-stage-actions">
-              <button type="button" class="nm-text-action nm-open-link" data-open aria-controls="opening-scene" hidden>
-                {opening.label}
-              </button>
-              <button type="button" class="nm-text-action" data-replay hidden>Back to cover</button>
-              <button
-                type="button"
-                class="nm-text-action"
-                data-flip
-                aria-pressed="false"
-                aria-controls="opening-scene"
-                hidden
-              >
-                See the back
-              </button>
-            </div>
-          </div>
+          <div class="nm-stage-actions"><button type="button" class="nm-text-action nm-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button></div>
         </div>
       </section>
+
+      <!-- (5) Countdown as brass-door-knocker tiles -->
+      <section class="nm-section nm-countdown-section" aria-labelledby="countdown-title">
+        <div class="nm-section-head nm-rv" data-scroll-reveal>
+          <p class="nm-kicker" data-en="Until We Open the Door" data-kn="ಶುಭ ದಿನದ ಎಣಿಕೆ">
+            Until We Open the Door
+          </p>
+          <h2 id="countdown-title" class="nm-title" data-en="Countdown to the Threshold" data-kn="ಹೊಸ್ತಿಲ ಕ್ಷಣಗಣನೆ">
+            Countdown to the Threshold
+          </h2>
+        </div>
+
+        <div class="nm-knocker-grid nm-rv" role="timer" aria-label="Countdown to the housewarming" data-scroll-reveal>
+          <div class="nm-knocker-tile">
+            <div class="nm-knocker-ring">
+              <span class="nm-cd-num" data-cd-days>--</span>
+            </div>
+            <span class="nm-cd-lbl">Days</span>
+          </div>
+          <div class="nm-knocker-tile">
+            <div class="nm-knocker-ring">
+              <span class="nm-cd-num" data-cd-hours>--</span>
+            </div>
+            <span class="nm-cd-lbl">Hours</span>
+          </div>
+          <div class="nm-knocker-tile">
+            <div class="nm-knocker-ring">
+              <span class="nm-cd-num" data-cd-mins>--</span>
+            </div>
+            <span class="nm-cd-lbl">Minutes</span>
+          </div>
+          <div class="nm-knocker-tile">
+            <div class="nm-knocker-ring">
+              <span class="nm-cd-num" data-cd-secs>--</span>
+            </div>
+            <span class="nm-cd-lbl">Seconds</span>
+          </div>
+        </div>
+        <p class="nm-countdown nm-lead nm-lead--center nm-rv" data-countdown hidden data-scroll-reveal></p>
+        <details class="round-date"><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <a class="round-calendar" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-meet" aria-labelledby="round-meet-title"><h2 id="round-meet-title">Meet the family</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- Brass & leaf threshold divider -->
       <div class="nm-divider" aria-hidden="true">
@@ -323,6 +329,10 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- (3) The Day — schedule as a relaxed timeline inside #details -->
       <section class="nm-section" id="details" aria-labelledby="details-title">
+        <div class="nm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+          <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+          <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+        </div>
         <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="An Unhurried Afternoon" data-kn="ದಿನದ ವೇಳಾಪಟ್ಟಿ">
             An Unhurried Afternoon
@@ -348,6 +358,7 @@ const metaDescription = getTemplateMetaDescription(template);
         </div>
         <p role="status" class="nm-status" data-status></p>
 
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         {template.schedule.length > 0 && (
           <div class="nm-timeline-card nm-rv" data-scroll-reveal>
             <div class="nm-timeline-head">
@@ -428,45 +439,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </div>
       </section>
 
-      <!-- (5) Countdown as brass-door-knocker tiles -->
-      <section class="nm-section nm-countdown-section" aria-labelledby="countdown-title">
-        <div class="nm-section-head nm-rv" data-scroll-reveal>
-          <p class="nm-kicker" data-en="Until We Open the Door" data-kn="ಶುಭ ದಿನದ ಎಣಿಕೆ">
-            Until We Open the Door
-          </p>
-          <h2 id="countdown-title" class="nm-title" data-en="Countdown to the Threshold" data-kn="ಹೊಸ್ತಿಲ ಕ್ಷಣಗಣನೆ">
-            Countdown to the Threshold
-          </h2>
-        </div>
-
-        <div class="nm-knocker-grid nm-rv" role="timer" aria-label="Countdown to the housewarming" data-scroll-reveal>
-          <div class="nm-knocker-tile">
-            <div class="nm-knocker-ring">
-              <span class="nm-cd-num" data-cd-days>--</span>
-            </div>
-            <span class="nm-cd-lbl">Days</span>
-          </div>
-          <div class="nm-knocker-tile">
-            <div class="nm-knocker-ring">
-              <span class="nm-cd-num" data-cd-hours>--</span>
-            </div>
-            <span class="nm-cd-lbl">Hours</span>
-          </div>
-          <div class="nm-knocker-tile">
-            <div class="nm-knocker-ring">
-              <span class="nm-cd-num" data-cd-mins>--</span>
-            </div>
-            <span class="nm-cd-lbl">Minutes</span>
-          </div>
-          <div class="nm-knocker-tile">
-            <div class="nm-knocker-ring">
-              <span class="nm-cd-num" data-cd-secs>--</span>
-            </div>
-            <span class="nm-cd-lbl">Seconds</span>
-          </div>
-        </div>
-        <p class="nm-countdown nm-lead nm-lead--center nm-rv" data-countdown hidden data-scroll-reveal></p>
-      </section>
 
       <!-- (6) Gallery — home art grid + lightbox -->
       <section class="nm-section" aria-labelledby="gallery-title">
@@ -569,7 +541,8 @@ const metaDescription = getTemplateMetaDescription(template);
           <p class="nm-lead nm-attendance-intro">
             Let us know how many filter-coffee cups to set out on the courtyard bench.
           </p>
-          <form class="nm-attendance-form" data-nm-attendance>
+          <details class="round-rsvp"><summary>RSVP</summary>
+<form class="nm-attendance-form" data-nm-attendance>
             <div class="nm-attendance-fields">
               <label>
                 <span data-en="Your name" data-kn="ನಿಮ್ಮ ಹೆಸರು">Your name</span>
@@ -604,6 +577,7 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <p class="nm-attendance-status" role="status" data-nm-attendance-status></p>
           </form>
+</details>
         </div>
       </section>
 

@@ -78,5 +78,15 @@
       "src": "/art/woodland-birthday-story.webp",
       "alt": "A woodland picnic table with yellow pennants and a birthday cake"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/woodland-birthday-child.webp",
+      "alt": "Tara, seven, illustrated in an orange party dress with her fox friend in the woodland"
+    },
+    "venue": {
+      "src": "/art/woodland-birthday-party.webp",
+      "alt": "An illustrated woodland birthday party among trees"
+    }
   }
 }

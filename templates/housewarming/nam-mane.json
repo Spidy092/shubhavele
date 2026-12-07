@@ -80,5 +80,15 @@
       "title": "First afternoon with friends and family",
       "body": "Mango leaves above the lintel, a lamp at the threshold, and an unhurried afternoon waiting for everyone we love."
     }
-  ]
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/nam-mane-couple.webp",
+      "alt": "Ananya and Kiran, illustrated in green silk and cream, at their new teak doorway with a brass lamp"
+    },
+    "venue": {
+      "src": "/art/nam-mane-ritual.webp",
+      "alt": "An illustrated housewarming scene at a decorated doorway"
+    }
+  }
 }

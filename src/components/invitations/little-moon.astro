@@ -72,7 +72,8 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- 1. Hero with in-place cloud-lift opening -->
       <section class="lm-section lm-hero" aria-labelledby="invite-title">
         <p class="lm-kicker lm-rv" data-scroll-reveal>{template.occasion} · {template.name}</p>
-        <p class="lm-parents lm-rv" data-scroll-reveal>Parents-to-be: <span>Nila &amp; Dev</span></p>
+        <h1 id="invite-title" class="lm-hero-names lm-rv" data-event-title data-scroll-reveal>{template.title}</h1>
+        <p class="lm-hero-subtitle">{template.subtitle}</p>
         <figure
           id="opening-scene"
           class="lm-scene lm-rv"
@@ -113,28 +114,11 @@ const metaDescription = getTemplateMetaDescription(template);
           <figcaption class="lm-scene-caption">{template.scene}</figcaption>
         </figure>
 
-        <h1 id="invite-title" class="lm-hero-names lm-rv" data-event-title data-scroll-reveal>{template.title}</h1>
-        <p class="lm-hero-date lm-rv" data-scroll-reveal>
-          <time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time>
-        </p>
-        <p class="lm-hero-place lm-rv" data-scroll-reveal>{heroPlace}</p>
 
         <div class="lm-stage-actions">
           <button type="button" class="lm-text-action lm-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
-          <button type="button" class="lm-text-action" data-replay hidden>Back to cover</button>
-          <button type="button" class="lm-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
         </div>
 
-        <div class="lm-crescent-divider" aria-hidden="true">
-          <span class="lm-divider-line"></span>
-          <svg width="24" height="24" viewBox="0 0 24 24">
-            <path d="M14.5 4.2 A8.2 8.2 0 1 0 20.6 17.4 A6.5 6.5 0 1 1 14.5 4.2 Z" fill="#e8e6f2" />
-            <circle cx="17" cy="7" r="1.4" fill="#b9a8e3" />
-          </svg>
-          <span class="lm-divider-line"></span>
-        </div>
-
-        {template.greeting && <p class="lm-greeting lm-rv" lang="kn" data-scroll-reveal>{template.greeting}</p>}
       </section>
 
       <!-- 2. Countdown star tiles -->
@@ -164,7 +148,11 @@ const metaDescription = getTemplateMetaDescription(template);
           </div>
         </div>
         <p class="lm-countdown lm-rv" data-countdown hidden data-scroll-reveal></p>
+        <details class="round-date"><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <a class="round-calendar" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
       </section>
+      {template.assets?.couple && <section class="round-meet" aria-labelledby="round-meet-title"><h2 id="round-meet-title">Meet the parents-to-be</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- 3. Story milestones timeline -->
       <section class="lm-section" aria-labelledby="story-title">
@@ -307,6 +295,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="lm-status" data-status></p>
 
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <div class="lm-details-grid">
           {template.schedule.length > 0 && (
             <div class="lm-details-card">
@@ -414,7 +403,8 @@ const metaDescription = getTemplateMetaDescription(template);
           Let Nila &amp; Dev know if you can join for afternoon tea (demo only — nothing is stored or sent).
         </p>
         <div class="lm-panel lm-rv" data-scroll-reveal>
-          <form class="lm-attendance-form" data-lm-attendance>
+          <details class="round-rsvp"><summary>RSVP</summary>
+<form class="lm-attendance-form" data-lm-attendance>
             <label>
               <span>Your name</span>
               <input type="text" name="guestName" required maxlength="60" />
@@ -444,6 +434,7 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <p class="lm-attendance-status" role="status" data-lm-attendance-status></p>
           </form>
+</details>
         </div>
       </section>
 

@@ -1861,3 +1861,22 @@ html:not(.js) [data-scratch-hint] {
 .nm-column details label {
   text-align: left;
 }
+
+/* Round A: compact hero and below-fold artwork. */
+.nm-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.nm-hero  .nm-hero-grid { text-align: center; }
+.nm-hero  .nm-hero-names { width: min(65vw, 23rem); margin: .15rem auto; font-size: clamp(2.6rem, 12vw, 3.5rem); line-height: .96; overflow-wrap: anywhere; }
+.nm-hero .nm-kicker, .nm-hero-sub, .nm-hero-subtitle { margin: .2rem auto; line-height: 1.15; }
+.nm-hero .nm-scene { width: min(45vw, 14rem); margin: .75rem auto 0; }
+.nm-hero:has(.nm-scene.opened) [data-open] { display: none !important; }
+.nm-hero [data-replay], .nm-hero [data-flip], .nm-scene-caption { display: none !important; }
+.nm-scene-back { backface-visibility: hidden; }
+.round-date, .round-calendar, .round-rsvp { margin: 1rem auto; text-align: center; }
+.round-date summary, .round-rsvp summary { cursor: pointer; }
+.round-meet { text-align: center; padding: 3rem 1.25rem; }
+.round-meet h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); }
+.round-meet figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-meet img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nm-hero .nm-hero-grid { display: flex; flex-direction: column; gap: 0; padding: 0; }
+.nm-hero-copy { text-align: center; }

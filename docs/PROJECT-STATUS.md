@@ -427,3 +427,7 @@ Four hero layouts and Naadu's missing demo RSVP were updated. Node 24 check: 0 e
 
 - 2026-12-07: Round A Batch 4 implementation and static verification recorded in [round-a-batch4-status.md](../round-a-batch4-status.md). Browser verification and independent visual review remain open.
 - 2026-12-07: Batch 4 hero corrections made locally for Emerald Arch, Peacock Hall 3D and Chandni Mahal 3D. Check: 0 errors, 0 warnings, 92 hints; build: 22 pages. Browser measurements, card and ticker visibility, interactions, and independent visual review remain open; see [fix status](../round-a-batch4-fix-status.md).
+
+### Round A batch 5 — 2026-12-07
+
+Woodland Birthday, Nam Mane and Little Moon have compact heroes, second-section date reveals and countdowns, and the supplied subject and scene illustrations wired into their pages. The existing demo attendance forms remain available through RSVP disclosures. Node 24 checks and build passed; browser, motion, screenshot, image appearance and independent design verification remain for the coordinator, per batch instructions. See `round-a-batch5-status.md`.
