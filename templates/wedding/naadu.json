@@ -1,1 +1,90 @@
-{"art":{"alt":"A storybook Kerala village: a blue train crossing paddy fields, coconut palms, farmers, egrets and a white cow with her calf on an orange road.","src":"/art/naadu.webp"},"category":"wedding","city":"Vellavoor, Kerala","date":"2027-01-23T10:30:00+05:30","description":"Anand and Divya are getting married back home in Vellavoor — three days of engagement, mehendi, vows under the palms and a sadya on banana leaves. Come home with us.","families":{"bride":"Mohan Pillai & Geetha Pillai","groom":"Rajan Menon & Suma Menon"},"features":{"countdown":true,"music":true,"share":true},"gallery":[{"alt":"Anand and Divya at the little tea shop in Vellavoor, two glasses of chai on the counter between them.","src":"/art/naadu-photo-1.webp"},{"alt":"Anand and Divya waiting together at the Vellavoor bus stand while a red bus pulls in.","src":"/art/naadu-photo-2.webp"},{"alt":"Anand and Divya walking the bund between green paddy fields, egrets nearby and the blue train in the distance.","src":"/art/naadu-photo-3.webp"}],"greeting":"ಆನಂದ್ ಮೆನನ್ ಮತ್ತು ದಿವ್ಯಾ ಪಿಳ್ಳೈ — ನಮ್ಮ ಮದುವೆಗೆ ಹೃತ್ಪೂರ್ವಕ ಸ್ವಾಗತ","id":"naadu","languages":["en","kn"],"layout":"naadu","name":"Naadu","occasion":"Wedding","opening":{"duration":900,"hint":"Tap the ticket to punch it","label":"Punch the ticket","type":"envelope"},"scene":"The blue train home","schedule":[{"label":"Sat · Families arrive — thalappoli and a shower of flowers","time":"10:30"},{"label":"Sat · Muhurtham — the thali is tied","time":"11:05"},{"label":"Sat · Blessings — the couple walks round the lamp","time":"11:30"},{"label":"Sat · Sadya served on banana leaves","time":"12:30"}],"story":{"art":{"alt":"Anand and Divya at the little tea shop in Vellavoor, two glasses of chai on the counter between them.","src":"/art/naadu-photo-1.webp"},"body":"One monsoon evening Anand missed the last bus home from the Vellavoor stand. Across the road, Divya was waiting out the rain at her father's tea shop with a flask of chai and an umbrella. She poured him a glass, held the umbrella over them both, and asked where he was headed. He came back the next evening for the chai. And the evening after that. The bus stand is still there, the tea shop still pours the same chai — and on the 23rd of January, the whole village is invited to hear the rest of the story.","title":"A missed bus, a glass of chai, and the umbrella she was holding."},"subtitle":"Are getting married, back home — three days in the village where it all began.","theme":"wedding","title":"Anand Menon & Divya Pillai","venue":"The Village Green, Vellavoor","version":1}
+{
+  "art": {
+    "alt": "A storybook Kerala village: a blue train crossing paddy fields, coconut palms, farmers, egrets and a white cow with her calf on an orange road.",
+    "src": "/art/naadu.webp"
+  },
+  "category": "wedding",
+  "city": "Vellavoor, Kerala",
+  "date": "2027-01-23T10:30:00+05:30",
+  "description": "Anand and Divya are getting married back home in Vellavoor — three days of engagement, mehendi, vows under the palms and a sadya on banana leaves. Come home with us.",
+  "families": {
+    "bride": "Mohan Pillai & Geetha Pillai",
+    "groom": "Rajan Menon & Suma Menon"
+  },
+  "features": {
+    "countdown": true,
+    "music": true,
+    "share": true
+  },
+  "gallery": [
+    {
+      "alt": "Anand and Divya at the little tea shop in Vellavoor, two glasses of chai on the counter between them.",
+      "src": "/art/naadu-photo-1.webp"
+    },
+    {
+      "alt": "Anand and Divya waiting together at the Vellavoor bus stand while a red bus pulls in.",
+      "src": "/art/naadu-photo-2.webp"
+    },
+    {
+      "alt": "Anand and Divya walking the bund between green paddy fields, egrets nearby and the blue train in the distance.",
+      "src": "/art/naadu-photo-3.webp"
+    }
+  ],
+  "greeting": "ಆನಂದ್ ಮೆನನ್ ಮತ್ತು ದಿವ್ಯಾ ಪಿಳ್ಳೈ — ನಮ್ಮ ಮದುವೆಗೆ ಹೃತ್ಪೂರ್ವಕ ಸ್ವಾಗತ",
+  "id": "naadu",
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "layout": "naadu",
+  "name": "Naadu",
+  "occasion": "Wedding",
+  "opening": {
+    "duration": 900,
+    "hint": "Tap the ticket to punch it",
+    "label": "Punch the ticket",
+    "type": "envelope"
+  },
+  "scene": "The blue train home",
+  "schedule": [
+    {
+      "label": "Sat · Families arrive — thalappoli and a shower of flowers",
+      "time": "10:30"
+    },
+    {
+      "label": "Sat · Muhurtham — the thali is tied",
+      "time": "11:05"
+    },
+    {
+      "label": "Sat · Blessings — the couple walks round the lamp",
+      "time": "11:30"
+    },
+    {
+      "label": "Sat · Sadya served on banana leaves",
+      "time": "12:30"
+    }
+  ],
+  "story": {
+    "art": {
+      "alt": "Anand and Divya at the little tea shop in Vellavoor, two glasses of chai on the counter between them.",
+      "src": "/art/naadu-photo-1.webp"
+    },
+    "body": "One monsoon evening Anand missed the last bus home from the Vellavoor stand. Across the road, Divya was waiting out the rain at her father's tea shop with a flask of chai and an umbrella. She poured him a glass, held the umbrella over them both, and asked where he was headed. He came back the next evening for the chai. And the evening after that. The bus stand is still there, the tea shop still pours the same chai — and on the 23rd of January, the whole village is invited to hear the rest of the story.",
+    "title": "A missed bus, a glass of chai, and the umbrella she was holding."
+  },
+  "subtitle": "Are getting married, back home — three days in the village where it all began.",
+  "theme": "wedding",
+  "title": "Anand Menon & Divya Pillai",
+  "venue": "The Village Green, Vellavoor",
+  "version": 1,
+  "assets": {
+    "couple": {
+      "src": "/art/naadu-couple.webp",
+      "alt": "Anand and Divya, illustrated in cream and gold kasavu dress, in a Kerala village with a blue train and coconut palms"
+    },
+    "venue": {
+      "src": "/art/naadu-mandap.webp",
+      "alt": "The village green pandal at Vellavoor, with coconut palms, banana stems and a marigold toran"
+    }
+  }
+}

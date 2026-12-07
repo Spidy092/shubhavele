@@ -2374,3 +2374,32 @@ html:not(.js) [data-tap-reveal] {
   border-left: none;
   border-right: none;
 }
+
+/* Round A: date and illustrated sections */
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+.round-couple figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-couple img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.pp-hero-names { font-size: clamp(3rem, 13vw, 3.5rem); max-width: 7em; margin-inline: auto; }
+.pp-stage-actions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pp-stage-actions:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.pp-env-letter { transform: translateY(-42px); z-index: 5; }
+.pp-cover--open .pp-env-letter { transform: translateY(-76px) scale(1.03); }
+.pp-story-intro { grid-template-columns: 1fr; text-align: center; }
+.pp-letters-grid, .pp-letter-card { text-align: center; }
+.pp-postscript-card, .pp-scratch-wrap { background: transparent; border: 0; box-shadow: none; }
+
+/* Round A: keep the opening and its copy within one full screen. */
+.pp-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; }
+.pp-letter-sheet { padding: 1rem 0; }
+.pp-hero-names { width: min(65vw, 23rem); max-width: none; }
+.pp-hero .pp-scene { width: min(48vw, 12rem); margin: .75rem auto; }
+.pp-hero:has(.pp-scene.opened) [data-open] { display: none; }
+
+.pp-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; }

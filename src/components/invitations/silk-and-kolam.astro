@@ -136,26 +136,11 @@ const metaDescription = getTemplateMetaDescription(template);
 
         <div class="sk-hero-frame sk-rv" data-scroll-reveal>
           <div class="sk-hero-copy">
-            <div class="sk-guest-panel" data-guest-panel>
-              <p class="sk-salutation">Welcome, <span data-guest-name>Guest</span></p>
-            </div>
             <p class="sk-kicker">Drawn at the Doorstep · Wedding Morning</p>
             <h1 id="invite-title" class="sk-hero-names" data-event-title>{template.title}</h1>
             <p class="sk-hero-subtitle">{template.subtitle}</p>
-            <p class="sk-hero-date">
-              <time datetime={date} data-event-date>{formatDate(date)}</time>
-            </p>
-            <p class="sk-hero-place">{heroPlace}</p>
 
-            <div class="sk-stage-actions">
-              <button type="button" class="sk-btn sk-btn--open-link" data-open aria-controls="opening-scene" hidden>
-                {opening.label}
-              </button>
-              <button type="button" class="sk-text-action" data-replay hidden>Back to cover</button>
-              <button type="button" class="sk-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
-                See the back
-              </button>
-            </div>
+
           </div>
 
           <figure
@@ -183,22 +168,25 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
             <figcaption class="sk-scene-caption">{template.scene} · {template.city}</figcaption>
           </figure>
+            <div class="sk-stage-actions">
+              <button type="button" class="sk-btn sk-btn--open-link" data-open aria-controls="opening-scene" hidden>
+                {opening.label}
+              </button>
+              <button type="button" class="sk-text-action" data-replay hidden>Back to cover</button>
+              <button type="button" class="sk-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+                See the back
+              </button>
+            </div>
         </div>
-
-        {families && (
-          <div class="sk-families sk-rv" data-scroll-reveal>
-            <div class="sk-family-col">
-              <span class="sk-family-label">Parents of the Groom</span>
-              <p class="sk-family-names">{families.groom}</p>
-            </div>
-            <div class="sk-family-divider" aria-hidden="true">❖</div>
-            <div class="sk-family-col">
-              <span class="sk-family-label">Parents of the Bride</span>
-              <p class="sk-family-names">{families.bride}</p>
-            </div>
-          </div>
-        )}
       </section>
+      <section class="sk-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="sk-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- White kolam line-motif divider -->
       <div class="sk-kolam-divider" aria-hidden="true">
@@ -310,6 +298,25 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- (3) Events — morning programme as a ruled table (#details target) -->
       <section class="sk-section" id="details" aria-labelledby="details-title">
+
+        {families && (
+          <div class="sk-families sk-rv" data-scroll-reveal>
+            <div class="sk-family-col">
+              <span class="sk-family-label">Parents of the Groom</span>
+              <p class="sk-family-names">{families.groom}</p>
+            </div>
+            <div class="sk-family-divider" aria-hidden="true">❖</div>
+            <div class="sk-family-col">
+              <span class="sk-family-label">Parents of the Bride</span>
+              <p class="sk-family-names">{families.bride}</p>
+            </div>
+          </div>
+        )}
+            <div class="sk-guest-panel" data-guest-panel>
+              <p class="sk-salutation">Welcome, <span data-guest-name>Guest</span></p>
+            </div>
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+
         <div class="sk-wine-band sk-rv" data-scroll-reveal>
           <p class="sk-kicker sk-kicker--light">Chapter II · Morning Order</p>
           <h2 id="details-title" class="sk-title sk-title--light" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
@@ -718,8 +725,6 @@ const metaDescription = getTemplateMetaDescription(template);
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
-    wireInvitation(root);
-
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
@@ -794,6 +799,17 @@ const metaDescription = getTemplateMetaDescription(template);
       coverOpenBtn?.addEventListener('click', () => {
         heroOpenBtn?.click();
       });
+    }
+
+    // Make the cover independent of shared client initialization. If that
+    // initialization fails, leave the invitation readable instead of locked.
+    try {
+      wireInvitation(root);
+    } catch (error) {
+      if (cover) cover.hidden = true;
+      document.body.classList.remove('sk-locked');
+      root.querySelectorAll<HTMLElement>('[data-scroll-reveal]').forEach((el) => el.classList.add('in'));
+      console.error('Invitation initialization failed', error);
     }
 
     /* ---------- Gallery lightbox ---------- */

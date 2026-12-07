@@ -124,15 +124,6 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- (1) Hero — the invitation as a letter card -->
       <section class="pp-section pp-hero" aria-labelledby="invite-title">
         <article class="pp-letter-sheet pp-rv" data-scroll-reveal>
-          <div class="pp-sheet-head">
-            <div class="pp-guest-panel" data-guest-panel>
-              <p class="pp-salutation">Dearest <span data-guest-name>Guest</span>,</p>
-            </div>
-            <div class="pp-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
-              <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
-              <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
-            </div>
-          </div>
 
           <p class="pp-kicker">Postmarked with Love · Wedding Letter</p>
           <h1 id="invite-title" class="pp-hero-names" data-event-title>{template.title}</h1>
@@ -175,11 +166,6 @@ const metaDescription = getTemplateMetaDescription(template);
             </div>
           </figure>
 
-          <p class="pp-hero-date">
-            <time datetime={date} data-event-date>{formatDate(date)}</time>
-          </p>
-          <p class="pp-hero-place">{heroPlace}</p>
-
           <div class="pp-stage-actions">
             <button type="button" class="pp-btn pp-btn--open-link" data-open aria-controls="opening-scene" hidden>
               {opening.label}
@@ -191,22 +177,16 @@ const metaDescription = getTemplateMetaDescription(template);
               </button>
             </div>
           </div>
-
-          {families && (
-            <div class="pp-families">
-              <div class="pp-family-col">
-                <span class="pp-family-label">Parents of the Groom</span>
-                <p class="pp-family-names">{families.groom}</p>
-              </div>
-              <div class="pp-family-divider" aria-hidden="true">❦</div>
-              <div class="pp-family-col">
-                <span class="pp-family-label">Parents of the Bride</span>
-                <p class="pp-family-names">{families.bride}</p>
-              </div>
-            </div>
-          )}
         </article>
       </section>
+      <section class="pp-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="pp-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- (2) The letter / story — story intro + milestones as "letters received" -->
       <section class="pp-section pp-story-section" aria-labelledby="story-title">
@@ -294,6 +274,31 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- (3) Events as a postcard itinerary (#details target) -->
       <section class="pp-section" id="details" aria-labelledby="details-title">
+          <div class="pp-sheet-head">
+            <div class="pp-guest-panel" data-guest-panel>
+              <p class="pp-salutation">Dearest <span data-guest-name>Guest</span>,</p>
+            </div>
+            <div class="pp-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+              <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+              <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+            </div>
+          </div>
+
+          {families && (
+            <div class="pp-families">
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Groom</span>
+                <p class="pp-family-names">{families.groom}</p>
+              </div>
+              <div class="pp-family-divider" aria-hidden="true">❦</div>
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Bride</span>
+                <p class="pp-family-names">{families.bride}</p>
+              </div>
+            </div>
+          )}
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+
         <p class="pp-kicker pp-rv" data-scroll-reveal>Afternoon by the Pergola</p>
         <h2 id="details-title" class="pp-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
           You’re invited.

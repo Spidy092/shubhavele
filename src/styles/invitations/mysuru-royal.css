@@ -1854,3 +1854,31 @@ html:not(.js) [data-scratch-hint] {
   border-left: none;
   border-right: none;
 }
+
+/* Round A: date and illustrated sections */
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+.round-couple figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-couple img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.mr-hero-names { font-size: clamp(3rem, 13vw, 3.5rem); max-width: 7em; margin-inline: auto; }
+.mr-stage-actions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mr-stage-actions:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.mr-guest-bar, .mr-guest-panel, .mr-guest-greeting { text-align: center; justify-content: center; }
+.mr-details-grid .mr-card { background: transparent; border: 0; box-shadow: none; text-align: center; }
+.mr-schedule-list li { display: block; text-align: center; }
+.mr-schedule-list time { display: block; }
+
+/* Round A: keep the opening and its copy within one full screen. */
+.mr-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.mr-hero-names { width: min(65vw, 23rem); max-width: none; }
+.mr-hero-subtitle { margin-bottom: .75rem; }
+.mr-hero .mr-scene { width: min(48vw, 12rem); margin-inline: auto; }
+.mr-hero:has(.mr-scene.opened) [data-open] { display: none; }
+
+.mr-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; }

@@ -27,7 +27,9 @@
     }
   ],
   "id": "petal-post",
-  "languages": ["en"],
+  "languages": [
+    "en"
+  ],
   "layout": "petal-post",
   "milestones": [
     {
@@ -82,5 +84,15 @@
   "theme": "wedding",
   "title": "Naina & Vihaan",
   "venue": "Empress Botanical Garden, Pune",
-  "version": 1
+  "version": 1,
+  "assets": {
+    "couple": {
+      "src": "/art/petal-post-couple.webp",
+      "alt": "Naina and Vihaan, illustrated in blush pink and rose, with a rose-coloured envelope and scattered petals"
+    },
+    "venue": {
+      "src": "/art/petal-post-mandap.webp",
+      "alt": "The botanical garden gazebo at Empress Botanical Garden, Pune, with rose arches and scattered petals"
+    }
+  }
 }

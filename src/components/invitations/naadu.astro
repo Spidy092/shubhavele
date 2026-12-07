@@ -139,6 +139,11 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- 1. Cover / hero + ticket gate -->
       <section class="na-hero" aria-labelledby="invite-title">
         <p class="na-kicker na-rv">With the blessings of our families</p>
+        <h1 id="invite-title" class="na-hero-names na-rv na-d1" data-event-title>
+          {firstPartner}
+          {secondPartner && <><span class="na-amp"> &amp; </span>{secondPartner}</>}
+        </h1>
+        <p class="na-hero-tagline na-rv na-d2">are getting married, back home</p>
         <figure id="opening-scene" class="na-scene na-rv" data-scene={opening.type} data-na-scroll="hero" style={`--sequence:${opening.duration}ms`}>
           <img
             class="na-scene-img"
@@ -151,15 +156,6 @@ const metaDescription = getTemplateMetaDescription(template);
             fetchpriority="high"
           />
         </figure>
-        <h1 id="invite-title" class="na-hero-names na-rv na-d1" data-event-title>
-          {firstPartner}
-          {secondPartner && <><span class="na-amp"> &amp; </span>{secondPartner}</>}
-        </h1>
-        <p class="na-hero-tagline na-rv na-d2">are getting married, back home</p>
-        <p class="na-hero-date na-rv na-d2">
-          <time datetime={date} data-event-date>{coverDateLabel}</time>
-        </p>
-        <p class="na-hero-place na-rv na-d3">{template.venue} · {template.city}</p>
         <div class="na-stage-actions">
           <div class="na-ticket-stage" data-na-ticket-stage>
             <button type="button" class="na-ticket" data-open aria-controls="opening-scene" hidden>
@@ -178,11 +174,18 @@ const metaDescription = getTemplateMetaDescription(template);
           <a href="#street" class="na-scroll-pill">Scroll down</a>
           <button type="button" class="na-text-action na-opening-replay" data-replay hidden>Back to the ticket</button>
         </div>
-        {template.greeting && <p class="na-greeting na-rv na-d3" lang="kn">{template.greeting}</p>}
         <div class="na-train-track na-train-track--hero" data-na-train-track aria-hidden="true">
           <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
         </div>
       </section>
+      <section class="na-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="na-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- 2. Scrolling village street scene -->
       <section id="street" class="na-street" aria-labelledby="street-title">
@@ -236,6 +239,7 @@ const metaDescription = getTemplateMetaDescription(template);
         </div>
         <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="na-status" data-status></p>
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
         <div class="na-details-grid">
           {template.schedule.length > 0 && (
             <div class="na-card na-details-card">
@@ -569,6 +573,33 @@ const metaDescription = getTemplateMetaDescription(template);
           {secondPartner && <><span class="na-amp"> &amp; </span>{secondPartner}</>}
         </p>
         <p class="na-closing-compliments na-rv na-d3">WITH BEST COMPLIMENTS — the families</p>
+      </section>
+
+      <section id="rsvp" class="na-section" aria-labelledby="na-rsvp-title">
+        <h2 id="na-rsvp-title" class="na-title">RSVP</h2>
+        <details class="na-rsvp-ticket">
+          <summary>Open RSVP ticket</summary>
+          <form data-rsvp>
+            {events.map((event, index) => (
+              <div class="na-rsvp-row" data-rsvp-row>
+                <label><input type="checkbox" name={`attending-${index}`} value={event.title} checked data-rsvp-attend /> Attending {event.title}</label>
+                <span data-rsvp-row-state data-en="Attending" data-kn="Attending">Attending</span>
+                <label>Guests for {event.title}
+                  <select name={`guests-${index}`} data-rsvp-guests>
+                    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            <fieldset><legend>Meal preference</legend>
+              <label><input type="radio" name="meal" value="Veg" checked /> Veg</label>
+              <label><input type="radio" name="meal" value="Non-veg" /> Non-veg</label>
+              <label><input type="radio" name="meal" value="Jain" /> Jain</label>
+            </fieldset>
+            <button type="submit" class="na-btn na-btn--solid">Confirm RSVP (demo)</button>
+            <p role="status" data-rsvp-status></p>
+          </form>
+        </details>
       </section>
 
       <!-- 12. Wishes and share -->

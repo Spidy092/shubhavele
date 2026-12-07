@@ -1502,8 +1502,7 @@ export function wireInvitation(root: HTMLElement) {
     // spans and they are kept in sync with the same remaining time.
     const pad = (value: number) => String(value).padStart(2, '0');
     const tile = (selector: string, value: number) => {
-      const node = root.querySelector<HTMLElement>(selector);
-      if (node) node.textContent = pad(value);
+      root.querySelectorAll<HTMLElement>(selector).forEach((node) => { node.textContent = pad(value); });
     };
     if (remaining <= 0) {
       tile('[data-cd-days]', 0);

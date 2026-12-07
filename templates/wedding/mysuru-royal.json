@@ -85,5 +85,15 @@
       "src": "/art/mysuru-royal-story.webp",
       "alt": "A palace courtyard at night lit by brass lamps"
     }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/mysuru-royal-couple.webp",
+      "alt": "Ira and Dhruv, illustrated in garnet silk and gold, framed by a sandstone palace arch"
+    },
+    "venue": {
+      "src": "/art/mysuru-royal-mandap.webp",
+      "alt": "The palace courtyard mandap at Lalitha Mahal Palace, Mysuru, with sandstone arches, garnet silk drapes and jasmine garlands"
+    }
   }
 }

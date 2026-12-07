@@ -1,0 +1,18 @@
+# Round A Batch 2 fix status — 2026-12-07
+
+Local changes only; not committed, pushed or deployed.
+
+- **Silk & Kolam:** `src/components/invitations/silk-and-kolam.astro` moves opening controls below the scene. In `src/styles/invitations/silk-and-kolam.css`, `.sk-hero` has `min-height: 100svh`, flex column and `justify-content: center`; `.sk-hero-names` has `width: min(65vw, 23rem); max-width: none`; `.sk-hero-frame` has `padding: 1rem 0; gap: .75rem`; scene width is `min(48vw, 12rem)`. Edition and scene caption are visually hidden. Cover initialization and fallback were not changed.
+- **Mysuru Royal:** `src/styles/invitations/mysuru-royal.css` sets `.mr-hero` to `min-height: 100svh`, a centered flex column; `.mr-hero-names` to `width: min(65vw, 23rem); max-width: none`; scene width to `min(48vw, 12rem)` and subtitle bottom margin to `.75rem`.
+- **Naadu:** `src/components/invitations/naadu.astro` places the scene after the name and tagline. `src/styles/invitations/naadu.css` sets `.na-hero` to `min-height: 100svh`, a centered flex column; `.na-hero-names` to `width: min(65vw, 23rem); max-width: none`; scene width to `min(48vw, 12rem)` with `.75rem auto` margin. The redundant hero scroll link is visually hidden.
+- **Petal Post:** `src/styles/invitations/petal-post.css` sets `.pp-hero` to `min-height: 100svh`, a vertically centered flex column; `.pp-hero-names` to `width: min(65vw, 23rem); max-width: none`; scene width to `min(48vw, 12rem)` with `.75rem auto` margin; sheet padding is `1rem 0`.
+
+All four retain their existing name font size `clamp(3rem, 13vw, 3.5rem)`. Opening and scene controls are visible, with `margin-top: .5rem`. The shared client changes the opening button text to “View event details” after opening; each hero locally hides its `[data-open]` when its scene has `.opened`, without changing the shared client. No literal “View event details” button is in any of the four hero sections. Existing Save the Date content was not changed; contrary to the prompt's premise, these four Save the Date sections contain an Add to calendar link but no “View event details” button.
+
+Silk, Mysuru and Petal's scene backs retain `backface-visibility: hidden` and rotate away initially; Petal also initially hides back content with opacity. Their story text remains in the source. Actual painted visibility requires browser confirmation.
+
+**Naadu RSVP:** No RSVP opener or RSVP form existed in its component; the ticket in the wishes section is a wish form, not an RSVP. Added a native disclosure labelled “Open RSVP ticket” with a per-event demo form, guest counts and meal preference, using the existing shared RSVP handler. Native disclosure opens without JavaScript; submission is a non-transmitting demo and needs browser verification.
+
+**Checks:** Node 24 `npm run check`: 0 errors, 0 warnings, 85 hints. `npm run build`: 22 pages. `git diff --check`: clean. No shared countdown, image wiring, other RSVP, or Silk initialization code was changed in this fix.
+
+**Coordinator verification outstanding:** No browser or Playwright run was attempted as requested. The 390px actual widest rendered name line, visible text span/word/block counts, first-screen height, controls and reverse-side painting are not established by CSS inspection. Confirm Naadu disclosure and submission, the other three RSVPs, Silk cold load in three fresh contexts, live countdowns, ambient motion, all couple images and venue images after scrolling, and screenshots at required widths. Independent visual review remains open. In particular the 65vw rule sizes each heading box; it does not prove that the rendered glyph line occupies 60–65% of the viewport.

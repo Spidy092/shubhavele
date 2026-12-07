@@ -27,7 +27,9 @@
     }
   ],
   "id": "silk-and-kolam",
-  "languages": ["en"],
+  "languages": [
+    "en"
+  ],
   "layout": "silk-and-kolam",
   "milestones": [
     {
@@ -81,5 +83,15 @@
   "theme": "wedding",
   "title": "Meera & Karthik",
   "venue": "DakshinaChitra Heritage Museum, Chennai",
-  "version": 1
+  "version": 1,
+  "assets": {
+    "couple": {
+      "src": "/art/silk-and-kolam-couple.webp",
+      "alt": "Meera and Karthik, illustrated in wine silk and cream, standing on a white kolam at a heritage doorstep"
+    },
+    "venue": {
+      "src": "/art/silk-and-kolam-mandap.webp",
+      "alt": "The heritage mandapam at DakshinaChitra, Chennai, with carved wooden pillars, a kolam doorstep and brass lamps"
+    }
+  }
 }

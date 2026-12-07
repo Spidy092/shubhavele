@@ -2296,3 +2296,34 @@ html:not(.js) .na-fabs {
 .na-column details label {
   text-align: left;
 }
+
+/* Round A: date and illustrated sections */
+.round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
+.round-save h2, .round-couple h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 1rem; }
+.round-save details { margin: 1rem auto; }
+.round-save summary { cursor: pointer; }
+.round-save a { display: inline-block; margin-top: 1rem; }
+.round-count { line-height: 1.8; }
+.round-couple figure, .round-venue { width: min(100%, 380px); margin: 1.5rem auto; aspect-ratio: 4 / 5; overflow: hidden; }
+.round-venue { width: min(100%, 506px); aspect-ratio: 3 / 2; }
+.round-couple img, .round-venue img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.na-hero-names { font-size: clamp(3rem, 13vw, 3.5rem); max-width: 7em; margin-inline: auto; }
+html.js .na-hero-names.na-rv { opacity: 1; transform: none; transition: none; }
+.na-stage-actions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.na-stage-actions:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.na-schedule-list li { display: block; text-align: center; }
+.na-schedule-list time { display: block; }
+
+/* Round A: keep the opening and its copy within one full screen. */
+.na-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.na-hero-names { width: min(65vw, 23rem); max-width: none; }
+.na-hero .na-scene { width: min(48vw, 12rem); margin: .75rem auto; }
+.na-hero:has(.na-scene.opened) [data-open] { display: none; }
+.na-rsvp-ticket { max-width: 32rem; margin: 1rem auto; }
+.na-rsvp-ticket summary { cursor: pointer; font-weight: 700; }
+.na-rsvp-row { display: grid; gap: .35rem; margin: 1rem 0; }
+.na-rsvp-ticket fieldset { margin: 1rem 0; }
+
+.na-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; }
+ .na-hero .na-scroll-pill { display: none; }

@@ -413,3 +413,11 @@ The role of the local acceptance evidence is to verify the implementation and cu
 ### 2026-12-07 — Round A Batch 1 pilot (verification blocked)
 
 Blush Minimal hero, RSVP presentation, shared music activation and optional artwork schema were changed locally. `npm run check` passed (0 errors) and `npm run build` built 22 pages using Node 24.22.1. Browser verification is blocked by sandbox socket restrictions; 390px screenshots, interaction/playback checks and independent visual review are still required. See [Batch 1 status](../round-a-batch1-status.md).
+
+### 2026-12-07 — Round A Batch 2 (local, pending browser review)
+
+Silk and Kolam, Mysuru Royal, Naadu and Petal Post received hero/date-section changes and couple/venue image wiring. Silk cover initialization now precedes shared client initialization with a readable failure fallback; the intermittent cold-load root cause remains unconfirmed. Node 24 check reported 0 errors and the build produced 22 pages. Browser, motion, screenshot and independent design verification remain open; see [batch status](../round-a-batch2-status.md).
+
+### 2026-12-07 — Round A Batch 2 hero corrections (local)
+
+Four hero layouts and Naadu's missing demo RSVP were updated. Node 24 check: 0 errors, 0 warnings, 85 hints; build: 22 pages. Browser measurements, interaction and image verification, screenshots and independent review remain outstanding at the coordinator's request. See [fix status](../round-a-batch2-fix-status.md).

@@ -118,18 +118,15 @@ const metaDescription = getTemplateMetaDescription(template);
             See the back
           </button>
         </div>
-
-        {template.greeting && <p class="mr-greeting mr-rv" data-scroll-reveal lang="kn">{template.greeting}</p>}
-
-        <!-- Gold programme masthead strip -->
-        <div class="mr-masthead mr-rv" data-scroll-reveal>
-          <span class="mr-masthead-item">Royal Programme</span>
-          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
-          <time class="mr-masthead-item" datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
-          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
-          <span class="mr-masthead-item">{heroPlace}</span>
-        </div>
       </section>
+      <section class="mr-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="mr-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
 
       <!-- 2. Countdown (Gold frames + countdown line) -->
       <section class="mr-section mr-countdown-section" aria-labelledby="countdown-title">
@@ -213,6 +210,17 @@ const metaDescription = getTemplateMetaDescription(template);
         <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
         <p role="status" class="mr-status" data-status></p>
 
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+
+
+        <!-- Gold programme masthead strip -->
+        <div class="mr-masthead mr-rv" data-scroll-reveal>
+          <span class="mr-masthead-item">Royal Programme</span>
+          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
+          <time class="mr-masthead-item" datetime={date} data-event-date>{formatDate(date)} · {eventTimeFormatted}</time>
+          <span class="mr-masthead-sep" aria-hidden="true">✦</span>
+          <span class="mr-masthead-item">{heroPlace}</span>
+        </div>
         <div class="mr-details-grid mr-rv" data-scroll-reveal>
           {template.schedule.length > 0 && (
             <div class="mr-card mr-details-card">
