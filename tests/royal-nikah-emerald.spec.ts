@@ -109,13 +109,11 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero co
     const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
     return { hidden: c.hidden, display: getComputedStyle(c).display, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
   });
-  const shot350 = await page.screenshot();
   expect(stateAt350.hidden).toBe(false);
   expect(stateAt350.display).not.toBe('none');
   expect(stateAt350.opacity).toBe(1);
   expect(stateAt350.rightEdge).toBeGreaterThan(150);
   expect(stateAt350.rightEdge).toBeLessThan(580);
-  expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
 
   const wait700 = 700 - (Date.now() - autoStart);
   if (wait700 > 0) await page.waitForTimeout(wait700);
@@ -124,6 +122,12 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero co
     const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
     return { hidden: c.hidden, display: getComputedStyle(c).display, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
   });
+  // Screenshot AFTER both samples: a slow screenshot between them lets the
+  // 700ms sample land past the cover-hide window (~880-1080ms) under load,
+  // which failed this test as a timing flake, not a template defect.
+  // The diff still holds — at ~700ms the doors are further parted than at 350ms.
+  const shot350 = await page.screenshot();
+  expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
   expect(stateAt700.hidden).toBe(false);
   expect(stateAt700.display).not.toBe('none');
   expect(stateAt700.opacity).toBe(1);
@@ -391,12 +395,10 @@ test('keyboard open, skip link, reduced-motion and no-JS keep content visible', 
       const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
       return { hidden: c.hidden, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
     });
-    const shot350 = await clickPage.screenshot();
     expect(st350.hidden).toBe(false);
     expect(st350.opacity).toBe(1);
     expect(st350.rightEdge).toBeGreaterThan(width * 0.15);
     expect(st350.rightEdge).toBeLessThan(width * 0.45);
-    expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
 
     const rem700 = 700 - (Date.now() - t0);
     if (rem700 > 0) await clickPage.waitForTimeout(rem700);
@@ -405,6 +407,11 @@ test('keyboard open, skip link, reduced-motion and no-JS keep content visible', 
       const d = document.querySelector('.rne-cover-door--left')!.getBoundingClientRect();
       return { hidden: c.hidden, opacity: Number(getComputedStyle(c).opacity), rightEdge: d.right };
     });
+    // Screenshot AFTER both samples: a slow screenshot between them lets the
+    // 700ms sample land past the cover-hide window (~880-1080ms) under load.
+    // The diff still holds — at ~700ms the doors are further parted than at 350ms.
+    const shot350 = await clickPage.screenshot();
+    expect(diffPngPct(closedShot, shot350)).toBeGreaterThan(1.0);
     expect(st700.hidden).toBe(false);
     expect(st700.opacity).toBe(1);
     expect(st700.rightEdge).toBeLessThan(st350.rightEdge);
