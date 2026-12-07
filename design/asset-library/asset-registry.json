@@ -1353,5 +1353,59 @@
   "method": "Generated illustration, resized to 506w and 380w WebP",
   "rights": "Fictional demo art. No text in image.",
   "artDirection": "Compact 380x253 landscape mobile crop matching The Rajwada Heritage Palace courtyard at night with illuminated windows and twin fountains."
+ },
+ {
+  "asset": "public/art/blush-minimal.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Square 506x506 minimal botanical illustration of a single blush rose bloom with pale leaves and fine stem centred on warm cream-blush paper."
+ },
+ {
+  "asset": "public/art/blush-minimal-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x380 mobile crop matching the single blush rose bloom on warm cream-blush paper."
+ },
+ {
+  "asset": "public/art/blush-minimal-couple.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Portrait 506x632 illustration of Zara in a blush pink embroidered lehenga and Dev in an ivory sherwani with a blush-rose safah standing together on cream paper with botanical sprigs."
+ },
+ {
+  "asset": "public/art/blush-minimal-couple-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x475 portrait mobile crop matching Zara and Dev on warm cream paper."
+ },
+ {
+  "asset": "public/art/blush-minimal-venue.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Landscape 506x337 golden-hour view of The Ivory Lawn in Bandra West with twin blush-rose floral arches on a green lawn overlooking palms and the Arabian Sea."
+ },
+ {
+  "asset": "public/art/blush-minimal-venue-small.webp",
+  "createdOn": "2026-12-07",
+  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
+  "creator": "Shubhavele project (Muse image generation)",
+  "method": "Generated illustration, resized to 506w and 380w WebP",
+  "rights": "Fictional demo art. No text in image.",
+  "artDirection": "Compact 380x253 landscape mobile crop matching The Ivory Lawn floral arches and Bandra sea horizon."
  }
 ]

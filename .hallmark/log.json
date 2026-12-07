@@ -1,5 +1,35 @@
 [
  {
+  "shape": "minimal-blush-editorial",
+  "theme": "formwork",
+  "axes": "light/roman-serif/warm-blush",
+  "hero": "stem-monogram-bloom-split",
+  "nav": "none",
+  "footer": "studio-mast",
+  "imagery": "illustrations",
+  "entry": "svg-bloom-unfurl-and-scroll-stem",
+  "fingerprint": "blush-ivory-minimal-rose-stem",
+  "sections": [
+   "cover",
+   "hero",
+   "details",
+   "programme",
+   "venue",
+   "couple",
+   "wishes",
+   "rsvp",
+   "closing",
+   "footer"
+  ],
+  "signature": "motif-drawn single-line rose-stem monogram Z & D",
+  "waived": [
+   "80"
+  ],
+  "prompt": "Blush Minimal wedding invitation template for Zara Sheikh & Dev Malhotra",
+  "date": "2026-12-07",
+  "mode": "build"
+ },
+ {
   "shape": "palace-gate-walkthrough",
   "theme": "manifesto",
   "axes": "dark/display-condensed/chromatic-crimson",

@@ -111,6 +111,7 @@ const sequence = [
   'chandni-mahal-3d',
   'classic-ivory',
   'rajdwar',
+  'blush-minimal',
 ];
 export const templates = [...catalogue.values()].sort(
   (a, b) =>

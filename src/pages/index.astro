@@ -9,7 +9,7 @@ const categories = templates.filter(
   (item, index, list) => list.findIndex((other) => other.category === item.category) === index,
 );
 ---
-<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore seventeen interactive invitations — fourteen Indian weddings alongside birthday, housewarming, and baby shower demos by Shubhavele.">
+<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore twenty interactive invitations — seventeen Indian weddings alongside birthday, housewarming, and baby shower demos by Shubhavele.">
   <div class="house-lights">
     <script is:inline>document.documentElement.classList.add('js');</script>
     <div class="scroll-progress" aria-hidden="true" data-scroll-progress></div>
@@ -50,14 +50,14 @@ const categories = templates.filter(
       </section>
       <section class="showcase" aria-labelledby="showcase-title" data-showcase>
         <div class="wrap showcase-head">
-          <h2 id="showcase-title">Seventeen invitation templates</h2>
+          <h2 id="showcase-title">Twenty invitation templates</h2>
           <p class="showcase-strip">
             {templates.map((item, idx) => (
               <>
                 {idx > 0 && <span class="showcase-sep" aria-hidden="true"> · </span>}
                 <span>{item.name}</span>
               </>
-            ))}{' — all seventeen, in one turning ring.'}
+            ))}{' — all twenty, in one turning ring.'}
           </p>
         </div>
         <div class="showcase-stage" data-showcase-stage>
@@ -118,7 +118,7 @@ const categories = templates.filter(
         <div class="wrap">
           <div class="section-head">
             <h2 id="collection-title">Our collection</h2>
-            <p>All 17 invitations — try each opening as a guest.</p>
+            <p>All 20 invitations — try each opening as a guest.</p>
           </div>
           <div class="filters-wrap" data-filters-wrap hidden>
             <div class="filters" role="group" aria-label="Filter by occasion">
