@@ -1150,6 +1150,13 @@ export function wireInvitation(root: HTMLElement) {
     }
     scene.classList.toggle('skipped', enhanced && keyboard);
     setSceneOpen(true);
+    if (!fromAutoplay) {
+      const title = root.querySelector<HTMLElement>('#invite-title');
+      if (title) {
+        title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+      }
+    }
     void sceneControls?.opened();
     if (hasWeddingScene) void playOpeningMotion();
   }
