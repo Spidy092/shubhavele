@@ -1,3 +1,9 @@
+## 2026-12-09 · Cinematic extension for all seven Save the Date designs (local)
+- The owner requested the cinematic treatment on the six remaining templates. Rose Post is unchanged. New original portrait art in First Flame, Monsoon Plume, Blossom Passage, Wingbeat, Silver Tide and Golden Coordinates is paired with six distinct reveals: brass lamp ignition, a peacock's feather fan, a lit garden path and petals, released butterflies, moonrise over a lake, and a map that opens a chest.
+- All scenes preserve live, readable event details without JavaScript. Motion is opt-in and silent, can be skipped or replayed, and has a static reduced-motion path. No persistent customization, paid integration, or real recipient data was added.
+- `npm run check` returned 0 errors and 0 warnings (88 hints); `npm run build` produced 30 pages; `git diff --check` and all 21 Save the Date Playwright checks passed. Coverage includes five viewport widths, asset decoding, every reveal, motion skip/replay, all seven reduced-motion stills, no-script navigation, and scoped axe checks. Browser screenshots captured at 1440, 768, 390 and 360 px. Independent review of all six at 390/1440 found no blocking issue; the approved polish removed the doubled gate and softened the sky scrim. Impeccable ran on source and representative render; category kicker and layered SVG art are intentional. No physical-device or production sign-off.
+- Original web artwork provenance is in the asset registry. No branch was pushed and no site was deployed.
+
 ## 2026-12-09 · Save the Date collection (local feature branch)
 
 - Separate homepage entry and gallery at `/save-the-date/`; seven static preview routes, with Rose Post first as selected by the owner. Existing full wedding invitation routes and sample event data are unchanged.

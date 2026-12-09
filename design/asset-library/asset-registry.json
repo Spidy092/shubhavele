@@ -1,5 +1,21 @@
 [
  {
+   "asset": "Six Save the Date backgrounds (public/art/save-date-{first-flame,monsoon-plume,blossom-passage,wingbeat,silver-tide,golden-coordinates}.webp)",
+   "createdOn": "2026-12-09",
+   "source": "Original Shubhavele art direction and OpenAI ImageGen outputs, two independent three-plate sets. Rose Post established the approved cinematic treatment.",
+   "creator": "Shubhavele project with OpenAI ImageGen",
+   "method": "Individually scene-directed portrait compositions; cropped each plate away from its neighbors and optimized as WebP. No reference media embedded.",
+   "rights": "Fictional demo artwork; review applicable terms before commercial use."
+ },
+ {
+   "asset": "src/components/SaveDateCinema.astro and src/styles/save-date-cinema.css",
+   "createdOn": "2026-12-09",
+   "source": "New illustration and CSS treatments for six scene-specific reveals.",
+   "creator": "Shubhavele project",
+   "method": "Layer original vector accents and optional motion over the original art; the date remains HTML text. Uses existing locally licensed fonts and no soundtrack.",
+   "rights": "Original production code and vector treatments; no third-party asset embedded."
+ },
+ {
    "asset": "public/art/save-date-rose-backwaters.webp",
    "createdOn": "2026-12-09",
    "source": "Original OpenAI ImageGen output from an owner-provided sunrise backwater mood reference",

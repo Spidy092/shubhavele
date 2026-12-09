@@ -2,8 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
 import SaveDateRose from '../../components/SaveDateRose.astro';
+import SaveDateCinema from '../../components/SaveDateCinema.astro';
 import { saveDates, saveDateExample, type SaveDateDesign } from '../../lib/save-dates';
-import { saveDateArt } from '../../lib/save-date-art';
 import '../../styles/save-date.css';
 
 export function getStaticPaths() {
@@ -13,7 +13,7 @@ export function getStaticPaths() {
 const { design } = Astro.props as { design: SaveDateDesign };
 const example = saveDateExample;
 ---
-<Base title={`${design.name} · Save the Date · Shubhavele`} description={design.note} image={design.art === 'bloom' ? '/art/save-date-rose-backwaters.webp' : undefined} imageAlt={design.art === 'bloom' ? 'Warm dawn light over a houseboat in the Kerala backwaters.' : undefined} demo>
+<Base title={`${design.name} · Save the Date · Shubhavele`} description={design.note} image={design.art === 'bloom' ? '/art/save-date-rose-backwaters.webp' : `/art/save-date-${design.id}.webp`} imageAlt={design.art === 'bloom' ? 'Warm dawn light over a houseboat in the Kerala backwaters.' : `${design.name} illustrated opening scene`} demo>
   <div class="svt">
     <header class="svt-head">
       <div class="svt-wrap">
@@ -28,7 +28,7 @@ const example = saveDateExample;
       </div>
       <article class="svt-scene" data-save-date-scene data-duration={design.durationMs} aria-label={`${design.name} preview`}>
         <div class:list={['svt-art', { 'svt-art--cinema': design.art === 'bloom' }]} aria-hidden="true">
-          {design.art === 'bloom' ? <SaveDateRose /> : <Fragment set:html={saveDateArt[design.art]} />}
+          {design.art === 'bloom' ? <SaveDateRose /> : <SaveDateCinema design={design} />}
         </div>
         <div class="svt-invite">
           <div class="svt-details">

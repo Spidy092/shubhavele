@@ -36,6 +36,12 @@ for (const [id, name, action] of designs) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/save-the-date/${id}/`);
     const art = page.locator('.svt-scene .svt-art');
+    const expectedPlate = id === 'rose-post' ? 'save-date-rose-backwaters.webp' : `save-date-${id}.webp`;
+    const plate = art.locator(`img[src$="${expectedPlate}"]`);
+    await expect(plate).toHaveCount(1);
+    await expect.poll(() => plate.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth >= 550)).toBeTruthy();
+    const scenicTitle = art.locator(id === 'rose-post' ? '.svt-sky-title' : '.svc-title');
+    await expect(scenicTitle).toHaveCSS('opacity', '0');
     const before = await art.screenshot();
     const play = page.getByRole('button', { name: action, exact: true });
     await play.press('Enter');
@@ -43,6 +49,8 @@ for (const [id, name, action] of designs) {
     await page.getByRole('link', { name: 'Skip motion', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Anika & Neel' })).toBeFocused();
     expect(before.equals(await art.screenshot())).toBeFalsy();
+    await expect(scenicTitle).toHaveCSS('opacity', '1');
+    await expect(page.getByRole('heading', { name: 'Anika & Neel', exact: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Replay animation' }).click();
     await expect(page.locator('.svt-scene.revealed:not(.instant)')).toHaveCount(1);
     await expect(page.locator('.svt-scene.revealed.instant')).toHaveCount(1);
@@ -59,16 +67,18 @@ test('category filters and accessible gallery', async ({ page }) => {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test('Rose Post is quiet and instantly reveals for reduced-motion visitors', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/save-the-date/rose-post/');
-  await page.getByRole('button', { name: 'Show still' }).click();
-  await expect(page.locator('.svt-scene.revealed.instant')).toHaveCount(1);
-  await expect(page.locator('.svt-sky-title')).toHaveCSS('opacity', '1');
-  expect(await page.locator('.svt-art').evaluate((art) => art.getAnimations({ subtree: true }).length)).toBe(0);
-  expect(await page.locator('audio,video').count()).toBe(0);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-});
+for (const [id, name] of designs) {
+  test(`${name} shows a quiet still instead of motion when requested`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/save-the-date/${id}/`);
+    await page.getByRole('button', { name: 'Show still' }).click();
+    await expect(page.locator('.svt-scene.revealed.instant')).toHaveCount(1);
+    await expect(page.locator(id === 'rose-post' ? '.svt-sky-title' : '.svc-title')).toHaveCSS('opacity', '1');
+    expect(await page.locator('.svt-art').evaluate((art) => art.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await page.locator('audio,video').count()).toBe(0);
+    if (id === 'rose-post' || id === 'monsoon-plume') expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
 
 test('no-script visitors can browse and read the date', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });

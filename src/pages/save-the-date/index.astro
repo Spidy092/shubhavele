@@ -2,8 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
 import SaveDateRose from '../../components/SaveDateRose.astro';
+import SaveDateCinema from '../../components/SaveDateCinema.astro';
 import { saveDates } from '../../lib/save-dates';
-import { saveDateArt } from '../../lib/save-date-art';
 import '../../styles/save-date.css';
 const categories = [...new Set(saveDates.map((design) => design.category))];
 ---
@@ -39,7 +39,7 @@ const categories = [...new Set(saveDates.map((design) => design.category))];
             <a class="svt-card" href={`/save-the-date/${design.id}/`} data-svt-category={design.category}>
               <div class="svt-art" aria-hidden="true">
                 <span class="svt-card-number">{String(index + 1).padStart(2, '0')}</span>
-                {design.art === 'bloom' ? <SaveDateRose thumbnail /> : <Fragment set:html={saveDateArt[design.art]} />}
+                {design.art === 'bloom' ? <SaveDateRose thumbnail /> : <SaveDateCinema design={design} thumbnail />}
               </div>
               <div class="svt-card-meta">
                 <p class="svt-eyebrow">{design.category}</p>

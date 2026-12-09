@@ -1,0 +1,230 @@
+/* Cinematic Save the Date motion. The illustrated gestures sit above original, static art. */
+.svc-frame {
+  --svc-ease: cubic-bezier(.19,.72,.24,1);
+  --svc-ink: #fff2d8;
+  --svc-accent: #f5cf91;
+  --svc-matte: #1c1623;
+  --svc-halo: #131221e8;
+  --svc-mid: #151728a3;
+  --svc-shadow: #171120b3;
+  --svc-ground: #1b1426bd;
+  --svc-crop: 50% 60%;
+  --svc-motion-width: 84%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: 1 1 auto;
+  width: 100%;
+  aspect-ratio: 4/4.8;
+  background: var(--svc-matte);
+}
+.svc-diya { --svc-halo: #251a32ed; --svc-mid: #21182cab; --svc-ground: #261626b0; }
+.svc-peacock {
+  --svc-matte: #122e37;
+  --svc-halo: #102b35ed;
+  --svc-mid: #102731af;
+  --svc-ground: #17252db8;
+  --svc-crop: 52% 63%;
+}
+.svc-sakura {
+  --svc-matte: #252338;
+  --svc-halo: #261d35ed;
+  --svc-mid: #2b2039ac;
+  --svc-accent: #fdd2bc;
+  --svc-ground: #241b36a9;
+  --svc-crop: 50% 60%;
+}
+.svc-butterfly {
+  --svc-matte: #35332c;
+  --svc-halo: #2c2434ed;
+  --svc-mid: #312838ad;
+  --svc-accent: #edd2b0;
+  --svc-ground: #30243ab3;
+  --svc-crop: 50% 58%;
+}
+.svc-moon {
+  --svc-matte: #101c34;
+  --svc-halo: #101c34f2;
+  --svc-mid: #131c38a8;
+  --svc-accent: #c6dce7;
+  --svc-ground: #0d1d34a9;
+  --svc-crop: 50% 54%;
+}
+.svc-treasure {
+  --svc-matte: #27383a;
+  --svc-halo: #202f34ed;
+  --svc-mid: #213337ac;
+  --svc-ground: #2c2228ad;
+  --svc-crop: 50% 63%;
+}
+.svc-plate, .svc-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.svc-plate {
+  display: block;
+  max-width: none;
+  object-fit: cover;
+  object-position: var(--svc-crop);
+  transform-origin: 50% 64%;
+}
+.svc-ground {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 95%, var(--svc-ground), transparent 64%),
+    linear-gradient(180deg, transparent 59%, var(--svc-ground));
+}
+.svc-frame.svc-thumb { height: 100%; aspect-ratio: auto; }
+.svc-title {
+  position: absolute;
+  z-index: 3;
+  inset: 6% 6% auto;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+  color: var(--svc-ink);
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 2px 7px var(--svc-shadow);
+}
+.svc-frame:not(.svc-thumb)::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, var(--svc-halo), var(--svc-mid) 15%, transparent 43%);
+}
+.svt-scene.revealed .svc-frame:not(.svc-thumb)::before { opacity: 1; }
+.svt-scene.revealed:not(.instant) .svc-frame:not(.svc-thumb)::before { animation: svc-scrim .48s .46s ease-out both; }
+@keyframes svc-scrim { from { opacity: 0; } to { opacity: 1; } }
+.svc-title span {
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  font-size: clamp(.55rem, 1.45vw, .78rem);
+  font-weight: 760;
+  line-height: 1.25;
+}
+.svc-title strong {
+  font: 650 clamp(1.75rem, 4.65vw, 3.5rem)/.99 'Cormorant Garamond Variable', Georgia, serif;
+  letter-spacing: -.025em;
+}
+.svc-title i { color: var(--svc-accent); }
+.svc-motion {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  width: var(--svc-motion-width);
+  height: auto;
+  max-height: 65%;
+  bottom: 2%;
+  left: 50%;
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 7px 12px var(--svc-shadow));
+  pointer-events: none;
+}
+.svt-scene.revealed .svc-title { opacity: 1; }
+.svt-scene.revealed:not(.instant) .svc-title { animation: svc-title-in .57s .76s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-frame:not(.svc-thumb) .svc-plate { animation: svc-push-in 1.32s var(--svc-ease) both; }
+@keyframes svc-title-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes svc-push-in { from { transform: scale(1); } to { transform: scale(1.034); } }
+
+/* The lamp lights from its centre; the arch ignites from the edges inward. */
+.svc-diya-arch { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .56; }
+.svc-lamp-tip { opacity: .14; transform: scale(.52); transform-origin: 0 0; }
+.svc-diya-aura { opacity: 0; transform: scale(.48); transform-origin: 180px 131px; }
+.svc-diya-fire { opacity: .22; transform: scale(.27); transform-origin: 180px 156px; }
+.svc-embers { opacity: 0; }
+.svt-scene.revealed .svc-diya-arch { stroke-dashoffset: 0; }
+.svt-scene.revealed :is(.svc-diya-fire, .svc-lamp-tip) { opacity: 1; transform: none; }
+.svt-scene.revealed .svc-diya-aura { opacity: .93; transform: none; }
+.svt-scene.revealed:not(.instant) .svc-diya-fire { animation: svc-fire-in .66s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-lamp-tip { animation: svc-fire-in .37s calc(.32s + var(--lag)) var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-diya-aura { animation: svc-lamp-aura .87s .12s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-diya-arch { animation: svc-path-draw .84s .21s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-embers { animation: svc-embers-rise .88s .48s var(--svc-ease) both; }
+@keyframes svc-fire-in { from { opacity: .14; transform: scale(.29,.46); } 67% { opacity: 1; transform: scale(1.05,1.13); } to { opacity: 1; transform: none; } }
+@keyframes svc-lamp-aura { from { opacity: 0; transform: scale(.48); } to { opacity: .93; transform: none; } }
+@keyframes svc-path-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes svc-embers-rise { 0% { opacity: 0; transform: translateY(9px); } 39% { opacity: .9; } 100% { opacity: 0; transform: translateY(-27px); } }
+
+/* A compact quill fans out around a common hinge. */
+.svc-plume-feather { transform-origin: 0 0; transform: rotate(var(--shut)) scale(.72); }
+.svc-plume-halo { opacity: .14; }
+.svt-scene.revealed .svc-plume-feather { transform: rotate(var(--open)); }
+.svt-scene.revealed .svc-plume-halo { opacity: .65; }
+.svt-scene.revealed:not(.instant) .svc-plume-feather { animation: svc-fan .99s calc(.075s + var(--lag)) var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-plume-halo { animation: svc-halo-in .82s .28s var(--svc-ease) both; }
+@keyframes svc-fan { from { transform: rotate(var(--shut)) scale(.72); } to { transform: rotate(var(--open)); } }
+@keyframes svc-halo-in { from { opacity: .14; } to { opacity: .65; } }
+
+/* A pair of latticed shutters opens to a spring gust. */
+.svc-gate-light { opacity: 0; }
+.svc-petal { opacity: 0; }
+.svt-scene.revealed .svc-gate-light { opacity: .85; }
+.svt-scene.revealed:not(.instant) .svc-gate-light { animation: svc-gate-light .86s .19s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-petal { animation: svc-petal-drift .93s calc(.22s + var(--lag)) ease-out both; }
+@keyframes svc-gate-light { from { opacity: 0; } to { opacity: .85; } }
+@keyframes svc-petal-drift {
+  0% { opacity: 0; transform: translate(0,-25px) scale(.7); }
+  37%, 64% { opacity: .96; }
+  100% { opacity: 0; transform: translate(var(--trail),29px) rotate(65deg); }
+}
+
+/* The cocoon halves part and each butterfly takes a different path. */
+.svc-cocoon { transform-origin: 180px 87px; }
+.svc-cocoon-left { --svc-hull-open: translate(-8px,4px) rotate(18deg); }
+.svc-cocoon-right { --svc-hull-open: translate(8px,4px) rotate(-18deg); }
+.svc-wingbeat { opacity: 0; transform: scale(.2); }
+.svc-wing-left, .svc-wing-right { transform-origin: 0 3px; }
+.svt-scene.revealed .svc-cocoon { transform: var(--svc-hull-open); }
+.svt-scene.revealed .svc-cocoon-veins { opacity: 0; }
+.svt-scene.revealed .svc-wingbeat { opacity: 1; transform: var(--exit); }
+.svt-scene.revealed:not(.instant) .svc-cocoon { animation: svc-cocoon-open .79s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-cocoon-veins { animation: svc-cocoon-veins .65s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-wingbeat { animation: svc-butter-flight .94s calc(.12s + var(--lag)) var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) :is(.svc-wing-left, .svc-wing-right) { animation: svc-wing-fold .19s calc(.15s + var(--lag)) ease-in-out 5 alternate; }
+@keyframes svc-cocoon-open { from { transform: none; } to { transform: var(--svc-hull-open); } }
+@keyframes svc-cocoon-veins { from { opacity: .62; } to { opacity: 0; } }
+@keyframes svc-butter-flight { 0% { opacity: 0; transform: translateY(22px) scale(.2); } 36% { opacity: 1; } 100% { opacity: 1; transform: var(--exit); } }
+@keyframes svc-wing-fold { from { transform: scaleX(.36); } to { transform: scaleX(1); } }
+
+/* A low silver disc rises; the lake picks up the light a beat later. */
+.svc-moon .svc-motion { --svc-motion-width: 93%; }
+.svc-moon-orb { opacity: .31; transform: translateY(66px) scale(.67); transform-origin: 180px 76px; }
+.svc-moon-reflection { opacity: .24; }
+.svt-scene.revealed .svc-moon-orb { opacity: 1; transform: none; }
+.svt-scene.revealed .svc-moon-reflection { opacity: 1; }
+.svt-scene.revealed:not(.instant) .svc-moon-orb { animation: svc-moonrise 1.22s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-moon-reflection { animation: svc-silver-water .78s .51s var(--svc-ease) both; transform-origin: 180px 163px; }
+@keyframes svc-moonrise { from { opacity: .31; transform: translateY(66px) scale(.67); } to { opacity: 1; transform: none; } }
+@keyframes svc-silver-water { from { opacity: .24; transform: scaleX(.45); } to { opacity: 1; transform: none; } }
+
+/* The route draws first, then the chest opens toward its own soft light. */
+.svc-chart-route { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.svc-chest-lid { transform-origin: 137px 171px; }
+.svc-treasure-rays { opacity: 0; transform-origin: 180px 171px; }
+.svt-scene.revealed .svc-chart-route { stroke-dashoffset: 0; }
+.svt-scene.revealed .svc-chest-lid { transform: translateY(-3px) rotate(-16deg); }
+.svt-scene.revealed .svc-treasure-rays { opacity: 1; }
+.svt-scene.revealed:not(.instant) .svc-chart-route { animation: svc-path-draw .68s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-chest-lid { animation: svc-chest-open .55s .54s var(--svc-ease) both; }
+.svt-scene.revealed:not(.instant) .svc-treasure-rays { animation: svc-gold .72s .65s var(--svc-ease) both; }
+@keyframes svc-chest-open { from { transform: none; } to { transform: translateY(-3px) rotate(-16deg); } }
+@keyframes svc-gold { from { opacity: 0; transform: scaleY(.41); } to { opacity: 1; transform: none; } }
+
+@media (max-width:680px) {
+  .svc-frame:not(.svc-thumb) { height: clamp(244px,39svh,315px); aspect-ratio: auto; }
+  .svc-title { top: 7%; }
+  .svc-title strong { font-size: clamp(1.8rem,8.25vw,2.9rem); }
+  .svc-motion { max-height: 68%; bottom: 1%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .svc-frame * { animation: none !important; transition: none !important; }
+}
