@@ -101,6 +101,7 @@
   background: linear-gradient(180deg, var(--svc-halo), var(--svc-mid) 15%, transparent 43%);
 }
 .svt-scene.revealed .svc-frame:not(.svc-thumb)::before { opacity: 1; }
+.svt-scene.instant .svc-frame::before { animation: none !important; transition: none !important; }
 .svt-scene.revealed:not(.instant) .svc-frame:not(.svc-thumb)::before { animation: svc-scrim .48s .46s ease-out both; }
 @keyframes svc-scrim { from { opacity: 0; } to { opacity: 1; } }
 .svc-title span {
@@ -226,5 +227,5 @@
   .svc-motion { max-height: 68%; bottom: 1%; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .svc-frame * { animation: none !important; transition: none !important; }
+  .svc-frame *, .svc-frame::before { animation: none !important; transition: none !important; }
 }

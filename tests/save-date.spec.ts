@@ -73,8 +73,9 @@ for (const [id, name] of designs) {
     await page.goto(`/save-the-date/${id}/`);
     await page.getByRole('button', { name: 'Show still' }).click();
     await expect(page.locator('.svt-scene.revealed.instant')).toHaveCount(1);
-    await expect(page.locator(id === 'rose-post' ? '.svt-sky-title' : '.svc-title')).toHaveCSS('opacity', '1');
     expect(await page.locator('.svt-art').evaluate((art) => art.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect(page.locator(id === 'rose-post' ? '.svt-sky-title' : '.svc-title')).toHaveCSS('opacity', '1');
+
     expect(await page.locator('audio,video').count()).toBe(0);
     if (id === 'rose-post' || id === 'monsoon-plume') expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });

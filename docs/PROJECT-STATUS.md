@@ -1,3 +1,9 @@
+## 2026-12-09 · Save the Date mobile browser pass (local)
+
+- Emulated touch profiles: Pixel 7 on Chromium and iPhone 13 on WebKit. Both passed all seven reveals and all seven reduced-motion stills, gallery filtering, and Rose Post in landscape. No page errors or third-party requests in the checked journeys. These were browser emulations, not physical devices.
+- Fixed a reveal-backdrop opacity transition that could still start for the six new scenes with Reduce Motion on. The regression assertion now checks immediately after activation, before the still settles.
+- Production build, all 21 Save the Date Playwright checks, and `git diff --check` passed. Fix is local only; no PR update, merge, deployment or physical-phone sign-off.
+
 ## 2026-12-09 · Draft Save the Date branch synced with Deepa Muhurtham
 
 - Preserved Deepa Muhurtham, the dynamic 21-invitation carousel count, and both sets of provenance and status notes. Save the Date remains a separate seven-design gallery.
