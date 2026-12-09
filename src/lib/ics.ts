@@ -4,6 +4,7 @@ export interface CalendarEvent {
   title: string;
   venue?: string;
   description: string;
+  appendWedding?: boolean;
 }
 
 const formatCalendarDate = (value: Date | string) =>
@@ -40,7 +41,7 @@ export function buildICS(event: CalendarEvent) {
     `UID:${event.id}@shubhavele`,
     `DTSTAMP:${formatCalendarDate(new Date())}`,
     `DTSTART:${formatCalendarDate(event.date)}`,
-    `SUMMARY:${escapeCalendarText(`${event.title} wedding`)}`,
+    `SUMMARY:${escapeCalendarText(event.appendWedding === false ? event.title : `${event.title} wedding`)}`,
     `DESCRIPTION:${escapeCalendarText(event.description)}`,
     ...(event.venue ? [`LOCATION:${escapeCalendarText(event.venue)}`] : []),
     'END:VEVENT',

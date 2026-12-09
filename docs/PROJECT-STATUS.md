@@ -23,6 +23,10 @@ Finished the legibility round by hand (founder chose "Build it by hand" 14:40 IS
 
 # Project status
 
+**2026-12-09 · Mallige Morning: jasmine bloom and Morning Dial**
+
+The approved redesign is isolated to Mallige Morning. A pull opens staggered jasmine blossoms before a keyboard- and touch-accessible event dial. The guest flow includes the existing couple illustration, story, gallery assets, bilingual controls, sample RSVP, wishes and blessing. Event downloads use the existing roster; optional Sangeet is deliberately unscheduled and excluded from RSVP. Layout dispatch and other invitation components are unchanged.
+
 **2026-12-07 · Daily build: Classic Ivory, Rajdwar, Blush Minimal (3 new templates, verified + deployed)**
 
 Built the next three templates from the ranked shortlist (`daily-templates-research.md` Part 4, #4–#6) — the top three were already built 2026-12-06. Antigravity-led (default mode; `--mode auto` unavailable on this VM, AppArmor blocks unprivileged user namespaces — same fallback as the box). Local commits only, no GitHub push. Catalogue now 20 templates; homepage reads "All 20 invitations" / "Twenty invitation templates"; carousel "1 of 20".

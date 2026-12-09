@@ -1576,6 +1576,30 @@ export function wireInvitation(root: HTMLElement) {
       dateNode.textContent = day + ' · ' + time + ' IST';
       setText(root, '[data-preview-date]', dateNode.textContent);
       setText(root, '[data-scratch-date]', day);
+      if (root.hasAttribute('data-mallige-morning')) {
+        const local = { timeZone: 'Asia/Kolkata' } as const;
+        setText(root, '[data-mallige-day]', new Intl.DateTimeFormat('en-IN', { ...local, day: '2-digit' }).format(eventDate));
+        setText(root, '[data-mallige-weekday]', new Intl.DateTimeFormat('en-IN', { ...local, weekday: 'long' }).format(eventDate));
+        const save = root.querySelector<HTMLTimeElement>('[data-mallige-save]');
+        const programme = root.querySelector<HTMLTimeElement>('[data-mallige-programme-date]');
+        if (save) { save.dateTime = date; save.textContent = new Intl.DateTimeFormat('en-IN', { ...local, day:'numeric', month:'long', year:'numeric' }).format(eventDate); }
+        if (programme) { programme.dateTime = date; programme.textContent = day; }
+        const couple = root.querySelector<HTMLElement>('[data-mallige-couple]');
+        if (couple) {
+          const names = title.split(' & ');
+          if (names.length === 2) {
+            const first = document.createElement('span'), amp = document.createElement('b'), second = document.createElement('span');
+            first.textContent=names[0]; amp.textContent='&'; second.textContent=names[1];
+            couple.replaceChildren(first,amp,second);
+          } else couple.textContent=title;
+        }
+        root.querySelectorAll<HTMLElement>('[data-mallige-override-venue]').forEach(node => { node.textContent = venue || 'Venue to be announced'; });
+        root.querySelectorAll<HTMLAnchorElement>('[data-mallige-override-map]').forEach(link => {
+          link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(venue);
+          link.hidden = !venue;
+        });
+      }
+
     }
     if (directions) {
       directions.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(venue);
