@@ -399,43 +399,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </form>
       </section>
 
-      <!-- 9. Simple Birthday RSVP (OWN form, NOT data-rsvp, NO meal radios) -->
-      <section class="wb-section" id="birthday-rsvp" aria-labelledby="birthday-rsvp-title">
-        <p class="wb-kicker wb-rv" data-scroll-reveal>Count Your Family In</p>
-        <h2 id="birthday-rsvp-title" class="wb-title wb-rv" data-scroll-reveal>Will You Be There?</h2>
-        <div class="wb-paper-card wb-rv" data-scroll-reveal>
-          <details class="round-rsvp"><summary>RSVP</summary>
-<form class="wb-rsvp-form" data-wb-rsvp>
-            <label>
-              <span>Your name</span>
-              <input type="text" name="guestName" required maxlength="60" placeholder="e.g. Asha &amp; Kabir" />
-            </label>
-            <fieldset class="wb-rsvp-fieldset">
-              <legend>Can you join the woodland party?</legend>
-              <div class="wb-rsvp-radios">
-                <label><input type="radio" name="attending" value="yes" checked /> <span>Yes, counting the trees!</span></label>
-                <label><input type="radio" name="attending" value="no" /> <span>Sorry, can’t make it</span></label>
-              </div>
-            </fieldset>
-            <label>
-              <span>Party size (kids &amp; grown-ups)</span>
-              <select name="partySize">
-                <option value="1">1 guest</option>
-                <option value="2" selected>2 guests</option>
-                <option value="3">3 guests</option>
-                <option value="4">4 guests</option>
-                <option value="5">5+ guests</option>
-              </select>
-            </label>
-            <div class="wb-rsvp-actions">
-              <button type="submit" class="wb-btn wb-btn--solid">Send birthday RSVP (demo)</button>
-            </div>
-            <p class="wb-rsvp-status" role="status" data-wb-rsvp-status></p>
-          </form>
-</details>
-        </div>
-      </section>
-
       <!-- 10. Gift QR ("Birthday gifts" copy, display-only) -->
       <section class="wb-section" id="gift-qr" aria-labelledby="gift-qr-title">
         <div class="wb-paper-card wb-upi-card wb-rv" data-scroll-reveal>
@@ -549,21 +512,6 @@ const metaDescription = getTemplateMetaDescription(template);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-wb-music-fab]');
-
-    /* ---------- Simple birthday RSVP form (local only, no network) ---------- */
-    const wbRsvpForm = root.querySelector<HTMLFormElement>('[data-wb-rsvp]');
-    const wbRsvpStatus = root.querySelector<HTMLElement>('[data-wb-rsvp-status]');
-    if (wbRsvpForm && wbRsvpStatus) {
-      wbRsvpForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const data = new FormData(wbRsvpForm);
-        const attending = data.get('attending');
-        wbRsvpStatus.textContent =
-          attending === 'no'
-            ? 'Thank you — we will miss you under the trees! (Demo only, nothing stored or sent.)'
-            : 'Thank you — see you under the trees! (Demo only, nothing stored or sent.)';
-      });
-    }
 
     /* ---------- Scroll reveal (JS-gated) ---------- */
     const revealEls = [...root.querySelectorAll<HTMLElement>('.wb-rv')];

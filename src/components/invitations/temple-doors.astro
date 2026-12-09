@@ -412,59 +412,6 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="td-hint td-rv" data-scroll-reveal>Select any frame to view it full size</p>
       </section>
 
-      <!-- 10. RSVP (before wishes) -->
-      <section id="rsvp" class="td-section" aria-labelledby="rsvp-title">
-        <p class="td-kicker td-rv" data-scroll-reveal>Be Our Guest</p>
-        <h2 id="rsvp-title" class="td-title td-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="td-panel td-rv" data-scroll-reveal>
-          <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="td-rsvp-form" data-rsvp>
-            <div class="td-rsvp-rows">
-              {template.schedule.map((entry, index) => (
-                <div class="td-rsvp-row" data-rsvp-row>
-                  <div>
-                    <label class="td-rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
-                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
-                    </label>
-                    <p class="td-rsvp-fn-meta">
-                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
-                      <span aria-hidden="true"> · </span>
-                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
-                    </p>
-                  </div>
-                  <label class="td-rsvp-guests">
-                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
-                    <span class="td-sr"> ({entry.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="td-rsvp-meals">
-              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
-              <div class="td-rsvp-meal-options">
-                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
-                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
-              </div>
-            </fieldset>
-            <div class="td-rsvp-actions">
-              <button type="submit" class="cta td-btn td-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
-                Confirm RSVP (demo)
-              </button>
-            </div>
-            <p class="td-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
-        </details>
-        </div>
-      </section>
-
       <!-- 11. Wishes -->
       <section id="wishes" class="td-section" aria-labelledby="wishes-title">
         <p class="td-kicker td-rv" data-scroll-reveal>Warm Notes</p>

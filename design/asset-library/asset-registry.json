@@ -1994,5 +1994,113 @@
   "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
   "rights": "Fictional demo art. No reference photographs reused.",
   "artDirection": "Consistent fictional Kannada wedding couple in a walking together beneath a stone arcade."
+ },
+ {
+  "asset": "public/art/kankotri-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/kankotri-venue.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-mandap-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-mandap.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-venue.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/kankotri-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "380-pixel responsive derivative from the generated fictional portrait.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "380-pixel responsive derivative from the generated fictional portrait.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
  }
 ]

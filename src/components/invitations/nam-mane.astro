@@ -482,7 +482,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="nm-hint nm-rv" data-scroll-reveal>Select any frame to view it up close</p>
       </section>
 
-      <!-- (7) House Blessings — wishes wall (BEFORE attendance) -->
+      <!-- (7) House Blessings — wishes wall -->
       <section id="wishes" class="nm-section" aria-labelledby="wishes-title">
         <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="Notes for the New Home" data-kn="ಹೊಸ ಮನೆಗೆ ಶುಭಾಶಯ">
@@ -524,61 +524,6 @@ const metaDescription = getTemplateMetaDescription(template);
           <button type="submit" class="nm-btn nm-btn--solid">Add a house blessing (demo)</button>
           <p class="nm-wish-status" role="status" data-wish-status></p>
         </form>
-      </section>
-
-      <!-- (8) Attendance — SIMPLE local form (NO wedding RSVP attributes, NO meal radios) -->
-      <section id="attendance" class="nm-section" aria-labelledby="attendance-title">
-        <div class="nm-section-head nm-rv" data-scroll-reveal>
-          <p class="nm-kicker" data-en="Keep the Kettle On" data-kn="ಬರುವುದನ್ನು ತಿಳಿಸಿ">
-            Keep the Kettle On
-          </p>
-          <h2 id="attendance-title" class="nm-title" data-en="Will You Join Us?" data-kn="ನೀವು ಬರುತ್ತೀರಾ?">
-            Will You Join Us?
-          </h2>
-        </div>
-
-        <div class="nm-card nm-rv" data-scroll-reveal>
-          <p class="nm-lead nm-attendance-intro">
-            Let us know how many filter-coffee cups to set out on the courtyard bench.
-          </p>
-          <details class="round-rsvp"><summary>RSVP</summary>
-<form class="nm-attendance-form" data-nm-attendance>
-            <div class="nm-attendance-fields">
-              <label>
-                <span data-en="Your name" data-kn="ನಿಮ್ಮ ಹೆಸರು">Your name</span>
-                <input type="text" name="guestName" required maxlength="80" />
-              </label>
-              <label>
-                <span data-en="Number of guests" data-kn="ಅತಿಥಿಗಳ ಸಂಖ್ಯೆ">Number of guests</span>
-                <select name="guestCount">
-                  <option value="1">1</option>
-                  <option value="2" selected>2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                  <option value="5">5+</option>
-                </select>
-              </label>
-            </div>
-            <label>
-              <span data-en="Note for Ananya &amp; Kiran (optional)" data-kn="ಸಂದೇಶ (ಐಚ್ಛಿಕ)">
-                Note for Ananya &amp; Kiran (optional)
-              </span>
-              <textarea name="note" maxlength="240" rows="2"></textarea>
-            </label>
-            <div class="nm-attendance-actions">
-              <button
-                type="submit"
-                class="nm-btn nm-btn--solid"
-                data-en="Confirm attendance (demo)"
-                data-kn="ಉಪಸ್ಥಿತಿ ತಿಳಿಸಿ (ಡೆಮೊ)"
-              >
-                Confirm attendance (demo)
-              </button>
-            </div>
-            <p class="nm-attendance-status" role="status" data-nm-attendance-status></p>
-          </form>
-</details>
-        </div>
       </section>
 
       <!-- (9) Gift QR section #gift-qr (display-only) -->
@@ -842,25 +787,5 @@ const metaDescription = getTemplateMetaDescription(template);
       }
     });
 
-    /* ---------- Simple housewarming attendance form (local only) ---------- */
-    const attendanceForm = root.querySelector<HTMLFormElement>('[data-nm-attendance]');
-    const attendanceStatus = root.querySelector<HTMLElement>('[data-nm-attendance-status]');
-    if (attendanceForm && attendanceStatus) {
-      attendanceForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const data = new FormData(attendanceForm);
-        const guestName = String(data.get('guestName') ?? '').trim().slice(0, 80);
-        const guestCount = String(data.get('guestCount') ?? '1').trim() || '1';
-        const note = String(data.get('note') ?? '').trim().slice(0, 240);
-        if (!guestName) {
-          attendanceStatus.textContent = 'Please enter your name before submitting.';
-          return;
-        }
-        const guestWord = guestCount === '1' ? 'guest' : 'guests';
-        const noteSuffix = note ? ' We saved your note too.' : '';
-        attendanceStatus.textContent = `Thank you, ${guestName} — noted ${guestCount} ${guestWord} for our housewarming afternoon.${noteSuffix} (Demo only, nothing stored or sent.)`;
-        attendanceForm.reset();
-      });
-    }
   }
 </script>

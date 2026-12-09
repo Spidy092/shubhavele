@@ -33,6 +33,6 @@ test('sealed-in-gold has wax-seal cover, tiles, milestones and letterpress secti
   expect(indexOf(headings, 'You’re invited.')).toBeLessThan(indexOf(headings, 'Letters Between Two Cities'));
   expect(indexOf(headings, 'Letters Between Two Cities')).toBeLessThan(indexOf(headings, 'Sealed Moments'));
   expect(indexOf(headings, 'Sealed Moments')).toBeLessThan(indexOf(headings, 'Wishes in Gold'));
-  expect(indexOf(headings, 'Wishes in Gold')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });

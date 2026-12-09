@@ -237,7 +237,7 @@ test('monogram visible at 390px without scroll, countdown ticks, drag shifts lat
   await expect(stage).toHaveAttribute('data-arch-revealed', 'true');
 
   // Scroll lights the arches one by one
-  const laterArch = page.locator('#rsvp');
+  const laterArch = page.locator('#closing');
   expect(await laterArch.getAttribute('data-arch-lit')).toBe('false');
   await page.locator('#details').scrollIntoViewIfNeeded();
   await page.waitForTimeout(200);
@@ -252,7 +252,7 @@ test('monogram visible at 390px without scroll, countdown ticks, drag shifts lat
   expect(errors).toEqual([]);
 });
 
-test('dates, events, branding, RSVP confirmation, og:title, overflow across 5 viewports, and axe WCAG AA', async ({ page }) => {
+test('dates, events, branding, og:title, overflow across 5 viewports, and axe WCAG AA', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -297,7 +297,7 @@ test('dates, events, branding, RSVP confirmation, og:title, overflow across 5 vi
   await expect(footer.getByRole('link', { name: '+91 88613 31340' })).toBeVisible();
   await expect(footer.getByRole('link', { name: 'Browse more invitations' })).toHaveAttribute('href', '/#collection');
 
-  // Music toggle works before checking RSVP network requests
+  // Music toggle works
   const playBtn = page.getByRole('button', { name: 'Play music', exact: true });
   await playBtn.click();
   await expect(page.getByRole('button', { name: 'Pause music', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -307,26 +307,7 @@ test('dates, events, branding, RSVP confirmation, og:title, overflow across 5 vi
   await expect(page.locator('audio')).toHaveJSProperty('paused', true);
   await page.waitForLoadState('networkidle');
 
-  // RSVP submit reveals monogram + Made with Shubhavele locally with zero network calls
-  const rsvpBrand = page.locator('[data-rne-rsvp-brand]');
-  await expect(rsvpBrand).toBeHidden();
-  const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
-  await submitBtn.scrollIntoViewIfNeeded();
-  await page.evaluate(async () => {
-    await Promise.all([...document.images].map((img) => {
-      img.loading = 'eager';
-      return img.decode().catch(() => {});
-    }));
-  });
-  await page.waitForLoadState('networkidle');
-  const requests: string[] = [];
-  page.on('request', (req) => requests.push(req.url()));
-  await submitBtn.click();
-  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you');
-  await expect(rsvpBrand).toBeVisible();
-  await expect(rsvpBrand).toContainText('A & Z');
-  await expect(rsvpBrand).toContainText('Made with Shubhavele');
-  expect(requests).toEqual([]);
+  await expect(page.locator('[data-rsvp]')).toHaveCount(0);
 
   // Zero horizontal overflow at 320, 360, 390, 768, 1440
   for (const [width, height] of [[320, 568], [360, 780], [390, 844], [768, 1024], [1440, 900]]) {

@@ -1418,3 +1418,13 @@ html.js [data-arch-section]:not(.is-lit) .rne-section-crown {
 .round-count { line-height: 1.8; }
 
 .rne-hero .rne-gold-names-date { display: none; }
+
+/* Keep the arch and interaction hint near the full names. */
+@media (max-width: 480px) {
+  .rne-hero-title {
+    width: min(100%, 24rem);
+    font-size: clamp(2.2rem, 9.6vw, 3.1rem);
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+}

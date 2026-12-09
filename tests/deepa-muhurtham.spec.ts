@@ -39,17 +39,10 @@ test('opens with the keyboard and keeps guest controls working', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('validates RSVP and renders wishes as text only', async ({ page }) => {
-  await page.goto(path + '#aa-rsvp');
+test('renders wishes as text only without an RSVP form', async ({ page }) => {
+  await page.goto(path + '#aa-wishes');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByLabel('Sample guest name').fill('Demo Guest');
-  for (const box of await page.getByRole('checkbox').all()) await box.uncheck();
-  await page.getByRole('button', { name: 'Preview RSVP' }).click();
-  await expect(page.getByText('Choose at least one celebration.')).toBeVisible();
-  await page.getByRole('radio',{name:'Regretfully decline'}).check();
-  await expect(page.getByLabel('Party size')).toBeHidden();
-  await page.getByRole('button',{name:'Preview RSVP'}).click();
-  await expect(page.getByText('Sample response previewed for Demo Guest. Nothing was sent.')).toBeVisible();
+  await expect(page.locator('[data-aa-rsvp]')).toHaveCount(0);
   await page.getByLabel('Sample wish',{exact:true}).fill('<b>Good wishes</b>');
   await page.getByRole('button',{name:'Add sample wish'}).click();
   await expect(page.getByText('<b>Good wishes</b>')).toBeVisible();

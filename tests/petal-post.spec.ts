@@ -61,7 +61,7 @@ test('petal-post has its own sections and letter-first order', async ({ page }) 
   expect(indexOf(headings, 'Our Letters & Story')).toBeLessThan(indexOf(headings, 'You’re invited.'));
   expect(indexOf(headings, 'You’re invited.')).toBeLessThan(indexOf(headings, 'The Address on the Envelope'));
   expect(indexOf(headings, 'The Address on the Envelope')).toBeLessThan(indexOf(headings, 'Postmarked Countdown'));
-  expect(indexOf(headings, 'Wishes wall')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });
 

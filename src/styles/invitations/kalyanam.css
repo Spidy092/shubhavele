@@ -1611,3 +1611,13 @@ html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-art img {
 .round-save summary, .round-rsvp summary { cursor: pointer; }
 .round-save a { display: inline-block; margin-top: 1rem; }
 .round-count { line-height: 1.8; }
+
+/* Keep the names and kolam in the same first screen on narrow phones. */
+@media (max-width: 480px) {
+  .ky-hero-title {
+    width: min(100%, 24rem);
+    font-size: clamp(2.15rem, 10vw, 3.2rem);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+}

@@ -1,3 +1,10 @@
+**2026-12-09 · Restore the 27-invitation catalogue and remove RSVP**
+
+- Verified the first-party live catalogue, then restored three missing original Astro templates (Cinematic Night, Deepotsav, and Ivory Editorial) from the deployed host's editable checkout. Rebuilt the three whose editable source was unavailable (Kankotri, Panna, and Thiruvathira) from their published facts and guest flows.
+- Added a stationery fold, an emerald reveal, and a festival bell opening with new fictional portrait and venue imagery. The rebuilt templates keep their existing event times, venue labels, calendar dates and demo wishes. Location imagery is illustrative and does not depict the named address. Skip/reduced-motion and opt-in sound are supported.
+- Removed guest RSVP controls from the 27 catalogue invitations without changing the server or historical reply data. Preserved existing wishes where present and made scoped long-name spacing fixes. Deepa Muhurtham artwork/hero and Vikram & Kavya design are unchanged.
+- The wider hero review was delivered separately and is not part of this restoration. No production deployment was made.
+
 **2026-12-09 · Vikram & Kavya envelope preview (pull request)**
 
 - New Astro route at `/invitations/vikram-kavya/`: envelope, portrait, scratch date, programme/calendar, gallery and local-only demo wishes.

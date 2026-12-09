@@ -398,60 +398,6 @@ const palaceWindows = Array.from({ length: 12 }, (_, idx) => idx);
         </form>
       </section>
 
-      <!-- 9. RSVP -->
-      <section id="rsvp" class="cm-band cm-wrap cm-rv" data-scroll-reveal aria-labelledby="rsvp-title">
-        <div class="cm-band-head">
-          <h2 id="rsvp-title" class="cm-band-title">RSVP</h2>
-          <p class="cm-band-note">Confirm your attendance</p>
-        </div>
-        <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="cm-form" data-rsvp>
-          <div class="cm-rsvp-rows">
-            {eventsList.map((ev, index) => (
-              <div class="cm-rsvp-row" data-rsvp-row>
-                <div>
-                  <label class="cm-rsvp-check">
-                    <input type="checkbox" name={`attending-${index}`} value={ev.label} checked data-rsvp-attend />
-                    <span>Attending {ev.label}</span>
-                  </label>
-                  <p class="cm-rsvp-fn-meta">
-                    {`${formatEventDateShort(ev.date)}, ${formatEventTimeUpper(ev.time)} IST, `}
-                    <span data-rsvp-row-state>Attending</span>
-                  </p>
-                </div>
-                <label class="cm-rsvp-guests">
-                  <span>Guests</span>
-                  <span class="cm-sr"> ({ev.label})</span>
-                  <select name={`guests-${index}`} data-rsvp-guests>
-                    <option value="1">1</option>
-                    <option value="2" selected>2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
-                </label>
-              </div>
-            ))}
-          </div>
-          <fieldset class="cm-meals">
-            <legend>Dining preference</legend>
-            <div class="cm-meal-options">
-              <label><input type="radio" name="meal" value="Vegetarian" checked /> <span>Vegetarian</span></label>
-              <label><input type="radio" name="meal" value="Jain" /> <span>Jain</span></label>
-              <label><input type="radio" name="meal" value="Vegan" /> <span>Vegan</span></label>
-            </div>
-          </fieldset>
-          <div>
-            <button type="submit" class="cm-btn cm-btn--primary">Confirm RSVP (demo)</button>
-          </div>
-          <p class="cm-rsvp-status" role="status" data-rsvp-status></p>
-          <div class="cm-confirm-brand" data-cm-rsvp-brand>
-            <span class="cm-confirm-mono" aria-hidden="true">M &amp; A</span>
-            <span>Made with Shubhavele</span>
-          </div>
-        </form>
-        </details>
-      </section>
-
       <!-- 10. Thank-you & Closing -->
       <section id="closing" class="cm-band cm-band--well cm-wrap cm-rv" data-scroll-reveal aria-labelledby="closing-title">
         <div class="cm-band-head">

@@ -442,59 +442,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </form>
       </section>
 
-      <!-- 10. RSVP -->
-      <section class="ll-section" id="rsvp" aria-labelledby="rsvp-title">
-        <p class="ll-kicker ll-rv" data-scroll-reveal>Join Us at Dusk</p>
-        <h2 id="rsvp-title" class="ll-title ll-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="ll-soft-card ll-rv" data-scroll-reveal>
-          <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="ll-rsvp-form" data-rsvp>
-            <div class="ll-rsvp-rows">
-              {template.schedule.map((entry, index) => (
-                <div class="ll-rsvp-row" data-rsvp-row>
-                  <div>
-                    <label class="ll-rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
-                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
-                    </label>
-                    <p class="ll-rsvp-fn-meta">
-                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
-                      <span aria-hidden="true"> · </span>
-                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
-                    </p>
-                  </div>
-                  <label class="ll-rsvp-guests">
-                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
-                    <span class="ll-sr"> ({entry.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="ll-rsvp-meals">
-              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
-              <div class="ll-rsvp-meal-options">
-                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
-                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
-              </div>
-            </fieldset>
-            <div class="ll-rsvp-actions">
-              <button type="submit" class="ll-pill-btn ll-pill-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
-                Confirm RSVP (demo)
-              </button>
-            </div>
-            <p class="ll-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
-        </details>
-        </div>
-      </section>
-
       <!-- 11. Gift QR -->
       <section class="ll-section" id="gift-qr" aria-labelledby="gift-qr-title">
         <div class="ll-soft-card ll-upi-card ll-rv" data-scroll-reveal>
