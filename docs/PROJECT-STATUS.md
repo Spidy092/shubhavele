@@ -1,3 +1,9 @@
+**2026-12-09 · Vikram & Kavya envelope preview (pull request)**
+
+- New Astro route at `/invitations/vikram-kavya/`: envelope, portrait, scratch date, programme/calendar, gallery and local-only demo wishes.
+- Visual reference reviewed on 2026-12-09: [Jeevith & Rashmi wedding invite](https://jeevith-weds-rashmi.pages.dev/). The reference demonstrates an envelope opener, scratch reveal and photo gallery. Code, lotus accents, text and the three generated fictional-couple photographs in this preview are separate from that site.
+- The dates, couple and venue are fictional or sample information. The preview is not indexed or added to the live catalogue; wishes intentionally do not persist. No deployment.
+
 **2026-12-09 · Deepa Muhurtham visual match (local review)**
 
 - Reworked the lamp gate and hero after the owner confirmed permission to reuse the reference artwork. Original authorized ornaments are local SVGs; the Astro interactions are independent. Compared the reference and build at 390 × 844 and on desktop, and corrected the lamp, arch, spacing and lighting.
