@@ -866,3 +866,18 @@ html.js .faq-panel-inner {
     transition: none;
   }
 }
+
+/* Save the Date lives outside the full invitation catalog. */
+.save-date-feature{padding:clamp(2.4rem,7vw,6rem) 0;background:#221824;color:#f6f2eb}
+.save-date-feature-inner{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:clamp(1.2rem,5vw,5rem)}
+.save-date-feature-image{aspect-ratio:1.45;overflow:hidden;border-radius:15px;background:#382732}
+.save-date-feature-image img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 60%}
+.save-date-feature-copy .eyebrow{color:#efb879;margin:0 0 .5rem}
+.save-date-feature-copy h2{color:#f6f2eb;margin:0;font-size:clamp(3.1rem,7vw,5.25rem);line-height:.94}
+.save-date-feature-copy p:not(.eyebrow){color:#e1cdcf;margin:.8rem 0 1rem;line-height:1.55}
+.save-date-feature-copy a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.5rem .9rem;border:1px solid #dba676;border-radius:99px;color:#f9cf9e;font-weight:650;text-decoration:none}
+.save-date-feature-copy a:focus-visible{outline:2px solid #ffd994;outline-offset:4px}
+@media(max-width:640px){
+  .save-date-feature-inner{grid-template-columns:1fr}
+  .save-date-feature-image{aspect-ratio:1.6}
+}

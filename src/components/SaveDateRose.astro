@@ -1,0 +1,47 @@
+---
+import { saveDateExample } from '../lib/save-dates';
+const { thumbnail = false } = Astro.props;
+---
+<img class="svt-backwaters" src="/art/save-date-rose-backwaters.webp" width="816" height="1450" alt="" loading={thumbnail ? 'lazy' : 'eager'} decoding="async" />
+{!thumbnail && (
+  <>
+  <div class="svt-sky-title">
+    <span>Save the date</span>
+    <strong>{saveDateExample.first} <i>&amp;</i> {saveDateExample.second}</strong>
+    <span>{saveDateExample.dateLabel}</span>
+    <svg viewBox="0 0 260 94" aria-hidden="true" focusable="false">
+      <path class="svt-spark-trail" pathLength="1" d="M12 51C43 15 104 4 153 15c37 7 79 26 92 56" fill="none" stroke="#fff3c2" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1" />
+      <g class="svt-spark-points" fill="#fff0b5">
+        <circle cx="23" cy="40" r="1.2" /><circle cx="36" cy="32" r="1.9" /><circle cx="57" cy="19" r="1.1" />
+        <circle cx="81" cy="10" r="1.8" /><circle cx="109" cy="9" r="1.2" /><circle cx="148" cy="11" r="1.6" />
+        <circle cx="184" cy="23" r="1.1" /><circle cx="205" cy="34" r="1.8" /><circle cx="231" cy="54" r="1.2" />
+      </g>
+    </svg>
+  </div>
+  <div class="svt-water-light" aria-hidden="true"></div>
+  <svg class="svt-rose-letter" viewBox="0 0 240 220" aria-hidden="true" focusable="false">
+    <g stroke="#ffe0ae" stroke-linecap="round" stroke-width="2" fill="none">
+      <path d="M120 132c2-18 5-48 0-75m0 56c-7-11-17-19-27-20m28 9c9-8 17-11 24-11"/>
+    </g>
+    <g class="svt-bud">
+      <path d="M120 76c-12-6-19-18-18-27 6 0 12 3 18 9 6-8 12-11 19-12 2 12-7 25-19 30z" fill="#cb7b86" stroke="#ffdebd" stroke-width="1.5"/>
+      <path d="M120 73c-9-6-11-16 0-26 10 9 9 18 0 26z" fill="#f2aa9f"/>
+    </g>
+    <g class="svt-bloom" fill="#e7a2a1" stroke="#ffe2bf" stroke-width="1.4">
+      <path d="M120 68c-23 9-39 1-41-16-2-15 18-17 24-11-9-22 7-35 17-19 12-16 29-1 18 19 11-8 29-4 25 12-4 17-24 23-43 15z"/>
+      <path d="M120 68c-17-3-23-11-20-21 4-9 14-7 20 1 5-9 18-11 22-2 4 10-4 18-22 22z" fill="#b66b81"/>
+      <path d="M111 51c1 13 19 13 18 0" fill="none"/>
+    </g>
+    <path class="svt-envelope-back" d="M52 130l68-34 68 34v59H52z" fill="#bc827e" stroke="#f9d8ad" stroke-width="1.8"/>
+    <g class="svt-letter-slip">
+      <rect x="71" y="117" rx="4" width="98" height="58" fill="#ffebc7" stroke="#d5a17d" stroke-width="2"/>
+      <path d="M95 139h50m-40 10h30m-14-21-2 3 2 3 2-3z" fill="none" stroke="#795267" stroke-linecap="round"/>
+    </g>
+    <path d="M52 130l68 31 68-31v59H52z" fill="#c78888" stroke="#f9d8ad" stroke-width="1.8"/>
+    <path d="m53 187 51-29m83 29-50-29" fill="none" stroke="#916172" stroke-width="1.4"/>
+    <path class="svt-envelope-flap" d="M52 130h136l-68 36z" fill="#dcaba0" stroke="#f9d8ad" stroke-width="1.7"/>
+    <circle class="svt-seal" cx="120" cy="161" r="10" fill="#8c5263" stroke="#f9d8ad" stroke-width="1.5"/>
+    <path class="svt-seal" d="M117 161q2-6 7-6-1 6-7 9z" fill="#ffe0ae"/>
+  </svg>
+  </>
+)}

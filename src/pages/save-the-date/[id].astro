@@ -1,0 +1,54 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import SaveDateRose from '../../components/SaveDateRose.astro';
+import { saveDates, saveDateExample, type SaveDateDesign } from '../../lib/save-dates';
+import { saveDateArt } from '../../lib/save-date-art';
+import '../../styles/save-date.css';
+
+export function getStaticPaths() {
+  return saveDates.map((design) => ({ params: { id: design.id }, props: { design } }));
+}
+
+const { design } = Astro.props as { design: SaveDateDesign };
+const example = saveDateExample;
+---
+<Base title={`${design.name} · Save the Date · Shubhavele`} description={design.note} image={design.art === 'bloom' ? '/art/save-date-rose-backwaters.webp' : undefined} imageAlt={design.art === 'bloom' ? 'Warm dawn light over a houseboat in the Kerala backwaters.' : undefined} demo>
+  <div class="svt">
+    <header class="svt-head">
+      <div class="svt-wrap">
+        <BrandLogo lightSurface />
+        <a href="/save-the-date/">All Save the Dates</a>
+      </div>
+    </header>
+    <main class="svt-wrap svt-main" id="main">
+      <div class="svt-preview-title">
+        <p class="svt-eyebrow">{design.category} · Save the Date</p>
+        <h1>{design.name}</h1>
+      </div>
+      <article class="svt-scene" data-save-date-scene data-duration={design.durationMs} aria-label={`${design.name} preview`}>
+        <div class:list={['svt-art', { 'svt-art--cinema': design.art === 'bloom' }]} aria-hidden="true">
+          {design.art === 'bloom' ? <SaveDateRose /> : <Fragment set:html={saveDateArt[design.art]} />}
+        </div>
+        <div class="svt-invite">
+          <div class="svt-details">
+            <p class="svt-eyebrow">Save the date</p>
+            <h2 id="wedding-date" tabindex="-1">{example.first} <em>&amp;</em> {example.second}</h2>
+            <time datetime={example.date}>{example.dateLabel}</time>
+          </div>
+          <p class="svt-description">{design.note}</p>
+          <div class="svt-actions">
+            <button class="svt-primary" type="button" data-svt-play data-opening={design.action} hidden>{design.action}</button>
+            <a class="svt-secondary" href="#wedding-date" data-svt-skip>Skip to date</a>
+          </div>
+          <p class="svt-sr" role="status" data-svt-status></p>
+        </div>
+      </article>
+      <p class="svt-footnote">Fictional sample · No sound · No account needed</p>
+    </main>
+  </div>
+  <script>
+    import { wireSaveDate } from '../../lib/save-date-client';
+    wireSaveDate();
+  </script>
+</Base>

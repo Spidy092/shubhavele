@@ -1,3 +1,12 @@
+## 2026-12-09 · Save the Date collection (local feature branch)
+
+- Separate homepage entry and gallery at `/save-the-date/`; seven static preview routes, with Rose Post first as selected by the owner. Existing full wedding invitation routes and sample event data are unchanged.
+- Rose Post pairs a new sunrise backwater illustration with a closed rose and envelope, then a three-second water shimmer, spark trace and editable DOM names/date. The owner-supplied GIF was reviewed for timing and composition and was not included. The other openings have distinct SVG effects: lamp, peacock fan, garden gate, butterflies, moonrise and treasure trail.
+- Artwork, font and soundtrack provenance is in the asset registry. No autoplay, third-party network calls, stored personal details or audio are needed. Every date remains readable without JavaScript, and motion has skip, replay and reduced-motion behavior.
+- Direction reference: the seven opening ideas were observed on [Nivresh Save the Dates](https://nivreshinvites.com/#save-the-date) on 2026-12-09, with new code and artwork. The representative Rose Post was rendered at 1440, 768, 390 and 360 px and reviewed independently before extending; feedback informed the clearer closed/revealed states, preserved crop and visible mobile action.
+- Verification: `npm run check` (0 errors, 0 warnings, 88 existing hints), `npm run build` (30 pages), `git diff --check` (clean), initial combined Playwright run (29 passed including existing branding, carousel and homepage regressions), final Save the Date Playwright run after the GIF timing refinement (15 passed). New coverage includes five widths, seven keyboard/replay flows, filters, reduced motion, no-script access and axe checks on gallery and Rose Post.
+- Impeccable source and 390 px rendered checks ran. Source flagged three brief spring-like illustration settles and three unrelated existing findings. The rendered check flagged the taxonomy kicker and the local peach legibility scrim behind the bright sky text; both are intentional in this direction. No production readiness score or physical-device sign-off. The branch was not pushed or deployed.
+
 **2026-12-07 · Legibility round + re-centring (built by hand, verified + deployed)**
 
 Finished the legibility round by hand (founder chose "Build it by hand" 14:40 IST after Antigravity's quota was exhausted until ~Dec 13). No `agy` calls, no Codex as main builder. Local commit only, no GitHub push. Starting HEAD `fcab361` (daily build, 20 templates).
