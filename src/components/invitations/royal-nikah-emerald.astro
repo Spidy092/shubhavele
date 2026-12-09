@@ -409,64 +409,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </div>
       </section>
 
-      <!-- 10. RSVP -->
-      <section id="rsvp" class="rne-section rne-wrap" aria-labelledby="rsvp-title" data-arch-section data-arch-lit="false">
-        <span class="rne-arch-halo" aria-hidden="true"></span>
-        <div class="rne-section-inner">
-          <svg class="rne-section-crown" viewBox="0 0 120 44" fill="none" aria-hidden="true">
-            <path d="M12,38 C32,12 48,6 60,6 C72,6 88,12 108,38" stroke="currentColor" stroke-width="1.6" />
-            <path d="M46,28 L60,16 L74,28" stroke="currentColor" stroke-width="1.4" />
-          </svg>
-          <h2 id="rsvp-title" class="rne-section-title">RSVP</h2>
-          <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="rne-form" data-rsvp>
-            <div class="rne-rsvp-rows">
-              {eventsList.map((ev, index) => (
-                <div class="rne-rsvp-row" data-rsvp-row>
-                  <div>
-                    <label class="rne-rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={ev.label} checked data-rsvp-attend />
-                      <span>Attending {ev.label}</span>
-                    </label>
-                    <p class="rne-rsvp-fn-meta">
-                      {`${formatEventDateShort(ev.date)}, ${formatEventTimeUpper(ev.time)} IST, `}
-                      <span data-rsvp-row-state>Attending</span>
-                    </p>
-                  </div>
-                  <label class="rne-rsvp-guests">
-                    <span>Guests</span>
-                    <span class="rne-sr"> ({ev.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="rne-meals">
-              <legend>Dining preference</legend>
-              <div class="rne-meal-options">
-                <label><input type="radio" name="meal" value="Halal Non-veg" checked /> <span>Halal Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Vegetarian" /> <span>Vegetarian</span></label>
-                <label><input type="radio" name="meal" value="Vegan" /> <span>Vegan</span></label>
-              </div>
-            </fieldset>
-            <div>
-              <button type="submit" class="rne-btn rne-btn--primary">Confirm RSVP (demo)</button>
-            </div>
-            <p class="rne-rsvp-status" role="status" data-rsvp-status></p>
-            <div class="rne-confirm-brand" data-rne-rsvp-brand>
-              <span class="rne-confirm-mono" aria-hidden="true">A &amp; Z</span>
-              <span>Made with Shubhavele</span>
-            </div>
-          </form>
-          </details>
-        </div>
-      </section>
-
       <!-- 11. Thank-You & Closing + Editable Preview -->
       <section id="closing" class="rne-section rne-wrap" aria-labelledby="closing-title" data-arch-section data-arch-lit="false">
         <span class="rne-arch-halo" aria-hidden="true"></span>

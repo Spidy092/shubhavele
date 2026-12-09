@@ -575,33 +575,6 @@ const metaDescription = getTemplateMetaDescription(template);
         <p class="na-closing-compliments na-rv na-d3">WITH BEST COMPLIMENTS — the families</p>
       </section>
 
-      <section id="rsvp" class="na-section" aria-labelledby="na-rsvp-title">
-        <h2 id="na-rsvp-title" class="na-title">RSVP</h2>
-        <details class="na-rsvp-ticket">
-          <summary>Open RSVP ticket</summary>
-          <form data-rsvp>
-            {events.map((event, index) => (
-              <div class="na-rsvp-row" data-rsvp-row>
-                <label><input type="checkbox" name={`attending-${index}`} value={event.title} checked data-rsvp-attend /> Attending {event.title}</label>
-                <span data-rsvp-row-state data-en="Attending" data-kn="Attending">Attending</span>
-                <label>Guests for {event.title}
-                  <select name={`guests-${index}`} data-rsvp-guests>
-                    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option>
-                  </select>
-                </label>
-              </div>
-            ))}
-            <fieldset><legend>Meal preference</legend>
-              <label><input type="radio" name="meal" value="Veg" checked /> Veg</label>
-              <label><input type="radio" name="meal" value="Non-veg" /> Non-veg</label>
-              <label><input type="radio" name="meal" value="Jain" /> Jain</label>
-            </fieldset>
-            <button type="submit" class="na-btn na-btn--solid">Confirm RSVP (demo)</button>
-            <p role="status" data-rsvp-status></p>
-          </form>
-        </details>
-      </section>
-
       <!-- 12. Wishes and share -->
       <section id="wishes" aria-labelledby="wishes-title">
         <p class="na-kicker na-rv">Leave a Little Love</p>

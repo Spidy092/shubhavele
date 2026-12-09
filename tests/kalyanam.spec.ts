@@ -265,7 +265,7 @@ test('390px monogram without scroll, countdown ticks, kolam draws, petals fall a
   expect(errors).toEqual([]);
 });
 
-test('dates, events, language rule, branding, RSVP confirmation, og:title, overflow, and axe WCAG AA', async ({ page }) => {
+test('dates, events, language rule, branding, og:title, overflow, and axe WCAG AA', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -328,26 +328,7 @@ test('dates, events, language rule, branding, RSVP confirmation, og:title, overf
   await expect(page.locator('audio')).toHaveJSProperty('paused', true);
   await page.waitForLoadState('networkidle');
 
-  // RSVP submit reveals monogram + Made with Shubhavele locally with zero network calls
-  const rsvpBrand = page.locator('[data-ky-rsvp-brand]');
-  await expect(rsvpBrand).toBeHidden();
-  const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
-  await submitBtn.scrollIntoViewIfNeeded();
-  await page.evaluate(async () => {
-    await Promise.all([...document.images].map((img) => {
-      img.loading = 'eager';
-      return img.decode().catch(() => {});
-    }));
-  });
-  await page.waitForLoadState('networkidle');
-  const requests: string[] = [];
-  page.on('request', (req) => requests.push(req.url()));
-  await submitBtn.click();
-  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you');
-  await expect(rsvpBrand).toBeVisible();
-  await expect(rsvpBrand).toContainText('A & V');
-  await expect(rsvpBrand).toContainText('Made with Shubhavele');
-  expect(requests).toEqual([]);
+  await expect(page.locator('[data-rsvp]')).toHaveCount(0);
 
   // Zero horizontal overflow at 320, 360, 390, 768, 1440
   for (const [width, height] of [[320, 568], [360, 780], [390, 844], [768, 1024], [1440, 900]]) {

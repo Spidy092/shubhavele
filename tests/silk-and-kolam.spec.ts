@@ -42,13 +42,13 @@ test('silk-and-kolam has its own sections and editorial order', async ({ page })
   expect(palette.bg).toMatch(/245,\s*233,\s*212/);
   expect(palette.color).toMatch(/46,\s*26,\s*18/);
 
-  // Section order: story before events before venue before gallery before countdown; RSVP before wishes.
+  // Section order: story before events before venue before gallery before countdown.
   const headings = await headingOrder(page);
   expect(indexOf(headings, 'Our Story at the Threshold')).toBeLessThan(indexOf(headings, 'You’re invited.'));
   expect(indexOf(headings, 'You’re invited.')).toBeLessThan(indexOf(headings, 'The Heritage Courtyard'));
   expect(indexOf(headings, 'The Heritage Courtyard')).toBeLessThan(indexOf(headings, 'Silk & Kolam Swatches'));
   expect(indexOf(headings, 'Silk & Kolam Swatches')).toBeLessThan(indexOf(headings, 'Counting Down to Dawn'));
-  expect(indexOf(headings, 'RSVP')).toBeLessThan(indexOf(headings, 'Wishes wall'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });
 

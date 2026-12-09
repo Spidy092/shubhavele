@@ -276,7 +276,7 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   expect(errors).toEqual([]);
 });
 
-test('canonical dates, single programme, branding, music FAB, RSVP/wishes, overflow at 320-1440, axe WCAG AA', async ({ page }) => {
+test('canonical dates, single programme, branding, music FAB, wishes, overflow at 320-1440, axe WCAG AA', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -340,7 +340,7 @@ test('canonical dates, single programme, branding, music FAB, RSVP/wishes, overf
   await expect(footer.getByRole('button', { name: 'Share demo link' })).toHaveCount(1);
   await expect(footer.getByRole('link', { name: 'Browse more invitations' })).toHaveAttribute('href', '/#collection');
 
-  // Wishes & RSVP confirmations show monogram + Made with Shubhavele with zero network requests
+  // Wish confirmation show monogram + Made with Shubhavele with zero network requests
   await page.evaluate(async () => {
     await Promise.all([...document.images].map((img) => {
       img.loading = 'eager';
@@ -352,13 +352,7 @@ test('canonical dates, single programme, branding, music FAB, RSVP/wishes, overf
   const requests: string[] = [];
   page.on('request', (req) => requests.push(req.url()));
 
-  const rsvpBrand = page.locator('[data-ci-rsvp-brand]');
-  await expect(rsvpBrand).toBeHidden();
-  await page.getByRole('button', { name: 'Confirm RSVP (demo)' }).click();
-  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you');
-  await expect(rsvpBrand).toBeVisible();
-  await expect(rsvpBrand).toContainText('S & D');
-  await expect(rsvpBrand).toContainText('Made with Shubhavele');
+  await expect(page.locator('[data-rsvp]')).toHaveCount(0);
 
   const wishBrand = page.locator('[data-ci-wish-brand]');
   await expect(wishBrand).toBeHidden();

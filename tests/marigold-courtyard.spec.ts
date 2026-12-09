@@ -38,12 +38,12 @@ test('marigold-courtyard has its own sections and courtyard order', async ({ pag
   expect(palette.bg).toMatch(/255,\s*243,\s*214/);
   expect(palette.color).toMatch(/43,\s*26,\s*8/);
 
-  // Section order: countdown before gallery before story before venue; wishes before RSVP.
+  // Section order: countdown before gallery before story before venue.
   const headings = await headingOrder(page);
   expect(indexOf(headings, 'Counting Down')).toBeLessThan(indexOf(headings, 'Moments in Marigold'));
   expect(indexOf(headings, 'Moments in Marigold')).toBeLessThan(indexOf(headings, 'Our Story So Far'));
   expect(indexOf(headings, 'Our Story So Far')).toBeLessThan(indexOf(headings, 'The Venue'));
-  expect(indexOf(headings, 'Wishes wall')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });
 

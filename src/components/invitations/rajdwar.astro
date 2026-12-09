@@ -475,69 +475,6 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
         </form>
       </section>
 
-      <!-- 8. RSVP -->
-      <section
-        id="rsvp"
-        class="rj-section rj-wrap"
-        aria-labelledby="rsvp-title"
-        data-rj-walk-section="6"
-        data-walk-entered="false"
-      >
-        <div class="rj-section-head">
-          <h2 id="rsvp-title" class="rj-section-title">RSVP</h2>
-          <p class="rj-lead">Select gatherings.</p>
-        </div>
-
-        <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="rj-form" data-rsvp>
-          <div class="rj-rsvp-rows">
-            {eventsList.map((ev, index) => (
-              <div class="rj-rsvp-row" data-rsvp-row>
-                <div>
-                  <label class="rj-rsvp-check">
-                    <input type="checkbox" name={`attending-${index}`} value={ev.label} checked data-rsvp-attend />
-                    <span>Attending {ev.label}</span>
-                  </label>
-                  <p class="rj-rsvp-fn-meta">
-                    {`${formatEventDateShort(ev.date)}, ${formatEventTimeUpper(ev.time)} IST, `}
-                    <span data-rsvp-row-state>Attending</span>
-                  </p>
-                </div>
-                <label class="rj-rsvp-guests">
-                  <span>Guests</span>
-                  <span class="rj-sr"> ({ev.label})</span>
-                  <select name={`guests-${index}`} data-rsvp-guests>
-                    <option value="1">1</option>
-                    <option value="2" selected>2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
-                </label>
-              </div>
-            ))}
-          </div>
-
-          <fieldset class="rj-meals">
-            <legend>Dining preference</legend>
-            <div class="rj-meal-options">
-              <label><input type="radio" name="meal" value="Royal Thali (Veg)" checked /> <span>Royal Thali (Veg)</span></label>
-              <label><input type="radio" name="meal" value="Heritage Feast (Non-veg)" /> <span>Heritage Feast (Non-veg)</span></label>
-              <label><input type="radio" name="meal" value="Jain" /> <span>Jain</span></label>
-            </div>
-          </fieldset>
-
-          <div>
-            <button type="submit" class="rj-btn rj-btn--primary">Confirm RSVP (demo)</button>
-          </div>
-          <p class="rj-rsvp-status" role="status" data-rsvp-status></p>
-          <div class="rj-confirm-brand" data-rj-rsvp-brand>
-            <span class="rj-confirm-mono" aria-hidden="true">R &amp; A</span>
-            <span>Made with Shubhavele</span>
-          </div>
-        </form>
-          </details>
-      </section>
-
       <!-- 9. Manifesto Crimson Proclamation Closing & Editable Preview -->
       <section
         id="closing"
@@ -1192,7 +1129,6 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
       mo.observe(statusNode, { childList: true, characterData: true, subtree: true });
     };
 
-    bindBrandConfirm('[data-rsvp-status]', '[data-rj-rsvp-brand]');
     bindBrandConfirm('[data-wish-status]', '[data-rj-wish-brand]');
   }
 </script>

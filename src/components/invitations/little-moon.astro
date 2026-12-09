@@ -395,49 +395,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </form>
       </section>
 
-      <!-- 9. Simple baby-shower attendance ("Will You Join Us?") -->
-      <section id="attendance" class="lm-section" aria-labelledby="attendance-title">
-        <p class="lm-kicker lm-rv" data-scroll-reveal>Afternoon Tea</p>
-        <h2 id="attendance-title" class="lm-title lm-rv" data-en="Will You Join Us?" data-kn="ನೀವು ಬರುತ್ತೀರಾ?" data-scroll-reveal>Will You Join Us?</h2>
-        <p class="lm-lead lm-rv" data-scroll-reveal>
-          Let Nila &amp; Dev know if you can join for afternoon tea (demo only — nothing is stored or sent).
-        </p>
-        <div class="lm-panel lm-rv" data-scroll-reveal>
-          <details class="round-rsvp"><summary>RSVP</summary>
-<form class="lm-attendance-form" data-lm-attendance>
-            <label>
-              <span>Your name</span>
-              <input type="text" name="guestName" required maxlength="60" />
-            </label>
-            <div class="lm-attendance-row">
-              <label>
-                <span>Attending</span>
-                <select name="attending">
-                  <option value="yes">Yes, joining for tea</option>
-                  <option value="no">Sending wishes from afar</option>
-                </select>
-              </label>
-              <label>
-                <span>Number of guests</span>
-                <select name="guestCount">
-                  <option value="1">1</option>
-                  <option value="2" selected>2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                </select>
-              </label>
-            </div>
-            <div class="lm-attendance-actions">
-              <button type="submit" class="lm-btn lm-btn--solid" data-en="Note attendance (demo)" data-kn="ಹಾಜರಾತಿ ತಿಳಿಸಿ (ಡೆಮೊ)">
-                Note attendance (demo)
-              </button>
-            </div>
-            <p class="lm-attendance-status" role="status" data-lm-attendance-status></p>
-          </form>
-</details>
-        </div>
-      </section>
-
       <!-- 10. Gift QR -->
       <section id="gift-qr" class="lm-section" aria-labelledby="gift-qr-title">
         <div class="lm-qr-card lm-rv" data-scroll-reveal>
@@ -636,27 +593,6 @@ const metaDescription = getTemplateMetaDescription(template);
     /* ---------- Floating music button visibility (direct [data-music]) ---------- */
     if (musicFab) {
       musicFab.hidden = false;
-    }
-
-    /* ---------- Local-only baby-shower attendance form ---------- */
-    const attendanceForm = root.querySelector<HTMLFormElement>('[data-lm-attendance]');
-    const attendanceStatus = root.querySelector<HTMLElement>('[data-lm-attendance-status]');
-    if (attendanceForm && attendanceStatus) {
-      attendanceForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const data = new FormData(attendanceForm);
-        const name = String(data.get('guestName') ?? '').trim().slice(0, 60);
-        const attending = String(data.get('attending') ?? 'yes');
-        const count = String(data.get('guestCount') ?? '1');
-        if (!name) {
-          attendanceStatus.textContent = 'Please enter your name.';
-          return;
-        }
-        attendanceStatus.textContent =
-          attending === 'yes'
-            ? `Thank you, ${name} — noted ${count} ${count === '1' ? 'guest' : 'guests'} joining for tea. (Demo only, nothing stored or sent.)`
-            : `Thank you, ${name} — we’ll miss you at tea and appreciate your warm wishes. (Demo only, nothing stored or sent.)`;
-      });
     }
 
     /* ---------- Sync secondary maps and calendar links ---------- */

@@ -38,7 +38,7 @@ test('peacock-hall-3d cover, 3D card spin, sections, and heading order', async (
   expect(indexOf(headings, 'Until the Hall Opens')).toBeLessThan(indexOf(headings, 'Two Artists, One Feather'));
   expect(indexOf(headings, 'Two Artists, One Feather')).toBeLessThan(indexOf(headings, 'You’re invited.'));
   expect(indexOf(headings, 'You’re invited.')).toBeLessThan(indexOf(headings, 'Wishes in Teal'));
-  expect(indexOf(headings, 'Wishes in Teal')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
 
   expect(errors).toEqual([]);
 });

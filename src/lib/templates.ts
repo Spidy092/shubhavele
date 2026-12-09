@@ -114,6 +114,12 @@ const sequence = [
   'classic-ivory',
   'rajdwar',
   'blush-minimal',
+  'deepotsav',
+  'ivory-editorial',
+  'cinematic-night',
+  'thiruvathira',
+  'kankotri',
+  'panna',
 ];
 export const templates = [...catalogue.values()].sort(
   (a, b) =>

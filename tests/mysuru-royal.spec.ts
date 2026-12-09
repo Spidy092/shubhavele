@@ -40,7 +40,7 @@ test('mysuru-royal has cover-free gate opening, distinctive sections and editori
   expect(indexOf(headings, 'The Palace')).toBeLessThan(indexOf(headings, 'Our Story So Far'));
   expect(indexOf(headings, 'Our Story So Far')).toBeLessThan(indexOf(headings, 'Moments in Gold'));
   expect(indexOf(headings, 'Moments in Gold')).toBeLessThan(indexOf(headings, 'Wishes wall'));
-  expect(indexOf(headings, 'Wishes wall')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
 
   // Distinct dark background (not emerald-arch #faf5e9 or temple-doors #faf0de).
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.mr') as HTMLElement).backgroundColor);

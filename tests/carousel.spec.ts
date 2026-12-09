@@ -19,6 +19,12 @@ const expectedTemplates = [
   { id: 'classic-ivory', name: 'Classic Ivory' },
   { id: 'rajdwar', name: 'Rajdwar' },
   { id: 'blush-minimal', name: 'Blush Minimal' },
+  { id: 'deepotsav', name: 'Deepotsav' },
+  { id: 'ivory-editorial', name: 'Ivory Editorial' },
+  { id: 'cinematic-night', name: 'Cinematic Night' },
+  { id: 'thiruvathira', name: 'Thiruvathira' },
+  { id: 'kankotri', name: 'Kankotri' },
+  { id: 'panna', name: 'Panna' },
   { id: 'woodland-birthday', name: 'Woodland Birthday' },
   { id: 'nam-mane', name: 'Nam Mane' },
   { id: 'little-moon', name: 'Little Moon' },
@@ -79,7 +85,7 @@ test.describe('Invitation templates 3D showcase carousel', () => {
     expect(errors).toEqual([]);
   });
 
-  test('auto-rotates continuously at ~4s per card (~4.3 deg/s for 21 cards, sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
+  test('auto-rotates continuously at ~4s per card (sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
     test.setTimeout(45000);
     await page.goto('/');
 
@@ -109,15 +115,16 @@ test.describe('Invitation templates 3D showcase carousel', () => {
     await page.waitForTimeout(10000);
     const s20 = await sample();
 
-    // Must advance over 10s and 20s (about 43 deg at 10s, 86 deg at 20s).
+    // Must advance over 10s and 20s at roughly one card per four seconds.
     expect(s10.frontIndex).not.toBe(s0.frontIndex);
     expect(s20.frontIndex).not.toBe(s10.frontIndex);
     const delta10 = Math.abs(s10.angle - s0.angle);
     const delta20 = Math.abs(s20.angle - s0.angle);
-    expect(delta10).toBeGreaterThan(30);
-    expect(delta10).toBeLessThan(65);
-    expect(delta20).toBeGreaterThan(65);
-    expect(delta20).toBeLessThan(120);
+    const degreesPerCard = 360 / templateCount;
+    expect(delta10 / degreesPerCard).toBeGreaterThan(1.85);
+    expect(delta10 / degreesPerCard).toBeLessThan(3.15);
+    expect(delta20 / degreesPerCard).toBeGreaterThan(3.75);
+    expect(delta20 / degreesPerCard).toBeLessThan(6.25);
     expect(s5.angle).not.toBe(s0.angle);
     expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of ${templateCount}`);
   });

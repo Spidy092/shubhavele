@@ -1763,3 +1763,13 @@ html:not(.js) .cm-palace-win {
 .cm-inside-head { width: 100%; min-width: 0; }
 .cm-inside-names { max-width: 100%; font-size: .85rem; white-space: normal; overflow-wrap: anywhere; }
 .cm-inside-date { max-width: 100%; font-size: .7rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+
+/* Reserve more of the opening frame for the invitation card. */
+@media (max-width: 480px) {
+  .cm-hero-title {
+    width: min(100%, 24rem);
+    font-size: clamp(2.25rem, 10vw, 3.25rem);
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+}

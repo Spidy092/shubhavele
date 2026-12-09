@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../../lib/templates';
+import '../../styles/invitations/cinematic-night.css';
+const { template } = Astro.props as { template: Template };
+const { art, story, gallery, date, events = [], milestones = [], families } = template;
+const shortDate = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Kolkata' }).format(new Date(`${day}T00:00:00+05:30`));
+---
+<Base title={`${template.title} | Cinematic Night | Shubhavele`} description={getTemplateMetaDescription(template)} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
+<style is:inline>/* Hallmark · shape: premiere-poster · theme: Midnight · hero: curtain-marquee · nav: none · footer: studio · posture: committed */
+html, body { overflow-x: clip; } .cinema :focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }</style>
+<div class="cinema" data-invitation data-wedding data-date={date}>
+  <a class="cn-skip" href="#details">Skip to wedding details</a>
+  <audio data-audio data-music-autoplay="once" src="/audio/bollywood-romance.mp3" preload="metadata" loop></audio>
+  <button class="cn-music" type="button" data-music data-music-icon aria-label="Play music" aria-pressed="false" hidden>♪</button>
+  <main>
+    <section class="cn-hero" aria-labelledby="cn-title">
+      <img class="cn-hero-art" src={art.src} srcset="/art/cinematic-night-small.webp 380w, /art/cinematic-night.webp 506w" sizes="100vw" alt={art.alt} width="506" height="506" />
+      <div class="cn-shade" aria-hidden="true"></div><div class="cn-glow" data-glow aria-hidden="true"></div><canvas data-sparks aria-hidden="true"></canvas>
+      <div class="cn-curtains" data-curtain tabindex="0" role="group" aria-label="Enter the premiere. Tap to part the curtain."><div data-curtain-left></div><div data-curtain-right></div><span>Enter the premiere<br /><small>Tap to part the curtain</small></span></div>
+      <div class="cn-hero-content"><p class="cn-mono">S &amp; T</p><div class="cn-countdown" role="timer" aria-label="Premiere countdown"><span><b data-cd-days>--</b> days</span><span><b data-cd-hours>--</b> hours</span><span><b data-cd-mins>--</b> minutes</span><span><b data-cd-secs>--</b> seconds</span></div>
+        <h1 id="cn-title" data-event-title>Shaurya Bedi <span>&amp;</span> Tanvi Iyer</h1><p><time datetime={date} data-event-date>{formatDate(date)}, 6:00 PM IST</time><br />Wedding · <span data-event-venue>{template.venue}</span></p></div>
+      <div class="cn-marquee" aria-hidden="true">{Array.from({length: 24}, (_, i) => <i data-light style={`--i:${i}`}></i>)}</div>
+    </section>
+    <section class="cn-intro"><p>With their families</p><h2>{families?.groom}<br />&amp;<br />{families?.bride}</h2><p>invite you to the next chapter.</p></section>
+    <section class="cn-film-section"><div><h2>Every story has a beginning.</h2><p>Drag the film to explore the scenes.</p></div><div class="cn-film-window" data-film-window tabindex="0" role="group" aria-label="Filmstrip: drag to scrub through the scenes"><div class="cn-film" data-film>{milestones.map((m) => <article><span>{m.year}</span><h3>{m.title}</h3><p>{m.body}</p></article>)}</div></div></section>
+    <section id="details" class="cn-section cn-details"><div><h2>The wedding programme</h2><div class="cn-events">{events.map(event => <article><h3>{event.label}</h3><p>{shortDate(event.date)} · {formatTime(event.time).toUpperCase()} IST<br />{event.venue}<br />Dress: {event.dressCode}</p></article>)}</div><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(template.venue ?? '')}`}>Directions ↗</a></div>{gallery?.[0] && <figure><img src={gallery[0].src} alt={gallery[0].alt} width="900" height="600" loading="lazy" /></figure>}</section>
+    {story && <section class="cn-section cn-story"><figure><img src={story.art.src} alt={story.art.alt} width="800" height="1000" loading="lazy" /></figure><div><h2>Meet the couple</h2><h3>{story.title}</h3><p>{story.body}</p></div></section>}
+    <section class="cn-dress"><h2>Dress for the scene</h2><div>{events.map(event => <p><strong>{event.label}</strong><br />{event.dressCode}</p>)}</div></section>
+    <section class="cn-credits" data-credits><div data-credit-roll><p>Thank you for being part of our story.</p><h2>Shaurya &amp; Tanvi</h2><p>With love from the Bedi and Iyer families</p><p>The beginning</p></div></section>
+  </main><footer class="cn-footer"><p>S &amp; T</p><a href="/">Made with Shubhavele</a><div><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a> <a href="tel:+918861331340">+91 88613 31340</a> <button type="button" data-share hidden>Share invitation</button></div></footer>
+</div></Base>
+<script>
+import { wireInvitation, createTextKeepOut } from '../../lib/invitation-client';
+const root = document.querySelector<HTMLElement>('.cinema');
+if (root) {
+  wireInvitation(root);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const curtain = root.querySelector<HTMLElement>('[data-curtain]');
+  const open = () => curtain?.classList.add('is-open');
+  if (!reduced) { root.classList.add('cn-ready'); window.setTimeout(open, 1000); }
+  curtain?.addEventListener('pointerdown', open); curtain?.addEventListener('focus', open);
+  const film = root.querySelector<HTMLElement>('[data-film]'); const windowEl = root.querySelector<HTMLElement>('[data-film-window]');
+  let dragOffset = 0, startX = 0, initialOffset = 0, dragging = false;
+  const updateFilm = () => { if (!film || !windowEl) return; const max = Math.max(0, film.scrollWidth - windowEl.clientWidth); const progress = Math.min(1, Math.max(0, (scrollY - windowEl.offsetTop + innerHeight) / (innerHeight * 2))); film.style.transform = `translateX(${-Math.max(0, Math.min(max, progress * max + dragOffset))}px)`; };
+  addEventListener('scroll', updateFilm, { passive:true }); addEventListener('resize', updateFilm); updateFilm();
+  windowEl?.addEventListener('pointerdown', e => { dragging = true; startX = e.clientX; initialOffset = dragOffset; windowEl.setPointerCapture(e.pointerId); });
+  windowEl?.addEventListener('pointermove', e => { if (dragging) { dragOffset = initialOffset + startX - e.clientX; updateFilm(); } });
+  windowEl?.addEventListener('pointerup', () => { dragging = false; }); windowEl?.addEventListener('pointercancel', () => { dragging = false; });
+  const credits = root.querySelector<HTMLElement>('[data-credits]'); if (credits && !reduced) new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) credits.classList.add('rolling'); }), {threshold:.1}).observe(credits);
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-sparks]'); if (canvas && !reduced) { const ctx = canvas.getContext('2d'); const keepOut = createTextKeepOut(); if (ctx) { const resize = () => { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }; resize(); addEventListener('resize', resize); const draw = (t: number) => { ctx.clearRect(0,0,canvas.width,canvas.height); keepOut.refresh(); const rect = canvas.getBoundingClientRect(); for(let i=0;i<36;i++){ const x = (i*193.7)%canvas.width; const y = (i*107.3-t*(.025+(i%3)*.01)%canvas.height+canvas.height)%canvas.height; const radius=2+i%3; const alpha=keepOut.alphaFor(x+rect.left,y+rect.top,radius); ctx.fillStyle=`rgba(212,169,78,${.55*alpha})`; ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill(); } ctx.save();ctx.translate(-rect.left,-rect.top);keepOut.clear(ctx);ctx.restore();requestAnimationFrame(draw); }; requestAnimationFrame(draw); } }
+}
+</script>
