@@ -1,3 +1,14 @@
+**2026-12-09 · Deepa Muhurtham visual match (local review)**
+
+- Reworked the lamp gate and hero after the owner confirmed permission to reuse the reference artwork. Original authorized ornaments are local SVGs; the Astro interactions are independent. Compared the reference and build at 390 × 844 and on desktop, and corrected the lamp, arch, spacing and lighting.
+- Updated the celebration cards, event detail dialog, ceremony timeline, and three-lamp family blessing. Pictures, branding, demo wedding data and integration behavior remain distinct from the reference. See the [visual parity notes](../design/aarati/PARITY.md). No GitHub push or live deployment.
+
+**2026-12-09 · Deepa Muhurtham (local review)**
+
+- Added a standalone wedding template and catalogue card at `/invitations/deepa-muhurtham/`, following the approved lamp-lighting interaction and cream invitation reveal. The fixture, brass lamp, portraits, leaves and rangoli are original demo material.
+- Tested keyboard, pointer drag, mobile touch, 320–1440 px layouts, no-script and reduced-motion use, calendar, opt-in audio, RSVP demo and wishes. Catalogue carousel checks passed for all 21 routes. Build and type checks passed; the scoped design source scan returned no findings. Physical devices and independent visual review remain open.
+- RSVP and wishes are previews, not a host service. No GitHub push or live deployment. See [Deepa Muhurtham design and handoff](../design/aarati/README.md).
+
 **2026-12-07 · Legibility round + re-centring (built by hand, verified + deployed)**
 
 Finished the legibility round by hand (founder chose "Build it by hand" 14:40 IST after Antigravity's quota was exhausted until ~Dec 13). No `agy` calls, no Codex as main builder. Local commit only, no GitHub push. Starting HEAD `fcab361` (daily build, 20 templates).

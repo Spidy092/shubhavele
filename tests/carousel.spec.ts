@@ -14,6 +14,7 @@ const expectedTemplates = [
   { id: 'naadu', name: 'Naadu' },
   { id: 'royal-nikah-emerald', name: 'Royal Nikah Emerald' },
   { id: 'kalyanam', name: 'Kalyanam' },
+  { id: 'deepa-muhurtham', name: 'Deepa Muhurtham' },
   { id: 'chandni-mahal-3d', name: 'Chandni Mahal 3D' },
   { id: 'classic-ivory', name: 'Classic Ivory' },
   { id: 'rajdwar', name: 'Rajdwar' },
@@ -23,8 +24,10 @@ const expectedTemplates = [
   { id: 'little-moon', name: 'Little Moon' },
 ];
 
-test.describe('Twenty invitation templates 3D showcase carousel', () => {
-  test('renders 20 ordered cards directly above #collection and every linked route returns 200', async ({ page, request }) => {
+const templateCount = expectedTemplates.length;
+
+test.describe('Invitation templates 3D showcase carousel', () => {
+  test('renders every ordered card directly above #collection and every linked route returns 200', async ({ page, request }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -50,7 +53,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     expect(boxes.isPreviousSibling).toBe(true);
     expect(boxes.sBottom).toBeLessThanOrEqual(boxes.cTop + 2);
 
-    await expect(showcase.locator('#showcase-title')).toHaveText('Twenty invitation templates');
+    await expect(showcase.locator('#showcase-title')).toHaveText(`${templateCount} invitation templates`);
     const stripText = await showcase.locator('.showcase-strip').innerText();
     let lastPos = -1;
     for (const item of expectedTemplates) {
@@ -58,10 +61,10 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
       expect(pos, `${item.name} in strip`).toBeGreaterThan(lastPos);
       lastPos = pos;
     }
-    expect(stripText).toContain('— all twenty, in one turning ring.');
+    expect(stripText).toContain('— in one turning ring.');
 
     const cards = showcase.locator('[data-showcase-card]');
-    await expect(cards).toHaveCount(20);
+    await expect(cards).toHaveCount(templateCount);
     for (let i = 0; i < expectedTemplates.length; i += 1) {
       const card = cards.nth(i);
       const href = await card.getAttribute('href');
@@ -76,7 +79,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     expect(errors).toEqual([]);
   });
 
-  test('auto-rotates continuously at ~4s per card (~4.5 deg/s for 20 cards, sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
+  test('auto-rotates continuously at ~4s per card (~4.3 deg/s for 21 cards, sampled at 0s, 5s, 10s, 20s) and updates aria-live status', async ({ page }) => {
     test.setTimeout(45000);
     await page.goto('/');
 
@@ -95,7 +98,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     };
 
     const s0 = await sample();
-    expect(s0.statusText).toMatch(/^Showing .+ — \d+ of 20$/);
+    expect(s0.statusText).toMatch(new RegExp(`^Showing .+ — [0-9]+ of ${templateCount}$`));
 
     await page.waitForTimeout(5000);
     const s5 = await sample();
@@ -106,7 +109,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     await page.waitForTimeout(10000);
     const s20 = await sample();
 
-    // Must advance over 10s and 20s (~4.5 deg/s => ~45 deg at 10s, ~90 deg at 20s).
+    // Must advance over 10s and 20s (about 43 deg at 10s, 86 deg at 20s).
     expect(s10.frontIndex).not.toBe(s0.frontIndex);
     expect(s20.frontIndex).not.toBe(s10.frontIndex);
     const delta10 = Math.abs(s10.angle - s0.angle);
@@ -116,7 +119,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     expect(delta20).toBeGreaterThan(65);
     expect(delta20).toBeLessThan(120);
     expect(s5.angle).not.toBe(s0.angle);
-    expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of 20`);
+    expect(s20.statusText).toContain(`— ${s20.frontIndex + 1} of ${templateCount}`);
   });
 
   test('pauses while pointer hovers the stage (5s) and resumes 3s after hover ends', async ({ page }) => {
@@ -170,17 +173,17 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
 
     const startIdx = Number(await ring.getAttribute('data-front-index'));
     await nextBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((startIdx + 1) % 20), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((startIdx + 1) % templateCount), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     const afterFirstNext = Number(await ring.getAttribute('data-front-index'));
     await nextBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((afterFirstNext + 1) % 20), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((afterFirstNext + 1) % templateCount), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     const afterSecondNext = Number(await ring.getAttribute('data-front-index'));
     await prevBtn.click();
-    await expect(ring).toHaveAttribute('data-front-index', String((afterSecondNext + 19) % 20), { timeout: 2000 });
+    await expect(ring).toHaveAttribute('data-front-index', String((afterSecondNext + templateCount - 1) % templateCount), { timeout: 2000 });
     await page.waitForTimeout(450);
 
     // Drag horizontally by > 100px on the stage.
@@ -261,14 +264,14 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     await touchCtx.close();
   });
 
-  test('renders static 20-card grid under reduced motion and without JavaScript', async ({ browser }) => {
+  test('renders static complete grid under reduced motion and without JavaScript', async ({ browser }) => {
     const rmCtx = await browser.newContext({ reducedMotion: 'reduce' });
     const rmPage = await rmCtx.newPage();
     await rmPage.goto('/');
     const rmShowcase = rmPage.locator('section.showcase');
     await expect(rmShowcase).not.toHaveClass(/carousel-active/);
     await expect(rmShowcase.locator('[data-showcase-controls]')).toBeHidden();
-    await expect(rmShowcase.locator('[data-showcase-card]')).toHaveCount(20);
+    await expect(rmShowcase.locator('[data-showcase-card]')).toHaveCount(templateCount);
     await expect(rmShowcase.locator('[data-showcase-card]').first()).toBeVisible();
     await expect(rmShowcase.locator('[data-showcase-card]').last()).toBeVisible();
     const angleBefore = await rmShowcase.locator('[data-showcase-ring]').evaluate((el) =>
@@ -287,7 +290,7 @@ test.describe('Twenty invitation templates 3D showcase carousel', () => {
     await noJsPage.goto('/');
     const noJsShowcase = noJsPage.locator('section.showcase');
     await expect(noJsShowcase).not.toHaveClass(/carousel-active/);
-    await expect(noJsShowcase.locator('[data-showcase-card]')).toHaveCount(20);
+    await expect(noJsShowcase.locator('[data-showcase-card]')).toHaveCount(templateCount);
     await expect(noJsShowcase.locator('[data-showcase-card]').first()).toBeVisible();
     await expect(noJsShowcase.locator('[data-showcase-card]').last()).toBeVisible();
     await expect(noJsShowcase.getByRole('link', { name: 'Browse All Templates' })).toBeVisible();

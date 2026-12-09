@@ -1,0 +1,12 @@
+<svg width="0" height="0" aria-hidden="true"><defs>
+    <clipPath id="archClip" clipPathUnits="objectBoundingBox">
+      <path d="M0,1 L0,.32 C0,.2 .08,.14 .16,.12 C.22,.04 .34,.02 .42,.03 C.46,0 .54,0 .58,.03 C.66,.02 .78,.04 .84,.12 C.92,.14 1,.2 1,.32 L1,1 Z"/>
+    </clipPath>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBE7A6"/><stop offset=".45" stop-color="#D9A632"/><stop offset="1" stop-color="#7E5A0C"/></linearGradient>
+    <linearGradient id="brassH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a620e"/><stop offset=".35" stop-color="#f6dc93"/><stop offset=".6" stop-color="#d4a12e"/><stop offset="1" stop-color="#7a540c"/></linearGradient>
+    <radialGradient id="flameG" cx="50%" cy="70%" r="60%"><stop offset="0" stop-color="#fff8dc"/><stop offset=".45" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a1e"/></radialGradient>
+    <radialGradient id="glowG" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".85"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+    <linearGradient id="leafG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f7a2c"/><stop offset=".5" stop-color="#5fa83f"/><stop offset="1" stop-color="#256a26"/></linearGradient>
+    <linearGradient id="bananaG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fbf4a"/><stop offset=".6" stop-color="#3f8a33"/><stop offset="1" stop-color="#22561f"/></linearGradient>
+    <linearGradient id="woodG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c98f52"/><stop offset=".5" stop-color="#e6b77d"/><stop offset="1" stop-color="#b37a40"/></linearGradient>
+  </defs></svg>

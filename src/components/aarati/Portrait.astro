@@ -1,0 +1,29 @@
+---
+const { person } = Astro.props as { person: 'bride' | 'groom' };
+const bride = person === 'bride';
+---
+<svg viewBox="0 0 280 340" aria-hidden="true" focusable="false">
+  <rect width="280" height="340" fill={bride ? '#b58169' : '#7c8b69'}/>
+  <path d="M19 340V143 C19 96 57 64 86 54 L140 16 194 54 C223 64 261 96 261 143V340Z" fill={bride ? '#dba888' : '#a7ae81'}/>
+  <path d="M32 340V148Q32 91 96 64L140 32 184 64Q248 91 248 148V340M44 340V154Q44 103 102 73L140 45 178 73Q236 103 236 154V340" stroke="#f6dbc0" fill="none" stroke-opacity=".75"/>
+  <circle cx="140" cy="135" r="62" fill="#f1d29c" opacity=".55"/>
+  <path d="M0 307Q25 250 54 270Q70 294 104 288L101 340H0Zm280 0q-25-57-54-37-16 24-50 18l3 52h101Z" fill="#536544" opacity=".64"/>
+  {bride ? <g>
+    <path d="M96 159Q83 118 109 91Q138 69 166 91Q204 117 183 175 L194 257 81 260Z" fill="#352522"/>
+    <path d="M30 340Q35 253 79 230L121 211h38l46 34q35 27 43 95Z" fill="#803b42"/>
+    <path d="M69 340q24-80 89-121l36 17q-59 45-86 104Zm55 0q25-49 79-87l14 15q-42 33-63 72Z" fill="#e8ae73"/>
+    <path d="M115 186v34q25 22 50 0v-34Z" fill="#a76a50"/>
+    <path d="M103 145q5-26 37-43 9 22 38 31v28q-5 35-37 43-32-6-38-40Z" fill="#c98460"/>
+    <path d="M114 168q4-9 11-8m29 0q8-2 12 8m-34 15q8 6 16 0" stroke="#61392f" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <g fill="#ffe0a0"><circle cx="102" cy="180" r="6"/><circle cx="176" cy="180" r="6"/><path d="M111 220q29 32 59 0l-4-4q-26 23-51 0Z"/></g>
+    <circle cx="140" cy="146" r="2.7" fill="#863937"/>
+    <path d="M94 163q-14 22-9 38 5 16 16 9" stroke="#f8e7c8" stroke-width="7" stroke-dasharray="3 4" stroke-linecap="round" fill="none"/>
+  </g> : <g>
+    <path d="M30 340q12-82 54-109l33-13 50-2 35 17q41 26 48 107Z" fill="#efe0bc"/>
+    <path d="M92 228 L116 217 190 340h-29Z" fill="#8c483c"/><path d="M102 224L111 221l72 119h-8Z" fill="#d4a361"/>
+    <path d="M119 183v37q21 24 45 0v-38Z" fill="#98634b"/>
+    <path d="M97 139q-9-43 29-50 10-15 31-7 30 5 31 45l-9 29-69 5Z" fill="#382923"/>
+    <path d="M104 140q14-1 26-22 16 13 46 12v30q-3 34-34 46-32-7-38-42Z" fill="#bd8262"/>
+    <path d="M115 160q4-5 12-3m25 0q7-2 12 3m-34 24q10 6 21 0" stroke="#643e32" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+  </g>}
+</svg>

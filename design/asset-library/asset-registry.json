@@ -1935,5 +1935,37 @@
     "creator": "Shubhavele project",
     "method": "Vector jasmine buds open into petals on pull or keyboard activation",
     "rights": "Original project artwork."
+  },
+  {
+    "asset": "public/art/deepa-muhurtham.webp and public/art/deepa-muhurtham-small.webp",
+    "source": "design/aarati/cover-reference.svg",
+    "method": "Reference ornament composite and responsive WebP derivatives",
+    "createdOn": "2026-12-09",
+    "creator": "Shubhavele project",
+    "rights": "Project illustration; the current hero thumbnail incorporates the separately authorized reference ornaments. No reference photographs used."
+  },
+  {
+    "asset": "src/components/aarati/",
+    "source": "Original Shubhavele vector components",
+    "method": "SVG brass lamp, rangoli, leaves and illustrated fictional portraits",
+    "createdOn": "2026-12-09",
+    "creator": "Shubhavele project",
+    "rights": "Project illustration; the current hero thumbnail incorporates the separately authorized reference ornaments. No reference photographs used."
+  },
+  {
+    "asset": "src/components/aarati/reference/*.svg",
+    "source": "https://nivreshinvites.com/invite?t=muhurtham-premium",
+    "creator": "Nivresh Digital",
+    "method": "Static, local SVG captures of the authorized lamp, arch, kolam and other ornamental graphics; no remote JavaScript or guest data in the app",
+    "rights": "Owner reported permission from Nivresh to reuse the visuals in Shubhavele on 2026-12-09. Separate third-party media and branding not reused.",
+    "createdOn": "2026-12-09"
+  },
+  {
+    "asset": "public/fonts/deepa/marcellus.woff2 and public/fonts/deepa/jost.woff2",
+    "source": "https://fontsource.org/",
+    "creator": "Font designers credited in the respective notices",
+    "method": "Latin WOFF2 files from Fontsource releases",
+    "rights": "SIL Open Font License 1.1; corresponding notices bundled.",
+    "createdOn": "2026-12-09"
   }
 ]

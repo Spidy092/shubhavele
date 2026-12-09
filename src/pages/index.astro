@@ -50,14 +50,14 @@ const categories = templates.filter(
       </section>
       <section class="showcase" aria-labelledby="showcase-title" data-showcase>
         <div class="wrap showcase-head">
-          <h2 id="showcase-title">Twenty invitation templates</h2>
+          <h2 id="showcase-title">{templates.length} invitation templates</h2>
           <p class="showcase-strip">
             {templates.map((item, idx) => (
               <>
                 {idx > 0 && <span class="showcase-sep" aria-hidden="true"> · </span>}
                 <span>{item.name}</span>
               </>
-            ))}{' — all twenty, in one turning ring.'}
+            ))}{' — in one turning ring.'}
           </p>
         </div>
         <div class="showcase-stage" data-showcase-stage>
@@ -118,7 +118,7 @@ const categories = templates.filter(
         <div class="wrap">
           <div class="section-head">
             <h2 id="collection-title">Our collection</h2>
-            <p>All 20 invitations — try each opening as a guest.</p>
+            <p>All {templates.length} invitations — try each opening as a guest.</p>
           </div>
           <div class="filters-wrap" data-filters-wrap hidden>
             <div class="filters" role="group" aria-label="Filter by occasion">
