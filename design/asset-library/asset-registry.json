@@ -1967,5 +1967,32 @@
     "method": "Latin WOFF2 files from Fontsource releases",
     "rights": "SIL Open Font License 1.1; corresponding notices bundled.",
     "createdOn": "2026-12-09"
-  }
+  },
+ {
+  "asset": "public/art/vikram-kavya/couple-0.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a golden field near the foothills at dusk."
+ },
+ {
+  "asset": "public/art/vikram-kavya/couple-1.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a seated under a carved veranda."
+ },
+ {
+  "asset": "public/art/vikram-kavya/couple-2.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a walking together beneath a stone arcade."
+ }
 ]
