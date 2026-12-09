@@ -109,6 +109,7 @@ const sequence = [
   'little-moon',
   'royal-nikah-emerald',
   'kalyanam',
+  'deepa-muhurtham',
   'chandni-mahal-3d',
   'classic-ivory',
   'rajdwar',

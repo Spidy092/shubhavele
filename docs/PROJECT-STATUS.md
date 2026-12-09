@@ -1,3 +1,9 @@
+## 2026-12-09 · Draft Save the Date branch synced with Deepa Muhurtham
+
+- Preserved Deepa Muhurtham, the dynamic 21-invitation carousel count, and both sets of provenance and status notes. Save the Date remains a separate seven-design gallery.
+- Type check: 0 errors and 0 warnings. Build: 31 pages. Scoped Chromium run: 40 passed, one collection hover timing check failed. The hover check passed twice in isolation on the resolved branch and failed twice on unchanged main (image zoom was still settling). No physical-device sign-off.
+- Changes update [draft PR #2](https://github.com/Spidy092/shubhavele/pull/2); no PR merge or deployment.
+
 ## 2026-12-09 · Cinematic extension for all seven Save the Date designs (local)
 - The owner requested the cinematic treatment on the six remaining templates. Rose Post is unchanged. New original portrait art in First Flame, Monsoon Plume, Blossom Passage, Wingbeat, Silver Tide and Golden Coordinates is paired with six distinct reveals: brass lamp ignition, a peacock's feather fan, a lit garden path and petals, released butterflies, moonrise over a lake, and a map that opens a chest.
 - All scenes preserve live, readable event details without JavaScript. Motion is opt-in and silent, can be skipped or replayed, and has a static reduced-motion path. No persistent customization, paid integration, or real recipient data was added.
@@ -12,6 +18,17 @@
 - Direction reference: the seven opening ideas were observed on [Nivresh Save the Dates](https://nivreshinvites.com/#save-the-date) on 2026-12-09, with new code and artwork. The representative Rose Post was rendered at 1440, 768, 390 and 360 px and reviewed independently before extending; feedback informed the clearer closed/revealed states, preserved crop and visible mobile action.
 - Verification: `npm run check` (0 errors, 0 warnings, 88 existing hints), `npm run build` (30 pages), `git diff --check` (clean), initial combined Playwright run (29 passed including existing branding, carousel and homepage regressions), final Save the Date Playwright run after the GIF timing refinement (15 passed). New coverage includes five widths, seven keyboard/replay flows, filters, reduced motion, no-script access and axe checks on gallery and Rose Post.
 - Impeccable source and 390 px rendered checks ran. Source flagged three brief spring-like illustration settles and three unrelated existing findings. The rendered check flagged the taxonomy kicker and the local peach legibility scrim behind the bright sky text; both are intentional in this direction. No production readiness score or physical-device sign-off. The branch was not pushed or deployed.
+
+**2026-12-09 · Deepa Muhurtham visual match (local review)**
+
+- Reworked the lamp gate and hero after the owner confirmed permission to reuse the reference artwork. Original authorized ornaments are local SVGs; the Astro interactions are independent. Compared the reference and build at 390 × 844 and on desktop, and corrected the lamp, arch, spacing and lighting.
+- Updated the celebration cards, event detail dialog, ceremony timeline, and three-lamp family blessing. Pictures, branding, demo wedding data and integration behavior remain distinct from the reference. See the [visual parity notes](../design/aarati/PARITY.md). No GitHub push or live deployment.
+
+**2026-12-09 · Deepa Muhurtham (local review)**
+
+- Added a standalone wedding template and catalogue card at `/invitations/deepa-muhurtham/`, following the approved lamp-lighting interaction and cream invitation reveal. The fixture, brass lamp, portraits, leaves and rangoli are original demo material.
+- Tested keyboard, pointer drag, mobile touch, 320–1440 px layouts, no-script and reduced-motion use, calendar, opt-in audio, RSVP demo and wishes. Catalogue carousel checks passed for all 21 routes. Build and type checks passed; the scoped design source scan returned no findings. Physical devices and independent visual review remain open.
+- RSVP and wishes are previews, not a host service. No GitHub push or live deployment. See [Deepa Muhurtham design and handoff](../design/aarati/README.md).
 
 **2026-12-07 · Legibility round + re-centring (built by hand, verified + deployed)**
 
