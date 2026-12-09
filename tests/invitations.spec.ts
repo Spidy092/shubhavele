@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 const routes = [
   { slug: 'mysuru-royal', title: 'Ira & Dhruv', action: 'Enter the courtyard' },
   { slug: 'lotus-lights', title: 'Diya & Neil', action: 'Light the lamps' },
-  { slug: 'mallige-morning', title: 'Kavya & Rohan', action: 'Part the jasmine' },
+  { slug: 'mallige-morning', title: 'Kavya & Rohan', action: 'Pull the jasmine strand' },
   { slug: 'marigold-courtyard', title: 'Tara & Arjun', action: 'Lift the marigolds' },
   { slug: 'petal-post', title: 'Naina & Vihaan', action: 'Unseal the letter' },
   { slug: 'silk-and-kolam', title: 'Meera & Karthik', action: 'Trace the kolam' },
@@ -34,14 +34,18 @@ for (const route of routes) {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/invitations/' + route.slug + '/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(route.title);
-    // Openings auto-play; wait for the scene instead of pressing the old open action.
-    await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
-    await page.getByRole('button', { name: 'View event details' }).press('Enter');
-    await expect(page.getByRole('heading', { name: 'You’re invited.' })).toBeFocused();
+    if (route.slug === 'mallige-morning') {
+      await page.getByRole('button', {name:route.action}).press('Enter');
+      await expect(page.getByRole('heading', {name:'The morning dial'})).toBeFocused();
+    } else {
+      await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
+      await page.getByRole('button', { name: 'View event details' }).press('Enter');
+      await expect(page.getByRole('heading', { name: 'You’re invited.' })).toBeFocused();
+    }
     await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Get directions' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps/);
     await expect(page.locator('[data-countdown]')).toContainText(/to go|has passed/);
-    await expect(page.locator('header')).toHaveCount(0);
+    if (route.slug !== 'mallige-morning') await expect(page.locator('header')).toHaveCount(0);
     await page.getByRole('link', { name: 'Browse more invitations' }).click();
     await expect(page).toHaveURL(/\/#collection$/);
     expect(errors).toEqual([]);

@@ -1911,5 +1911,29 @@
   "method": "Generated illustration, resized with sharp to 506w and 380w WebP",
   "rights": "Fictional demo art. No text in image.",
   "artDirection": "Landscape 380x253 small crop of the little-moon garden scene, same crescent moon, blue clouds and tea cups."
- }
+ },
+  {
+    "asset": "public/fonts/mallige/fraunces-latin.woff2",
+    "createdOn": "2026-12-09",
+    "source": "Google Fonts Fraunces distribution",
+    "creator": "The Fraunces Project Authors",
+    "method": "Locally hosted Latin WOFF2",
+    "rights": "SIL Open Font License 1.1; corresponding OFL bundled."
+  },
+  {
+    "asset": "public/fonts/mallige/karla-latin.woff2",
+    "createdOn": "2026-12-09",
+    "source": "Google Fonts Karla distribution",
+    "creator": "The Karla Project Authors",
+    "method": "Locally hosted Latin WOFF2",
+    "rights": "SIL Open Font License 1.1; corresponding OFL bundled."
+  },
+  {
+    "asset": "src/components/invitations/mallige-morning.astro#mallige-flower",
+    "createdOn": "2026-12-09",
+    "source": "Original Mallige Morning SVG",
+    "creator": "Shubhavele project",
+    "method": "Vector jasmine buds open into petals on pull or keyboard activation",
+    "rights": "Original project artwork."
+  }
 ]

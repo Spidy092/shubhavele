@@ -164,3 +164,14 @@ export function getTemplateMetaDescription(template: Template): string {
   const cleanBody = (lastSpace > 20 ? trimmed.slice(0, lastSpace) : trimmed).replace(/[,;:\s—-]+$/, '');
   return `${prefix}${cleanBody}.${fallbackSuffix}`;
 }
+
+
+export function malligeEvents(template: Template) {
+  const offset = template.date.match(/Z$|[+-]\d{2}:\d{2}$/)?.[0] ?? '+05:30';
+  const entries = template.events ?? template.schedule.map(entry => ({
+    ...entry, date: template.date.slice(0, 10), venue: template.venue, dressCode: undefined,
+  }));
+  return entries.map((entry, index) => ({
+    ...entry, id: `event-${index + 1}`, date: `${entry.date}T${entry.time}:00${offset}`,
+  }));
+}
