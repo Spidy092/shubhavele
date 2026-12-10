@@ -11,6 +11,33 @@
 - Visual reference reviewed on 2026-12-09: [Jeevith & Rashmi wedding invite](https://jeevith-weds-rashmi.pages.dev/). The reference demonstrates an envelope opener, scratch reveal and photo gallery. Code, lotus accents, text and the three generated fictional-couple photographs in this preview are separate from that site.
 - The dates, couple and venue are fictional or sample information. The preview is not indexed or added to the live catalogue; wishes intentionally do not persist. No deployment.
 
+## 2026-12-09 · Save the Date mobile browser pass (local)
+
+- Emulated touch profiles: Pixel 7 on Chromium and iPhone 13 on WebKit. Both passed all seven reveals and all seven reduced-motion stills, gallery filtering, and Rose Post in landscape. No page errors or third-party requests in the checked journeys. These were browser emulations, not physical devices.
+- Fixed a reveal-backdrop opacity transition that could still start for the six new scenes with Reduce Motion on. The regression assertion now checks immediately after activation, before the still settles.
+- Production build, all 21 Save the Date Playwright checks, and `git diff --check` passed. Fix is local only; no PR update, merge, deployment or physical-phone sign-off.
+
+## 2026-12-09 · Draft Save the Date branch synced with Deepa Muhurtham
+
+- Preserved Deepa Muhurtham, the dynamic 21-invitation carousel count, and both sets of provenance and status notes. Save the Date remains a separate seven-design gallery.
+- Type check: 0 errors and 0 warnings. Build: 31 pages. Scoped Chromium run: 40 passed, one collection hover timing check failed. The hover check passed twice in isolation on the resolved branch and failed twice on unchanged main (image zoom was still settling). No physical-device sign-off.
+- Changes update [draft PR #2](https://github.com/Spidy092/shubhavele/pull/2); no PR merge or deployment.
+
+## 2026-12-09 · Cinematic extension for all seven Save the Date designs (local)
+- The owner requested the cinematic treatment on the six remaining templates. Rose Post is unchanged. New original portrait art in First Flame, Monsoon Plume, Blossom Passage, Wingbeat, Silver Tide and Golden Coordinates is paired with six distinct reveals: brass lamp ignition, a peacock's feather fan, a lit garden path and petals, released butterflies, moonrise over a lake, and a map that opens a chest.
+- All scenes preserve live, readable event details without JavaScript. Motion is opt-in and silent, can be skipped or replayed, and has a static reduced-motion path. No persistent customization, paid integration, or real recipient data was added.
+- `npm run check` returned 0 errors and 0 warnings (88 hints); `npm run build` produced 30 pages; `git diff --check` and all 21 Save the Date Playwright checks passed. Coverage includes five viewport widths, asset decoding, every reveal, motion skip/replay, all seven reduced-motion stills, no-script navigation, and scoped axe checks. Browser screenshots captured at 1440, 768, 390 and 360 px. Independent review of all six at 390/1440 found no blocking issue; the approved polish removed the doubled gate and softened the sky scrim. Impeccable ran on source and representative render; category kicker and layered SVG art are intentional. No physical-device or production sign-off.
+- Original web artwork provenance is in the asset registry. No branch was pushed and no site was deployed.
+
+## 2026-12-09 · Save the Date collection (local feature branch)
+
+- Separate homepage entry and gallery at `/save-the-date/`; seven static preview routes, with Rose Post first as selected by the owner. Existing full wedding invitation routes and sample event data are unchanged.
+- Rose Post pairs a new sunrise backwater illustration with a closed rose and envelope, then a three-second water shimmer, spark trace and editable DOM names/date. The owner-supplied GIF was reviewed for timing and composition and was not included. The other openings have distinct SVG effects: lamp, peacock fan, garden gate, butterflies, moonrise and treasure trail.
+- Artwork, font and soundtrack provenance is in the asset registry. No autoplay, third-party network calls, stored personal details or audio are needed. Every date remains readable without JavaScript, and motion has skip, replay and reduced-motion behavior.
+- Direction reference: the seven opening ideas were observed on [Nivresh Save the Dates](https://nivreshinvites.com/#save-the-date) on 2026-12-09, with new code and artwork. The representative Rose Post was rendered at 1440, 768, 390 and 360 px and reviewed independently before extending; feedback informed the clearer closed/revealed states, preserved crop and visible mobile action.
+- Verification: `npm run check` (0 errors, 0 warnings, 88 existing hints), `npm run build` (30 pages), `git diff --check` (clean), initial combined Playwright run (29 passed including existing branding, carousel and homepage regressions), final Save the Date Playwright run after the GIF timing refinement (15 passed). New coverage includes five widths, seven keyboard/replay flows, filters, reduced motion, no-script access and axe checks on gallery and Rose Post.
+- Impeccable source and 390 px rendered checks ran. Source flagged three brief spring-like illustration settles and three unrelated existing findings. The rendered check flagged the taxonomy kicker and the local peach legibility scrim behind the bright sky text; both are intentional in this direction. No production readiness score or physical-device sign-off. The branch was not pushed or deployed.
+
 **2026-12-09 · Deepa Muhurtham visual match (local review)**
 
 - Reworked the lamp gate and hero after the owner confirmed permission to reuse the reference artwork. Original authorized ornaments are local SVGs; the Astro interactions are independent. Compared the reference and build at 390 × 844 and on desktop, and corrected the lamp, arch, spacing and lighting.

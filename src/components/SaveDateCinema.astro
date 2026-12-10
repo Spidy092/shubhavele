@@ -1,0 +1,158 @@
+---
+import { saveDateExample, type SaveDateDesign } from '../lib/save-dates';
+import '../styles/save-date-cinema.css';
+
+interface Props {
+  design: SaveDateDesign;
+  thumbnail?: boolean;
+}
+
+const { design, thumbnail = false } = Astro.props;
+const petals = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const feathers = [-73, -55, -37, -18, 0, 18, 37, 55, 73];
+const wingbeats = [
+  { x: 180, y: 87, exit: '0px,-54px', turn: '-11deg', size: 1.1 },
+  { x: 129, y: 104, exit: '-42px,-35px', turn: '-26deg', size: .73 },
+  { x: 232, y: 115, exit: '40px,-38px', turn: '25deg', size: .79 },
+  { x: 157, y: 127, exit: '-33px,15px', turn: '-24deg', size: .46 },
+  { x: 209, y: 131, exit: '39px,11px', turn: '29deg', size: .52 },
+];
+---
+
+<div class:list={['svc-frame', `svc-${design.art}`, { 'svc-thumb': thumbnail }]} aria-hidden="true">
+  <img class="svc-plate" src={`/art/save-date-${design.id}.webp`} width="564" height="916" alt="" loading={thumbnail ? 'lazy' : 'eager'} decoding="async" fetchpriority={thumbnail ? 'auto' : 'high'} />
+  {!thumbnail && (
+    <>
+      <div class="svc-ground"></div>
+      <div class="svc-title">
+        <span>Save the date</span>
+        <strong>{saveDateExample.first} <i>&amp;</i> {saveDateExample.second}</strong>
+        <span>{saveDateExample.dateLabel}</span>
+      </div>
+
+      {design.art === 'diya' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <path class="svc-diya-arch" d="M47 160c10-67 64-124 133-140 69 16 123 73 133 140" pathLength="1" fill="none" stroke="#ffdd9b" stroke-linecap="round" stroke-width="1.5" />
+          {Array.from({length: 7}, (_, i) => {
+            const angle = Math.PI * (1 + i / 6);
+            const x = Number((180 + Math.cos(angle) * 133).toFixed(2));
+            const y = Number((163 + Math.sin(angle) * 115).toFixed(2));
+            return (
+              <g transform={`translate(${x} ${y})`}>
+                <path d="M-10 0Q0 12 10 0L6 6H-6Z" fill="#a66a41" stroke="#e4b377" stroke-width="1.15"/>
+                <path class="svc-lamp-tip" style={`--lag:${(3 - Math.abs(3-i)) * .08}s`} d="M0 0c-6-2-5-7 0-15 4 6 6 12 0 15Z" fill="#ffbc76" stroke="#ffe8a8" stroke-width=".6"/>
+              </g>
+            );
+          })}
+          <g class="svc-diya-aura" fill="#ffbc63">
+            <circle cx="180" cy="131" r="44" opacity=".19"/><circle cx="180" cy="131" r="33" opacity=".22"/>
+          </g>
+          <g class="svc-diya-fire">
+            <path d="M180 155c-27 0-37-18-16-40 8-8 14-25 16-38 3 15 10 26 18 36 17 20 10 41-18 42Z" fill="#e5894b"/>
+            <path d="M180 153c-15 0-19-12-9-24 4-5 8-14 10-26 3 10 7 17 11 24 8 13 2 25-12 26Z" fill="#ffd58b"/>
+            <path d="M180 153c-6-2-7-8 1-19 8 11 7 17-1 19Z" fill="#fff4ca"/>
+          </g>
+          <path d="M118 156q61-12 124 0l-11 24q-41 32-100 1Z" fill="#9b6847" stroke="#ffda9d" stroke-width="1.85"/>
+          <path d="M120 157q59 15 120 0M137 180q40 14 84-2M155 194h50l7 9h-63Z" fill="#794735" stroke="#d9aa6c" stroke-width="1.55" stroke-linecap="round"/>
+          <path d="M146 184q15 6 26 3 8 8 16 0 11 3 26-3" fill="none" stroke="#ebbe77"/>
+          <g class="svc-embers" fill="#ffe4a2">
+            <circle cx="152" cy="113" r="2"/><circle cx="203" cy="103" r="2.3"/><circle cx="168" cy="86" r="1.5"/><circle cx="190" cy="73" r="2"/><circle cx="211" cy="80" r="1.15"/><circle cx="137" cy="133" r="1.4"/>
+          </g>
+        </svg>
+      )}
+
+      {design.art === 'peacock' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <path class="svc-plume-halo" d="M58 151C68 85 116 44 180 32c64 12 112 53 122 119" fill="none" stroke="#edd09c" stroke-width="1.45" opacity=".7"/>
+          {feathers.map((angle, i) => (
+            <g transform="translate(180 191)" style={`--open:${angle}deg;--shut:${angle * .14}deg;--lag:${Math.abs(4 - i) * .032}s`}>
+              <g class="svc-plume-feather">
+                <path d="M0 4C-11-21-19-62-18-93c-1-23 3-36 18-49 15 13 19 26 18 49C19-62 11-21 0 4Z" fill={i % 2 ? '#4b8976' : '#2b725f'} stroke="#d6bd83" stroke-width="1.1" />
+                <path d="M0 0v-94M0-57l-10-18m10 8 10-13m-10 4-10-14m10 0 9-11" stroke="#cbbc81" fill="none" stroke-width="1.12"/>
+                <ellipse cx="0" cy="-111" rx="12" ry="18" fill="#ceb573"/>
+                <ellipse cx="0" cy="-111" rx="9" ry="14" fill="#4b94a0"/>
+                <path d="M0-99c-12-8-7-18 0-20 7 2 12 12 0 20Z" fill="#253451"/>
+                <ellipse cx="0" cy="-115" rx="3" ry="5" fill="#dbc4c3"/>
+              </g>
+            </g>
+          ))}
+          <path d="M161 200c-11-7-15-19-6-30 10-12 33-6 43-19 9-10 3-24 8-34 5-11 13-14 21-11 9 3 11 13 5 19-5 5-11 4-12 18-1 20-10 39-24 50-12 10-22 12-35 7Z" fill="#214958" stroke="#ebce91" stroke-width="1.5"/>
+          <path d="M158 187c19-2 37-12 41-24m35-47 12 5-13 4m-16-19-2-11m9 10 4-10m1 12 9-7m-70 103-4 13m21-13 3 13m-28 0h12m13 0h11" fill="none" stroke="#e9c88f" stroke-linecap="round" stroke-width="1.7"/>
+          <circle cx="230" cy="115" r="1.7" fill="#fce6a7"/>
+        </svg>
+      )}
+
+      {design.art === 'sakura' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <g class="svc-gate-light" fill="none" stroke-linecap="round">
+            <path d="M183 136c-11 11 8 19 7 29-1 12-23 20-17 36" stroke="#ffd7b7" stroke-width="2" stroke-dasharray="1 6"/>
+            <path d="M171 164h19m-27 8h34m-37 9h41m-53 12h62" stroke="#ffceae" stroke-opacity=".48" stroke-width="1.2"/>
+          </g>
+          {petals.map((i) => (
+            <g transform={`translate(${30 + i * 30} ${48 + (i * 37) % 103}) rotate(${i * 29})`} style={`--lag:${i * .054}s;--trail:${i % 2 ? (i + 13) : -(i + 10)}px`}>
+              <path class="svc-petal" d="M0-5c-8-2-6 10 0 13 6-3 8-15 0-13Z" fill={i % 2 ? '#eb9a9e' : '#ffd5bd'} stroke="#f3b6aa" stroke-width=".4"/>
+            </g>
+          ))}
+        </svg>
+      )}
+
+      {design.art === 'butterfly' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <path d="M180 81c-4-25-25-33-53-32 16-7 38-6 51 7 4 6 6 15 2 25Zm-12-29c-1-19-21-29-35-20 11 12 19 19 35 20Z" fill="#897958" stroke="#ebd1a2" stroke-width="1.5" />
+          <path class="svc-cocoon svc-cocoon-left" d="M180 78c-27 11-42 27-39 52 2 26 18 42 39 50l4-21-4-18 4-16-4-17 4-13Z" fill="#a1a26c" stroke="#ffe1aa" stroke-width="1.4" />
+          <path class="svc-cocoon svc-cocoon-right" d="M180 78c27 11 42 27 39 52-2 26-18 42-39 50l4-21-4-18 4-16-4-17 4-13Z" fill="#c6b888" stroke="#ffe1aa" stroke-width="1.4" />
+          <path class="svc-cocoon-veins" d="M147 111q13 6 29-8m-32 23q15 6 35-7m-32 25q16 5 29-6m-22 18 25-6m35-39q-15 6-28-7m31 22-31-7m28 25-27-6m21 17-22-7" fill="none" stroke="#e7ce99" opacity=".62"/>
+          {wingbeats.map((wing, i) => (
+            <g transform={`translate(${wing.x} ${wing.y}) scale(${wing.size})`}>
+              <g class="svc-wingbeat" style={`--exit:translate(${wing.exit}) rotate(${wing.turn});--lag:${i * .107}s`}>
+                <path class="svc-wing-left" d="M-1 1c-7-12-28-23-35-15-5 7 2 17 21 20-9 7-8 15 0 16 6 1 13-8 14-17Z" fill={i % 2 ? '#e6a5a0' : '#e0be80'} stroke="#feebc2" stroke-width=".85"/>
+                <path class="svc-wing-right" d="M1 1c7-12 28-23 35-15 5 7-2 17-21 20 9 7 8 15 0 16-6 1-13-8-14-17Z" fill={i % 2 ? '#e6a5a0' : '#e0be80'} stroke="#feebc2" stroke-width=".85"/>
+                <path d="M0 0v12m0-11-4-7m4 7 4-7m-7 7-24-10m29 10 24-10" fill="none" stroke="#543c57" stroke-width="1.2" stroke-linecap="round"/>
+              </g>
+            </g>
+          ))}
+        </svg>
+      )}
+
+      {design.art === 'moon' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <g class="svc-moon-orb">
+            <circle cx="180" cy="76" r="45" fill="#cfdeeb" opacity=".19"/>
+            <circle cx="180" cy="76" r="35" fill="#dbe8ef" opacity=".26"/>
+            <circle cx="180" cy="76" r="29" fill="#fbecce" stroke="#fff0d9" stroke-width="1.5"/>
+            <path d="M164 61q12-14 28-4m8 20q-3 14-18 19" fill="none" stroke="#d8c3b5" stroke-width="1.15"/>
+            <circle cx="169" cy="75" r="5.5" fill="#cbbba9" opacity=".48"/><circle cx="189" cy="82" r="8.5" fill="#cbbba9" opacity=".37"/>
+          </g>
+          <g class="svc-moon-reflection" stroke="#ffe9bf" stroke-linecap="round">
+            <path d="M166 146h28m-38 10h48m-52 10h58m-75 10h86m-92 12h105m-122 13h134" fill="none" stroke-width="1.45" opacity=".75"/>
+            <path d="M163 154h28m-39 19h49m-68 12h70m-75 13h112" fill="none" stroke-width=".7" opacity=".54"/>
+          </g>
+          <path d="M98 177c8 3 25-2 29 1 8 5-1 9-12 9-10 0-16-2-22-4h-9l7-3c-6-7-5-13 0-17 3-2 8-1 8 2 0 4-6 4-6 5-2 3 2 5 5 7Zm166 6c-8 3-25-2-29 1-8 5 1 9 12 9 10 0 16-2 22-4h9l-7-3c6-7 5-13 0-17-3-2-8-1-8 2 0 4 6 4 6 5 2 3-2 5-5 7Z" fill="#e5dfce" stroke="#fcf0d1" stroke-width=".65" />
+        </svg>
+      )}
+
+      {design.art === 'treasure' && (
+        <svg class="svc-motion" viewBox="0 0 360 228" focusable="false">
+          <g class="svc-chart">
+            <path d="M62 100q26 5 52-5l65 10 64-11q24-6 55 0l-6 85q-26-7-48 2l-57 4-70-7-56 9Z" fill="#caa16f" stroke="#f2cf95" stroke-width="1.5"/>
+            <path d="m114 95 3 83m62-73 8 80m56-91 1 87M79 127q37-31 62 1 22 23 2 25-30-2-48 17m107-46q15-18 40-16 20 2 35 23l-16 16-34-10-24 13Z" fill="none" stroke="#906647" stroke-width="1.1"/>
+            <path d="M83 147c20-17 26 13 43 12 17-1 24-26 46-24 30 0 30 26 54 26 18 0 23-20 42-22" fill="none" stroke="#a47456" stroke-width="1.8" stroke-dasharray="2 4"/>
+            <path class="svc-chart-route" d="M83 147c20-17 26 13 43 12 17-1 24-26 46-24 30 0 30 26 54 26 18 0 23-20 42-22" fill="none" stroke="#ffdea0" stroke-width="2.6" pathLength="1"/>
+            <path d="m262 135 11 11m0-11-11 11" stroke="#985957" stroke-width="2.3" stroke-linecap="round"/>
+          </g>
+          <g class="svc-chest">
+            <path d="M137 171h86v36h-86z" fill="#85573f" stroke="#f4cb89" stroke-width="1.6"/>
+            <path d="M138 183h83m-83 13h83m-68-25v35m53-35v35" fill="none" stroke="#d09960" />
+            <g class="svc-treasure-rays" fill="#ffe9a8" stroke="#ffe9a8" stroke-linecap="round">
+              <path d="M180 131v-22m-12 24-10-16m34 16 10-16m-46 24-14-10m62 10 14-10" stroke-width="1.6" fill="none"/>
+              <ellipse cx="180" cy="169" rx="32" ry="8" opacity=".6"/><circle cx="180" cy="105" r="3" />
+            </g>
+            <path class="svc-chest-lid" d="M137 171c0-13 6-24 15-25h56c9 1 15 12 15 25Z" fill="#ad7a52" stroke="#f4cb89" stroke-width="1.7"/>
+            <path d="M172 167h16v14h-16z" fill="#c8a064" stroke="#efcc94" stroke-width="1.3"/>
+            <circle cx="180" cy="174" r="1.8" fill="#754e46"/>
+          </g>
+        </svg>
+      )}
+    </>
+  )}
+</div>

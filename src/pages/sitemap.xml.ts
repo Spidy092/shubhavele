@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { templates } from '../lib/templates';
+import { saveDates } from '../lib/save-dates';
 
 function escapeXml(value: string): string {
   return value
@@ -15,6 +16,8 @@ export const GET: APIRoute = ({ site }) => {
   const paths = [
     '/',
     ...templates.map((template) => `/invitations/${template.id}/`),
+    '/save-the-date/',
+    ...saveDates.map((design) => `/save-the-date/${design.id}/`),
     '/research/competitors/',
   ];
 

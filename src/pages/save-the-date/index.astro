@@ -1,0 +1,76 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import SaveDateRose from '../../components/SaveDateRose.astro';
+import SaveDateCinema from '../../components/SaveDateCinema.astro';
+import { saveDates } from '../../lib/save-dates';
+import '../../styles/save-date.css';
+const categories = [...new Set(saveDates.map((design) => design.category))];
+---
+<Base title="Save the Date · Shubhavele" description="Find an animated opening for your Save the Date.">
+  <div class="svt">
+    <header class="svt-head">
+      <div class="svt-wrap">
+        <BrandLogo lightSurface />
+        <a href="/#collection">Invitation collection</a>
+      </div>
+    </header>
+    <main id="main">
+      <section class="svt-hero" aria-labelledby="svt-title">
+        <div class="svt-wrap">
+          <p class="svt-eyebrow">The announcement collection</p>
+          <h1 id="svt-title">Save <em>the Date.</em></h1>
+          <p class="svt-lede">A small moment before the big one. Pick an opening and see how your date unfolds.</p>
+        </div>
+      </section>
+      <section class="svt-gallery svt-wrap" aria-labelledby="svt-gallery" data-svt-gallery>
+        <div class="svt-gallery-header">
+          <h2 id="svt-gallery">Find your opening</h2>
+          <p data-svt-count role="status">{saveDates.length} {saveDates.length === 1 ? 'design' : 'designs'}</p>
+        </div>
+        {categories.length > 1 && (
+          <div class="svt-filters" data-svt-filters hidden role="group" aria-label="Filter designs">
+            <button type="button" data-svt-filter="all" aria-pressed="true">All designs</button>
+            {categories.map((category) => <button type="button" data-svt-filter={category} aria-pressed="false">{category}</button>)}
+          </div>
+        )}
+        <div class="svt-grid">
+          {saveDates.map((design, index) => (
+            <a class="svt-card" href={`/save-the-date/${design.id}/`} data-svt-category={design.category}>
+              <div class="svt-art" aria-hidden="true">
+                <span class="svt-card-number">{String(index + 1).padStart(2, '0')}</span>
+                {design.art === 'bloom' ? <SaveDateRose thumbnail /> : <SaveDateCinema design={design} thumbnail />}
+              </div>
+              <div class="svt-card-meta">
+                <p class="svt-eyebrow">{design.category}</p>
+                <h3>{design.name}</h3>
+                <span>Try the reveal <span aria-hidden="true">›</span></span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const gallery = document.querySelector<HTMLElement>('[data-svt-gallery]');
+    const filters = gallery?.querySelector<HTMLElement>('[data-svt-filters]');
+    const count = gallery?.querySelector<HTMLElement>('[data-svt-count]');
+    const buttons = filters?.querySelectorAll<HTMLButtonElement>('[data-svt-filter]');
+    const cards = gallery?.querySelectorAll<HTMLElement>('[data-svt-category]');
+    if (filters && count && buttons && cards) {
+      filters.hidden = false;
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          for (const item of buttons) item.setAttribute('aria-pressed', String(button === item));
+          let visible = 0;
+          for (const card of cards) {
+            card.hidden = button.dataset.svtFilter !== 'all' && button.dataset.svtFilter !== card.dataset.svtCategory;
+            if (!card.hidden) visible++;
+          }
+          count.textContent = `${visible} ${visible === 1 ? 'design' : 'designs'}`;
+        });
+      }
+    }
+  </script>
+</Base>
