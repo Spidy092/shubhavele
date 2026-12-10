@@ -1723,3 +1723,13 @@ html.js .ci-page-folio:not(.is-turned) .ci-page-leaf {
 
 .ci-folio-under { visibility: hidden; }
 .ci-folio-stage.is-peeled .ci-folio-under, html:not(.js) .ci-folio-under { visibility: visible; }
+
+/* Give the newspaper masthead enough width for full names. */
+@media (max-width: 480px) {
+  .ci-hero-title {
+    width: min(100%, 24rem);
+    font-size: clamp(2.1rem, 9.45vw, 3.2rem);
+    line-height: 1.07;
+    text-wrap: balance;
+  }
+}

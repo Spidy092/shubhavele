@@ -160,52 +160,6 @@ const metaDescription = getTemplateMetaDescription(template);
           </div>
         </div>
       </section>
-      {isWedding && template.schedule.length > 0 && <section class="rsvp-section wrap" id="rsvp" aria-labelledby="rsvp-title">
-        <div class="rsvp-card">
-          <h2 id="rsvp-title" data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-          <form class="rsvp-form" data-rsvp>
-            <div class="rsvp-rows">
-              {template.schedule.map((entry, index) => (
-                <div class="rsvp-row" data-rsvp-row>
-                  <div class="rsvp-fn">
-                    <label class="rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
-                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
-                    </label>
-                    <p class="rsvp-fn-meta">
-                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
-                      <span aria-hidden="true"> · </span>
-                      <span class="rsvp-row-state" data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
-                    </p>
-                  </div>
-                  <label class="rsvp-guests">
-                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
-                    <span class="sr"> ({entry.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="rsvp-meals">
-              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
-              <div class="rsvp-meal-options">
-                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
-                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
-              </div>
-            </fieldset>
-            <div class="rsvp-actions">
-              <button type="submit" class="cta" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">Confirm RSVP (demo)</button>
-            </div>
-            <p class="rsvp-status" role="status" data-rsvp-status></p>
-          </form>
-        </div>
-      </section>}
       {isWedding && <section class="wishes-section wrap" id="wishes" aria-labelledby="wishes-title">
         <h2 id="wishes-title" data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
         <div class="wishes-layout">

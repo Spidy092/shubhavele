@@ -243,31 +243,6 @@ function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
   }
 }
 
-function wireRsvpEnvelopes(root: HTMLElement) {
-  const envelopes = root.querySelectorAll<HTMLElement>('[data-rsvp-envelope]');
-  for (const env of envelopes) {
-    const btn = env.querySelector<HTMLButtonElement>('[data-rsvp-open]');
-    const panel = env.querySelector<HTMLElement>('[data-rsvp-panel]');
-    if (!btn || !panel) continue;
-
-    const sync = (open: boolean) => {
-      btn.setAttribute('aria-expanded', String(open));
-      env.classList.toggle('is-open', open);
-      panel.hidden = !open;
-    };
-
-    sync(btn.getAttribute('aria-expanded') === 'true');
-    btn.addEventListener('click', () => {
-      const next = btn.getAttribute('aria-expanded') !== 'true';
-      sync(next);
-      if (next) {
-        const focusTarget = panel.querySelector<HTMLElement>('input, select, textarea, button');
-        focusTarget?.focus({ preventScroll: true });
-      }
-    });
-  }
-}
-
 function wireTapReveals(root: HTMLElement) {
   const buttons = root.querySelectorAll<HTMLButtonElement>('[data-tap-reveal]');
   for (const btn of buttons) {
@@ -1419,41 +1394,6 @@ export function wireInvitation(root: HTMLElement) {
       }
     });
 
-    const rsvpForm = root.querySelector<HTMLFormElement>('[data-rsvp]');
-    if (rsvpForm) {
-      rsvpForm.addEventListener('change', (event) => {
-        const input = event.target;
-        if (input instanceof HTMLInputElement && input.hasAttribute('data-rsvp-attend')) {
-          const row = input.closest<HTMLElement>('[data-rsvp-row]');
-          const stateNode = row?.querySelector<HTMLElement>('[data-rsvp-row-state]');
-          if (stateNode) {
-            stateNode.dataset.en = input.checked ? 'Attending' : 'Unable to attend';
-            stateNode.dataset.kn = input.checked ? 'ಬರುತ್ತೇನೆ' : 'ಬರಲು ಸಾಧ್ಯವಿಲ್ಲ';
-            stateNode.textContent = activeLang === 'kn' ? stateNode.dataset.kn : stateNode.dataset.en;
-          }
-        }
-      });
-      rsvpForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const rows = [...rsvpForm.querySelectorAll<HTMLElement>('[data-rsvp-row]')];
-        const attendingSummary: string[] = [];
-        for (const row of rows) {
-          const checkbox = row.querySelector<HTMLInputElement>('[data-rsvp-attend]');
-          const guests = row.querySelector<HTMLSelectElement>('[data-rsvp-guests]');
-          if (checkbox?.checked) {
-            const count = guests?.value ?? '1';
-            attendingSummary.push(`${checkbox.value} (${count} ${count === '1' ? 'guest' : 'guests'})`);
-          }
-        }
-        const mealInput = rsvpForm.querySelector<HTMLInputElement>('input[name="meal"]:checked');
-        const meal = mealInput?.value ?? 'Veg';
-        const statusText = attendingSummary.length
-          ? `Thank you — RSVP noted for ${attendingSummary.join('; ')}. Meal preference: ${meal}. (Demo only, nothing stored or sent.)`
-          : 'Thank you — RSVP noted as unable to attend. (Demo only, nothing stored or sent.)';
-        setText(rsvpForm, '[data-rsvp-status]', statusText);
-      });
-    }
-
     const wishForm = root.querySelector<HTMLFormElement>('[data-wish-form]');
     const wishesList = root.querySelector<HTMLElement>('[data-wishes-list]');
     if (wishForm && wishesList) {
@@ -1630,7 +1570,6 @@ export function wireInvitation(root: HTMLElement) {
 
   wireScratchCards(root, preference);
   wireTapReveals(root);
-  wireRsvpEnvelopes(root);
   wireScrollProgress(root);
   wireScrollReveals(root, preference);
   wireAmbientParticles(root, preference);

@@ -49,21 +49,13 @@ test('nam-mane housewarming has its own sections, order, and no wedding RSVP', a
   await expect(page.locator('[data-rsvp-guests]')).toHaveCount(0);
   await expect(page.locator('input[type="radio"][name="meal"]')).toHaveCount(0);
 
-  // Section order: house story before the day before venue before countdown; wishes before attendance.
+  // Section order: house story before the day before venue before countdown.
   const headings = await headingOrder(page);
   expect(indexOf(headings, 'Our New Home')).toBeLessThan(indexOf(headings, 'You’re invited.'));
   expect(indexOf(headings, 'You’re invited.')).toBeLessThan(indexOf(headings, 'Find Our Home'));
   expect(indexOf(headings, 'Find Our Home')).toBeLessThan(indexOf(headings, 'Countdown to the Threshold'));
-  expect(indexOf(headings, 'House Blessings')).toBeLessThan(indexOf(headings, 'Will You Join Us?'));
-
-  // Simple attendance form submits locally and shows status text.
-  const attendanceForm = page.locator('[data-nm-attendance]');
-  await attendanceForm.locator('input[name="guestName"]').fill('Asha Rao');
-  await attendanceForm.locator('select[name="guestCount"]').selectOption('3');
-  await attendanceForm.locator('textarea[name="note"]').fill('Bringing filter coffee jaggery');
-  await attendanceForm.getByRole('button', { name: /Confirm attendance/i }).click();
-  await expect(page.locator('[data-nm-attendance-status]')).toContainText('Asha Rao');
-  await expect(page.locator('[data-nm-attendance-status]')).toContainText('3 guests');
+  expect(headings).toContain('House Blessings');
+  await expect(page.locator('[data-nm-attendance]')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

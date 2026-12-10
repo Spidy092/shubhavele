@@ -224,9 +224,9 @@ for (const {slug, action, scene} of [
   });
 }
 
-test('homepage lists 21 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
+test('homepage lists 24 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.invite-grid article:visible')).toHaveCount(21);
+  await expect(page.locator('.invite-grid article:visible')).toHaveCount(24);
 
   const moodControls = page.getByRole('group', { name: 'Wedding style moods' });
   const emeraldBtn = moodControls.getByRole('button', { name: 'Emerald Arch' });
@@ -251,30 +251,6 @@ test('homepage lists 21 templates and mood selector switches Emerald Arch moods'
   await expect(previewArt).toHaveAttribute('src', '/art/mallige-morning.webp');
 });
 
-test('emerald-arch RSVP form submits locally with no network request', async ({ page }) => {
-  await page.goto('/invitations/emerald-arch/');
-  // The cover auto-plays open; the RSVP form sits behind it.
-  await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
-  // The RSVP form hides behind a tap-to-open envelope (legibility round,
-  // 2026-12-07) - open it before touching the meal radios.
-  await page.locator('[data-rsvp-open]').click();
-  await expect(page.locator('[data-rsvp-open]')).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('radio', { name: 'Jain' }).check();
-  const submitBtn = page.getByRole('button', { name: 'Confirm RSVP (demo)' });
-  await submitBtn.scrollIntoViewIfNeeded();
-  await page.waitForLoadState('networkidle');
-
-  const networkRequests: string[] = [];
-  page.on('request', (request) => {
-    networkRequests.push(request.url());
-  });
-  await submitBtn.click();
-
-  await expect(page.locator('[data-rsvp-status]')).toContainText('Thank you — RSVP noted for');
-  await expect(page.locator('[data-rsvp-status]')).toContainText('Jain');
-  expect(networkRequests).toEqual([]);
-});
-
 test('personalised ?guest= greets safely and rejects script injection', async ({ page }) => {
   await page.goto('/invitations/emerald-arch/?guest=Ananya');
   await expect(page.locator('[data-guest-panel]')).toHaveText('Dear Ananya,');
@@ -290,7 +266,7 @@ test('personalised ?guest= greets safely and rejects script injection', async ({
   expect(await page.locator('[data-guest-panel] script').count()).toBe(0);
 });
 
-test('language toggle switches RSVP heading to Kannada and back', async ({ page }) => {
+test('language toggle switches wishes heading to Kannada and back', async ({ page }) => {
   await page.goto('/invitations/emerald-arch/');
   // The cover auto-plays open; the toggle sits behind it.
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
@@ -298,15 +274,15 @@ test('language toggle switches RSVP heading to Kannada and back', async ({ page 
   const enBtn = langGroup.getByRole('button', { name: 'English' });
   const knBtn = langGroup.getByRole('button', { name: 'ಕನ್ನಡ' });
 
-  await expect(page.locator('#rsvp-title')).toHaveText('RSVP');
+  await expect(page.locator('#wishes-title')).toHaveText('Wishes wall');
   await knBtn.click();
   await expect(knBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(enBtn).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#rsvp-title')).toHaveText('ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ');
+  await expect(page.locator('#wishes-title')).toHaveText('ಶುಭಾಶಯಗಳ ಗೋಡೆ');
 
   await enBtn.click();
   await expect(enBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#rsvp-title')).toHaveText('RSVP');
+  await expect(page.locator('#wishes-title')).toHaveText('Wishes wall');
 });
 
 test('UPI gift QR block is display-only with no payment payload', async ({ page }) => {

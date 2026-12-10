@@ -457,59 +457,6 @@ const metaDescription = getTemplateMetaDescription(template);
         </form>
       </section>
 
-      <!-- (8) Per-function RSVP -->
-      <section id="rsvp" class="mc-section" aria-labelledby="rsvp-title">
-        <p class="mc-kicker mc-rv" data-scroll-reveal>Join the Courtyard</p>
-        <h2 id="rsvp-title" class="mc-title mc-rv" data-scroll-reveal data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mc-card mc-rv" data-scroll-reveal>
-          <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="mc-rsvp-form" data-rsvp>
-            <div class="mc-rsvp-rows">
-              {template.schedule.map((entry, index) => (
-                <div class="mc-rsvp-row" data-rsvp-row>
-                  <div class="mc-rsvp-fn">
-                    <label class="mc-rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
-                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
-                    </label>
-                    <p class="mc-rsvp-fn-meta">
-                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
-                      <span aria-hidden="true"> · </span>
-                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
-                    </p>
-                  </div>
-                  <label class="mc-rsvp-guests">
-                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
-                    <span class="mc-sr"> ({entry.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="mc-rsvp-meals">
-              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
-              <div class="mc-rsvp-meal-options">
-                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
-                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
-              </div>
-            </fieldset>
-            <div class="mc-rsvp-actions">
-              <button type="submit" class="cta mc-btn mc-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
-                Confirm RSVP (demo)
-              </button>
-            </div>
-            <p class="mc-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
-        </details>
-        </div>
-      </section>
-
       <!-- (9) Gift QR section #gift-qr (display-only) -->
       <section id="gift-qr" class="mc-section" aria-labelledby="gift-qr-title">
         <div class="mc-gift-card mc-rv" data-scroll-reveal>

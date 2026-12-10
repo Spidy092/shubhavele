@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const url='/invitations/mallige-morning/';
-test('Mallige opens with a jasmine bloom and exposes the Morning Dial, galleries and existing RSVP',async({page,request})=>{
+test('Mallige opens with a jasmine bloom and exposes the Morning Dial, galleries and wishes',async({page,request})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(url);
   await expect(page.locator('.bloom-shape').first()).toHaveCSS('opacity','0');
@@ -21,9 +21,7 @@ test('Mallige opens with a jasmine bloom and exposes the Morning Dial, galleries
   await expect(page.locator('.mm-milestone')).toHaveCount(3);
   await expect(page.locator('[data-mm-progress]')).toBeVisible();
   await expect(page.locator('[data-countdown]')).toContainText(/to go|has passed/);
-  await page.getByText('Open RSVP',{exact:true}).click();
-  await expect(page.getByRole('checkbox',{name:/Wedding ceremony/})).toBeVisible();
-  await expect(page.getByRole('checkbox',{name:/Sangeet/})).toHaveCount(0);
+  await expect(page.locator('[data-rsvp]')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Wishes wall'})).toBeVisible();
   await page.getByText('Optional event example: Sangeet').click();
   await expect(page.locator('.extra-event')).toContainText('Not scheduled');

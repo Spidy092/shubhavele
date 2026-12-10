@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('woodland-birthday book opening, wooden countdown tiles, milestones and local birthday RSVP', async ({ browser }) => {
+test('woodland-birthday book opening, wooden countdown tiles, milestones and wishes without RSVP', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -31,24 +31,7 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and loc
   await expect(page.locator('[data-cd-days]')).toHaveText(/^\d{2,}$/);
   await expect(page.locator('.wb-milestone')).toHaveCount(3);
 
-  // Simple birthday RSVP submits locally with no network request.
-  const guestInput = page.locator('[data-wb-rsvp] input[name="guestName"]');
-  await guestInput.scrollIntoViewIfNeeded();
-  await page.evaluate(async () => {
-    await Promise.all([...document.images].map((img) => {
-      img.loading = 'eager';
-      return img.decode().catch(() => {});
-    }));
-  });
-  await page.waitForLoadState('networkidle');
-  const networkRequests: string[] = [];
-  page.on('request', (request) => networkRequests.push(request.url()));
-  await guestInput.fill('Asha & Kabir');
-  await page.getByRole('button', { name: 'Send birthday RSVP (demo)' }).click();
-  await expect(page.locator('[data-wb-rsvp-status]')).toHaveText(
-    'Thank you — see you under the trees! (Demo only, nothing stored or sent.)',
-  );
-  expect(networkRequests).toEqual([]);
+  await expect(page.locator('[data-wb-rsvp]')).toHaveCount(0);
 
   // Distinct warm cream paper background (not emerald-arch #faf5e9 or temple-doors #faf0de).
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.wb') as HTMLElement).backgroundColor);

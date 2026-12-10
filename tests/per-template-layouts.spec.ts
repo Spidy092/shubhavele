@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // Per-template layout coverage (docs/per-template-layouts.md). The shared
-// behaviours (RSVP, wishes, language toggle, gift QR, edit preview, .ics)
+// behaviours (wishes, language toggle, gift QR, edit preview, .ics)
 // are covered in tests/invitations.spec.ts; these tests assert what makes
 // each layout distinct: its own palette, section set and section order.
 
@@ -40,7 +40,7 @@ test('emerald-arch has its own sections in artifact order', async ({ page }) => 
   expect(indexOf(headings, 'Scratch to Reveal')).toBeLessThan(indexOf(headings, 'Our Story So Far'));
   expect(indexOf(headings, 'Our Story So Far')).toBeLessThan(indexOf(headings, 'The Celebrations'));
   expect(indexOf(headings, 'The Celebrations')).toBeLessThan(indexOf(headings, 'The Venue'));
-  expect(indexOf(headings, 'Wishes wall')).toBeLessThan(indexOf(headings, 'RSVP'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });
 
@@ -91,12 +91,11 @@ test('temple-doors has its own sections in story-first order', async ({ page }) 
   await expect(page.locator('.td-milestone')).toHaveCount(3);
 
   // Section order: story first, then venue, then celebrations, then details;
-  // RSVP before wishes (the reverse of emerald-arch).
   const headings = await headingOrder(page);
   expect(indexOf(headings, 'Our Story So Far')).toBeLessThan(indexOf(headings, 'The Venue'));
   expect(indexOf(headings, 'The Venue')).toBeLessThan(indexOf(headings, 'The Celebrations'));
   expect(indexOf(headings, 'The Celebrations')).toBeLessThan(indexOf(headings, 'You’re invited.'));
-  expect(indexOf(headings, 'RSVP')).toBeLessThan(indexOf(headings, 'Wishes wall'));
+  expect(headings).not.toContain('RSVP');
   expect(errors).toEqual([]);
 });
 
@@ -1283,7 +1282,6 @@ test('criterion 5: button inventory maps every button to a real action on all 14
     'naSip',
     'naPunch',
     'tapReveal',
-    'rsvpOpen',
   ]);
   const allowedKeyPattern =
     /CoverOpen$|LbClose$|GalleryItem$|GalleryPrev$|GalleryNext$|LbPrev$|LbNext$|CarouselPrev$|CarouselNext$|CarouselDot$|MusicFab$|ShareFab$/;

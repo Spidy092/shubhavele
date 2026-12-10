@@ -1685,3 +1685,13 @@ html:not(.js) .rj-cover {
 .round-save summary, .round-rsvp summary { cursor: pointer; }
 .round-save a { display: inline-block; margin-top: 1rem; }
 .round-count { line-height: 1.8; }
+
+/* Give the full names room next to the palace doorway. */
+@media (max-width: 480px) {
+  .rj-hero-title {
+    width: min(100%, 24rem);
+    font-size: clamp(2.1rem, 9.2vw, 3rem);
+    line-height: 1.03;
+    text-wrap: balance;
+  }
+}

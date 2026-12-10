@@ -1,3 +1,16 @@
+**2026-12-09 · Restore the 27-invitation catalogue and remove RSVP**
+
+- Verified the first-party live catalogue, then restored three missing original Astro templates (Cinematic Night, Deepotsav, and Ivory Editorial) from the deployed host's editable checkout. Rebuilt the three whose editable source was unavailable (Kankotri, Panna, and Thiruvathira) from their published facts and guest flows.
+- Added a stationery fold, an emerald reveal, and a festival bell opening with new fictional portrait and venue imagery. The rebuilt templates keep their existing event times, venue labels, calendar dates and demo wishes. Location imagery is illustrative and does not depict the named address. Skip/reduced-motion and opt-in sound are supported.
+- Removed guest RSVP controls from the 27 catalogue invitations without changing the server or historical reply data. Preserved existing wishes where present and made scoped long-name spacing fixes. Deepa Muhurtham artwork/hero and Vikram & Kavya design are unchanged.
+- The wider hero review was delivered separately and is not part of this restoration. No production deployment was made.
+
+**2026-12-09 · Vikram & Kavya envelope preview (pull request)**
+
+- New Astro route at `/invitations/vikram-kavya/`: envelope, portrait, scratch date, programme/calendar, gallery and local-only demo wishes.
+- Visual reference reviewed on 2026-12-09: [Jeevith & Rashmi wedding invite](https://jeevith-weds-rashmi.pages.dev/). The reference demonstrates an envelope opener, scratch reveal and photo gallery. Code, lotus accents, text and the three generated fictional-couple photographs in this preview are separate from that site.
+- The dates, couple and venue are fictional or sample information. The preview is not indexed or added to the live catalogue; wishes intentionally do not persist. No deployment.
+
 ## 2026-12-09 · Save the Date mobile browser pass (local)
 
 - Emulated touch profiles: Pixel 7 on Chromium and iPhone 13 on WebKit. Both passed all seven reveals and all seven reduced-motion stills, gallery filtering, and Rose Post in landscape. No page errors or third-party requests in the checked journeys. These were browser emulations, not physical devices.

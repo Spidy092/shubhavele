@@ -565,65 +565,6 @@ const bloomPetals = [
         </form>
       </section>
 
-      <!-- 8. RSVP -->
-      <section id="rsvp" class="bm-section bm-wrap" aria-labelledby="rsvp-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
-        <div class="bm-section-head">
-          <h2 id="rsvp-title" class="bm-section-title">RSVP</h2>
-          <p class="bm-lead">Select your Saturday gatherings.</p>
-        </div>
-
-        <details class="bm-rsvp-envelope">
-          <summary>Open your RSVP envelope</summary>
-        <form class="bm-form" data-rsvp>
-          <div class="bm-rsvp-rows">
-            {eventsList.map((ev, index) => (
-              <div class="bm-rsvp-row" data-rsvp-row>
-                <div>
-                  <label class="bm-rsvp-check">
-                    <input type="checkbox" name={`attending-${index}`} value={ev.label} checked data-rsvp-attend />
-                    <span>Attending {ev.label}</span>
-                  </label>
-                  <p class="bm-rsvp-fn-meta">
-                    {`${formatEventDateShort(ev.date)}, ${formatEventTimeUpper(ev.time)} IST, `}
-                    <span data-rsvp-row-state>Attending</span>
-                  </p>
-                </div>
-                <label class="bm-rsvp-guests">
-                  <span>Guests</span>
-                  <span class="bm-sr"> ({ev.label})</span>
-                  <select name={`guests-${index}`} data-rsvp-guests>
-                    <option value="1">1</option>
-                    <option value="2" selected>2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
-                </label>
-              </div>
-            ))}
-          </div>
-
-          <fieldset class="bm-meals">
-            <legend>Dining preference</legend>
-            <div class="bm-meal-options">
-              <label><input type="radio" name="meal" value="Vegetarian" checked /> <span>Vegetarian</span></label>
-              <label><input type="radio" name="meal" value="Coastal Non-veg" /> <span>Coastal Non-veg</span></label>
-              <label><input type="radio" name="meal" value="Vegan" /> <span>Vegan</span></label>
-            </div>
-          </fieldset>
-
-          <div>
-            <button type="submit" class="bm-btn bm-btn--primary">Confirm RSVP (demo)</button>
-          </div>
-          <p class="bm-rsvp-status" role="status" data-rsvp-status></p>
-          <div class="bm-confirm-brand" data-bm-rsvp-brand>
-            <span class="bm-confirm-mono" aria-hidden="true">Z &amp; D</span>
-            <span>Made with Shubhavele</span>
-          </div>
-        </form>
-        </details>
-      </section>
-
       <!-- 9. Thank-you & Closing + Editable Preview -->
       <section id="closing" class="bm-section bm-wrap" aria-labelledby="closing-title" data-bm-reveal>
         <hr class="bm-rule bm-rule--bar" />
@@ -1256,7 +1197,6 @@ const bloomPetals = [
       mo.observe(statusNode, { childList: true, characterData: true, subtree: true });
     };
 
-    bindBrandConfirm('[data-rsvp-status]', '[data-bm-rsvp-brand]');
     bindBrandConfirm('[data-wish-status]', '[data-bm-wish-brand]');
   }
 </script>

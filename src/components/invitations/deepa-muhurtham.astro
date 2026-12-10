@@ -153,21 +153,7 @@ const timeParts = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',day:'
           <div><p class="aa-label">Wedding venue</p><h3>{venue}</h3><p>This demo shows the city only. A live invite can give guests the exact venue and directions.</p><div class="aa-actions"><a class="aa-button aa-button--ink" href={directions(venue)} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a><button type="button" class="aa-text-button" hidden data-aa-copy data-value={venue}>Copy location</button></div></div>
         </div>
       </section>
-      <section class="aa-section aa-rsvp" id="aa-rsvp">
-        <header class="aa-section-head"><p class="aa-label">Kindly respond</p><h2>Will you <em>join us?</em></h2><p>Sample RSVP. Use a sample name; nothing is sent to a host.</p></header>
-        <noscript><p>The interactive demo form requires JavaScript. The date, time and directions above remain available.</p></noscript>
-        <form class="aa-form" data-aa-rsvp hidden>
-          <fieldset><legend>Your response</legend><label><input type="radio" name="reply" value="accept" checked /> Joyfully accept</label><label><input type="radio" name="reply" value="decline" /> Regretfully decline</label></fieldset>
-          <label>Sample guest name<input name="name" placeholder="Demo Guest" maxlength="50" required /></label>
-          <div class="aa-rsvp-choices" data-aa-rsvp-choices>
-            <label>Party size<select name="guests">{[1,2,3,4,5].map(item=><option value={item}>{item}</option>)}</select></label>
-            <fieldset><legend>Which celebrations?</legend>{events.map((event,i)=><label><input type="checkbox" name="event" value={i} checked /> {event.label}</label>)}</fieldset>
-          </div>
-          <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="180" placeholder="A little message for the couple"></textarea></label>
-          <button type="submit" class="aa-button aa-button--ink">Preview RSVP</button><p role="status" data-aa-rsvp-status></p>
-        </form>
-      </section>
-      <section class="aa-section aa-wishes">
+      <section class="aa-section aa-wishes" id="aa-wishes">
         <header class="aa-section-head"><p class="aa-label">The wishes tree</p><h2>Leave a <em>little blessing</em></h2><p>Sample wishes appear here for this visit only.</p></header>
         <div class="aa-wishes-grid" data-aa-wishes><blockquote>“Wishing you a home filled with laughter, light and good coffee.”<cite>From the family</cite></blockquote><blockquote>“May you always find another reason to celebrate together.”<cite>From a friend</cite></blockquote></div>
         <form class="aa-wish-form" hidden data-aa-wish>

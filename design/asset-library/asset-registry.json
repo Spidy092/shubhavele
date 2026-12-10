@@ -1,35 +1,35 @@
 [
  {
-   "asset": "Six Save the Date backgrounds (public/art/save-date-{first-flame,monsoon-plume,blossom-passage,wingbeat,silver-tide,golden-coordinates}.webp)",
-   "createdOn": "2026-12-09",
-   "source": "Original Shubhavele art direction and OpenAI ImageGen outputs, two independent three-plate sets. Rose Post established the approved cinematic treatment.",
-   "creator": "Shubhavele project with OpenAI ImageGen",
-   "method": "Individually scene-directed portrait compositions; cropped each plate away from its neighbors and optimized as WebP. No reference media embedded.",
-   "rights": "Fictional demo artwork; review applicable terms before commercial use."
+  "asset": "Six Save the Date backgrounds (public/art/save-date-{first-flame,monsoon-plume,blossom-passage,wingbeat,silver-tide,golden-coordinates}.webp)",
+  "createdOn": "2026-12-09",
+  "source": "Original Shubhavele art direction and OpenAI ImageGen outputs, two independent three-plate sets. Rose Post established the approved cinematic treatment.",
+  "creator": "Shubhavele project with OpenAI ImageGen",
+  "method": "Individually scene-directed portrait compositions; cropped each plate away from its neighbors and optimized as WebP. No reference media embedded.",
+  "rights": "Fictional demo artwork; review applicable terms before commercial use."
  },
  {
-   "asset": "src/components/SaveDateCinema.astro and src/styles/save-date-cinema.css",
-   "createdOn": "2026-12-09",
-   "source": "New illustration and CSS treatments for six scene-specific reveals.",
-   "creator": "Shubhavele project",
-   "method": "Layer original vector accents and optional motion over the original art; the date remains HTML text. Uses existing locally licensed fonts and no soundtrack.",
-   "rights": "Original production code and vector treatments; no third-party asset embedded."
+  "asset": "src/components/SaveDateCinema.astro and src/styles/save-date-cinema.css",
+  "createdOn": "2026-12-09",
+  "source": "New illustration and CSS treatments for six scene-specific reveals.",
+  "creator": "Shubhavele project",
+  "method": "Layer original vector accents and optional motion over the original art; the date remains HTML text. Uses existing locally licensed fonts and no soundtrack.",
+  "rights": "Original production code and vector treatments; no third-party asset embedded."
  },
  {
-   "asset": "public/art/save-date-rose-backwaters.webp",
-   "createdOn": "2026-12-09",
-   "source": "Original OpenAI ImageGen output from an owner-provided sunrise backwater mood reference",
-   "creator": "Shubhavele project with OpenAI ImageGen",
-   "method": "Generate a distinct portrait scene; convert the output to responsive-friendly WebP. Reference image not distributed.",
-   "rights": "Fictional demo artwork; review applicable terms before commercial use."
+  "asset": "public/art/save-date-rose-backwaters.webp",
+  "createdOn": "2026-12-09",
+  "source": "Original OpenAI ImageGen output from an owner-provided sunrise backwater mood reference",
+  "creator": "Shubhavele project with OpenAI ImageGen",
+  "method": "Generate a distinct portrait scene; convert the output to responsive-friendly WebP. Reference image not distributed.",
+  "rights": "Fictional demo artwork; review applicable terms before commercial use."
  },
  {
-   "asset": "src/lib/save-date-art.ts and src/components/SaveDateRose.astro",
-   "createdOn": "2026-12-09",
-   "source": "Original vector artwork and choreography. Public reference interaction ideas observed at https://nivreshinvites.com/#save-the-date on 2026-12-09; no source or media copied.",
-   "creator": "Shubhavele project",
-   "method": "Draw layers as inline SVG; enhance with optional CSS motion. Uses existing locally licensed fonts; no soundtrack.",
-   "rights": "Original project vector studies; no third-party asset embedded."
+  "asset": "src/lib/save-date-art.ts and src/components/SaveDateRose.astro",
+  "createdOn": "2026-12-09",
+  "source": "Original vector artwork and choreography. Public reference interaction ideas observed at https://nivreshinvites.com/#save-the-date on 2026-12-09; no source or media copied.",
+  "creator": "Shubhavele project",
+  "method": "Draw layers as inline SVG; enhance with optional CSS motion. Uses existing locally licensed fonts; no soundtrack.",
+  "rights": "Original project vector studies; no third-party asset embedded."
  },
  {
   "asset": "public/art/wedding.webp",
@@ -1999,5 +1999,140 @@
     "method": "Latin WOFF2 files from Fontsource releases",
     "rights": "SIL Open Font License 1.1; corresponding notices bundled.",
     "createdOn": "2026-12-09"
-  }
+  },
+ {
+  "asset": "public/art/vikram-kavya/couple-0.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a golden field near the foothills at dusk."
+ },
+ {
+  "asset": "public/art/vikram-kavya/couple-1.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a seated under a carved veranda."
+ },
+ {
+  "asset": "public/art/vikram-kavya/couple-2.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele art direction",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Photorealistic fictional-couple triptych; cropped and compressed to WebP",
+  "rights": "Fictional demo art. No reference photographs reused.",
+  "artDirection": "Consistent fictional Kannada wedding couple in a walking together beneath a stone arcade."
+ },
+ {
+  "asset": "public/art/kankotri-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/kankotri-venue.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-mandap-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-mandap.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/panna.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Panna invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-couple.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-venue.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "Original generated photographic study, web-optimized and cropped for the invitation.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/kankotri-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "380-pixel responsive derivative from the generated fictional portrait.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Kankotri invitation, with independent people and setting."
+ },
+ {
+  "asset": "public/art/thiruvathira-couple-small.webp",
+  "createdOn": "2026-12-09",
+  "source": "OpenAI image generation; Shubhavele collection review",
+  "creator": "Shubhavele project using OpenAI image generation",
+  "method": "380-pixel responsive derivative from the generated fictional portrait.",
+  "rights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+  "artDirection": "Thiruvathira invitation, with independent people and setting."
+ }
 ]

@@ -2236,3 +2236,13 @@ html:not(.js) .ea-rsvp-seal-btn {
 @media (max-width: 480px) {
   .ea-cover-kicker { max-width: 100%; padding-inline: .5rem; white-space: normal; overflow-wrap: anywhere; letter-spacing: .12em; }
 }
+
+/* Give the long script names a wider, balanced measure. */
+@media (max-width: 480px) {
+  .ea-hero-names {
+    width: min(100%, 24rem);
+    font-size: clamp(2.2rem, 9.8vw, 3.1rem);
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+}

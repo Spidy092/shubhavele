@@ -56,7 +56,7 @@ const qrRects: [number, number, number, number][] = [
     </svg>
     <div class="mast">
       <BrandLogo compact lightSurface />
-      <nav aria-label="Invitation navigation"><a href="#details" data-mallige-jump>Programme</a><a href="#pre-wedding">Gallery</a><a href="#rsvp">RSVP</a></nav>
+      <nav aria-label="Invitation navigation"><a href="#details" data-mallige-jump>Programme</a><a href="#pre-wedding">Gallery</a></nav>
     </div>
     <div class="title-block">
       <p class="small">{name} · {occasion}</p>
@@ -161,7 +161,7 @@ const qrRects: [number, number, number, number][] = [
   </div>
 </div></section>
 <section class="place" id="venue" aria-labelledby="mallige-venue-title"><div class="wrap">
-  <p class="small">Venue</p><h2 id="mallige-venue-title" data-event-venue>{venue ?? 'Venue to be announced'}</h2><div class="links"><a data-directions href={maps(venue)} hidden={!venue}>Get directions</a><a href="#rsvp">RSVP ↓</a></div>
+  <p class="small">Venue</p><h2 id="mallige-venue-title" data-event-venue>{venue ?? 'Venue to be announced'}</h2><div class="links"><a data-directions href={maps(venue)} hidden={!venue}>Get directions</a></div>
 </div></section>
 <!-- 2b. Jasmine-white foil scratch revealing a morning blessing -->
       <section class="mm-section mm-scratch-section" aria-labelledby="scratch-title">
@@ -193,59 +193,6 @@ const qrRects: [number, number, number, number][] = [
         </div>
         <div class="mm-rail" aria-hidden="true"><i data-scratch-progress></i></div>
         <p class="mm-hint" data-scratch-hint>Drag across the jasmine foil to reveal</p>
-      </section>
-
-      <!-- 9. RSVP (BEFORE Wishes) -->
-      <section class="mm-section" id="rsvp" aria-labelledby="rsvp-title">
-        <p class="mm-kicker mm-rv" >Save Your Cup of Coffee</p>
-        <h2 id="rsvp-title" class="mm-title mm-rv"  data-en="RSVP" data-kn="ಉಪಸ್ಥಿತಿ ದೃಢೀಕರಣ">RSVP</h2>
-        <div class="mm-card mm-rv" >
-          <details class="round-rsvp"><summary>Open RSVP</summary>
-          <form class="mm-rsvp-form" data-rsvp>
-            <div class="mm-rsvp-rows">
-              {events.map((entry, index) => (
-                <div class="mm-rsvp-row" data-rsvp-row>
-                  <div>
-                    <label class="mm-rsvp-check">
-                      <input type="checkbox" name={`attending-${index}`} value={entry.label} checked data-rsvp-attend />
-                      <span><span data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span> {entry.label}</span>
-                    </label>
-                    <p class="mm-rsvp-fn-meta">
-                      <time datetime={entry.time}>{formatTime(entry.time)}</time>
-                      <span aria-hidden="true"> · </span>
-                      <span data-rsvp-row-state data-en="Attending" data-kn="ಬರುತ್ತೇನೆ">Attending</span>
-                    </p>
-                  </div>
-                  <label class="mm-rsvp-guests">
-                    <span data-en="Guests" data-kn="ಅತಿಥಿಗಳು">Guests</span>
-                    <span class="mm-sr"> ({entry.label})</span>
-                    <select name={`guests-${index}`} data-rsvp-guests>
-                      <option value="1">1</option>
-                      <option value="2" selected>2</option>
-                      <option value="3">3</option>
-                      <option value="4">4</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-            </div>
-            <fieldset class="mm-rsvp-meals">
-              <legend data-en="Meal preference" data-kn="ಊಟದ ಆಯ್ಕೆ">Meal preference</legend>
-              <div class="mm-rsvp-meal-options">
-                <label><input type="radio" name="meal" value="Veg" checked /> <span data-en="Veg" data-kn="ಸಸ್ಯಾಹಾರಿ">Veg</span></label>
-                <label><input type="radio" name="meal" value="Non-veg" /> <span data-en="Non-veg" data-kn="ಮಾಂಸಾಹಾರಿ">Non-veg</span></label>
-                <label><input type="radio" name="meal" value="Jain" /> <span data-en="Jain" data-kn="ಜೈನ">Jain</span></label>
-              </div>
-            </fieldset>
-            <div class="mm-rsvp-actions">
-              <button type="submit" class="mm-btn mm-btn--solid" data-en="Confirm RSVP (demo)" data-kn="ಉಪಸ್ಥಿತಿಯನ್ನು ದೃಢೀಕರಿಸಿ (ಡೆಮೊ)">
-                Confirm RSVP (demo)
-              </button>
-            </div>
-            <p class="mm-rsvp-status" role="status" data-rsvp-status></p>
-          </form>
-          </details>
-        </div>
       </section>
 
       <!-- 10. Wishes wall -->

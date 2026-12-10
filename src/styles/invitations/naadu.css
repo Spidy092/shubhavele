@@ -2327,3 +2327,13 @@ html.js .na-hero-names.na-rv { opacity: 1; transform: none; transition: none; }
 
 .na-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; }
  .na-hero .na-scroll-pill { display: none; }
+
+/* Give the two full names and train illustration separate space. */
+@media (max-width: 480px) {
+  .na-hero-names {
+    width: min(100%, 24rem);
+    font-size: clamp(2.3rem, 9.8vw, 3.15rem);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+}

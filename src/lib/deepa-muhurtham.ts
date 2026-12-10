@@ -165,27 +165,6 @@ export function initDeepaMuhurtham(root: HTMLElement) {
   find('petals').hidden = false;
   find('petals').addEventListener('click', () => { shower(); showToast('A little celebration for the couple.'); });
 
-  const rsvp = find<HTMLFormElement>('rsvp');
-  const choices = find('rsvp-choices');
-  const updateReply = () => {
-    const decline = new FormData(rsvp).get('reply') === 'decline';
-    choices.hidden = decline;
-    choices.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach(el => { el.disabled = decline; });
-  };
-  rsvp.hidden = false;
-  rsvp.addEventListener('change', updateReply);
-  rsvp.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = new FormData(rsvp);
-    const name = String(form.get('name') ?? '').trim();
-    const status = find('rsvp-status');
-    if (!name) { status.textContent = 'Enter a sample guest name.'; return; }
-    if (form.get('reply') === 'accept' && !form.getAll('event').length) {
-      status.textContent = 'Choose at least one celebration.';
-      return;
-    }
-    status.textContent = `Sample response previewed for ${name}. Nothing was sent.`;
-  });
   const wish = find<HTMLFormElement>('wish');
   const wishCards = find('wishes');
   wish.hidden = false;
