@@ -1,0 +1,36 @@
+{
+  "id": "deepa-muhurtham",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Deepa Muhurtham",
+  "occasion": "South Indian wedding",
+  "title": "Nandini & Aditya",
+  "subtitle": "Together with their families, they invite you to celebrate their wedding.",
+  "date": "2027-03-14T07:45:00+05:30",
+  "city": "Mysuru",
+  "venue": "Mysuru, Karnataka",
+  "description": "Light a brass lamp, reveal a silk-and-kolam wedding invitation, then find the celebrations and directions.",
+  "scene": "A hand-drawn brass lamp lights a patterned courtyard, opening into a cream wedding invitation with a mango-leaf canopy.",
+  "art": { "src": "/art/deepa-muhurtham.webp", "alt": "Illustrated brass lamp with five flames beneath a temple arch." },
+  "languages": ["en"],
+  "features": { "music": true, "share": true, "countdown": true },
+  "opening": { "type": "lamps", "label": "Light the lamp", "duration": 700 },
+  "families": { "bride": "Shobha & Srinivas Rao", "groom": "Malini & Ramesh Hegde" },
+  "milestones": [
+    { "year": "2019", "title": "It started with a seat by the window", "body": "A train ride to Mysuru and a borrowed book gave us far more to talk about than either of us expected." },
+    { "year": "2024", "title": "One more cup of coffee", "body": "A Sunday visit became a habit. Soon there was always an extra cup waiting on both verandahs." },
+    { "year": "2027", "title": "A morning with everyone we love", "body": "Now we get to bring our families together. Save us a little room on the dance floor the night before." }
+  ],
+  "events": [
+    { "date": "2027-03-12", "time": "18:00", "label": "Engagement", "venue": "Mysuru, Karnataka", "dressCode": "An intimate evening with the families." },
+    { "date": "2027-03-13", "time": "19:00", "label": "Reception", "venue": "Mysuru, Karnataka", "dressCode": "Dinner, music and time for photographs." },
+    { "date": "2027-03-14", "time": "07:45", "label": "Muhurtham", "venue": "Mysuru, Karnataka", "dressCode": "Please arrive before the ceremony. Lunch follows." }
+  ],
+  "schedule": [
+    { "time": "06:30", "label": "Welcome and coffee" },
+    { "time": "07:45", "label": "Wedding ceremony" },
+    { "time": "09:30", "label": "Family blessings and photographs" },
+    { "time": "12:00", "label": "Wedding lunch" }
+  ]
+}

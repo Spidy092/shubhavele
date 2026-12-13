@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
-import { malligeEvents, templates, type Template } from '../../../lib/templates';
-import { buildICS } from '../../../lib/ics';
+import { templates } from '../../../templates/shared/catalogue';
+import { malligeEvents, type Template } from '../../../templates/shared/details';
+import { buildICS } from '../../../templates/shared/ics';
 type Event = ReturnType<typeof malligeEvents>[number];
 export function getStaticPaths() {
   const template = templates.find(item => item.id === 'mallige-morning');

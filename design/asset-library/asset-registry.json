@@ -1,5 +1,77 @@
 [
  {
+  "asset": "src/templates/bengaluru-in-bloom/assets/trumpet-branch.webp",
+  "createdOn": "2026-12-13",
+  "source": "Original botanical corner brief in design/review/bengaluru-in-bloom/choreography/README.md.",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated an isolated pink trumpet tree branch on transparency and exported it as 630 × 945 WebP. The programme mirrors the same image at the opposite corner.",
+  "rights": "Generated for the fictional demo. Review the applicable commercial terms before customer use."
+ },
+ {
+  "asset": "src/templates/bengaluru-in-bloom/motion.ts and design/review/bengaluru-in-bloom/choreography/",
+  "createdOn": "2026-12-13",
+  "source": "Approved Shubhavele Garden Gates entrance, original botanical illustrations, fictional couple and registered invitation fonts.",
+  "creator": "Shubhavele project",
+  "method": "Original Web Animations, CSS, SVG light paths and scroll timing. Local browser renders and silent screen recording of the fictional invitation.",
+  "rights": "For internal review. The demo artwork, photographs and font licences recorded separately continue to apply."
+ },
+ {
+  "asset": "src/templates/bengaluru-in-bloom/assets/daylight.webp",
+  "createdOn": "2026-12-13",
+  "source": "Original Shubhavele daylight and bench illustration references. Brief in design/review/bengaluru-in-bloom/continuous/README.md.",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated one daylight botanical illustration of the flowering branches, glasshouse and coffee bench from the two earlier project prints. Exported at 1024 × 1536 as WebP.",
+  "rights": "Original generated artwork for the fictional demo. Review applicable commercial terms before customer use."
+ },
+ {
+  "asset": "public/art/bengaluru-in-bloom-{walk,portrait,twilight}.webp",
+  "createdOn": "2026-12-13",
+  "source": "Original fictional adult couple for the local Shubhavele demo. Art brief in design/review/bengaluru-in-bloom/garden/README.md.",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated the garden portrait and used it as a visual reference for the rain tree walk and glasshouse at dusk. Exported the three portrait images as local WebP files. The browser captures in design/review/bengaluru-in-bloom/garden use these photos and the registered Garden Gates artwork and fonts.",
+  "rights": "Fictional demo only. No customer photos supplied. Review likeness and applicable generation and commercial terms before any customer use."
+ },
+ {
+  "asset": "src/templates/bengaluru-in-bloom/assets/{pinyon.woff2,pinyon-OFL.txt} and design/review/bengaluru-in-bloom/encore/{pinyon.woff2,pinyon-OFL.txt}",
+  "createdOn": "2026-12-13",
+  "source": "@fontsource/pinyon-script 5.3.1 from npm, files/pinyon-script-latin-400-normal.woff2 and LICENSE. https://github.com/SorkinType/Pinyon",
+  "creator": "The PinyonScript Project Authors",
+  "method": "Unmodified locally served Latin subset used for the couple's lettering, signatures and initials. Package and license inspected 2026-12-13.",
+  "rights": "SIL Open Font License 1.1. License and copyright notice included in pinyon-OFL.txt."
+ },
+ {
+  "asset": "src/templates/bengaluru-in-bloom/{Gate,Lotus,Seal,Miniature}.astro, opening.ts and design/review/bengaluru-in-bloom/encore/",
+  "createdOn": "2026-12-13",
+  "source": "Original geometry and motion for Shubhavele. The owner's Garden Gates selection and visual brief are recorded in design/review/bengaluru-in-bloom/encore/README.md.",
+  "creator": "Shubhavele project",
+  "method": "Drawn SVG wrought metal, lotus, letter seal, lamps, coffee, flowers and leaf with canvas light and petals. Study frames and silent screen recording use the project's existing glasshouse paintings, type and fictional data.",
+  "rights": "Project drawings and browser captures. The painting, typeface and soundtrack entries below govern the respective source assets. No competitor artwork embedded."
+ },
+ {
+  "asset": "src/templates/bengaluru-in-bloom/assets/{dusk,portrait,paper,bench}.webp and public/art/bengaluru-in-bloom{,-small}.webp",
+  "createdOn": "2026-12-13",
+  "source": "Original art direction in design/review/bengaluru-in-bloom/brief.md. OpenAI ImageGen created the glasshouse at dusk, a portrait composition using that original painting, a morning botanical print and a garden bench with two cups of coffee.",
+  "creator": "Shubhavele project with OpenAI ImageGen",
+  "method": "Optimized four paintings and catalogue sizes as WebP with Sharp. All personalized content remains HTML text.",
+  "rights": "Fictional design studies. Review applicable OpenAI terms and third-party resemblance before commercial distribution."
+ },
+ {
+  "asset": "design/review/bengaluru-in-bloom/study.html and src/templates/bengaluru-in-bloom/{Invitation.astro,Lotus.astro,opening.ts,styles.css}",
+  "createdOn": "2026-12-13",
+  "source": "Project-drawn line work. Local Fontsource Cormorant Garamond Variable and DM Sans Variable packages.",
+  "creator": "Shubhavele project, Cormorant Project Authors, DM Sans Project Authors",
+  "method": "Original SVG lotus, programme flowers and music icon, with canvas light, water and petal animation. Type is served locally.",
+  "rights": "Original project graphics. Both fonts carry SIL Open Font License 1.1 under their respective node_modules/@fontsource-variable package LICENSE files."
+ },
+ {
+  "asset": "Bengaluru in Bloom optional music",
+  "createdOn": "2026-12-13",
+  "source": "Existing public/audio/bollywood-romance.mp3 entry dated 2026-12-06 in this registry",
+  "creator": "VibeWave Studio",
+  "method": "Reuse the local recording unchanged and only play at a guest's request.",
+  "rights": "See the source entry for the supplier's license statement. Confirm distribution rights before publication."
+ },
+ {
   "asset": "Six Save the Date backgrounds (public/art/save-date-{first-flame,monsoon-plume,blossom-passage,wingbeat,silver-tide,golden-coordinates}.webp)",
   "createdOn": "2026-12-09",
   "source": "Original Shubhavele art direction and OpenAI ImageGen outputs, two independent three-plate sets. Rose Post established the approved cinematic treatment.",
@@ -1961,7 +2033,7 @@
     "rights": "SIL Open Font License 1.1; corresponding OFL bundled."
   },
   {
-    "asset": "src/components/invitations/mallige-morning.astro#mallige-flower",
+    "asset": "src/templates/mallige-morning/Invitation.astro#mallige-flower",
     "createdOn": "2026-12-09",
     "source": "Original Mallige Morning SVG",
     "creator": "Shubhavele project",
@@ -1977,7 +2049,7 @@
     "rights": "Project illustration; the current hero thumbnail incorporates the separately authorized reference ornaments. No reference photographs used."
   },
   {
-    "asset": "src/components/aarati/",
+    "asset": "src/templates/deepa-muhurtham/components/",
     "source": "Original Shubhavele vector components",
     "method": "SVG brass lamp, rangoli, leaves and illustrated fictional portraits",
     "createdOn": "2026-12-09",
@@ -1985,7 +2057,7 @@
     "rights": "Project illustration; the current hero thumbnail incorporates the separately authorized reference ornaments. No reference photographs used."
   },
   {
-    "asset": "src/components/aarati/reference/*.svg",
+    "asset": "src/templates/deepa-muhurtham/components/reference/*.svg",
     "source": "https://nivreshinvites.com/invite?t=muhurtham-premium",
     "creator": "Nivresh Digital",
     "method": "Static, local SVG captures of the authorized lamp, arch, kolam and other ornamental graphics; no remote JavaScript or guest data in the app",

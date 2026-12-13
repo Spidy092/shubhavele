@@ -1,31 +1,26 @@
 ---
-import { templates, type Template } from '../../lib/templates';
-import Legacy from '../../components/invitations/legacy.astro';
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+import { templates } from '../../templates/shared/catalogue';
+import type { Template } from '../../templates/shared/schema';
 
-// Per-template layout dispatch (see docs/per-template-layouts.md).
-// A template with `layout: "<name>"` renders
-// src/components/invitations/<name>.astro with the template as its prop.
-// Templates without `layout`, or whose layout component is missing, render
-// the shared legacy shell in src/components/invitations/legacy.astro.
-// Adding a template never requires editing this file: add the JSON and the
-// component file named after its `layout` value.
-const layoutModules = import.meta.glob<{ default: any }>(
-  '../../components/invitations/*.astro',
-  { eager: true },
-);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any — dynamic
-// layout components are resolved by file-name convention; `any` is what
-// lets Astro typecheck the <Page> element below.
-const layouts = new Map<string, any>();
-for (const [path, mod] of Object.entries(layoutModules)) {
-  const name = path.split('/').pop()?.replace(/\.astro$/, '');
-  if (name && name !== 'legacy') layouts.set(name, mod.default);
+interface Props {
+  template: Template;
 }
+
+const layouts = import.meta.glob<AstroComponentFactory>(
+  '../../templates/*/Invitation.astro',
+  { eager: true, import: 'default' },
+);
 
 export function getStaticPaths() {
-  return templates.map(template => ({ params: { id: template.id }, props: { template } }));
+  return templates.map((template) => ({
+    params: { id: template.id },
+    props: { template },
+  }));
 }
-const { template } = Astro.props as { template: Template };
-const Page = (template.layout ? layouts.get(template.layout) : undefined) ?? Legacy;
+
+const { template } = Astro.props;
+const Page = layouts[`../../templates/${template.id}/Invitation.astro`];
+if (!Page) throw new Error(`Missing Invitation.astro for ${template.id}`);
 ---
 <Page template={template} />

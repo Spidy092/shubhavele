@@ -1,0 +1,12 @@
+{
+  "id":"cinematic-night","version":1,"category":"wedding","theme":"wedding","name":"Cinematic Night","occasion":"Wedding",
+  "title":"Shaurya Bedi & Tanvi Iyer","subtitle":"A premiere under the Bengaluru night sky.","date":"2027-04-18T18:00:00+05:30","city":"Bengaluru","venue":"The Premiere Lawns, Bengaluru",
+  "description":"The Bedi family of Bengaluru and the Iyer family of Kochi invite you to join Shaurya and Tanvi for their wedding at The Premiere Lawns.","scene":"The premiere begins",
+  "art":{"src":"/art/cinematic-night.webp","alt":"A grand cinema premiere at night in film-poster style, a velvet red curtain parting to reveal a golden projector beam, marquee lights and film reels"},
+  "story":{"title":"The last programme","body":"Shaurya and Tanvi met at a film festival in Bengaluru. Both reached for the last programme booklet, and neither let go. That shared moment became the first scene of their story.","art":{"src":"/art/cinematic-night-couple.webp","alt":"Shaurya and Tanvi, painted in navy and gold film-poster style, under marquee lights with film-reel motifs"}},
+  "gallery":[{"src":"/art/cinematic-night-mandap.webp","alt":"The premiere courtyard at night at The Premiere Lawns, Bengaluru, with marquee lights and a red carpet"}],
+  "milestones":[{"year":"Scene one","title":"The festival","body":"Shaurya and Tanvi met at a film festival in Bengaluru."},{"year":"Scene two","title":"The last booklet","body":"Both reached for the last programme booklet, and neither let go."},{"year":"Scene three","title":"The next chapter","body":"Their families now gather to celebrate their wedding."}],
+  "families":{"groom":"Bedi family, Bengaluru","bride":"Iyer family, Kochi"},"languages":["en"],"features":{"music":true,"share":true,"countdown":true},
+  "opening":{"type":"threshold","label":"Enter the premiere","duration":1000,"hint":"Tap to part the curtain","cardLine":"Sunday, 18 April 2027, Bengaluru"},"schedule":[],
+  "events":[{"date":"2027-04-17","time":"19:00","label":"Sangeet (Premiere Night)","venue":"The Premiere Lawns, Bengaluru","dressCode":"navy & silver"},{"date":"2027-04-18","time":"18:00","label":"Wedding","venue":"The Premiere Lawns, Bengaluru","dressCode":"navy & gold"},{"date":"2027-04-18","time":"20:00","label":"Reception","venue":"The Premiere Lawns, Bengaluru","dressCode":"black & gold"}]
+}

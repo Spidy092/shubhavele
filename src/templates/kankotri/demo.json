@@ -1,0 +1,41 @@
+{
+  "id": "kankotri",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Kankotri",
+  "occasion": "Wedding",
+  "title": "Parth Trivedi & Hetvi Shah",
+  "subtitle": "A letter from the pol.",
+  "date": "2027-02-21T09:00:00+05:30",
+  "city": "Ahmedabad",
+  "venue": "The Heritage Pol Courtyard, Ahmedabad",
+  "description": "The Trivedi and Shah families invite you to celebrate Parth and Hetvi in Ahmedabad.",
+  "scene": "The folded letter",
+  "art": { "src": "/art/kankotri-couple.webp", "alt": "Fictional portrait of Parth and Hetvi in a Gujarati heritage courtyard" },
+  "assets": {
+    "couple": { "src": "/art/kankotri-couple.webp", "alt": "Fictional portrait of Parth and Hetvi in a Gujarati heritage courtyard" },
+    "venue": { "src": "/art/kankotri-venue.webp", "alt": "Illustrative photograph of a fictional heritage pol courtyard with carved woodwork" }
+  },
+  "gallery": [{ "src": "/art/kankotri-venue.webp", "alt": "Illustrative photograph of a fictional heritage pol courtyard with carved woodwork" }],
+  "story": {
+    "title": "A letter in the pol",
+    "body": "Their families exchanged a handwritten kankotri. Parth and Hetvi first met while delivering it in the pol, and a family invitation became the beginning of their own story.",
+    "art": { "src": "/art/kankotri-couple.webp", "alt": "Fictional portrait of Parth and Hetvi" }
+  },
+  "milestones": [
+    { "year": "01", "title": "A handwritten letter", "body": "Their families exchanged a kankotri." },
+    { "year": "02", "title": "Along the pol", "body": "Parth and Hetvi met while delivering the letter." },
+    { "year": "03", "title": "A new chapter", "body": "Now their families gather in Ahmedabad." }
+  ],
+  "families": { "groom": "Trivedi family, Ahmedabad", "bride": "Shah family, Vadodara" },
+  "languages": ["en"],
+  "features": { "music": true, "share": true, "countdown": true },
+  "opening": { "type": "envelope", "label": "Open the letter", "duration": 720, "hint": "Drag the fold, or tap to open", "cardLine": "Sunday, 21 February 2027, Ahmedabad" },
+  "schedule": [],
+  "events": [
+    { "date": "2027-02-20", "time": "19:00", "label": "Garba", "venue": "The Heritage Pol Courtyard, Ahmedabad", "dressCode": "chaniya choli colours" },
+    { "date": "2027-02-21", "time": "09:00", "label": "Wedding", "venue": "The Heritage Pol Courtyard, Ahmedabad", "dressCode": "turmeric & ivory" },
+    { "date": "2027-02-21", "time": "19:00", "label": "Reception", "venue": "The Heritage Pol Courtyard, Ahmedabad", "dressCode": "maroon & gold" }
+  ]
+}

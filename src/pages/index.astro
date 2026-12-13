@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import BrandLogo from '../components/BrandLogo.astro';
-import { templates } from '../lib/templates';
+import { templates } from '../templates/shared/catalogue';
 import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '../styles/home.css';
@@ -9,7 +9,7 @@ const categories = templates.filter(
   (item, index, list) => list.findIndex((other) => other.category === item.category) === index,
 );
 ---
-<Base title="Shubhavele · Digital invitations for life's celebrations" description="Explore twenty interactive invitations — seventeen Indian weddings alongside birthday, housewarming, and baby shower demos by Shubhavele.">
+<Base title="Shubhavele · Digital invitations for life's celebrations" description={`Explore ${templates.length} interactive invitations by Shubhavele, with Indian wedding, birthday, housewarming and baby shower designs.`}>
   <div class="house-lights">
     <script is:inline>document.documentElement.classList.add('js');</script>
     <div class="scroll-progress" aria-hidden="true" data-scroll-progress></div>

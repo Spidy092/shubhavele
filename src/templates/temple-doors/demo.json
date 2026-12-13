@@ -1,0 +1,102 @@
+{
+  "id": "temple-doors",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "milestones": [
+    {
+      "year": "Spring 2022 · Mysuru Palace Gates",
+      "title": "Coffee by the palace gates",
+      "body": "Saanvi was sketching the palace gates when Aditya stopped to ask what she was drawing. He bought two filter coffees, and they talked until the flower sellers packed up for the day."
+    },
+    {
+      "year": "Summer 2023 · Morning Walks",
+      "title": "The same flower sellers",
+      "body": "Morning walks past the same jasmine stalls became their ritual — one string of mallige for Saanvi, one long story from Aditya, and a route that somehow always took the longer way home."
+    },
+    {
+      "year": "Winter 2025 · The Question",
+      "title": "A ring at dawn",
+      "body": "At sunrise by the temple tank, Aditya asked with a ring tucked inside a jasmine garland. Saanvi said yes before the lamps had finished burning."
+    }
+  ],
+  "families": {
+    "groom": "Narayan Rao & Padma Rao",
+    "bride": "Krishna Murthy & Geetha Murthy"
+  },
+  "name": "Temple Doors",
+  "occasion": "Wedding",
+  "title": "Saanvi & Aditya",
+  "subtitle": "Vows as the temple doors part at dawn.",
+  "date": "2027-03-06T09:00:00+05:30",
+  "city": "Mysuru, Karnataka",
+  "venue": "Ananda Kalyana Mantapa, Mysuru",
+  "description": "Join us as the carved temple doors part and the morning begins with flowers, music, and family.",
+  "scene": "The temple doors",
+  "art": {
+    "src": "/art/temple-doors.webp",
+    "alt": "Warm sandstone and terracotta carved temple door panels accented with gold lotus geometry on a cream field."
+  },
+  "opening": {
+    "type": "temple-doors",
+    "label": "Part the temple doors",
+    "duration": 900,
+    "hint": "Drag the doors apart"
+  },
+  "greeting": "ಸಾನ್ವಿ ಮತ್ತು ಆದಿತ್ಯ — ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:00",
+      "label": "Welcome & filter coffee"
+    },
+    {
+      "time": "09:00",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "11:30",
+      "label": "Blessings & flower shower"
+    },
+    {
+      "time": "12:30",
+      "label": "Traditional lunch"
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/temple-details.webp",
+      "alt": "Carved sandstone lotus, jasmine strings and a brass lamp on a temple step"
+    },
+    {
+      "src": "/art/temple-pavilion.webp",
+      "alt": "The mantapa at dawn with flower strings and rows of lamps"
+    }
+  ],
+  "story": {
+    "title": "A chance meeting by the Mysuru palace gates.",
+    "body": "Saanvi and Aditya first met over filter coffee near the Mysuru palace, and kept meeting on morning walks past the same flower sellers. They are opening the temple doors at dawn with family, flowers, and music.",
+    "art": {
+      "src": "/art/temple-story.webp",
+      "alt": "The Mysuru palace gate arch at dawn with baskets of jasmine and marigold"
+    }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/temple-doors-couple.webp",
+      "alt": "Saanvi and Aditya, illustrated in maroon temple silk and cream, before carved temple doors"
+    },
+    "venue": {
+      "src": "/art/temple-doors-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Temple Doors"
+    }
+  }
+}

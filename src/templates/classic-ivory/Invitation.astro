@@ -1,0 +1,1124 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, getTemplateMetaDescription, type Template } from '../shared/details';
+import './styles.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 32px), 440px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const formatEventDateShort = (isoDay: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
+    .format(new Date(`${isoDay}T00:00:00+05:30`))
+    .replace(',', '');
+
+const formatEventTimeUpper = (time24: string) => {
+  const [hours, minutes] = time24.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+};
+
+const canonicalDateText = `${formatDate(date)}, ${formatEventTimeUpper(localDate.split('T')[1])} IST`;
+
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const eventsList = template.events ?? [];
+const ceremonyEvent = eventsList[0];
+const receptionEvent = eventsList[1] ?? eventsList[0];
+const ceremonyLabel = ceremonyEvent?.label ?? 'Holy Matrimony';
+const receptionLabel = receptionEvent?.label ?? 'Reception';
+const receptionVenue = receptionEvent?.venue ?? 'The Harbour View Hall, Kochi';
+const receptionDress = receptionEvent?.dressCode ?? '';
+const venueArt = gallery?.[0] ?? art;
+const metaDescription = getTemplateMetaDescription(template);
+---
+<Base
+  title={`${template.title} | ${template.name} | Shubhavele`}
+  description={metaDescription}
+  image={art.src}
+  imageAlt={art.alt}
+  templateName={template.name}
+  demo
+>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div
+    class="ci"
+    data-invitation
+    data-wedding
+    data-date={date}
+    data-duration={opening.duration}
+    data-autoplay-ms="6200"
+  >
+    <!-- Stained-glass church light & subtle blossom drift canvas behind ALL content -->
+    <div class="ci-sunbeams" data-ci-sunbeams aria-hidden="true"></div>
+    <canvas
+      class="ci-glass-canvas"
+      data-ci-stained-glass
+      data-glass-bloom="0"
+      aria-hidden="true"
+    ></canvas>
+
+    <!-- 1. Broadsheet Front-Page Cover (prints itself 0–5s via ink-draw, then turns like a book page at ~6.2s) -->
+    <div
+      class="ci-cover"
+      data-ci-cover
+      role="dialog"
+      aria-modal="true"
+      aria-label="Broadsheet wedding invitation cover"
+      hidden
+    >
+      <div class="ci-cover-stage">
+        <div class="ci-cover-sheet" data-ci-cover-sheet>
+          <div class="ci-cover-masthead">
+            <div class="ci-cover-dateline">
+              <span>Kochi Edition</span>
+              <span>Sunday, 25 April 2027</span>
+            </div>
+            <hr class="ci-rule ci-rule--double ci-ink-rule" />
+            <p class="ci-cover-monogram" data-ci-cover-monogram aria-hidden="true">S &amp; D</p>
+            <svg class="ci-cover-engraving" viewBox="0 0 112 28" fill="none" aria-hidden="true">
+              <path class="ci-ink-stroke" pathLength="1" d="M6,14 L44,14 M68,14 L106,14" stroke="currentColor" stroke-width="1.2" />
+              <path class="ci-ink-stroke ci-ink-stroke--2" pathLength="1" d="M56,4 L56,24 M48,11 L64,11" stroke="currentColor" stroke-width="1.4" />
+            </svg>
+            <hr class="ci-rule ci-rule--hair ci-ink-rule ci-ink-rule--2" />
+          </div>
+
+          <div class="ci-cover-columns">
+            <p class="ci-cover-names" data-ci-cover-headline>{template.title}</p>
+            <p class="ci-cover-deck">
+              Holy Matrimony at St. Mary’s Church followed by an evening reception by the Kochi harbour.
+            </p>
+          </div>
+
+          <div class="ci-cover-actions">
+            <button class="ci-btn ci-btn--primary" data-ci-cover-open type="button">{opening.label}</button>
+            <a href="#details" class="ci-link-quiet" data-cover-skip>Skip opening</a>
+          </div>
+          <p class="ci-cover-hint">{opening.hint ?? 'Tap to open the paper'}</p>
+        </div>
+      </div>
+    </div>
+
+    <main class="ci-main" id="main" data-active-folio="1">
+      <!-- 2. Hero Broadsheet Front Page -->
+      <section class="ci-hero ci-wrap" aria-labelledby="invite-title">
+        <div class="ci-hero-copy">
+          <!-- Signature Branding: Broadsheet Masthead Nameplate + Countdown directly underneath -->
+          <header class="ci-masthead" role="presentation">
+            <div class="ci-masthead-meta">
+              <span>Kochi, Kerala</span>
+              <span>Sunday Edition</span>
+            </div>
+            <hr class="ci-rule ci-rule--double" />
+            <div class="ci-masthead-nameplate">
+              <p class="ci-monogram" data-ci-hero-monogram>S &amp; D</p>
+            </div>
+            <hr class="ci-rule ci-rule--hair" />
+          </header>
+
+          <p class="round-eyebrow">The wedding edition</p>
+          <h1 id="invite-title" class="ci-hero-title" data-event-title>{template.title}</h1>
+          <p class="ci-hero-sub">{template.subtitle}</p>
+
+          <div class="ci-hero-actions">
+            <button type="button" class="ci-btn ci-btn--primary" data-open aria-controls="opening-scene" hidden>
+              {opening.label}
+            </button>
+            <button
+              type="button"
+              class="ci-btn ci-btn--secondary"
+              data-flip
+              aria-pressed="false"
+              aria-controls="opening-scene"
+              hidden
+            >
+              See the reception
+            </button>
+            <button type="button" class="ci-link-quiet" data-replay hidden>Back to cover</button>
+            <audio data-audio data-music-autoplay="once" src="/audio/studio-chimes.wav" preload="none" loop></audio>
+          </div>
+          <p role="status" class="ci-status" data-status></p>
+        </div>
+
+        <!-- Book-Flip / Drag-Corner-Peel Broadsheet Folio -->
+        <div class="ci-hero-visual">
+          <figure
+            id="opening-scene"
+            class="ci-folio-stage"
+            data-scene={opening.type}
+            data-ci-folio-stage
+            tabindex="0"
+            role="group"
+            aria-label="Broadsheet front page. Drag the lower corner to peel it back and read the evening reception details beneath, or use the See the reception button."
+          >
+            <div class="ci-folio-book" data-ci-folio-book>
+              <div class="ci-folio-spine-shadow" data-ci-spine-shadow aria-hidden="true"></div>
+
+              <!-- Reception Page Beneath (revealed when front page peels/turns on left spine) -->
+              <div class="ci-folio-under" data-scene-back data-ci-under aria-hidden="true">
+                <div class="ci-under-sheet">
+                  <div class="ci-under-head">
+                    <span class="ci-under-folio">Page Two, Evening</span>
+                    <span class="ci-under-mono" aria-hidden="true">S &amp; D</span>
+                  </div>
+                  <hr class="ci-rule ci-rule--double" />
+                  <h2 class="ci-under-title">{receptionLabel}</h2>
+                  <p class="ci-under-date">
+                    {receptionEvent
+                      ? `${formatEventDateShort(receptionEvent.date)}, ${formatEventTimeUpper(receptionEvent.time)} IST`
+                      : 'Sun 25 Apr 2027, 7:00 PM IST'}
+                  </p>
+                  <p class="ci-under-venue">{receptionVenue}</p>
+                  {receptionDress && (
+                    <p class="ci-under-dress">{`Dress code: ${receptionDress}`}</p>
+                  )}
+                  <hr class="ci-rule ci-rule--hair" />
+                  {families && (
+                    <p class="ci-under-families">{`${families.bride} and ${families.groom} welcome you beside the waterfront.`}</p>
+                  )}
+                </div>
+              </div>
+
+              <!-- Turning Front-Page Leaf (rotates on left spine edge, draggable from corner or across page) -->
+              <div class="ci-folio-leaf" data-ci-leaf data-leaf-angle="0">
+                <div class="ci-leaf-front">
+                  <img
+                    class="ci-folio-img"
+                    src={art.src}
+                    srcset={srcsetFor(art.src)}
+                    sizes={artSizes}
+                    alt={art.alt}
+                    width="506"
+                    height="506"
+                    fetchpriority="high"
+                    draggable="false"
+                  />
+                  <span class="ci-leaf-shade" data-ci-shade-front aria-hidden="true"></span>
+                  <span class="ci-peel-corner" data-ci-peel-corner aria-hidden="true">
+                    <span class="ci-peel-label">Peel</span>
+                  </span>
+                </div>
+
+                <div class="ci-leaf-back" aria-hidden="true">
+                  <div class="ci-leaf-back-sheet">
+                    <p class="ci-leaf-back-kicker">Morning Service</p>
+                    <hr class="ci-rule ci-rule--hair" />
+                    <p class="ci-leaf-back-title">{ceremonyLabel}</p>
+                    <p class="ci-leaf-back-meta">{ceremonyEvent?.venue ?? "St. Mary’s Church, Kochi"}</p>
+                    {opening.cardLine && <p class="ci-leaf-back-sign">{opening.cardLine}</p>}
+                  </div>
+                  <span class="ci-leaf-shade" data-ci-shade-back aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+            <figcaption class="ci-folio-caption">
+              Front page: St. Mary’s Church, Kochi. Drag corner to peel toward the reception, or press Left and Right arrows.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="ci-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{canonicalDateText}</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+
+
+      <!-- 3. Page I — Broadsheet Dispatch, Families & Verse (scroll turns page 1) -->
+      <section
+        id="details"
+        class="ci-section ci-page-folio ci-wrap"
+        aria-labelledby="details-title"
+        data-ci-page="1"
+        data-page-turned="false"
+      >
+        <div class="ci-page-leaf" data-ci-page-leaf>
+          <div class="ci-folio-bar">
+            <span class="ci-folio-num">Page 1 of 3</span>
+            <span class="ci-folio-rubric">Broadsheet Announcement</span>
+          </div>
+          <hr class="ci-rule ci-rule--double" />
+
+          <div class="ci-dispatch-grid">
+            <div class="ci-dispatch-lead">
+              <h2 id="details-title" class="ci-section-title" tabindex="-1">With Both Families</h2>
+              <p class="ci-guest-note" data-guest-panel>Dear <span data-guest-name>Guest</span>, we welcome you.</p>
+              <p class="ci-lead" data-event-description>{template.description}</p>
+              <div class="ci-dayof-line" data-dayof-banner data-event-day={eventDay}>
+                <p data-dayof-text>{`Save the date: ${formatDate(date)}`}</p>
+              </div>
+            </div>
+
+            <div class="ci-dispatch-side">
+              <blockquote class="ci-verse">
+                <p>“Love is patient, love is kind. It always protects, always trusts, always hopes, always perseveres.”</p>
+                <cite>1 Corinthians 13:4 to 7</cite>
+              </blockquote>
+
+              {families && (
+                <div class="ci-families-list">
+                  <div class="ci-family-row">
+                    <span class="ci-family-role">Bride’s family</span>
+                    <span class="ci-family-name">{families.bride}</span>
+                  </div>
+                  <div class="ci-family-row">
+                    <span class="ci-family-role">Groom’s family</span>
+                    <span class="ci-family-name">{families.groom}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Page II — THE ONE Canonical Programme & Dress Code (scroll turns page 2) -->
+      <section
+        id="programme"
+        class="ci-section ci-page-folio ci-wrap"
+        aria-labelledby="programme-title"
+        data-ci-page="2"
+        data-page-turned="false"
+      >
+        <div class="ci-page-leaf" data-ci-page-leaf>
+          <div class="ci-folio-bar">
+            <span class="ci-folio-num">Page 2 of 3</span>
+            <span class="ci-folio-rubric">Order of the Day</span>
+          </div>
+          <hr class="ci-rule ci-rule--double" />
+
+          <div class="ci-section-head">
+            <h2 id="programme-title" class="ci-section-title">Sunday Programme</h2>
+            <p class="ci-lead">Two gatherings in Kochi on Sunday, 25 April 2027 (IST).</p>
+          </div>
+
+          <ol class="ci-programme-list">
+            {eventsList.map((ev) => (
+              <li class="ci-programme-row">
+                <div class="ci-prog-title-col">
+                  <h3 class="ci-prog-title">{ev.label}</h3>
+                </div>
+                <div class="ci-prog-where">
+                  <p class="ci-prog-venue">{ev.venue}</p>
+                  {ev.dressCode && <p class="ci-prog-dress">{`Dress code: ${ev.dressCode}`}</p>}
+                </div>
+                <div class="ci-prog-when">
+                  <p class="ci-prog-date">{formatEventDateShort(ev.date)}</p>
+                  <p class="ci-prog-time">
+                    <time datetime={`${ev.date}T${ev.time}:00+05:30`}>{`${formatEventTimeUpper(ev.time)} IST`}</time>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <!-- Dedicated Dress Code Swatch Row -->
+          <div class="ci-dress-strip" aria-label="Dress code palette">
+            <div class="ci-dress-tile ci-dress-tile--ivory">
+              <p class="ci-dress-event">Holy Matrimony</p>
+              <p class="ci-dress-note">Ivory &amp; gold</p>
+            </div>
+            <div class="ci-dress-tile ci-dress-tile--pastel">
+              <p class="ci-dress-event">Evening Reception</p>
+              <p class="ci-dress-note">Pastel &amp; gold</p>
+            </div>
+          </div>
+
+          <div class="ci-programme-actions">
+            <a
+              class="ci-btn ci-btn--primary"
+              data-calendar={template.id}
+              download={`${template.id}.ics`}
+              href={`/invitations/${template.id}.ics`}
+            >
+              Add to calendar
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Page III — Meet the Couple & Milestones (scroll turns page 3) -->
+      {story && (
+        <section
+          id="couple"
+          class="ci-section ci-page-folio ci-wrap"
+          aria-labelledby="couple-title"
+          data-ci-page="3"
+          data-page-turned="false"
+        >
+          <div class="ci-page-leaf" data-ci-page-leaf>
+            <div class="ci-folio-bar">
+              <span class="ci-folio-num">Page 3 of 3</span>
+              <span class="ci-folio-rubric">Meet the Couple</span>
+            </div>
+            <hr class="ci-rule ci-rule--double" />
+
+            <h2 id="couple-title" class="ci-section-title">Meet the Couple</h2>
+
+            <div class="ci-couple-grid">
+              <figure class="ci-figure ci-figure--portrait">
+                <img
+                  src={story.art.src}
+                  srcset={srcsetFor(story.art.src)}
+                  sizes="(max-width: 760px) calc(100vw - 32px), 380px"
+                  alt={story.art.alt}
+                  width="506"
+                  height="632"
+                  loading="lazy"
+                />
+                <figcaption>Sarah and David beneath the floral arch near Fort Kochi.</figcaption>
+              </figure>
+
+              <div class="ci-couple-editorial">
+                <h3>{story.title}</h3>
+                <p class="ci-dropcap">{story.body}</p>
+
+                {milestones && milestones.length > 0 && (
+                  <ol class="ci-milestones-list">
+                    {milestones.map((m) => (
+                      <li class="ci-milestone-row">
+                        <span class="ci-milestone-year">{m.year}</span>
+                        <div class="ci-milestone-copy">
+                          <h4>{m.title}</h4>
+                          <p>{m.body}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <!-- 6. Venue, Travel & Guest Info -->
+      <section id="venue" class="ci-section ci-wrap" aria-labelledby="venue-title">
+        <hr class="ci-rule ci-rule--double" />
+        <div class="ci-section-head">
+          <h2 id="venue-title" class="ci-section-title">Venue and Guest Guide</h2>
+        </div>
+
+        <div class="ci-venue-grid">
+          <figure class="ci-figure ci-figure--landscape">
+            <img
+              src={venueArt.src}
+              srcset={srcsetFor(venueArt.src)}
+              sizes="(max-width: 760px) calc(100vw - 32px), 460px"
+              alt={venueArt.alt}
+              width="506"
+              height="337"
+              loading="lazy"
+            />
+            <figcaption>St. Mary’s Church interior prepared for the morning service.</figcaption>
+          </figure>
+
+          <div class="ci-venue-copy">
+            <h3>St. Mary’s Church and The Harbour View Hall</h3>
+            <p class="ci-venue-lead" data-event-venue>{template.venue ?? template.city}</p>
+
+            <dl class="ci-faq-list">
+              <div class="ci-faq-row">
+                <dt>Morning arrival</dt>
+                <dd>Doors open thirty minutes early with shaded courtyard parking and step-free nave seating.</dd>
+              </div>
+              <div class="ci-faq-row">
+                <dt>Between venues</dt>
+                <dd>The Harbour View Hall is a fifteen-minute waterfront drive from St. Mary’s Church.</dd>
+              </div>
+              <div class="ci-faq-row">
+                <dt>Out-of-town stays</dt>
+                <dd>Guest rooms sit along Willingdon Island and Fort Kochi within ten minutes of both venues.</dd>
+              </div>
+            </dl>
+
+            {directions && (
+              <div class="ci-venue-actions">
+                <a class="ci-btn ci-btn--primary" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Get directions
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Wishes Wall -->
+      <section id="wishes" class="ci-section ci-wrap" aria-labelledby="wishes-title">
+        <hr class="ci-rule ci-rule--double" />
+        <div class="ci-section-head">
+          <h2 id="wishes-title" class="ci-section-title">Wishes Wall</h2>
+          <p class="ci-lead">Notes from family and friends.</p>
+        </div>
+
+        <ul class="ci-wishes-list" data-wishes-list>
+          <li class="wish-card">
+            <p>May the church bells bring gentle Sunday mornings.</p>
+            <span class="wish-author">Asha Auntie</span>
+          </li>
+          <li class="wish-card">
+            <p>From the Fort Kochi jetty to April vows, warm wishes.</p>
+            <span class="wish-author">George &amp; Priya</span>
+          </li>
+          <li class="wish-card">
+            <p>Saving front-row seats at the choir loft and harbour terrace.</p>
+            <span class="wish-author">Mathew Cousins</span>
+          </li>
+        </ul>
+
+        <form class="ci-form" data-wish-form>
+          <label class="ci-field">
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label class="ci-field">
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <div>
+            <button type="submit" class="ci-btn ci-btn--primary">Leave a wish (demo)</button>
+          </div>
+          <p class="ci-wish-status" role="status" data-wish-status></p>
+          <div class="ci-confirm-brand" data-ci-wish-brand>
+            <span class="ci-confirm-mono" aria-hidden="true">S &amp; D</span>
+            <span>Made with Shubhavele</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- 9. Thank-you & Closing + Editable Preview -->
+      <section id="closing" class="ci-section ci-wrap" aria-labelledby="closing-title">
+        <hr class="ci-rule ci-rule--double" />
+        <div class="ci-section-head">
+          <h2 id="closing-title" class="ci-section-title">With Gratitude</h2>
+          <p class="ci-lead">
+            Thank you for celebrating with Sarah, David, and both families.
+          </p>
+        </div>
+
+        <details class="ci-edit-details" data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p class="ci-edit-note">Temporary edits on this page only.</p>
+          <form class="ci-form" data-edit>
+            <label class="ci-field">
+              <span>Names or event title</span>
+              <input type="text" name="title" required maxlength="160" value={template.title} />
+            </label>
+            <label class="ci-field">
+              <span>Date and time in India</span>
+              <input type="datetime-local" name="date" required value={localDate} />
+            </label>
+            <label class="ci-field">
+              <span>Venue (optional)</span>
+              <input type="text" name="venue" maxlength="160" value={template.venue ?? ''} />
+            </label>
+            <label class="ci-field">
+              <span>Invitation message</span>
+              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+            </label>
+            <div class="ci-edit-actions">
+              <button class="ci-btn ci-btn--primary" type="submit">Update preview</button>
+              <button class="ci-btn ci-btn--secondary" type="reset">Restore demo values</button>
+            </div>
+            <p class="ci-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- 10. Footer -->
+    <footer class="ci-footer ci-wrap">
+      <hr class="ci-rule ci-rule--double" />
+      <p class="ci-footer-monogram" aria-hidden="true">S &amp; D</p>
+      <p class="ci-footer-couple">
+        {template.title}
+        <br />
+        {`${formatDate(date)}, ${template.venue ?? template.city}`}
+      </p>
+      <div class="ci-footer-bar">
+        <BrandLogo />
+        <a class="ci-made-with" href="/">Made with Shubhavele</a>
+        <div class="studio-footer-links">
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
+          <a href="/#collection">Browse more invitations</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Single Floating Music FAB Top-Right -->
+    <button
+      class="ci-music-fab"
+      type="button"
+      data-music
+      data-music-icon
+      data-ci-music-fab
+      aria-label="Play music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M6 12.5V3.5L13 2V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="4.5" cy="12.5" r="2" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="11.5" cy="11" r="2" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </button>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation, createTextKeepOut } from '../shared/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-ci-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ci-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-ci-music-fab]');
+
+    /* ---------- 1. Broadsheet Cover Book-Turn Sync with wireInvitation ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+    let keyboardOpen = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('ci-locked');
+        if (musicFab) musicFab.hidden = false;
+
+        const isKeyboard = keyboardOpen;
+        keyboardOpen = false;
+        if (isKeyboard) scene?.classList.add('skipped');
+
+        const instant =
+          reducedMotion.matches ||
+          initial ||
+          isKeyboard ||
+          scene?.classList.contains('skipped');
+
+        if (instant) {
+          cover.classList.add('ci-cover--open', 'ci-cover--gone');
+          cover.hidden = true;
+          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('ci-cover--open');
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('ci-cover--gone');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, 960);
+        }
+      } else {
+        keyboardOpen = false;
+        cover.hidden = false;
+        cover.classList.remove('ci-cover--open', 'ci-cover--gone');
+        document.body.classList.add('ci-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      heroOpenBtn?.addEventListener(
+        'click',
+        (event) => {
+          keyboardOpen = event.detail === 0;
+        },
+        { capture: true },
+      );
+
+      coverOpenBtn?.addEventListener('click', (event) => {
+        heroOpenBtn?.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: event.detail,
+          }),
+        );
+      });
+    }
+
+    /* ---------- 2. Front-Page Corner Peel / Book-Flip Leaf (track 1:1, velocity spring release) ---------- */
+    const folioStage = root.querySelector<HTMLElement>('[data-ci-folio-stage]');
+    const folioLeaf = root.querySelector<HTMLElement>('[data-ci-leaf]');
+    const folioBook = root.querySelector<HTMLElement>('[data-ci-folio-book]');
+    const shadeFront = root.querySelector<HTMLElement>('[data-ci-shade-front]');
+    const shadeBack = root.querySelector<HTMLElement>('[data-ci-shade-back]');
+    const spineShadow = root.querySelector<HTMLElement>('[data-ci-spine-shadow]');
+    const underPage = root.querySelector<HTMLElement>('[data-ci-under]');
+    const flipBtn = root.querySelector<HTMLButtonElement>('[data-flip]');
+
+    if (folioStage && folioLeaf && folioBook) {
+      let leafAngle = 0; // 0 (front page) -> -180 (peeled open to reception)
+      let leafVelocity = 0; // deg/s
+      let targetAngle = 0;
+      let dragging = false;
+      let dragId = -1;
+      let startX = 0;
+      let startAngle = 0;
+      let lastX = 0;
+      let lastMoveTs = 0;
+      let springRaf = 0;
+      let animStart = 0;
+      let animFrom = 0;
+      let animTo = 0;
+      let animDur = 0;
+      let animMode: 'none' | 'curve' | 'spring' = 'none';
+
+      const power3InOut = (t: number) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      const syncFlipMeta = (angle: number) => {
+        const isOpen = angle <= -90;
+        folioStage.classList.toggle('is-peeled', isOpen);
+        folioBook.setAttribute('data-book-open', isOpen ? 'true' : 'false');
+        folioLeaf.setAttribute('data-leaf-angle', angle.toFixed(1));
+        underPage?.setAttribute('aria-hidden', String(!isOpen));
+        if (flipBtn) {
+          flipBtn.setAttribute('aria-pressed', String(isOpen));
+          flipBtn.textContent = isOpen ? 'See the front page' : 'See the reception';
+        }
+      };
+
+      const renderLeaf = (angle: number) => {
+        leafAngle = angle;
+        const abs = Math.abs(angle);
+        const edgeRatio = Math.sin((Math.min(180, abs) * Math.PI) / 180);
+        const zIndex = abs >= 90 ? 1 : 3;
+        // Fade the turned leaf out smoothly between 115deg and 172deg so it never obscures the hero copy column
+        const leafOpacity = abs <= 115 ? 1 : Math.max(0, 1 - (abs - 115) / 57);
+        folioLeaf.style.zIndex = String(zIndex);
+        folioLeaf.style.opacity = leafOpacity.toFixed(3);
+        folioLeaf.style.pointerEvents = abs >= 90 ? 'none' : 'auto';
+        folioLeaf.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
+
+        if (shadeFront) {
+          shadeFront.style.opacity = (edgeRatio * 0.48).toFixed(3);
+        }
+        if (shadeBack) {
+          shadeBack.style.opacity = (edgeRatio * 0.42).toFixed(3);
+        }
+        if (spineShadow) {
+          spineShadow.style.opacity = (edgeRatio * 0.65).toFixed(3);
+          spineShadow.style.transform = `scaleX(${Math.max(0.04, 1 - edgeRatio * 0.96).toFixed(3)})`;
+        }
+        syncFlipMeta(angle);
+      };
+
+      const stopLoop = () => {
+        if (springRaf) window.cancelAnimationFrame(springRaf);
+        springRaf = 0;
+        animMode = 'none';
+      };
+
+      const runCurveTo = (dest: number, durationMs: number) => {
+        stopLoop();
+        if (reducedMotion.matches || durationMs <= 0) {
+          renderLeaf(dest);
+          return;
+        }
+        animMode = 'curve';
+        animFrom = leafAngle;
+        animTo = dest;
+        animDur = durationMs;
+        animStart = performance.now();
+
+        const step = (now: number) => {
+          if (animMode !== 'curve') return;
+          const elapsed = now - animStart;
+          const t = Math.min(1, elapsed / animDur);
+          const eased = power3InOut(t);
+          renderLeaf(animFrom + (animTo - animFrom) * eased);
+          if (t < 1) {
+            springRaf = window.requestAnimationFrame(step);
+          } else {
+            stopLoop();
+          }
+        };
+        springRaf = window.requestAnimationFrame(step);
+      };
+
+      const runSpringTo = (dest: number, initialVel: number) => {
+        stopLoop();
+        if (reducedMotion.matches) {
+          renderLeaf(dest);
+          return;
+        }
+        animMode = 'spring';
+        targetAngle = dest;
+        leafVelocity = initialVel;
+        let lastTs = performance.now();
+        // Apple-design rotation spring: response ~0.4s -> stiffness ~246, damping 0.8 -> 2 * 0.8 * sqrt(k)
+        const stiffness = 240;
+        const damping = 24.8;
+
+        const step = (now: number) => {
+          if (animMode !== 'spring') return;
+          const dt = Math.min(0.032, Math.max(0.001, (now - lastTs) / 1000));
+          lastTs = now;
+          const displacement = leafAngle - targetAngle;
+          const accel = -stiffness * displacement - damping * leafVelocity;
+          leafVelocity += accel * dt;
+          const next = leafAngle + leafVelocity * dt;
+          renderLeaf(next);
+
+          if (Math.abs(next - targetAngle) < 0.25 && Math.abs(leafVelocity) < 1.5) {
+            renderLeaf(targetAngle);
+            stopLoop();
+          } else {
+            springRaf = window.requestAnimationFrame(step);
+          }
+        };
+        springRaf = window.requestAnimationFrame(step);
+      };
+
+      if (flipBtn) {
+        flipBtn.hidden = false;
+        flipBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const openingToReception = leafAngle > -90;
+          runCurveTo(openingToReception ? -180 : 0, openingToReception ? 800 : 500);
+        });
+      }
+
+      folioStage.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        if (reducedMotion.matches) return;
+        stopLoop();
+        dragging = true;
+        dragId = event.pointerId;
+        startX = event.clientX;
+        lastX = event.clientX;
+        lastMoveTs = performance.now();
+        startAngle = leafAngle;
+        leafVelocity = 0;
+        folioStage.setAttribute('data-dragging', 'true');
+        try {
+          folioStage.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore synthetic pointer events
+        }
+      });
+
+      folioStage.addEventListener('pointermove', (event) => {
+        if (!dragging || event.pointerId !== dragId) return;
+        const now = performance.now();
+        const width = Math.max(180, folioStage.clientWidth);
+        const dx = event.clientX - startX;
+        // Dragging left (dx < 0) peels the front page from 0 -> -180deg 1:1
+        let raw = startAngle + (dx / width) * 180;
+        // Rubber-band past 0 and -180
+        if (raw > 0) raw = raw * 0.2;
+        if (raw < -180) raw = -180 + (raw + 180) * 0.2;
+        const dt = Math.max(8, now - lastMoveTs);
+        const instantVel = (((event.clientX - lastX) / width) * 180) / (dt / 1000);
+        leafVelocity = leafVelocity * 0.4 + instantVel * 0.6;
+        lastX = event.clientX;
+        lastMoveTs = now;
+        renderLeaf(raw);
+      });
+
+      const finishDrag = (event: PointerEvent) => {
+        if (!dragging || event.pointerId !== dragId) return;
+        dragging = false;
+        folioStage.removeAttribute('data-dragging');
+        try {
+          if (folioStage.hasPointerCapture(event.pointerId)) {
+            folioStage.releasePointerCapture(event.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+        // Project landing angle from velocity (Apple projection)
+        const d = 0.998;
+        const projected = leafAngle + (leafVelocity / 1000) * (d / (1 - d)) * 0.35;
+        const dest = projected <= -90 ? -180 : 0;
+        runSpringTo(dest, leafVelocity);
+      };
+
+      folioStage.addEventListener('pointerup', finishDrag);
+      folioStage.addEventListener('pointercancel', finishDrag);
+
+      folioStage.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          const openingToReception = event.key === 'ArrowRight';
+          runCurveTo(openingToReception ? -180 : 0, openingToReception ? 800 : 500);
+        }
+      });
+
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) {
+          stopLoop();
+          renderLeaf(leafAngle <= -90 ? -180 : 0);
+        }
+      });
+
+      renderLeaf(0);
+    }
+
+    /* ---------- 3. Scroll-Driven Page Turns (Front Page -> Ceremony -> Reception) ---------- */
+    const pageFolios = [...root.querySelectorAll<HTMLElement>('[data-ci-page]')];
+    if (pageFolios.length && mainEl) {
+      const turnPage = (el: HTMLElement) => {
+        el.classList.add('is-turned');
+        el.setAttribute('data-page-turned', 'true');
+        const num = el.getAttribute('data-ci-page');
+        if (num) mainEl.setAttribute('data-active-folio', num);
+      };
+
+      const turnAllPages = () => {
+        for (const el of pageFolios) turnPage(el);
+      };
+
+      if (reducedMotion.matches || !('IntersectionObserver' in window)) {
+        turnAllPages();
+      } else {
+        const pageObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                turnPage(entry.target as HTMLElement);
+              }
+            }
+          },
+          { threshold: 0.14, rootMargin: '0px 0px -24px 0px' },
+        );
+        for (const el of pageFolios) pageObserver.observe(el);
+        reducedMotion.addEventListener('change', () => {
+          if (reducedMotion.matches) {
+            pageObserver.disconnect();
+            turnAllPages();
+          }
+        });
+      }
+    }
+
+    /* ---------- 4. Stained-Glass Light Drift Canvas (scroll-reactive, safe contrast >4.5:1) ---------- */
+    const sunbeamsEl = root.querySelector<HTMLElement>('[data-ci-sunbeams]');
+    const glassCanvas = root.querySelector<HTMLCanvasElement>('[data-ci-stained-glass]');
+    const glassCtx = glassCanvas?.getContext('2d');
+    if (glassCanvas && glassCtx) {
+      const keepOut = createTextKeepOut();
+      interface LightMote {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        r: number;
+        phase: number;
+        tint: string;
+        alpha: number;
+      }
+
+      // Soft warm stained-glass hues calibrated against #faf6ee ivory stock so text stays >= 6.5:1
+      const GLASS_TINTS = [
+        [226, 184, 108], // warm amber glass
+        [214, 148, 134], // rose church glass
+        [176, 198, 166], // olive-sage glass
+        [184, 204, 218], // pale coastal sky glass
+      ];
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let rafId = 0;
+      let lastTs = 0;
+      let motes: LightMote[] = [];
+      let scrollRatio = 0;
+
+      // Seeded mulberry32 PRNG for deterministic motion
+      let seed = 20270425;
+      const rand = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+
+      const makeMote = (): LightMote => {
+        const rgb = GLASS_TINTS[Math.floor(rand() * GLASS_TINTS.length)];
+        const isPhone = width < 640;
+        return {
+          x: rand() * width,
+          y: rand() * height,
+          vx: 14 + rand() * 24,
+          vy: (rand() - 0.35) * 18,
+          r: isPhone ? 18 + rand() * 28 : 26 + rand() * 44,
+          phase: rand() * Math.PI * 2,
+          tint: `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`,
+          alpha: 0.14 + rand() * 0.12,
+        };
+      };
+
+      const sizeCanvas = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        glassCanvas.width = Math.round(width * dpr);
+        glassCanvas.height = Math.round(height * dpr);
+        glassCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = width < 640 ? 22 : 34;
+        motes = Array.from({ length: count }, makeMote);
+      };
+
+      const updateScrollRatio = () => {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        scrollRatio = Math.min(1, Math.max(0, window.scrollY / max));
+        glassCanvas.setAttribute('data-glass-bloom', scrollRatio.toFixed(3));
+      };
+
+      const drawFrame = (tSec: number) => {
+        keepOut.refresh();
+        glassCtx.clearRect(0, 0, width, height);
+
+        // Two sweeping stained-glass cathedral sunbeams on the CSS backdrop behind the canvas
+        const sweepOffset = scrollRatio * width * 0.38 + Math.sin(tSec * 0.65) * 42;
+        const bloomBoost = 0.08 + scrollRatio * 0.09;
+        if (sunbeamsEl) {
+          const b1x = Math.round(width * 0.24 + sweepOffset);
+          const b1y = Math.round(height * 0.28);
+          const b2x = Math.round(width * 0.78 - sweepOffset * 0.75);
+          const b2y = Math.round(height * 0.66);
+          const a1 = (0.17 + bloomBoost * 0.4).toFixed(3);
+          const a2 = (0.14 + bloomBoost * 0.35).toFixed(3);
+          sunbeamsEl.style.backgroundImage =
+            `radial-gradient(65vmax 65vmax at ${b1x}px ${b1y}px, rgba(226, 184, 108, ${a1}) 0%, rgba(226, 184, 108, 0) 68%), ` +
+            `radial-gradient(58vmax 58vmax at ${b2x}px ${b2y}px, rgba(214, 148, 134, ${a2}) 0%, rgba(214, 148, 134, 0) 68%)`;
+        }
+
+        // Drifting stained-glass light motes — clear of text line boxes
+        for (let i = 0; i < motes.length; i += 1) {
+          const m = motes[i];
+          const radius = m.r * (1 + scrollRatio * 0.18);
+          const fade = keepOut.alphaFor(m.x, m.y, radius);
+          if (fade <= 0.02) continue;
+          const pulse = 0.82 + 0.18 * Math.sin(tSec * 1.4 + m.phase);
+          const alpha = m.alpha * pulse * fade;
+
+          const grad = glassCtx.createRadialGradient(m.x, m.y, 0, m.x, m.y, radius);
+          grad.addColorStop(0, `rgba(${m.tint}, ${alpha.toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${m.tint}, 0)`);
+          glassCtx.fillStyle = grad;
+          glassCtx.beginPath();
+          glassCtx.arc(m.x, m.y, radius, 0, Math.PI * 2);
+          glassCtx.fill();
+        }
+        keepOut.clear(glassCtx);
+      };
+
+      const loop = (now: number) => {
+        if (reducedMotion.matches || document.hidden) {
+          rafId = 0;
+          lastTs = 0;
+          return;
+        }
+        const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+        lastTs = now;
+        const tSec = now / 1000;
+
+        for (let i = 0; i < motes.length; i += 1) {
+          const m = motes[i];
+          m.x += (m.vx + Math.sin(tSec + m.phase) * 10) * dt;
+          m.y += (m.vy + Math.cos(tSec * 0.8 + m.phase) * 8) * dt;
+          if (m.x > width + m.r) m.x = -m.r;
+          if (m.x < -m.r) m.x = width + m.r;
+          if (m.y > height + m.r) m.y = -m.r;
+          if (m.y < -m.r) m.y = height + m.r;
+        }
+
+        drawFrame(tSec);
+        rafId = window.requestAnimationFrame(loop);
+      };
+
+      const sync = () => {
+        updateScrollRatio();
+        if (reducedMotion.matches) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+          drawFrame(0);
+        } else if (!document.hidden && !rafId) {
+          lastTs = 0;
+          rafId = window.requestAnimationFrame(loop);
+        }
+      };
+
+      sizeCanvas();
+      sync();
+      window.addEventListener('scroll', () => {
+        updateScrollRatio();
+        if (reducedMotion.matches) drawFrame(0);
+      }, { passive: true });
+      window.addEventListener('resize', () => {
+        sizeCanvas();
+        if (reducedMotion.matches) drawFrame(0);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+          lastTs = 0;
+        } else {
+          sync();
+        }
+      });
+      window.addEventListener('pagehide', () => {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      });
+      reducedMotion.addEventListener('change', sync);
+    }
+  }
+</script>

@@ -1,0 +1,97 @@
+{
+  "art": {
+    "alt": "A rose-coloured cloth envelope with a wax seal and scattered petals",
+    "src": "/art/petal-post.webp"
+  },
+  "category": "wedding",
+  "city": "Pune, Maharashtra",
+  "date": "2027-04-11T15:30:00+05:30",
+  "description": "We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows.",
+  "families": {
+    "groom": "Sanjay Deshmukh & Rekha Deshmukh",
+    "bride": "Arvind Kulkarni & Sunita Kulkarni"
+  },
+  "features": {
+    "countdown": true,
+    "music": true,
+    "share": true
+  },
+  "gallery": [
+    {
+      "src": "/art/petal-details.webp",
+      "alt": "A rose envelope with a wax seal, petals and vintage stamps"
+    },
+    {
+      "src": "/art/petal-story.webp",
+      "alt": "An open letter with pressed rose petals and a fountain pen"
+    }
+  ],
+  "id": "petal-post",
+  "languages": [
+    "en"
+  ],
+  "milestones": [
+    {
+      "year": "Monsoon 2025 · Pune",
+      "title": "A first letter in a library book",
+      "body": "Naina slipped a folded note inside a botanical sketchbook at the reading room; Vihaan found it during a July downpour and posted a reply the very next morning."
+    },
+    {
+      "year": "Diwali 2025 · Pune",
+      "title": "A posted proposal",
+      "body": "Among brass diyas and handwritten Diwali cards, a rose-pink envelope stamped in gold wax asked the simplest question of all."
+    },
+    {
+      "year": "January 2026 · Pune",
+      "title": "Choosing the botanical garden",
+      "body": "Walking beneath the rose pergolas at Empress Botanical Garden, we chose an April afternoon where all our friends could gather in the open air."
+    }
+  ],
+  "name": "Petal Post",
+  "occasion": "Wedding",
+  "opening": {
+    "cardLine": "See you at the wedding",
+    "duration": 1000,
+    "hint": "Rub the gold foil to reveal the card",
+    "label": "Unseal the letter",
+    "type": "envelope"
+  },
+  "scene": "A letter sealed with love",
+  "schedule": [
+    {
+      "label": "Welcome tea",
+      "time": "15:30"
+    },
+    {
+      "label": "Wedding ceremony",
+      "time": "16:30"
+    },
+    {
+      "label": "Dinner",
+      "time": "18:00"
+    }
+  ],
+  "story": {
+    "title": "A little love letter",
+    "body": "Naina left Vihaan a note in a library book. He wrote back. Three hundred letters later, here we are.",
+    "art": {
+      "src": "/art/petal-story.webp",
+      "alt": "An open letter with pressed rose petals and a fountain pen"
+    }
+  },
+  "subtitle": "A little love letter for you",
+  "theme": "wedding",
+  "title": "Naina & Vihaan",
+  "venue": "Empress Botanical Garden, Pune",
+  "version": 1,
+  "assets": {
+    "couple": {
+      "src": "/art/petal-post-couple.webp",
+      "alt": "Naina and Vihaan, illustrated in blush pink and rose, with a rose-coloured envelope and scattered petals"
+    },
+    "venue": {
+      "src": "/art/petal-post-mandap.webp",
+      "alt": "The botanical garden gazebo at Empress Botanical Garden, Pune, with rose arches and scattered petals"
+    }
+  }
+}

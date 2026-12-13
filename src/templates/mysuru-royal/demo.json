@@ -1,0 +1,98 @@
+{
+  "id": "mysuru-royal",
+  "version": 1,
+  "category": "wedding",
+  "name": "Mysuru Royal",
+  "occasion": "Wedding",
+  "title": "Ira & Dhruv",
+  "subtitle": "A wedding in the palace light",
+  "date": "2027-02-21T09:30:00+05:30",
+  "city": "Mysuru, Karnataka",
+  "venue": "Lalitha Mahal Palace, Mysuru",
+  "description": "A courtyard filled with jasmine, the rustle of silk, and a morning to remember.",
+  "scene": "The courtyard",
+  "art": {
+    "src": "/art/wedding.webp",
+    "alt": "A sandstone arch dressed with flowers and garnet silk"
+  },
+  "opening": {
+    "type": "doors",
+    "label": "Enter the courtyard",
+    "duration": 850,
+    "hint": "Swipe across the doors"
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "09:30",
+      "label": "Welcome & coffee"
+    },
+    {
+      "time": "10:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "12:30",
+      "label": "Lunch"
+    }
+  ],
+  "theme": "wedding",
+  "greeting": "ನಮ್ಮ ಮದುವೆಗೆ ಸುಸ್ವಾಗತ",
+  "families": {
+    "groom": "Raghavendra Rao & Sunitha Rao",
+    "bride": "Krishna Murthy & Geetha Murthy"
+  },
+  "milestones": [
+    {
+      "year": "Monsoon 2022 · Mysuru",
+      "title": "A wrong turn at the palace",
+      "body": "Dhruv asked for directions outside the Lalitha Mahal gates and Ira, late for a rehearsal, gave him the scenic route instead."
+    },
+    {
+      "year": "Winter 2023 · Bengaluru",
+      "title": "Coffee, then a second coffee",
+      "body": "A chance meeting at a darshini became a weekly table by the window, then a standing invitation."
+    },
+    {
+      "year": "Spring 2025 · Mysuru",
+      "title": "The question under the arches",
+      "body": "Dhruv proposed where they first met, with a ring tucked into a jasmine garland."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/mysuru-royal-details.webp",
+      "alt": "Gold lattice and jasmine against a dark palace wall"
+    },
+    {
+      "src": "/art/mysuru-royal-story.webp",
+      "alt": "A palace courtyard at night lit by brass lamps"
+    }
+  ],
+  "story": {
+    "title": "Jasmine in the morning",
+    "body": "Come early for coffee in the courtyard, then follow the jasmine up to the ceremony.",
+    "art": {
+      "src": "/art/mysuru-royal-story.webp",
+      "alt": "A palace courtyard at night lit by brass lamps"
+    }
+  },
+  "assets": {
+    "couple": {
+      "src": "/art/mysuru-royal-couple.webp",
+      "alt": "Ira and Dhruv, illustrated in garnet silk and gold, framed by a sandstone palace arch"
+    },
+    "venue": {
+      "src": "/art/mysuru-royal-mandap.webp",
+      "alt": "The palace courtyard mandap at Lalitha Mahal Palace, Mysuru, with sandstone arches, garnet silk drapes and jasmine garlands"
+    }
+  }
+}

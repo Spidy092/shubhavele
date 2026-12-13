@@ -14,16 +14,18 @@ const restored = [
   { id: 'thiruvathira', start: '20270117T050000Z', venue: 'The Kasavu Courtyard, Thrissur', events: [['Engagement', '6:00'], ['Muhurtham', '10:30'], ['Sadhya', '12:30']] },
 ];
 
-test('homepage and sitemap retain all 27 verified live invitations', async ({ page, request }) => {
+const expectedSlugs = [...liveSlugs, 'bengaluru-in-bloom'].sort();
+
+test('homepage and sitemap retain all 27 verified live invitations and Bengaluru in Bloom', async ({ page, request }) => {
   await page.goto('/');
   const routes = await page.locator('section#collection a[href^="/invitations/"]').evaluateAll(
     (links) => [...new Set(links.map((a) => a.getAttribute('href')?.split('/')[2]))].sort(),
   );
-  expect(routes).toEqual(liveSlugs);
+  expect(routes).toEqual(expectedSlugs);
   const sitemap = await request.get('/sitemap.xml');
   const entries = [...(await sitemap.text()).matchAll(/\/invitations\/([^/]+)\/<\/loc>/g)]
     .map((m) => m[1]).sort();
-  expect(entries).toEqual(liveSlugs);
+  expect(entries).toEqual(expectedSlugs);
 });
 
 for (const { id, start, venue, events } of restored) {

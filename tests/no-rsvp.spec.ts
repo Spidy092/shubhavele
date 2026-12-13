@@ -1,11 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
-const routes = ['wedding', 'housewarming', 'baby-shower', 'birthday'].flatMap((category) =>
-  readdirSync(`templates/${category}`)
-    .filter((file) => file.endsWith('.json'))
-    .map((file) => JSON.parse(readFileSync(`templates/${category}/${file}`, 'utf8')).id as string),
-);
+const routes = globSync('src/templates/*/demo.json')
+  .map((file) => JSON.parse(readFileSync(file, 'utf8')).id as string)
+  .sort();
 const attendanceControls = [
   '[id*="rsvp" i]',
   '[id="attendance"]',

@@ -1,0 +1,976 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
+import './styles.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 48px), 420px';
+const gallerySizes = '(max-width: 600px) calc(100vw - 48px), 340px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .replace(/\s+/g, ' · ');
+
+const shortStampDate = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+})
+  .format(new Date(date))
+  .toUpperCase();
+
+const heroPlace = template.venue ? template.venue.replace(', ', ' · ') : template.city;
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const storyArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'Rose cloth envelope & wax seal', code: 'STAMP 01' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Postage stamps & Pune postmark', code: 'STAMP 02' },
+  { src: storyArt.src, alt: storyArt.alt, caption: 'Pressed rose petals & love letter', code: 'STAMP 03' },
+];
+
+const backTitle = story?.title ?? template.subtitle;
+const backBody = story?.body ?? template.description;
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+const metaDescription = getTemplateMetaDescription(template);
+---
+<Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="pp" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="3400">
+    <canvas
+      class="pp-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="petals"
+      data-ambient-colors="#f1c5bd,#fae0da,#c97d76,#d88c86"
+      aria-hidden="true"
+    ></canvas>
+    <!-- 0. Cover overlay: big rose envelope whose flap rotates open and letter slides out -->
+    <div class="pp-cover" data-pp-cover role="dialog" aria-label="Wedding invitation cover" hidden>
+      <div class="pp-cover-inner">
+        <div class="pp-envelope">
+          <div class="pp-env-back" aria-hidden="true"></div>
+          <div class="pp-env-letter">
+            <p class="pp-env-postmark">By Special Post · Pune</p>
+            <p class="pp-env-names">
+              {firstPartner}
+              {secondPartner && <><span class="pp-amp"> &amp; </span>{secondPartner}</>}
+            </p>
+            <p class="pp-env-date">{coverDateLabel}</p>
+            <p class="pp-env-place">{template.city}</p>
+          </div>
+          <div class="pp-env-pocket" aria-hidden="true"></div>
+          <div class="pp-env-flap" aria-hidden="true">
+            <span class="pp-env-seal">
+              <svg width="46" height="46" viewBox="0 0 46 46">
+                <circle cx="23" cy="23" r="21" fill="#c9a227" stroke="#6e2438" stroke-width="1.5" />
+                <circle cx="23" cy="23" r="15" fill="none" stroke="#fdf6f4" stroke-width="1" opacity="0.75" />
+                <path d="M23 13 C27 19 27 25 23 31 C19 25 19 19 23 13 Z" fill="#6e2438" opacity="0.75" />
+                <path d="M15 23 C19 20 27 20 31 23 C27 27 19 27 15 23 Z" fill="#6e2438" opacity="0.65" />
+              </svg>
+            </span>
+          </div>
+          <div class="pp-env-action">
+            <div class="pp-cover-actions">
+              <button class="pp-cover-open-link" data-pp-cover-open type="button">Open the Invitation</button>
+              <a href="#details" class="pp-cover-skip" data-cover-skip>Skip opening</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <main class="pp-column" id="main">
+      <!-- (1) Hero — the invitation as a letter card -->
+      <section class="pp-section pp-hero" aria-labelledby="invite-title">
+        <article class="pp-letter-sheet pp-rv" data-scroll-reveal>
+
+          <p class="pp-kicker">Postmarked with Love · Wedding Letter</p>
+          <h1 id="invite-title" class="pp-hero-names" data-event-title>{template.title}</h1>
+          <p class="pp-hero-subtitle">{template.subtitle}</p>
+
+          <figure
+            id="opening-scene"
+            class="pp-scene"
+            data-scene={opening.type}
+            style={`--sequence:${opening.duration}ms`}
+          >
+            <div class="pp-scene-base" aria-hidden="true">
+              <span class="pp-scene-edge-shadow" data-pp-edge-shadow></span>
+            </div>
+            <div class="pp-scene-inner" data-pp-leaf>
+              <div class="pp-leaf-front">
+                <img
+                  class="pp-scene-img"
+                  src={art.src}
+                  srcset={srcsetFor(art.src)}
+                  sizes={artSizes}
+                  alt={art.alt}
+                  width="506"
+                  height="506"
+                  fetchpriority="high"
+                  draggable="false"
+                />
+                <span class="pp-leaf-shade" data-pp-shade-front aria-hidden="true"></span>
+              </div>
+              <div class="pp-scene-back" data-scene-back aria-hidden="true">
+                <div class="pp-scene-back-content" data-pp-back-content>
+                  <p class="pp-scene-back-kicker" data-en="Inside the envelope" data-kn="ಲಕೋಟೆಯ ಒಳಗೆ">Inside the envelope</p>
+                  <p class="pp-scene-back-title">{backTitle}</p>
+                  <p class="pp-scene-back-body">{backBody}</p>
+                  {opening.cardLine && <p class="pp-scene-back-sign">{opening.cardLine}</p>}
+                </div>
+                <span class="pp-leaf-shade" data-pp-shade-back aria-hidden="true"></span>
+              </div>
+              <span class="pp-spine-shadow" data-pp-spine-shadow aria-hidden="true"></span>
+            </div>
+          </figure>
+
+          <div class="pp-stage-actions">
+            <button type="button" class="pp-btn pp-btn--open-link" data-open aria-controls="opening-scene" hidden>
+              {opening.label}
+            </button>
+            <div class="pp-stage-secondary">
+              <button type="button" class="pp-text-action" data-replay hidden>Back to cover</button>
+              <button type="button" class="pp-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>
+                See the back
+              </button>
+            </div>
+          </div>
+        </article>
+      </section>
+      <section class="pp-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="pp-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
+
+      <!-- (2) The letter / story — story intro + milestones as "letters received" -->
+      <section class="pp-section pp-story-section" aria-labelledby="story-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Letters Received</p>
+        <h2 id="story-title" class="pp-title pp-rv" data-scroll-reveal>Our Letters &amp; Story</h2>
+        {story && (
+          <div class="pp-story-intro pp-rv" data-scroll-reveal>
+            <div class="pp-story-copy">
+              <h3 class="pp-story-lead-title">{story.title}</h3>
+              <p class="pp-lead">{story.body}</p>
+            </div>
+            {story.art && (
+              <div class="pp-story-art">
+                <img
+                  src={story.art.src}
+                  srcset={srcsetFor(story.art.src)}
+                  sizes="(max-width: 760px) calc(100vw - 60px), 300px"
+                  alt={story.art.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {milestones && milestones.length > 0 && (
+          <ol class="pp-letters-grid pp-rv" data-scroll-reveal>
+            {milestones.map((m, idx) => (
+              <li class="pp-milestone pp-letter-card">
+                <div class="pp-letter-card-head">
+                  <span class="pp-letter-num">Letter 0{idx + 1}</span>
+                  <span class="pp-letter-date">{m.year}</span>
+                </div>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        <div class="pp-postscript-card pp-rv" data-scroll-reveal>
+          <div class="pp-letter-flap" aria-hidden="true">
+            <span class="pp-letter-flap-seal">❦</span>
+          </div>
+          <p class="pp-kicker">Sealed Postscript</p>
+          <div id="pp-postscript-body" class="pp-postscript-body">
+            <p class="pp-postscript-line">{opening.cardLine ?? 'See you at the wedding'}</p>
+            <p class="pp-postscript-note">{story?.body ?? template.description}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (2b) Blush petal scratch revealing the venue -->
+      <section class="pp-section pp-scratch-section" aria-labelledby="scratch-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Postmarked Address</p>
+        <h2 id="scratch-title" class="pp-title pp-rv" data-scroll-reveal>Scratch for the Venue</h2>
+        <p class="pp-lead pp-rv" data-scroll-reveal>Brush away the blush petal foil to uncover where our letter leads.</p>
+        <div
+          class="pp-scratch-wrap pp-rv"
+          data-scroll-reveal
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE PETAL FOIL ✦"
+          data-scratch-sublabel="brush away the rose-petal dust"
+          data-scratch-colors="#f1c5bd,#fae0da,#c97d76"
+          data-scratch-ink="#33201f"
+          data-scratch-accent="rgba(110, 36, 56, 0.16)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you at Empress Botanical Garden!"
+        >
+          <div class="pp-scratch-under" data-scratch-under>
+            <p class="pp-kicker">Postmarked Destination</p>
+            <p class="pp-scratch-venue">{template.venue ?? 'Venue to be announced'}</p>
+            <p class="pp-scratch-meta">{template.city} · {formatDate(date)}</p>
+          </div>
+          <canvas
+            class="pp-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — rub to reveal the wedding venue"
+          ></canvas>
+        </div>
+        <div class="pp-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="pp-hint" data-scratch-hint>Drag across the petal foil to reveal</p>
+      </section>
+
+      <!-- (3) Events as a postcard itinerary (#details target) -->
+      <section class="pp-section" id="details" aria-labelledby="details-title">
+          <div class="pp-sheet-head">
+            <div class="pp-guest-panel" data-guest-panel>
+              <p class="pp-salutation">Dearest <span data-guest-name>Guest</span>,</p>
+            </div>
+            <div class="pp-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+              <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+              <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+            </div>
+          </div>
+
+          {families && (
+            <div class="pp-families">
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Groom</span>
+                <p class="pp-family-names">{families.groom}</p>
+              </div>
+              <div class="pp-family-divider" aria-hidden="true">❦</div>
+              <div class="pp-family-col">
+                <span class="pp-family-label">Parents of the Bride</span>
+                <p class="pp-family-names">{families.bride}</p>
+              </div>
+            </div>
+          )}
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Afternoon by the Pergola</p>
+        <h2 id="details-title" class="pp-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">
+          You’re invited.
+        </h2>
+        <p class="pp-lead" data-event-description>{template.description}</p>
+
+        <div class="pp-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <audio data-audio src="/audio/bollywood-romance.mp3" preload="metadata" loop data-music-autoplay="once"></audio>
+        <p role="status" class="pp-status" data-status></p>
+
+        {template.schedule.length > 0 && (
+          <div class="pp-itinerary-wrap pp-rv" data-scroll-reveal>
+            <div class="pp-itinerary-head">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="pp-timezone">India Standard Time</p>
+            </div>
+            <ol class="pp-postcards">
+              {template.schedule.map((entry, idx) => (
+                <li class="pp-postcard">
+                  <div class="pp-postcard-top">
+                    <span class="pp-postcard-tag">Card 0{idx + 1}</span>
+                    <span class="pp-postcard-stamp" aria-hidden="true">✦</span>
+                  </div>
+                  <time class="pp-postcard-time" datetime={entry.time}>{formatTime(entry.time)}</time>
+                  <p class="pp-postcard-label">{entry.label}</p>
+                  <div class="pp-postcard-lines" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div class="pp-btn-row">
+              <a
+                class="pp-btn pp-btn--solid"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <!-- (4) Venue as "the address on the envelope" with maps links -->
+      <section class="pp-section" aria-labelledby="venue-section-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Where to Arrive</p>
+        <h2 id="venue-section-title" class="pp-title pp-rv" data-scroll-reveal data-en="The Address on the Envelope" data-kn="ಲಕೋಟೆಯ ಮೇಲಿನ ವಿಳಾಸ">
+          The Address on the Envelope
+        </h2>
+        <div class="pp-envelope-address pp-rv" data-scroll-reveal>
+          <div class="pp-address-art">
+            <img
+              src={detailsArt.src}
+              srcset={srcsetFor(detailsArt.src)}
+              sizes={artSizes}
+              alt={detailsArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+          <div class="pp-address-copy">
+            <span class="pp-address-badge">To · Wedding Guests</span>
+            <p class="pp-venue-name" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <p class="pp-venue-city">{template.city}</p>
+            <p class="pp-lead">
+              Enter by the old stone garden gate near Pune Camp; shaded pathway seating awaits beside the rose beds.
+            </p>
+            <div class="pp-venue-actions">
+              <a
+                class="pp-btn pp-btn--solid"
+                data-directions
+                href={directions || undefined}
+                hidden={!directions}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- (5) Countdown as a circular postmark stamp (text only [data-countdown], NO [data-cd-*] tiles) -->
+      <section class="pp-section pp-countdown-section" aria-labelledby="countdown-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Stamped for Spring</p>
+        <h2 id="countdown-title" class="pp-title pp-rv" data-scroll-reveal>Postmarked Countdown</h2>
+        <div class="pp-postmark-stamp pp-rv" data-scroll-reveal aria-label="Countdown to the wedding day">
+          <div class="pp-postmark-ring">
+            <span class="pp-postmark-city">PUNE · MAHARASHTRA</span>
+            <span class="pp-postmark-date">{shortStampDate}</span>
+            <p class="pp-countdown" data-countdown hidden></p>
+            <span class="pp-postmark-waves" aria-hidden="true">〰 〰 〰</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- (6) Gallery — art shown as postage stamps with perforated borders + lightbox -->
+      <section class="pp-section" aria-labelledby="gallery-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Keepsake Editions</p>
+        <h2 id="gallery-title" class="pp-title pp-rv" data-scroll-reveal>Stamped Keepsakes</h2>
+        <div class="pp-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="pp-stamp-frame pp-rv" data-scroll-reveal>
+              <div class="pp-stamp-inner">
+                <button
+                  type="button"
+                  class="pp-gallery-trigger"
+                  data-pp-gallery-item
+                  data-full={item.src}
+                  data-caption={item.caption}
+                  aria-label={`Enlarge: ${item.caption}`}
+                >
+                  <img
+                    src={item.src}
+                    srcset={srcsetFor(item.src)}
+                    sizes={idx === 0 ? artSizes : gallerySizes}
+                    alt={item.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <span class="pp-stamp-code">{item.code}</span>
+                  <span>{item.caption}</span>
+                </figcaption>
+              </div>
+            </figure>
+          ))}
+        </div>
+        <p class="pp-hint pp-rv" data-scroll-reveal>Select a postage stamp to inspect it closely</p>
+      </section>
+
+      <!-- (7) Wishes wall styled as pinned postcards -->
+      <section id="wishes" class="pp-section" aria-labelledby="wishes-title">
+        <p class="pp-kicker pp-rv" data-scroll-reveal>Postcards from Friends</p>
+        <h2 id="wishes-title" class="pp-title pp-rv" data-scroll-reveal data-en="Wishes wall" data-kn="ಶುಭಾಶಯಗಳ ಗೋಡೆ">Wishes wall</h2>
+        <p class="pp-lead pp-rv" data-scroll-reveal>Notes pinned to our writing board — add a postcard for Naina &amp; Vihaan.</p>
+        <ul class="pp-wishes-list pp-rv" data-scroll-reveal data-wishes-list>
+          <li class="wish-card">
+            <p>May your home always smell of monsoon rain, fresh roses, and paperbacks traded across the table.</p>
+            <span class="wish-author">— Meera Kaki, Pune</span>
+          </li>
+          <li class="wish-card">
+            <p>Still smiling over how a library book note turned into an April garden wedding. Congratulations!</p>
+            <span class="wish-author">— Kabir &amp; Tanya</span>
+          </li>
+          <li class="wish-card">
+            <p>Sending a stack of blank postcards for every anniversary still to come. Save us tea by the pergola!</p>
+            <span class="wish-author">— Rohan Mama, Nashik</span>
+          </li>
+        </ul>
+        <form class="pp-wish-form pp-rv" data-scroll-reveal data-wish-form>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="pp-btn pp-btn--solid">Pin a postcard wish (demo)</button>
+          <p class="pp-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- (9) Gift QR section #gift-qr (display-only) -->
+      <section id="gift-qr" class="pp-section" aria-labelledby="gift-qr-title">
+        <div class="pp-gift-card pp-rv" data-scroll-reveal>
+          <div class="pp-gift-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#33201f" />)}
+            </svg>
+          </div>
+          <div class="pp-gift-copy">
+            <p class="pp-gift-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="pp-title">Blessings &amp; gift QR</h2>
+            <p>No live payment ID, phone number or transfer link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (10) Blessing section [data-blessing] -->
+      <section class="pp-section pp-blessing" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="pp-card pp-blessing-card">
+          <div class="pp-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="pp-blessing-copy">
+            <h2 id="blessing-title" class="pp-title" data-en="A little blessing" data-kn="ಒಂದು ಚಿಕ್ಕ ಆಶೀರ್ವಾದ">
+              A little blessing
+            </h2>
+            <p class="pp-lead">Shower the couple with virtual rose petals in this demo.</p>
+            <button type="button" class="pp-btn pp-btn--solid" data-bless>Send a blessing</button>
+            <p class="pp-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- (11) Edit preview [data-edit-panel] -->
+      <section class="pp-section pp-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>
+            Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.
+          </p>
+          <form class="pp-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="pp-edit-message">
+              Invitation message
+              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+            </label>
+            <div class="pp-edit-preview">
+              <p class="pp-kicker">Live preview</p>
+              <p class="pp-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="pp-edit-actions">
+              <button class="pp-btn pp-btn--solid" type="submit">Update preview</button>
+              <button class="pp-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="pp-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="pp-demo-footer pp-wrap">
+      <p class="pp-mono">N ❦ V</p>
+      <p class="pp-footer-couple">
+        {template.title}<br />{formatDate(date)} · {template.venue ?? template.city}
+      </p>
+      <p class="pp-hashtag">#NainaWedsVihaan</p>
+      <div class="pp-demo-footer-bar">
+        <BrandLogo />
+        <a class="pp-made-with" href="/">Made with Shubhavele</a>
+        <div class="studio-footer-links">
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
+          <a href="/#collection">Browse more invitations</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="pp-music-fab"
+      type="button"
+      data-music
+      data-music-icon
+      data-pp-music-fab
+      aria-label="Play music"
+      aria-pressed="false"
+      hidden
+    >
+      <span class="pp-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="pp-lightbox"
+      data-pp-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="pp-lightbox-close" data-pp-lb-close type="button" aria-label="Close">✕</button>
+      <img data-pp-lb-img src={art.src} alt="" />
+      <p class="pp-lightbox-caption" data-pp-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../shared/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mainEl = root.querySelector<HTMLElement>('#main');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const cover = root.querySelector<HTMLElement>('[data-pp-cover]');
+    const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-pp-cover-open]');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-pp-music-fab]');
+
+    /* ---------- Cover delegation & MutationObserver ---------- */
+    let hideCoverTimer: number | undefined;
+    let wasOpened = false;
+
+    const applyCoverState = (opened: boolean, initial = false) => {
+      window.clearTimeout(hideCoverTimer);
+      hideCoverTimer = undefined;
+      if (!cover || !mainEl) return;
+
+      if (opened) {
+        document.body.classList.remove('pp-locked');
+        if (musicFab) musicFab.hidden = false;
+
+        const instant =
+          reducedMotion.matches ||
+          initial ||
+          scene?.classList.contains('skipped') ||
+          scene?.dataset.instantOpen === 'true';
+        if (instant) {
+          cover.classList.add('pp-cover--open', 'pp-cover--gone');
+          cover.classList.remove('pp-cover--playing');
+          cover.hidden = true;
+          if (!initial && document.activeElement === coverOpenBtn) {
+            heroOpenBtn?.focus({ preventScroll: true });
+          }
+        } else {
+          cover.classList.add('pp-cover--open');
+          hideCoverTimer = window.setTimeout(() => {
+            cover.classList.add('pp-cover--gone');
+            cover.classList.remove('pp-cover--playing');
+            cover.hidden = true;
+            if (document.activeElement === coverOpenBtn) {
+              heroOpenBtn?.focus({ preventScroll: true });
+            }
+          }, 320);
+        }
+      } else {
+        cover.hidden = false;
+        cover.classList.remove('pp-cover--open', 'pp-cover--gone', 'pp-cover--playing');
+        document.body.classList.add('pp-locked');
+        if (musicFab) musicFab.hidden = true;
+        if (!initial && mainEl.contains(document.activeElement)) {
+          coverOpenBtn?.focus({ preventScroll: true });
+        }
+        if (scene?.classList.contains('opening') && !reducedMotion.matches) {
+          void cover.offsetWidth;
+          cover.classList.add('pp-cover--playing');
+        }
+      }
+    };
+
+    if (cover && scene && document.documentElement.classList.contains('js')) {
+      wasOpened = scene.classList.contains('opened');
+      applyCoverState(wasOpened, true);
+
+      const observer = new MutationObserver(() => {
+        const isOpened = scene.classList.contains('opened');
+        if (isOpened === wasOpened) return;
+        wasOpened = isOpened;
+        applyCoverState(isOpened, false);
+      });
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      coverOpenBtn?.addEventListener('click', () => {
+        heroOpenBtn?.click();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-pp-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-pp-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-pp-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-pp-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-pp-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Slide + book page-turn flip with drag-to-peek & interruptible spring ---------- */
+    const leaf = scene?.querySelector<HTMLElement>('[data-pp-leaf]');
+    const flipBtn = root.querySelector<HTMLButtonElement>('[data-flip]');
+    const sceneBack = scene?.querySelector<HTMLElement>('[data-scene-back]');
+    const backContent = scene?.querySelector<HTMLElement>('[data-pp-back-content]');
+    const shadeFront = scene?.querySelector<HTMLElement>('[data-pp-shade-front]');
+    const shadeBack = scene?.querySelector<HTMLElement>('[data-pp-shade-back]');
+    const spineShadow = scene?.querySelector<HTMLElement>('[data-pp-spine-shadow]');
+    const edgeShadow = scene?.querySelector<HTMLElement>('[data-pp-edge-shadow]');
+
+    if (scene && leaf && flipBtn && sceneBack) {
+      const FLIP_CURVE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+      const SPRING_RESPONSE = 0.4;
+      const SPRING_DAMPING = 0.8;
+      const OMEGA = (2 * Math.PI) / SPRING_RESPONSE;
+      const STIFFNESS = OMEGA * OMEGA;
+      const DAMPING_COEFF = 2 * SPRING_DAMPING * OMEGA;
+
+      let currentAngle = scene.classList.contains('flipped') ? -180 : 0;
+      let currentVelocity = 0;
+      let springRaf = 0;
+      let cssSyncRaf = 0;
+      let internalFlipSync = false;
+      let dragging:
+        | { id: number; startX: number; startAngle: number; samples: { t: number; x: number }[] }
+        | undefined;
+
+      const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+      const applyVisualsFromAngle = (angle: number) => {
+        const absAngle = Math.abs(angle);
+        const turnFrac = clamp(absAngle / 180, 0, 1);
+        const edgeProx = Math.sin(turnFrac * Math.PI);
+        const pastMid = absAngle >= 90;
+        scene.classList.toggle('pp-scene--past-mid', pastMid);
+
+        const shadeOpacity = (0.42 * edgeProx).toFixed(3);
+        if (shadeFront) shadeFront.style.opacity = shadeOpacity;
+        if (shadeBack) shadeBack.style.opacity = shadeOpacity;
+        if (spineShadow) spineShadow.style.opacity = (0.48 * edgeProx).toFixed(3);
+        if (edgeShadow) {
+          edgeShadow.style.opacity = (0.52 * edgeProx).toFixed(3);
+          edgeShadow.style.transform = `scaleX(${Math.max(0.04, Math.abs(Math.cos(turnFrac * Math.PI))).toFixed(3)})`;
+        }
+        if (backContent) {
+          const backAlpha = clamp((absAngle - 86) / 34, 0, 1);
+          backContent.style.opacity = backAlpha.toFixed(3);
+        }
+      };
+
+      const clearVisualOverrides = () => {
+        if (shadeFront) shadeFront.style.opacity = '';
+        if (shadeBack) shadeBack.style.opacity = '';
+        if (spineShadow) spineShadow.style.opacity = '';
+        if (edgeShadow) {
+          edgeShadow.style.opacity = '';
+          edgeShadow.style.transform = '';
+        }
+        if (backContent) backContent.style.opacity = '';
+      };
+
+      const readComputedAngle = (): number => {
+        const raw = getComputedStyle(leaf).transform;
+        if (!raw || raw === 'none') return scene.classList.contains('flipped') ? -180 : 0;
+        const m3 = raw.match(/^matrix3d\(([^)]+)\)$/);
+        if (m3) {
+          const v = m3[1].split(',').map((n) => parseFloat(n.trim()));
+          if (v.length === 16 && Number.isFinite(v[0]) && Number.isFinite(v[8])) {
+            const cos = clamp(v[0], -1, 1);
+            const deg = (Math.acos(cos) * 180) / Math.PI;
+            return v[8] > 0.0001 ? deg : -deg;
+          }
+        }
+        return scene.classList.contains('flipped') ? -180 : 0;
+      };
+
+      const writeLeafTransform = (angle: number) => {
+        const txPct = (-angle / 180) * 100;
+        leaf.style.transform = `translateX(${txPct.toFixed(3)}%) rotateY(${angle.toFixed(3)}deg)`;
+        applyVisualsFromAngle(angle);
+      };
+
+      const stopCssWatcher = () => {
+        if (cssSyncRaf) {
+          window.cancelAnimationFrame(cssSyncRaf);
+          cssSyncRaf = 0;
+        }
+      };
+
+      const stopSpring = () => {
+        if (springRaf) {
+          window.cancelAnimationFrame(springRaf);
+          springRaf = 0;
+        }
+      };
+
+      const setFlipState = (flipped: boolean) => {
+        internalFlipSync = true;
+        scene.classList.toggle('flipped', flipped);
+        scene.classList.toggle('pp-scene--past-mid', flipped);
+        flipBtn.setAttribute('aria-pressed', String(flipped));
+        flipBtn.textContent = flipped ? 'See the front' : 'See the back';
+        sceneBack.setAttribute('aria-hidden', String(!flipped));
+        window.queueMicrotask(() => {
+          internalFlipSync = false;
+        });
+      };
+
+      const settleAt = (targetAngle: number) => {
+        stopSpring();
+        stopCssWatcher();
+        currentAngle = targetAngle;
+        currentVelocity = 0;
+        const flipped = targetAngle <= -90;
+        setFlipState(flipped);
+        leaf.style.transition = '';
+        leaf.style.transform = '';
+        scene.classList.remove('pp-scene--busy', 'pp-scene--dragging');
+        clearVisualOverrides();
+      };
+
+      const startCssWatcher = (durationMs: number, targetAngle: number) => {
+        stopCssWatcher();
+        const startedAt = performance.now();
+        scene.classList.add('pp-scene--busy');
+        const tick = () => {
+          currentAngle = readComputedAngle();
+          applyVisualsFromAngle(currentAngle);
+          if (performance.now() - startedAt < durationMs + 60 && !dragging && !springRaf) {
+            cssSyncRaf = window.requestAnimationFrame(tick);
+          } else if (!dragging && !springRaf) {
+            settleAt(targetAngle);
+          }
+        };
+        cssSyncRaf = window.requestAnimationFrame(tick);
+      };
+
+      const runSpringTo = (targetAngle: number, initialVelocity: number) => {
+        stopSpring();
+        stopCssWatcher();
+        scene.classList.add('pp-scene--busy');
+        scene.classList.remove('pp-scene--dragging');
+        leaf.style.transition = 'none';
+        currentVelocity = initialVelocity;
+        const flipped = targetAngle <= -90;
+        setFlipState(flipped);
+        let lastTime = performance.now();
+
+        const step = (now: number) => {
+          let remaining = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+          while (remaining > 0) {
+            const dt = Math.min(0.016, remaining);
+            remaining -= dt;
+            const force = -STIFFNESS * (currentAngle - targetAngle);
+            const accel = force - DAMPING_COEFF * currentVelocity;
+            currentVelocity += accel * dt;
+            currentAngle += currentVelocity * dt;
+          }
+          writeLeafTransform(currentAngle);
+
+          if (Math.abs(currentAngle - targetAngle) < 0.15 && Math.abs(currentVelocity) < 1.5) {
+            settleAt(targetAngle);
+            return;
+          }
+          springRaf = window.requestAnimationFrame(step);
+        };
+        springRaf = window.requestAnimationFrame(step);
+      };
+
+      let lastObservedFlipped = scene.classList.contains('flipped');
+      const flipClassObserver = new MutationObserver(() => {
+        const flipped = scene.classList.contains('flipped');
+        if (flipped === lastObservedFlipped) return;
+        lastObservedFlipped = flipped;
+        if (internalFlipSync || dragging) return;
+        stopSpring();
+        stopCssWatcher();
+        const targetAngle = flipped ? -180 : 0;
+        if (reducedMotion.matches) {
+          settleAt(targetAngle);
+          return;
+        }
+        const fromAngle = cssSyncRaf ? readComputedAngle() : currentAngle;
+        const durationSec = flipped ? 0.8 : 0.5;
+        leaf.style.transition = 'none';
+        writeLeafTransform(fromAngle);
+        void leaf.offsetWidth;
+        scene.classList.add('pp-scene--busy');
+        leaf.style.transition = `transform ${durationSec}s ${FLIP_CURVE}`;
+        const txPct = flipped ? 100 : 0;
+        leaf.style.transform = `translateX(${txPct}%) rotateY(${targetAngle}deg)`;
+        startCssWatcher(durationSec * 1000, targetAngle);
+      });
+      flipClassObserver.observe(scene, { attributes: true, attributeFilter: ['class'] });
+
+      scene.addEventListener('pointerdown', (event) => {
+        if (reducedMotion.matches) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        const liveAngle = springRaf ? currentAngle : readComputedAngle();
+        stopSpring();
+        stopCssWatcher();
+        leaf.style.transition = 'none';
+        currentAngle = liveAngle;
+        currentVelocity = 0;
+        writeLeafTransform(currentAngle);
+        scene.classList.add('pp-scene--busy', 'pp-scene--dragging');
+        scene.setPointerCapture(event.pointerId);
+        dragging = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startAngle: currentAngle,
+          samples: [{ t: performance.now(), x: event.clientX }],
+        };
+      });
+
+      scene.addEventListener('pointermove', (event) => {
+        if (!dragging || event.pointerId !== dragging.id) return;
+        const now = performance.now();
+        dragging.samples.push({ t: now, x: event.clientX });
+        while (dragging.samples.length > 8 && now - dragging.samples[0].t > 120) {
+          dragging.samples.shift();
+        }
+        const width = Math.max(200, scene.clientWidth - 20);
+        const dx = event.clientX - dragging.startX;
+        const raw = dragging.startAngle + (dx / width) * 180;
+        if (raw > 0) {
+          currentAngle = raw * 0.2;
+        } else if (raw < -180) {
+          currentAngle = -180 + (raw + 180) * 0.2;
+        } else {
+          currentAngle = raw;
+        }
+        writeLeafTransform(currentAngle);
+      });
+
+      const releaseDrag = (event: PointerEvent) => {
+        if (!dragging || event.pointerId !== dragging.id) return;
+        const samples = dragging.samples;
+        const width = Math.max(200, scene.clientWidth - 20);
+        dragging = undefined;
+        let velocity = 0;
+        const releaseTime = performance.now();
+        if (samples.length >= 2 && releaseTime - samples[samples.length - 1].t <= 110) {
+          const newest = samples[samples.length - 1];
+          const oldest = samples[0];
+          const dtSec = Math.max(0.016, (newest.t - oldest.t) / 1000);
+          const dx = newest.x - oldest.x;
+          velocity = ((dx / width) * 180) / dtSec;
+        }
+        const projected = currentAngle + (velocity / 1000) * (0.998 / (1 - 0.998));
+        const targetAngle = projected < -90 ? -180 : 0;
+        lastObservedFlipped = targetAngle <= -90;
+        runSpringTo(targetAngle, velocity);
+      };
+
+      scene.addEventListener('pointerup', releaseDrag);
+      scene.addEventListener('pointercancel', releaseDrag);
+
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) {
+          dragging = undefined;
+          settleAt(scene.classList.contains('flipped') ? -180 : 0);
+        }
+      });
+    }
+  }
+</script>

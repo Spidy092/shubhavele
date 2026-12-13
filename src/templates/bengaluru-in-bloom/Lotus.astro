@@ -1,0 +1,11 @@
+<svg aria-hidden="true" class="bloom-lotus" viewBox="-92 -22 184 42" fill="none" stroke="currentColor" stroke-width="1.2">
+  {[-1, 1].map(s => (
+    <g transform={`scale(${s} 1)`}>
+      <path d="M0 14Q31 14 47 -4T86 -11 M32 6Q43 2 52 4T73 -4M19 11Q17 1 32 -7"/>
+      {[[22,2,4],[34,5,55],[47,-5,20],[56,4,99],[72,-9,66]].map(([x,y,a]) => (
+        <path transform={`translate(${x} ${y}) rotate(${a})`} d="M0 0Q-7-4 0-13Q6-4 0 0" fill="currentColor"/>
+      ))}
+    </g>
+  ))}
+  <path d="M0 8Q-18-5 0-20Q18-5 0 8M0 8Q-13 8-16-8Q-5-6 0 8M0 8Q13 8 16-8Q5-6 0 8" stroke-width="1.6"/>
+</svg>

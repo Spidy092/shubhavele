@@ -1,0 +1,605 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
+import './styles.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, milestones } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 760px) calc(100vw - 40px), 320px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+const eventTimeFormatted = `${formatTime(localDate.split('T')[1])} IST`;
+
+const venueParts = (template.venue ?? template.city).split(',').map((p) => p.trim());
+const venueHeading = venueParts[0] || 'Cubbon Park';
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+
+const detailsArt = gallery?.[0] ?? art;
+const picnicArt = gallery?.[1] ?? story?.art ?? art;
+
+const galleryItems = [
+  { src: art.src, alt: art.alt, caption: 'A fox beside the seven-candle cake' },
+  { src: detailsArt.src, alt: detailsArt.alt, caption: 'Mushrooms & ferns in the clearing' },
+  { src: picnicArt.src, alt: picnicArt.alt, caption: 'Picnic table under yellow pennants' },
+];
+
+const partyNotes = [
+  'Meet by the bamboo grove entrance with sun hats ready',
+  'Treasure clues, ring toss & fox-trail races on the grass',
+  'Seven candles, chocolate cake & lemonade under the trees',
+];
+
+const qrRects: [number, number, number, number][] = [
+  [10, 10, 30, 6], [10, 34, 30, 6], [10, 16, 6, 18], [34, 16, 6, 18], [18, 18, 14, 14],
+  [90, 10, 30, 6], [90, 34, 30, 6], [90, 16, 6, 18], [114, 16, 6, 18], [98, 18, 14, 14],
+  [10, 90, 30, 6], [10, 114, 30, 6], [10, 96, 6, 18], [34, 96, 6, 18], [18, 98, 14, 14],
+  [48, 12, 8, 8], [64, 12, 8, 8], [56, 24, 16, 8], [48, 38, 8, 8], [72, 38, 8, 8],
+  [14, 50, 8, 8], [30, 50, 16, 8], [56, 50, 18, 18], [82, 50, 12, 8], [106, 50, 12, 8],
+  [14, 68, 12, 8], [38, 68, 8, 16], [84, 68, 16, 8], [110, 68, 8, 16],
+  [48, 84, 16, 8], [72, 84, 8, 16], [90, 90, 16, 16], [112, 92, 8, 14],
+  [48, 106, 8, 14], [64, 106, 16, 8], [88, 112, 14, 8], [110, 112, 10, 8],
+];
+const metaDescription = getTemplateMetaDescription(template);
+---
+<Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div
+    class="wb"
+    data-invitation
+    data-wedding
+    data-chapter-opening
+    data-date={date}
+    data-duration={opening.duration}
+    data-autoplay-ms="3400"
+  >
+    <canvas
+      class="wb-ambient-canvas"
+      data-ambient-particles
+      data-ambient-kind="leaves-fireflies"
+      data-ambient-colors="#5a6b3a,#7a9a4d,#6b4a2f,#d97b2f,#f5b921"
+      aria-hidden="true"
+    ></canvas>
+    <main class="wb-main" id="main">
+      <!-- 1. Hero (Book chapter opening, NO full-screen cover) -->
+      <section class="wb-section wb-hero" aria-labelledby="invite-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>A Storybook Birthday</p>
+        <h1 id="invite-title" class="wb-hero-title wb-rv" data-event-title data-scroll-reveal>{template.title}</h1>
+        <p class="wb-hero-sub wb-rv" data-scroll-reveal>{template.subtitle}</p>
+
+        <figure
+          id="opening-scene"
+          class="wb-scene wb-rv"
+          data-scene={opening.type}
+          data-cover-alt={art.alt}
+          style={`--sequence:${opening.duration}ms`}
+         data-scroll-reveal>
+          <img
+            class="wb-cover-art"
+            src={art.src}
+            srcset={srcsetFor(art.src)}
+            sizes={artSizes}
+            alt={art.alt}
+            width="506"
+            height="506"
+            fetchpriority="high"
+          />
+          {story?.art && (
+            <img
+              class="wb-chapter-art"
+              data-opening-art
+              src={story.art.src}
+              srcset={srcsetFor(story.art.src)}
+              sizes={artSizes}
+              alt={story.art.alt}
+              width="506"
+              height="506"
+            />
+          )}
+          <div class="wb-scene-decoration" aria-hidden="true">
+            <span class="layer-left">
+              <img
+                src={art.src}
+                srcset={srcsetFor(art.src)}
+                sizes={artSizes}
+                alt=""
+                width="506"
+                height="506"
+              />
+            </span>
+          </div>
+          <figcaption class="wb-scene-caption">{template.scene}</figcaption>
+        </figure>
+
+        <div class="wb-stage-actions">
+          <button type="button" class="wb-text-action wb-open-link" data-open aria-controls="opening-scene" hidden>
+            {opening.label}
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Countdown (Round wooden tiles + countdown line) -->
+      <section class="wb-section" aria-labelledby="countdown-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Save the Afternoon</p>
+        <h2 id="countdown-title" class="wb-title wb-rv" data-scroll-reveal>Counting Down to Cake</h2>
+        <div class="wb-count-grid wb-rv" role="timer" aria-label="Countdown to the birthday party" data-scroll-reveal>
+          <div class="wb-wood-tile"><span class="wb-num" data-cd-days>--</span><span class="wb-lbl">Days</span></div>
+          <div class="wb-wood-tile"><span class="wb-num" data-cd-hours>--</span><span class="wb-lbl">Hours</span></div>
+          <div class="wb-wood-tile"><span class="wb-num" data-cd-mins>--</span><span class="wb-lbl">Mins</span></div>
+          <div class="wb-wood-tile"><span class="wb-num" data-cd-secs>--</span><span class="wb-lbl">Secs</span></div>
+        </div>
+        <p class="wb-countdown wb-rv" data-countdown hidden data-scroll-reveal></p>
+        <details class="round-date"><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</time> · <span data-event-venue>{template.venue ?? template.city}</span></p></details>
+        <a class="round-calendar" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="round-meet" aria-labelledby="round-meet-title"><h2 id="round-meet-title">Meet the birthday girl</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
+
+      <!-- 3. The Party Plan (Playful timeline with game/cake icons) -->
+      <section class="wb-section" aria-labelledby="party-plan-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Afternoon Schedule</p>
+        <h2 id="party-plan-title" class="wb-title wb-rv" data-scroll-reveal>The Party Plan</h2>
+        <ol class="wb-plan-list wb-rv" data-scroll-reveal>
+          {template.schedule.map((entry, idx) => (
+            <li class="wb-plan-item">
+              <span class="wb-plan-icon" aria-hidden="true">
+                {idx === 0 && (
+                  <svg width="26" height="26" viewBox="0 0 26 26">
+                    <circle cx="13" cy="13" r="10" fill="#bcd8e8" stroke="#6b4a2f" stroke-width="1.8" />
+                    <path d="M9 14 L13 8 L17 14 L13 18 Z" fill="#4a6b3a" />
+                  </svg>
+                )}
+                {idx === 1 && (
+                  <svg width="26" height="26" viewBox="0 0 26 26">
+                    <polygon points="13,3 16,10 23,10 17,15 19,22 13,18 7,22 9,15 3,10 10,10" fill="#d97b2f" stroke="#6b4a2f" stroke-width="1.5" />
+                  </svg>
+                )}
+                {idx >= 2 && (
+                  <svg width="26" height="26" viewBox="0 0 26 26">
+                    <rect x="5" y="12" width="16" height="9" rx="2" fill="#fbf3df" stroke="#6b4a2f" stroke-width="1.8" />
+                    <path d="M13 5 V10" stroke="#d97b2f" stroke-width="2" stroke-linecap="round" />
+                    <circle cx="13" cy="4" r="2" fill="#d97b2f" />
+                  </svg>
+                )}
+              </span>
+              <div class="wb-plan-body">
+                <time datetime={entry.time}>{formatTime(entry.time)} IST</time>
+                <h3>{entry.label}</h3>
+                <p class="wb-plan-note">
+                  {partyNotes[idx] ?? 'Fun and games under the park trees.'}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div class="wb-btn-row wb-rv" data-scroll-reveal>
+          <a
+            class="wb-btn wb-btn--solid"
+            data-calendar={template.id}
+            download={`${template.id}.ics`}
+            href={`/invitations/${template.id}.ics`}
+          >
+            Add to calendar
+          </a>
+        </div>
+      </section>
+
+      <!-- 4. The Woods (Venue) -->
+      <section class="wb-section" aria-labelledby="woods-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Where to Find Us</p>
+        <h2 id="woods-title" class="wb-title wb-rv" data-scroll-reveal>The Woods</h2>
+        <div class="wb-woods-card wb-rv" data-scroll-reveal>
+          <div class="wb-woods-art">
+            <img
+              src={picnicArt.src}
+              srcset={srcsetFor(picnicArt.src)}
+              sizes={artSizes}
+              alt={picnicArt.alt}
+              width="506"
+              height="506"
+              loading="lazy"
+            />
+          </div>
+          <div class="wb-woods-copy">
+            <p class="wb-woods-name">{venueHeading}</p>
+            <p class="wb-woods-city">{template.city}</p>
+            <p class="wb-lead">
+              Look for the yellow pennants beside the big rain tree lawn. Stroller friendly and shady all afternoon.
+            </p>
+            {directions && (
+              <div class="wb-btn-row wb-btn-row--left">
+                <a class="wb-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                  Open in Google Maps
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Follow the Fox (Story milestones by age, fox-track dotted path) -->
+      <section class="wb-section" aria-labelledby="story-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Seven Years in the Woods</p>
+        <h2 id="story-title" class="wb-title wb-rv" data-scroll-reveal>Follow the Fox</h2>
+        <p class="wb-lead wb-rv" data-scroll-reveal>{story?.body ?? template.description}</p>
+        {milestones && milestones.length > 0 && (
+          <div class="wb-fox-track wb-rv" data-scroll-reveal>
+            {milestones.map((m) => (
+              <article class="wb-milestone">
+                <span class="wb-paw-dot" aria-hidden="true"></span>
+                <span class="wb-yr">{m.year}</span>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <!-- 6. From the Woods (Gallery) -->
+      <section class="wb-section" aria-labelledby="gallery-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Storybook Pages</p>
+        <h2 id="gallery-title" class="wb-title wb-rv" data-scroll-reveal>From the Woods</h2>
+        <div class="wb-gallery">
+          {galleryItems.map((item, idx) => (
+            <figure class="wb-rv" data-scroll-reveal>
+              <button
+                type="button"
+                class="wb-gallery-trigger"
+                data-wb-gallery-item
+                data-full={item.src}
+                data-caption={item.caption}
+                aria-label={`Enlarge: ${item.caption}`}
+              >
+                <img
+                  src={item.src}
+                  srcset={srcsetFor(item.src)}
+                  sizes={idx === 0 ? artSizes : gallerySizes}
+                  alt={item.alt}
+                  width="506"
+                  height="506"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>{item.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="wb-hint wb-rv" data-scroll-reveal>Tap any picture to view it full size</p>
+      </section>
+
+      <!-- 6b. Bark/leaf-green scratch revealing the birthday wish -->
+      <section class="wb-section wb-scratch-section" aria-labelledby="scratch-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Fox’s Secret</p>
+        <h2 id="scratch-title" class="wb-title wb-rv" data-scroll-reveal>Scratch for a Birthday Wish</h2>
+        <p class="wb-lead wb-rv" data-scroll-reveal>Drag across the woodland leaf foil for a note from Tara’s picnic.</p>
+        <div
+          class="wb-scratch-wrap wb-rv"
+          data-scratch-card
+          data-scratch-label="✦ SCRATCH THE LEAF FOIL ✦"
+          data-scratch-sublabel="drag across the leaf foil"
+          data-scratch-colors="#4a6b3a,#6b4a2f,#344e29"
+          data-scratch-ink="#fbf3df"
+          data-scratch-accent="rgba(251, 243, 223, 0.22)"
+          data-scratch-threshold="42"
+          data-scratch-revealed-text="Revealed — see you under the trees!"
+         data-scroll-reveal>
+          <div class="wb-scratch-under" data-scratch-under>
+            <p class="wb-kicker">{story?.title ?? 'Follow the fox'}</p>
+            <p class="wb-scratch-wish">{story?.body ?? template.description}</p>
+            <p class="wb-scratch-meta">{formatDate(date)} · {template.venue ?? template.city}</p>
+          </div>
+          <canvas
+            class="wb-scratch-canvas"
+            data-scratch-canvas
+            aria-label="Scratch card — drag to reveal the birthday wish"
+          ></canvas>
+        </div>
+        <div class="wb-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+        <p class="wb-hint" data-scratch-hint>Drag across the leaf foil to reveal</p>
+      </section>
+
+      <!-- 7. Event Details (#details) -->
+      <section class="wb-section" id="details" aria-labelledby="details-title">
+        <div class="wb-guest-panel wb-rv" data-guest-panel data-scroll-reveal>
+          <p class="wb-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+        </div>
+
+        <h2 id="details-title" class="wb-title" tabindex="-1">You’re invited.</h2>
+        <p class="wb-lead" data-event-description>{template.description}</p>
+
+        <div class="wb-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        <p role="status" class="wb-status" data-status></p>
+
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+        <div class="wb-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="wb-paper-card">
+              <h3>Schedule</h3>
+              <p class="wb-timezone">India Standard Time</p>
+              <ol class="wb-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="wb-paper-card">
+            <h3>Venue</h3>
+            <p class="wb-venue-text" data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <div class="wb-venue-actions">
+              <a
+                class="wb-utility"
+                data-calendar={template.id}
+                download={`${template.id}.ics`}
+                href={`/invitations/${template.id}.ics`}
+              >
+                Add to calendar
+              </a>
+              <a class="wb-text-action" data-directions href={directions || undefined} hidden={!directions}>
+                Get directions
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Birthday Wishes (shared data-wishes-list / data-wish-form) -->
+      <section class="wb-section" id="wishes" aria-labelledby="wishes-title">
+        <p class="wb-kicker wb-rv" data-scroll-reveal>Notes for Tara</p>
+        <h2 id="wishes-title" class="wb-title wb-rv" data-scroll-reveal>Birthday Wishes</h2>
+        <ul class="wb-wishes-list wb-rv" data-wishes-list data-scroll-reveal>
+          <li class="wish-card">
+            <p>Happy seventh birthday, Tara! Save the best leaf crown for me at Cubbon Park.</p>
+            <span class="wish-author">— Aarav &amp; Maya</span>
+          </li>
+          <li class="wish-card">
+            <p>Seven candles already! Bringing extra bubbles and pinecone badges for the games.</p>
+            <span class="wish-author">— Priya Aunty, Indiranagar</span>
+          </li>
+          <li class="wish-card">
+            <p>Watch out for the sneaky fox near the cake table — happy birthday!</p>
+            <span class="wish-author">— Grandpa Mohan</span>
+          </li>
+        </ul>
+        <form class="wb-paper-card wb-wish-form wb-rv" data-wish-form data-scroll-reveal>
+          <label>
+            <span>Your name</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>Your wish</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="wb-btn wb-btn--solid">Leave a wish (demo)</button>
+          <p class="wb-wish-status" role="status" data-wish-status></p>
+        </form>
+      </section>
+
+      <!-- 10. Gift QR ("Birthday gifts" copy, display-only) -->
+      <section class="wb-section" id="gift-qr" aria-labelledby="gift-qr-title">
+        <div class="wb-paper-card wb-upi-card wb-rv" data-scroll-reveal>
+          <div class="wb-upi-qr-frame">
+            <svg viewBox="0 0 130 130" width="120" height="120" role="img" aria-label="Decorative display-only QR placeholder">
+              <rect width="130" height="130" fill="#ffffff" />
+              {qrRects.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} fill="#4a6b3a" />)}
+            </svg>
+          </div>
+          <div class="wb-upi-copy">
+            <p class="wb-upi-badge">Demo placeholder — display only, no real payment</p>
+            <h2 id="gift-qr-title" class="wb-title">Birthday gifts</h2>
+            <p>Your presence under the trees is the biggest gift! No live payment ID, phone number or payment link is connected in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Birthday Cheer (reworded blessing section, keeps data-blessing mechanics) -->
+      <section class="wb-section" aria-labelledby="blessing-title" data-blessing hidden>
+        <div class="wb-paper-card wb-blessing-card">
+          <div class="wb-blessing-petals" aria-hidden="true" data-petals></div>
+          <div class="wb-blessing-copy">
+            <h2 id="blessing-title" class="wb-title">Send a birthday cheer</h2>
+            <p class="wb-lead">Toss a handful of woodland confetti for Tara’s seventh birthday in this demo.</p>
+            <button type="button" class="wb-btn wb-btn--solid" data-bless>Send a cheer</button>
+            <p class="wb-blessing-status" role="status" data-blessing-status></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. Edit panel -->
+      <section class="wb-section wb-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="wb-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="wb-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="wb-edit-preview">
+              <p class="wb-kicker">Live preview</p>
+              <p class="wb-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {eventTimeFormatted}</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="wb-edit-actions">
+              <button class="wb-btn wb-btn--solid" type="submit">Update preview</button>
+              <button class="wb-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="wb-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="wb-demo-footer wb-wrap">
+      <div class="wb-demo-footer-bar">
+        <BrandLogo />
+        <div class="studio-footer-links">
+          <a class="wb-made-with" href="/">Made with Shubhavele</a>
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
+          <a href="/#collection">Browse more invitations</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Floating music button -->
+    <button
+      class="wb-music-fab"
+      type="button"
+      data-wb-music-fab
+      data-music
+      data-music-icon
+      aria-label="Play music"
+      aria-pressed="false"
+      hidden
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="6" cy="18" r="3" fill="currentColor" />
+        <circle cx="18" cy="16" r="3" fill="currentColor" />
+      </svg>
+    </button>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="wb-lightbox"
+      data-wb-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged artwork"
+      hidden
+    >
+      <button class="wb-lightbox-close" data-wb-lb-close type="button" aria-label="Close">✕</button>
+      <img data-wb-lb-img src={art.src} alt="" />
+      <p class="wb-lightbox-caption" data-wb-lb-caption></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation } from '../shared/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-wb-music-fab]');
+
+    /* ---------- Scroll reveal (JS-gated) ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.wb-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.1 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Gallery lightbox ---------- */
+    const lightbox = root.querySelector<HTMLElement>('[data-wb-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-wb-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-wb-lb-caption]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-wb-lb-close]');
+    let lastGalleryTrigger: HTMLElement | null = null;
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastGalleryTrigger?.focus({ preventScroll: true });
+      lastGalleryTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || !lbImg) return;
+      const img = trigger.querySelector('img');
+      lastGalleryTrigger = trigger;
+      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-wb-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    /* ---------- Floating music button visibility (direct [data-music]) ---------- */
+    if (musicFab) {
+      musicFab.hidden = false;
+    }
+
+    /* ---------- Sync secondary [data-directions] & [data-calendar] links ---------- */
+    const syncAttributeGroup = (selector: string, attrs: string[]) => {
+      const links = [...root.querySelectorAll<HTMLAnchorElement>(selector)];
+      if (links.length < 2) return;
+      const primary = links[0];
+      const syncAll = () => {
+        for (let i = 1; i < links.length; i += 1) {
+          const target = links[i];
+          const href = primary.getAttribute('href');
+          if (href === null) target.removeAttribute('href');
+          else target.setAttribute('href', href);
+          target.hidden = primary.hidden;
+        }
+      };
+      const syncObserver = new MutationObserver(syncAll);
+      syncObserver.observe(primary, { attributes: true, attributeFilter: attrs });
+    };
+
+    syncAttributeGroup('[data-directions]', ['href', 'hidden']);
+    syncAttributeGroup('[data-calendar]', ['href']);
+  }
+</script>

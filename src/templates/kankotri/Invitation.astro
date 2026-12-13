@@ -1,0 +1,189 @@
+---
+import Base from '../../layouts/Base.astro';
+import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
+import './styles.css';
+
+const { template } = Astro.props as { template: Template };
+const { art, assets, title, date, venue, city, opening, families, story, milestones = [], events = [] } = template;
+const [first, second] = title.split(' & ');
+const photo = assets?.couple ?? art;
+const venuePhoto = assets?.venue;
+const shortDate = (day: string) => new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
+}).format(new Date(`${day}T00:00:00+05:30`));
+const dateTime = formatTime(new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata',
+}).format(new Date(date))).toUpperCase();
+const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue ?? city)}`;
+---
+<Base title={`${title} | Kankotri | Shubhavele`} description={getTemplateMetaDescription(template)} image={photo.src} imageAlt={photo.alt} templateName={template.name} demo>
+  <div class="kan" data-invitation data-wedding data-date={date}>
+    <header class="kan-header">
+      <a href="/" class="kan-brand">Shubhavele</a>
+      <span class="kan-kicker">Kankotri &nbsp; / &nbsp; Ahmedabad</span>
+      <button data-music data-music-icon hidden type="button" aria-label="Play music" aria-pressed="false">♪</button>
+    </header>
+    <audio data-audio preload="none" loop src="/audio/bollywood-romance.mp3"></audio>
+    <main id="main">
+      <section class="kan-hero" aria-labelledby="kan-title">
+        <div class="kan-paper">
+          <div class="kan-letter" id="kan-letter">
+            <p class="kan-kicker">A letter from the pol <span aria-hidden="true">·</span> P &amp; H</p>
+            <h1 id="kan-title" data-event-title tabindex="-1"><span>{first}</span><i>&amp;</i><span>{second}</span></h1>
+            <p class="kan-intro">With their families, Parth and Hetvi invite you to celebrate in Ahmedabad.</p>
+            <div class="kan-line">
+              <p><time datetime={date} data-event-date>{formatDate(date)}, {dateTime} IST</time><br />{venue}</p>
+              <a class="kan-action" href="#details">Read the programme <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+          <div class="kan-envelope" data-kan-cover hidden>
+            <div class="kan-flap kan-flap--top" aria-hidden="true"></div>
+            <div class="kan-flap kan-flap--bottom" aria-hidden="true"></div>
+            <button type="button" class="kan-open" data-kan-open aria-controls="kan-letter" aria-expanded="false">
+              <span class="kan-seal" aria-hidden="true">P &amp; H</span>
+              <span>{opening.label}</span>
+              <small>{opening.hint}</small>
+            </button>
+            <a class="kan-skip" data-kan-skip href="#details">Skip opening</a>
+          </div>
+        </div>
+        <figure class="kan-postcard">
+          <img src={photo.src} alt={photo.alt} width="506" height="506" fetchpriority="high" />
+          <figcaption>From the pol, with love.</figcaption>
+        </figure>
+      </section>
+
+      <section id="details" class="kan-section kan-programme" aria-labelledby="kan-programme-title">
+        <div class="kan-frame kan-programme-head">
+          <p class="kan-kicker">The programme</p><h2 id="kan-programme-title" tabindex="-1">Come celebrate with us.</h2>
+          <p>{families?.groom} <span aria-hidden="true">·</span> {families?.bride}</p>
+        </div>
+        <div class="kan-events">
+          {events.map((event, index) => (
+            <article class="kan-event">
+              <p class="kan-kicker">No. 0{index + 1}</p>
+              <h3>{event.label}</h3>
+              <p><time datetime={`${event.date}T${event.time}:00+05:30`}>{shortDate(event.date)} · {formatTime(event.time).toUpperCase()} IST</time></p>
+              <p>{event.venue}</p>{event.dressCode && <p class="kan-dress">Dress: {event.dressCode}</p>}
+            </article>
+          ))}
+        </div>
+        <div class="kan-actions"><a class="kan-action" href={directions}>Get directions</a><a class="kan-action kan-secondary" href="/invitations/kankotri.ics">Add to calendar</a></div>
+      </section>
+      <section class="kan-section kan-story" aria-labelledby="kan-story-title">
+        <div class="kan-frame"><p class="kan-kicker">The beginning</p><h2 id="kan-story-title">{story?.title}</h2><p class="kan-story-intro">{story?.body}</p></div>
+        <ol class="kan-milestones">{milestones.map(item => <li><span class="kan-kicker">{item.year}</span><h3>{item.title}</h3><p>{item.body}</p></li>)}</ol>
+      </section>
+      <section class="kan-section kan-venue" aria-labelledby="kan-venue-title">
+        {venuePhoto && <figure><img src={venuePhoto.src} alt={venuePhoto.alt} width="506" height="506" loading="lazy"/><figcaption>Illustrative venue image · fictional setting</figcaption></figure>}
+        <div><p class="kan-kicker">The venue</p><h2 id="kan-venue-title">The Heritage Pol Courtyard</h2><p>{city}</p><a class="kan-action kan-secondary" href={directions}>Get directions</a></div>
+      </section>
+      <section class="kan-section kan-count" aria-labelledby="kan-count-title">
+        <div class="kan-frame"><p class="kan-kicker">Until the wedding</p><h2 id="kan-count-title">Counting down.</h2></div>
+        <dl class="kan-time" aria-label="Time until the wedding"><div><dt>Days</dt><dd data-cd-days>—</dd></div><div><dt>Hours</dt><dd data-cd-hours>—</dd></div><div><dt>Minutes</dt><dd data-cd-mins>—</dd></div><div><dt>Seconds</dt><dd data-cd-secs>—</dd></div></dl>
+      </section>
+      <section class="kan-section kan-wishes" aria-labelledby="kan-wishes-title">
+        <div class="kan-frame"><p class="kan-kicker">A note in return</p><h2 id="kan-wishes-title">Leave a wish.</h2><p>Write a few words for Parth and Hetvi. This demo displays your message only on this page.</p></div>
+        <form class="kan-wish" data-wish-form hidden>
+          <label for="kan-wish">Your wish</label>
+          <textarea id="kan-wish" name="wish" rows="3" maxlength="180" required></textarea>
+          <button type="submit" class="kan-action">Leave a wish (demo)</button>
+          <p data-wish-status role="status"></p>
+          <p data-kan-wish-confirm hidden>P &amp; H · Made with Shubhavele</p>
+        </form>
+      </section>
+      <section class="kan-section kan-close" aria-labelledby="kan-close-title"><div class="kan-frame"><p class="kan-kicker">With love from both families</p><h2 id="kan-close-title">We hope to see you there.</h2><p>{families?.groom} · {families?.bride}</p></div></section>
+    </main>
+    <footer class="kan-footer"><p>P &amp; H &nbsp; · &nbsp; <a href="/">Made with Shubhavele</a></p><div><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a><a href="tel:+918861331340">+91 88613 31340</a><button type="button" data-share hidden>Share invitation</button></div><p data-status role="status" class="kan-share-status"></p></footer>
+  </div>
+</Base>
+<script>
+  import { wireInvitation } from '../shared/invitation-client';
+  const root = document.querySelector<HTMLElement>('.kan');
+  if (root) {
+    wireInvitation(root);
+    const musicButton = root.querySelector<HTMLButtonElement>('[data-music]');
+    if (musicButton) musicButton.hidden = false;
+    const cover = root.querySelector<HTMLElement>('[data-kan-cover]');
+    const letter = root.querySelector<HTMLElement>('#kan-letter');
+    const heading = root.querySelector<HTMLElement>('#kan-title');
+    const button = root.querySelector<HTMLButtonElement>('[data-kan-open]');
+    const skip = root.querySelector<HTMLAnchorElement>('[data-kan-skip]');
+    const programmeTitle = root.querySelector<HTMLElement>('#kan-programme-title');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (cover && letter && button && skip && heading && programmeTitle && !location.hash) {
+      cover.hidden = false;
+      letter.inert = true;
+      let opened = false;
+      let pointer: { id: number; x: number; y: number; moved: boolean } | undefined;
+      let suppressClick = false;
+      let timer: number | undefined;
+      const open = (jump: boolean) => {
+        if (opened) {
+          if (jump) programmeTitle.focus({ preventScroll: true });
+          return;
+        }
+        opened = true;
+        button.setAttribute('aria-expanded','true');
+        cover.classList.add('is-open');
+        letter.inert = false;
+        const finish = () => { cover.hidden = true; };
+        if (jump || motion.matches) finish();
+        else timer = window.setTimeout(finish, 730);
+        if (jump) programmeTitle.focus({ preventScroll: true });
+        else heading.focus({ preventScroll: true });
+      };
+      button.addEventListener('click',(event) => {
+        if (suppressClick && event.detail > 0) return;
+        open(false);
+      });
+      button.addEventListener('pointerdown',(event) => {
+        if (event.button !== 0) return;
+        suppressClick = false;
+        pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+        button.setPointerCapture(event.pointerId);
+      });
+      const travel = (event: PointerEvent) => pointer ? Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) : 0;
+      button.addEventListener('pointermove',(event) => {
+        if (!pointer || event.pointerId !== pointer.id) return;
+        const distance = travel(event);
+        if (distance > 10) pointer.moved = true;
+        cover.style.setProperty('--fold-lift', `${Math.min(distance * 1.15, 70)}deg`);
+      });
+      button.addEventListener('pointerup',(event) => {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        suppressClick = pointer.moved;
+        if (travel(event) >= 48) { suppressClick = true; open(false); }
+        pointer = undefined;
+        cover.style.removeProperty('--fold-lift');
+      });
+      const clearPointer = () => { pointer = undefined; cover.style.removeProperty('--fold-lift'); };
+      button.addEventListener('pointercancel',clearPointer);
+      button.addEventListener('lostpointercapture',clearPointer);
+      skip.addEventListener('click',(event) => {
+        event.preventDefault();
+        open(true);
+        if (location.hash !== '#details') history.pushState(null, '', '#details');
+        programmeTitle.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      motion.addEventListener('change',() => {
+        if (motion.matches && opened) { window.clearTimeout(timer); cover.hidden = true; }
+      });
+    }
+    const form = root.querySelector<HTMLFormElement>('[data-wish-form]');
+    if (form) {
+      form.hidden = false;
+      form.addEventListener('submit',(event) => {
+        event.preventDefault();
+        const wish = String(new FormData(form).get('wish') ?? '').trim().slice(0,180);
+        const status = form.querySelector<HTMLElement>('[data-wish-status]');
+        const confirm = form.querySelector<HTMLElement>('[data-kan-wish-confirm]');
+        if (!status || !confirm) return;
+        if (!wish) { status.textContent = 'Please enter a wish.'; return; }
+        status.textContent = `Your wish: ${wish}`;
+        confirm.hidden = false;
+        form.reset();
+      });
+    }
+  }
+</script>

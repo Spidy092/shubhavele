@@ -1,0 +1,96 @@
+{
+  "id": "marigold-courtyard",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "families": {
+    "groom": "Rajesh Mehta & Sunita Mehta",
+    "bride": "Vikram Kapoor & Anjali Kapoor"
+  },
+  "milestones": [
+    {
+      "year": "January 2024 · Jaipur",
+      "title": "A festival tent and the wrong map",
+      "body": "Tara met Arjun beneath a marigold canopy at the Jaipur literature festival — he asked for directions to the poetry lawn while holding the courtyard map upside down."
+    },
+    {
+      "year": "Diwali 2025 · Courtyard Lamps",
+      "title": "Engagement under marigolds",
+      "body": "Beneath strings of fresh genda phool and brass diyas on Diwali night, Arjun surprised Tara with two brass rings and a playlist of their favourite old Hindi classics."
+    },
+    {
+      "year": "Autumn 2026 · Samode Haveli",
+      "title": "Choosing the sunlit haveli",
+      "body": "The moment we stepped past the painted arch into Samode Haveli's fountain courtyard, we knew this was where our families should gather for music, laughter, and vows."
+    }
+  ],
+  "name": "Marigold Courtyard",
+  "occasion": "Wedding",
+  "title": "Tara & Arjun",
+  "subtitle": "A courtyard full of sunshine",
+  "date": "2027-03-21T16:00:00+05:30",
+  "city": "Jaipur, Rajasthan",
+  "venue": "Samode Haveli, Jaipur",
+  "description": "Join us under the marigolds as the courtyard fills with music, laughter, and dancing.",
+  "scene": "The marigold courtyard",
+  "art": {
+    "src": "/art/marigold-courtyard.webp",
+    "alt": "Marigolds above a sunlit courtyard with carved wooden lovebirds"
+  },
+  "gallery": [
+    {
+      "src": "/art/marigold-details.webp",
+      "alt": "Marigold garlands and brass diyas in a sunlit courtyard"
+    },
+    {
+      "src": "/art/marigold-story.webp",
+      "alt": "Marigold petals floating on a courtyard fountain"
+    }
+  ],
+  "story": {
+    "title": "A courtyard full of sunshine",
+    "body": "Tara met Arjun under a marigold arch at a Jaipur festival — he was holding the wrong map and the right smile.",
+    "art": {
+      "src": "/art/marigold-story.webp",
+      "alt": "Marigold petals floating on a courtyard fountain"
+    }
+  },
+  "opening": {
+    "type": "garlands",
+    "label": "Lift the marigolds",
+    "duration": 1000,
+    "hint": "Swipe up to lift the garlands"
+  },
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "16:00",
+      "label": "Welcome"
+    },
+    {
+      "time": "17:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "time": "19:30",
+      "label": "Dinner & dancing"
+    }
+  ],
+  "languages": [
+    "en"
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/marigold-courtyard-couple.webp",
+      "alt": "Tara and Arjun, illustrated in marigold yellow and rust, under a marigold canopy in a haveli courtyard"
+    },
+    "venue": {
+      "src": "/art/marigold-courtyard-mandap.webp",
+      "alt": "Illustration of the wedding mandap for Marigold Courtyard"
+    }
+  }
+}

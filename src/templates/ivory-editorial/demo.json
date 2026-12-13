@@ -1,0 +1,12 @@
+{
+  "id":"ivory-editorial","version":1,"category":"wedding","theme":"wedding","name":"Ivory Editorial","occasion":"Wedding",
+  "title":"Aryan Khanna & Myra Kapoor","subtitle":"A wedding in New Delhi.","date":"2027-03-07T17:00:00+05:30","city":"New Delhi","venue":"The Print House, New Delhi",
+  "description":"The Khanna and Kapoor families invite you to celebrate Aryan and Myra's wedding at The Print House in New Delhi.","scene":"The wedding issue",
+  "art":{"src":"/art/ivory-editorial.webp","alt":"A vintage letterpress printing studio in ink sketch, with a classic printing press, paper stacks and ink bottles"},
+  "gallery":[{"src":"/art/ivory-editorial-mandap.webp","alt":"The Print House facade and garden in New Delhi, drawn in ink sketch"}],
+  "story":{"title":"A note in the margins","body":"Aryan's copy of a design magazine was delivered to Myra's flat in Mumbai. She returned it with notes in the margins, and a conversation began on its pages.","art":{"src":"/art/ivory-editorial-couple.webp","alt":"Aryan and Myra, drawn in ink on paper in ivory and sage, inside a floral masthead frame"}},
+  "milestones":[{"year":"The delivery","title":"A magazine misplaced","body":"Aryan's magazine arrived at Myra's flat in Mumbai."},{"year":"The return","title":"Notes in the margins","body":"Myra returned the issue with her thoughts written alongside its pages."},{"year":"This issue","title":"A new chapter","body":"Now Aryan and Myra invite their families and friends to celebrate with them."}],
+  "families":{"groom":"Khanna family, New Delhi","bride":"Kapoor family, Mumbai"},"languages":["en"],"features":{"music":true,"share":true,"countdown":true},
+  "opening":{"type":"book","label":"Open the issue","duration":900,"hint":"Tap to open the cover","cardLine":"Sunday, 7 March 2027, New Delhi"},"schedule":[],
+  "events":[{"date":"2027-03-06","time":"16:00","label":"Mehendi","venue":"The Print House, New Delhi","dressCode":"sage & ivory"},{"date":"2027-03-07","time":"17:00","label":"Wedding","venue":"The Print House, New Delhi","dressCode":"ivory & ink"},{"date":"2027-03-07","time":"19:30","label":"Reception","venue":"The Print House, New Delhi","dressCode":"charcoal & gold"}]
+}

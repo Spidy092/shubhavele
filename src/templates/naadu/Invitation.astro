@@ -1,0 +1,1269 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
+import './styles.css';
+
+const { template } = Astro.props as { template: Template };
+const { date, opening, art, gallery, story, families } = template;
+
+const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const gallerySizes = '(max-width: 760px) calc(100vw - 96px), 300px';
+
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+  .format(new Date(date))
+  .replace(' ', 'T');
+
+const eventDay = localDate.split('T')[0];
+
+const titleParts = template.title.split('&').map((part) => part.trim());
+const firstPartner = titleParts[0] ?? template.title;
+const secondPartner = titleParts[1] ?? '';
+
+const coverDateLabel = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+}).format(new Date(date));
+
+const groomParents = (families?.groom ?? '').split(' & ').map((part) => part.trim());
+const brideParents = (families?.bride ?? '').split(' & ').map((part) => part.trim());
+const directions = template.venue
+  ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(template.venue)
+  : '';
+const mapsFor = (place: string) =>
+  'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place);
+
+const galleryItems = [
+  { src: gallery?.[0]?.src ?? art.src, alt: gallery?.[0]?.alt ?? art.alt, caption: 'The tea shop, where it began' },
+  { src: gallery?.[1]?.src ?? art.src, alt: gallery?.[1]?.alt ?? art.alt, caption: 'The bus stand, monsoon evening' },
+  { src: gallery?.[2]?.src ?? art.src, alt: gallery?.[2]?.alt ?? art.alt, caption: 'The paddy bund, our evening walk' },
+];
+
+const events = [
+  {
+    tag: 'Day One · Thursday 21 January',
+    title: 'Engagement',
+    time: '11:00 am – 1:00 pm',
+    venue: 'Menon Family Home, Vellavoor',
+    dress: 'Festive pastels',
+    art: '/art/naadu-street.webp',
+    artAlt: 'The village street in Vellavoor — the family house, the tea shop, a milkman and a bicycle on the orange road.',
+    note: 'Rings exchanged under the mango tree, then payasam for everyone.',
+  },
+  {
+    tag: 'Day Two · Friday 22 January',
+    title: 'Mehendi',
+    time: '5:00 – 9:00 pm',
+    venue: 'Pillai Family Home, Vellavoor',
+    dress: 'Greens & yellows',
+    art: '/art/naadu-photo-2.webp',
+    artAlt: 'Anand and Divya waiting together at the Vellavoor bus stand while a red bus pulls in.',
+    note: 'Henna, songs and the last bus home — nobody takes it.',
+  },
+  {
+    tag: 'Day Three · Saturday 23 January',
+    title: 'Wedding',
+    time: '10:30 am – 2:00 pm · Muhurtham 11:05 am',
+    venue: 'The Village Green, Vellavoor',
+    dress: 'Kasavu & cream',
+    art: '/art/naadu.webp',
+    artAlt: 'A storybook Kerala village: a blue train crossing paddy fields, coconut palms and a white cow with her calf.',
+    note: 'Vows under the palms, then sadya served on banana leaves.',
+  },
+  {
+    tag: 'Day Three · Saturday 23 January',
+    title: 'Reception',
+    time: '7:00 pm onwards',
+    venue: 'Community Hall, Vellavoor',
+    dress: 'Evening festive',
+    art: '/art/naadu-sunset.webp',
+    artAlt: 'A pink and peach sunset over the village, palm silhouettes and the blue train crossing a green field.',
+    note: 'Dinner, dancing and one last train whistle for the road.',
+  },
+];
+const metaDescription = getTemplateMetaDescription(template);
+---
+<Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="4000">
+    <canvas class="na-petals-canvas" data-na-petals-canvas aria-hidden="true"></canvas>
+
+    <!-- Reusable storybook train (inline SVG symbol) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="na-train-symbol" viewBox="0 0 300 64">
+          <rect x="2" y="6" width="14" height="26" rx="3" fill="#1d4e89" />
+          <circle cx="9" cy="2" r="7" fill="#fdf3d3" opacity="0.85" />
+          <g>
+            <rect x="18" y="10" width="88" height="40" rx="8" fill="#2b6cb0" stroke="#1d4e89" stroke-width="2" />
+            <rect x="28" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="54" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="80" y="18" width="16" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="18" y="40" width="88" height="8" fill="#f4b53f" />
+          </g>
+          <g>
+            <rect x="112" y="10" width="88" height="40" rx="8" fill="#3b82c4" stroke="#1d4e89" stroke-width="2" />
+            <rect x="122" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="148" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="174" y="18" width="16" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="112" y="40" width="88" height="8" fill="#f4b53f" />
+          </g>
+          <g>
+            <rect x="206" y="10" width="88" height="40" rx="8" fill="#3b82c4" stroke="#1d4e89" stroke-width="2" />
+            <rect x="216" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="242" y="18" width="20" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="268" y="18" width="16" height="14" rx="3" fill="#fdf3d3" />
+            <rect x="206" y="40" width="88" height="8" fill="#f4b53f" />
+          </g>
+          <g fill="#1f2937">
+            <circle cx="48" cy="56" r="7" /><circle cx="82" cy="56" r="7" />
+            <circle cx="142" cy="56" r="7" /><circle cx="176" cy="56" r="7" />
+            <circle cx="236" cy="56" r="7" /><circle cx="270" cy="56" r="7" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <main class="na-column" id="main">
+      <!-- 1. Cover / hero + ticket gate -->
+      <section class="na-hero" aria-labelledby="invite-title">
+        <p class="na-kicker na-rv">With the blessings of our families</p>
+        <h1 id="invite-title" class="na-hero-names na-rv na-d1" data-event-title>
+          {firstPartner}
+          {secondPartner && <><span class="na-amp"> &amp; </span>{secondPartner}</>}
+        </h1>
+        <p class="na-hero-tagline na-rv na-d2">are getting married, back home</p>
+        <figure id="opening-scene" class="na-scene na-rv" data-scene={opening.type} data-na-scroll="hero" style={`--sequence:${opening.duration}ms`}>
+          <img
+            class="na-scene-img"
+            src={art.src}
+            srcset={srcsetFor(art.src)}
+            sizes={artSizes}
+            alt={art.alt}
+            width="506"
+            height="506"
+            fetchpriority="high"
+          />
+        </figure>
+        <div class="na-stage-actions">
+          <div class="na-ticket-stage" data-na-ticket-stage>
+            <button type="button" class="na-ticket" data-open aria-controls="opening-scene" hidden>
+              <svg class="na-ticket-icon" viewBox="0 0 48 28" aria-hidden="true">
+                <path d="M2,4 h44 a2,2 0 0 1 2,2 v4 a4,4 0 0 0 0,8 v4 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-4 a4,4 0 0 0 0,-8 v-4 a2,2 0 0 1 2,-2Z" fill="none" stroke="currentColor" stroke-width="2.4" />
+                <path d="M14,4 v20 M34,4 v20" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" />
+                <circle cx="24" cy="14" r="3.4" fill="currentColor" />
+              </svg>
+              <span>PUNCH THE TICKET</span>
+            </button>
+            <span class="na-punch-hole" data-na-punch-hole aria-hidden="true"></span>
+            <span class="na-ticket-stub" data-na-ticket-stub aria-hidden="true">
+              <span>23 JAN</span>
+            </span>
+          </div>
+          <a href="#street" class="na-scroll-pill">Scroll down</a>
+          <button type="button" class="na-text-action na-opening-replay" data-replay hidden>Back to the ticket</button>
+        </div>
+        <div class="na-train-track na-train-track--hero" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+      </section>
+      <section class="na-section round-save" aria-labelledby="round-save-title">
+        <h2 id="round-save-title">Save the date</h2>
+        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
+        <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+      </section>
+      {template.assets?.couple && <section class="na-section round-couple" aria-labelledby="round-couple-title"><h2 id="round-couple-title">Meet the couple</h2><figure><img src={template.assets.couple.src} srcset={srcsetFor(template.assets.couple.src)} sizes="(max-width: 600px) calc(100vw - 48px), 380px" alt={template.assets.couple.alt} width="506" height="632" loading="lazy" /></figure></section>}
+
+
+      <!-- 2. Scrolling village street scene -->
+      <section id="street" class="na-street" aria-labelledby="street-title">
+        <h2 id="street-title" class="na-title na-rv">Down the Orange Road</h2>
+        <p class="na-lead na-rv na-d1">The view travels with you — past the family house, the tea shop, the milkman and the bicycle man — all the way to the village green.</p>
+        <figure class="na-street-figure na-rv na-d2" data-na-scroll="street">
+          <img
+            src="/art/naadu-street.webp"
+            srcset={srcsetFor('/art/naadu-street.webp')}
+            sizes={artSizes}
+            alt="The village street in Vellavoor — the family house with a couple sign, the tea shop, a milkman with his cans, a man with a bicycle and a motorcycle on the orange road."
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+          <figcaption class="na-signboard">Anand &amp; Divya · this way to the wedding</figcaption>
+        </figure>
+        <div class="na-train-track na-train-track--street" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+      </section>
+
+      <!-- 3. Families / formal invitation card -->
+      <section class="na-families" aria-labelledby="families-title">
+        <div class="na-board na-rv" data-na-scroll="board">
+          <h2 id="families-title" class="na-board-title">Together with their families</h2>
+          <p class="na-board-line">Mr {groomParents[0]} &amp; Mrs {groomParents[1]}</p>
+          <p class="na-board-sub">Parents of the Groom</p>
+          <p class="na-board-amp" aria-hidden="true">&amp;</p>
+          <p class="na-board-line">Mr {brideParents[0]} &amp; Mrs {brideParents[1]}</p>
+          <p class="na-board-sub">Parents of the Bride</p>
+          <p class="na-board-note">request the honour of your presence at the wedding of their children, blessed by their grandparents and the whole village of Vellavoor.</p>
+        </div>
+        <div class="na-guest-bar">
+          <div class="na-guest-panel" data-guest-panel>
+            <p class="na-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
+          </div>
+          <div class="na-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Event details (shared behaviours) -->
+      <section id="details" aria-labelledby="details-title">
+        <h2 id="details-title" class="na-title" tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
+        <p class="na-lead" data-event-description>{template.description}</p>
+        <div class="na-dayof-banner" data-dayof-banner data-event-day={eventDay}>
+          <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>
+        </div>
+        <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>
+        <p role="status" class="na-status" data-status></p>
+        {template.assets?.venue && <figure class="round-venue"><img src={template.assets.venue.src} srcset={srcsetFor(template.assets.venue.src)} sizes="(max-width: 600px) calc(100vw - 48px), 506px" alt={template.assets.venue.alt} width="506" height="337" loading="lazy" /></figure>}
+        <div class="na-details-grid">
+          {template.schedule.length > 0 && (
+            <div class="na-card na-details-card">
+              <h3 data-en="Schedule" data-kn="ವೇಳಾಪಟ್ಟಿ">Schedule</h3>
+              <p class="na-timezone">India Standard Time · Saturday 23 January 2027</p>
+              <ol class="na-schedule-list">
+                {template.schedule.map((entry) => (
+                  <li>
+                    <time datetime={entry.time}>{formatTime(entry.time)}</time>
+                    <span>{entry.label.replace(/^Sat\s*·\s*/i, '')}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div class="na-card na-details-card">
+            <h3 data-en="Venue" data-kn="ಸ್ಥಳ">Venue</h3>
+            <p data-event-venue>{template.venue ?? 'Venue to be announced'}</p>
+            <p class="na-venue-city">{template.city}</p>
+            <div class="na-venue-actions">
+              <a class="na-utility" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+              <a class="na-text-action" data-directions href={directions || undefined} hidden={!directions}>Get directions</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Date reveal — the bus -->
+      <section id="bus" class="na-bus" aria-labelledby="bus-title">
+        <h2 id="bus-title" class="na-title na-rv">The Wedding Special</h2>
+        <p class="na-lead na-rv na-d1">A red bus is coming down the road — and it is carrying the date.</p>
+        <figure class="na-bus-figure na-rv na-drive na-d2" data-na-bus>
+          <img
+            src="/art/naadu-bus.webp"
+            srcset={srcsetFor('/art/naadu-bus.webp')}
+            sizes={artSizes}
+            alt="A red and yellow bus like the Kerala state buses, coming down the village road under a pale sky."
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+          <figcaption class="na-bus-board" data-na-bus-board><span>WEDDING SPECIAL</span><strong>23 JAN 2027</strong></figcaption>
+        </figure>
+        <div class="na-bus-reveal na-rv na-d3" data-reveal>
+          <p class="na-bus-bubble">Pull for the date</p>
+          <span class="na-cord-wrap" aria-hidden="true" data-na-cord-wrap>
+            <span class="na-cord" data-na-cord></span>
+            <svg class="na-bell" data-na-bell viewBox="0 0 24 28">
+              <path d="M12,2 C6,2 3,7 3,12 v5 l-2,3 h18 l-2,-3 v-5 c0,-5 -3,-10 -7,-10Z" fill="#f5b921" stroke="#8a6d1f" stroke-width="1.6" />
+              <circle cx="12" cy="23" r="2.6" fill="#8a6d1f" />
+            </svg>
+          </span>
+          <button
+            type="button"
+            class="na-bell-cord"
+            data-tap-reveal
+            aria-expanded="false"
+            aria-controls="na-bus-banner"
+            data-label-open="Pull the cord"
+            data-label-close="Hide the date"
+            hidden
+          >Pull the cord</button>
+          <div class="na-bus-banner" id="na-bus-banner" data-reveal-target>
+            <p class="na-bus-banner-date">SATURDAY 23 January 2027</p>
+            <p class="na-bus-banner-sub">Save the date — the bus leaves at ten, and so do we.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Our Story + gallery -->
+      <section id="story" aria-labelledby="story-title">
+        <p class="na-kicker na-rv">How We Got Here</p>
+        <h2 id="story-title" class="na-title na-rv na-d1">OUR STORY</h2>
+        {story && (
+          <div class="na-story na-rv na-d2">
+            <p class="na-story-title">{story.title}</p>
+            <p class="na-story-body">{story.body}</p>
+          </div>
+        )}
+        <div class="na-carousel na-rv na-d3" data-na-carousel aria-roledescription="carousel" aria-label="Photographs from our story">
+          <span class="na-string" aria-hidden="true"></span>
+          <div
+            class="na-polaroid-string"
+            data-na-carousel-track
+            tabindex="0"
+            role="region"
+            aria-label="Three photographs from our story — swipe or use arrow keys"
+          >
+            {galleryItems.map((item, idx) => (
+              <figure
+                class:list={['na-polaroid', idx === 1 && 'na-polaroid--centre']}
+                data-na-slide
+                data-index={idx}
+                data-active={idx === 1 ? 'true' : 'false'}
+              >
+                <button
+                  type="button"
+                  class="na-gallery-trigger"
+                  data-na-gallery-item
+                  data-full={item.src}
+                  data-caption={item.caption}
+                  data-index={idx}
+                  aria-label={`Enlarge photo ${idx + 1} of 3: ${item.caption}`}
+                >
+                  <img
+                    src={item.src}
+                    srcset={srcsetFor(item.src)}
+                    sizes={gallerySizes}
+                    alt={item.alt}
+                    width="506"
+                    height="506"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>{item.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <div class="na-carousel-nav">
+            <button type="button" class="na-carousel-btn" data-na-carousel-prev aria-label="Previous story photo">‹</button>
+            <div class="na-carousel-dots" role="group" aria-label="Choose a story photograph">
+              {galleryItems.map((item, idx) => (
+                <button
+                  type="button"
+                  class="na-carousel-dot"
+                  data-na-carousel-dot
+                  data-index={idx}
+                  aria-label={`Show photo ${idx + 1}: ${item.caption}`}
+                  aria-pressed={idx === 1 ? 'true' : 'false'}
+                ></button>
+              ))}
+            </div>
+            <span class="na-carousel-count" data-na-carousel-count aria-live="polite">2 / 3</span>
+            <button type="button" class="na-carousel-btn" data-na-carousel-next aria-label="Next story photo">›</button>
+          </div>
+        </div>
+        <p class="na-hint na-rv">Swipe or use arrows — select a picture to view it large</p>
+      </section>
+
+      <!-- 7. Events — four yellow signboards -->
+      <section id="events" aria-labelledby="events-title">
+        <p class="na-kicker na-rv">Three Days in Vellavoor</p>
+        <h2 id="events-title" class="na-title na-rv na-d1">The Celebrations</h2>
+        <div class="na-event-grid">
+          {events.map((event, idx) => (
+            <article
+              class:list={['na-signcard', 'na-rv', idx % 2 === 0 ? 'na-left' : 'na-right', `na-d${(idx % 3) + 1}`]}
+              data-na-scroll="card"
+              style={`--na-dir:${idx % 2 === 0 ? -1 : 1}`}
+            >
+              <span class="na-tag">{event.tag}</span>
+              <h3>{event.title}</h3>
+              <p class="na-when">{event.time}</p>
+              <img
+                src={event.art}
+                srcset={srcsetFor(event.art)}
+                sizes="(max-width: 560px) calc(100vw - 72px), 310px"
+                alt={event.artAlt}
+                width="506"
+                height="506"
+                loading="lazy"
+              />
+              <p class="na-event-note">{event.note}</p>
+              <p class="na-event-venue">{event.venue}</p>
+              <p class="na-event-dress">Dress code: {event.dress}</p>
+              <p class="na-event-links">
+                <a href={mapsFor(event.venue)} target="_blank" rel="noopener noreferrer">Directions</a>
+                <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Save the date</a>
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <!-- 8. Wedding-day programme -->
+      <section id="programme" aria-labelledby="programme-title">
+        <p class="na-kicker na-rv">Saturday 23 January</p>
+        <h2 id="programme-title" class="na-title na-rv na-d1">HOUR BY HOUR</h2>
+        <p class="na-script-sub na-rv na-d2">the wedding day, as it will happen</p>
+        <ol class="na-programme-list">
+          {template.schedule.map((entry, idx) => (
+            <li class:list={['na-programme-step', 'na-rv', `na-d${(idx % 3) + 1}`]}>
+              <time datetime={entry.time}>{formatTime(entry.time)}</time>
+              <span>{entry.label.replace(/^Sat\s*·\s*/i, '')}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <!-- 9. Countdown and chai -->
+      <section id="countdown" aria-labelledby="countdown-title">
+        <p class="na-kicker na-rv">The Clock Is Ticking</p>
+        <h2 id="countdown-title" class="na-title na-rv na-d1">COUNTING THE DAYS TO THE WEDDING</h2>
+        <p class="na-script-sub na-rv na-d2">Time left</p>
+        <div class="na-count-grid na-rv na-d2" data-na-scroll="countdown" role="timer" aria-label="Countdown to the wedding day">
+          <div class="na-tile na-tile--days"><span class="na-num" data-cd-days>--</span><span class="na-lbl">Days</span></div>
+          <div class="na-tile"><span class="na-num" data-cd-hours>--</span><span class="na-lbl">Hours</span></div>
+          <div class="na-tile"><span class="na-num" data-cd-mins>--</span><span class="na-lbl">Minutes</span></div>
+          <div class="na-tile"><span class="na-num" data-cd-secs>--</span><span class="na-lbl">Seconds</span></div>
+        </div>
+        <p class="na-countdown na-lead na-rv na-d3" data-countdown hidden></p>
+        <div class="na-train-track na-train-track--countdown" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+        <figure class="na-chai-scene na-rv na-d3" data-na-chai data-na-scroll="chai" data-sip-level="3">
+          <img
+            src="/art/naadu-chai.webp"
+            srcset={srcsetFor('/art/naadu-chai.webp')}
+            sizes={artSizes}
+            alt="A glass of hot chai on a wooden table with a bunch of bananas, the blue train and farmers in the paddy field behind."
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+          <svg class="na-chai-overlay" viewBox="0 0 1012 1012" aria-hidden="true">
+            <defs>
+              <clipPath id="na-chai-glass-clip">
+                <path d="M 438 656 L 572 656 L 563 764 L 447 764 Z" />
+              </clipPath>
+            </defs>
+            <path d="M 430 640 L 580 640 L 566 780 L 444 780 Z" fill="#fdf3d3" stroke="#8a5a2b" stroke-width="5" />
+            <g clip-path="url(#na-chai-glass-clip)">
+              <g class="na-chai-liquid" data-na-chai-liquid>
+                <rect x="430" y="656" width="150" height="114" fill="#c9731b" />
+                <rect x="430" y="656" width="150" height="26" fill="#f4b53f" />
+                <rect x="434" y="656" width="142" height="7" fill="#fde396" opacity="0.9" />
+              </g>
+            </g>
+            <path d="M 430 640 L 580 640 L 566 780 L 444 780 Z" fill="none" stroke="#8a5a2b" stroke-width="5" />
+            <path d="M 454 662 L 460 756" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.4" />
+          </svg>
+          <span class="na-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+          <figcaption>Chai at the tea shop — the same glass, every evening since that monsoon.</figcaption>
+        </figure>
+        <div class="na-chai-actions na-rv">
+          <button type="button" class="na-btn na-btn--solid" data-na-sip>Sip the chai</button>
+          <p class="na-sip-status" role="status" data-na-sip-status></p>
+        </div>
+
+        <!-- Ticket-stub scratch card -->
+        <div class="na-scratch-block na-rv">
+          <p class="na-kicker">One Last Ticket</p>
+          <h3 class="na-scratch-title">Scratch the Stub</h3>
+          <p class="na-lead">Rub away the gold foil on the ticket stub to uncover the wedding date.</p>
+          <div
+            class="na-scratch-wrap"
+            data-scratch-card
+            data-scratch-label="✦ SCRATCH THE STUB ✦"
+            data-scratch-sublabel="drag the gold foil away"
+            data-scratch-colors="#8a6d1f,#b8933a,#6d5618,#a3852f"
+            data-scratch-ink="#fdf3d3"
+            data-scratch-accent="rgba(245, 185, 33, 0.3)"
+            data-scratch-threshold="42"
+            data-scratch-revealed-text="Revealed — see you at the village green!"
+          >
+            <div class="na-scratch-under" data-scratch-under>
+              <p class="na-scratch-ev">Wedding Day</p>
+              <p class="na-scratch-dt">Saturday 23 January 2027</p>
+              <p class="na-scratch-tm">The Village Green, Vellavoor · 10:30 am</p>
+            </div>
+            <canvas
+              class="na-scratch-canvas"
+              data-scratch-canvas
+              aria-label="Scratch card — drag with your finger or mouse to reveal the wedding date"
+            ></canvas>
+          </div>
+          <div class="na-rail" aria-hidden="true"><i data-scratch-progress></i></div>
+          <p class="na-hint" data-scratch-hint data-na-scratch-hint>Drag across the foil to reveal</p>
+        </div>
+      </section>
+
+      <!-- 10. Before you come / contacts -->
+      <section id="before" aria-labelledby="before-title">
+        <div class="na-before-board na-rv na-zoom">
+          <span class="na-roof" aria-hidden="true"></span>
+          <h2 id="before-title" class="na-before-title">BEFORE YOU COME</h2>
+          <dl class="na-before-list">
+            <div>
+              <dt>Hashtag</dt>
+              <dd>Tag your photos <strong>#AnandWedsDivya</strong> — we will print our favourites on the wishes wall.</dd>
+            </div>
+            <div>
+              <dt>Stay</dt>
+              <dd>Rooms are held at the Vellavoor Guest House — mention the wedding when you book.</dd>
+            </div>
+            <div>
+              <dt>Weather</dt>
+              <dd>Late January is warm by day and cool after sunset — carry a light shawl.</dd>
+            </div>
+            <div>
+              <dt>Parking</dt>
+              <dd>Park at the school ground, a two-minute walk from the village green.</dd>
+            </div>
+            <div>
+              <dt>Bus to the reception</dt>
+              <dd>A bus leaves the village green for the community hall at 6:30 pm.</dd>
+            </div>
+          </dl>
+          <div class="na-contacts">
+            <p class="na-contacts-title">Talk to us</p>
+            <p><span class="na-contact-link">Anand Menon — the groom</span></p>
+            <p><span class="na-contact-link">Divya Pillai — the bride</span></p>
+            <p><span class="na-contact-link">Rajan Menon — Anand’s father</span></p>
+            <p><span class="na-contact-link">Mohan Pillai — Divya’s father</span></p>
+            <p><span class="na-contact-link">Join the wedding WhatsApp group</span></p>
+            <p class="na-contacts-note">Demo placeholder — no real phone numbers or group are linked in this demo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Closing scene -->
+      <section id="closing" class="na-closing" aria-labelledby="closing-title">
+        <h2 id="closing-title" class="na-sr-only">See you at home</h2>
+        <div class="na-train-track na-train-track--closing" data-na-train-track aria-hidden="true">
+          <svg class="na-train-runner" data-na-train viewBox="0 0 300 64"><use href="#na-train-symbol" /></svg>
+        </div>
+        <figure class="na-closing-figure na-rv" data-na-scroll="closing">
+          <img
+            src="/art/naadu-sunset.webp"
+            srcset={srcsetFor('/art/naadu-sunset.webp')}
+            sizes={artSizes}
+            alt="A pink and peach sunset over the village, palm silhouettes and the blue train crossing a green field."
+            width="506"
+            height="506"
+            loading="lazy"
+          />
+        </figure>
+        <p class="na-closing-line na-rv na-d1">Your presence and your blessings are the only gifts we wish for.</p>
+        <p class="na-closing-names na-rv na-d2">
+          {firstPartner}
+          {secondPartner && <><span class="na-amp"> &amp; </span>{secondPartner}</>}
+        </p>
+        <p class="na-closing-compliments na-rv na-d3">WITH BEST COMPLIMENTS — the families</p>
+      </section>
+
+      <!-- 12. Wishes and share -->
+      <section id="wishes" aria-labelledby="wishes-title">
+        <p class="na-kicker na-rv">Leave a Little Love</p>
+        <h2 id="wishes-title" class="na-title na-rv na-d1" data-en="A ticket for the couple" data-kn="ದಂಪತಿಗಳಿಗೆ ಒಂದು ಟಿಕೆಟ್">A ticket for the couple</h2>
+        <p class="na-lead na-rv na-d2">Write a few words for the two of them. Your wish is punched and printed here, for everyone to read.</p>
+        <div class="na-wishes-wall na-rv na-zoom na-d2">
+          <ul class="na-wishes-list" data-wishes-list>
+            <li class="wish-card">
+              <p>May your life together be full of missed buses, shared umbrellas and second glasses of chai.</p>
+              <span class="wish-author">— Kunjamma</span>
+            </li>
+            <li class="wish-card">
+              <p>Anand finally caught the right bus — the best journey yet. Congratulations, both!</p>
+              <span class="wish-author">— Ravi Ettan</span>
+            </li>
+            <li class="wish-card">
+              <p>Divya, welcome to the family. The tea shop has already saved your usual table.</p>
+              <span class="wish-author">— Asha Chechi</span>
+            </li>
+          </ul>
+        </div>
+        <form class="na-wish-form na-rv na-d3" data-wish-form>
+          <label>
+            <span>YOUR NAME</span>
+            <input type="text" name="author" required maxlength="60" />
+          </label>
+          <label>
+            <span>YOUR WISH</span>
+            <textarea name="message" required maxlength="280" rows="3"></textarea>
+          </label>
+          <button type="submit" class="na-btn na-btn--solid">Punch it</button>
+          <p class="na-wish-status" role="status" data-wish-status></p>
+          <p class="na-wish-note">Your wish will be shown on this invitation (demo only, nothing stored or sent).</p>
+        </form>
+      </section>
+
+      <!-- 13. Edit section -->
+      <section class="na-edit-section" aria-label="Personalization preview">
+        <details data-edit-panel hidden>
+          <summary>Try your own details</summary>
+          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <form class="na-edit-form" data-edit>
+            <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
+            <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
+            <label>Venue (optional)<input name="venue" maxlength="160" value={template.venue ?? ''} /></label>
+            <label class="na-edit-message">Invitation message<textarea name="description" required maxlength="500" rows="3">{template.description}</textarea></label>
+            <div class="na-edit-preview">
+              <p class="na-kicker">Live preview</p>
+              <p class="na-edit-preview-title" data-preview-title>{template.title}</p>
+              <p data-preview-date>{formatDate(date)} · {formatTime(localDate.split('T')[1])} IST</p>
+              <p data-preview-venue>{template.venue ?? 'Venue to be announced'}</p>
+            </div>
+            <div class="na-edit-actions">
+              <button class="na-btn na-btn--solid" type="submit">Update preview</button>
+              <button class="na-utility" type="reset">Restore demo values</button>
+            </div>
+            <p class="na-edit-status" role="status" data-edit-status></p>
+          </form>
+        </details>
+      </section>
+    </main>
+
+    <!-- Demo footer -->
+    <footer class="na-demo-footer na-wrap">
+      <div class="na-rule na-rv" aria-hidden="true">
+        <span class="na-ln"></span>
+        <svg width="18" height="18" viewBox="0 0 20 20">
+          <path d="M10,17 C4,12 2,9 2,6.2 C2,3.6 4,2 6.2,2 C8,2 9.4,3 10,4.2 C10.6,3 12,2 13.8,2 C16,2 18,3.6 18,6.2 C18,9 16,12 10,17Z" fill="#2f6b3a" />
+        </svg>
+        <span class="na-ln na-ln--r"></span>
+      </div>
+      <p class="na-mono na-rv na-d1">A ✦ D</p>
+      <p class="na-footer-couple na-rv na-d2">{template.title}<br />{formatDate(date)} · {template.venue ?? template.city}</p>
+      <p class="na-hashtag na-rv na-d3">#AnandWedsDivya</p>
+      <div class="na-demo-footer-bar">
+        <BrandLogo />
+        <a class="na-made-with" href="/">Made with Shubhavele</a>
+        <div class="studio-footer-links">
+          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
+          <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-share hidden>Share demo link</button>
+          <a href="/#collection">Browse more invitations</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Floating music button (top-right) -->
+    <div class="na-fabs">
+      <button
+        class="na-fab na-fab--music"
+        type="button"
+        data-music
+        data-music-icon
+        data-na-music-fab
+        aria-label="Play music"
+        aria-pressed="false"
+        hidden
+      >
+        <span aria-hidden="true">♪</span>
+      </button>
+    </div>
+
+    <!-- Lightbox dialog -->
+    <div
+      class="na-lightbox"
+      data-na-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged photograph"
+      hidden
+    >
+      <button class="na-lightbox-close" data-na-lb-close type="button" aria-label="Close">✕</button>
+      <button class="na-lightbox-prev" data-na-lb-prev type="button" aria-label="Previous photo">‹</button>
+      <img data-na-lb-img src={art.src} alt="" />
+      <button class="na-lightbox-next" data-na-lb-next type="button" aria-label="Next photo">›</button>
+      <p class="na-lightbox-caption" data-na-lb-caption></p>
+      <p class="na-lightbox-count" data-na-lb-count></p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { wireInvitation, createTextKeepOut } from '../shared/invitation-client';
+
+  const root = document.querySelector<HTMLElement>('[data-invitation]');
+  if (root) {
+    wireInvitation(root);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const musicFab = root.querySelector<HTMLButtonElement>('[data-na-music-fab]');
+
+    if (musicFab) musicFab.hidden = false;
+
+    /* ---------- Ticket punch state ---------- */
+    // The shared client adds .opened to the scene when the ticket is punched;
+    // mirror it onto the root and play a brief hole-punch + stub-tear burst
+    // before settling into the compact pill.
+    const ticketStage = root.querySelector<HTMLElement>('[data-na-ticket-stage]');
+    if (scene) {
+      let wasOpened = scene.classList.contains('opened');
+      let punchTimer: number | undefined;
+      const syncPunch = () => {
+        const opened = scene.classList.contains('opened');
+        root.classList.toggle('na-punched', opened);
+        if (opened && !wasOpened && !reducedMotion.matches) {
+          window.clearTimeout(punchTimer);
+          root.classList.add('na-punching');
+          ticketStage?.classList.add('na-punching');
+          punchTimer = window.setTimeout(() => {
+            root.classList.remove('na-punching');
+            ticketStage?.classList.remove('na-punching');
+          }, 1150);
+        } else if (!opened) {
+          window.clearTimeout(punchTimer);
+          root.classList.remove('na-punching');
+          ticketStage?.classList.remove('na-punching');
+        }
+        wasOpened = opened;
+      };
+      syncPunch();
+      const observer = new MutationObserver(syncPunch);
+      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    /* ---------- Falling petals / leaves ---------- */
+    const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-na-petals-canvas]');
+    const petalCtx = petalCanvas?.getContext('2d') ?? null;
+    const PETAL_COLORS = ['#d95f0e', '#e88b23', '#c0392b', '#2f6b3a', '#4e8a3e', '#f0a500'];
+
+    if (petalCanvas && petalCtx) {
+      const keepOut = createTextKeepOut();
+      let w = 0;
+      let h = 0;
+      let dpr = 1;
+      let rafId = 0;
+      let lastTime = 0;
+      interface Petal {
+        x: number;
+        y: number;
+        s: number;
+        vy: number;
+        sway: number;
+        phase: number;
+        rot: number;
+        vr: number;
+        c: string;
+        a: number;
+        leaf: boolean;
+      }
+      let petals: Petal[] = [];
+
+      const makePetal = (seed: boolean): Petal => {
+        const small = w < 640;
+        return {
+          x: Math.random() * w,
+          y: seed ? Math.random() * h : -30 - Math.random() * 30,
+          s: small ? 7 + Math.random() * 6 : 9 + Math.random() * 8,
+          vy: 115 + Math.random() * 115,
+          sway: 26 + Math.random() * 40,
+          phase: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 1.5,
+          c: PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0],
+          a: 0.62 + Math.random() * 0.25,
+          leaf: Math.random() > 0.5,
+        };
+      };
+
+      const sizePetals = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        petalCanvas.width = Math.round(w * dpr);
+        petalCanvas.height = Math.round(h * dpr);
+        petalCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = w < 640 ? 30 : 58;
+        petals = Array.from({ length: count }, () => makePetal(true));
+      };
+
+      const drawPetal = (p: Petal, t: number) => {
+        const x = p.x + Math.sin(t / 1100 + p.phase) * p.sway * 0.55;
+        const fade = keepOut.alphaFor(x, p.y, p.s * 1.25);
+        if (fade <= 0.02) return;
+        petalCtx.save();
+        petalCtx.translate(x, p.y);
+        petalCtx.rotate(p.rot + Math.sin(t / 800 + p.phase) * 0.55);
+        petalCtx.globalAlpha = p.a * fade;
+        petalCtx.fillStyle = p.c;
+        petalCtx.beginPath();
+        if (p.leaf) {
+          petalCtx.moveTo(0, -p.s * 1.2);
+          petalCtx.quadraticCurveTo(p.s * 0.72, -p.s * 0.1, 0, p.s * 1.2);
+          petalCtx.quadraticCurveTo(-p.s * 0.72, -p.s * 0.1, 0, -p.s * 1.2);
+          petalCtx.fill();
+          petalCtx.strokeStyle = 'rgba(18, 58, 42, 0.35)';
+          petalCtx.lineWidth = 1.2;
+          petalCtx.beginPath();
+          petalCtx.moveTo(0, -p.s * 0.9);
+          petalCtx.lineTo(0, p.s * 0.9);
+          petalCtx.stroke();
+        } else {
+          petalCtx.moveTo(0, -p.s);
+          petalCtx.bezierCurveTo(p.s * 0.95, -p.s * 0.3, p.s * 0.75, p.s * 0.75, 0, p.s);
+          petalCtx.bezierCurveTo(-p.s * 0.75, p.s * 0.75, -p.s * 0.95, -p.s * 0.3, 0, -p.s);
+          petalCtx.fill();
+        }
+        petalCtx.restore();
+      };
+
+      const drawStaticPetals = () => {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        lastTime = 0;
+        keepOut.refresh(true);
+        petalCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < Math.min(10, petals.length); i += 1) {
+          drawPetal(petals[i], 0);
+        }
+        keepOut.clear(petalCtx);
+      };
+
+      const loop = (t: number) => {
+        if (reducedMotion.matches || document.hidden) {
+          rafId = 0;
+          lastTime = 0;
+          return;
+        }
+        const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0.016;
+        lastTime = t;
+        keepOut.refresh();
+        petalCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < petals.length; i += 1) {
+          const p = petals[i];
+          p.y += p.vy * dt;
+          p.rot += p.vr * dt;
+          if (p.y > h + 40) petals[i] = makePetal(false);
+          drawPetal(p, t);
+        }
+        keepOut.clear(petalCtx);
+        rafId = requestAnimationFrame(loop);
+      };
+
+      const syncPetals = () => {
+        if (reducedMotion.matches) {
+          drawStaticPetals();
+        } else if (!document.hidden && !rafId) {
+          lastTime = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      };
+
+      sizePetals();
+      syncPetals();
+      window.addEventListener('resize', () => {
+        sizePetals();
+        if (reducedMotion.matches) drawStaticPetals();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+          lastTime = 0;
+        } else {
+          syncPetals();
+        }
+      });
+      reducedMotion.addEventListener('change', syncPetals);
+    }
+
+    /* ---------- Scroll-driven scenes + Bus drive-in ---------- */
+    const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+    const scrollEls = [...root.querySelectorAll<HTMLElement>('[data-na-scroll]')];
+    const busSection = root.querySelector<HTMLElement>('#bus');
+    const busFigure = root.querySelector<HTMLElement>('[data-na-bus]');
+    let scrollRaf = 0;
+
+    const updateScrollMotion = () => {
+      scrollRaf = 0;
+      const vh = window.innerHeight || 800;
+
+      if (reducedMotion.matches) {
+        for (const el of scrollEls) {
+          el.style.setProperty('--na-cp', '0');
+          el.style.setProperty('--na-focus', '1');
+        }
+        if (busFigure) {
+          busFigure.style.setProperty('--na-bus-scale', '1');
+          busFigure.style.setProperty('--na-bus-y', '0px');
+          busFigure.classList.add('na-bus-arrived');
+        }
+        busSection?.classList.add('na-bus-arrived');
+        return;
+      }
+
+      for (const el of scrollEls) {
+        const rect = el.getBoundingClientRect();
+        const p = clamp((vh - rect.top) / (vh + rect.height), 0, 1);
+        const cp = (p - 0.5) * 2;
+        const focus = 1 - Math.abs(cp);
+        el.style.setProperty('--na-cp', cp.toFixed(4));
+        el.style.setProperty('--na-focus', focus.toFixed(4));
+      }
+
+      if (busFigure) {
+        const rect = busFigure.getBoundingClientRect();
+        const centerY = rect.top + rect.height / 2;
+        const arrival = clamp((vh * 1.05 - centerY) / (vh * 0.53), 0, 1);
+        const scale = 0.44 + arrival * 0.56;
+        const ty = (1 - arrival) * -36;
+        busFigure.style.setProperty('--na-bus-scale', scale.toFixed(4));
+        busFigure.style.setProperty('--na-bus-y', `${ty.toFixed(1)}px`);
+        const arrived = arrival >= 0.78;
+        busFigure.classList.toggle('na-bus-arrived', arrived);
+        busSection?.classList.toggle('na-bus-arrived', arrived);
+      }
+    };
+
+    const scheduleScrollMotion = () => {
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(updateScrollMotion);
+      }
+    };
+
+    updateScrollMotion();
+    window.addEventListener('scroll', scheduleScrollMotion, { passive: true });
+    window.addEventListener('resize', scheduleScrollMotion);
+    reducedMotion.addEventListener('change', updateScrollMotion);
+
+    /* ---------- Scroll reveal ---------- */
+    const revealEls = [...root.querySelectorAll<HTMLElement>('.na-rv')];
+    const revealAll = () => {
+      for (const el of revealEls) el.classList.add('in');
+    };
+    if (!('IntersectionObserver' in window) || reducedMotion.matches) {
+      revealAll();
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.1 },
+      );
+      for (const el of revealEls) io.observe(el);
+      reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) revealAll();
+      });
+    }
+
+    /* ---------- Polaroid swipe carousel ---------- */
+    const carousel = root.querySelector<HTMLElement>('[data-na-carousel]');
+    const track = carousel?.querySelector<HTMLElement>('[data-na-carousel-track]');
+    const slides = carousel ? [...carousel.querySelectorAll<HTMLElement>('[data-na-slide]')] : [];
+    const prevBtn = carousel?.querySelector<HTMLButtonElement>('[data-na-carousel-prev]');
+    const nextBtn = carousel?.querySelector<HTMLButtonElement>('[data-na-carousel-next]');
+    const dots = carousel ? [...carousel.querySelectorAll<HTMLButtonElement>('[data-na-carousel-dot]')] : [];
+    const countEl = carousel?.querySelector<HTMLElement>('[data-na-carousel-count]');
+    let activeSlide = 1;
+    let carouselScrollRaf = 0;
+
+    const getNearestSlide = () => {
+      if (!track || !slides.length) return activeSlide;
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let nearest = activeSlide;
+      let bestDist = Infinity;
+      slides.forEach((slide, i) => {
+        const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
+        const dist = Math.abs(slideCenter - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearest = i;
+        }
+      });
+      return nearest;
+    };
+
+    const setActiveSlide = (idx: number) => {
+      activeSlide = idx;
+      slides.forEach((slide, i) => {
+        const active = i === idx;
+        slide.classList.toggle('na-polaroid--centre', active);
+        slide.dataset.active = String(active);
+      });
+      dots.forEach((dot, i) => {
+        dot.setAttribute('aria-pressed', String(i === idx));
+      });
+      if (countEl) countEl.textContent = `${idx + 1} / ${slides.length}`;
+    };
+
+    const goToSlide = (idx: number, instant = false) => {
+      if (!track || !slides.length) return;
+      const target = (idx + slides.length) % slides.length;
+      const slide = slides[target];
+      const left = slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
+      setActiveSlide(target);
+      track.scrollTo({
+        left: Math.max(0, left),
+        behavior: instant || reducedMotion.matches ? 'auto' : 'smooth',
+      });
+    };
+
+    if (carousel && track && slides.length) {
+      setActiveSlide(1);
+      requestAnimationFrame(() => goToSlide(1, true));
+
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (carouselScrollRaf) return;
+          carouselScrollRaf = requestAnimationFrame(() => {
+            carouselScrollRaf = 0;
+            const nearest = getNearestSlide();
+            if (nearest !== activeSlide) setActiveSlide(nearest);
+          });
+        },
+        { passive: true },
+      );
+
+      // Mouse/pen drag-to-scroll (touch keeps native scroll-snap via touch-action: pan-x).
+      let dragActive = false;
+      let dragCaptured = false;
+      let dragPointerId = -1;
+      let dragStartX = 0;
+      let dragStartScrollLeft = 0;
+      let maxDragDist = 0;
+      let suppressNextClick = false;
+
+      track.addEventListener('dragstart', (event) => {
+        event.preventDefault();
+      });
+
+      track.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch') return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        dragActive = true;
+        dragCaptured = false;
+        dragPointerId = event.pointerId;
+        dragStartX = event.clientX;
+        dragStartScrollLeft = track.scrollLeft;
+        maxDragDist = 0;
+        suppressNextClick = false;
+      });
+
+      track.addEventListener('pointermove', (event) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        const dx = event.clientX - dragStartX;
+        maxDragDist = Math.max(maxDragDist, Math.abs(dx));
+        if (maxDragDist > 4 && !dragCaptured) {
+          dragCaptured = true;
+          track.classList.add('na-dragging');
+          try {
+            track.setPointerCapture(event.pointerId);
+          } catch {
+            // Synthetic pointer events without an active pointer id need no capture.
+          }
+        }
+        if (dragCaptured) {
+          track.scrollLeft = dragStartScrollLeft - dx;
+        }
+      });
+
+      const finishPointerDrag = (event: PointerEvent) => {
+        if (!dragActive || event.pointerId !== dragPointerId) return;
+        dragActive = false;
+        const wasCaptured = dragCaptured;
+        dragCaptured = false;
+        track.classList.remove('na-dragging');
+        if (wasCaptured) {
+          try {
+            if (track.hasPointerCapture(event.pointerId)) {
+              track.releasePointerCapture(event.pointerId);
+            }
+          } catch {
+            // Ignore if pointer capture already released.
+          }
+          goToSlide(getNearestSlide());
+        }
+        if (maxDragDist > 8) {
+          suppressNextClick = true;
+          window.setTimeout(() => {
+            suppressNextClick = false;
+          }, 0);
+        }
+      };
+
+      track.addEventListener('pointerup', finishPointerDrag);
+      track.addEventListener('pointercancel', finishPointerDrag);
+
+      track.addEventListener(
+        'click',
+        (event) => {
+          if (!suppressNextClick) return;
+          suppressNextClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },
+        true,
+      );
+
+      prevBtn?.addEventListener('click', () => goToSlide(activeSlide - 1));
+      nextBtn?.addEventListener('click', () => goToSlide(activeSlide + 1));
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => goToSlide(Number(dot.dataset.index ?? 0)));
+      });
+      carousel.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          goToSlide(activeSlide - 1);
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          goToSlide(activeSlide + 1);
+        }
+      });
+      window.addEventListener('resize', () => goToSlide(activeSlide, true));
+    }
+
+    /* ---------- Gallery lightbox (prev / next / counter) ---------- */
+    const triggers = [...root.querySelectorAll<HTMLElement>('[data-na-gallery-item]')];
+    const lightbox = root.querySelector<HTMLElement>('[data-na-lightbox]');
+    const lbImg = root.querySelector<HTMLImageElement>('[data-na-lb-img]');
+    const lbCaption = root.querySelector<HTMLElement>('[data-na-lb-caption]');
+    const lbCount = root.querySelector<HTMLElement>('[data-na-lb-count]');
+    const lbClose = root.querySelector<HTMLButtonElement>('[data-na-lb-close]');
+    const lbPrev = root.querySelector<HTMLButtonElement>('[data-na-lb-prev]');
+    const lbNext = root.querySelector<HTMLButtonElement>('[data-na-lb-next]');
+    let currentPhoto = 0;
+    let lastTrigger: HTMLElement | null = null;
+
+    const showPhoto = (index: number) => {
+      const item = triggers[index];
+      if (!item || !lbImg) return;
+      currentPhoto = index;
+      const img = item.querySelector('img');
+      lbImg.src = item.dataset.full ?? '';
+      lbImg.alt = img?.alt ?? '';
+      if (lbCaption) lbCaption.textContent = item.dataset.caption ?? '';
+      if (lbCount) lbCount.textContent = `${index + 1} / ${triggers.length}`;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox) return;
+      lastTrigger = trigger;
+      showPhoto(Number(trigger.dataset.index ?? 0));
+      lightbox.hidden = false;
+      lbClose?.focus({ preventScroll: true });
+    };
+
+    const closeLightbox = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      lastTrigger?.focus({ preventScroll: true });
+      lastTrigger = null;
+    };
+
+    triggers.forEach((trigger) => {
+      trigger.addEventListener('click', () => openLightbox(trigger));
+    });
+    lbClose?.addEventListener('click', closeLightbox);
+    lbPrev?.addEventListener('click', () => showPhoto((currentPhoto - 1 + triggers.length) % triggers.length));
+    lbNext?.addEventListener('click', () => showPhoto((currentPhoto + 1) % triggers.length));
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!lightbox || lightbox.hidden) return;
+      if (event.key === 'Escape') closeLightbox();
+      if (event.key === 'ArrowLeft') showPhoto((currentPhoto - 1 + triggers.length) % triggers.length);
+      if (event.key === 'ArrowRight') showPhoto((currentPhoto + 1) % triggers.length);
+    });
+
+    /* ---------- Bell cord (1000ms pull animation, then tap-reveal toggle) ---------- */
+    // The cord + bell are decorative (the shared tap-reveal engine rewrites
+    // the button's textContent on toggle, so they must live outside it);
+    // pulling animates the cord & bell for ~1000ms before letting the engine
+    // reveal the banner.
+    const busReveal = root.querySelector<HTMLElement>('.na-bus-reveal');
+    const cordWrap = root.querySelector<HTMLElement>('[data-na-cord-wrap]');
+    const cordBtn = root.querySelector<HTMLButtonElement>('[data-tap-reveal]');
+    let cordPulling = false;
+    let bypassCordDelay = false;
+
+    cordBtn?.addEventListener(
+      'click',
+      (event) => {
+        if (bypassCordDelay) {
+          bypassCordDelay = false;
+          return;
+        }
+        const currentlyExpanded = cordBtn.getAttribute('aria-expanded') === 'true';
+        if (currentlyExpanded || reducedMotion.matches) {
+          return;
+        }
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (cordPulling) return;
+        cordPulling = true;
+        busReveal?.classList.add('na-cord-pulling');
+        window.setTimeout(() => {
+          busReveal?.classList.remove('na-cord-pulling');
+          cordPulling = false;
+          bypassCordDelay = true;
+          cordBtn.click();
+        }, 1000);
+      },
+      true,
+    );
+
+    cordWrap?.addEventListener('click', () => {
+      cordBtn?.click();
+    });
+
+    /* ---------- Sip the chai (liquid level drop + steam) ---------- */
+    const chaiScene = root.querySelector<HTMLElement>('[data-na-chai]');
+    const chaiLiquid = root.querySelector<SVGGElement>('[data-na-chai-liquid]');
+    const sipBtn = root.querySelector<HTMLButtonElement>('[data-na-sip]');
+    const sipStatus = root.querySelector<HTMLElement>('[data-na-sip-status]');
+    const CHAI_DROPS = [112, 76, 40, 0];
+    const CHAI_NOTES = [
+      'Down to the last drop — tap again for a fresh glass!',
+      'Another warm sip — cardamom and rain in the air.',
+      'Ahh — hot, sweet, and just the right amount of ginger.',
+      'A fresh, steaming glass poured straight from the kettle.',
+    ];
+    let chaiLevel = 3;
+    let sipTimer: number | undefined;
+
+    sipBtn?.addEventListener('click', () => {
+      window.clearTimeout(sipTimer);
+      chaiLevel = chaiLevel > 0 ? chaiLevel - 1 : 3;
+      if (chaiScene) chaiScene.dataset.sipLevel = String(chaiLevel);
+      if (chaiLiquid) {
+        chaiLiquid.style.transform = `translateY(${CHAI_DROPS[chaiLevel]}px)`;
+      }
+      if (sipStatus) {
+        sipStatus.textContent = CHAI_NOTES[chaiLevel];
+      }
+      if (reducedMotion.matches || !chaiScene) return;
+      chaiScene.classList.remove('na-sipping');
+      // Re-trigger the steam animation on repeat sips.
+      void chaiScene.offsetWidth;
+      chaiScene.classList.add('na-sipping');
+      sipTimer = window.setTimeout(() => {
+        chaiScene.classList.remove('na-sipping');
+      }, 3200);
+    });
+  }
+</script>

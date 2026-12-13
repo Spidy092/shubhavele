@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { templates } from '../../lib/templates';
-import { buildICS } from '../../lib/ics';
+import { templates } from '../../templates/shared/catalogue';
+import { buildICS } from '../../templates/shared/ics';
 
 export function getStaticPaths() {
   return templates

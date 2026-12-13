@@ -1,6 +1,6 @@
 # Architecture
 
-One Astro application renders the collection and invitation routes at build time. Zod validates stable IDs, version, event category, theme configuration, asset references, language coverage, feature flags, schedule and optional venue/gallery. Duplicate IDs fail the build. Theme and opening configuration drive CSS around shared interaction plumbing. HTML contains the complete logistics and text remains readable without scripts.
+One Astro application renders the collection and invitation routes at build time. Zod validates stable IDs, version, event category, theme configuration, asset references, language coverage, feature flags, schedule and optional venue/gallery. Duplicate IDs fail the build. Each catalogue template groups its demo data, Astro layout, styles, and any dedicated opening code in one folder under `src/templates/`. The route resolves the layout by ID. Templates share guest interaction code. HTML contains the complete logistics and text remains readable without scripts.
 
 ```mermaid
 flowchart LR

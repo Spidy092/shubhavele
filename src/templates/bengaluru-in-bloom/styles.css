@@ -1,0 +1,763 @@
+@font-face {
+  font-family: "Bloom Pinyon";
+  src: url("./assets/pinyon.woff2") format("woff2");
+  font-display: swap;
+}
+body:has(.bloom) > .skip {
+  color: #043433;
+  background: #fff8e8;
+  padding: 12px 18px;
+  transform: translateY(-170%);
+}
+body:has(.bloom) > .skip:focus { transform: none }
+.bloom {
+  --teal: #053530;
+  --wine: #802d32;
+  --ivory: #fff6df;
+  --trim: #99652d;
+  --gold: #f5cf85;
+  --hand: "Bloom Pinyon", var(--serif);
+  color: var(--teal);
+  background: var(--ivory);
+  font: 500 1rem/1.55 var(--sans);
+  overflow-wrap: anywhere;
+  text-align: center;
+  overflow: clip;
+}
+.bloom ::selection { background: #f5d096; color: #002f31 }
+.bloom a { text-underline-offset: 4px }
+.bloom h2 { font: 400 clamp(3rem, 10vw, 5.7rem)/1.1 var(--hand); padding-right: .08em }
+.bloom h3 { font: 560 clamp(2rem, 4vw, 3.8rem)/1 var(--serif); letter-spacing: -.028em; text-wrap: balance }
+.bloom button { background: none; border: 0; padding: 0 }
+.bloom :focus-visible { outline: 3px solid currentColor; outline-offset: 5px }
+.bloom [tabindex="-1"] { scroll-margin: 0; outline-offset: -6px }
+.bloom .bloom-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font: 600 .875rem var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.bloom .bloom-link:hover { text-decoration-thickness: 2px }
+.bloom .bloom-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  width: fit-content;
+  margin: 0 auto;
+  background: var(--teal);
+  color: #fff6dd;
+  font: 600 .875rem var(--sans);
+  padding: 12px 26px;
+  text-decoration: none;
+  outline: 1px solid #996626;
+  outline-offset: 3px;
+  transition: background .25s, outline-offset .25s;
+}
+.bloom .bloom-action:hover { outline-offset: 6px; background: #71222b }
+.bloom .bloom-action:focus-visible { outline-width: 3px; outline-offset: 6px }
+.bloom .bloom-music {
+  position: fixed;
+  z-index: 6;
+  top: clamp(12px, 2.6vw, 36px);
+  right: clamp(12px, 2.6vw, 36px);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #fff3d7;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: rgb(6 35 35 / .9);
+  outline-color: var(--gold);
+}
+.bloom-music svg { width: 22px }
+.bloom .bloom-music.playing { color: var(--teal); background: var(--gold) }
+.bloom-music.playing::after { content: ""; position: absolute; inset: -5px; border: 1px solid #b4863e; border-radius: 50% }
+.bloom-cover, .bloom-dawn {
+  position: relative;
+  min-height: max(540px, 100svh);
+}
+.bloom-cover { isolation: isolate; overflow: hidden }
+.bloom-cover {
+  --trim: var(--gold);
+  color: var(--ivory);
+  background: var(--teal);
+  padding-top: max(4.8svh, 28px);
+  padding-bottom: max(44svh, 245px);
+}
+.bloom-dusk, .bloom-cover::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.bloom-dusk img { height: 100%; object-fit: cover }
+.bloom-cover::after {
+  content: "";
+  background: linear-gradient(transparent 64%, #001c1c42 75%, #001416);
+}
+.bloom-copy { text-shadow: 0 2px 13px #052822; padding-inline: 5% }
+.bloom-lotus { display: block; width: clamp(95px,14svh,160px); margin: 0 auto 1.45svh; color: var(--trim) }
+.bloom-caption, .bloom-ribbon {
+  font: 600 clamp(.6875rem, 1.42svh, 1rem) var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .31em;
+  padding-left: .31em;
+}
+.bloom-copy h1, .bloom-paper h2 {
+  margin: 2.8svh auto 1.8svh;
+  font: 400 max(2rem, min(24vw,11svh) * var(--name-scale))/1.05 var(--hand);
+  padding-right: .12em;
+}
+.bloom-copy h1 i, .bloom-paper h2 i {
+  display: block;
+  color: var(--trim);
+  font: 400 .47em/.81 var(--serif);
+  margin: .05em 0;
+}
+.bloom-date, .bloom-date span { display: flex; align-items: center; justify-content: center; gap: .85em }
+.bloom-date { font: 550 clamp(1.0625rem,2.44svh,1.5625rem) var(--serif); font-variant-numeric: lining-nums; flex-wrap: wrap; row-gap: 4px }
+.bloom-date span:before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); background: var(--trim) }
+
+/* The two leaves share one perspective and rotate around the outside posts. */
+.bloom-rails { display: flex; position: absolute; inset: auto 0 0; height: 33%; perspective: max(880px, 105vw); pointer-events: none }
+.bloom-wing { width: 50%; transform-origin: left }
+.bloom-wing + .bloom-wing { transform-origin: right }
+.bloom-wing + .bloom-wing svg { transform: scaleX(-1) }
+.bloom-actions { position: absolute; inset: auto 0 0; display: grid; justify-items: center }
+.bloom-unseal { display: grid; justify-items: center; gap: max(10px,1.45svh); margin-bottom: max(7px, 7.6svh - 44px); text-decoration: none }
+.bloom-medal {
+  display: grid;
+  place-items: center;
+  color: #ffe5aa;
+  position: relative;
+  background: radial-gradient(ellipse at 32% 18%,#c95844,#7c1719 64%,#430c14);
+  width: clamp(76px,11.5svh,124px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  outline: 2px solid #ffda96;
+  box-shadow: 0 0 0 5px #764825,0 12px 40px 3px #0009,0 0 40px #ffad438a;
+}
+.bloom-medal svg { position: absolute; inset: 0; width: 100% }
+.bloom-medal span { font: 400 clamp(24px,3.1svh,34px) var(--hand); padding-right: .12em; letter-spacing: -.04em; text-shadow: 1px 2px #420404 }
+.bloom-medal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(115deg,transparent 43%,#fff4bb70 50%,transparent 57%) 100% 0 / 300% 100%;
+}
+.bloom-ribbon {
+  background: #062625;
+  color: #ffe6b1;
+  border-block: 1px solid #ab864c;
+  padding: .67em 2.2em;
+  font-size: .6875rem;
+  letter-spacing: .19em;
+  clip-path: polygon(4% 50%,0 0,100% 0,96% 50%,100% 100%,0 100%);
+}
+.bloom-actions .bloom-link {
+  width: 100%;
+  background: linear-gradient(transparent,#001919f5 16%,#001919 100%);
+  color: var(--ivory);
+  font-size: .8125rem;
+  font-weight: 500;
+  outline-offset: -3px;
+}
+
+/* The die-cut letter is one scroll destination even without the opening script. */
+.bloom-dawn {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding-block: 4svh 3.7svh;
+}
+.bloom-letter {
+  isolation: isolate;
+  position: relative;
+  width: min(89%,580px);
+  background: var(--ivory);
+  color: var(--teal);
+  padding: 4svh 17px 2svh;
+  outline: 1px solid #ffefba;
+  outline-offset: 5px;
+  border-radius: 50% 50% 4px 4px / 18% 18% 4px 4px;
+  box-shadow: 0 15px 70px #2b1302a8;
+}
+.bloom-letter::before,.bloom-letter::after {
+  position: absolute;
+  content: "";
+  inset: 8px;
+  border-radius: inherit;
+  border: 1px solid #b88342;
+  pointer-events: none;
+}
+.bloom-letter::after { inset: 12px; border-color: #d1a66699 }
+.bloom-paper .bloom-caption { font-size: clamp(.6875rem,1.44svh,.875rem); letter-spacing: .15em }
+.bloom-paper h2 { color: var(--wine); font-size: max(1.85rem, min(13vw,7.4svh) * var(--pair-scale)); margin: 2.8svh auto 1.6svh }
+.bloom-paper h2 i { display: inline-block; font-size: .6em }
+.bloom-invite,.bloom-venue { font: 550 max(1rem,min(4.85vw,2.5svh))/1.35 var(--serif); text-wrap: balance }
+.bloom-calendar { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 1svh 0 .5svh }
+.bloom-calendar span { font: 600 .6875rem var(--sans); letter-spacing: .12em; text-transform: uppercase; border-block: 1px solid #c29351; padding: 9px 0; width: 8em }
+.bloom-calendar b { font: 500 7.4svh/1 var(--serif); color: var(--wine); font-variant-numeric: lining-nums }
+.bloom-when { font: 600 .875rem var(--sans); letter-spacing: .035em; display: block }
+.bloom-venue { margin: 1.8svh 0 2.8svh }
+.bloom-paper .bloom-link { margin-top: 5px; font-size: .8125rem; text-decoration: none }
+.bloom-paper .bloom-link:hover { text-decoration: underline }
+
+@media (max-height:680px) and (max-width:760px) {
+  .bloom-letter { padding: 4svh 15px 1.9svh }
+  .bloom-calendar { gap: 7px }
+  .bloom-venue { margin-block: 1svh 2svh }
+  .bloom-calendar span { letter-spacing: .05em }
+  .bloom-paper .bloom-caption { letter-spacing: .07em }
+}
+@media (min-width:761px), (orientation:landscape) {
+  .bloom-cover { padding-block: max(30px,5.6svh) max(47svh,240px) }
+  .bloom-copy h1 { font-size: max(2.1rem,min(10.2vw,15.6svh) * var(--pair-scale)); margin-block: 2.7svh .8svh }
+  .bloom-copy h1 i { display: inline-block; margin-inline: .04em }
+  .bloom-rails { height: 35% }
+}
+@media (min-aspect-ratio: 17/10) {
+  .bloom-dusk img { object-position: center 60% }
+  .bloom-copy h1 { font-size: max(2rem,13svh * var(--pair-scale)) }
+  .bloom-cover { padding-top: 4svh }
+}
+@media (min-width:761px) {
+  .bloom-dawn { align-items: center; justify-items: start }
+  .bloom-letter { margin-left: 6vw; width: min(47vw,624px); padding: 7svh 3vw 4svh }
+  .bloom-paper h2 { font-size: max(2rem,min(7vw,11svh) * var(--pair-scale)) }
+  .bloom-invite, .bloom-venue { font-size: clamp(1.25rem,2.1vw,1.75rem) }
+  .bloom-calendar { margin-block: 3svh 1.2svh }
+  .bloom-venue { margin: 3svh 0 4svh }
+  .bloom-calendar span { font-size: clamp(.7rem,1vw,.875rem) }
+  .bloom-paper .bloom-action { min-height: 54px }
+  .bloom-paper .bloom-link { margin-top: 1.2svh }
+}
+
+/* A single daylight print runs under both the letter and the story. */
+.bloom-day {
+  position: relative;
+  isolation: isolate;
+  background: #305442;
+}
+.bloom-landscape, .bloom-day::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bloom-landscape { z-index: -2; object-fit: cover; object-position: 50% 32% }
+.bloom-day::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(transparent 74%, #17392755 92%, #14352c);
+}
+.bloom-story {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  min-height: 86svh;
+  padding: 38svh 20px clamp(56px, 9svh, 105px);
+}
+.bloom-postcard {
+  width: min(100%, 420px);
+  position: relative;
+  color: #273e2c;
+  text-align: left;
+  padding: clamp(22px, 4vw, 42px);
+  background: #fff6e0;
+  box-shadow: 0 17px 36px #081e16a3;
+}
+.bloom-postcard::before, .bloom-closing::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #b28a52a1;
+  pointer-events: none;
+}
+.bloom-letterhead { display: flex; align-items: center; justify-content: space-between; color: var(--wine) }
+.bloom-letterhead span { font: 650 .72rem var(--sans); letter-spacing: .14em; text-transform: uppercase }
+.bloom-letterhead .bloom-lotus { width: 68px; margin: 0 }
+@media (max-width: 420px) { .bloom-letterhead .bloom-lotus { margin-right: 16px } }
+.bloom-postcard h2 { margin: .28em 0 .32em; color: var(--wine); font-size: clamp(2.65rem, 8vw, 4.7rem) }
+.bloom-postcard p { font: 540 clamp(1.24rem, 1.9vw, 1.62rem)/1.4 var(--serif); text-wrap: pretty }
+.bloom .bloom-signature {
+  margin: .58em 0 0;
+  font: 400 clamp(1.92rem, 4.1vw, 3.9rem)/1.18 var(--hand);
+  color: var(--wine);
+}
+.bloom-photo {
+  display: block;
+  position: relative;
+  background: #fff9eb;
+  padding: clamp(6px, 1vw, 12px);
+  box-shadow: 0 8px 23px #261b1433;
+}
+.bloom-photo::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #b7925e;
+  pointer-events: none;
+}
+.bloom-photo img { width: 100%; height: auto; aspect-ratio: 4/5; object-fit: cover; object-position: center 54% }
+.bloom-story-photo { width: min(88%, 234px); margin: 21px auto 4px; transform: rotate(-2.4deg) }
+.bloom-story-photo img { aspect-ratio: 5/4; object-position: center 55% }
+
+@media (max-width: 760px), (max-width: 920px) and (orientation: portrait) {
+  .bloom-day:has(.bloom-story) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto clamp(225px, 41svh, 350px) auto;
+    background: #14352c;
+  }
+  .bloom-day:has(.bloom-story) .bloom-landscape,
+  .bloom-day:has(.bloom-story)::after {
+    grid-area: 1 / 1 / 3 / 2;
+    height: calc(100% + min(13svh, 112px));
+  }
+  .bloom-day:has(.bloom-story)::after {
+    background: linear-gradient(transparent 72%, #14352c);
+  }
+  .bloom-day .bloom-story {
+    grid-area: 3 / 1;
+    justify-items: center;
+    min-height: 0;
+    padding: 0 20px clamp(56px, 9svh, 105px);
+  }
+  .bloom-day .bloom-postcard { width: min(100%, 420px) }
+}
+
+.bloom-programme {
+  position: relative;
+  background: linear-gradient(#fffaeb, #f9ebca 40%, #fff7e2);
+  padding: clamp(66px, 9vw, 120px) max(18px, 6vw) clamp(52px, 8vw, 106px);
+  overflow: clip;
+}
+.bloom-programme::before {
+  content: "";
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: min(1240px, 89%);
+  transform: translateX(-50%);
+  border-top: 3px double #996f39;
+}
+.bloom-fronds { position: absolute; inset: 0; pointer-events: none }
+.bloom-fronds img {
+  width: clamp(93px, 14.5vw, 355px);
+  position: absolute;
+  top: -8px;
+  transform-origin: top left;
+}
+.bloom-branch-left { left: -15px }
+.bloom-fronds .bloom-branch-right { right: -12px; scale: -1 1; transform: scale(.84); transform-origin: top center }
+.bloom-summary {
+  position: relative;
+  max-width: 1040px;
+  margin: auto;
+  display: grid;
+  gap: 28px;
+  align-items: center;
+  text-align: left;
+}
+.bloom-summary h2 { margin: .16em 0 .24em; color: var(--wine); font-size: clamp(2.8rem, 9.4vw, 6rem) }
+.bloom-summary .bloom-lotus { width: 104px; margin: 0 auto 14px }
+.bloom-summary p {
+  max-width: 48ch;
+  font: 530 clamp(1.23rem, 2.1vw, 1.64rem)/1.4 var(--serif);
+  text-wrap: pretty;
+}
+.bloom-index {
+  list-style: none;
+  margin: clamp(18px, 3vw, 34px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 194px), 1fr));
+  column-gap: 18px;
+}
+.bloom-index a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  min-height: 53px;
+  padding: 7px 0;
+  border-top: 1px solid #a87d4785;
+  color: var(--teal);
+  text-decoration: none;
+}
+.bloom-index a::after { content: "↓"; grid-area: 1/2/3/3; color: var(--wine); padding-right: .32em }
+.bloom-index a:hover span { text-decoration: underline }
+.bloom-index span { font: 650 .89rem/1.3 var(--sans) }
+.bloom-index time { color: #6c482b; font: 550 .84rem var(--sans) }
+.bloom-programme-photo {
+  width: min(80%, 280px);
+  justify-self: center;
+  transform: rotate(3deg);
+  border-radius: 50% 50% 1px 1px / 37% 37% 1px 1px;
+}
+.bloom-programme-photo::after { border-radius: inherit }
+.bloom-programme-photo img { border-radius: inherit; aspect-ratio: 5/4; object-position: center 64% }
+.bloom-events {
+  list-style: none;
+  max-width: 1100px;
+  margin: clamp(26px, 5vw, 68px) auto 0;
+  padding: 0;
+  border-block: 4px double #ad824a;
+  background: #fffaec;
+  box-shadow: 0 20px 45px -24px #68300552;
+}
+.bloom-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding: clamp(17px, 3.7vw, 48px);
+  gap: 0 10px;
+  text-align: left;
+  scroll-margin-top: 14px;
+}
+.bloom-event + .bloom-event { border-top: 1px solid #c39b5c }
+.bloom-event:target, .bloom-event:focus { outline: 2px solid #996939; outline-offset: -3px }
+.bloom-main-event { background: radial-gradient(ellipse at 0 20%, #fae0ad, #f7edce 65%) }
+.bloom-vignette { grid-area: 1 / 2 / 3 / 3; width: clamp(75px, 24vw, 214px); align-self: center }
+.bloom-mini { display: block; width: 100%; overflow: visible }
+.bloom-entry { display: contents }
+.bloom-entry time { grid-area: 1 / 1; font: 550 1rem/1.25 var(--serif); align-self: start }
+.bloom-entry time strong { display: block; font: 650 .88rem var(--sans); margin-top: 7px }
+.bloom-entry h3 {
+  grid-area: 2 / 1;
+  color: var(--wine);
+  margin: 8px 0 3px;
+  font: 590 clamp(1.63rem, 4.2vw, 3.7rem)/1.02 var(--serif);
+  text-wrap: pretty;
+}
+.bloom-entry > p { grid-column: 1 / -1; margin: 5px 0 0; max-width: 52ch; font-size: .93rem }
+.bloom-entry .bloom-location { margin-top: 13px; font-weight: 700 }
+.bloom-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 24px }
+.bloom-entry .bloom-tools { grid-column: 1 / -1; justify-content: start; margin-top: 6px }
+.bloom-entry .bloom-link { color: #762827 }
+.bloom-entry .bloom-link[download]::before { content: "+"; font-size: 1.12rem }
+.bloom-event-photos {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.bloom-event-photos .bloom-photo { max-width: 235px }
+
+.bloom-finale {
+  --trim: var(--gold);
+  display: grid;
+  gap: 28px;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(54px, 8vw, 112px) max(17px, 7vw);
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  background: var(--teal);
+  color: var(--ivory);
+}
+.bloom-nightfall {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(#04282745, #042827a8 42%, #042827d9),
+    center 67% / cover url('./assets/dusk.webp'), var(--teal);
+  color: var(--ivory);
+}
+.bloom-closing-photo { width: min(71%, 350px); transform: rotate(-3deg) }
+.bloom-closing-photo img { aspect-ratio: 1; object-position: center 76% }
+.bloom-closing {
+  --trim: #a07339;
+  position: relative;
+  width: min(100%, 535px);
+  padding: clamp(27px, 4.6vw, 57px) clamp(16px, 4vw, 48px);
+  background: #fff6e0;
+  color: var(--teal);
+  box-shadow: 0 16px 40px #061d16a6;
+}
+.bloom-closing .bloom-medal { width: 62px; margin: 0 auto 20px }
+.bloom-closing .bloom-medal span { font-size: 23px }
+.bloom-closing h2 { font: 650 .77rem/1.38 var(--sans); letter-spacing: .16em; text-transform: uppercase }
+.bloom-closing .bloom-signature { margin: .18em 0 .4em }
+.bloom-parents { font: 550 clamp(1.25rem, 2.5vw, 1.67rem)/1.26 var(--serif) }
+.bloom-countdown {
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 22px);
+  margin: 20px auto;
+  padding: 12px 0;
+  border-block: 1px solid #b28a5278;
+}
+.bloom-countdown span { display: grid; font: 550 .72rem var(--sans); gap: 4px; white-space: nowrap }
+.bloom-countdown b { font: 550 clamp(1.55rem, 5vw, 2.5rem)/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--wine) }
+.bloom-closing > .bloom-action { margin-top: 22px }
+.bloom-closing > .bloom-link { margin-top: 10px }
+.bloom-compose { margin: 18px auto 0; max-width: 365px; border-top: 1px solid #b28a5278 }
+.bloom-compose summary {
+  list-style: none;
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--wine);
+}
+.bloom-compose summary::-webkit-details-marker { display: none }
+.bloom-compose summary::after { content: "  +" }
+.bloom-compose[open] summary::after { content: "  −" }
+.bloom-compose form { text-align: left }
+.bloom-compose label { display: block; padding-block: 6px; font-weight: 550 }
+.bloom-compose :is(input,textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid #a37647;
+  border-radius: 0;
+  background: #fffdf6;
+  color: var(--teal);
+  font: inherit;
+}
+.bloom-compose .bloom-action { margin-top: 12px }
+.bloom-compose p { font-size: .83rem }
+.bloom-wishes { padding: 0; list-style: none; margin: 0 }
+.bloom-wishes:not(:empty) { margin: 20px auto 0 }
+.bloom-wishes li { padding: 14px; margin-top: 8px; background: #fffdf3; border: 1px solid #bb9563 }
+.bloom-wishes .wish-card p { color: var(--teal); font: italic 550 1.4rem var(--serif) }
+.bloom-wishes .wish-author { display: block; color: var(--wine); margin-top: 4px; font-size: .84rem }
+.bloom-footer { padding: 29px 6vw; font-size: .875rem; background: #fff9e9 }
+.bloom-footer .brand-lockup { margin-bottom: 10px }
+
+.bloom-viewer {
+  padding: 0;
+  border: 0;
+  color: var(--ivory);
+  background: var(--teal);
+  max-width: 94vw;
+  max-height: 94svh;
+}
+.bloom-viewer::backdrop { background: #01201eeb }
+.bloom-viewer img { width: auto; margin: auto; max-height: calc(92svh - 62px); max-width: 92vw; touch-action: pan-y pinch-zoom }
+.bloom-paging { display: flex; align-items: center; justify-content: center; gap: 1.5rem; padding: 5px; font-size: .85rem }
+.bloom-paging button { font-size: 1.43rem; color: var(--gold); width: 44px; height: 44px }
+.bloom-viewer .bloom-close {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--ivory);
+  font-size: 25px;
+}
+
+@media (min-width: 761px) {
+  .bloom-landscape { object-position: 50% 19% }
+  .bloom-day:has(.bloom-story) .bloom-dawn { min-height: max(84svh, 520px) }
+  .bloom-story {
+    justify-items: end;
+    padding: 9svh 8vw 10svh;
+    align-content: center;
+    min-height: max(104svh, 64vw);
+  }
+  .bloom-postcard { width: min(43vw, 485px) }
+  .bloom-summary { width: 84% }
+  .bloom-summary .bloom-lotus { margin-inline: 0 }
+  .bloom-summary h2 { font-size: min(7vw, 6rem) }
+  .bloom-summary p { font-size: clamp(1.32rem, 1.9vw, 1.64rem) }
+  .bloom-summary-with-photo { grid-template-columns: minmax(0, 1fr) minmax(205px, 29%); gap: clamp(27px, 8vw, 104px) }
+  .bloom-programme-photo { width: 100%; max-width: 300px }
+  .bloom-programme-photo img { aspect-ratio: 4/5 }
+  .bloom-index { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 590px }
+  .bloom-event { gap: 4px clamp(24px, 4vw, 64px); grid-template-columns: auto minmax(0, 1fr) }
+  .bloom-vignette { grid-area: 1 / 1 / 6 / 2; width: clamp(145px, 18vw, 250px) }
+  .bloom-entry time, .bloom-entry h3, .bloom-entry > p, .bloom-entry .bloom-tools { grid-column: 2 }
+  .bloom-entry time { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 15px; font-size: 1.25rem }
+  .bloom-entry time strong { margin: 0; border-left: 1px solid #c79f63; padding-left: 15px; letter-spacing: .03em }
+  .bloom-entry > p { font-size: 1.02rem }
+  .bloom-index span { font-size: .97rem }
+  .bloom-index time { font-size: .9rem }
+  .bloom-index a { min-height: 68px }
+  .bloom-entry h3 { grid-row: 2; margin: 8px 0 0 }
+  .bloom-entry > p, .bloom-entry .bloom-location { margin-top: 6px }
+  .bloom-finale-with-photo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: clamp(32px, 7vw, 104px);
+    padding-inline: max(7vw, calc((100% - 1000px) / 2));
+  }
+  .bloom-closing-photo { width: 96% }
+  .bloom-closing-photo img { aspect-ratio: 4/5 }
+}
+@media (max-width: 760px) {
+  .bloom-summary-text > :is(h2,p) { text-align: center }
+  .bloom-summary-text > p { margin: auto }
+  .bloom-fronds img { top: -24px; width: clamp(84px, 21vw, 128px) }
+}
+@media (761px <= width <= 1020px) {
+  .bloom-summary { width: 90% }
+  .bloom-summary-with-photo { gap: 4vw }
+  .bloom-summary h2 { font-size: 6.3vw }
+  .bloom-index { grid-template-columns: minmax(0, 1fr) }
+  .bloom-index a { min-height: 56px }
+  .bloom-fronds img { width: 12vw }
+}
+
+/* The cover and the complete daylight painting share a viewing position.
+   The spacer releases the painting into the normal flow after the opening. */
+.bloom-threshold { position: relative; isolation: isolate; overflow-anchor: none }
+.bloom-illumination, .bloom-air, .bloom-sparks, .bloom-arch {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+.bloom-thread { display: none }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bloom-staged {
+    --travel: min(100svh, var(--cover-height, 100svh));
+    background: var(--teal);
+  }
+  .bloom-staged::after { content: ""; display: block; height: var(--travel); pointer-events: none }
+  .bloom-staged .bloom-cover {
+    position: sticky;
+    top: calc(var(--travel) - var(--cover-height, 100svh));
+  }
+  .bloom-staged .bloom-day {
+    position: sticky;
+    margin-top: calc(-1 * var(--travel));
+    top: 0;
+    clip-path: inset(100% 50% 0);
+    pointer-events: none;
+  }
+  .bloom-staged.is-day .bloom-day { pointer-events: auto }
+  .bloom-staged.is-day .bloom-cover { pointer-events: none }
+  .bloom-staged .bloom-letter { transform-origin: 50% 100% }
+  .bloom-staged :is(.bloom-illumination,.bloom-air,.bloom-sparks,.bloom-arch) {
+    display: block;
+  }
+  .bloom-illumination { left: 50%; top: 50%; transform: translate(-50%, -50%) }
+  .bloom-windows {
+    position: absolute;
+    inset: 31% 0 5%;
+    background:
+      radial-gradient(ellipse 19% 32% at 50% 53%, #fff4bdba, #ffb3374a 62%, transparent),
+      radial-gradient(ellipse 45% 9% at 50% 58%, #ffe58d99, transparent),
+      radial-gradient(ellipse 28% 14% at 50% 83%, #ffc87070, transparent);
+  }
+  .bloom-reflections {
+    position: absolute;
+    inset: 80% 12% 0;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 5px, #ffd9918a 6px, transparent 8px),
+      radial-gradient(ellipse 32% 54% at 50% 0, #ffb23b75, transparent);
+    mask-image: radial-gradient(ellipse 48% 60% at 50% 0, #000, transparent);
+  }
+  .bloom-fanlight {
+    position: absolute;
+    width: 31%;
+    left: 34.5%;
+    top: 41.7%;
+    height: 19.5%;
+    stroke-dasharray: 1 1;
+  }
+  .bloom-arch {
+    inset: 0;
+    background: linear-gradient(110deg, #bf7627, #ffefb4 32%, #d0872f 55%, #fff6ca 74%, #cb842d);
+    clip-path: inset(100% 50% 0);
+  }
+  .bloom-air, .bloom-sparks { inset: 0; overflow: hidden }
+  .bloom-air i {
+    position: absolute;
+    width: clamp(5px, .7vw, 11px);
+    aspect-ratio: 1.65;
+    border-radius: 100% 25% 95% 25%;
+    background: linear-gradient(30deg,#cc5148,#ffa294);
+    animation: bloom-drift 6s ease-in-out 3 both;
+  }
+  .bloom-air i:nth-child(3n) { background: #f9b781; animation-duration: 8s }
+  .bloom-sparks i {
+    position: absolute;
+    left: 50%;
+    bottom: 17%;
+    border-radius: 50%;
+    width: 4px;
+    height: 4px;
+    background: #fffae7;
+    box-shadow: 0 0 5px 2px #ffd762, 0 0 18px 5px #ef9a344f;
+  }
+  .bloom-writing > span { display: block; animation: bloom-inscribe .68s cubic-bezier(.35,.08,.28,1) backwards }
+  .bloom-copy h1 { animation: bloom-inscribe 1.35s cubic-bezier(.24,.68,.28,1) backwards }
+  .bloom-copy .bloom-lotus { animation: bloom-gild 1.05s ease-out backwards }
+  .bloom-unseal .bloom-medal::after { animation: bloom-polish 1.35s .45s ease-in-out 2 }
+  .bloom-unseal .bloom-medal svg { transition: transform .65s cubic-bezier(.2,.7,.2,1) }
+  .bloom-unseal:is(:hover,:focus-visible) svg { transform: rotate(30deg) }
+  .bloom-unseal:active .bloom-medal { scale: .96 }
+  .bloom-photo { transition: scale .35s cubic-bezier(.18,.75,.2,1) }
+  .bloom-photo:is(:hover,:focus-visible) { scale: 1.035; z-index: 1 }
+  .bloom-index a::after { transition: transform .22s ease-out }
+  .bloom-index a:is(:hover,:focus-visible)::after { transform: translateY(4px) }
+  .bloom-thread {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    transform-origin: top;
+    background: linear-gradient(#ce9f50, #873532 76%, #ce9f50);
+  }
+  .bloom-thread::before {
+    content: "";
+    position: absolute;
+    top: 100%;
+    width: 10px;
+    height: 10px;
+    transform: translate(-35%, -50%) rotate(45deg);
+    border: 1px solid #ffefc3;
+    background: #a14a35;
+  }
+  .bloom-vignette :is(.bloom-lantern, .bloom-bouquet, .bloom-leaf, .bloom-spray) {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+  .bloom-vignette .bloom-lantern { transform-origin: center top }
+  .bloom-steam { stroke-dasharray: .72 1 }
+  .bloom-compose[open] form { animation: bloom-write .4s ease-out }
+  .bloom-wishes li:last-child { animation: bloom-write .55s ease-out }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  .bloom-fanlight { width: 43%; left: 28.5%; top: 53.8%; height: 11.7% }
+  .bloom-windows { inset: 45% 0 8% }
+  .bloom-reflections { inset: 77% 0 0 }
+}
+@keyframes bloom-drift {
+  0% { transform: translate(-12px,-4svh) rotate(-45deg); opacity: 0 }
+  20% { opacity: .86 }
+  50% { transform: translate(18px,15svh) rotate(145deg) scaleY(.58) }
+  80% { opacity: .72 }
+  100% { transform: translate(-8px,36svh) rotate(340deg); opacity: 0 }
+}
+@keyframes bloom-inscribe {
+  from { clip-path: inset(-10% 100% -10% -10%) }
+  to { clip-path: inset(-10%) }
+}
+@keyframes bloom-gild {
+  from { transform: scaleX(.32); opacity: .12 }
+}
+@keyframes bloom-polish { 0% { background-position: 100% 0 } 78%,100% { background-position: 0% 0 } }
+@keyframes bloom-write { from { transform: translateY(22px) rotate(-2deg); opacity: .15 } }

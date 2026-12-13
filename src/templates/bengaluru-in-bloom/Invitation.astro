@@ -1,0 +1,265 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandLogo from '../../components/BrandLogo.astro';
+import { getTemplateMetaDescription } from '../shared/details';
+import type { BloomTemplate } from './parse';
+import Lotus from './Lotus.astro';
+import Gate from './Gate.astro';
+import Seal from './Seal.astro';
+import Miniature from './Miniature.astro';
+import Photo from './Photo.astro';
+import dusk from './assets/dusk.webp';
+import portrait from './assets/portrait.webp';
+import day from './assets/daylight.webp';
+import branch from './assets/trumpet-branch.webp';
+import './styles.css';
+
+interface Props { template: BloomTemplate }
+const { template } = Astro.props;
+const { partners, ceremony, events, families, features, gallery = [], note } = template;
+const [first, second] = partners;
+const initials = partners.map(name => [...name][0].toUpperCase()).join('');
+const longest = Math.max(...partners.map(name => [...name].length));
+const nameStyle = [
+  `--name-scale:${Math.min(1, Math.max(.44, 7 / longest))}`,
+  `--pair-scale:${Math.min(1, Math.max(.36, 11 / (first.length + second.length + 1)))}`,
+].join(';');
+const format = (event: typeof ceremony, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-IN', { ...options, timeZone: event.timeZone }).format(new Date(event.startsAt));
+const date = format(ceremony, { day: 'numeric', month: 'long', year: 'numeric' });
+const clock = (event: typeof ceremony) =>
+  format(event, { hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+const calendar = (event: typeof ceremony) => `/invitations/${template.id}/${event.id}.ics`;
+const introPhoto = template.assets?.couple;
+const pictures = introPhoto ? [introPhoto, ...gallery] : gallery;
+const photoPool = [...pictures];
+const storyPhoto = note ? photoPool.shift() : undefined;
+const programmePhoto = photoPool.shift();
+const closingPhoto = photoPool.shift();
+const extraPhotos = events.map((_, index) =>
+  photoPool.filter((_, photoIndex) => photoIndex % events.length === index));
+const eventAnchor = (event: typeof ceremony) => `function-${event.id}`;
+---
+<Base title={`${template.title} · ${template.name} · Shubhavele`} templateName={template.name}
+  description={getTemplateMetaDescription(template)} image={template.art.src} imageAlt={template.art.alt} demo>
+  <main id="main" class="bloom" data-bloom data-invitation data-wedding data-date={ceremony.startsAt}
+    style={nameStyle}>
+    {features.music && (
+      <div data-wedding-sound hidden>
+        <audio data-audio loop preload="none" src="/audio/bollywood-romance.mp3"></audio>
+        <button class="bloom-music" type="button" data-music data-music-icon aria-pressed="false" aria-label="Play music">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M8 17V6l11-2v11M8 9l11-2"/><ellipse cx="5" cy="17.5" rx="3" ry="2.4"/><ellipse cx="16" cy="15.5" rx="3" ry="2.4"/>
+          </svg>
+        </button>
+      </div>
+    )}
+    <div class="bloom-threshold" id="garden" data-duration={template.opening.duration}>
+      <section class="bloom-cover" aria-labelledby="bloom-names">
+        <picture class="bloom-dusk" aria-hidden="true">
+          <source media="(max-width: 760px) and (orientation:portrait)" srcset={portrait.src} />
+          <img src={dusk.src} width={dusk.width} height={dusk.height} alt="" fetchpriority="high" />
+        </picture>
+        <div class="bloom-illumination" aria-hidden="true">
+          <div class="bloom-windows"></div>
+          <svg class="bloom-fanlight" viewBox="0 0 200 100" fill="none" preserveAspectRatio="none">
+            {['M1 99A99 98 0 0 1 100 1','M199 99A99 98 0 0 0 100 1'].map(d => (
+              <path d={d} stroke="#ffebad" stroke-width="1.25" pathLength="1" />
+            ))}
+          </svg>
+          <div class="bloom-reflections"></div>
+        </div>
+        <div class="bloom-air" aria-hidden="true">
+          {Array.from({length: 18}, (_, i) => (
+            <i style={`left:${i % 2 ? 91 - i % 5 * 2 : i % 5 * 2}%;top:${(i * 19) % 67 - 8}%;animation-delay:-${i * .73}s`} />
+          ))}
+        </div>
+        <div class="bloom-copy">
+          <Lotus />
+          <p class="bloom-caption">{template.scene}</p>
+          <h1 id="bloom-names">{first} <i>&amp;</i> {second}</h1>
+          <div class="bloom-date"><time datetime={ceremony.startsAt}>{date}</time><span>{template.city}</span></div>
+        </div>
+        <div class="bloom-sparks" aria-hidden="true"></div>
+        <div class="bloom-rails" aria-hidden="true">
+          <div class="bloom-wing"><Gate side="left" /></div>
+          <div class="bloom-wing"><Gate side="right" /></div>
+        </div>
+        <div class="bloom-actions">
+          <a class="bloom-unseal" data-bloom-open href="#details">
+            <Seal initials={initials} />
+            <span class="bloom-ribbon">{template.opening.label}</span>
+          </a>
+          <a class="bloom-link" data-bloom-skip href="#programme">Skip to wedding details</a>
+        </div>
+        <div class="bloom-arch" aria-hidden="true"></div>
+      </section>
+      <div class="bloom-day">
+        <img class="bloom-landscape" src={day.src} width={day.width} height={day.height}
+          alt="A flowering garden path from the glasshouse to a bench with two tumblers of coffee" />
+        <section class="bloom-paper" id="details" aria-labelledby="details-title" tabindex="-1">
+          <div class="bloom-dawn">
+            <div class="bloom-letter">
+              <Lotus />
+              <p class="bloom-caption">{template.subtitle}</p>
+              <h2 id="details-title">{first} <i>&amp;</i> {second}</h2>
+              {template.greeting && <p class="bloom-invite">{template.greeting}</p>}
+              <time class="bloom-when" datetime={ceremony.startsAt}>
+                <span class="bloom-calendar">
+                  <span>{format(ceremony, { weekday: 'long' })}</span>
+                  <b>{format(ceremony, { day: 'numeric' })}</b>
+                  <span>{format(ceremony, { month: 'long' })}</span>
+                </span>
+                {format(ceremony, { year: 'numeric' })} &nbsp; · &nbsp; {clock(ceremony)}
+              </time>
+              <p class="bloom-venue">{ceremony.venue}</p>
+              <a class="bloom-action" href={calendar(ceremony)} download>Save the wedding date</a>
+              <a class="bloom-link" href="#programme">View the programme <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+        </section>
+        {note && (
+          <section class="bloom-story" aria-labelledby="bloom-story-title">
+            <div class="bloom-postcard">
+              <div class="bloom-letterhead" aria-hidden="true">
+                <span>{template.city}</span>
+                <Lotus />
+              </div>
+              <h2 id="bloom-story-title">{note.title}</h2>
+              <p>{note.body}</p>
+              <p class="bloom-signature"><span>{template.title}</span></p>
+              {storyPhoto && <Photo photo={storyPhoto} class="bloom-story-photo" />}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+    <section id="programme" class="bloom-programme" aria-labelledby="bloom-programme-title" tabindex="-1">
+      <div class="bloom-fronds" aria-hidden="true">
+        {['left', 'right'].map(side => (
+          <img class={`bloom-branch-${side}`} src={branch.src} width={branch.width} height={branch.height} loading="lazy" alt="" />
+        ))}
+      </div>
+      <div class:list={['bloom-summary', { 'bloom-summary-with-photo': programmePhoto }]}>
+        <div class="bloom-summary-text">
+          <Lotus />
+          <h2 id="bloom-programme-title"><span>The programme</span></h2>
+          <p>{template.description}</p>
+          <nav aria-label="Jump to a function">
+            <ul class="bloom-index">
+              {events.map(event => (
+                <li><a href={`#${eventAnchor(event)}`}>
+                  <span>{event.label}</span>
+                  <time datetime={event.startsAt}>{format(event, { day: 'numeric', month: 'short' })} · {clock(event)}</time>
+                </a></li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        {programmePhoto && <Photo photo={programmePhoto} class="bloom-programme-photo" />}
+      </div>
+      <ol class="bloom-events">
+        {events.map((event, index) => (
+          <li id={eventAnchor(event)} tabindex="-1"
+            class:list={['bloom-event', { 'bloom-main-event': event.id === ceremony.id }]}>
+            <span class="bloom-thread" aria-hidden="true"></span>
+            <div class="bloom-vignette">
+              <Miniature subject={event.illustration} id={event.id} />
+            </div>
+            <div class="bloom-entry">
+              <time datetime={event.startsAt}>
+                <span>{format(event, { dateStyle: 'full' })}</span>
+                <strong>{clock(event)}</strong>
+              </time>
+              <h3>{event.label}</h3>
+              <p class="bloom-location">{event.venue}</p>
+              {event.description && <p>{event.description}</p>}
+              <div class="bloom-tools">
+                <a class="bloom-link" href={calendar(event)} download aria-label={`Add ${event.label} to calendar`}>Add to calendar</a>
+                {event.directionsQuery && (
+                  <a class="bloom-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.directionsQuery)}`} rel="noreferrer">Get directions</a>
+                )}
+              </div>
+            </div>
+            {extraPhotos[index].length > 0 && (
+              <div class="bloom-event-photos">
+                {extraPhotos[index].map(photo => <Photo photo={photo} />)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+    <section class:list={['bloom-finale', { 'bloom-finale-with-photo': closingPhoto }]}
+      aria-labelledby="bloom-finale-title">
+      <div class="bloom-nightfall" aria-hidden="true"></div>
+      {closingPhoto && <Photo photo={closingPhoto} class="bloom-closing-photo" />}
+      <div class="bloom-closing">
+        <Seal initials={initials} />
+        <h2 id="bloom-finale-title">With love</h2>
+        <p class="bloom-signature"><span>{template.title}</span></p>
+        {families && <p class="bloom-parents">{families.bride}<br/>{families.groom}</p>}
+        {features.countdown && (
+          <div class="bloom-countdown" role="timer" aria-label="Until the wedding" hidden>
+            <span><b data-cd-days></b>Days</span>
+            <span><b data-cd-hours></b>Hours</span>
+            <span><b data-cd-mins></b>Minutes</span>
+            <span><b data-cd-secs></b>Seconds</span>
+          </div>
+        )}
+        <a class="bloom-action" href={calendar(ceremony)} download>Save the wedding date</a>
+        <ul class="bloom-wishes" data-wishes-list aria-live="polite"></ul>
+        <details class="bloom-compose" data-bloom-wishes hidden>
+          <summary>Leave a wish</summary>
+          <form data-wish-form>
+            <label>Your name<input name="author" required maxlength="60" /></label>
+            <label>Your wish<textarea name="message" rows="3" required maxlength="280"></textarea></label>
+            <p>Wishes appear on this page until you refresh.</p>
+            <button type="submit" class="bloom-action">Add my wish</button>
+            <p role="status" data-wish-status></p>
+          </form>
+        </details>
+        <a class="bloom-link" data-bloom-return href="#garden">Back to the glasshouse</a>
+      </div>
+    </section>
+    {pictures.length > 0 && (
+      <dialog class="bloom-viewer" aria-label="Photograph">
+        <form method="dialog"><button type="submit" class="bloom-close" aria-label="Close photograph">×</button></form>
+        <div class="bloom-paging" hidden>
+          <button type="button" data-previous aria-label="Previous photograph">←</button>
+          <span role="status"></span>
+          <button type="button" data-next aria-label="Next photograph">→</button>
+        </div>
+      </dialog>
+    )}
+    <footer class="bloom-footer">
+      <BrandLogo lightSurface />
+      <p>{template.name} · Fictional invitation</p>
+      <div class="bloom-tools">
+        <a class="bloom-link" href="/#collection">Browse more invitations</a>
+        {features.share && <button class="bloom-link" type="button" data-share hidden>Share demo link</button>}
+      </div>
+      <p role="status" data-status></p>
+    </footer>
+  </main>
+</Base>
+<script>
+  import { wireInvitation } from '../shared/invitation-client';
+  import { lightGarden } from './opening';
+  import { wirePhotos } from './photos';
+
+  const root = document.querySelector<HTMLElement>('[data-bloom]');
+  if (root) {
+    wireInvitation(root);
+    const compose = root.querySelector<HTMLDetailsElement>('[data-bloom-wishes]')!;
+    compose.hidden = false;
+    // The shared client resets only after adding a valid wish to the guestbook.
+    compose.querySelector('form')!.addEventListener('reset', () => {
+      compose.open = false;
+      compose.querySelector('summary')!.focus({preventScroll:true});
+      root.querySelector('.bloom-wishes li:last-child')?.scrollIntoView({block:'center'});
+    });
+    lightGarden(root);
+    wirePhotos(root);
+  }
+</script>

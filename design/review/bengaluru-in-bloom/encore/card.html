@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bengaluru in Bloom · Opening study</title>
+<style>
+@font-face{font-family:C;src:url("../../../../node_modules/@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2");font-weight:300 700}
+@font-face{font-family:S;src:url("../../../../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2");font-weight:100 900}
+@font-face{font-family:Pen;src:url("pinyon.woff2")}
+:root{--trim:#f5cf85;--ink:#113e37;--wine:#852e33;--hand:Pen,serif;--serif:C,serif;--sans:S,sans-serif}
+*{box-sizing:border-box}button,a{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-decoration:none}
+body,p,h1,h2{margin:0}
+body{text-align:center;font:500 16px var(--sans);background:#032622;color:#fff6dc}
+</style><link rel="stylesheet" href="plate.css"></head>
+<body>
+<main>
+<section class="dawn">
+<div class="paper">
+<div class="herb"></div><p class="small">Together with our families</p>
+<h2>Ira <span>&amp;</span> Karthik</h2>
+<p class="personal">We would love to have you with us.</p>
+<div class="calendar"><span>Sunday</span><b>21</b><span>February</span></div>
+<p class="hour">2027&nbsp;&nbsp; · &nbsp;&nbsp;9:15 am IST</p>
+<p class="place">The Copper Fern, Bengaluru</p>
+<a class="stamp">Save the wedding date</a><a class="view">View the programme ↓</a>
+</div></section>
+<section class="night">
+<div class="garden"><div class="sleeve">
+<div class="sky"></div>
+<div class="caption"><div class="herb"></div><p class="small">The wedding of</p>
+<h1>Ira <span>&amp;</span> Karthik</h1>
+<div class="rendezvous"><span>21 February 2027</span><span>Bengaluru</span></div>
+</div>
+<div class="rails"><div class="wing"></div><div class="wing"></div></div>
+<button class="unseal"><span>Open invitation</span></button>
+</div></div>
+<a class="skip">Skip to wedding details</a>
+</section>
+</main>
+<script src="craft.js"></script><script>
+const stage=document.querySelector('main');
+stage.className=location.hash.includes('book')||location.search.includes('book')?'book':'gates';
+document.querySelectorAll('.wing').forEach((el,i)=>el.innerHTML=gate(i));
+document.querySelectorAll('.herb').forEach(el=>el.innerHTML=sprig);
+document.querySelector('.unseal').insertAdjacentHTML('afterbegin',seal('IK'));
+document.querySelector('.unseal').onclick=()=>stage.classList.add('inside');
+document.querySelector('.skip').onclick=()=>stage.classList.add('inside');
+document.querySelector('.view').onclick=()=>stage.classList.remove('inside');
+</script>
+</body></html>

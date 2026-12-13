@@ -1,0 +1,11 @@
+---
+interface Props {
+  photo: { src: string; alt: string };
+  class?: string;
+}
+
+const { photo, class: className } = Astro.props;
+---
+<a class:list={['bloom-photo', className]} href={photo.src} data-bloom-photo>
+  <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
+</a>

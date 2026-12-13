@@ -1,0 +1,101 @@
+main {position:relative;min-height:max(540px,100svh);overflow:hidden;isolation:isolate}
+.night,.garden,.sleeve,.sky,.dawn{position:absolute;inset:0}
+.night {perspective:1800px;transition:visibility 0s 1.8s}
+.garden,.sleeve {transform-style:preserve-3d}
+.sky{background:center / cover url(../../../../src/templates/bengaluru-in-bloom/assets/portrait.webp);transition:filter 1.2s,opacity .9s .88s}
+.sky:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 64%,#001c1c42 75%,#001416)}
+.caption{position:absolute;top:max(4.8svh,28px);width:100%;text-shadow:0 2px 13px #052822;transition:opacity .5s,transform .8s}
+.herb{color:var(--trim)}
+.sprig{width:clamp(95px,14svh,160px);display:block;margin:0 auto 1.45svh}
+.small,.unseal>span:last-child{font:560 clamp(11px,1.42svh,16px) var(--sans);text-transform:uppercase;letter-spacing:.31em;padding-left:.31em}
+.caption h1,.paper h2{margin:2.8svh auto 1.8svh;font:400 min(24vw,11svh)/1.05 var(--hand);padding-right:.12em}
+.caption h1 span,.paper h2 span{display:block;color:var(--trim);font:400 .47em/.81 var(--serif);position:relative;margin:.05em 0}
+.rendezvous{display:flex;align-items:center;justify-content:center;gap:.85em;font:550 clamp(17px,2.44svh,25px) var(--serif);font-variant-numeric:lining-nums}
+.rendezvous span+span{display:flex;align-items:center;gap:.85em}
+.rendezvous span+span:before{content:"";display:block;width:6px;height:6px;transform:rotate(45deg);background:var(--trim)}
+.rails{display:flex;position:absolute;inset:auto 0 0;height:33%;perspective:1080px;transition:opacity .5s .87s}
+.wing{width:50%;transform-origin:left;filter:drop-shadow(0 4px 4px #0008);transition:transform 1.35s .19s cubic-bezier(.63,.04,.22,1)}
+.wing+.wing{transform-origin:right}
+.wing+.wing svg{transform:scaleX(-1)}
+.unseal{position:absolute;display:grid;justify-items:center;gap:max(10px,1.45svh);bottom:7.6svh;left:50%;transform:translateX(-50%);color:var(--trim);transition:opacity .38s .13s}
+.medal{display:grid;place-items:center;color:#ffe5aa;position:relative;background:radial-gradient(ellipse at 32% 18%,#c95844,#7c1719 64%,#430c14);width:clamp(76px,11.5svh,124px);aspect-ratio:1;border-radius:50%;outline:2px solid #ffda96;box-shadow:0 0 0 5px #764825,0 12px 40px 3px #000,0 0 40px #ffad43;transition:transform .55s,box-shadow .55s}
+.medal svg{position:absolute;inset:0;width:100%}
+.medal span{font:400 clamp(24px,3.67svh,42px) var(--hand);padding-right:.1em;letter-spacing:-.15em;text-shadow:1px 2px #420404}
+.unseal>span:last-child{white-space:nowrap;background:#001e1c;color:#ffe6b1;border-block:1px solid #ab864c;padding:.67em 1.4em;font-size:11px;letter-spacing:.19em;clip-path:polygon(4% 50%,0 0,100% 0,96% 50%,100% 100%,0 100%)}
+.skip{font:500 13px var(--sans);position:absolute;bottom:1.1svh;left:50%;transform:translateX(-50%);width:max-content;padding:12px;text-shadow:0 1px 4px #000,0 1px 4px #000;border:0;color:#ffeed4}
+.unseal:hover .medal {transform:translateY(-4px);box-shadow:0 0 0 5px #71441e,0 10px 32px #001b18,0 0 32px 5px #ffbf5c}
+.inside .wing{transform:rotateY(-108deg)}
+.inside .wing+.wing{transform:rotateY(108deg)}
+.inside .medal{transform:rotate(-35deg) scale(1.35)}
+.inside .unseal,.inside .skip,.inside .rails{opacity:0}
+.inside .caption{opacity:0;transform:translateY(-16%)}
+.inside .sky{filter:brightness(1.85);opacity:0}
+.inside .night {visibility:hidden}
+.dawn{background:center 15% /cover url(../../../../src/templates/bengaluru-in-bloom/assets/paper.webp);display:grid;align-items:end;justify-items:center;color:var(--ink)}
+.paper{--trim:#956027;isolation:isolate;position:relative;width:min(89%,580px);margin-bottom:3.7svh;background:#fff6df;padding:4svh 12px 2svh;outline:1px solid #ffefba;outline-offset:5px;border-radius:50% 50% 4px 4px/ 18% 18% 4px 4px;box-shadow:0 15px 70px #2b1302a8;transition:transform 1.35s .82s cubic-bezier(.26,.72,.16,1);transform:translateY(112%)}
+.paper:before,.paper:after{position:absolute;content:'';inset:8px;border-radius:inherit;border:1px solid #b88342;pointer-events:none}
+.paper:after{inset:12px;border-color:#d1a66699}
+.inside .paper{transform:none}
+.paper .small{font-size:clamp(11px,1.44svh,14px);letter-spacing:.15em}
+.paper h2{color:var(--wine);font-size:min(13vw,7.4svh);margin:2.8svh auto 1.6svh}
+.paper h2 span{display:inline-block;font-size:.6em}
+.personal,.place{font:550 min(4.85vw,2.5svh)/1.35 var(--serif)}
+.calendar{display:flex;align-items:center;justify-content:center;gap:14px;margin:1svh 0 .5svh}
+.calendar span{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;border-block:1px solid #c29351;padding:9px 0;width:7.8em}
+.calendar b{font:500 7.4svh/1 var(--serif);color:var(--wine);font-variant-numeric:lining-nums}
+.hour{font:600 14px var(--sans);letter-spacing:.07em}
+.place{margin:1.8svh 0 2.8svh}
+.stamp,.view{display:flex;align-items:center;justify-content:center;font:580 14px var(--sans);min-height:44px;cursor:pointer}
+.stamp{gap:12px;margin:0 auto 5px;color:#fff4da;background:var(--ink);width:max-content;padding:12px 26px;outline:1px solid #996626;outline-offset:3px}
+.view{font-size:13px}
+.book .night{background:radial-gradient(ellipse at 50% 40%, #65352b, #321218);transition:opacity .55s 1.17s,visibility 0s 1.8s}
+.book .garden{margin:auto;background:#f7e5be;inset:0 0 6svh;width:min(86vw,56svh);height:80svh;box-shadow:3px 2px #c49665,6px 6px #d7b993,8px 7px #f9d9a0,12px 10px #611b0a,15px 18px 55px #110000;transform:rotateX(6deg) rotateY(-11deg) rotateZ(-4deg)}
+.book .sleeve{border-radius:5px;overflow:hidden;transform-origin:left;transition:transform 1.4s cubic-bezier(.59,0,.19,1);box-shadow:5px 3px 9px #0e161330;background:#002526}
+.book .sky{background-image:url(../../../../src/templates/bengaluru-in-bloom/assets/portrait.webp)}
+.book .sleeve:after{content:'';position:absolute;inset:8px;pointer-events:none;border:3px double #ffcf71ba;border-radius:42% 42% 0 0 / 14% 14% 0 0}
+.book .sleeve:before{content:'';position:absolute;inset:0 auto 0 0;width:6%;z-index:1;pointer-events:none;background:linear-gradient(90deg,#000c,#ffffff40 14%,#0001 60%,#0005 80%,#fff4)}
+.book .caption{top:8svh}
+.book .caption h1 {font-size:min(20vw,8.6svh);margin-block:2.2svh 1.6svh}
+.book .caption h1 span{display:block}
+.book .rendezvous{font-size:min(4.2vw,2.4svh)}
+.book .unseal{bottom:5%}
+.book .unseal>span:last-child{background:#781b20}
+.book .medal,.book .rails,.book .herb{display:none}
+.book .skip{bottom:1.5svh}
+.inside.book .sleeve{transform:rotateY(-158deg)}
+.inside.book .night{opacity:0}
+@media (min-width:761px) {
+  .gates .sky{background-image:url(../../../../src/templates/bengaluru-in-bloom/assets/dusk.webp)}
+  .gates .caption{top:5.6svh}
+  .gates .caption h1{font-size:min(10.2vw,15.6svh);margin-block:2.7svh .8svh}
+  .gates .caption h1 span{display:inline-block;margin-inline:.04em}
+  .rails{height:35%}
+  .dawn{align-items:center;justify-items:end}
+  .paper{margin:0 8vw 0 0;width:min(47vw,624px);padding:7svh 3vw 4svh}
+  .paper h2{font-size:min(7vw,11svh)}
+  .personal,.place{font-size:clamp(20px,2.1vw,28px)}
+  .calendar{margin-block:3svh 1.2svh}
+  .place{margin:3svh 0 4svh}
+  .calendar span{font-size:14px}
+  .stamp{min-height:54px}
+  .view{margin-top:1.2svh}
+}
+@media (max-height:680px) and (max-width:760px){
+  .paper{padding:4svh 10px 1.9svh}
+  .calendar{gap:7px}.place{margin-block:1svh 2svh}
+  .calendar span{font-size:10px}
+  .paper .small{letter-spacing:.07em}
+  .unseal{bottom:8.4svh}.skip{bottom:.4svh}
+  .unseal>span:last-child{font-size:10px}
+}
+.gates .skip{width:100%;background:linear-gradient(transparent,#001919f5 16%,#001919 100%);bottom:0;padding:16px 10px 12px;text-decoration:underline;text-underline-offset:4px}
+.gates .medal span{letter-spacing:-.04em;font-size:clamp(24px,3.1svh,34px)}
+.gates .unseal>span:last-child{background:#062625;padding-inline:2.2em}
+.dawn{background-position:50% 3%}
+@media (min-width:761px){
+ .dawn{justify-items:start}
+ .paper{margin:0 0 0 6vw}
+}
+@media (max-width:760px){
+ .book .garden{width:min(79vw,54svh)}
+}

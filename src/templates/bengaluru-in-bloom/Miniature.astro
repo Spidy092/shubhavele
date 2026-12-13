@@ -1,0 +1,129 @@
+---
+import type { BloomTemplate } from './parse';
+
+interface Props {
+  id: string;
+  subject: BloomTemplate['events'][number]['illustration'];
+}
+const { id, subject } = Astro.props;
+const key = `bloom-${id}-`;
+const brass = `url(#${key}brass)`;
+const light = `url(#${key}glow)`;
+const foliage = `url(#${key}jade)`;
+const pink = `url(#${key}pink)`;
+---
+<svg class="bloom-mini" aria-hidden="true" viewBox="0 0 336 236" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id={key+'brass'} x2="1" y2="0">
+      <stop stop-color="#72311b"/><stop offset=".18" stop-color="#df9350"/><stop offset=".31" stop-color="#fff2bc"/>
+      <stop offset=".53" stop-color="#de9942"/><stop offset=".79" stop-color="#87381c"/><stop offset="1" stop-color="#eaa95e"/>
+    </linearGradient>
+    <linearGradient id={key+'jade'} x2=".35" y2="1">
+      <stop stop-color="#96a751"/><stop offset=".54" stop-color="#377152"/><stop offset="1" stop-color="#093f37"/>
+    </linearGradient>
+    <linearGradient id={key+'pink'} x2=".29" y2="1">
+      <stop stop-color="#fde4c5"/><stop offset=".32" stop-color="#f18679"/><stop offset="1" stop-color="#9f173d"/>
+    </linearGradient>
+    <radialGradient id={key+'glow'}>
+      <stop stop-color="#fffdda"/><stop offset=".5" stop-color="#ffd77f"/><stop offset="1" stop-color="#d6692e"/>
+    </radialGradient>
+    <g id={key+'leaf'} stroke="#194a35" stroke-width=".7">
+      <path d="M0 0Q-39-27 1-76Q40-24 0 0Z" fill={foliage}/>
+      <path d="M0-1Q-6-35 1-72" stroke="#d6c371"/>
+      {Array.from({length:6},(_,i) => <path transform={`translate(-2 ${-9-8*i})`} d="m0 0q-7-6-10-14M0 1Q8-5 13-15" stroke="#ebdc8d" opacity=".52"/>)}
+    </g>
+    <g id={key+'rose'}>
+      {Array.from({length:9},(_,i) => (
+        <path transform={`rotate(${i*40})`} d="M0 0C-4-4-20-22-7-27Q0-30 2-25Q16-27 11-12Q8-4 0 0Z" fill={pink} stroke="#ab3a39" stroke-width=".6"/>
+      ))}
+      {Array.from({length:13},(_,i) => <circle transform={`rotate(${i*360/13})`} cy={i%2?6:9} r="1.6" fill="#ffd17e"/>)}
+      <circle r="5" fill={light}/>
+    </g>
+    {subject==='lanterns' && (
+      <g id={key+'lamp'} stroke="#5e301e" stroke-width="1.2">
+        <path d="M0-68V-9" stroke-width="3" stroke-dasharray="2 4"/>
+        <circle cy="-4" r="6" fill={brass}/>
+        <path fill={brass} d="M0 0Q-3 12-27 22L-33 33-21 39H21L33 33L27 22Q3 12 0 0Z"/>
+        <path d="M-25 35Q-48 69-16 84H16Q48 69 25 35Z" fill={light} class="bloom-glow"/>
+        <path d="M-13 35Q-27 71-8 85M13 35Q27 71 8 85M0 35V86M-32 54Q0 74 32 54" stroke="#a75927"/>
+        <path d="M-25 80H25Q18 91 0 99Q-18 91-25 80" fill={brass}/>
+        <path d="M0 99V115M-5 100L-9 119M5 100L9 119" stroke="#ac5836" stroke-width="2"/>
+        <path d="M-22 27H22M-12 88H12" stroke="#ffdc83" stroke-width="4" stroke-dasharray="1 6"/>
+      </g>
+    )}
+  </defs>
+  <g stroke="#ba8741">
+    <circle cx="168" cy="118" r="110" stroke-width=".75" stroke-dasharray="1 5"/>
+    <circle cx="168" cy="118" r="103" stroke-width="1.4"/>
+    <circle cx="168" cy="118" r="98" fill={subject==='lanterns'?'#073c3e':'#fae7c1'} stroke-width=".65"/>
+  </g>
+  {subject==='lanterns' && (
+    <>
+      {Array.from({length:27},(_,i)=><circle transform={`translate(168 118) rotate(${i*137})`} cy={i%3===0?76:90} r={i%2===0?1.4:.9} fill="#ffedab"/>)}
+      {[[105,84,.65],[230,71,.73],[168,68,1]].map(([x,y,scale])=>(
+        <g transform={`translate(${x} ${y}) scale(${scale})`}>
+          <use class="bloom-lantern" href={'#'+key+'lamp'}/>
+        </g>
+      ))}
+    </>
+  )}
+  {subject==='coffee' && (
+    <>
+      <ellipse cx="167" cy="176" rx="80" ry="13" fill="#903515" opacity=".15"/>
+      <g stroke="#803819" stroke-width="1.2">
+        <path d="M99 142Q105 174 123 175Q167 184 213 175Q232 173 237 142Z" fill={brass}/>
+        <ellipse cx="168" cy="141" rx="71" ry="14" fill="#d5833b" stroke="#6d2914"/>
+        <ellipse cx="168" cy="141" rx="68" ry="12" stroke="#ffec9c" stroke-width="3"/>
+        <path d="M125 82L137 146Q168 154 199 146L211 82Z" fill={brass}/>
+        <path d="M130 99Q168 109 206 99M134 129Q168 136 202 129M110 161Q168 176 226 161" stroke="#ffd28a" stroke-width="2"/>
+        <ellipse cx="168" cy="82" rx="46" ry="12" fill="#ffd28a"/>
+        <ellipse cx="168" cy="83" rx="42" ry="9" fill="#55261d" stroke="#ce8538" stroke-width="3"/>
+        {Array.from({length:21},(_,i)=><circle cx={134+i*3.3} cy={79+Math.sin(i*.2+1)*2} r={i%3+1} fill="#f2bd7d" stroke="none"/>)}
+      </g>
+      {[148,166,185].map(x=><path class="bloom-steam" pathLength="1" d={`M${x} 78c-21-21 20-22 2-48`} stroke="#9c532d" stroke-width="2"/>)}
+    </>
+  )}
+  {subject==='flowers' && (
+    <g class="bloom-bouquet">
+      {[-1,1].map(side=><g transform={`translate(168 144) scale(${side} 1)`}>
+        <use href={'#'+key+'leaf'} transform="rotate(61) scale(1.18)"/>
+        <use href={'#'+key+'leaf'} transform="translate(5 -23) rotate(25) scale(1.05)"/>
+        <use href={'#'+key+'leaf'} transform="translate(10 -1) rotate(110) scale(.85)"/>
+        <path d="M0 16Q80-24 73-94" stroke="#507149" stroke-width="1.5"/>
+        {[0,1,2,3,4].map(i=><use href={'#'+key+'rose'} transform={`translate(${48+7*i} ${-23-16*i}) scale(.31)`}/>)}
+      </g>)}
+      <path d="M168 123Q92 190 162 196C178 197 121 106 168 167Q234 196 199 158T150 151" stroke={brass} stroke-width="5"/>
+      <use href={'#'+key+'rose'} transform="translate(120 120) rotate(19) scale(1.14)"/>
+      <use href={'#'+key+'rose'} transform="translate(210 127) scale(1.05)"/>
+      <use href={'#'+key+'rose'} transform="translate(167 96) scale(1.6)"/>
+    </g>
+  )}
+  {subject==='leaf' && (
+    <g class="bloom-leaf">
+      <path fill={foliage} stroke="#415e32" d="M48 104Q179 32 286 86Q267 91 291 93Q294 103 277 102L289 106Q300 145 252 167Q158 199 56 145L60 129L51 132Z"/>
+      <path d="M40 132Q145 119 286 110" stroke="#ece594" stroke-width="4"/>
+      {Array.from({length:21},(_,i)=><path transform={`translate(${65+i*10} ${130-i})`} d="M0 0Q10-20 6-39M0 0Q12 12 12 30" stroke="#d4d975" opacity=".58"/>)}
+      {[[111,102,'#df862a'],[139,95,'#a1371f'],[168,93,'#f1b84a'],[196,92,'#8d953d'],[224,93,'#bf622f']].map(([x,y,fill])=>(
+        <g transform={`translate(${x} ${y})`}>
+          <ellipse rx="13" ry="9" fill={String(fill)}/><path d="M-7 1l5-5 5 4 5-3" stroke="#f6d596" stroke-width="3"/>
+        </g>
+      ))}
+      <ellipse cx="169" cy="137" rx="40" ry="19" fill="#f7e0a7"/>
+      <ellipse cx="169" cy="133" rx="38" ry="18" fill="#fff4da"/>
+      <ellipse cx="169" cy="133" rx="12" ry="5" fill="#f5b935"/>
+    </g>
+  )}
+  {[-1,1].map(side=>(
+    <g transform={`translate(168 114) scale(${side} 1)`}>
+      <g class="bloom-spray">
+        <path d="M0 103Q106 92 116-2T135-50" stroke="#ae7b3b" stroke-width="2"/>
+        {[[97,49,16,.9],[81,65,62,1],[46,88,93,.95],[103,41,-14,.71],[70,72,109,.83],[114,8,26,.55],[114,0,-19,.47]].map(([x,y,r,s])=>(
+          <use transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} href={'#'+key+'leaf'}/>
+        ))}
+        <use href={'#'+key+'rose'} transform="translate(116 43) scale(.47)"/>
+        <use href={'#'+key+'rose'} transform="translate(66 89) scale(.48)"/>
+        <use href={'#'+key+'rose'} transform="translate(97 69) scale(.77)"/>
+      </g>
+    </g>
+  ))}
+</svg>

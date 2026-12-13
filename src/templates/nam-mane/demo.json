@@ -1,0 +1,93 @@
+{
+  "id": "nam-mane",
+  "version": 1,
+  "category": "housewarming",
+  "name": "Nam Mane",
+  "occasion": "Housewarming",
+  "title": "Ananya & Kiran",
+  "subtitle": "The first afternoon at our new home",
+  "date": "2027-03-21T11:00:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Jayanagar, Bengaluru",
+  "description": "Come through our new doorway for coffee, lunch and a long afternoon together.",
+  "scene": "The doorway",
+  "art": {
+    "src": "/art/housewarming.webp",
+    "alt": "Teak doors and a brass lamp at a sunlit courtyard home"
+  },
+  "gallery": [
+    {
+      "src": "/art/nam-mane-details.webp",
+      "alt": "A teak front door with a brass lamp, toran and rangoli"
+    },
+    {
+      "src": "/art/nam-mane-story.webp",
+      "alt": "Filter coffee and a brass lamp in a shaded home courtyard"
+    }
+  ],
+  "opening": {
+    "type": "threshold",
+    "label": "Ring the doorbell",
+    "duration": 650
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "11:00",
+      "label": "Doors open"
+    },
+    {
+      "time": "11:30",
+      "label": "Coffee in the courtyard"
+    },
+    {
+      "time": "13:00",
+      "label": "Lunch"
+    }
+  ],
+  "theme": "housewarming",
+  "greeting": "ನಮ್ಮ ಮನೆಗೆ ಸ್ವಾಗತ",
+  "story": {
+    "title": "Coffee in the courtyard",
+    "body": "Come as you are. We’ll leave the door open and put the kettle on.",
+    "art": {
+      "src": "/art/nam-mane-story.webp",
+      "alt": "Filter coffee and a brass lamp in a shaded home courtyard"
+    }
+  },
+  "milestones": [
+    {
+      "year": "Jan 2026 · Found it",
+      "title": "The Jayanagar house with the big courtyard tree",
+      "body": "We stepped through the gate one quiet Saturday, stood under the shade of the courtyard tree, and knew this was home."
+    },
+    {
+      "year": "Feb 2026 · Got the keys",
+      "title": "Unpacked boxes and filter coffee on the floor",
+      "body": "Our first evening inside smelled of fresh teak polish, cardboard cartons, and hot filter coffee poured into two brass tumblers."
+    },
+    {
+      "year": "Mar 2027 · The door is open",
+      "title": "First afternoon with friends and family",
+      "body": "Mango leaves above the lintel, a lamp at the threshold, and an unhurried afternoon waiting for everyone we love."
+    }
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/nam-mane-couple.webp",
+      "alt": "Ananya and Kiran, illustrated in green silk and cream, at their new teak doorway with a brass lamp"
+    },
+    "venue": {
+      "src": "/art/nam-mane-ritual.webp",
+      "alt": "An illustrated housewarming scene at a decorated doorway"
+    }
+  }
+}

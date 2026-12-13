@@ -25,6 +25,7 @@ const expectedTemplates = [
   { id: 'thiruvathira', name: 'Thiruvathira' },
   { id: 'kankotri', name: 'Kankotri' },
   { id: 'panna', name: 'Panna' },
+  { id: 'bengaluru-in-bloom', name: 'Bengaluru in Bloom' },
   { id: 'woodland-birthday', name: 'Woodland Birthday' },
   { id: 'nam-mane', name: 'Nam Mane' },
   { id: 'little-moon', name: 'Little Moon' },

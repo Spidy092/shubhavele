@@ -1,0 +1,83 @@
+[
+  {
+    "antipattern": "hero-eyebrow-chip",
+    "name": "Hero eyebrow / pill chip",
+    "description": "A tiny uppercase letter-spaced label sitting immediately above an oversized hero headline — or the same shape rendered as a pill chip — is now the default AI SaaS hero. Drop the eyebrow, integrate the kicker into the headline, or run it as a navigation breadcrumb instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "eyebrow chip (tracked-caps) \"The wedding of\" above h1 \"Ira & Karthik\"",
+    "selector": "div.bloom-copy > p.bloom-caption"
+  },
+  {
+    "antipattern": "dark-glow",
+    "name": "Glowing shadow accents",
+    "description": "Colored glow shadows — a zero-offset chromatic halo (box- or text-shadow) on any background, or any colored blurred shadow on a dark background — are the default \"cool\" look of AI-generated UIs. Use neutral elevation shadows and subtle, purposeful lighting instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "Zero-offset box-shadow glow (#ffad43)",
+    "selector": "a.bloom-unseal > span.bloom-medal"
+  },
+  {
+    "antipattern": "shape-assembled-illustration",
+    "name": "Shape-assembled illustration",
+    "description": "A large inline SVG that builds a pictorial scene from a pile of primitive shapes reads as placeholder clip art, not illustration. Icons, logos, and data graphics are fine at their scale; a hero-sized visual deserves real artwork, a photograph, or a deliberately drawn graphic.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "inline <svg> scene: 30 primitive shapes, ~336x236px, 7 fill colors",
+    "advisory": true,
+    "selector": "body"
+  },
+  {
+    "antipattern": "shape-assembled-illustration",
+    "name": "Shape-assembled illustration",
+    "description": "A large inline SVG that builds a pictorial scene from a pile of primitive shapes reads as placeholder clip art, not illustration. Icons, logos, and data graphics are fine at their scale; a hero-sized visual deserves real artwork, a photograph, or a deliberately drawn graphic.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "inline <svg> scene: 29 primitive shapes, ~336x236px, 11 fill colors",
+    "advisory": true,
+    "selector": "body"
+  },
+  {
+    "antipattern": "shape-assembled-illustration",
+    "name": "Shape-assembled illustration",
+    "description": "A large inline SVG that builds a pictorial scene from a pile of primitive shapes reads as placeholder clip art, not illustration. Icons, logos, and data graphics are fine at their scale; a hero-sized visual deserves real artwork, a photograph, or a deliberately drawn graphic.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "inline <svg> scene: 11 primitive shapes, ~336x236px, 13 fill colors",
+    "advisory": true,
+    "selector": "body"
+  },
+  {
+    "antipattern": "radial-halo",
+    "name": "Radial-gradient background halo",
+    "description": "A chromatic radial-gradient wash — saturated at the center, fading to transparent — used as a decorative background glow on a dark page. Same tell as glowing shadows, drawn with a gradient instead of a shadow. Ground the surface with a solid or subtly shifted background instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "radial-gradient halo (#fff4bd → transparent) on dark page",
+    "selector": "body"
+  },
+  {
+    "antipattern": "repeating-stripes-gradient",
+    "name": "Repeating-gradient stripes",
+    "description": "Repeating-gradient stripes used as surface decoration are a recurring generated-UI signature. Reach for a deliberate texture or leave the surface plain.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "http://127.0.0.1:4322/invitations/bengaluru-in-bloom/",
+    "line": 0,
+    "snippet": "repeating-gradient decorative stripes",
+    "advisory": true,
+    "selector": "body"
+  }
+]

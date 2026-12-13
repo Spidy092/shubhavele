@@ -1,0 +1,33 @@
+{
+  "id": "bengaluru-in-bloom",
+  "version": 1,
+  "name": "Bengaluru in Bloom",
+  "category": "wedding",
+  "theme": "wedding",
+  "occasion": "Wedding",
+  "title": "Ira & Karthik",
+  "subtitle": "Together with our families",
+  "date": "2027-02-21T09:15:00+05:30",
+  "city": "Bengaluru",
+  "venue": "The Copper Fern, Bengaluru",
+  "description": "Join us for a garden wedding in Bengaluru. Come early for coffee, stay for lunch, and spend the morning with both our families.",
+  "greeting": "We would love to have you with us.",
+  "scene": "The wedding of",
+  "families": {
+    "bride": "Vani & Prakash Rao",
+    "groom": "Sudha & Ravi Kumar"
+  },
+  "languages": ["en"],
+  "features": { "music": true, "share": true, "countdown": true },
+  "story": {
+    "title": "One more lap",
+    "body": "On our first Sunday walk in Lalbagh, we passed the same bench four times. Neither of us wanted to go home. We still take the long way round."
+  },
+  "events": [
+    { "label": "Dinner in the garden", "startsAt": "2027-02-20T18:30:00+05:30", "timeZone": "Asia/Kolkata", "venue": "The Copper Fern, Bengaluru" },
+    { "label": "Filter coffee & breakfast", "startsAt": "2027-02-21T08:00:00+05:30", "timeZone": "Asia/Kolkata", "venue": "The Copper Fern, Bengaluru" },
+    { "label": "Wedding ceremony", "startsAt": "2027-02-21T09:15:00+05:30", "timeZone": "Asia/Kolkata", "venue": "The Copper Fern, Bengaluru" },
+    { "label": "Lunch with the families", "startsAt": "2027-02-21T12:00:00+05:30", "timeZone": "Asia/Kolkata", "venue": "The Copper Fern, Bengaluru" }
+  ],
+  "gallery": []
+}

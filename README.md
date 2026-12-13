@@ -1,6 +1,6 @@
 # Shubhavele
 
-Shubhavele is a digital celebration studio. This first local release includes the marketing collection and four fictional, editable invitation demos.
+Shubhavele is a digital celebration studio. The local site includes a studio catalogue with 28 fictional invitation demos and seven Save the Date designs.
 
 ## Run locally
 
@@ -15,11 +15,14 @@ Open http://localhost:4321/. Use `npm run check` for types and `npm run build` t
 
 | Occasion | Prototype |
 |---|---|
+| Wedding | [Bengaluru in Bloom](http://localhost:4321/invitations/bengaluru-in-bloom/) |
 | Wedding | [Mysuru Royal](http://localhost:4321/invitations/mysuru-royal/) |
 | Birthday | [Woodland Birthday](http://localhost:4321/invitations/woodland-birthday/) |
 | Housewarming | [Nam Mane](http://localhost:4321/invitations/nam-mane/) |
 | Baby shower | [Little Moon](http://localhost:4321/invitations/little-moon/) |
 
-Edit the source fixtures in [templates](templates/) or open an invitation’s temporary personalization panel. Guest controls include an opening and a skip link, venue directions, an optional soundtrack, and a share link for the original fictional demo. Demo edits disappear on reload.
+Edit the source fixtures in [template folders](src/templates/) or open an invitation’s temporary personalization panel. Guest controls include an opening and a skip link, venue directions, an optional soundtrack, and a share link for the original fictional demo. Demo edits disappear on reload.
 
-See [project status](docs/PROJECT-STATUS.md), [architecture](docs/ARCHITECTURE.md), [research](research/competitors/competitor-analysis.md), [brand](design/brand/brand-guidelines.md), and [quality results](docs/QA-REPORT.md).
+For Bengaluru in Bloom, edit [demo.json](src/templates/bengaluru-in-bloom/demo.json) to change the couple, story, programme or photos. The [template guide](docs/per-template-layouts.md#editing-bengaluru-in-bloom) covers the data format and optional guest album.
+
+See [project status](docs/PROJECT-STATUS.md), [architecture](docs/ARCHITECTURE.md), [research](research/competitors/competitor-analysis.md), [brand](design/brand/brand-guidelines.md), and [template structure](docs/per-template-layouts.md).

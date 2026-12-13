@@ -1,0 +1,12 @@
+{
+  "id":"deepotsav","version":1,"category":"wedding","theme":"wedding","name":"Deepotsav","occasion":"Wedding",
+  "title":"Yash Thakur & Anika Desai","subtitle":"A wedding by the ghats in Varanasi.","date":"2027-02-14T19:00:00+05:30","city":"Varanasi","venue":"The Ganga Ghat Pavilion, Varanasi",
+  "description":"The Thakur family of Varanasi and the Desai family of Lucknow invite you to celebrate Yash and Anika's wedding by the ghats.","scene":"The ghats light up",
+  "art":{"src":"/art/deepotsav.webp","alt":"The ghats at night at The Ganga Ghat Pavilion, Varanasi, with rows of lit diyas on stone steps and glowing temple spires under a starry sky"},
+  "gallery":[{"src":"/art/deepotsav-mandap.webp","alt":"The ghats at night at The Ganga Ghat Pavilion, Varanasi, with rows of lit diyas on stone steps and a glowing temple"}],
+  "story":{"title":"A story by the water","body":"Yash and Anika met at a ghat-side literature festival in Varanasi. He was reading aloud; she was sketching diyas. A shared evening by the water became the beginning of their story.","art":{"src":"/art/deepotsav-couple.webp","alt":"Yash and Anika, illustrated in ivory and deep red, on the ghat steps at night among lit diyas"}},
+  "milestones":[{"year":"The first meeting","title":"A reading by the ghats","body":"Yash read aloud at a literature festival beside the water."},{"year":"A shared moment","title":"A sketch of light","body":"Anika sketched diyas as the evening unfolded."},{"year":"Together","title":"Back to the ghats","body":"Now their families gather by the water to celebrate their wedding."}],
+  "families":{"groom":"Thakur family, Varanasi","bride":"Desai family, Lucknow"},"languages":["en"],"features":{"music":true,"share":true,"countdown":true},
+  "opening":{"type":"lamps","label":"Light the diyas","duration":1000,"hint":"Tap to light the first diya","cardLine":"Sunday, 14 February 2027, Varanasi"},"schedule":[],
+  "events":[{"date":"2027-02-13","time":"19:00","label":"Sangeet","venue":"The Ganga Ghat Pavilion, Varanasi","dressCode":"marigold & rust"},{"date":"2027-02-14","time":"19:00","label":"Wedding","venue":"The Ganga Ghat Pavilion, Varanasi","dressCode":"ivory & gold"},{"date":"2027-02-14","time":"20:30","label":"Reception","venue":"The Ganga Ghat Pavilion, Varanasi","dressCode":"midnight blue & gold"}]
+}

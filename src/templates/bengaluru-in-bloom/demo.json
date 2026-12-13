@@ -1,0 +1,82 @@
+{
+  "id": "bengaluru-in-bloom",
+  "version": 1,
+  "name": "Bengaluru in Bloom",
+  "category": "wedding",
+  "theme": "wedding",
+  "occasion": "Wedding",
+  "partners": ["Ira", "Karthik"],
+  "scene": "The wedding of",
+  "subtitle": "Together with our families",
+  "city": "Bengaluru",
+  "description": "Join us for a garden wedding in Bengaluru. Come early for filter coffee, stay for lunch, and spend the morning with both our families.",
+  "greeting": "We would love to have you with us.",
+  "families": {
+    "bride": "Vani & Prakash Rao",
+    "groom": "Sudha & Ravi Kumar"
+  },
+  "art": {
+    "src": "/art/bengaluru-in-bloom.webp",
+    "alt": "An illuminated garden glasshouse reflected in a lily pond beneath flowering branches"
+  },
+  "languages": ["en"],
+  "features": { "music": true, "share": true, "countdown": true },
+  "opening": { "type": "threshold", "label": "Open invitation", "duration": 1200 },
+  "note": {
+    "title": "One more lap",
+    "body": "On our first Sunday walk in Lalbagh, we passed the same bench four times. Neither of us wanted to go home. We still take the long way round."
+  },
+  "ceremonyId": "wedding",
+  "events": [
+    {
+      "id": "dinner",
+      "illustration": "lanterns",
+      "label": "Dinner in the garden",
+      "startsAt": "2027-02-20T18:30:00+05:30",
+      "timeZone": "Asia/Kolkata",
+      "venue": "The Copper Fern, Bengaluru",
+      "description": "Find us under the rain trees for music and dinner with both families."
+    },
+    {
+      "id": "breakfast",
+      "illustration": "coffee",
+      "label": "Filter coffee & breakfast",
+      "startsAt": "2027-02-21T08:00:00+05:30",
+      "timeZone": "Asia/Kolkata",
+      "venue": "The Copper Fern, Bengaluru",
+      "description": "Join us on the verandah for hot dosas and the first coffee of the day."
+    },
+    {
+      "id": "wedding",
+      "illustration": "flowers",
+      "label": "Wedding ceremony",
+      "startsAt": "2027-02-21T09:15:00+05:30",
+      "timeZone": "Asia/Kolkata",
+      "venue": "The Copper Fern, Bengaluru",
+      "description": "Please take your seats in the garden by nine so we can begin together."
+    },
+    {
+      "id": "lunch",
+      "illustration": "leaf",
+      "label": "Lunch with the families",
+      "startsAt": "2027-02-21T12:00:00+05:30",
+      "timeZone": "Asia/Kolkata",
+      "venue": "The Copper Fern, Bengaluru",
+      "description": "Stay for a banana-leaf lunch and a long afternoon of catching up."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/art/bengaluru-in-bloom-walk.webp",
+      "alt": "Ira and Karthik walking arm in arm beneath the rain trees"
+    },
+    {
+      "src": "/art/bengaluru-in-bloom-portrait.webp",
+      "alt": "Ira and Karthik laughing together beneath pink blossoms"
+    },
+    {
+      "src": "/art/bengaluru-in-bloom-twilight.webp",
+      "alt": "The couple watching the glasshouse lights across the pond at dusk"
+    }
+  ]
+}

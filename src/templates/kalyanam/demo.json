@@ -1,0 +1,116 @@
+{
+  "id": "kalyanam",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Kalyanam",
+  "occasion": "Wedding",
+  "title": "Ananya Reddy & Vikram Rao",
+  "subtitle": "Four gatherings across two days in Hyderabad, from haldi to reception.",
+  "date": "2027-03-13T09:30:00+05:30",
+  "city": "Hyderabad, Telangana",
+  "venue": "The Lotus Convention, Hyderabad",
+  "description": "Join the Rao family of Vijayawada and the Reddy family of Hyderabad at The Lotus Convention. Friday begins with haldi and mehendi; Saturday holds the muhurtham and reception.",
+  "scene": "The wedding arc",
+  "art": {
+    "src": "/art/kalyanam.webp",
+    "alt": "Telugu wedding mandapam with a white kolam, marigold garlands, banana stems and brass lamps in turmeric yellow and deep green."
+  },
+  "gallery": [
+    {
+      "src": "/art/kalyanam-venue.webp",
+      "alt": "The Lotus Convention hall with a marigold-draped kalyana mandapam and glowing brass lamps."
+    }
+  ],
+  "story": {
+    "title": "From Jubilee Hills to Hyderabad.",
+    "body": "Ananya and Vikram met over an architecture book in Jubilee Hills. Three years of Krishna bridge drives brought both families together.",
+    "art": {
+      "src": "/art/kalyanam-couple.webp",
+      "alt": "Ananya in a red and gold Kanjeevaram saree and Vikram in a cream dhoti kurta under a marigold toran."
+    }
+  },
+  "milestones": [
+    {
+      "year": "Winter 2023",
+      "title": "The shared shelf",
+      "body": "They reached for the same monograph and split Irani tea."
+    },
+    {
+      "year": "Monsoon 2024",
+      "title": "Krishna bridge drives",
+      "body": "Weekend trips between Hyderabad and Vijayawada became family routine."
+    },
+    {
+      "year": "Spring 2026",
+      "title": "One table",
+      "body": "Both families gathered in Banjara Hills and chose March."
+    }
+  ],
+  "families": {
+    "groom": "Rao family, Vijayawada",
+    "bride": "Reddy family, Hyderabad"
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "opening": {
+    "type": "kolam",
+    "label": "Open the invitation",
+    "duration": 900,
+    "hint": "Tap to begin the arc"
+  },
+  "schedule": [
+    {
+      "time": "10:00",
+      "label": "Fri 12 Mar, Haldi at The Lotus Convention"
+    },
+    {
+      "time": "16:00",
+      "label": "Fri 12 Mar, Mehendi at The Lotus Convention"
+    },
+    {
+      "time": "09:30",
+      "label": "Sat 13 Mar, Wedding at The Lotus Convention"
+    },
+    {
+      "time": "19:00",
+      "label": "Sat 13 Mar, Reception at The Lotus Convention"
+    }
+  ],
+  "events": [
+    {
+      "date": "2027-03-12",
+      "time": "10:00",
+      "label": "Haldi",
+      "venue": "The Lotus Convention",
+      "dressCode": "yellow"
+    },
+    {
+      "date": "2027-03-12",
+      "time": "16:00",
+      "label": "Mehendi",
+      "venue": "The Lotus Convention",
+      "dressCode": "green"
+    },
+    {
+      "date": "2027-03-13",
+      "time": "09:30",
+      "label": "Wedding",
+      "venue": "The Lotus Convention",
+      "dressCode": "red & gold silk"
+    },
+    {
+      "date": "2027-03-13",
+      "time": "19:00",
+      "label": "Reception",
+      "venue": "The Lotus Convention",
+      "dressCode": "pastel & gold"
+    }
+  ]
+}

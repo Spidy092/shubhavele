@@ -25,7 +25,7 @@ img{display:block;width:100%;height:auto}
 
 /* Scratch card keyboard path (fix round, 2026-12-03): the card is tabbable
    and focus alone reveals it. base.css is the sheet loaded on every
-   invitation page (invitation.css is legacy-only), so the rule lives here
+   invitation page, so the rule lives here
    too — same selector, same ring. */
 [data-scratch-card]:focus-visible {
   outline: 3px solid currentColor;

@@ -1,0 +1,94 @@
+{
+  "id": "little-moon",
+  "version": 1,
+  "category": "baby-shower",
+  "name": "Little Moon",
+  "occasion": "Baby shower",
+  "title": "For Nila & Dev",
+  "subtitle": "An afternoon under a little moon",
+  "date": "2027-04-04T16:00:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Lalbagh Botanical Garden, Bengaluru",
+  "description": "Join us for tea to celebrate the baby on the way.",
+  "scene": "The moon garden",
+  "greeting": "ನೀಲಾ ಮತ್ತು ದೇವ್ ಅವರ ಮಗುವಿನ ಆಗಮನದ ಸಂಭ್ರಮಕ್ಕೆ ಸುಸ್ವಾಗತ",
+  "art": {
+    "src": "/art/baby-shower.webp",
+    "alt": "A silver crescent resting among blue illustrated clouds"
+  },
+  "opening": {
+    "type": "clouds",
+    "label": "Lift the clouds",
+    "cover": "/art/little-moon-cloud-cover.webp",
+    "duration": 650
+  },
+  "languages": [
+    "en",
+    "kn"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "16:00",
+      "label": "Welcome tea"
+    },
+    {
+      "time": "16:45",
+      "label": "A toast for the parents"
+    },
+    {
+      "time": "17:15",
+      "label": "Dessert & photographs"
+    }
+  ],
+  "theme": "baby-shower",
+  "gallery": [
+    {
+      "src": "/art/little-moon-stars.webp",
+      "alt": "A crescent moon and bright stars scattered across a deep blue night sky"
+    },
+    {
+      "src": "/art/little-moon-tea.webp",
+      "alt": "A small tea table under the moon with a teapot, cups and moon-shaped biscuits"
+    }
+  ],
+  "story": {
+    "title": "Tea under the moon",
+    "body": "We’ll serve little moon biscuits with afternoon tea.",
+    "art": {
+      "src": "/art/little-moon-story.webp",
+      "alt": "Moon-shaped biscuits, a teapot and a silver crescent charm on periwinkle linen"
+    }
+  },
+  "milestones": [
+    {
+      "year": "Winter 2026 · The first kick",
+      "title": "A quiet evening on the verandah",
+      "body": "Nila felt the first gentle flutter while Dev was brewing cardamom tea, and the two spent the night sketching crescent moons on the back of an old notebook."
+    },
+    {
+      "year": "Spring 2027 · A name under the moon",
+      "title": "Lists folded into linen",
+      "body": "Walks beneath the rain trees of Lalbagh turned into soft debates over lullabies, baby quilts, and short names that sound like night sky."
+    },
+    {
+      "year": "April 2027 · Tea for three",
+      "title": "Gathering before the arrival",
+      "body": "Before the bassinet arrives home, Nila & Dev invite family and close friends to share afternoon tea, crescent biscuits, and wishes under the garden trees."
+    }
+  ],
+  "assets": {
+    "couple": {
+      "src": "/art/little-moon-couple.webp",
+      "alt": "Nila and Dev, illustrated in lavender and navy, under a silver crescent moon in the moon garden"
+    },
+    "venue": {
+      "src": "/art/little-moon-garden.webp",
+      "alt": "An illustrated moonlit garden set for a baby shower"
+    }
+  }
+}
