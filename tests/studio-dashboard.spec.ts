@@ -1,0 +1,173 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+const demoId = 'demo-invitation';
+const path = '/api/invitations/' + demoId;
+type FixtureDraft = { templateId: string; title: string; sections: Array<{ title: string; enabled: boolean }>; coverImageAssetId?: string };
+const initial: FixtureDraft = { templateId: 'classic-ivory', title: 'Sample invitation', sections: [] };
+const user = { id: 'demo-user', name: 'Example Host', email: 'host@example.test', emailVerified: true };
+const reply = (route: Route, json: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
+
+function samplePage(page: Page, options: { signedIn?: boolean; gate?: boolean; empty?: boolean; failFirst?: boolean } = {}) {
+  let signedIn = options.signedIn ?? true;
+  let created = !options.empty;
+  let version = 1;
+  let draft = structuredClone(initial);
+  let failedOnce = false;
+  let snapshots = 0;
+  let state = 'active';
+  let live = false;
+  const requests: { path: string; method: string; data?: any }[] = [];
+  const order = () => ({ orderId: 'test-order-id', invitationId: demoId, status: state, entitled: state === 'paid', paymentSessionId: 'sandbox-fixture', paymentMode: 'sandbox' });
+  const operation = page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    const method = req.method();
+    let data;
+    try { data = req.postDataJSON(); } catch { data = null; }
+    requests.push({ path: p, method, data });
+    if (p === '/api/templates') return reply(route, {
+      templates: [{ id: 'classic-ivory', name: 'Classic Ivory' }], sharedPreviewsEnabled: !!options.gate,
+      checkoutEnabled: !!options.gate, sandboxPrice: options.gate ? { amountPaisa: 10000, currency: 'INR' } : null,
+    });
+    if (p === '/api/auth/capabilities') return reply(route, { google: true, password: true });
+    if (p === '/api/auth/get-session') return reply(route, signedIn ? { user, session: {} } : null);
+    if (p === '/api/auth/sign-in/email') { signedIn = true; return reply(route, { user }); }
+    if (p === '/api/auth/sign-in/social') return reply(route, { url: 'https://accounts.google.com/o/oauth2/v2/auth' });
+    if (p === '/api/auth/reset-password') return reply(route, { status: true });
+    if (p === '/api/invitations' && method === 'GET') return reply(route, { invitations: created ? [{ id: demoId, version, draft }] : [] });
+    if (p === '/api/invitations' && method === 'POST') { created = true; return reply(route, { id: demoId, version, draft }, 201); }
+    if (p === path && method === 'GET') return reply(route, { id: demoId, version, draft });
+    if (p === path && method === 'PUT') {
+      if (options.failFirst && !failedOnce) {
+        failedOnce = true;
+        version += 1;
+        draft = { ...draft, title: 'Saved from another tab' };
+        return reply(route, { error: 'version_conflict', id: demoId, version, draft }, 409);
+      }
+      expect(data.version).toBe(version);
+      draft = data.draft;
+      version += 1;
+      return reply(route, { id: demoId, version, draft });
+    }
+    if (p === path + '/uploads') return reply(route, { id: 'demo-asset-one', url: path + '/uploads/demo-asset-one' }, 201);
+    if (p === path + '/publication') return reply(route, { state: live ? 'live' : 'not-published', entitled: state === 'paid', url: live ? '/i/example-permalink/' : null, pending: null });
+    if (p === path + '/previews' && method === 'POST') {
+      snapshots += 1;
+      return reply(route, { id: 'example-preview-link', url: '/share-preview/example-preview-link/', expiresAt: Date.now() + 3600000, recipients: data.memberEmails }, 201);
+    }
+    if (p === path + '/previews') return reply(route, { previews: snapshots ? [{ id: 'example-preview-link', url: '/share-preview/example-preview-link/', expiresAt: Date.now() + 3600000 }] : [] });
+    if (p === path + '/orders') return reply(route, order());
+    if (p === '/api/orders/test-order-id') { if (method === 'POST') state = 'paid'; return reply(route, order()); }
+    if (p === path + '/publish') { live = true; return reply(route, { generation: 1 }, 202); }
+    return reply(route, { error: 'not_found' }, 404);
+  });
+  return { operation, requests, draft: () => draft };
+}
+
+test('signed-out studio offers configured sign-in methods and email can open the dashboard', async ({ page }) => {
+  const api = samplePage(page, { signedIn: false, empty: true });
+  await api.operation;
+  await page.goto('/app/');
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill('host@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('long-sample-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your invitations' })).toBeVisible();
+  await expect(page.getByText('No invitations yet.')).toBeVisible();
+});
+
+test('creates an invitation, autosaves upload and ordered sections, and hides disabled sharing and checkout', async ({ page }, testInfo) => {
+  const api = samplePage(page, { empty: true });
+  await api.operation;
+  await page.goto('/app/?template=classic-ivory');
+  await expect(page.getByLabel('Invitation template')).toHaveValue('classic-ivory');
+  await page.getByRole('button', { name: 'Create a draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit invitation' })).toBeVisible();
+  await page.getByLabel('Invitation title').fill('Garden celebration');
+  await page.getByRole('button', { name: 'Add section', exact: true }).click();
+  await page.getByLabel('Section 1 title').fill('Custom message');
+  await page.getByLabel('Section type').selectOption('schedule');
+  await page.getByRole('button', { name: 'Add section', exact: true }).click();
+  await page.getByLabel('Section 2 title').fill('Lunch schedule');
+  await page.getByRole('button', { name: 'Move up' }).filter({ visible: true }).last().click();
+  await page.getByLabel('Show this section').last().uncheck();
+  await page.getByLabel('Upload a cover image').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from('fixture') });
+  await expect(page.getByText('Cover image attached.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#save-state')).toHaveText('Saved');
+  expect(api.draft().title).toBe('Garden celebration');
+  expect(api.draft().sections.map((s) => [s.title,s.enabled])).toEqual([['Lunch schedule',true],['Custom message',false]]);
+  expect(api.draft().coverImageAssetId).toBe('demo-asset-one');
+  await expect(page.getByRole('button', { name: 'Create shareable preview' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Continue to checkout' })).toBeHidden();
+  for (const width of [1440,768,390,360,320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (process.env.STUDIO_CAPTURE === '1' && width > 320) {
+      await testInfo.attach('studio-' + width, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    }
+  }
+});
+
+test('preserves conflicting local edits until the user chooses a resolution', async ({ page }) => {
+  const api = samplePage(page, { failFirst: true });
+  await api.operation;
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Sample invitation' }).click();
+  await page.getByLabel('Invitation title').fill('Still my local edit');
+  await expect(page.locator('#conflict')).toBeVisible();
+  await expect(page.getByLabel('Invitation title')).toHaveValue('Still my local edit');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Use saved version' }).click();
+  await expect(page.getByLabel('Invitation title')).toHaveValue('Saved from another tab');
+  await expect(page.locator('#conflict')).toBeHidden();
+});
+
+test('gated sandbox workflow uses the configured amount and waits for server proof before publishing', async ({ page }) => {
+  const api = samplePage(page, { gate: true });
+  await api.operation;
+  await page.route('https://sdk.cashfree.com/js/v3/cashfree.js', route => route.fulfill({
+    contentType: 'text/javascript', body: 'window.Cashfree = (options) => ({ checkout: async (params) => { window.testCheckout = { options, params }; return {}; } });',
+  }));
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Sample invitation' }).click();
+  await page.getByLabel('Recipient emails').fill('guest@example.test');
+  await page.getByRole('button', { name: 'Create shareable preview' }).click();
+  await expect(page.getByRole('link', { name: 'Open shareable preview' })).toHaveAttribute('href', /\/share-preview\/example-preview-link\/$/);
+  const previewRequest = api.requests.find((r) => r.path === path + '/previews' && r.method === 'POST');
+  expect(previewRequest?.data.memberEmails).toEqual(['guest@example.test']);
+  await expect(page.getByText('Sandbox test only:', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish invitation' })).toBeHidden();
+  await page.getByLabel('Customer phone').fill('9000000000');
+  await page.getByRole('button', { name: 'Continue to checkout' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).testCheckout?.options.mode)).toBe('sandbox');
+  await page.getByRole('button', { name: 'Check payment status' }).click();
+  await page.getByRole('button', { name: 'Publish invitation' }).click();
+  await expect(page.getByRole('link', { name: 'Open permanent invitation' })).toHaveAttribute('href', /\/i\/example-permalink\/$/);
+  await expect(page.getByRole('button', { name: 'Republish saved changes' })).toBeVisible();
+});
+
+test('removes reset token from the URL and passes it only to the reset request', async ({ page }) => {
+  const api = samplePage(page, { signedIn: false });
+  await api.operation;
+  await page.goto('/app/?mode=reset&token=synthetic-reset-test-token');
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByLabel('Password', { exact: true }).fill('test-new-password-123');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('Password updated. Sign in with your new password.')).toBeVisible();
+  expect(api.requests.find((r) => r.path === '/api/auth/reset-password')?.data.token).toBe('synthetic-reset-test-token');
+});
+
+test('test release does not collect credentials when Pages serves its HTML fallback for API routes', async ({ page }) => {
+  const apiPaths: string[] = [];
+  await page.route('**/api/**', (route) => {
+    apiPaths.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Pages fallback</title>' });
+  });
+  await page.goto('/app/');
+  await expect(page.getByText('This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.')).toBeVisible();
+  await expect(page.getByLabel('Password', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeHidden();
+  expect(apiPaths).toEqual(['/api/auth/capabilities']);
+});

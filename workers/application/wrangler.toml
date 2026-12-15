@@ -1,0 +1,37 @@
+# Local-only values; production bindings and routes are intentionally not configured.
+name = "shubhavele-application-dev"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[vars]
+APP_ENV = "development"
+APP_ORIGIN = "http://localhost:8787"
+AUTH_LOCAL_DEV = "true"
+MAX_UPLOAD_BYTES = "2000000"
+MAX_IMAGE_DIMENSION = "3000"
+MAX_IMAGES_PER_INVITATION = "10"
+PUBLIC_ASSET_ORIGIN = "https://assets.test.invalid"
+CASHFREE_MODE = "sandbox"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shubhavele-application-dev"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DRAFTS"
+bucket_name = "shubhavele-private-drafts-dev"
+
+[[r2_buckets]]
+binding = "PUBLISHED_HTML"
+bucket_name = "shubhavele-published-html-dev"
+
+[[r2_buckets]]
+binding = "PUBLIC_ASSETS"
+bucket_name = "shubhavele-public-assets-dev"

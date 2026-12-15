@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { createApp } from '../workers/application/index.mjs';
+import delivery from '../workers/delivery/index.mjs';
+
+const origin='https://fixture.invalid';
+const owner={id:'customer-a',email:'owner@example.test',membershipEmailVerified:true};
+const other={id:'customer-b',email:'other@example.test',membershipEmailVerified:true};
+const viewer={id:'customer-v',email:'viewer@example.test',membershipEmailVerified:true};
+const impostor={...viewer,id:'customer-x',membershipEmailVerified:false};
+const policies={scope:'account',recipientVerification:'verified-email',ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false};
+const runtime=async(callback)=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'app-fixture',modules:true,script:'export default {fetch(){return new Response("test bindings")}}',compatibilityDate:'2026-12-01',d1Databases:['DB'],r2Buckets:['DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS']}]}));
+ try{
+  const env={...(await mf.getBindings('app-fixture')),APP_ORIGIN:origin,APP_ENV:'development',SHARED_PREVIEW_POLICY:JSON.stringify(policies),MAX_UPLOAD_BYTES:'2000000',MAX_IMAGE_DIMENSION:'1000',MAX_IMAGES_PER_INVITATION:'3',PUBLIC_ASSET_ORIGIN:'https://assets.fixture.invalid'};
+  for(const name of ['0002_invitations.sql','0003_payments.sql','0004_publication.sql']){
+   const sql=(await fs.readFile(new URL('../workers/application/migrations/'+name,import.meta.url),'utf8')).replace(/^\s*--.*$/gm,'');
+   await env.DB.batch(sql.split(';').map(x=>x.trim()).filter(Boolean).map(x=>env.DB.prepare(x)));
+  }
+  const identities=new Map([['a',owner],['b',other],['v',viewer],['x',impostor]]);
+  const app=createApp({getIdentity:async req=>identities.get(req.headers.get('cookie'))});
+  const req=(path,{user='a',method='GET',body,headers={}}={})=>app.fetch(new Request(origin+path,{method,headers:{...(user?{Cookie:user}:{}),...(method==='GET'||method==='HEAD'?{}:{Origin:origin}),...(body==null?{}:{'Content-Type':'application/json'}),...headers},body:body instanceof Uint8Array?body:body==null?undefined:JSON.stringify(body)}),env);
+  await callback({env,req,app});
+ } finally{await mf.dispose();}
+};
+const create=async(req)=>{const list=await (await req('/api/templates')).json();const r=await req('/api/invitations',{method:'POST',body:{templateId:list.templates[0].id}});assert.equal(r.status,201);return r.json();};
+const update=(req,row,fields)=>req('/api/invitations/'+row.id,{method:'PUT',body:{version:row.version,draft:{...row.draft,title:'Fixture title',eventDate:'2027-01-05',...fields}}});
+const submit=(req,id,key,memberEmails=[])=>req('/api/invitations/'+id+'/previews',{method:'POST',body:{idempotencyKey:key,memberEmails}});
+const png=new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRhoAAAAASUVORK5CYII=','base64'));
+
+test('D1: cross-owner draft, preview and upload isolated; stale autosave rejected; shared preview allowance is atomic and account scoped',()=>runtime(async({env,req})=>{
+ const row=await create(req),second=await create(req);
+ const good=await update(req,row,{});assert.equal(good.status,200);
+ const stale=await update(req,row,{title:'Unwanted overwrite'});assert.equal(stale.status,409);assert.equal((await stale.json()).draft.title,'Fixture title');
+ assert.equal((await req('/api/invitations/'+row.id,{user:'b'})).status,404);
+ assert.equal((await req('/preview/'+row.id+'/',{user:'b'})).status,404);
+ assert.equal((await req('/api/invitations/'+row.id+'/uploads',{user:'b',method:'POST',body:png,headers:{'Content-Type':'image/png'}})).status,404);
+ const a=await update(req,second,{});assert.equal(a.status,200);
+ const rs=await Promise.all([submit(req,row.id,'preview-001',[viewer.email]),submit(req,second.id,'preview-002',['b@example.test']),submit(req,row.id,'preview-003',['c@example.test']),submit(req,second.id,'preview-004',['d@example.test'])]);
+ assert.deepEqual(rs.map(r=>r.status).sort(),[201,201,201,409]);
+ const l=(await env.DB.prepare('SELECT * FROM preview_grants ORDER BY slot').all()).results;
+ const first=l[0];assert.equal(l.length,3);assert.equal(first.expires_at-first.issued_at,3600000);
+ const replay=await submit(req,first.invitation_id,first.request_key,JSON.parse(first.recipients));
+ const data=await replay.json();assert.equal(data.id,first.id);assert.equal(data.expiresAt,first.expires_at);
+ const changed=await submit(req,first.invitation_id,first.request_key,['different@example.test']);assert.equal(changed.status,409);
+}));
+
+test('D1 + R2: protected images ignore range and conditionals; idle crawler is generic; draft changes do not change a grant; removal denies resources',()=>runtime(async({env,req})=>{
+ const row=await create(req);
+ const upload=await req('/api/invitations/'+row.id+'/uploads',{method:'POST',body:png,headers:{'Content-Type':'image/png'}});assert.equal(upload.status,201);
+ const img=await upload.json();
+ const invalid=await req('/api/invitations/'+row.id+'/uploads',{method:'POST',body:new TextEncoder().encode('<svg/>'),headers:{'Content-Type':'image/png'}});assert.equal(invalid.status,415);
+ const item=await update(req,row,{coverImageAssetId:img.id,coverImageAlt:'Synthetic flower'});assert.equal(item.status,200);
+ const grant=await (await submit(req,row.id,'expiry-001',[viewer.email])).json();assert.ok(grant.url);
+ const crawler=await req(grant.url,{user:null});assert.doesNotMatch(await crawler.text(),/Fixture title/);
+ assert.equal((await req(grant.url,{user:'x'})).status,404);
+ const allowed=await req(grant.url,{user:'v'});assert.match(await allowed.text(),/Fixture title/);
+ const media=grant.url+'media/'+img.id;
+ const response=await req(media,{user:'v',headers:{Range:'bytes=0-2','If-None-Match':'*'}});assert.equal(response.status,200);assert.match(response.headers.get('Cache-Control'),/no-store/);
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),png);
+ const current=await item.json();assert.equal((await update(req,current,{title:'Private updated content'})).status,200);
+ assert.doesNotMatch(await (await req(grant.url,{user:'v'})).text(),/Private updated content/);
+ const expired=Date.now()-1000; await env.DB.prepare('UPDATE preview_grants SET issued_at=?, expires_at=? WHERE id=?').bind(expired-3600000,expired,grant.id).run();
+ for(const url of [grant.url,media])for(const method of ['GET','HEAD'])assert.equal((await req(url,{user:'v',method,headers:{Range:'bytes=0-2','If-None-Match':'*'}})).status,404);
+ const revokeGrant=await (await submit(req,row.id,'revoked-01',[viewer.email])).json();
+ assert.equal((await req('/api/invitations/'+row.id+'/previews/'+revokeGrant.id,{method:'DELETE'})).status,200);
+ assert.equal((await req(revokeGrant.url,{user:'v'})).status,404);
+}));
+
+test('D1 policy cap spans grants and a blocked issuance does not spend a credit',()=>runtime(async({env,req})=>{
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const bad=await submit(req,row.id,'member-node-0',['one@example.test','two@example.test','three@example.test','four@example.test']);
+ assert.ok([400,409].includes(bad.status));
+ assert.equal((await submit(req,row.id,'member-good-a',['one@example.test','two@example.test'])).status,201);
+ const rejected=await submit(req,row.id,'member-bad-b',['three@example.test','four@example.test']);
+ assert.equal(rejected.status,409);
+ assert.equal((await rejected.json()).error,'member_limit');
+ assert.equal(await env.DB.prepare('SELECT count(*) AS n FROM preview_grants').first('n'),1);
+ assert.equal((await submit(req,row.id,'member-good-b',['three@example.test'])).status,201);
+}));
+test('Actual local R2 binding: an entitled draft publishes then republishes at the same URL; guest does not access app dependencies',()=>runtime(async({env,req,app})=>{
+ const row=await create(req);
+ const upload=await req('/api/invitations/'+row.id+'/uploads',{method:'POST',body:png,headers:{'Content-Type':'image/png'}});
+ const img=await upload.json();assert.equal(upload.status,201);
+ assert.equal((await env.PUBLIC_ASSETS.list()).objects.length,0);
+ const first=await update(req,row,{title:'Original customer fixture',coverImageAssetId:img.id,coverImageAlt:'Synthetic photo'});assert.equal(first.status,200);
+
+ await submit(req,row.id,'snapshot-001');
+ const rev=await env.DB.prepare('SELECT id FROM revisions WHERE invitation_id=?').bind(row.id).first('id');
+ await env.DB.prepare("INSERT INTO payment_orders (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at) VALUES ('local-fixture-entitlement',?,?,100,'INR','cashfree_sandbox','fixture-key','paid',0,10)").bind(row.id,rev).run();
+ await env.DB.prepare('INSERT INTO entitlements(invitation_id,order_id,granted_at) VALUES (?,?,?)').bind(row.id,'local-fixture-entitlement',Date.now()).run();
+ const path='/api/invitations/'+row.id;
+ const run=async()=>{const tasks=[]; await app.scheduled({},env,{waitUntil(p){tasks.push(p);}});await Promise.all(tasks);};
+ const p=await req(path+'/publish',{method:'POST',body:{idempotencyKey:'publish-001'}});assert.equal(p.status,202,await p.clone().text());
+ await run();
+ const published=await (await req(path+'/publication')).json();assert.ok(published.url,JSON.stringify(published));
+ const onlyR2=new Proxy({PUBLISHED_HTML:env.PUBLISHED_HTML},{get(t,k){if(k!=='PUBLISHED_HTML')throw new Error('Unexpected guest dependency '+String(k));return t[k];}});
+ const guest=()=>delivery.fetch(new Request(origin+published.url),onlyR2);
+ const html=await (await guest()).text();
+ assert.match(html,/Original customer fixture/);
+ assert.match(html,/https:\/\/assets.fixture.invalid\/customers\//);
+ const copied=(await env.PUBLIC_ASSETS.list()).objects;
+ assert.equal(copied.length,1);
+ assert.deepEqual(new Uint8Array(await (await env.PUBLIC_ASSETS.get(copied[0].key)).arrayBuffer()),png);
+ assert.equal((await update(req,await first.json(),{title:'Second customer fixture'})).status,200);
+ assert.match(await (await guest()).text(),/Original customer fixture/);
+ assert.equal((await req(path+'/publish',{method:'POST',body:{idempotencyKey:'publish-002'}})).status,202);
+ await run();
+ const fresh=await(await req(path+'/publication')).json();assert.equal(fresh.url,published.url);assert.match(await (await guest()).text(),/Second customer fixture/);
+}));

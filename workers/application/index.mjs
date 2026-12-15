@@ -1,0 +1,265 @@
+import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES, INVITATION_SCHEMA_VERSION, INVITATION_RENDERER_VERSION, INVITATION_TEMPLATE_VERSION } from '../shared/invitations.mjs';
+import { handleAuth, getIdentity } from './auth.mjs';
+import * as auth from './auth.mjs';
+import * as payments from './payments.mjs';
+import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs } from './publication.mjs';
+import { boundedBody, imageInfo } from './media.mjs';
+
+const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+const asJSON=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+const csp="default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; font-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+const html=(s,req,status=200)=>new Response(req.method==='HEAD'?null:s,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp}});
+const missing=()=>asJSON({error:'not_found'},404);
+const uuid=()=>crypto.randomUUID();
+const stmt=(env,sql,...values)=>env.DB.prepare(sql).bind(...values);
+const now=()=>Date.now();
+const fail=(status,code)=>{throw Object.assign(new Error(code),{status,code});};
+async function json(req){
+ const b=await boundedBody(req,196608);
+ if(!b)fail(413,'request_too_large');
+ try{const v=JSON.parse(new TextDecoder().decode(b));if(!v||typeof v!=='object'||Array.isArray(v))throw 0;return v;}catch{fail(400,'invalid_json');}
+}
+function normalized(data,templateId,requireTitle=false){
+ try{return normalizeInvitation(data,{templateId,requireTitle});}catch{fail(400,'invalid_invitation_content');}
+}
+function templateList(){return Object.entries(INVITATION_TEMPLATES).map(([id,info])=>({id,...info}));}
+function sharedPolicy(env){
+ try{
+  const p=JSON.parse(env.SHARED_PREVIEW_POLICY||'null');
+  if(!p || !['account','preview'].includes(p.scope) || p.recipientVerification!=='verified-email' ||
+   typeof p.ownerCounts!=='boolean'||p.pendingReserves!==true||p.replacements!==false||
+   p.clock!=='issuance'||p.replenish!==false) return null;
+  return p;
+ }catch{return null;}
+}
+function assetRefs(snapshot, visible=false){
+ return Array.from(new Set(getInvitationAssetIds(visible?{...snapshot,sections:snapshot.sections.filter(s=>s.enabled)}:snapshot)));
+}
+async function assertOwnedMedia(env,invitation,snapshot){
+ const ids=assetRefs(snapshot);
+ if(!ids.length)return;
+ const result=await stmt(env,'SELECT count(*) AS n FROM media WHERE invitation_id=? AND id IN (SELECT value FROM json_each(?))',invitation,JSON.stringify(ids)).first();
+ if(result.n!==ids.length)fail(400,'invalid_media_reference');
+}
+async function ownInvitation(env,id,owner){
+ const r=await stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=?',id,owner).first();
+ if(!r)fail(404,'not_found');
+ return r;
+}
+const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
+async function freeze(env,row){
+ const snapshot={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:{schema:INVITATION_SCHEMA_VERSION,template:INVITATION_TEMPLATE_VERSION,renderer:INVITATION_RENDERER_VERSION}};
+ // Refuse an unrenderable revision before opening checkout. Use a conservative
+ // per-asset URL placeholder to leave room for the final retained asset URLs.
+ const estimate=renderInvitationHtml(snapshot,{mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
+ if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
+ await assertOwnedMedia(env,row.id,snapshot);
+ await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
+ return stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
+}
+function token(x){if(!/^[A-Za-z0-9_-]{8,100}$/.test(x??'')||typeof x!=='string')fail(400,'idempotency_key_required');return x;}
+function recipientEmails(raw,owner,policy){
+ if(!Array.isArray(raw)||raw.length>3)fail(400,'invalid_recipients');
+ const normalized=raw.map(s=>typeof s==='string'?s.trim().toLowerCase():'');
+ if(normalized.some(s=>s.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(s)||s.split('@').length!==2)||new Set(normalized).size!==normalized.length)fail(400,'invalid_recipients');
+ if(normalized.includes(owner))fail(400,'owner_is_already_authorized');
+ if(normalized.length+(policy.ownerCounts?1:0)>3)fail(409,'member_limit');
+ return normalized.sort();
+}
+const previewDTO=r=>({id:r.id,url:'/share-preview/'+r.id+'/',expiresAt:r.expires_at,issuedAt:r.issued_at,revokedAt:r.revoked_at,recipients:JSON.parse(r.recipients)});
+async function issue(env,row,identity,input,policy){
+ const key=token(input.idempotencyKey), recipients=recipientEmails(input.memberEmails??[],identity.email.toLowerCase(),policy);
+ const fingerprint=JSON.stringify([row.id,recipients]);
+ const existing=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
+ if(existing){if(existing.fingerprint!==fingerprint)fail(409,'idempotency_key_reused');return previewDTO(existing);}
+ const revision=await freeze(env,row), snapshot=JSON.parse(revision.snapshot), id=uuid();
+ const doc=renderInvitationHtml(snapshot,{mediaUrl:a=>'/share-preview/'+id+'/media/'+a,preview:true});
+ if(new TextEncoder().encode(doc).byteLength>400000)fail(413,'preview_too_large');
+ // Never reserve a credit until its private HTML is ready. An interrupted prepare can
+ // leave an unreachable private object, but never consume a credit or reset a deadline.
+ const htmlKey='previews/'+id+'/index.html';
+ await env.DRAFTS.put(htmlKey,doc,{httpMetadata:{contentType:'text/html; charset=utf-8',cacheControl:'private, no-store'}});
+ const issued=now();
+ const result=await stmt(env,`
+ INSERT INTO preview_grants (id,owner_id,invitation_id,revision_id,request_key,fingerprint,slot,recipients,issued_at,expires_at,html_key)
+ SELECT ?1,?2,?3,?4,?5,?6,slots.slot,?7,?8,?8+3600000,?9
+ FROM (SELECT 1 slot UNION ALL SELECT 2 UNION ALL SELECT 3) slots
+ WHERE NOT EXISTS (SELECT 1 FROM preview_grants WHERE owner_id=?2 AND (slot=slots.slot OR request_key=?5))
+ AND (?10=0 OR (SELECT count(*) FROM (
+  SELECT value FROM preview_grants pg, json_each(pg.recipients) WHERE pg.owner_id=?2
+  UNION SELECT value FROM json_each(?7)
+ ))<=?11) ORDER BY slots.slot LIMIT 1
+ `,id,row.owner_id,row.id,revision.id,key,fingerprint,JSON.stringify(recipients),issued,htmlKey,Number(policy.scope==='account'),policy.ownerCounts?2:3).run();
+ const actual=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
+ if(actual){
+  if(actual.id!==id)await env.DRAFTS.delete(htmlKey).catch(()=>{});
+  if(actual.fingerprint!==fingerprint)fail(409,'idempotency_key_reused');
+  return previewDTO(actual);
+ }
+ if(result.meta.changes===0){
+  await env.DRAFTS.delete(htmlKey).catch(()=>{});
+  if(await stmt(env,'SELECT count(*) AS n FROM preview_grants WHERE owner_id=?',row.owner_id).first('n')>=3)fail(409,'preview_allowance_exhausted');
+  fail(409,'member_limit');
+ }
+ fail(503,'preview_retry_same_key');
+}
+async function readMedia(env,request,invitation,id){
+ const row=await stmt(env,'SELECT * FROM media WHERE id=? AND invitation_id=?',id,invitation).first();
+ if(!row)return missing();
+ // Protected endpoints ignore conditional and Range headers, and never emit 304.
+ const object=request.method==='HEAD'?await env.DRAFTS.head(row.storage_key):await env.DRAFTS.get(row.storage_key);
+ if(!object)return missing();
+ return new Response(request.method==='HEAD'?null:object.body,{headers:{...headers,'Content-Type':row.mime,'Content-Length':String(row.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});
+}
+async function storeMedia(env,request,row){
+ const max=Number(env.MAX_UPLOAD_BYTES), dim=Number(env.MAX_IMAGE_DIMENSION), cap=Number(env.MAX_IMAGES_PER_INVITATION);
+ if(!Number.isSafeInteger(max)||max<1||max>12_000_000||!Number.isSafeInteger(dim)||dim<1||dim>8192||!Number.isSafeInteger(cap)||cap<1||cap>64)fail(503,'upload_policy_not_configured');
+ const bytes=await boundedBody(request,max);
+ if(!bytes)fail(413,'image_too_large');
+ const image=imageInfo(bytes);
+ if(!image||request.headers.get('content-type')?.split(';')[0].trim()!==image.mime||image.width<1||image.height<1||image.width>dim||image.height>dim||image.width*image.height>16_000_000)fail(415,'invalid_image');
+ const id=uuid(), key='owned/'+row.id+'/'+id+'.'+image.ext;
+ const sha=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).reduce((a,b)=>a+b.toString(16).padStart(2,'0'),'');
+ // Write immutable private bytes before DB attachment. A crash may leave a private orphan, never an exposed asset.
+ await env.DRAFTS.put(key,bytes,{httpMetadata:{contentType:image.mime},customMetadata:{sha256:sha}});
+ const write=await stmt(env,'INSERT INTO media (id,invitation_id,storage_key,mime,bytes,width,height,sha256,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM media WHERE invitation_id=?)<?',id,row.id,key,image.mime,bytes.byteLength,image.width,image.height,sha,now(),row.id,cap).run();
+ if(write.meta.changes!==1){await env.DRAFTS.delete(key);fail(409,'image_limit');}
+ return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:image.width,height:image.height};
+}
+async function publishedRender(env,{invitationId,revisionId}){
+ const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
+ if(!revision)fail(409,'paid_revision_required');
+ const draft=JSON.parse(revision.snapshot), known=new Map();
+ if(draft._versions?.schema!==INVITATION_SCHEMA_VERSION||draft._versions?.renderer!==INVITATION_RENDERER_VERSION||draft._versions?.template!==INVITATION_TEMPLATE_VERSION)fail(409,'revision_requires_compatible_renderer');
+ for(const asset of assetRefs(draft,true)){
+  const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
+  if(!m)fail(409,'media_unavailable');
+  const base=new URL(env.PUBLIC_ASSET_ORIGIN);
+  if(base.protocol!=='https:'||base.origin.length>200||base.pathname!=='/'||base.search||base.hash||base.username||base.password)fail(503,'public_asset_origin_missing');
+  const key='customers/'+invitationId+'/'+m.sha256+'.'+m.storage_key.split('.').at(-1);
+  const existing=await env.PUBLIC_ASSETS.head(key);
+  if(existing){if(existing.customMetadata?.sha256!==m.sha256||existing.size!==m.bytes)fail(409,'immutable_asset_conflict');}
+  else{
+   const source=await env.DRAFTS.get(m.storage_key);
+   if(!source||source.size!==m.bytes||source.customMetadata?.sha256!==m.sha256)fail(409,'media_unavailable');
+   const result=await env.PUBLIC_ASSETS.put(key,source.body,{onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:m.mime,cacheControl:'public, max-age=31536000, immutable'},customMetadata:{sha256:m.sha256}});
+   if(!result){const winner=await env.PUBLIC_ASSETS.head(key);if(winner?.customMetadata?.sha256!==m.sha256||winner?.size!==m.bytes)fail(409,'immutable_asset_conflict');}
+  }
+  known.set(asset,new URL(key,base).href);
+ }
+ return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
+}
+async function reconcileOwnedPayment(env,owner,orderId){
+ // Apply the cooldown after verifying order ownership; a different owner cannot block this order.
+ await payments.readPaymentOrder(env,{ownerId:owner,orderId});
+ const t=now(), window=30_000;
+ const op=await stmt(env,`
+  INSERT INTO reconciliation_cooldowns (order_id,available_at) VALUES (?,?)
+  ON CONFLICT(order_id) DO UPDATE SET available_at=excluded.available_at
+  WHERE reconciliation_cooldowns.available_at<=?
+ `,orderId,t+window,t).run();
+ if(!op.meta.changes)fail(429,'payment_check_cooldown');
+ return payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
+}
+const genericPreview='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shubhavele private preview</title><h1>Shubhavele private preview</h1><p>Sign in with the email address invited to this preview.</p><a href="/app/">Sign in</a></html>';
+function safeMutation(req,env){
+ if(!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.get('origin')!==env.APP_ORIGIN)fail(403,'origin_not_allowed');
+}
+async function handler(request,env,resolveIdentity=getIdentity,ctx){
+ const {pathname:path}=new URL(request.url), method=request.method, read=method==='GET'||method==='HEAD';
+ if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
+ if(path==='/api/webhooks/cashfree'&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
+ if(path==='/api/templates'&&read){
+  const amountPaisa=Number(env.PAYMENT_PRICE_PAISA);
+  const checkoutEnabled=env.APP_ENV!=='production'&&env.CASHFREE_MODE==='sandbox'&&!!env.CASHFREE_CLIENT_ID&&!!env.CASHFREE_CLIENT_SECRET&&Number.isSafeInteger(amountPaisa)&&amountPaisa>=100;
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled,sandboxPrice:checkoutEnabled?{amountPaisa,currency:'INR'}:null});
+ }
+ safeMutation(request,env);
+ const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
+ if(g&&read&&!request.headers.has('Cookie'))return g[2]?missing():html(genericPreview,request);
+ const identity=await resolveIdentity(request,env);
+ if(g&&read){
+  if(!identity)return g[2]?missing():html(genericPreview,request);
+  const grant=await stmt(env,'SELECT g.*,r.snapshot FROM preview_grants g JOIN revisions r ON r.id=g.revision_id WHERE g.id=?',g[1]).first();
+  if(!grant||grant.revoked_at||grant.expires_at<=now())return missing();
+  if(identity.id!==grant.owner_id&&!(identity.membershipEmailVerified===true&&JSON.parse(grant.recipients).includes(identity.email.toLowerCase())))return missing();
+  if(g[2])return assetRefs(JSON.parse(grant.snapshot),true).includes(g[2])?readMedia(env,request,grant.invitation_id,g[2]):missing();
+  const prepared=await env.DRAFTS.get(grant.html_key);
+  if(!prepared)return asJSON({error:'preview_temporarily_unavailable'},503);
+  if(request.method==='HEAD')await prepared.body?.cancel();
+  return html(prepared.body,request);
+ }
+ if(!identity)return asJSON({error:'sign_in_required'},401);
+ const owner=identity.id;
+ const p=path.match(new RegExp('^/preview/('+ID+')/?$'));
+ if(p&&read){
+  const row=await ownInvitation(env,p[1],owner);
+  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
+  return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+ }
+ if(path==='/api/invitations'){
+  if(read){const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();return asJSON({invitations:list.results.map(invitationDTO)});}
+  if(method==='POST'){
+   const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
+   const id=uuid(), time=now();
+   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(emptyInvitation(templateId)),time,time).run();
+   return asJSON(invitationDTO(await ownInvitation(env,id,owner)),201);
+  }
+ }
+ const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
+ if(ord&&read)return asJSON(await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]}));
+ if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await reconcileOwnedPayment(env,owner,ord[1]));
+ const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication)(?:/('+ID+'))?)?/?$'));
+ if(!m)return missing();
+ const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
+ if(!action&&read)return asJSON(invitationDTO(row));
+ if(!action&&method==='PUT'){
+  const input=await json(request);
+  if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
+  const draft=normalized(input.draft,row.template_id);
+  await assertOwnedMedia(env,row.id,draft);
+  const res=await stmt(env,'UPDATE invitations SET draft=?, draft_version=draft_version+1,updated_at=? WHERE id=? AND owner_id=? AND draft_version=?',JSON.stringify(draft),now(),row.id,owner,input.version).run();
+  const current=invitationDTO(await ownInvitation(env,row.id,owner));
+  return res.meta.changes===1?asJSON(current):asJSON({error:'version_conflict',...current},409);
+ }
+ if(action==='uploads'&&method==='POST'&&!child)return asJSON(await storeMedia(env,request,row),201);
+ if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
+ if(action==='previews'&&read&&!child){
+  const x=await stmt(env,'SELECT id,recipients,issued_at,expires_at,revoked_at FROM preview_grants WHERE invitation_id=? AND owner_id=? ORDER BY issued_at DESC',row.id,owner).all();
+  return asJSON({previews:x.results.map(previewDTO)});
+ }
+ if(action==='previews'&&method==='POST'&&!child){const policy=sharedPolicy(env);if(!policy)fail(503,'preview_policy_pending');return asJSON(await issue(env,row,identity,await json(request),policy),201);}
+ if(action==='previews'&&method==='DELETE'&&child){
+  const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
+  return res.meta.changes===1?asJSON({revoked:true}):missing();
+ }
+ if(action==='orders'&&method==='POST'){
+  if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
+  const {customerPhone}=await json(request);
+  const revision=await freeze(env,row);
+  return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
+ }
+ if(action==='publication'&&read){
+  const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
+  const paid=await stmt(env,'SELECT invitation_id FROM entitlements WHERE invitation_id=?',row.id).first();
+  return asJSON({...p,entitled:!!paid,url:p.publicPath??null});
+ }
+ if(['publish','unpublish'].includes(action)&&method==='POST'){
+  const idempotencyKey=token((await json(request)).idempotencyKey);
+  const params={env,ownerId:owner,invitationId:row.id,idempotencyKey};
+  return asJSON(action==='publish'?await queuePublication({...params,revisionId:(await freeze(env,row)).id}):await queueUnpublication(params),202);
+ }
+ return missing();
+}
+export const createApp=(adapter={})=>({
+ async fetch(req,env,ctx){
+  try{return await handler(req,env,adapter.getIdentity,ctx);}
+  catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
+ },
+ async scheduled(_event,env,ctx){
+  const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
+  ctx.waitUntil(Promise.allSettled(tasks).then(results=>{for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});}));
+ }
+});
+export default createApp();

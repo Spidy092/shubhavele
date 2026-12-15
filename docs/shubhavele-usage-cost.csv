@@ -1,0 +1,120 @@
+﻿,Shubhavele usage and cost model
+,Provider rates verified 15 December 2026; units and sample assumptions only.
+,Change Input values and update Provider rows after checking account terms.
+,Hosting and processing fees shown separately; no usage or merchant eligibility verified.
+
+Row type,Metric / input,Unit,Pilot example,Early launch example,Growth example,Basis / how to replace
+Input,Days in billing scenario,days,30,30,30,Budget approximation; replace with actual calendar/period and dashboard data.
+Input,Peak-day multiplier vs average,×,3,7,10,Scenario (not measured); calibrate using highest UTC-day actual traffic and other account workloads.
+Input,Average active drafts,drafts,80,700,2500,Time-weight by average retention; not just number started this month.
+Input,New payments / publications,per month,30,220,850,"Hypothesis, not signed or current demand; failed attempts/retries are extra."
+Input,Average published invitations retained,invites,100,850,5200,Lifetime backlog matters where published links do not expire.
+Input,Average retained published versions,per invite,1,1.2,1.5,"Backups and kept versions count toward storage. If originals are reused, avoid double-counting."
+Input,Guest HTML requests per retained invite,per month,75,160,260,"Includes reloads, crawlers and retry pressure if routed to delivery Worker."
+Input,Public asset responses per guest HTML view,responses,4,5,6,Does not count purely static Pages traffic; adapt to deployed media routing.
+Input,Share of asset responses routed through a Worker,fraction,0,0,0,Local design uses direct approved public asset origin rather than the HTML delivery Worker. Replace if asset routing changes.
+Input,Share of public asset responses reading R2,fraction,0.2,0.25,0.3,Assumes measured origin miss. Use 1 until R2/custom domain cache is verified as applicable.
+Input,Share of guest HTML requests reading R2,fraction,1,1,1,Local delivery R2 get executes before ETag comparison on GET/HEAD. Leave at 1 unless deployment verifies a different safe path.
+Input,Share/private preview views total,per month,400,3500,16000,Keep unauthenticated preview uncached; includes expired/invalid requests hitting Worker.
+Input,R2 reads per preview view,calls,1,1.2,1.3,Measure including markup and authorised draft images.
+Input,"App/admin/auth/orders/API excluding autosaves, preview views and webhooks",per month,1200,15000,80000,Worker-routed only; OAuth and email actions may add CPU/spend.
+Input,Persisted server autosaves per average active draft,per month,10,15,18,After debounce; include actual rising sessions and save attempts.
+Input,Success/status/retry invocations per new payment,requests,2,3,4,Count failed/pending/duplicate webhook and active status checks where routed.
+Input,Cron/recovery requests,per month,8640,8640,8640,"Local 5-minute cron is 288/day; 8,640 in 30 days. Conservative compute footprint; verify account meter behavior."
+Input,Max CPU input on profiled hot path,ms,6,8,14,"Hypothesis only; replace with remote measurements for login/hash, publish and peak invocations."
+Input,Average paid CPU estimate,ms,2.5,4,6,Only for hypothetical overage; do not use average to validate Free max CPU.
+Input,Other account Workers/Functions peak-day requests,per day,300,1200,8000,"Direct account measurement. Staging, probes and other apps share account quotas."
+Input,Other account Workers/Functions requests,per month,5000,15000,90000,"Use measured account overhead, not extrapolated peak day."
+Input,Average D1 rows scanned per app/preview/autosave/payment invocation,rows,15,24,35,Use meta.rows_read samples; public-only HTML delivery is assumed D1-free.
+Input,Average D1 rows written per persisted autosave including index overhead,rows,3,3.5,4,Count index writes from actual meta.rows_written.
+Input,"Other D1 rows written (auth, publish, cron etc.)",per month,1400,10000,55000,Do not count as function requests twice.
+Input,Largest D1 database footprint,MB,45,180,620,Account measurement/projection; 500 MB per database is not the 5 GB total limit.
+Input,Total D1 storage across account,GB,0.2,0.6,1.5,Includes all databases/environments; replace with actual.
+Input,D1 databases across account,databases,2,4,8,"Include production, staging and others."
+Input,Other D1 reads on peak day,rows/day,500,10000,75000,Background D1 usage on same account.
+Input,Other D1 writes on peak day,rows/day,300,1500,6000,Background D1 usage on same account.
+Input,Other D1 reads in billing period,rows/month,9000,80000,700000,Account overhead for hypothetical paid calculation.
+Input,Other D1 writes in billing period,rows/month,3500,42000,170000,Account overhead for hypothetical paid calculation.
+Input,Average combined draft/preview storage per active draft,MB,2,5,9,"Account for uploaded originals, derivatives, rendered preview and repeated snapshots."
+Input,Average combined stored HTML + public-media bytes per retained version,MB,0.55,0.8,1.2,"Count unique bytes; if every publish copies media, include that copy."
+Input,Other R2 Standard storage including backups/staging,GB-month,0.4,1,2.5,Practice least retention and count separately protected exports if stored in R2.
+Input,Private preview HTML object puts including staging retries,per month,65,525,2050,One or more prepares per issuance attempt; unreachable staging failures also count. Use R2 metrics.
+Input,Other R2 write/list/copy operations,per month,5000,40000,170000,"Class A includes PUT, LIST, COPY and multipart actions; exclude publication and preview puts already modelled."
+Input,Class A operations per paid publication,ops,6,9,13,Round up actual publish/render writes and media copy calls from staging trace.
+Input,Other R2 read/HEAD operations,per month,300,4000,37000,"Include staging, retries, analytics and authenticated draft reads not modeled elsewhere."
+Input,Pages builds across usage envelope,per month,15,35,100,No per-invite build; verify provider per-project/month threshold on deployed plan.
+Input,Files in static Pages build,files,500,1800,6000,Count actual dist output. Cloudflare Pages Free limit is per site.
+Input,Largest single static Pages asset,MiB,4,6,8,Does not apply to R2 objects; largest Pages asset must stay within the provider cap.
+Input,Transactional emails per month across Resend account,emails/month,120,850,4600,"Illustrative signup, verification, recovery and retries. Count all apps on provider account."
+Input,Peak-day Resend emails across account,emails/day,18,70,230,Independent peak estimate; replace with actual provider highest day.
+Input,Average paid invitation order,INR/order,999,999,999,Illustrative only; founder pricing and tax treatment are pending.
+Input,"Planning FX to convert hosting, if entered",INR/USD,,,,Blank until owner enters verified rate. Do not assume a fixed rate or combine amounts by default.
+Provider,Workers Free request cap,requests/day,100000,100000,100000,Cloudflare Workers pricing/limits; account-wide free daily reset 00:00 UTC.
+Provider,Workers Free CPU cap,ms/invocation,10,10,10,Cloudflare Workers pricing/limits; local timing is not service-measured CPU.
+Provider,D1 Free scanned rows,rows/day,5000000,5000000,5000000,Cloudflare D1 pricing. Index scans and fitted filters matter.
+Provider,D1 Free written rows,rows/day,100000,100000,100000,Cloudflare D1 pricing. Includes index maintenance.
+Provider,D1 Free max per database,MB,500,500,500,Cloudflare D1 limits. Separate from total/account cap.
+Provider,D1 Free account storage,GB,5,5,5,Cloudflare D1 limits.
+Provider,D1 Free maximum databases,database count,10,10,10,Cloudflare D1 limits.
+Provider,R2 Standard included storage,GB-month,10,10,10,"Cloudflare R2 pricing, Standard class only."
+Provider,R2 Standard included Class A,operations/month,1000000,1000000,1000000,Cloudflare R2 pricing.
+Provider,R2 Standard included Class B,operations/month,10000000,10000000,10000000,Cloudflare R2 pricing.
+Provider,"R2 Standard storage overage, forward budget",USD/GB-month,0.0185,0.0185,0.0185,Dec 2026 rate $0.015. $0.0185 from Jan 1 2027 new PAYG; Mar 15 2027 for existing pre-Jan subscriptions. Edit by actual invoice.
+Provider,R2 Standard Class A overage,USD/M operations,4.5,4.5,4.5,Cloudflare R2 pricing.
+Provider,R2 Standard Class B overage,USD/M operations,0.36,0.36,0.36,Cloudflare R2 pricing.
+Provider,Pages Free builds,per month,500,500,500,Official Cloudflare Pages limits.
+Provider,Pages Free static files,files/site,20000,20000,20000,Official Cloudflare Pages limits.
+Provider,Pages file size,MiB/file,25,25,25,Official Cloudflare Pages limits.
+Provider,Workers Paid Standard minimum,USD/month,5,5,5,"Hypothetical price comparison only, not authorisation to upgrade."
+Provider,Workers Paid included requests,requests/month,10000000,10000000,10000000,Cloudflare Workers pricing.
+Provider,Workers Paid included CPU,ms/month,30000000,30000000,30000000,Cloudflare Workers pricing.
+Provider,Workers Paid additional requests,USD/M,0.3,0.3,0.3,Cloudflare Workers pricing.
+Provider,Workers Paid additional CPU,USD/M ms,0.02,0.02,0.02,Cloudflare Workers pricing.
+Provider,D1 Workers Paid included reads,rows/month,25000000000,25000000000,25000000000,Cloudflare D1 pricing.
+Provider,D1 Workers Paid included writes,rows/month,50000000,50000000,50000000,Cloudflare D1 pricing.
+Provider,D1 Workers Paid included storage,GB-month,5,5,5,Cloudflare D1 pricing.
+Provider,D1 Workers Paid read overage,USD/M,0.001,0.001,0.001,Cloudflare D1 pricing.
+Provider,D1 Workers Paid write overage,USD/M,1,1,1,Cloudflare D1 pricing.
+Provider,D1 Workers Paid storage overage,USD/GB-month,0.75,0.75,0.75,Cloudflare D1 pricing.
+Provider,Resend free transactional month allowance,emails/month,3000,3000,3000,Resend pricing. Activation and actual quota not checked.
+Provider,Resend free transactional day allowance,emails/day,100,100,100,Resend pricing. Paid tier change requires owner approval.
+Provider,Cashfree published standard domestic MDR,fraction,0.0195,0.0195,0.0195,Check signed merchant terms; no promotion or negotiated rate assumed.
+Provider,"GST example on processing fee, not customer sale",fraction,0.18,0.18,0.18,"Tax illustration on provider charge only; verify invoice and accountant, not tax advice."
+Provider,Possible Cashfree non-GST registration KYC fee,INR one-time,199,199,199,Cashfree may levy; activation and charged amount are not verified. Not included monthlies.
+Formula,Public HTML Worker invocations,requests/month,=D11*D13,=E11*E13,=F11*F13,One invocation for each delivery GET. Known bot and retry volume belongs in view estimates.
+Formula,Persisted autosave calls,requests/month,=D9*D21,=E9*E21,=F9*F21,Average active draft base times persisted saves. Track D1 writes separately.
+Formula,App invocations conservatively exposed to D1,requests/month,=D20+D85+D18+D10*D22+D23,=E20+E85+E18+E10*E22+E23,=F20+F85+F18+F10*F22+F23,All app calls conservatively counted; replace with route-weighted actuals.
+Formula,"Worker / Functions requests, account estimate",requests/month,=D84*(1+D14*D15)+D86+D27,=E84*(1+E14*E15)+E86+E27,=F84*(1+F14*F15)+F86+F27,Guest + asset Worker route + app + separate account load.
+Formula,Worker / Functions peak day,requests/day,"=IF(D7>0,ROUNDUP((D87-D27)/D7*D8+D26,0),"""")","=IF(E7>0,ROUNDUP((E87-E27)/E7*E8+E26,0),"""")","=IF(F7>0,ROUNDUP((F87-F27)/F7*F8+F26,0),"""")",Daily usage exceeds Free even if monthly average looks fine.
+Formula,"D1 rows scanned, account estimate",rows/month,=D86*D28+D36,=E86*E28+E36,=F86*F28+F36,Known public delivery is not a D1 read route in proposed topology.
+Formula,D1 scanned rows on peak day,rows/day,"=IF(D7>0,ROUNDUP((D89-D36)/D7*D8+D34,0),"""")","=IF(E7>0,ROUNDUP((E89-E36)/E7*E8+E34,0),"""")","=IF(F7>0,ROUNDUP((F89-F36)/F7*F8+F34,0),"""")","Free rows scanned/day, not statement count."
+Formula,"D1 rows written, account estimate",rows/month,=D85*D29+D30+D37,=E85*E29+E30+E37,=F85*F29+F30+F37,Includes index writes and non-autosave updates.
+Formula,D1 rows written on peak day,rows/day,"=IF(D7>0,ROUNDUP((D91-D37)/D7*D8+D35,0),"""")","=IF(E7>0,ROUNDUP((E91-E37)/E7*E8+E35,0),"""")","=IF(F7>0,ROUNDUP((F91-F37)/F7*F8+F35,0),"""")",Measure actual autosave/write amplification and account spike.
+Formula,R2 Standard average footprint,GB-month,=(D9*D38+D11*D12*D39)/1000+D40,=(E9*E38+E11*E12*E39)/1000+E40,=(F9*F38+F11*F12*F39)/1000+F40,Decimal MB/GB scenario; replace using actual average daily peak usage.
+Formula,R2 Standard Class A,operations/month,=D10*D43+D42+D41,=E10*E43+E42+E41,=F10*F43+F42+F41,"Includes private preview prepares (retry/orphan attempts), paid publish and other Class A requests."
+Formula,R2 Standard Class B,operations/month,=D84*(D17+D14*D16)+D18*D19+D44,=E84*(E17+E14*E16)+E18*E19+E44,=F84*(F17+F14*F16)+F18*F19+F44,"Reads only at R2 origin; adjust assumptions from access logs, not DNS alone."
+Formula,Worker request peak / free cap,fraction,"=IFERROR(IF(OR(D88="""",D52<=0),""n.a."",D88/D52),""n.a."")","=IFERROR(IF(OR(E88="""",E52<=0),""n.a."",E88/E52),""n.a."")","=IFERROR(IF(OR(F88="""",F52<=0),""n.a."",F88/F52),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Worker peak CPU / free cap,fraction,"=IFERROR(IF(OR(D24="""",D53<=0),""n.a."",D24/D53),""n.a."")","=IFERROR(IF(OR(E24="""",E53<=0),""n.a."",E24/E53),""n.a."")","=IFERROR(IF(OR(F24="""",F53<=0),""n.a."",F24/F53),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,D1 reads on peak day / free cap,fraction,"=IFERROR(IF(OR(D90="""",D54<=0),""n.a."",D90/D54),""n.a."")","=IFERROR(IF(OR(E90="""",E54<=0),""n.a."",E90/E54),""n.a."")","=IFERROR(IF(OR(F90="""",F54<=0),""n.a."",F90/F54),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,D1 writes on peak day / free cap,fraction,"=IFERROR(IF(OR(D92="""",D55<=0),""n.a."",D92/D55),""n.a."")","=IFERROR(IF(OR(E92="""",E55<=0),""n.a."",E92/E55),""n.a."")","=IFERROR(IF(OR(F92="""",F55<=0),""n.a."",F92/F55),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Largest D1 database / free cap,fraction,"=IFERROR(IF(OR(D31="""",D56<=0),""n.a."",D31/D56),""n.a."")","=IFERROR(IF(OR(E31="""",E56<=0),""n.a."",E31/E56),""n.a."")","=IFERROR(IF(OR(F31="""",F56<=0),""n.a."",F31/F56),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Total D1 storage / free cap,fraction,"=IFERROR(IF(OR(D32="""",D57<=0),""n.a."",D32/D57),""n.a."")","=IFERROR(IF(OR(E32="""",E57<=0),""n.a."",E32/E57),""n.a."")","=IFERROR(IF(OR(F32="""",F57<=0),""n.a."",F32/F57),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,D1 database count / free cap,fraction,"=IFERROR(IF(OR(D33="""",D58<=0),""n.a."",D33/D58),""n.a."")","=IFERROR(IF(OR(E33="""",E58<=0),""n.a."",E33/E58),""n.a."")","=IFERROR(IF(OR(F33="""",F58<=0),""n.a."",F33/F58),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,R2 Standard storage / included,fraction,"=IFERROR(IF(OR(D93="""",D59<=0),""n.a."",D93/D59),""n.a."")","=IFERROR(IF(OR(E93="""",E59<=0),""n.a."",E93/E59),""n.a."")","=IFERROR(IF(OR(F93="""",F59<=0),""n.a."",F93/F59),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,R2 Class A ops / included,fraction,"=IFERROR(IF(OR(D94="""",D60<=0),""n.a."",D94/D60),""n.a."")","=IFERROR(IF(OR(E94="""",E60<=0),""n.a."",E94/E60),""n.a."")","=IFERROR(IF(OR(F94="""",F60<=0),""n.a."",F94/F60),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,R2 Class B ops / included,fraction,"=IFERROR(IF(OR(D95="""",D61<=0),""n.a."",D95/D61),""n.a."")","=IFERROR(IF(OR(E95="""",E61<=0),""n.a."",E95/E61),""n.a."")","=IFERROR(IF(OR(F95="""",F61<=0),""n.a."",F95/F61),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Pages builds / free cap,fraction,"=IFERROR(IF(OR(D45="""",D65<=0),""n.a."",D45/D65),""n.a."")","=IFERROR(IF(OR(E45="""",E65<=0),""n.a."",E45/E65),""n.a."")","=IFERROR(IF(OR(F45="""",F65<=0),""n.a."",F45/F65),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Pages total files / free cap,fraction,"=IFERROR(IF(OR(D46="""",D66<=0),""n.a."",D46/D66),""n.a."")","=IFERROR(IF(OR(E46="""",E66<=0),""n.a."",E46/E66),""n.a."")","=IFERROR(IF(OR(F46="""",F66<=0),""n.a."",F46/F66),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Pages maximum asset / file cap,fraction,"=IFERROR(IF(OR(D47="""",D67<=0),""n.a."",D47/D67),""n.a."")","=IFERROR(IF(OR(E47="""",E67<=0),""n.a."",E47/E67),""n.a."")","=IFERROR(IF(OR(F47="""",F67<=0),""n.a."",F47/F67),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Resend transactional month / free cap,fraction,"=IFERROR(IF(OR(D48="""",D79<=0),""n.a."",D48/D79),""n.a."")","=IFERROR(IF(OR(E48="""",E79<=0),""n.a."",E48/E79),""n.a."")","=IFERROR(IF(OR(F48="""",F79<=0),""n.a."",F48/F79),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Resend transactional peak day / free cap,fraction,"=IFERROR(IF(OR(D49="""",D80<=0),""n.a."",D49/D80),""n.a."")","=IFERROR(IF(OR(E49="""",E80<=0),""n.a."",E49/E80),""n.a."")","=IFERROR(IF(OR(F49="""",F80<=0),""n.a."",F49/F80),""n.a."")",Proposed review at 70%; at 85% plan controls; at/above 100% capacity is at risk. This is not enforcement.
+Formula,Highest free-tier or included utilisation,fraction,=MAX(D96:D110),=MAX(E96:E110),=MAX(F96:F110),"Identify the dimension(s) above. This is a forecast, not proof of actual budget."
+Formula,Highest projected factor,label,"=IF(D111=0,""No usage entered"",INDEX($B$96:$B$110,MATCH(D111,D96:D110,0)))","=IF(E111=0,""No usage entered"",INDEX($B$96:$B$110,MATCH(E111,E96:E110,0)))","=IF(F111=0,""No usage entered"",INDEX($B$96:$B$110,MATCH(F111,F96:F110,0)))",First factor in a tie. Check all ratios individually.
+Formula,Free-tier launch screening,label,"=IF(D111>=1,""AT OR ABOVE AN ALLOWANCE"",IF(D111>=0.85,""PLAN THROTTLES"",IF(D111>=0.7,""CHECK DAILY"",""UNDER MODELLED ALLOWANCES"")))","=IF(E111>=1,""AT OR ABOVE AN ALLOWANCE"",IF(E111>=0.85,""PLAN THROTTLES"",IF(E111>=0.7,""CHECK DAILY"",""UNDER MODELLED ALLOWANCES"")))","=IF(F111>=1,""AT OR ABOVE AN ALLOWANCE"",IF(F111>=0.85,""PLAN THROTTLES"",IF(F111>=0.7,""CHECK DAILY"",""UNDER MODELLED ALLOWANCES"")))",No real service limits validated unless backed by staging and provider dashboard.
+Formula,R2 Standard estimated overage (either Worker tier),USD/month,"=MAX(0,ROUNDUP(D93,0)-D59)*D62+MAX(0,ROUNDUP(D94/1000000,0)-D60/1000000)*D63+MAX(0,ROUNDUP(D95/1000000,0)-D61/1000000)*D64","=MAX(0,ROUNDUP(E93,0)-E59)*E62+MAX(0,ROUNDUP(E94/1000000,0)-E60/1000000)*E63+MAX(0,ROUNDUP(E95/1000000,0)-E61/1000000)*E64","=MAX(0,ROUNDUP(F93,0)-F59)*F62+MAX(0,ROUNDUP(F94/1000000,0)-F60/1000000)*F63+MAX(0,ROUNDUP(F95/1000000,0)-F61/1000000)*F64",Cloudflare rounds each billable unit upward. R2 can bill while Workers stays Free.
+Formula,Hypothetical Workers Paid estimate before R2 / D1,USD/month,"=D68+MAX(0,D87-D69)/1000000*D71+MAX(0,D87*D25-D70)/1000000*D72","=E68+MAX(0,E87-E69)/1000000*E71+MAX(0,E87*E25-E70)/1000000*E72","=F68+MAX(0,F87-F69)/1000000*F71+MAX(0,F87*F25-F70)/1000000*F72",This comparison does not select/authorise an upgrade.
+Formula,Hypothetical D1 paid usage above included,USD/month,"=MAX(0,D89-D73)/1000000*D76+MAX(0,D91-D74)/1000000*D77+MAX(0,D32-D75)*D78","=MAX(0,E89-E73)/1000000*E76+MAX(0,E91-E74)/1000000*E77+MAX(0,E32-E75)*E78","=MAX(0,F89-F73)/1000000*F76+MAX(0,F91-F74)/1000000*F77+MAX(0,F32-F75)*F78","Assumes ≤100,000 D1 databases and baseline tier requirements."
+Formula,Hypothetical Cloudflare Paid subtotal,USD/month,"=SUM(D115,D116,D114)","=SUM(E115,E116,E114)","=SUM(F115,F116,F114)","Excludes domain/renewals, corporate taxes, transactional email, hosting products not modeled and price changes."
+Formula,Hypothetical paid subtotal converted to INR,INR/month,"=IF(COUNT(D51)=1,IF(D51>0,D117*D51,""n.a.""),""n.a."")","=IF(COUNT(E51)=1,IF(E51>0,E117*E51,""n.a.""),""n.a."")","=IF(COUNT(F51)=1,IF(F51>0,F117*F51,""n.a.""),""n.a."")",Only when an FX planning input has actually been entered.
+Formula,Gross processed payment volume,INR/month,=D10*D50,=E10*E50,=F10*F50,Not take-home revenue. Illustrative paid orders only.
+Formula,Standard modeled processing fees plus GST,INR/month,=D119*D81*(1+D82),=E119*E81*(1+E82),=F119*F81*(1+F82),"Excluded from hosting charges; excludes negotiated fee, cashback, refunds, FX and possible ₹199 KYC fee."

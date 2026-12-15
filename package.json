@@ -7,7 +7,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test:customer": "node --test tests/application.test.mjs tests/auth-workerd.integration.mjs tests/customer-invitations.test.mjs tests/payment-sandbox.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs tests/customer-journey.workerd.mjs",
+    "test:customer:browser": "node tests/customer-renderer-browser.mjs"
   },
   "type": "module",
   "dependencies": {
@@ -20,6 +22,7 @@
     "@fontsource/noto-sans-kannada": "^5.3.0",
     "@stylexjs/stylex": "^0.19.2",
     "astro": "^7.4.13",
+    "better-auth": "1.7.30",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,7 +30,10 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
-    "typescript": "^6.0.3"
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261210.0",
+    "typescript": "^6.0.3",
+    "wrangler": "4.173.1"
   },
   "private": true
 }

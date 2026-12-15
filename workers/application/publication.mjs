@@ -1,0 +1,390 @@
+const ID = /^[a-zA-Z0-9_-]{16,96}$/;
+const KEY = /^[a-zA-Z0-9_:-]{8,128}$/;
+const encoder = new TextEncoder();
+const MAX_HTML_BYTES = 512 * 1024; // Technical hold point, not a commercial allowance.
+const LEASE_MS = 90_000;
+const operation = (env, sql, ...params) => env.DB.prepare(sql).bind(...params);
+const date = () => Date.now();
+
+export class PublicationError extends Error {
+  constructor(code, status = 409) {
+    super(code);
+    this.name = 'PublicationError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function liveKey(publicId) {
+  if (!ID.test(publicId || '')) throw new PublicationError('invalid-public-id');
+  return `live/${publicId}/index.html`;
+}
+
+function generationOf(value) {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1) throw new PublicationError('invalid-object-generation');
+  return n;
+}
+
+function expirationOf(value) {
+  if (value == null) return null;
+  if (!Number.isSafeInteger(value) || value <= 0) throw new PublicationError('invalid-publication-expiry', 400);
+  return value;
+}
+
+function marker({ publicId, generation, kind, revisionId, expiresAt }) {
+  // No comment delimiter or untrusted markup can be embedded.
+  const rev = encodeURIComponent(revisionId || '').replaceAll('-', '%2D');
+  return `<!-- sv:1:${publicId.replaceAll('-', '%2D')}:${generation}:${kind}:${rev}:${expiresAt ?? ''} -->\n`;
+}
+
+async function hash(value) {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function readIdentity(object, publicId) {
+  if (!object) return null;
+  const metadata = object.customMetadata;
+  if (!metadata || metadata.publicId !== publicId ||
+      !['live', 'tombstone'].includes(metadata.kind) ||
+      (metadata.kind === 'live' ? !metadata.revisionId : !!metadata.revisionId || metadata.expiresAt != null) ||
+      !/^[a-f0-9]{64}$/.test(metadata.sha256 || '')) {
+    throw new PublicationError('unrecognized-live-object');
+  }
+  return {
+    publicId, generation: generationOf(metadata.generation), kind: metadata.kind,
+    revisionId: metadata.revisionId || null,
+    expiresAt: expirationOf(metadata.expiresAt == null ? null : Number(metadata.expiresAt)),
+    sha256: metadata.sha256, etag: object.httpEtag || `"${object.etag}"`,
+  };
+}
+
+function samePublication(a, b) {
+  return a.publicId === b.publicId && a.generation === b.generation && a.kind === b.kind &&
+    a.revisionId === b.revisionId && a.expiresAt === b.expiresAt;
+}
+
+async function readObject(bucket, key, publicId) {
+  const obj = await bucket.get(key);
+  if (!obj) return null;
+  try {
+    const identity = readIdentity(obj, publicId);
+    if (obj.size > MAX_HTML_BYTES) throw new PublicationError('html-too-large');
+    const html = await obj.text();
+    if (!html.startsWith(`<!doctype html>\n${marker(identity)}`) || await hash(html) !== identity.sha256) {
+      throw new PublicationError('object-body-metadata-mismatch');
+    }
+    return { ...identity, html };
+  } catch (error) {
+    if (!obj.bodyUsed) await obj.body?.cancel().catch(() => {});
+    throw error;
+  }
+}
+
+function writeOptions(target, observed = null) {
+  const customMetadata = {
+    publicId: target.publicId, generation: String(target.generation), kind: target.kind,
+    sha256: target.sha256,
+  };
+  if (target.revisionId) customMetadata.revisionId = target.revisionId;
+  if (target.expiresAt !== null) customMetadata.expiresAt = String(target.expiresAt);
+  return {
+    onlyIf: new Headers(observed ? { 'If-Match': observed.etag } : { 'If-None-Match': '*' }),
+    httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    customMetadata,
+  };
+}
+
+function historyKey(target) {
+  liveKey(target.publicId);
+  return `history/${target.publicId}/${generationOf(target.generation)}/index.html`;
+}
+
+function freezeHtml(target, rendered) {
+  if (target.kind === 'tombstone') {
+    rendered = '<!doctype html><html lang="en"><title>Invitation unavailable</title><p>Invitation unavailable.</p></html>';
+  }
+  const body = rendered?.match(/^\s*<!doctype html>\s*(<html\b[\s\S]*<\/html>)\s*$/i)?.[1];
+  if (!body) throw new PublicationError('invalid-rendered-document');
+  const html = `<!doctype html>\n${marker(target)}${body}`;
+  if (encoder.encode(html).byteLength > MAX_HTML_BYTES) throw new PublicationError('html-too-large');
+  return html;
+}
+
+async function prepareArtifact(bucket, target, render) {
+  const key = historyKey(target);
+  let saved = await readObject(bucket, key, target.publicId);
+  if (!saved) {
+    const html = freezeHtml(target, target.kind === 'live' ? await render(target) : undefined);
+    const artifact = { ...target, html, sha256: await hash(html) };
+    const savedObject = await bucket.put(key, html, writeOptions(artifact));
+    if (savedObject) return artifact;
+    saved = await readObject(bucket, key, target.publicId);
+  }
+  if (!saved || !samePublication(saved, target)) throw new PublicationError('immutable-history-conflict');
+  return saved;
+}
+
+/**
+ * The only linearization point for guest state is a successful conditional R2
+ * PUT of the complete live object. The pending D1 intent and worker lease do
+ * not establish a distributed transaction. A newer write (including a
+ * tombstone) changes the ETag, and the content marker defeats identical-HTML
+ * ABA. Expired workers may race only for the same already-frozen artifact.
+ * Direct edits/deletes or in-place restores of live keys violate this model.
+ */
+export async function promoteArtifact(bucket, artifact, canWrite = async () => true) {
+  const key = liveKey(artifact.publicId);
+  for (let tries = 0; tries < 5; tries++) {
+    const observed = await readObject(bucket, key, artifact.publicId);
+    if (observed?.generation > artifact.generation) return { outcome: 'superseded', observed };
+    if (observed?.generation === artifact.generation) {
+      if (!samePublication(observed, artifact) || (artifact.sha256 && observed.sha256 !== artifact.sha256)) {
+        throw new PublicationError('conflicting-publication-generation');
+      }
+      return { outcome: 'done', observed };
+    }
+    if (!(await canWrite())) return { outcome: 'stopped', observed };
+    const result = await bucket.put(key, artifact.html, writeOptions(artifact, observed));
+    if (result) return { outcome: 'done', observed: artifact };
+  }
+  throw new PublicationError('publication-cas-contention');
+}
+
+function observationStatement(env, invitationId, row, now) {
+  return operation(env, `
+    INSERT INTO publication_live (invitation_id, public_id, generation, revision_id, kind, expires_at, observed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(invitation_id) DO UPDATE SET
+      generation = excluded.generation, public_id = excluded.public_id,
+      revision_id = excluded.revision_id, kind = excluded.kind, expires_at = excluded.expires_at,
+      observed_at = excluded.observed_at
+    WHERE excluded.generation > publication_live.generation`,
+    invitationId, row.publicId, row.generation, row.revisionId, row.kind, row.expiresAt, now);
+}
+
+async function ownerInvitation(env, ownerId, invitationId) {
+  if (!ownerId || !invitationId) throw new PublicationError('invitation-not-found', 404);
+  const invitation = await operation(env,
+    'SELECT id, public_id FROM invitations WHERE id = ? AND owner_id = ?',
+    invitationId, ownerId).first();
+  if (!invitation) throw new PublicationError('invitation-not-found', 404);
+  return invitation;
+}
+
+/**
+ * Restore gate: pause writes/background jobs, then reconcile each restored
+ * invitation with the intact live bucket BEFORE reopening queue writes.
+ * Live first, deleted keys never synthesized, unknown/storage errors fail closed.
+ * Keep public-ID mapping in backups; unknown IDs need manual review.
+ */
+export async function reconcileRestoredPublication(env, { invitationId, publicId }) {
+  const invitation = await operation(env, 'SELECT id, public_id FROM invitations WHERE id = ?', invitationId).first();
+  if (!invitation || invitation.public_id !== publicId) {
+    throw new PublicationError('restore-public-id-mismatch');
+  }
+  const [observed, recorded] = await Promise.all([
+    readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId),
+    operation(env, 'SELECT generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
+      invitationId).first(),
+  ]);
+  if (!observed && recorded) throw new PublicationError('recorded-live-object-missing');
+  if (observed && recorded && (recorded.generation > observed.generation ||
+      (recorded.generation === observed.generation &&
+        (recorded.revision_id !== observed.revisionId || recorded.kind !== observed.kind ||
+          recorded.expires_at !== observed.expiresAt)))) {
+    throw new PublicationError('restored-live-object-needs-operator-review');
+  }
+  if (observed) await observationStatement(env, invitationId, observed, date()).run();
+  return observed ? { generation: observed.generation, kind: observed.kind } : null;
+}
+
+export function initialPublicationStatement(env, { invitationId, revisionId, orderId, expiresAt, now = date() }) {
+  // Inclusion in the same D1 batch after verified entitlement INSERT is mandatory.
+  // No late retry supersedes an existing owner action or a recovered live fence.
+  return operation(env, `
+    INSERT INTO publication_jobs
+      (invitation_id, generation, request_key, revision_id, kind, expires_at, next_attempt_at, created_at)
+    SELECT i.id, 1, ?, r.id, 'live', ?, ?, ?
+    FROM invitations i
+    JOIN entitlements e ON e.invitation_id = i.id AND e.order_id = ?
+    JOIN revisions r ON r.invitation_id = i.id AND r.id = ?
+    WHERE i.id = ?
+      AND NOT EXISTS (SELECT 1 FROM publication_jobs WHERE invitation_id = i.id)
+      AND NOT EXISTS (SELECT 1 FROM publication_live WHERE invitation_id = i.id)`,
+    `purchase:${orderId}`, expirationOf(expiresAt), now, now, orderId, revisionId, invitationId);
+}
+
+async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt, idempotencyKey }, kind) {
+  if (!KEY.test(idempotencyKey || '')) throw new PublicationError('invalid-idempotency-key', 400);
+  if (kind === 'live' && !revisionId) throw new PublicationError('revision-not-found', 404);
+  const invitation = await ownerInvitation(env, ownerId, invitationId);
+  await reconcileRestoredPublication(env, { invitationId, publicId: invitation.public_id });
+  const requestKey = `owner:${idempotencyKey}`;
+  const now = date();
+  const expiration = kind === 'live' ? expirationOf(expiresAt) : null;
+  // One SQL write is atomic; conditional SELECT prevents zero-row guard bypasses.
+  // Inherited cutoff means republish cannot accidentally extend hosting.
+  await operation(env, `
+    INSERT INTO publication_jobs
+      (invitation_id, generation, request_key, revision_id, kind, expires_at, next_attempt_at, created_at)
+    SELECT i.id,
+      MAX(COALESCE((SELECT MAX(generation) FROM publication_jobs WHERE invitation_id = i.id), 0),
+          COALESCE((SELECT generation FROM publication_live WHERE invitation_id = i.id), 0)) + 1,
+      ?, ?, ?, CASE WHEN ? = 'live' THEN
+        COALESCE((SELECT expires_at FROM publication_jobs WHERE invitation_id = i.id AND kind = 'live'
+          AND expires_at IS NOT NULL ORDER BY generation LIMIT 1),
+          (SELECT expires_at FROM publication_live WHERE invitation_id = i.id), ?)
+      ELSE NULL END, ?, ?
+    FROM invitations i WHERE i.id = ? AND i.owner_id = ?
+      AND (CASE WHEN ? = 'tombstone' THEN
+        (EXISTS (SELECT 1 FROM publication_jobs j WHERE j.invitation_id = i.id) OR
+         EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id = i.id))
+        ELSE (
+          EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id = i.id) AND
+          EXISTS (SELECT 1 FROM revisions r WHERE r.invitation_id = i.id AND r.id = ?))
+      END)
+    ON CONFLICT(invitation_id, request_key) DO NOTHING`,
+    requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId).run();
+  const queued = await operation(env, `
+    SELECT generation, kind, revision_id FROM publication_jobs
+    WHERE invitation_id = ? AND request_key = ?`, invitationId, requestKey).first();
+  if (!queued) throw new PublicationError('publication-not-authorized', 403);
+  if (queued.kind !== kind || queued.revision_id !== revisionId) {
+    throw new PublicationError('idempotency-conflict');
+  }
+  return { generation: queued.generation, kind: queued.kind };
+}
+export const queuePublication = options => queue(options.env, options, 'live');
+export const queueUnpublication = options => queue(options.env, { ...options, revisionId: null }, 'tombstone');
+
+export async function getPublicationStatus(env, { ownerId, invitationId }) {
+  const invitation = await ownerInvitation(env, ownerId, invitationId);
+  const [object, latest] = await Promise.all([
+    env.PUBLISHED_HTML.head(liveKey(invitation.public_id)),
+    operation(env, `
+      SELECT generation, kind, work_state, attempts, last_error, next_attempt_at
+      FROM publication_jobs WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`, invitationId).first(),
+  ]);
+  const live = readIdentity(object, invitation.public_id);
+  const visible = live?.kind === 'live' && (live.expiresAt === null || live.expiresAt > date());
+  return {
+    state: visible ? 'live' : live?.kind === 'tombstone' ? 'unpublished' : live ? 'expired' : 'not-published',
+    publicId: visible ? invitation.public_id : null,
+    publicPath: visible ? `/i/${invitation.public_id}/` : null,
+    liveGeneration: live?.generation ?? 0,
+    pending: latest?.generation > (live?.generation ?? 0)
+      && !['done', 'superseded'].includes(latest.work_state) ? latest : null,
+  };
+}
+
+function toTarget(row) {
+  return {
+    invitationId: row.invitation_id, publicId: row.public_id,
+    generation: generationOf(row.generation), revisionId: row.revision_id,
+    kind: row.kind, expiresAt: expirationOf(row.expires_at),
+  };
+}
+
+async function claim(env, token, now) {
+  // Claim at most one due generation. No read/modify/write race; condition is rechecked inside UPDATE.
+  return operation(env, `
+    UPDATE publication_jobs SET
+      work_state = 'running', attempts = attempts + 1, lease_id = ?, lease_until = ?
+    WHERE (invitation_id, generation) = (
+      SELECT invitation_id, generation FROM publication_jobs WHERE
+       ((work_state IN ('queued','retry') AND next_attempt_at <= ?) OR
+        (work_state = 'running' AND lease_until <= ?))
+      ORDER BY next_attempt_at, generation DESC LIMIT 1)
+    RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts`,
+    token, now + LEASE_MS, now, now).first();
+}
+
+async function stillEligible(env, row, leaseId, now) {
+  // Reversible test: if a competing generation is already requested, avoid
+  // publication. This check alone is not a fence. Only the R2 CAS provides it.
+  const info = await operation(env, `
+    SELECT j.lease_id, j.lease_until,
+      EXISTS(SELECT 1 FROM publication_jobs n
+        WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation) AS superseded,
+      EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=j.invitation_id) AS entitled
+    FROM publication_jobs j WHERE invitation_id=? AND generation=?`,
+    row.invitation_id, row.generation).first();
+  if (info?.lease_id !== leaseId || info.lease_until <= now) return 'lease-lost';
+  if (info.superseded) return 'superseded';
+  if (row.kind === 'live' && !info.entitled) return 'entitlement-required';
+  if (row.expires_at !== null && row.expires_at <= now) return 'hosting-term-expired';
+  return 'ok';
+}
+
+async function finish(env, row, leaseId, outcome, observed) {
+  const now = date();
+  const final = operation(env, `
+    UPDATE publication_jobs SET work_state=?, lease_id=NULL, lease_until=NULL, finished_at=?, last_error=NULL
+    WHERE invitation_id=? AND generation=? AND lease_id=?`,
+    outcome, now, row.invitation_id, row.generation, leaseId);
+  if (observed) await env.DB.batch([observationStatement(env, row.invitation_id, observed, now), final]);
+  else await final.run();
+}
+
+async function processJob(env, row, leaseId, render) {
+  const inv = await operation(env, 'SELECT public_id FROM invitations WHERE id=?', row.invitation_id).first();
+  if (!inv) throw new PublicationError('invitation-not-found', 404);
+  const target = toTarget({ ...row, public_id: inv.public_id });
+  // Correctly complete a prior successful R2 write even when the previous D1
+  // transaction failed (or a provider response was lost).
+  const before = await readObject(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
+  if (before?.generation >= target.generation) {
+    if (before.generation === target.generation && !samePublication(before, target)) {
+      throw new PublicationError('conflicting-publication-generation');
+    }
+    const outcome = before.generation > target.generation ? 'superseded' : 'done';
+    await finish(env, row, leaseId, outcome, before);
+    return outcome;
+  }
+
+  const eligibility = await stillEligible(env, row, leaseId, date());
+  if (eligibility === 'lease-lost') return eligibility;
+  if (eligibility === 'superseded') {
+    await finish(env, row, leaseId, 'superseded', before);
+    return eligibility;
+  }
+  if (eligibility !== 'ok') throw new PublicationError(eligibility);
+  const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, render);
+  const outcome = await promoteArtifact(env.PUBLISHED_HTML, artifact, async () =>
+    (await stillEligible(env, row, leaseId, date())) === 'ok');
+  // A stopped worker never updates guest state. If a different worker took the
+  // lease, the conditional lease-token update avoids corrupting its task.
+  if (outcome.outcome === 'stopped') {
+    const after = await stillEligible(env, row, leaseId, date());
+    if (after === 'superseded') await finish(env, row, leaseId, 'superseded', outcome.observed);
+    else if (after !== 'lease-lost') throw new PublicationError(after === 'ok' ? 'publication-guard-changed' : after);
+  } else await finish(env, row, leaseId, outcome.outcome, outcome.observed);
+  return outcome.outcome;
+}
+
+export async function runPublicationJobs(env, { render, limit = 1 } = {}) {
+  if (typeof render !== 'function') throw new TypeError('A trusted publication renderer is required');
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new TypeError('Invalid job limit');
+  const counts = {};
+  for (let i = 0; i < limit; i++) {
+    const leaseId = crypto.randomUUID();
+    const row = await claim(env, leaseId, date());
+    if (!row) break;
+    try {
+      const outcome = await processJob(env, row, leaseId, render);
+      counts[outcome] = (counts[outcome] || 0) + 1;
+    } catch (error) {
+      const code = error instanceof PublicationError ? error.code : 'publication-infrastructure-error';
+      const nextAttempt = date() + Math.min(900_000, 1_000 * 2 ** Math.min(row.attempts, 10));
+      await operation(env, `
+        UPDATE publication_jobs SET work_state='retry', lease_id=NULL, lease_until=NULL,
+          last_error=?, next_attempt_at=?
+        WHERE invitation_id=? AND generation=? AND lease_id=?`,
+        code, nextAttempt, row.invitation_id, row.generation, leaseId).run();
+      counts.retry = (counts.retry || 0) + 1;
+    }
+  }
+  return counts;
+}

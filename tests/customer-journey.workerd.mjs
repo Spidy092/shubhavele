@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {readAuthEmail} from '../workers/application/auth-email.mjs';
+
+test('integrated workerd: real password signup and auth, draft, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
+ const origin='https://localhost:8788';
+ const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+  BETTER_AUTH_SECRET:'local-journey-synthetic-secret-more-than-thirty-two',AUTH_EMAIL_OUTBOX_KEY:'local-journey-outbox-secret-more-than-thirty-two',
+  CASHFREE_CLIENT_ID:'fixture-provider',CASHFREE_CLIENT_SECRET:'fixture-provider-secret',CASHFREE_MODE:'sandbox',PAYMENT_PRICE_PAISA:'12345',
+  SHARED_PREVIEW_POLICY:JSON.stringify({scope:'preview',recipientVerification:'verified-email',ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false})};
+ const code=`
+import app from './workers/application/index.mjs';
+const orders=new Map(); const paid=new Set();
+globalThis.fetch=async (url,options)=>{
+ const u=new URL(url); if(u.origin!=='https://sandbox.cashfree.com')throw new Error('Fixture refuses all other outbound calls');
+ if(options.method==='POST'&&u.pathname==='/pg/orders') {
+  const x=JSON.parse(options.body);
+  const o={order_id:x.order_id,order_amount:x.order_amount,order_currency:x.order_currency,cf_order_id:888,payment_session_id:'local'};
+  orders.set(x.order_id,o); return Response.json({...o,order_status:'ACTIVE'});
+ }
+ const id=u.pathname.split('/')[3], o=orders.get(id);
+ if(!o)return new Response(null,{status:404});
+ if(u.pathname.endsWith('/payments'))return Response.json(paid.has(id)?[{order_id:id,cf_payment_id:900,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true}]:[]);
+ return Response.json({...o,order_status:paid.has(id)?'PAID':'ACTIVE'});
+};
+export default {fetch(req,env,ctx){
+ const u=new URL(req.url);
+ if(u.pathname==='/__fixture/publish') {const pending=[];return (async()=>{await app.scheduled({},env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return Response.json({ok:true});})();}
+ if(u.pathname==='/__fixture/capture') {paid.add(u.searchParams.get('id'));return Response.json({ok:true});}
+ return app.fetch(req,env,ctx);
+}};
+`;
+ const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[
+  {name:'journey-app',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,d1Databases:{DB:'journey-db'},r2Buckets:{DRAFTS:'journey-drafts',PUBLISHED_HTML:'journey-live',PUBLIC_ASSETS:'journey-assets'}},
+  {name:'journey-delivery',compatibilityDate:'2026-12-01',modules:[{type:'ESModule',path:'guest.mjs',contents:await fs.readFile('workers/delivery/index.mjs','utf8')}],r2Buckets:{PUBLISHED_HTML:'journey-live'}}
+ ]}));
+ try{
+  const db=await mf.getD1Database('DB','journey-app');
+  for(const path of (await fs.readdir('workers/application/migrations')).sort()){
+   const sql=(await fs.readFile('workers/application/migrations/'+path,'utf8')).replace(/^\s*--.*$/gm,'');
+   await db.batch(sql.split(';').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
+  }
+  const worker=await mf.getWorker('journey-app'), guest=await mf.getWorker('journey-delivery');
+  let cookie='';
+  const request=(path,data,method=data===undefined?'GET':'POST')=>worker.fetch(origin+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),redirect:'manual'});
+  const email='integrated-fixture@example.test',password='Fictional long passphrase 418';
+  assert.equal((await request('/api/auth/sign-up/email',{name:'Journey fixture',email,password})).status,200);
+  const outbox=await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify'").first();
+  const verified=await readAuthEmail(bindings,outbox);
+  const verify=await worker.fetch(verified.url,{redirect:'manual'});assert.ok([200,302,303].includes(verify.status),await verify.clone().text());
+  const logged=await request('/api/auth/sign-in/email',{email,password});assert.equal(logged.status,200,await logged.clone().text());cookie=logged.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+  const created=await request('/api/invitations',{templateId:'classic-ivory'});assert.equal(created.status,201);
+  let draft=await created.json();const route='/api/invitations/'+draft.id;
+  const save=async title=>{const r=await request(route,{version:draft.version,draft:{...draft.draft,title,eventDate:'2027-01-30',venue:'Synthetic Hall'}},'PUT');assert.equal(r.status,200);draft=await r.json();};
+  await save('Invitation fixture before payment');
+  const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
+  assert.match(await (await request((await shared.json()).url)).text(),/Invitation fixture before payment/);
+  const checkout=await request(route+'/orders',{customerPhone:'9000000000',price:1,paid:true});assert.equal(checkout.status,200,await checkout.clone().text());
+  const order=await checkout.json();assert.equal(order.amountPaisa,12345);assert.equal(order.status,'active');
+  assert.equal((await request(route+'/publish',{idempotencyKey:'unpaid-should-not-publish'})).status,403);
+  assert.equal((await (await request(route+'/publication')).json()).url,null);
+  await request('/__fixture/capture?id='+order.orderId);
+  const reconciled=await request('/api/orders/'+order.orderId,{});assert.equal(reconciled.status,200,await reconciled.clone().text());assert.equal((await reconciled.json()).status,'paid');
+  assert.equal((await (await request(route+'/publication')).json()).url,null);
+  await save('Second draft stays private until republished');
+  await request('/__fixture/publish');
+  const published=await(await request(route+'/publication')).json();assert.ok(published.url,JSON.stringify(published));
+  assert.match(await (await guest.fetch(origin+published.url)).text(),/Invitation fixture before payment/);
+  assert.equal((await request(route+'/publish',{idempotencyKey:'journey-owner-republish'})).status,202);
+  await request('/__fixture/publish');
+  assert.equal((await(await request(route+'/publication')).json()).url,published.url);
+  const start=performance.now();const guestBody=await (await guest.fetch(origin+published.url)).text();
+  assert.match(guestBody,/Second draft stays private until republished/);
+  t.diagnostic('Local workerd guest response including complete body: '+(performance.now()-start).toFixed(1)+' ms wall; not deployed CPU.');
+  const largest=Array.from({length:32},(_,i)=>({id:'section-'+i,type:'text',title:'H'.repeat(160),text:'&'.repeat(1500),enabled:true}));
+  const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',sections:largest}},'PUT');
+  assert.equal(largeSave.status,200,await largeSave.clone().text());
+  assert.equal((await request(route+'/publish',{idempotencyKey:'journey-large-not-another-order'})).status,202);
+  const startPublish=performance.now();
+  await request('/__fixture/publish');
+  const startGuest=performance.now();
+  const maxHtml=await(await guest.fetch(origin+published.url)).text();
+  assert.match(maxHtml,/Large fixture/);
+  assert.equal((maxHtml.match(/<section/g)||[]).length>=32,true);
+  t.diagnostic('32-section escape-heavy fixture: '+new TextEncoder().encode(maxHtml).length+
+    ' bytes; local publish plus guest '+(performance.now()-startPublish).toFixed(1)+' ms wall; guest including body '+(performance.now()-startGuest).toFixed(1)+' ms wall. No deployed CPU or memory measurement.');
+
+ }finally{await mf.dispose();}
+});

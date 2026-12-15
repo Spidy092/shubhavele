@@ -1,0 +1,185 @@
+---
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/cormorant-garamond';
+import '../../styles/base.css';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Invitation studio | Shubhavele</title>
+    <link rel="stylesheet" href="/app/studio.css" />
+    <script is:inline src="/app/studio.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#studio-main">Skip to studio</a>
+    <header class="studio-header">
+      <div class="studio-wrap studio-header-row">
+        <a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a>
+        <nav aria-label="Studio" class="studio-nav">
+          <a href="/product-readiness/">Availability</a>
+          <button type="button" data-action="account" id="show-account" hidden>Account</button>
+          <button type="button" data-action="sign-out" id="sign-out" hidden>Sign out</button>
+        </nav>
+      </div>
+    </header>
+    <main id="studio-main" tabindex="-1" class="studio-wrap studio-main">
+      <div class="studio-intro">
+        <p class="eyebrow">Shubhavele invitation studio</p>
+        <h1>Make it yours.</h1>
+        <p>Test version. Do not enter real guest details, upload private photos, or use real payment information.</p>
+      </div>
+      <noscript><p class="studio-notice">You need JavaScript to sign in and edit invitations. Existing public invitation pages do not require this editor.</p></noscript>
+      <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
+      <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
+      <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+
+      <section id="auth" class="studio-card studio-auth" aria-labelledby="auth-heading" hidden>
+        <h2 id="auth-heading" tabindex="-1">Sign in</h2>
+        <p id="auth-intro">Sign in to see and edit your invitations.</p>
+        <form id="auth-form" class="studio-form">
+          <label id="name-field" hidden>Name<input name="name" autocomplete="name" maxlength="80" /></label>
+          <label id="email-field">Email<input name="email" type="email" autocomplete="email" autocapitalize="none" required maxlength="254" /></label>
+          <label id="password-field">Password<input name="password" type="password" autocomplete="current-password" required maxlength="128" aria-describedby="password-help" /></label>
+          <p id="password-help" class="studio-small" hidden>Use at least 12 characters.</p>
+          <button type="submit" class="studio-button studio-primary" id="auth-submit">Sign in</button>
+        </form>
+        <button class="studio-button" type="button" data-action="google" id="google-sign-in">Continue with Google</button>
+        <nav class="studio-link-buttons" aria-label="Account options">
+          <button type="button" data-auth-mode="signup">Create an account</button>
+          <button type="button" data-auth-mode="signin" hidden>Back to sign in</button>
+          <button type="button" data-auth-mode="forgot">Forgot password?</button>
+          <button type="button" data-auth-mode="verify">Resend verification email</button>
+        </nav>
+        <p id="auth-result" class="studio-small" role="status"></p>
+      </section>
+
+      <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
+        <div class="studio-row"><h2 id="account-heading">Your account</h2><button class="studio-button" type="button" data-action="close-account">Close</button></div>
+        <p id="account-email"></p>
+        <div class="studio-actions">
+          <button class="studio-button" type="button" data-action="resend-account">Resend verification email</button>
+          <button class="studio-button" type="button" data-action="link-google">Link Google</button>
+        </div>
+        <details>
+          <summary>Change a password</summary>
+          <form id="password-change" class="studio-form">
+            <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>
+            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+            <button class="studio-button studio-primary" type="submit">Update password</button>
+          </form>
+        </details>
+      </section>
+
+      <div id="workspace" class="studio-layout" hidden>
+        <aside class="studio-side">
+          <section class="studio-card" aria-labelledby="invite-list-title">
+            <h2 id="invite-list-title">Your invitations</h2>
+            <ul class="studio-invite-list" id="invite-list"></ul>
+          </section>
+          <section class="studio-card" id="templates" aria-labelledby="template-title">
+            <h2 id="template-title">Start a design</h2>
+            <form class="studio-form" id="create-invite">
+              <label>Invitation template<select name="templateId" id="template-select" required><option value="">Loading designs…</option></select></label>
+              <button class="studio-button studio-primary" type="submit" id="create-submit" disabled>Create a draft</button>
+            </form>
+          </section>
+        </aside>
+
+        <section id="editor" class="studio-editor" aria-labelledby="editor-title" hidden>
+          <section class="studio-card">
+            <div class="studio-row studio-editor-heading">
+              <div><p class="eyebrow" id="chosen-template">Your design</p><h2 id="editor-title" tabindex="-1">Edit invitation</h2></div>
+              <p id="save-state" class="studio-small studio-save-state" role="status">Saved</p>
+            </div>
+            <div id="conflict" class="studio-notice studio-error" hidden>
+              <strong>Another tab saved a newer version.</strong>
+              <p>Your edits are still here. Reload the saved version or choose to save your edits over it.</p>
+              <div class="studio-actions">
+                <button type="button" class="studio-button" data-action="conflict-reload">Use saved version</button>
+                <button type="button" class="studio-button" data-action="conflict-overwrite">Save my edits over it</button>
+              </div>
+            </div>
+            <form class="studio-form" id="draft-form">
+              <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
+              <label>Who are we celebrating?<input name="celebrants" maxlength="180" /></label>
+              <label>Your invitation message<textarea name="description" maxlength="1400" rows="4"></textarea></label>
+              <div class="studio-fields">
+                <label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label>
+              </div>
+              <div class="studio-fields">
+                <label>Venue<input name="venue" maxlength="260" /></label>
+                <label>Address<input name="address" maxlength="720" /></label>
+              </div>
+              <label>Map link <span class="studio-small">(optional HTTPS link)</span><input name="mapUrl" type="url" maxlength="2048" placeholder="https://" /></label>
+              <fieldset class="studio-fieldset">
+                <legend>Cover image</legend>
+                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                <p class="studio-small" id="cover-status"></p>
+                <label>Image description<input name="coverImageAlt" maxlength="240" /></label>
+                <button class="studio-button" type="button" data-action="cover-remove" id="cover-remove" hidden>Remove cover image</button>
+              </fieldset>
+              <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
+            </form>
+          </section>
+          <section class="studio-card" aria-labelledby="sections-title">
+            <h2 id="sections-title">Sections</h2>
+            <p class="studio-small">Add ready-made sections or build your own. Move or hide sections to adjust your invitation.</p>
+            <ol id="section-list" class="studio-section-list"></ol>
+            <form class="studio-form studio-add-section" id="add-section">
+              <label>Section type<select name="type"></select></label>
+              <button class="studio-button" type="submit">Add section</button>
+            </form>
+          </section>
+          <section class="studio-card" aria-labelledby="sharing-title">
+            <h2 id="sharing-title">Preview and publish</h2>
+            <div class="studio-product-actions">
+              <div>
+                <h3>Private preview</h3>
+                <p>Open a preview for yourself. Editing and private previews are free.</p>
+                <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer">Open private preview</a></p>
+              </div>
+              <div>
+                <h3>Shareable previews</h3>
+                <p>Share up to three free previews when sharing is available. Preview links expire after one hour.</p>
+                <p id="share-disabled" class="studio-small">Shareable previews aren’t enabled here yet.</p>
+                <form class="studio-form" id="share-preview" hidden>
+                  <label>Recipient emails <span class="studio-small">(separate email addresses with commas)</span><input name="memberEmails" type="text" autocapitalize="none" spellcheck="false" /></label>
+                  <p class="studio-small">Invited recipients must sign in with their verified email address.</p>
+                  <button class="studio-button" type="submit">Create shareable preview</button>
+                </form>
+                <ul class="studio-link-list" id="preview-list"></ul>
+              </div>
+              <div>
+                <h3>Permanent link</h3>
+                <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
+                <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
+                <form id="checkout" class="studio-form" hidden>
+                  <p id="sandbox-price" class="studio-small"></p>
+                  <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" required /></label>
+                  <button class="studio-button studio-primary" type="submit">Continue to checkout</button>
+                </form>
+                <p id="payment-status" role="status" class="studio-small" hidden></p>
+                <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" hidden>Check payment status</button>
+                <div class="studio-actions">
+                  <button class="studio-button studio-primary" type="button" data-action="publish" id="publish" hidden>Publish invitation</button>
+                </div>
+                <p id="publication-status" role="status" class="studio-small" hidden></p>
+                <button class="studio-button" type="button" data-action="refresh-publication" id="refresh-publication" hidden>Check publishing status</button>
+                <ul class="studio-link-list" id="publication-link"></ul>
+              </div>
+            </div>
+          </section>
+        </section>
+        <section class="studio-card studio-empty" id="empty-editor">
+          <h2>Your designs start here</h2>
+          <p>Choose an invitation on your list, or select a template to begin a new draft.</p>
+        </section>
+      </div>
+    </main>
+    <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p><a href="/product-readiness/">Availability</a></footer>
+  </body>
+</html>

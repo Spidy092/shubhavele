@@ -1,0 +1,968 @@
+const $ = (id) => document.getElementById(id);
+const show = (el, yes = true) => { if (el) el.hidden = !yes; };
+const plain = (value) => typeof value === 'string' ? value : '';
+const clone = (data) => JSON.parse(JSON.stringify(data));
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+const formFields = ['title', 'celebrants', 'description', 'eventDate', 'eventTime', 'venue', 'address', 'mapUrl', 'coverImageAlt'];
+const sectionNames = {
+  text: 'Custom text', image: 'Custom image', 'text-image': 'Custom text and image',
+  schedule: 'Schedule', story: 'Our story', 'dress-code': 'Dress code', travel: 'Travel and directions',
+  gallery: 'Photo gallery', note: 'A note to guests',
+};
+const params = new URLSearchParams(location.search);
+const resetToken = params.get('token');
+const resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
+const oauthError = params.has('error') && !resetRequested;
+const preferredTemplate = params.get('template') || params.get('templateId');
+const initialInvite = params.get('invitation') || params.get('invite');
+const returnedOrder = params.get('order_id') || params.get('orderId');
+for (const key of ['token', 'error', 'error_description']) params.delete(key);
+if (resetToken || oauthError || resetRequested) {
+  const search = params.toString();
+  history.replaceState(null, '', location.pathname + (search ? '?' + search : '') + location.hash);
+}
+const state = {
+  auth: { google: false, password: false }, user: null, mode: 'signin',
+  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, sandboxPrice: null },
+  invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
+  uploading: 0, previews: [], publication: null, order: null, previewKey: null, publishKey: null,
+};
+const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
+const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
+const getForm = (form) => Object.fromEntries(new FormData(form));
+function valueId(item) { const x = item?.id ?? item?.invitationId; return typeof x === 'string' ? x : ''; }
+function element(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+function tell(type, message) {
+  const box = $(type === 'error' ? 'studio-error' : 'studio-status');
+  box.textContent = message || '';
+  show(box, Boolean(message));
+}
+function clearNotices() { tell('error', ''); tell('status', ''); }
+class ApiError extends Error {
+  constructor(status, data) {
+    super('Request failed');
+    this.status = status;
+    this.data = data || {};
+  }
+}
+async function api(path, { method = 'GET', json, body, headers = {} } = {}) {
+  const options = { method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', ...headers }, redirect: 'error' };
+  if (json !== undefined) {
+    options.body = JSON.stringify(json);
+    options.headers['Content-Type'] = 'application/json';
+  } else if (body !== undefined) {
+    options.body = body;
+  }
+  const res = await fetch(path, options);
+  const data = (res.headers.get('content-type') || '').includes('application/json')
+    ? await res.json().catch(() => null) : null;
+  if (!res.ok) throw new ApiError(res.status, data);
+  if (data == null && res.status !== 204 && path !== '/api/auth/get-session') throw new ApiError(502, {});
+  return data;
+}
+function safeLocalUrl(value) {
+  try {
+    if (!value) return '';
+    const u = new URL(value, location.origin);
+    if (u.origin !== location.origin || !/^https?:$/.test(u.protocol) || u.username || u.password) return '';
+    return u.href;
+  } catch { return ''; }
+}
+function googleUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && u.hostname === 'accounts.google.com' && !u.port && !u.username && !u.password ? u.href : '';
+  } catch { return ''; }
+}
+function publicError(error, fallback = 'This action couldn’t be completed. Please try again.') {
+  if (!(error instanceof ApiError)) return fallback;
+  if (error.status === 401) return 'Sign in again to continue.';
+  if (error.status === 403) return 'This action isn’t available for your account. Check whether your email is verified.';
+  if (error.status === 413) return 'That image is too large. Try a smaller file.';
+  if (error.status === 429) return 'Too many requests. Wait a little, then try again.';
+  if (error.status === 503 || error.status === 501) return 'This feature isn’t enabled here yet.';
+  const code = plain(error.data?.code ?? error.data?.error);
+  if (/quota|preview_limit|preview.limit|preview_allowance/i.test(code)) return 'The free preview allowance has been used.';
+  if (code === 'member_limit') return 'The member limit has been reached. Remove an address and try again.';
+  if (code === 'owner_is_already_authorized') return 'Your own email already has access. Remove it from the recipient list.';
+  if (code === 'invalid_recipients') return 'Check the recipient addresses and try again.';
+  if (/verified|verification/i.test(code)) return 'Verify your email before continuing.';
+  if (error.status === 400 || error.status === 422) return fallback;
+  return fallback;
+}
+function setSave(message) { $('save-state').textContent = message; }
+function busy(target, job) {
+  if (target?.disabled) return;
+  if (target) target.disabled = true;
+  clearNotices();
+  return Promise.resolve().then(job).catch((error) => tell('error', publicError(error))).finally(() => {
+    if (target?.isConnected) target.disabled = false;
+  });
+}
+
+function setAuthMode(mode, focus = true) {
+  if (!['signin', 'signup', 'forgot', 'reset', 'verify'].includes(mode)) mode = 'signin';
+  state.mode = mode;
+  const definitions = {
+    signin: ['Sign in', 'Sign in to see and edit your invitations.', 'Sign in'],
+    signup: ['Create an account', 'Choose an email and password for your invitation studio.', 'Create account'],
+    forgot: ['Reset your password', 'If a recovery email can be sent for this address, check your inbox.', 'Send recovery email'],
+    verify: ['Verify your email', 'Use the email address attached to your account.', 'Send verification email'],
+    reset: ['Choose a new password', 'Use the one-time link from your recovery email.', 'Update password'],
+  };
+  const [heading, intro, action] = definitions[mode];
+  $('auth-heading').textContent = heading;
+  $('auth-intro').textContent = intro;
+  $('auth-submit').textContent = action;
+  const form = $('auth-form');
+  const hasPassword = ['signin', 'signup', 'reset'].includes(mode);
+  const hasEmail = mode !== 'reset';
+  const hasName = mode === 'signup';
+  show($('password-field'), hasPassword);
+  show($('password-help'), mode === 'signup' || mode === 'reset');
+  show($('email-field'), hasEmail);
+  show($('name-field'), hasName);
+  const name = form.elements.namedItem('name');
+  const email = form.elements.namedItem('email');
+  const password = form.elements.namedItem('password');
+  for (const [input, enabled] of [[name, hasName], [email, hasEmail], [password, hasPassword]]) {
+    input.required = enabled;
+    input.disabled = !enabled;
+  }
+  password.value = '';
+  password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  if (mode === 'signin') password.removeAttribute('minlength');
+  else password.minLength = 12;
+  show(form, state.auth.password && !(mode === 'reset' && !resetToken));
+  show($('google-sign-in'), state.auth.google && mode === 'signin');
+  for (const b of document.querySelectorAll('[data-auth-mode]')) {
+    show(b, state.auth.password && b.dataset.authMode !== mode && (mode === 'signin' || b.dataset.authMode === 'signin'));
+  }
+  $('auth-result').textContent = mode === 'reset' && !resetToken
+    ? 'This reset link is missing or has expired. Go back to request a new link.'
+    : !state.auth.password && !state.auth.google ? 'Sign-in is not configured for this environment.' : '';
+  if (focus) $('auth-heading').focus();
+}
+async function authRequest(route, json) { return api('/api/auth/' + route, { method: 'POST', json }); }
+async function googleSignIn(link = false) {
+  const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
+    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/',
+    disableRedirect: true,
+  });
+  const url = googleUrl(result?.url);
+  if (!url) throw new ApiError(503, {});
+  location.assign(url);
+}
+async function authSubmit(e) {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = getForm(form);
+  await busy($('auth-submit'), async () => {
+    const msg = $('auth-result');
+    msg.textContent = '';
+    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/';
+    try {
+      if (state.mode === 'signin') {
+        await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
+        await loadSession();
+      } else if (state.mode === 'signup') {
+        await authRequest('sign-up/email', { name: data.name, email: data.email, password: data.password, callbackURL: cb });
+        msg.textContent = 'Check your inbox for a verification link before continuing.';
+        form.elements.namedItem('password').value = '';
+      } else if (state.mode === 'forgot') {
+        await authRequest('request-password-reset', { email: data.email, redirectTo: '/app/?mode=reset' });
+        msg.textContent = 'If this address can receive a reset link, check your inbox.';
+      } else if (state.mode === 'verify') {
+        await authRequest('send-verification-email', { email: data.email, callbackURL: cb });
+        msg.textContent = 'If verification mail can be sent to this address, check your inbox.';
+      } else if (state.mode === 'reset' && resetToken) {
+        await authRequest('reset-password', { token: resetToken, newPassword: data.password });
+        setAuthMode('signin');
+        msg.textContent = 'Password updated. Sign in with your new password.';
+      }
+    } catch (error) {
+      const message = state.mode === 'signin' ? 'Sign-in failed. Check your email and password, or verify your email first.'
+        : state.mode === 'reset' ? 'This link couldn’t be used. Request a new password reset link.'
+        : 'This request couldn’t be completed. Please try again.';
+      tell('error', publicError(error, message));
+    }
+  });
+}
+function accountPanel(visible) {
+  show($('account'), visible);
+  if (visible) $('account').focus();
+  else $('show-account').focus();
+}
+async function loadSession() {
+  let result;
+  try { result = await api('/api/auth/get-session'); }
+  catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) throw error;
+  }
+  state.user = result?.user?.id ? result.user : null;
+  show($('studio-boot'), false);
+  show($('show-account'), Boolean(state.user));
+  show($('sign-out'), Boolean(state.user));
+  show($('auth'), !state.user);
+  show($('workspace'), Boolean(state.user?.emailVerified));
+  if (!state.user) {
+    state.inv = null; state.invites = []; state.order = null; state.publication = null; state.dirty = false;
+    show($('account'), false);
+    show($('editor'), false);
+    setAuthMode(resetRequested ? 'reset' : 'signin', false);
+    if (oauthError) tell('error', 'Google sign-in couldn’t be completed. Try again or use email if available.');
+    return;
+  }
+  $('account-email').textContent = plain(state.user.email);
+  show(document.querySelector('[data-action="link-google"]'), state.auth.google);
+  show(document.querySelector('[data-action="resend-account"]'), !state.user.emailVerified && state.auth.password);
+  show($('password-change').closest('details'), state.auth.password);
+  if (!state.user.emailVerified) {
+    accountPanel(true);
+    tell('error', 'Verify your email to create or edit invitations.');
+    return;
+  }
+  accountPanel(false);
+  try { await loadInvites(); }
+  catch (e) { tell('error', publicError(e, 'Your invitations couldn’t be loaded.')); }
+  if (returnedOrder) {
+    try {
+      const order = unwrap(await api(orderPath(returnedOrder)), 'order');
+      const invite = orderInviteId(order);
+      if (invite && state.invites.some((item) => valueId(item) === invite)) {
+        await selectInvitation(invite, { order });
+        if (!serverPaid(order) && state.features.checkoutEnabled) await refreshOrder(true);
+      } else showPaymentState(order, false);
+    } catch (e) { tell('error', publicError(e, 'This payment couldn’t be checked.')); }
+  } else if (initialInvite && state.invites.some((item) => valueId(item) === initialInvite)) {
+    await selectInvitation(initialInvite);
+  }
+}
+function unwrap(data, key) { return data?.[key] ?? data; }
+function cloneDraft(data) {
+  const draft = clone(data || {});
+  draft.sections = Array.isArray(draft.sections) ? draft.sections : [];
+  return draft;
+}
+function renderTemplateSelect() {
+  const selector = $('template-select');
+  selector.replaceChildren();
+  if (!state.templates.length) {
+    selector.append(element('option', 'No designs available'));
+  } else {
+    const placeholder = element('option', 'Choose a design');
+    placeholder.value = '';
+    selector.append(placeholder);
+    for (const t of state.templates) {
+      const option = element('option', t.name || t.title || t.label || t.id);
+      option.value = t.id;
+      selector.append(option);
+    }
+    if (preferredTemplate && state.templates.some((t) => t.id === preferredTemplate)) selector.value = preferredTemplate;
+  }
+  $('create-submit').disabled = state.templates.length === 0;
+}
+async function loadCatalogue() {
+  try {
+    const data = await api('/api/templates');
+    const all = data?.templates;
+    const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
+    state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
+    state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
+    const price = data?.sandboxPrice;
+    state.features.sandboxPrice = price?.currency === 'INR' && Number.isSafeInteger(price.amountPaisa) && price.amountPaisa > 0
+      ? { currency: price.currency, amountPaisa: price.amountPaisa } : null;
+    state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
+  } catch (error) {
+    state.templates = [];
+  }
+  renderTemplateSelect();
+  renderPublication();
+  renderPreviews();
+}
+async function loadInvites() {
+  const data = await api('/api/invitations');
+  state.invites = Array.isArray(data) ? data : (data?.invitations || data?.items || []);
+  renderInvites();
+}
+function renderInvites() {
+  const list = $('invite-list');
+  list.replaceChildren();
+  if (!state.invites.length) {
+    list.append(element('li', 'No invitations yet.', 'studio-small'));
+    return;
+  }
+  for (const item of state.invites) {
+    const id = valueId(item);
+    if (!id) continue;
+    const li = element('li');
+    const b = element('button', plain(item.title || item.draft?.title) || 'Untitled invitation');
+    b.type = 'button';
+    b.dataset.action = 'open-invite';
+    b.dataset.id = id;
+    if (state.inv?.id === id) b.setAttribute('aria-current', 'true');
+    li.append(b);
+    list.append(li);
+  }
+}
+async function selectInvitation(id, { order = null, force = false } = {}) {
+  if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
+  if (!force && state.inv?.id === id && !order) return;
+  const pick = ++state.choosing;
+  if (!force && state.inv && !(await ensureSaved())) return;
+  const item = unwrap(await api(invitePath(id)), 'invitation');
+  if (!force && state.inv && !(await ensureSaved())) return;
+  if (pick !== state.choosing) return;
+  if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
+  state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
+  state.dirty = false;
+  state.saveConflict = null;
+  state.previewKey = null;
+  state.publishKey = null;
+  state.previews = [];
+  state.publication = null;
+  state.order = order;
+  renderInvites();
+  renderEditor({ focus: !force });
+  await Promise.all([refreshPreviews(false), refreshPublication(false)]);
+}
+async function createInvite(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await busy($('create-submit'), async () => {
+    if (state.uploading || !(await ensureSaved())) return;
+    const templateId = plain(getForm(form).templateId);
+    if (!state.templates.some((t) => t.id === templateId)) return;
+    const result = unwrap(await api('/api/invitations', { method: 'POST', json: { templateId } }), 'invitation');
+    const id = valueId(result);
+    if (!id) throw new ApiError(502, {});
+    await loadInvites();
+    await selectInvitation(id);
+  });
+}
+function renderEditor({ focus = false } = {}) {
+  const inv = state.inv;
+  show($('editor'), Boolean(inv));
+  show($('empty-editor'), !inv);
+  if (!inv) return;
+  const t = state.templates.find((x) => x.id === inv.draft.templateId);
+  $('chosen-template').textContent = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
+  $('cover-file').value = '';
+  $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
+  renderCover();
+  renderSections();
+  renderPublication();
+  renderPreviews();
+  show($('conflict'), Boolean(state.saveConflict));
+  setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
+  if (focus) $('editor-title').focus();
+}
+function touch() {
+  if (!state.inv) return;
+  state.dirty = true;
+  setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
+  clearTimeout(state.timer);
+  if (!state.saveConflict) state.timer = setTimeout(() => { void flushDraft(); }, 650);
+}
+async function flushDraft() {
+  clearTimeout(state.timer);
+  if (!state.inv) return true;
+  if (state.saveConflict) return false;
+  if (state.flight) {
+    const ok = await state.flight;
+    return ok && (!state.dirty || await flushDraft());
+  }
+  if (!state.dirty) return true;
+  const inv = state.inv;
+  const sent = clone(inv.draft);
+  const sentJSON = JSON.stringify(sent);
+  setSave('Saving…');
+  const job = (async () => {
+    try {
+      const updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
+      if (updated?.id !== inv.id || !Number.isInteger(Number(updated.version))) throw new ApiError(502, {});
+      if (state.inv !== inv) return true;
+      inv.version = Number(updated.version);
+      const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
+      state.dirty = changedDuringSave;
+      if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
+      const listRecord = state.invites.find((x) => valueId(x) === inv.id);
+      if (listRecord && listRecord.title !== sent.title) { listRecord.title = sent.title; renderInvites(); }
+      setSave(state.dirty ? 'Unsaved changes' : 'Saved');
+      if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
+      return true;
+    } catch (error) {
+      if (state.inv !== inv) return false;
+      if (error instanceof ApiError && error.status === 409 && error.data?.error === 'version_conflict') {
+        state.saveConflict = { version: Number(error.data.version), draft: error.data.draft };
+        show($('conflict'));
+        setSave('Resolve conflict');
+      } else {
+        setSave('Not saved');
+        tell('error', publicError(error, 'Changes couldn’t be saved. Check the invitation fields and try Save changes.'));
+      }
+      return false;
+    }
+  })();
+  state.flight = job;
+  try { return await job; }
+  finally { if (state.flight === job) state.flight = null; }
+}
+async function ensureSaved() {
+  if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
+  while (state.inv && (state.dirty || state.flight)) {
+    if (!(await flushDraft())) return false;
+  }
+  return !state.saveConflict;
+}
+function formChange(event) {
+  const input = event.target;
+  if (!state.inv || !formFields.includes(input.name)) return;
+  const next = input.value;
+  if (state.inv.draft[input.name] === next) return;
+  state.inv.draft[input.name] = next;
+  touch();
+}
+async function resolveConflict(action) {
+  const inv = state.inv;
+  const conflict = state.saveConflict;
+  if (!inv || !conflict) return;
+  if (action === 'overwrite') {
+    if (!Number.isInteger(conflict.version)) {
+      tell('error', 'The saved version couldn’t be read. Use saved version to reload.');
+      return;
+    }
+    if (!window.confirm('Replace the newer saved draft with the edits from this tab?')) return;
+    inv.version = conflict.version;
+    state.saveConflict = null;
+    show($('conflict'), false);
+    state.dirty = true;
+    await ensureSaved();
+  } else {
+    if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?')) return;
+    const remote = unwrap(await api(invitePath(inv.id)), 'invitation');
+    if (state.inv !== inv) return;
+    if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
+    inv.draft = cloneDraft(remote.draft);
+    inv.version = Number(remote.version);
+    state.dirty = false;
+    state.saveConflict = null;
+    renderEditor();
+  }
+}
+
+function sectionButton(label, action, id) {
+  const b = element('button', label, 'studio-button');
+  b.type = 'button';
+  b.dataset.action = action;
+  b.dataset.id = id;
+  return b;
+}
+function labeledInput(labelText, value, { multiline = false, field = '', type = 'text', limit = 160 } = {}) {
+  const label = element('label', labelText);
+  const input = element(multiline ? 'textarea' : 'input');
+  if (!multiline) input.type = type;
+  else input.rows = 3;
+  if (field) input.dataset.field = field;
+  input.value = plain(value);
+  input.maxLength = limit;
+  label.append(input);
+  return [label, input];
+}
+function renderCover() {
+  const has = Boolean(state.inv?.draft.coverImageAssetId);
+  $('cover-status').textContent = has ? 'Cover image attached.' : 'No cover image attached.';
+  show($('cover-remove'), has);
+}
+function sectionFinder(id) { return state.inv?.draft.sections.find((s) => s.id === id); }
+function renderSections() {
+  const list = $('section-list');
+  list.replaceChildren();
+  if (!state.inv) return;
+  const sections = state.inv.draft.sections;
+  for (const [index, sec] of sections.entries()) {
+    const id = sec.id;
+    const card = element('li');
+    card.dataset.section = id;
+    const heading = element('p');
+    heading.append(element('strong', sectionNames[sec.type] || 'Section'));
+    if (sec.enabled === false) heading.append(document.createTextNode(' · hidden'));
+    const [titleLabel, title] = labeledInput('Section title', sec.title, { field: 'title' });
+    const [textLabel, input] = labeledInput('Section text', sec.text, { multiline: true, field: 'text', limit: 1500 });
+    title.setAttribute('aria-label', 'Section ' + (index + 1) + ' title');
+    input.setAttribute('aria-label', 'Section ' + (index + 1) + ' text');
+    const enabledLabel = element('label', null, 'studio-check');
+    const enabled = element('input');
+    enabled.type = 'checkbox';
+    enabled.checked = sec.enabled !== false;
+    enabled.dataset.field = 'enabled';
+    enabledLabel.append(enabled, document.createTextNode('Show this section'));
+    const row = element('div', null, 'studio-actions');
+    const up = sectionButton('Move up', 'section-up', id);
+    const down = sectionButton('Move down', 'section-down', id);
+    const remove = sectionButton('Remove', 'section-remove', id);
+    up.disabled = index === 0;
+    down.disabled = index === sections.length - 1;
+    row.append(up, down, remove);
+    card.append(heading, titleLabel, textLabel, enabledLabel);
+    if (['image', 'text-image', 'gallery'].includes(sec.type)) {
+      if (sec.type === 'gallery') {
+        const gallery = element('ol', null, 'studio-link-list');
+        for (const [i, image] of (sec.images || []).entries()) {
+          const item = element('li');
+          const [label, alt] = labeledInput('Photo ' + (i + 1) + ' description', image.alt, { field: 'gallery-alt', limit: 240 });
+          alt.dataset.index = String(i);
+          const btn = sectionButton('Remove photo ' + (i + 1), 'gallery-remove', id);
+          btn.dataset.index = String(i);
+          item.append(label, btn);
+          gallery.append(item);
+        }
+        card.append(gallery);
+      } else {
+        const caption = element('p', sec.imageAssetId ? 'Image attached.' : 'No image attached.', 'studio-small');
+        const [alt] = labeledInput('Image description', sec.imageAlt, { field: 'imageAlt', limit: 240 });
+        card.append(caption, alt);
+        if (sec.imageAssetId) card.append(sectionButton('Remove section image', 'section-image-remove', id));
+      }
+      const fileLabel = element('label', sec.type === 'gallery' ? 'Add photo' : 'Upload an image');
+      const file = element('input');
+      file.type = 'file';
+      file.accept = 'image/jpeg,image/png,image/webp';
+      file.dataset.field = 'file';
+      fileLabel.append(file);
+      card.append(fileLabel);
+    }
+    card.append(row);
+    list.append(card);
+  }
+  if (!sections.length) list.append(element('li', 'No sections yet.', 'studio-small'));
+}
+function sectionChange(event) {
+  const target = event.target;
+  const id = target.closest('[data-section]')?.dataset.section;
+  const sec = sectionFinder(id);
+  const field = target.dataset.field;
+  if (!sec) return;
+  if (['title', 'text', 'imageAlt'].includes(field) && sec[field] !== target.value) {
+    sec[field] = target.value;
+    touch();
+  } else if (field === 'enabled' && Boolean(sec.enabled !== false) !== target.checked) {
+    sec.enabled = target.checked;
+    touch();
+  } else if (field === 'gallery-alt') {
+    const i = Number(target.dataset.index);
+    if (sec.images?.[i] && sec.images[i].alt !== target.value) { sec.images[i].alt = target.value; touch(); }
+  } else if (field === 'file' && event.type === 'change' && target.files?.[0]) {
+    const file = target.files[0];
+    target.value = '';
+    void uploadFile(file, id);
+  }
+}
+function changeSections(action, id, index) {
+  const sections = state.inv?.draft.sections;
+  if (!sections) return;
+  const i = sections.findIndex((s) => s.id === id);
+  if (i < 0) return;
+  let to = i;
+  const sec = sections[i];
+  if (action === 'section-up' && i > 0) to = i - 1;
+  else if (action === 'section-down' && i + 1 < sections.length) to = i + 1;
+  else if (action === 'section-image-remove') sec.imageAssetId = '';
+  else if (action === 'gallery-remove' && sec.images?.[index]) sec.images.splice(index, 1);
+  else if (action === 'section-remove') {
+    if (!window.confirm('Remove this section from your draft?')) return;
+    sections.splice(i, 1);
+    to = -1;
+  } else {
+    return;
+  }
+  if (to >= 0 && to !== i) sections.splice(to, 0, ...sections.splice(i, 1));
+  touch();
+  renderSections();
+  const card = [...$('section-list').children].find((li) => li.dataset.section === id);
+  (card?.querySelector('[data-field="title"]') || $('add-section').elements.namedItem('type')).focus();
+}
+function addSection(event) {
+  event.preventDefault();
+  if (!state.inv) return;
+  const type = plain(getForm(event.currentTarget).type);
+  if (!sectionNames[type]) return;
+  if (state.inv.draft.sections.length >= 32) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  const id = uid();
+  state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
+  touch();
+  renderSections();
+  $('section-list').lastElementChild?.querySelector('[data-field="title"]')?.focus();
+}
+async function uploadFile(file, sectionId = '') {
+  const inv = state.inv;
+  if (!inv || state.uploading) return;
+  const section = sectionFinder(sectionId);
+  if (sectionId && !section) return;
+  if (section?.type === 'gallery' && (section.images?.length ?? 0) >= 12) {
+    tell('error', 'A gallery can contain up to 12 photos.');
+    return;
+  }
+  const used = new Set([inv.draft.coverImageAssetId, ...inv.draft.sections.flatMap((s) => [s.imageAssetId, ...(s.images ?? []).map((im) => im.assetId)])].filter(Boolean));
+  const replacing = sectionId ? section?.type !== 'gallery' && section?.imageAssetId : inv.draft.coverImageAssetId;
+  if (!replacing && used.size >= 48) { tell('error', 'This draft already uses the maximum number of images.'); return; }
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    tell('error', 'Choose a JPEG, PNG or WebP image.');
+    return;
+  }
+  state.uploading++;
+  tell('status', 'Uploading image…');
+  try {
+    const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
+      method: 'POST', body: file, headers: { 'Content-Type': file.type },
+    }), 'asset');
+    const id = plain(uploaded?.id || uploaded?.assetId);
+    if (!id) throw new ApiError(502, {});
+    const liveSection = sectionId ? sectionFinder(sectionId) : null;
+    if (state.inv !== inv || (sectionId && !liveSection)) return;
+    if (liveSection?.type === 'gallery') {
+      liveSection.images ||= [];
+      liveSection.images.push({ assetId: id, alt: '' });
+    } else if (liveSection) {
+      liveSection.imageAssetId = id;
+    } else {
+      inv.draft.coverImageAssetId = id;
+    }
+    touch();
+    renderCover();
+    if (sectionId) renderSections();
+    tell('status', 'Image uploaded. Saving your draft…');
+  } catch (error) {
+    tell('status', '');
+    tell('error', publicError(error, 'Image upload didn’t finish. Try again with a JPEG, PNG or WebP image.'));
+  } finally { state.uploading--; }
+}
+
+function linkLine(parent, label, url, subtitle = '') {
+  const href = safeLocalUrl(url);
+  if (!href) return;
+  const li = element('li');
+  const a = element('a', label);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  const b = element('button', 'Copy link', 'studio-button');
+  b.type = 'button'; b.dataset.action = 'copy'; b.dataset.url = href;
+  li.append(a, b);
+  if (subtitle) li.append(element('span', subtitle, 'studio-small'));
+  parent.append(li);
+}
+function formatTime(date) {
+  const d = new Date(date);
+  return Number.isFinite(d.valueOf()) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '';
+}
+function renderPreviews() {
+  show($('share-disabled'), !state.features.sharedPreviewsEnabled);
+  show($('share-preview'), state.features.sharedPreviewsEnabled && Boolean(state.inv));
+  const list = $('preview-list');
+  list.replaceChildren();
+  if (!state.inv) return;
+  for (const p of state.previews) {
+    const expiresAt = p.expiresAt || p.expires_at;
+    const date = formatTime(expiresAt);
+    if (p.revokedAt || p.revoked || (date && new Date(expiresAt).valueOf() <= Date.now())) {
+      list.append(element('li', p.revokedAt || p.revoked ? 'Preview no longer available.' : 'Preview expired.', 'studio-small'));
+    } else {
+      linkLine(list, 'Open shareable preview', p.url, date ? 'Expires ' + date : '');
+    }
+  }
+}
+async function refreshPreviews(reportError = true) {
+  const inv = state.inv;
+  if (!inv || !state.features.sharedPreviewsEnabled) return;
+  try {
+    const data = await api(invitePath(inv.id) + '/previews');
+    if (state.inv !== inv) return;
+    state.previews = Array.isArray(data) ? data : (data?.previews || []);
+    renderPreviews();
+  } catch (error) {
+    if (reportError) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
+  }
+}
+async function sharePreview(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await busy(event.submitter || form.querySelector('button'), async () => {
+    const inv = state.inv;
+    if (!inv || !state.features.sharedPreviewsEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    const memberEmails = [...new Set(plain(getForm(form).memberEmails).split(/[\s,;]+/).filter(Boolean).map((email) => email.toLowerCase()))];
+    if (memberEmails.length > 3 || memberEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      tell('error', 'Enter up to three valid email addresses.');
+      return;
+    }
+    const signature = inv.id + ':' + inv.version + ':' + memberEmails.join(',');
+    if (state.previewKey?.signature !== signature) state.previewKey = { signature, key: uid() };
+    const json = { idempotencyKey: state.previewKey.key };
+    if (memberEmails.length) json.memberEmails = memberEmails;
+    const preview = unwrap(await api(invitePath(inv.id) + '/previews', { method: 'POST', json }), 'preview');
+    if (state.inv !== inv) return;
+    state.previewKey = null;
+    if (preview?.id && !state.previews.some((p) => p.id === preview.id)) state.previews.unshift(preview);
+    renderPreviews();
+    await refreshPreviews();
+    tell('status', 'Shareable preview created.');
+  });
+}
+
+function orderInviteId(order) { return plain(order?.invitationId ?? order?.invitation_id ?? order?.invitation?.id); }
+function orderId(order) { return plain(order?.orderId ?? order?.order_id ?? order?.id); }
+function serverPaid(order) {
+  if (!order) return false;
+  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
+  return order.entitled === true || order.paid === true || order.paymentVerified === true || ['paid', 'verified_paid'].includes(status);
+}
+function showPaymentState(order, scoped = true) {
+  const notice = $('payment-status');
+  if (!order) { show(notice, false); return; }
+  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
+  const text = serverPaid(order) ? 'Payment confirmed.' : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
+    ? 'Payment hasn’t been confirmed. You can start a new checkout if it is available.' : 'Payment isn’t confirmed yet. Check its status before publishing.';
+  if (!scoped) { tell('status', text); return; }
+  notice.textContent = text;
+  show(notice);
+}
+function renderPublication() {
+  const inv = state.inv;
+  const p = state.publication;
+  const list = $('publication-link');
+  list.replaceChildren();
+  const publishedURL = safeLocalUrl(p?.url);
+  const live = Boolean(publishedURL);
+  const matches = inv && state.order && orderInviteId(state.order) === inv.id;
+  const paid = (matches && serverPaid(state.order))
+    || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
+  show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
+  show($('checkout'), Boolean(inv) && state.features.checkoutEnabled && !paid);
+  const price = state.features.sandboxPrice;
+  $('sandbox-price').textContent = price
+    ? 'Sandbox test only: ' + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
+    : '';
+  show($('refresh-payment'), Boolean(matches && orderId(state.order) && !paid));
+  show($('publish'), Boolean(inv) && paid);
+  $('publish').textContent = live ? 'Republish saved changes' : 'Publish invitation';
+  const pending = Boolean(p?.pending);
+  const status = $('publication-status');
+  status.textContent = pending ? (live ? 'Your new version is being published. The current link remains available.' : 'Your invitation is being published. Check the status to get the link.')
+    : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
+    : p?.state === 'unpublished' ? 'Your invitation is not public.' : '';
+  show(status, Boolean(status.textContent));
+  show($('refresh-publication'), Boolean(inv) && (paid || pending));
+  if (live) linkLine(list, 'Open permanent invitation', publishedURL);
+  showPaymentState(matches ? state.order : null);
+}
+async function refreshPublication(reportError = true) {
+  const inv = state.inv;
+  if (!inv) return;
+  try {
+    const data = await api(invitePath(inv.id) + '/publication');
+    if (state.inv !== inv) return;
+    state.publication = unwrap(data, 'publication');
+    if (!state.order && data?.order && orderInviteId(data.order) === inv.id) state.order = data.order;
+    renderPublication();
+  } catch (error) {
+    if (reportError && !(error instanceof ApiError && error.status === 404)) tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
+  }
+}
+let cashfreeLoader;
+function loadCashfree() {
+  if (typeof window.Cashfree === 'function') return Promise.resolve(window.Cashfree);
+  if (cashfreeLoader) return cashfreeLoader;
+  cashfreeLoader = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    let timer = setTimeout(() => { script.remove(); reject(new Error('Checkout SDK timed out')); }, 12000);
+    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+    script.async = true;
+    script.addEventListener('load', () => {
+      clearTimeout(timer);
+      if (typeof window.Cashfree === 'function') resolve(window.Cashfree);
+      else reject(new Error('Checkout SDK unavailable'));
+    }, { once: true });
+    script.addEventListener('error', () => { clearTimeout(timer); reject(new Error('Checkout SDK unavailable')); }, { once: true });
+    document.head.append(script);
+  }).catch((e) => { cashfreeLoader = null; throw e; });
+  return cashfreeLoader;
+}
+async function checkout(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await busy(event.submitter || form.querySelector('button'), async () => {
+    const inv = state.inv;
+    if (!inv || !state.features.checkoutEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    const customerPhone = plain(getForm(form).customerPhone).trim();
+    if (!customerPhone) return;
+    const data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: { customerPhone } });
+    const order = unwrap(data, 'order');
+    if (state.inv !== inv) return;
+    if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
+    state.order = { ...order, invitationId: inv.id };
+    renderPublication();
+    if (serverPaid(order)) { await refreshPublication(); return; }
+    const mode = order?.paymentMode ?? data?.paymentMode;
+    const paymentSessionId = plain(order?.paymentSessionId || order?.payment_session_id || data?.paymentSessionId);
+    if (mode !== 'sandbox' || !paymentSessionId) {
+      tell('error', 'Checkout isn’t available in this environment.');
+      return;
+    }
+    const launch = await loadCashfree();
+    const result = await launch({ mode: 'sandbox' }).checkout({ paymentSessionId, redirectTarget: '_self' });
+    if (result?.error) tell('error', 'Checkout could not be opened. Check payment status or try again.');
+    else if (orderId(state.order)) await refreshOrder();
+  });
+}
+async function refreshOrder(reconcile = false) {
+  const before = state.order;
+  const inv = state.inv;
+  if (!before || !inv || !orderId(before)) return;
+  const shouldReconcile = reconcile && state.features.checkoutEnabled && !serverPaid(before);
+  const order = unwrap(await api(orderPath(orderId(before)), shouldReconcile ? { method: 'POST', json: {} } : undefined), 'order');
+  if (state.inv !== inv || state.order !== before) return;
+  if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
+  state.order = { ...order, invitationId: inv.id };
+  renderPublication();
+  await refreshPublication();
+}
+async function publishInvitation() {
+  const inv = state.inv;
+  if (!inv || !invitationTitlePresent() || !(await ensureSaved())) return;
+  const signature = inv.id + ':' + inv.version;
+  if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
+  const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: { idempotencyKey: state.publishKey.key } });
+  if (state.inv !== inv) return;
+  const result = unwrap(data, 'publication');
+  if (result?.url) state.publication = result;
+  state.publishKey = null;
+  renderPublication();
+  await refreshPublication();
+  if (safeLocalUrl(state.publication?.url)) tell('status', 'Your permanent invitation link is ready.');
+  else tell('status', 'Publishing was requested. Check the invitation status before sharing.');
+}
+function invitationTitlePresent() {
+  if (plain(state.inv?.draft.title).trim()) return true;
+  tell('error', 'Add an invitation title before previewing or publishing.');
+  $('draft-form').elements.namedItem('title').focus();
+  return false;
+}
+async function openPrivatePreview(event) {
+  if (!state.inv || !invitationTitlePresent()) { event.preventDefault(); return; }
+  if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
+  event.preventDefault();
+  const next = event.currentTarget.href;
+  const pending = window.open('about:blank', '_blank');
+  if (pending) pending.opener = null;
+  if (await ensureSaved()) {
+    if (pending && !pending.closed) pending.location.replace(next);
+    else location.assign(next);
+  } else {
+    pending?.close();
+  }
+}
+document.addEventListener('click', (event) => {
+  if (!(event.target instanceof Element)) return;
+  const mode = event.target.closest('button[data-auth-mode]');
+  if (mode) { clearNotices(); setAuthMode(mode.dataset.authMode); return; }
+  const b = event.target.closest('button[data-action]');
+  const action = b?.dataset.action;
+  if (!action) return;
+  const id = b.dataset.id;
+  if (action.startsWith('section-') || action === 'gallery-remove') {
+    changeSections(action, id, Number(b.dataset.index));
+    return;
+  }
+  if (action === 'account') { accountPanel(true); return; }
+  if (action === 'close-account') { accountPanel(false); return; }
+  if (action === 'cover-remove' && state.inv) {
+    state.inv.draft.coverImageAssetId = '';
+    renderCover(); touch(); return;
+  }
+  void busy(b, async () => {
+    if (action === 'google') await googleSignIn();
+    else if (action === 'link-google') await googleSignIn(true);
+    else if (action === 'sign-out') {
+      if (!(await ensureSaved())) return;
+      await authRequest('sign-out', {});
+      location.assign('/app/');
+    } else if (action === 'resend-account' && state.user?.email) {
+      await authRequest('send-verification-email', { email: state.user.email, callbackURL: '/app/' });
+      tell('status', 'If verification mail can be sent, check your inbox.');
+    } else if (action === 'open-invite' && id) await selectInvitation(id);
+    else if (action === 'conflict-reload') await resolveConflict('reload');
+    else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
+    else if (action === 'refresh-payment') await refreshOrder(true);
+    else if (action === 'refresh-publication') await refreshPublication();
+    else if (action === 'publish') await publishInvitation();
+    else if (action === 'copy') {
+      const url = safeLocalUrl(b.dataset.url);
+      try {
+        if (!url || !navigator.clipboard?.writeText) throw new Error();
+        await navigator.clipboard.writeText(url);
+        tell('status', 'Link copied.');
+      } catch { tell('status', 'Clipboard access is unavailable. Open the link and copy it from your address bar.'); }
+    }
+  });
+});
+$('auth-form').addEventListener('submit', authSubmit);
+$('create-invite').addEventListener('submit', createInvite);
+$('draft-form').addEventListener('input', formChange);
+$('draft-form').addEventListener('change', formChange);
+$('draft-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved);
+});
+$('cover-file').addEventListener('change', (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (file) void uploadFile(file);
+});
+$('section-list').addEventListener('input', sectionChange);
+$('section-list').addEventListener('change', sectionChange);
+$('add-section').addEventListener('submit', addSection);
+$('share-preview').addEventListener('submit', sharePreview);
+$('checkout').addEventListener('submit', checkout);
+$('private-preview').addEventListener('click', openPrivatePreview);
+$('password-change').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = getForm(form);
+  void busy(event.submitter || form.querySelector('[type=submit]'), async () => {
+    await authRequest('change-password', { currentPassword: data.currentPassword, newPassword: data.newPassword, revokeOtherSessions: true });
+    form.reset();
+    tell('status', 'Password updated.');
+  });
+});
+window.addEventListener('beforeunload', (event) => {
+  if (state.dirty || state.flight || state.uploading) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+const sectionSelect = $('add-section').elements.namedItem('type');
+for (const [type, label] of Object.entries(sectionNames)) {
+  const option = element('option', label);
+  option.value = type;
+  sectionSelect.append(option);
+}
+
+async function init() {
+  const capabilities = await api('/api/auth/capabilities').catch(() => null);
+  state.auth = { google: capabilities?.google === true, password: capabilities?.password === true };
+  if (!state.auth.google && !state.auth.password) {
+    show($('studio-boot'), false);
+    tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
+    return;
+  }
+  await loadCatalogue();
+  await loadSession();
+}
+void init().catch((error) => {
+  show($('studio-boot'), false);
+  tell('error', publicError(error, 'The studio couldn’t load. Try refreshing the page.'));
+});

@@ -533,3 +533,7 @@ Four hero layouts and Naadu's missing demo RSVP were updated. Node 24 check: 0 e
 ### Round A batch 5 — 2026-12-07
 
 Woodland Birthday, Nam Mane and Little Moon have compact heroes, second-section date reveals and countdowns, and the supplied subject and scene illustrations wired into their pages. The existing demo attendance forms remain available through RSVP disclosures. Node 24 checks and build passed; browser, motion, screenshot, image appearance and independent design verification remain for the coordinator, per batch instructions. See `round-a-batch5-status.md`.
+
+## 2026-12-15 — Shubhavele customer invitation journey (local review)
+
+See [implementation and evidence](shubhavele-status.md). Customer drafts, private and gated shared previews, sandbox-protocol payments and independent R2-only delivery are implemented in the review patch. Local checks do not establish live provider, deployment, pricing or production acceptance. Existing demos retain their tracked source; regression checking all their public artwork requires a full clone.

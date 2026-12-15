@@ -1,0 +1,10 @@
+# Local development configuration. Do not run wrangler deploy before verifying
+# the production zone, binding and /i/* route in the target Cloudflare account.
+name = "shubhavele-delivery-dev"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[[r2_buckets]]
+binding = "PUBLISHED_HTML"
+bucket_name = "shubhavele-published-html-dev"

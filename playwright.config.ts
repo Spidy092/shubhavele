@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { defineConfig, devices } from '@playwright/test';
 
+const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const crossBrowser = process.env.CROSS_BROWSER === '1';
 if (process.argv.some((arg) => arg.includes('daily-responsive-scan'))) {
   process.env.PW_INCLUDE_DAILY_SCAN = '1';
@@ -14,7 +15,7 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(chromiumExecutable ? { launchOptions: { executablePath: chromiumExecutable, args: ['--no-sandbox', '--disable-dev-shm-usage'] } } : {}) } },
     ...(crossBrowser ? [
       { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
       { name: 'webkit', use: { ...devices['Desktop Safari'] } },
