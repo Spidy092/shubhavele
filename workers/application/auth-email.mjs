@@ -56,7 +56,9 @@ async function send(env, row, fetcher) {
         text: action + ' using this link:\n\n' + url + '\n\nIf you did not request this, ignore this email.',
       }),
       signal: AbortSignal.timeout(9_000),
-      redirect: 'error',
+      // Never forward the sending credential on redirects. A 3xx response
+      // is treated as a provider failure below. Manual works on our pinned runtime.
+      redirect: 'manual',
     });
     const code = resp.status;
     // Provider response bodies are not logged or persisted; they can contain PII.
