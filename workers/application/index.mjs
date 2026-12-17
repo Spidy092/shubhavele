@@ -1,5 +1,6 @@
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES, INVITATION_SCHEMA_VERSION, INVITATION_RENDERER_VERSION, INVITATION_TEMPLATE_VERSION } from '../shared/invitations.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
+import { pilotRequested, pilotPausesRoute, pilotOwner, verifiedPilotUser } from './owner-pilot.mjs';
 import * as auth from './auth.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs } from './publication.mjs';
@@ -168,17 +169,20 @@ function safeMutation(req,env){
 }
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const {pathname:path}=new URL(request.url), method=request.method, read=method==='GET'||method==='HEAD';
+ const pilot=pilotRequested(env);
+ if(pilot&&pilotPausesRoute(path))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  if(path==='/api/webhooks/cashfree'&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
   const amountPaisa=Number(env.PAYMENT_PRICE_PAISA);
-  const checkoutEnabled=env.APP_ENV!=='production'&&env.CASHFREE_MODE==='sandbox'&&!!env.CASHFREE_CLIENT_ID&&!!env.CASHFREE_CLIENT_SECRET&&Number.isSafeInteger(amountPaisa)&&amountPaisa>=100;
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled,sandboxPrice:checkoutEnabled?{amountPaisa,currency:'INR'}:null});
+  const checkoutEnabled=!pilot&&env.APP_ENV!=='production'&&env.CASHFREE_MODE==='sandbox'&&!!env.CASHFREE_CLIENT_ID&&!!env.CASHFREE_CLIENT_SECRET&&Number.isSafeInteger(amountPaisa)&&amountPaisa>=100;
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!pilot&&!!sharedPolicy(env),checkoutEnabled,sandboxPrice:checkoutEnabled?{amountPaisa,currency:'INR'}:null});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
  if(g&&read&&!request.headers.has('Cookie'))return g[2]?missing():html(genericPreview,request);
- const identity=await resolveIdentity(request,env);
+ const session=await resolveIdentity(request,env);
+ const identity=pilot&&!verifiedPilotUser(pilotOwner(env),session)?null:session;
  if(g&&read){
   if(!identity)return g[2]?missing():html(genericPreview,request);
   const grant=await stmt(env,'SELECT g.*,r.snapshot FROM preview_grants g JOIN revisions r ON r.id=g.revision_id WHERE g.id=?',g[1]).first();
@@ -258,7 +262,8 @@ export const createApp=(adapter={})=>({
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
-  const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
+  const tasks=pilotRequested(env) ? [auth.runAuthMaintenance?.(env)] :
+    [env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
   ctx.waitUntil(Promise.allSettled(tasks).then(results=>{for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});}));
  }
 });

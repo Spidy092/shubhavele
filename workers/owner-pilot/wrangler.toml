@@ -1,0 +1,44 @@
+name = "shubhavele-owner-pilot"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+keep_vars = true
+
+[[routes]]
+pattern = "studio-pilot.shubhavele.life"
+custom_domain = true
+
+[assets]
+directory = "../../dist-owner-studio"
+html_handling = "force-trailing-slash"
+not_found_handling = "none"
+run_worker_first = ["/", "/api/*", "/preview/*", "/share-preview/*"]
+
+[vars]
+APP_ENV = "staging"
+APP_ORIGIN = "https://studio-pilot.shubhavele.life"
+AUTH_ACCESS_MODE = "owner-pilot"
+AUTH_LOCAL_DEV = "false"
+AUTH_FROM = "verify@shubhavele.life"
+CASHFREE_MODE = "sandbox"
+MAX_UPLOAD_BYTES = "2000000"
+MAX_IMAGE_DIMENSION = "3000"
+MAX_IMAGES_PER_INVITATION = "10"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shubhavele-owner-pilot-db"
+database_id = "8fb3958b-7665-495f-930a-7baf7d28a234"
+migrations_dir = "../application/migrations"
+
+[[r2_buckets]]
+binding = "DRAFTS"
+bucket_name = "shubhavele-owner-pilot-drafts"

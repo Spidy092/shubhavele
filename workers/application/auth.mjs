@@ -1,9 +1,12 @@
 import { betterAuth } from 'better-auth';
+import { pilotRequested, pilotOwner, isPilotOwner, verifiedPilotUser, senderIsPilotMailbox, OWNER_BOOTSTRAP_HEADER, allowsOwnerBootstrap } from './owner-pilot.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
 import { AUTH_MAIL_TTL, drainAuthEmail, enqueueAuthEmail, processAuthEmail } from './auth-email.mjs';
 
 const sameOriginRedirects = ['callbackURL','errorCallbackURL','newUserCallbackURL','redirectTo'];
 const oauthRoutes = new Set(['sign-in/social','link-social','callback/google']);
+const pilotAddressRoutes = new Set(['sign-up/email','sign-in/email','send-verification-email','request-password-reset']);
+const pilotPrivateRoutes = new Set(['get-session','change-password']);
 const passwordRoutes = new Set([
   'sign-up/email','sign-in/email','send-verification-email','verify-email',
   'request-password-reset','reset-password/token','reset-password','change-password',
@@ -22,12 +25,16 @@ function settings(env) {
   if (!env.DB || typeof env.BETTER_AUTH_SECRET !== 'string' || env.BETTER_AUTH_SECRET.length < 32) return null;
   if (!['development', 'staging', 'production'].includes(env.APP_ENV)) return null;
   if (env.APP_ENV === 'production' && (origin.local || env.AUTH_PRODUCTION_APPROVED !== 'true')) return null;
-  const capture = origin.local && env.APP_ENV === 'development' && env.AUTH_EMAIL_MODE === 'capture';
+  const pilot = pilotRequested(env);
+  const owner = pilotOwner(env);
+  // Remote auth stays off unless a single owner and explicit staging mode are configured.
+  if ((!origin.local || pilot) && !owner) return null;
+  const capture = !pilot && origin.local && env.APP_ENV === 'development' && env.AUTH_EMAIL_MODE === 'capture';
   return {
-    ...origin,
-    password: (capture || (Boolean(env.RESEND_API_KEY) && Boolean(env.AUTH_FROM))) &&
+    ...origin, pilot, owner,
+    password: (capture || (Boolean(env.RESEND_API_KEY) && (pilot ? senderIsPilotMailbox(env.AUTH_FROM) : Boolean(env.AUTH_FROM)))) &&
       typeof env.AUTH_EMAIL_OUTBOX_KEY === 'string' && env.AUTH_EMAIL_OUTBOX_KEY.length >= 32,
-    google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    google: !pilot && Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   };
 }
 
@@ -45,11 +52,12 @@ const noProviderTokens = async data => ({
   },
 });
 
-function createAuth(env, cfg, workerContext) {
+function createAuth(env, cfg, workerContext, allowPilotEnrollment = false) {
   const queue = purpose => async data => {
     // A durable queued row exists before the request succeeds. Prompt retries don't
     // reveal whether a known mailbox is registered. At most one provider send
     // per idempotency key, even after a lost provider response.
+    if (cfg.pilot && !isPilotOwner(cfg.owner, data.user?.email)) return;
     const id = await enqueueAuthEmail(env, purpose, data);
     if (workerContext?.waitUntil) workerContext.waitUntil(processAuthEmail(env, id).catch(() => {}));
   };
@@ -74,6 +82,7 @@ function createAuth(env, cfg, workerContext) {
     session: { cookieCache: { enabled: false }, expiresIn: 7 * 86_400, updateAge: 86_400 },
     emailAndPassword: {
       enabled: cfg.password,
+      disableSignUp: cfg.pilot && !allowPilotEnrollment,
       requireEmailVerification: true,
       autoSignIn: false,
       minPasswordLength: 12,
@@ -108,7 +117,18 @@ function createAuth(env, cfg, workerContext) {
       },
       storeAccountCookie: false,
     },
-    databaseHooks: { account: { create: { before: noProviderTokens }, update: { before: noProviderTokens } } },
+    databaseHooks: {
+      account: { create: { before: noProviderTokens }, update: { before: noProviderTokens } },
+      ...(cfg.pilot ? {
+        user: { create: { before: async user => allowPilotEnrollment && isPilotOwner(cfg.owner, user.email) ? {data:user} : false } },
+        session: { create: { before: async session => {
+          const user = await env.DB.prepare('SELECT email, emailVerified FROM "user" WHERE id = ?')
+            .bind(session.userId).first();
+          return user && (user.emailVerified === 1 || user.emailVerified === true) &&
+            isPilotOwner(cfg.owner, user.email) ? {data:session} : false;
+        } } },
+      } : {}),
+    },
   });
 }
 
@@ -153,10 +173,10 @@ async function sessionFor(auth, request) {
 
 export async function getIdentity(request, env) {
   const cfg = settings(env);
-  if (!cfg || new URL(request.url).origin !== cfg.origin) return null;
+  if (!cfg || (cfg.pilot && !cfg.password) || new URL(request.url).origin !== cfg.origin) return null;
   const auth = createAuth(env, cfg);
   const session = await sessionFor(auth, request);
-  if (!session?.user) return null;
+  if (!session?.user || (cfg.pilot && !verifiedPilotUser(cfg.owner, session.user))) return null;
   const { id, email, emailVerified, name } = session.user;
   return { id, email, emailVerified: emailVerified === true, membershipEmailVerified: emailVerified === true, name };
 }
@@ -183,10 +203,12 @@ export async function handleAuth(request, env, workerContext) {
   if (route === 'error') return Response.redirect(cfg.origin + '/app/?error=auth', 303);
   if (oauthRoutes.has(route) && !cfg.google) return json(503, { error: 'Google sign-in is not configured.' });
   if (passwordRoutes.has(route) && !cfg.password) return json(503, { error: 'Email and password access is not configured.' });
+  if (cfg.pilot && !cfg.password) return json(503, {error:'Owner sign-in is not enabled.'});
   const auth = createAuth(env, cfg, workerContext);
   try {
     let supplied = request;
     let input = {};
+    let allowPilotEnrollment = false;
     if (request.method === 'POST') {
       if (request.headers.get('origin') !== cfg.origin || request.headers.get('sec-fetch-site') === 'cross-site')
         return json(403, { error: 'Invalid request origin.' });
@@ -208,6 +230,12 @@ export async function handleAuth(request, env, workerContext) {
       const callback = url.searchParams.get('callbackURL');
       if (callback && !allowedRedirect(callback, cfg.origin)) return json(400, { error: 'Invalid return route.' });
     }
+    if (cfg.pilot && pilotPrivateRoutes.has(route)) {
+      const session = await sessionFor(auth, request);
+      if (!verifiedPilotUser(cfg.owner, session?.user)) {
+        return route === 'get-session' ? json(200, null) : json(401, {error:'Sign in with a verified email first.'});
+      }
+    }
     const limits = AUTH_LIMITS[route];
     if (limits) {
       const ip = clientIp(request, cfg.local);
@@ -219,6 +247,22 @@ export async function handleAuth(request, env, workerContext) {
         if (!session?.user?.emailVerified) return json(401, { error:'Sign in with a verified email first.' });
         input.email = session.user.email;
       }
+      if (cfg.pilot && pilotAddressRoutes.has(route) && !isPilotOwner(cfg.owner, input.email)) {
+        if (route === 'request-password-reset' || route === 'send-verification-email')
+          return json(200, {status:true});
+        return json(403, {error:'This account is not enabled for the owner test.'});
+      }
+      if (cfg.pilot && route === 'sign-up/email') {
+        if (!cfg.secure || !allowsOwnerBootstrap(env.AUTH_PILOT_BOOTSTRAP_TOKEN, request.headers.get(OWNER_BOOTSTRAP_HEADER))) {
+          return json(403, {error:'Owner registration is managed by Shubhavele. Use sign-in or reset your password.'});
+        }
+        // A fresh pilot starts with an empty auth database. The NOCASE UNIQUE
+        // email constraint is authoritative if two enrollments race the read.
+        if (await env.DB.prepare('SELECT 1 FROM "user" WHERE email = ?').bind(cfg.owner).first())
+          return json(409, {error:'Owner registration is already set up.'});
+        input.email = cfg.owner;
+        allowPilotEnrollment = true;
+      }
       const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
       if (email && limits[1]) {
         const addr = await consumeAuthLimit(env.DB, env.BETTER_AUTH_SECRET, route + ':email', email, limits[1]);
@@ -228,9 +272,10 @@ export async function handleAuth(request, env, workerContext) {
     if (request.method === 'POST') {
       const headers = new Headers(request.headers);
       headers.delete('content-length');
+      headers.delete(OWNER_BOOTSTRAP_HEADER);
       supplied = new Request(request.url, { method:'POST', headers, body: JSON.stringify(input) });
     }
-    return await copyAuthResponse(await auth.handler(supplied));
+    return await copyAuthResponse(await (allowPilotEnrollment ? createAuth(env, cfg, workerContext, true) : auth).handler(supplied));
   } catch {
     // Auth exceptions can contain full callback URLs, reset tokens or identifiers.
     return json(503, { error:'Sign-in is temporarily unavailable. Try again later.' });

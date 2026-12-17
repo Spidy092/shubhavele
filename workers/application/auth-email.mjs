@@ -1,3 +1,4 @@
+import { isPilotOwner, pilotOwner, pilotRequested, senderIsPilotMailbox } from './owner-pilot.mjs';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 export const AUTH_MAIL_TTL = 30 * 60;
@@ -37,6 +38,8 @@ export async function readAuthEmail(env, row) {
 
 async function send(env, row, fetcher) {
   const { url, email } = await readAuthEmail(env, row);
+  if (pilotRequested(env) && (!isPilotOwner(pilotOwner(env), email) || !senderIsPilotMailbox(env.AUTH_FROM)))
+    return {status:'dead', reason:'pilot_address_not_approved'};
   const action = row.purpose === 'reset' ? 'Reset your password' : 'Verify your email';
   try {
     const resp = await fetcher('https://api.resend.com/emails', {
