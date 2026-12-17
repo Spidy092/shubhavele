@@ -22,7 +22,10 @@ try {
   const html = await readFile(studio, "utf8");
   const registration = '<button type="button" data-auth-mode="signup">Create an account</button>';
   if (!html.includes(registration)) throw new Error("Owner studio build: registration control changed; review release shell.");
-  await writeFile(studio, html.replace(registration, ""));
+  const pilotShell = html.replace(registration, "")
+    .replace('class="studio-wordmark" href="/"', 'class="studio-wordmark" href="https://shubhavele.life/"')
+    .replace('href="/product-readiness/"', 'href="https://shubhavele.life/product-readiness/"');
+  await writeFile(studio, pilotShell);
   const resources = join(temp, "public");
   await writeFile(join(resources, "_headers"), "/app/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n");
   await symlink(join(root, "node_modules"), join(temp, "node_modules"), "dir");
