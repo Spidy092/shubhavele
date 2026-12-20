@@ -14,9 +14,9 @@ const restored = [
   { id: 'thiruvathira', start: '20270117T050000Z', venue: 'The Kasavu Courtyard, Thrissur', events: [['Engagement', '6:00'], ['Muhurtham', '10:30'], ['Sadhya', '12:30']] },
 ];
 
-const expectedSlugs = [...liveSlugs, 'bengaluru-in-bloom'].sort();
+const expectedSlugs = [...liveSlugs, 'bengaluru-in-bloom', 'midnight-groove'].sort();
 
-test('homepage and sitemap retain all 27 verified live invitations and Bengaluru in Bloom', async ({ page, request }) => {
+test('homepage and sitemap retain all 27 verified live invitations, Bengaluru in Bloom and Midnight Groove', async ({ page, request }) => {
   await page.goto('/');
   const routes = await page.locator('section#collection a[href^="/invitations/"]').evaluateAll(
     (links) => [...new Set(links.map((a) => a.getAttribute('href')?.split('/')[2]))].sort(),

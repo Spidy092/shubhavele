@@ -22,7 +22,7 @@ for (const [path, { default: input }] of Object.entries(files)) {
   if (catalogue.has(template.id)) throw new Error(`Duplicate template ID: ${template.id}`);
   catalogue.set(template.id, template);
 }
-const order = ['wedding', 'birthday', 'housewarming', 'baby-shower'];
+const order = ['wedding', 'birthday', 'housewarming', 'baby-shower', 'new-year'];
 const sequence = [
   'mysuru-royal',
   'lotus-lights',
@@ -52,6 +52,7 @@ const sequence = [
   'kankotri',
   'panna',
   'bengaluru-in-bloom',
+  'midnight-groove',
 ];
 export const templates = [...catalogue.values()].sort(
   (a, b) =>

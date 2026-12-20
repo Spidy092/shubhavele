@@ -30,6 +30,7 @@ const definitions = [
   ["kankotri", "Kankotri", "wedding", "fold", "letter", "#f7e5ba", "#fff4d8", "#3f2b24", "#7f342d"],
   ["panna", "Panna", "wedding", "gem", "split", "#d0d8bc", "#f6f3e8", "#12382a", "#677a60"],
   ["bengaluru-in-bloom", "Bengaluru in Bloom", "wedding", "bloom", "arch", "#053530", "#fff6df", "#381821", "#802d32"],
+  ["midnight-groove", "Midnight Groove", "new-year", "vinyl", "record", "#180f1b", "#29172a", "#fff1d5", "#ffbf5b"],
 ];
 
 export const INVITATION_TEMPLATES = Object.freeze(Object.fromEntries(definitions.map(

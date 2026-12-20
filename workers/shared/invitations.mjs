@@ -195,6 +195,7 @@ function timeLabel(input) {
 }
 
 const MOTIFS = Object.freeze({
+  vinyl: '<circle cx="80" cy="56" r="42"/><circle cx="80" cy="56" r="15" fill="currentColor"/><circle cx="80" cy="56" r="4" fill="var(--paper)"/><path d="M44 56a36 36 0 0 1 36-36M51 56a29 29 0 0 1 29-29M58 56a22 22 0 0 1 22-22M116 56a36 36 0 0 1-36 36M109 56a29 29 0 0 1-29 29M102 56a22 22 0 0 1-22 22M134 17v20m-10-10h20M22 80v20M12 90h20"/>',
   doors: '<path d="M45 91V57a35 35 0 0 1 70 0v34M36 91h88M80 23v68M54 90V56q0-18 15-25M106 90V56q0-18-15-25"/><circle cx="73" cy="65" r="1.5"/><circle cx="87" cy="65" r="1.5"/>',
   lotus: '<path d="M80 86Q56 65 80 28q24 37 0 58Zm0 0Q49 87 30 47q36 6 50 39Zm0 0q31 1 50-39-36 6-50 39Zm-43 3q43 19 86 0"/><circle cx="80" cy="17" r="2"/>',
   jasmine: '<path d="M34 84Q80 76 121 30M52 78q-2-21 20-19-3 16-20 19Zm31-14q-2-21 21-22-5 18-21 22Z"/><path d="M106 43q-15-6-12-16 8-11 15 2 3-16 13-9 7 8-3 17 15 1 12 9-4 10-18 1-4 13-14 9-8-6 7-13Z"/>',
@@ -341,6 +342,30 @@ p{overflow-wrap:anywhere}
 }
 `;
 
+// The customer renderer has no JavaScript, external fonts or demo media.
+// The CSS record still works for an empty draft and accepts the approved cover.
+const RECORD_CSS = String.raw`
+.hero{background:repeating-radial-gradient(circle at 100% 110%,transparent 0 17px,#ffbf5b15 18px 19px),var(--paper);padding-block:clamp(2rem,6vw,5rem);border:0}
+.hero::before{border:0}
+h1{font-weight:800;font-style:italic;color:var(--trim)}
+.cover{position:relative;width:94%;max-width:24rem;aspect-ratio:1.48;transform:rotate(-7deg);margin:1.35rem auto}
+.cover::before{content:"";position:absolute;right:0;height:99%;aspect-ratio:1;border-radius:50%;border:2px solid #615462;background:radial-gradient(#100b14 1%,var(--trim) 1% 14%,#e8422a 14% 23%,transparent 23%),repeating-radial-gradient(#ffffff20 0 1px,transparent 1px 3px),conic-gradient(#110d19,#514254,#08070d,#50404c,#110d19);box-shadow:4px 10px 20px #09071180}
+.jacket{position:relative;display:grid;place-items:center;height:100%;aspect-ratio:1;background:#e8422a;box-shadow:4px 8px 15px #09071180}
+.jacket img{height:100%;max-height:none;position:absolute;inset:0}
+.jacket .ornament{width:100%;margin:0;color:var(--ink)}
+.details{background:var(--trim);color:var(--ground);scroll-margin-block-start:1.25rem}
+.record-open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:var(--trim);color:var(--ground);font-weight:700;padding:.65rem 1.4rem;border-radius:2rem;text-decoration:none;margin-top:1.3rem}
+.record-open:focus-visible{outline-color:var(--ink)}
+.section-schedule{border-style:dashed}
+@media(min-width:44rem){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}}
+@media(prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  .wrapper:has(.details:target) .cover::before{transform:translateX(18%) rotate(150deg)}
+  .wrapper:has(.details:target) .jacket{transform:translateX(-12%)}
+  .jacket,.cover::before{transition:transform .5s ease}
+}
+`;
+
 /** Render isolated guest HTML. Expiry/payment/capability checks belong to the calling route. */
 export function renderInvitationHtml(snapshot, options = {}) {
   const data = normalizeInvitation(snapshot, { requireTitle: options.requireTitle !== false });
@@ -355,7 +380,8 @@ export function renderInvitationHtml(snapshot, options = {}) {
     data.venue || data.address ? `<div><dt>Venue</dt><dd>${escape([data.venue, data.address].filter(Boolean).join("\n"))}</dd></div>` : "",
   ].filter(Boolean);
   const directions = data.mapUrl ? `<a class="directions" rel="noopener noreferrer" referrerpolicy="no-referrer" href="${escape(data.mapUrl)}">Get directions</a>` : "";
-  const renderDetails = details.length || directions ? `<section class="details" aria-labelledby="event-details"><h2 id="event-details">Event details</h2>${details.length ? `<dl class="detail-grid">${details.join("")}</dl>` : ""}${directions}</section>` : "";
+  const record = theme.layout === "record";
+  const renderDetails = details.length || directions ? `<section${record ? ' id="programme" tabindex="-1"' : ""} class="details" aria-labelledby="event-details"><h2 id="event-details">Event details</h2>${details.length ? `<dl class="detail-grid">${details.join("")}</dl>` : ""}${directions}</section>` : "";
   const notice = preview ? `<p class="notice">Invitation preview${expiryText(expiresAt)}</p>` : "";
   const sections = data.sections.map((section) => renderSection(section, mediaUrl)).join("");
   return `<!doctype html>
@@ -367,7 +393,7 @@ export function renderInvitationHtml(snapshot, options = {}) {
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escape(title)}</title>
-<style>${CSS}</style>
+<style>${CSS}${record ? RECORD_CSS : ""}</style>
 </head>
 <body>
 <a class="skip" href="#invitation">Skip to invitation</a>
@@ -375,13 +401,14 @@ ${notice}
 <main id="invitation" class="wrapper">
 <header class="hero${coverImage ? " has-cover" : ""}">
   <div class="hero-copy">
-    ${ornament(theme)}
+    ${record ? "" : ornament(theme)}
     <p class="kicker">${escape(theme.name)}</p>
     <h1>${escape(title)}</h1>
     ${data.celebrants ? `<p class="celebrants">${escape(data.celebrants)}</p>` : ""}
     ${para(data.description)}
+    ${record && renderDetails ? '<a class="record-open" href="#programme">View event details ↓</a>' : ""}
   </div>
-  ${coverImage ? `<figure class="cover">${coverImage}</figure>` : ""}
+  ${record ? `<figure class="cover"><div class="jacket">${coverImage || ornament(theme)}</div></figure>` : coverImage ? `<figure class="cover">${coverImage}</figure>` : ""}
 </header>
 ${renderDetails}
 ${sections}

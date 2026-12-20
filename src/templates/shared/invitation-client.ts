@@ -1,3 +1,4 @@
+import { sanitizeGuestName, shareDemo } from './guest';
 import { buildICS } from './ics';
 
 const reducedMotion = '(prefers-reduced-motion: reduce)';
@@ -24,14 +25,6 @@ interface GestureControls {
 function setText(root: HTMLElement, selector: string, value: string) {
   const node = root.querySelector<HTMLElement>(selector);
   if (node) node.textContent = value;
-}
-
-function sanitizeGuestName(raw: string | null): string {
-  if (!raw) return 'Guest';
-  const cleaned = raw.replace(/\s+/g, ' ').trim();
-  if (!cleaned || !/^[\p{L}\p{M}\s'-]+$/u.test(cleaned)) return 'Guest';
-  const bounded = cleaned.slice(0, 60).trim();
-  return bounded || 'Guest';
 }
 
 function formatDayInIST(value: Date | string): string {
@@ -1329,17 +1322,8 @@ export function wireInvitation(root: HTMLElement) {
   if (share) {
     share.hidden = false;
     share.addEventListener('click', async () => {
-      const url = window.location.origin + window.location.pathname;
-      try {
-        if (navigator.share) await navigator.share({ title: document.title, url });
-        else {
-          await navigator.clipboard.writeText(url);
-          status('Demo link copied.');
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        status(`Copy this demo link: ${url}`);
-      }
+      const result = await shareDemo();
+      if (result) status(result === 'copied' ? 'Demo link copied.' : `Copy this demo link: ${result}`);
     });
   }
 

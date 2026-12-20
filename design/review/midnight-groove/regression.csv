@@ -1,0 +1,253 @@
+Source,Test,Local build,Clean eeff1f9 rerun
+tests/bengaluru-in-bloom.spec.ts:9:1,the ceremony supplies catalogue data and each event uses its own time zone,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 320x568 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 360x780 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 390x844 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 420x740 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 768x1024 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 1440x900 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:30:3,guest journey fits 844x390 with reduced motion,Pass,
+tests/bengaluru-in-bloom.spec.ts:63:1,"keyboard opens the invitation, skips the cover and navigates the programme",Pass,
+tests/bengaluru-in-bloom.spec.ts:89:1,switching to reduced motion during the opening goes directly to the letter,Pass,
+tests/bengaluru-in-bloom.spec.ts:104:1,native scrolling swings the gates in both directions and carries one painting through the story,Pass,
+tests/bengaluru-in-bloom.spec.ts:141:1,"phone scroll reverses the arch and the programme illustrations, and Escape finishes the opening",Pass,
+tests/bengaluru-in-bloom.spec.ts:174:1,guest photos appear throughout the invitation and retain keyboard and swipe viewing,Pass,
+tests/bengaluru-in-bloom.spec.ts:209:1,details and calendar downloads work with scripts disabled,Pass,
+tests/bengaluru-in-bloom.spec.ts:228:1,"optional music, safe wishes and accessible controls",Pass,
+tests/blush-minimal.spec.ts:77:1,auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and fits 1280x800,Fail,Fail
+tests/blush-minimal.spec.ts:144:1,"390px rose-stem monogram + countdown, drag petals drift & regather, scroll stem-line, single petal >1%",Fail,Fail
+tests/blush-minimal.spec.ts:254:1,"canonical dates, single programme, branding, music FAB, wishes, overflow at 320-1440, axe WCAG AA",Fail,Fail
+tests/blush-minimal.spec.ts:380:1,"keyboard open, skip link, replay, reduced-motion and no-JS keep content visible",Fail,Fail
+tests/branding.spec.ts:6:1,approved branding loads at its original aspect ratio without crowding navigation,Pass,
+tests/branding.spec.ts:54:1,"the browser, Apple and manifest icons use valid approved assets",Pass,
+tests/carousel.spec.ts:38:3,Invitation templates 3D showcase carousel / renders every ordered card directly above #collection and every linked route returns 200,Pass,
+tests/carousel.spec.ts:90:3,"Invitation templates 3D showcase carousel / auto-rotates continuously at ~4s per card (sampled at 0s, 5s, 10s, 20s) and updates aria-live status",Pass,
+tests/carousel.spec.ts:134:3,Invitation templates 3D showcase carousel / pauses while pointer hovers the stage (5s) and resumes 3s after hover ends,Pass,
+tests/carousel.spec.ts:174:3,Invitation templates 3D showcase carousel / horizontal drag (>100px) changes front card and arrows step one card per press,Pass,
+tests/carousel.spec.ts:219:3,Invitation templates 3D showcase carousel / supports touch swipe on mobile with zero horizontal overflow across 320/360/390/768/1440,Pass,
+tests/carousel.spec.ts:276:3,Invitation templates 3D showcase carousel / renders static complete grid under reduced motion and without JavaScript,Pass,
+tests/chandni-mahal-3d.spec.ts:89:1,"card auto-tilts within 15s (sampled at 0/5/10/15s), hero fits 1280x800, zero console/page errors",Fail,Fail
+tests/chandni-mahal-3d.spec.ts:144:1,"drag rotates card >30deg with momentum, tap opens kankotri like a book, scroll raises moon and lights palace windows",Fail,Fail
+tests/chandni-mahal-3d.spec.ts:285:1,"390px zero-scroll monogram on card + countdown, canonical dates/events, branding, overflow, and axe WCAG AA",Fail,Fail
+tests/chandni-mahal-3d.spec.ts:398:1,reduced-motion and no-JS keep card open and all content visible,Pass,
+tests/cinematic-night.spec.ts:7:1,premiere opens and its scenes move,Pass,
+tests/cinematic-night.spec.ts:19:1,responsive screenshots and overflow,Pass,
+tests/classic-ivory.spec.ts:77:1,auto-opens within 15s (sampled at 0/5/10/15s) with ink-draw printing and fits 1280x800,Pass,
+tests/classic-ivory.spec.ts:138:1,"390px masthead monogram + ticking countdown, drag corner peel, scroll turns pages, stained-glass drift >1%",Fail,Fail
+tests/classic-ivory.spec.ts:279:1,"canonical dates, single programme, branding, music FAB, wishes, overflow at 320-1440, axe WCAG AA",Fail,Fail
+tests/classic-ivory.spec.ts:399:1,"keyboard open, skip link, replay, reduced-motion and no-JS keep content visible",Fail,Fail
+tests/deepa-muhurtham.spec.ts:6:1,opens with the keyboard and keeps guest controls working,Pass,
+tests/deepa-muhurtham.spec.ts:42:1,renders wishes as text only without an RSVP form,Pass,
+tests/deepa-muhurtham.spec.ts:54:1,the lamp can be dragged and invalid drops leave it unlit,Pass,
+tests/deepa-muhurtham.spec.ts:74:1,fits six viewports and can skip the gate,Pass,
+tests/deepa-muhurtham.spec.ts:86:1,date and directions work without scripts and reduced motion bypasses the gate,Pass,
+tests/deepa-muhurtham.spec.ts:104:1,touch opens the invitation without needing a drag,Pass,
+tests/deepotsav.spec.ts:11:1,"diyas light in sequence without input, then respond to drag and scroll",Pass,
+tests/deepotsav.spec.ts:68:1,responsive captures and overflow,Pass,
+tests/deepotsav.spec.ts:77:1,ambient motion changes more than one percent of the viewport over two seconds,Pass,
+tests/homepage-sections.spec.ts:96:3,"Homepage non-carousel sections (House Lights 3D & interactive) / hero: amber glow + 14 motes ambient motion (>=0.5%), scroll parallax, and progress bar",Pass,
+tests/homepage-sections.spec.ts:150:3,Homepage non-carousel sections (House Lights 3D & interactive) / collection grid: staggered scroll reveal and fine-pointer 3D tilt (touch lift-only),Fail,Fail
+tests/homepage-sections.spec.ts:234:3,"Homepage non-carousel sections (House Lights 3D & interactive) / moods: updates href + CTA per mood, cross-fades art, and 3D tilts preview panel",Pass,
+tests/homepage-sections.spec.ts:317:3,Homepage non-carousel sections (House Lights 3D & interactive) / how-it-works: staggered step reveals and scroll-linked figure scale,Pass,
+tests/homepage-sections.spec.ts:351:3,Homepage non-carousel sections (House Lights 3D & interactive) / faq: section reveal on entry and smooth grid-template-rows answer unfold; footer stays static,Pass,
+tests/homepage-sections.spec.ts:408:3,"Homepage non-carousel sections (House Lights 3D & interactive) / reduced motion and no-JS keep all content visible with zero motion, and zero console/overflow errors across viewports",Pass,
+tests/invitations.spec.ts:21:1,collection filters open the correct live demo,Pass,
+tests/invitations.spec.ts:32:3,"mysuru-royal opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"lotus-lights opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"mallige-morning opens, has guest information, and returns to the catalogue",Pass,
+tests/invitations.spec.ts:32:3,"marigold-courtyard opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"petal-post opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"silk-and-kolam opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"emerald-arch opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"temple-doors opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"sealed-in-gold opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"peacock-hall-3d opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"naadu opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"woodland-birthday opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"nam-mane opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:32:3,"little-moon opens, has guest information, and returns to the catalogue",Fail,Fail
+tests/invitations.spec.ts:55:1,all routes fit seven viewports and load local images,Pass,
+tests/invitations.spec.ts:82:1,"reduced motion, skip during reveal, and touch controls",Fail,Fail
+tests/invitations.spec.ts:103:1,"editable Kannada and long content, missing venue, reset, audio and sharing",Fail,Fail
+tests/invitations.spec.ts:145:1,details are available without JavaScript,Pass,
+tests/invitations.spec.ts:156:1,axe checks WCAG A and AA rules on home and the four open demo states,Fail,Fail
+tests/invitations.spec.ts:193:3,woodland-birthday touch reveal can replay and always provides a route to details,Fail,Fail
+tests/invitations.spec.ts:193:3,little-moon touch reveal can replay and always provides a route to details,Fail,Fail
+tests/invitations.spec.ts:227:1,homepage lists 29 templates and mood selector switches Emerald Arch moods,Pass,
+tests/invitations.spec.ts:254:1,personalised ?guest= greets safely and rejects script injection,Pass,
+tests/invitations.spec.ts:269:1,language toggle switches wishes heading to Kannada and back,Pass,
+tests/invitations.spec.ts:288:1,UPI gift QR block is display-only with no payment payload,Pass,
+tests/invitations.spec.ts:301:1,See the back flips the opening scene and reveals the story on the reverse,Fail,Fail
+tests/ivory-editorial.spec.ts:7:1,"cover, index, drag and ambient movement",Pass,
+tests/ivory-editorial.spec.ts:18:1,responsive captures and no overflow,Pass,
+tests/ivory-editorial.spec.ts:20:1,index navigates to every section and scroll turns the page,Pass,
+tests/ivory-editorial.spec.ts:39:1,keeps both full names legible within three lines at phone widths,Pass,
+tests/kalyanam.spec.ts:77:1,auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero console/page errors,Pass,
+tests/kalyanam.spec.ts:164:1,"390px monogram without scroll, countdown ticks, kolam draws, petals fall and gather, turmeric wash & muhurtham bloom",Fail,Fail
+tests/kalyanam.spec.ts:268:1,"dates, events, language rule, branding, og:title, overflow, and axe WCAG AA",Pass,
+tests/kalyanam.spec.ts:362:1,"keyboard open, skip link, reduced-motion and no-JS keep content visible",Fail,Fail
+tests/kankotri.spec.ts:4:1,"opens by keyboard, unfolds the letter and maintains a local wish",Pass,
+tests/kankotri.spec.ts:28:1,opens by drag; a short drag does not accidentally open the fold,Pass,
+tests/kankotri.spec.ts:49:1,schedule and exact booking date/location stay usable without JavaScript,Pass,
+tests/kankotri.spec.ts:67:1,skip and reduced-motion tap work at phone sizes without overflow or broken art,Pass,
+tests/little-moon.spec.ts:3:1,"little-moon cloud-lift opening, distinctive sections, and heading order",Fail,Fail
+tests/live-catalogue-parity.spec.ts:19:1,"homepage and sitemap retain all 27 verified live invitations, Bengaluru in Bloom and Midnight Groove",Pass,
+tests/live-catalogue-parity.spec.ts:32:3,kankotri preserves the event programme and calendar time from the live invitation,Pass,
+tests/live-catalogue-parity.spec.ts:32:3,panna preserves the event programme and calendar time from the live invitation,Pass,
+tests/live-catalogue-parity.spec.ts:32:3,thiruvathira preserves the event programme and calendar time from the live invitation,Pass,
+tests/lotus-lights.spec.ts:15:1,lotus-lights opens from dusk cover with story-and-gallery-first order and text countdown,Fail,Fail
+tests/mallige-morning.spec.ts:5:1,"Mallige opens with a jasmine bloom and exposes the Morning Dial, galleries and wishes",Pass,
+tests/mallige-morning.spec.ts:30:1,Mallige keeps a reachable static schedule and a still for reduced motion,Pass,
+tests/marigold-courtyard.spec.ts:15:1,marigold-courtyard has its own sections and courtyard order,Fail,Fail
+tests/marigold-courtyard.spec.ts:50:1,marigold-courtyard gallery lightbox opens and closes,Pass,
+tests/marigold-courtyard.spec.ts:60:1,marigold-courtyard works without JavaScript,Pass,
+tests/mobile-name-spacing.spec.ts:8:1,"long names fit the opening on 320, 360 and 390px screens",Pass,
+tests/mysuru-royal.spec.ts:15:1,"mysuru-royal has cover-free gate opening, distinctive sections and editorial order",Fail,Fail
+tests/nam-mane.spec.ts:15:1,"nam-mane housewarming has its own sections, order, and no wedding RSVP",Fail,Fail
+tests/nam-mane.spec.ts:63:1,nam-mane gallery lightbox opens and closes,Pass,
+tests/nam-mane.spec.ts:73:1,nam-mane works without JavaScript,Pass,
+tests/no-rsvp.spec.ts:27:3,bengaluru-in-bloom preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,blush-minimal preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,chandni-mahal-3d preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,cinematic-night preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,classic-ivory preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,deepa-muhurtham preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,deepotsav preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,emerald-arch preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,ivory-editorial preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,kalyanam preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,kankotri preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,little-moon preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,lotus-lights preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,mallige-morning preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,marigold-courtyard preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,midnight-groove preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,mysuru-royal preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,naadu preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,nam-mane preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,panna preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,peacock-hall-3d preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,petal-post preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,rajdwar preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,royal-nikah-emerald preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,sealed-in-gold preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,silk-and-kolam preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,temple-doors preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,thiruvathira preserves event details and existing wishes without RSVP,Pass,
+tests/no-rsvp.spec.ts:27:3,woodland-birthday preserves event details and existing wishes without RSVP,Pass,
+tests/panna.spec.ts:6:3,Panna: readable photo-led first view at 320px,Pass,
+tests/panna.spec.ts:6:3,Panna: readable photo-led first view at 360px,Pass,
+tests/panna.spec.ts:6:3,Panna: readable photo-led first view at 390px,Pass,
+tests/panna.spec.ts:6:3,Panna: readable photo-led first view at 768px,Pass,
+tests/panna.spec.ts:6:3,Panna: readable photo-led first view at 1440px,Pass,
+tests/panna.spec.ts:24:1,"turn the keepsake by keyboard, pointer, and reduced-motion button",Pass,
+tests/panna.spec.ts:51:1,"Panna keeps the wedding calendar and event facts, and wishes are text-only and local",Pass,
+tests/panna.spec.ts:73:1,"no JavaScript: wedding date, programme and calendar remain available",Pass,
+tests/peacock-hall-3d.spec.ts:15:1,"peacock-hall-3d cover, 3D card spin, sections, and heading order",Fail,Fail
+tests/per-template-layouts.spec.ts:20:1,emerald-arch has its own sections in artifact order,Fail,Fail
+tests/per-template-layouts.spec.ts:47:1,emerald-arch scratch card reveals the dates on Tab-focus,Pass,
+tests/per-template-layouts.spec.ts:66:1,emerald-arch gallery lightbox opens and closes,Pass,
+tests/per-template-layouts.spec.ts:76:1,temple-doors has its own sections in story-first order,Fail,Fail
+tests/per-template-layouts.spec.ts:102:1,the two templates are visibly distinct at a glance,Pass,
+tests/per-template-layouts.spec.ts:122:1,per-template pages work without JavaScript,Pass,
+tests/per-template-layouts.spec.ts:166:1,shared scratch-by-drag and scroll-reveal work across templates,Fail,Fail
+tests/per-template-layouts.spec.ts:215:1,shared scratch and scroll-reveal content is readable without JavaScript,Fail,Fail
+tests/per-template-layouts.spec.ts:239:1,reduced motion immediately finishes scratch cards and shows scroll reveals,Fail,Fail
+tests/per-template-layouts.spec.ts:263:1,naadu has its own sections in demo order,Fail,Fail
+tests/per-template-layouts.spec.ts:299:1,naadu bell cord animates pull before revealing the wedding date banner,Pass,
+tests/per-template-layouts.spec.ts:400:1,"naadu gallery lightbox opens, pages and closes",Pass,
+tests/per-template-layouts.spec.ts:421:1,naadu countdown ticks and chai sip lowers liquid level with steam,Fail,Fail
+tests/per-template-layouts.spec.ts:464:1,naadu ticket punch shows hole and tearing stub before pill state,Fail,Fail
+tests/per-template-layouts.spec.ts:486:1,naadu scroll scenes and bus drive-in respond to scroll position,Pass,
+tests/per-template-layouts.spec.ts:548:1,naadu moving trains cross viewport continuously without overflow,Pass,
+tests/per-template-layouts.spec.ts:564:1,naadu falling petals change >2% of viewport pixels over 2s,Pass,
+tests/per-template-layouts.spec.ts:614:1,"naadu polaroid carousel swipes, buttons and arrow keys update centred slide at 320px",Pass,
+tests/per-template-layouts.spec.ts:671:1,naadu scratch stub reveals the date on Tab-focus,Pass,
+tests/per-template-layouts.spec.ts:690:1,naadu details are readable without JavaScript,Pass,
+tests/per-template-layouts.spec.ts:713:1,naadu reduced motion finishes the scratch stub immediately,Pass,
+tests/per-template-layouts.spec.ts:727:1,pointer drag scratches the foil and triggers reveal at threshold,Pass,
+tests/per-template-layouts.spec.ts:771:1,"scratch card reveals on keyboard Tab-focus alone, with no click or keypress",Fail,Fail
+tests/per-template-layouts.spec.ts:802:1,mouse click on the scratch card does NOT clear the foil; drag still reveals,Pass,
+tests/per-template-layouts.spec.ts:868:1,openings auto-play on load with no click on all 14 templates,Fail,Fail
+tests/per-template-layouts.spec.ts:882:1,temple doors part during the opening window and the gold seal cracks first,Pass,
+tests/per-template-layouts.spec.ts:904:1,sections reveal on scroll and the scroll-progress bar fills,Pass,
+tests/per-template-layouts.spec.ts:929:1,"peacock 3D card tilts on pointer move, zooms on wheel, drags to rotate and spins 360 to reveal events",Pass,
+tests/per-template-layouts.spec.ts:991:1,ambient particles move on a shared-engine template,Pass,
+tests/per-template-layouts.spec.ts:1017:1,buttons audit: tap-to-reveal is gone except the naadu bell cord; flip alternatives are de-emphasised and scratch has no button,Fail,Fail
+tests/per-template-layouts.spec.ts:1041:1,keyboard Enter on the open control opens the invitation instantly,Fail,Fail
+tests/per-template-layouts.spec.ts:1072:1,"criterion 1: openings change from closed to fully open with zero input, sampled at 0/5/10/15s",Fail,Fail
+tests/per-template-layouts.spec.ts:1139:1,criterion 2: every below-fold section reveals on scroll on all 14 templates,Fail,Fail
+tests/per-template-layouts.spec.ts:1195:1,criterion 4: ambient particles change more than 1% of VISIBLE SCREEN pixels over 2s with no input,Fail,Fail
+tests/per-template-layouts.spec.ts:1261:1,criterion 5: button inventory maps every button to a real action on all 14 templates,Fail,Fail
+tests/per-template-layouts.spec.ts:1320:1,criterion 6a: reduced motion shows all content on all 14 templates,Fail,Fail
+tests/per-template-layouts.spec.ts:1348:1,criterion 6b: no-JS shows all content on all 14 templates,Pass,Pass
+tests/petal-post.spec.ts:37:1,petal-post has its own sections and letter-first order,Fail,Fail
+tests/petal-post.spec.ts:68:1,"petal-post responsive layout, button centring, venue wrap, dates and no duplicate #details link",Fail,Fail
+tests/petal-post.spec.ts:136:1,"petal-post slide-flip: rotation over time, drag-to-peek, interruption, keyboard and reduced motion",Fail,Fail
+tests/petal-post.spec.ts:373:1,"petal-post music: single load attempt logged, envelope tap starts song, toggle & single audio element at 390px",Fail,Fail
+tests/petal-post.spec.ts:459:1,all 19 pages have exact business contact links in the footer,Pass,
+tests/petal-post.spec.ts:475:1,petal-post gallery lightbox opens and closes,Pass,
+tests/petal-post.spec.ts:485:1,petal-post works without JavaScript,Pass,
+tests/rajdwar.spec.ts:77:1,auto-opens within 15s (sampled at 0/5/10/15s) with CSS 3D palace gates and fits 1280x800,Fail,Fail
+tests/rajdwar.spec.ts:141:1,"390px keystone monogram + countdown, drag gate doors >30deg, scroll walk-through & ambient motion >1%",Fail,Fail
+tests/rajdwar.spec.ts:252:1,"canonical dates, single programme, branding, music FAB, wishes, overflow at 320-1440, axe WCAG AA",Fail,Fail
+tests/rajdwar.spec.ts:381:1,"keyboard open, skip link, replay, reduced-motion and no-JS keep content visible",Fail,Fail
+tests/research.spec.ts:4:1,homepage links to competitor research from the footer only,Pass,
+tests/research.spec.ts:16:1,"competitor research page covers required sections, fits viewports, and passes axe",Pass,
+tests/royal-nikah-emerald.spec.ts:77:1,auto-opens within 15s (sampled at 0/5/10/15s) with zero clicks and zero console/page errors,Pass,
+tests/royal-nikah-emerald.spec.ts:161:1,"monogram visible at 390px without scroll, countdown ticks, drag shifts lattice and lights names, scroll lights arches, >1% ambient motion",Fail,Fail
+tests/royal-nikah-emerald.spec.ts:255:1,"dates, events, branding, og:title, overflow across 5 viewports, and axe WCAG AA",Pass,
+tests/royal-nikah-emerald.spec.ts:341:1,"keyboard open, skip link, reduced-motion and no-JS keep content visible",Fail,Fail
+tests/save-date.spec.ts:15:3,homepage and all seven preview routes fit at 320px,Pass,
+tests/save-date.spec.ts:15:3,homepage and all seven preview routes fit at 360px,Pass,
+tests/save-date.spec.ts:15:3,homepage and all seven preview routes fit at 390px,Pass,
+tests/save-date.spec.ts:15:3,homepage and all seven preview routes fit at 768px,Pass,
+tests/save-date.spec.ts:15:3,homepage and all seven preview routes fit at 1440px,Pass,
+tests/save-date.spec.ts:35:3,"Rose Post opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"First Flame opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"Monsoon Plume opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"Blossom Passage opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"Wingbeat opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"Silver Tide opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:35:3,"Golden Coordinates opens by keyboard, changes the art, skips and replays",Pass,
+tests/save-date.spec.ts:60:1,category filters and accessible gallery,Pass,
+tests/save-date.spec.ts:71:3,Rose Post shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,First Flame shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,Monsoon Plume shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,Blossom Passage shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,Wingbeat shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,Silver Tide shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:71:3,Golden Coordinates shows a quiet still instead of motion when requested,Pass,
+tests/save-date.spec.ts:84:1,no-script visitors can browse and read the date,Pass,
+tests/sealed-in-gold.spec.ts:15:1,"sealed-in-gold has wax-seal cover, tiles, milestones and letterpress section order",Fail,Fail
+tests/silk-and-kolam.spec.ts:15:1,silk-and-kolam has its own sections and editorial order,Fail,Fail
+tests/silk-and-kolam.spec.ts:55:1,silk-and-kolam gallery lightbox opens and closes,Pass,
+tests/silk-and-kolam.spec.ts:65:1,silk-and-kolam works without JavaScript,Pass,
+tests/studio-dashboard.spec.ts:67:1,signed-out studio offers configured sign-in methods and email can open the dashboard,Pass,
+tests/studio-dashboard.spec.ts:79:1,"creates an invitation, autosaves upload and ordered sections, and hides disabled sharing and checkout",Pass,
+tests/studio-dashboard.spec.ts:112:1,preserves conflicting local edits until the user chooses a resolution,Pass,
+tests/studio-dashboard.spec.ts:126:1,gated sandbox workflow uses the configured amount and waits for server proof before publishing,Pass,
+tests/studio-dashboard.spec.ts:150:1,removes reset token from the URL and passes it only to the reset request,Pass,
+tests/studio-dashboard.spec.ts:162:1,test release does not collect credentials when Pages serves its HTML fallback for API routes,Pass,
+tests/thiruvathira.spec.ts:5:1,"temple bell rope drag unfolds the scroll, with an opt-in soundtrack",Pass,
+tests/thiruvathira.spec.ts:23:1,mobile tap and keyboard both open; skip reaches the schedule,Pass,
+tests/thiruvathira.spec.ts:42:1,"keeps the live dates, venue, and wishes, but no attendance form",Pass,
+tests/thiruvathira.spec.ts:63:1,schedule and gallery links work without JavaScript,Pass,
+tests/thiruvathira.spec.ts:76:1,no overflow and both original photos decode across phone and desktop,Pass,
+tests/vikram-kavya.spec.ts:6:3,"envelope, gallery and local wishes at 320px",Pass,
+tests/vikram-kavya.spec.ts:6:3,"envelope, gallery and local wishes at 390px",Pass,
+tests/vikram-kavya.spec.ts:6:3,"envelope, gallery and local wishes at 768px",Pass,
+tests/vikram-kavya.spec.ts:6:3,"envelope, gallery and local wishes at 1440px",Pass,
+tests/vikram-kavya.spec.ts:49:1,"skip, reduced motion, and calendar",Pass,
+tests/vikram-kavya.spec.ts:59:1,event details are readable without JavaScript,Pass,
+tests/visual.spec.ts:16:5,home first view at 390px,Opt-in skip,
+tests/visual.spec.ts:16:5,home first view at 1440px,Opt-in skip,
+tests/visual.spec.ts:16:5,mysuru-royal first view at 390px,Opt-in skip,
+tests/visual.spec.ts:16:5,mysuru-royal first view at 1440px,Opt-in skip,
+tests/visual.spec.ts:16:5,woodland-birthday first view at 390px,Opt-in skip,
+tests/visual.spec.ts:16:5,woodland-birthday first view at 1440px,Opt-in skip,
+tests/visual.spec.ts:16:5,nam-mane first view at 390px,Opt-in skip,
+tests/visual.spec.ts:16:5,nam-mane first view at 1440px,Opt-in skip,
+tests/visual.spec.ts:16:5,little-moon first view at 390px,Opt-in skip,
+tests/visual.spec.ts:16:5,little-moon first view at 1440px,Opt-in skip,
+tests/woodland-birthday.spec.ts:3:1,"woodland-birthday book opening, wooden countdown tiles, milestones and wishes without RSVP",Fail,Fail

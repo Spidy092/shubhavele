@@ -13,6 +13,9 @@ const {
   image = '/art/house-lights-wide.webp',
   imageAlt = 'Courtyard archway lit with warm hanging lanterns at dusk.',
   templateName,
+  lang = 'en',
+  skipLabel = 'Skip to content',
+  preloadFont = displayFont,
 } = Astro.props;
 
 const siteOrigin = Astro.site ?? new URL('https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/');
@@ -65,7 +68,7 @@ const jsonLd = {
 };
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -83,7 +86,7 @@ const jsonLd = {
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="twitter:image:alt" content={imageAlt} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin="anonymous" />
+    <link rel="preload" as="font" type="font/woff2" href={preloadFont} crossorigin="anonymous" />
     {!demo && <link rel="preload" as="font" type="font/woff2" href={italicFont} crossorigin="anonymous" />}
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="icon" href="/brand/favicon-16.png" type="image/png" sizes="16x16" />
@@ -95,7 +98,7 @@ const jsonLd = {
     <title>{title}</title>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">{skipLabel}</a>
     <slot />
   </body>
 </html>

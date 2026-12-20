@@ -1,5 +1,53 @@
 [
  {
+  "asset": "public/media/midnight-groove/{sleeve,sleeve-small,artist}.webp",
+  "createdOn": "2026-12-20",
+  "source": "Original sleeve and portrait briefs in design/review/midnight-groove/README.md. No customer-supplied imagery.",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Two original images generated on 2026-12-20. A full-bleed mirror ball screenprint exported as 880 and 506 px square WebP and a fictional adult DJ portrait exported as 960 × 640 WebP.",
+  "rights": "Fictional demo. Review generation terms and likeness before commercial use. The artist, party and venue are illustrative."
+ },
+ {
+  "asset": "public/art/midnight-groove{,-small}.webp and public/media/midnight-groove/social.jpg",
+  "createdOn": "2026-12-20",
+  "source": "The project sleeve image above and the original record composition in design/review/midnight-groove/comps/.",
+  "creator": "Shubhavele project",
+  "method": "Local text-free browser renders of the CSS vinyl and sleeve. Catalogue exports at 506 and 380 px square and a 1200 × 630 JPEG for social previews.",
+  "rights": "Same demo restrictions as the source illustration. No personalisation or third-party branding in the exports."
+ },
+ {
+  "asset": "src/templates/midnight-groove/assets/{fraunces-latin-full-normal.woff2,fraunces-latin-full-italic.woff2,Fraunces-OFL.txt}",
+  "createdOn": "2026-12-20",
+  "source": "Unmodified Latin files and licence from @fontsource-variable/fraunces 5.3.0, inspected 2026-12-20. https://github.com/undercasetype/Fraunces",
+  "creator": "The Fraunces Project Authors",
+  "method": "Locally served variable roman and italic. The shared base also supplies DM Sans, Noto Sans Kannada and Cormorant Garamond from the existing Fontsource packages. Package licences inspected 2026-12-20.",
+  "rights": "SIL Open Font License 1.1. Fraunces notice included beside the font files. Preserve all bundled font notices."
+ },
+ {
+  "asset": "public/media/midnight-groove/{groove.mp3,session.mp4,session.vtt}",
+  "createdOn": "2026-12-20",
+  "source": "Original instrumental composition and the fictional DJ portrait above. No recorded voice, samples or external song.",
+  "creator": "Shubhavele project",
+  "method": "Original 120 BPM sixteen-bar loop with synthesised keys, bass and percussion. Encoded as 96 kbps MP3. The 12 s MP4 pairs the portrait with a moving frequency display driven by the opening bars, H.264 video, AAC audio and separate English WebVTT captions.",
+  "rights": "Original demo soundtrack and captions. The portrait terms apply to the video. Obtain host, artist, artwork, recording and music clearance for commercial replacements."
+ },
+ {
+  "asset": "src/templates/midnight-groove/assets/grain.png, Record.astro, Vinyl.astro, Burst.astro, Invitation.astro, styles.css and opening.ts",
+  "createdOn": "2026-12-20",
+  "source": "Original visual studies in design/review/midnight-groove/comps/.",
+  "creator": "Shubhavele project",
+  "method": "Locally synthesised paper noise, CSS grooves, clip-path seal, original SVG label with editable year and occasion, drawn sparks and 48 radial lines. CSS animates the sleeve on arrival, the programme, artist, venue and final firework. Timed Web Animations move the disc from the cover to the printed invitation and replay the reveal. Revised on 2026-12-20.",
+  "rights": "Project-authored material. The separate type, sleeve and soundtrack entries apply."
+ },
+ {
+  "asset": "design/review/midnight-groove/",
+  "createdOn": "2026-12-20",
+  "source": "First-party public references https://shubhavele.life/ and https://shubhavele.life/invitations/bengaluru-in-bloom/ observed 2026-12-20. Local studies and browser captures of fictional fixtures.",
+  "creator": "Shubhavele project",
+  "method": "Baseline reference captures kept apart from public assets. Local design studies, review screenshots, initial phone walkthrough and frame-sampled previews of the revised record opening. The playback directory contains silent, real-time Chrome recordings of the local invitation on phone and desktop viewports, encoded to H.264 with leading blank frames trimmed.",
+  "rights": "Internal design evidence. No third-party reference screenshots or private conversation images distributed with the site."
+ },
+ {
   "asset": "src/templates/bengaluru-in-bloom/assets/trumpet-branch.webp",
   "createdOn": "2026-12-13",
   "source": "Original botanical corner brief in design/review/bengaluru-in-bloom/choreography/README.md.",

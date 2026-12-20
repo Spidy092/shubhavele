@@ -1,0 +1,81 @@
+[
+  {
+    "antipattern": "italic-serif-display",
+    "name": "Italic serif display headline",
+    "description": "Oversized italic serif (Fraunces, Recoleta, Playfair, Newsreader-italic) as the primary hero headline reads as taste in isolation but has become the universal AI-startup landing page hero. Set roman, or move to a non-serif display face. Editorial / magazine register may legitimately want this — judge by context.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "italic serif h1 (groove) at 81px \"Midnight Groove\"",
+    "selector": "h1"
+  },
+  {
+    "antipattern": "hero-eyebrow-chip",
+    "name": "Hero eyebrow / pill chip",
+    "description": "A tiny uppercase letter-spaced label sitting immediately above an oversized hero headline — or the same shape rendered as a pill chip — is now the default AI SaaS hero. Drop the eyebrow, integrate the kicker into the headline, or run it as a navigation breadcrumb instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "eyebrow chip (tracked-caps) \"New Year’s Eve\" above h1 \"Midnight Groove\"",
+    "selector": "p.mg-occasion"
+  },
+  {
+    "antipattern": "hard-offset-shadow",
+    "name": "Hard offset shadow",
+    "description": "A visible, unblurred shadow displaced by at least 4px can belong to an intentional neobrutalist direction. Check whether it fits the intended design; this is a review prompt, not evidence of AI authorship or a request to remove it automatically. Waive intentional uses with data-impeccable-ignore=\"hard-offset-shadow\".",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "box-shadow: rgb(255, 191, 91) 5px 5px 0px 0px: hard offset with no blur; check whether this belongs to the intended visual direction",
+    "advisory": true,
+    "selector": "video"
+  },
+  {
+    "antipattern": "cream-palette",
+    "name": "Cream / beige palette",
+    "description": "A warm cream or beige page background has become the default \"tasteful\" AI surface, reached for by reflex. Choose a background that comes from a deliberate palette, not the safe warm off-white.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "cream/beige page background rgb(252, 246, 236)",
+    "selector": "body"
+  },
+  {
+    "antipattern": "organic-clip-path",
+    "name": "Organic contour drawn as clip-path",
+    "description": "A clip-path polygon with many arbitrary vertices, or a curved clip-path path(), is CSS approximating a torn edge, blob, or silhouette. It reads as the cheap version of the effect and is usually a produced or photographic material replaced with code. Derive an alpha matte from the real image, or ship the shape as a cut-out raster; keep clip-path for geometry (cut corners, diagonals, hexagons).",
+    "severity": "warning",
+    "category": "quality",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "clip-path: polygon() with 36 vertices approximating an organic contour",
+    "selector": "body"
+  },
+  {
+    "antipattern": "radial-halo",
+    "name": "Radial-gradient background halo",
+    "description": "A chromatic radial-gradient wash — saturated at the center, fading to transparent — used as a decorative background glow on a dark page. Same tell as glowing shadows, drawn with a gradient instead of a shadow. Ground the surface with a solid or subtly shifted background instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "radial-gradient halo (#532337 → transparent) on dark page",
+    "selector": "body"
+  },
+  {
+    "antipattern": "repeating-stripes-gradient",
+    "name": "Repeating-gradient stripes",
+    "description": "Repeating-gradient stripes used as surface decoration are a recurring generated-UI signature. Reach for a deliberate texture or leave the surface plain.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "http://127.0.0.1:4338/invitations/midnight-groove/",
+    "line": 0,
+    "snippet": "repeating-gradient decorative stripes",
+    "advisory": true,
+    "selector": "body"
+  }
+]

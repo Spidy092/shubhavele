@@ -1,0 +1,21 @@
+---
+interface Props { year: string; scene: string; id: string }
+const { year, scene, id } = Astro.props;
+---
+<div class="mg-vinyl" aria-hidden="true">
+  <svg class="mg-label" viewBox="0 0 160 160">
+    <defs>
+      <path id={id} d="M17 80a63 63 0 1 1 126 0" />
+    </defs>
+    <circle cx="80" cy="80" r="79" fill="var(--mg-flare)" />
+    <circle cx="80" cy="80" r="74" fill="var(--mg-gold)" stroke="currentColor" stroke-width="1.5" />
+    <circle cx="80" cy="80" r="52" fill="var(--mg-flare)" stroke="currentColor" stroke-width="1.5" />
+    <text y="5" font-size="12.5" letter-spacing="1" text-anchor="middle">
+      <textPath href={'#' + id} startOffset="50%">{scene.length <= 18 ? scene : '✦ ✦ ✦'}</textPath>
+    </text>
+    <path fill="currentColor" d="M80 32 Q81 53 98 54 Q81 55 80 69 Q79 55 62 54 Q79 53 80 32 M43 48l4 9 10 3-10 3-4 10-3-10-10-3 10-3z M117 48l4 9 10 3-10 3-4 10-3-10-10-3 10-3z" />
+    <circle cx="80" cy="80" r="6" fill="currentColor" stroke="var(--mg-paper)" stroke-width="2" />
+    <text data-field="year" x="80" y="112" font-size="26" text-anchor="middle">{year}</text>
+    <path d="M23 97a60 60 0 0 0 114 0M17 97a66 66 0 0 0 126 0" stroke="currentColor" stroke-width="1.6" fill="none"/>
+  </svg>
+</div>

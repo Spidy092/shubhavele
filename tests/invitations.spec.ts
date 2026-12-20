@@ -224,9 +224,9 @@ for (const {slug, action, scene} of [
   });
 }
 
-test('homepage lists 28 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
+test('homepage lists 29 templates and mood selector switches Emerald Arch moods', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.invite-grid article:visible')).toHaveCount(28);
+  await expect(page.locator('.invite-grid article:visible')).toHaveCount(29);
 
   const moodControls = page.getByRole('group', { name: 'Wedding style moods' });
   const emeraldBtn = moodControls.getByRole('button', { name: 'Emerald Arch' });

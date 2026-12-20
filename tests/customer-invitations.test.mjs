@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import {
   INVITATION_TEMPLATES,
   SECTION_TYPES,
@@ -30,11 +30,11 @@ const sample = (templateId = "mysuru-royal") => ({
 
 test("customer registry covers every catalogue theme and none of the separate demo-only routes", () => {
   const all = readdirSync(new URL("../src/templates/", import.meta.url), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !["previews", "shared"].includes(entry.name))
+    .filter((entry) => entry.isDirectory() && existsSync(new URL(`../src/templates/${entry.name}/demo.json`, import.meta.url)))
     .map((entry) => entry.name).sort();
   assert.deepEqual(Object.keys(INVITATION_TEMPLATES).sort(), all);
-  assert.equal(all.length, 28);
-  assert.equal(new Set(Object.values(INVITATION_TEMPLATES).map((t) => [t.ground, t.paper, t.ink, t.trim].join())).size, 28);
+  assert.equal(all.length, 29);
+  assert.equal(new Set(Object.values(INVITATION_TEMPLATES).map((t) => [t.ground, t.paper, t.ink, t.trim].join())).size, all.length);
   for (const templateId of all) {
     const draft = emptyInvitation(templateId);
     assert.deepEqual(Object.values(draft).filter((entry) => typeof entry === "string" && entry.length > 0), [templateId]);
@@ -143,4 +143,16 @@ test("limits and the private-only untitled renderer option", () => {
   assert.throws(() => normalizeInvitation({ ...sample(), title: "x".repeat(161) }), /too long/);
   assert.throws(() => normalizeInvitation({ ...sample(), sections: Array.from({ length: 33 }, () => ({ type: "text" })) }), /Too many/);
   assert.match(renderInvitationHtml(emptyInvitation("panna"), { requireTitle: false, preview: true }), /Untitled invitation/);
+});
+
+test("the record sleeve accepts only the draft cover and links to readable details", () => {
+  const html = renderInvitationHtml(sample("midnight-groove"), { mediaUrl: id => "/private/assets/" + id });
+  assert.match(html, /data-layout="record"/);
+  assert.match(html, /<div class="jacket"><img src="\/private\/assets\//);
+  assert.match(html, /href="#programme"/);
+  assert.match(html, /id="programme" tabindex="-1"/);
+  assert.doesNotMatch(html, /Side B Social|Mira Vale|Skylark Terrace|\/media\/|<script|<video|<audio/);
+  const blank = renderInvitationHtml({templateId:"midnight-groove",title:"Test"});
+  assert.match(blank, /<div class="jacket"><svg/);
+  assert.doesNotMatch(blank, /href="#programme"/);
 });

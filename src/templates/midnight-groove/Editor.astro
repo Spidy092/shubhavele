@@ -1,0 +1,30 @@
+---
+import type { Groove } from './parse';
+import type { Copy } from './copy';
+import { wallTime, dateLabels } from './time';
+interface Props { data: Groove; words: Copy }
+const { data, words } = Astro.props;
+const label = dateLabels(data.times[0], data.timeZone, data.languages[0]);
+---
+<details class="mg-editor" data-edit-panel hidden>
+  <summary>{words.edit}</summary>
+  <p>{words.privacy}</p>
+  <form data-edit autocomplete="off">
+    <label>{words.guest}<input name="guest" value={data.guest} maxlength="60" /></label>
+    <label>{words.host}<input name="host" required value={data.host} maxlength="100" /></label>
+    <label>{words.title}<input name="title" required value={data.title} maxlength="160" /></label>
+    {data.artist && data.sections.includes('artist') && <label>{words.artist}<input name="artist" required value={data.artist.name} maxlength="100" /></label>}
+    <label>{words.date} ({data.timeZone})<input name="date" type="datetime-local" required value={wallTime(data.times[0],data.timeZone)} /></label>
+    <label>{words.city}<input name="city" required value={data.city} maxlength="100" /></label>
+    <label>{words.venue}<input name="venue" value={data.venue} maxlength="180" /></label>
+    <label>{words.message}<textarea name="description" required rows="4" maxlength="500">{data.description}</textarea></label>
+    <div class="mg-preview">
+      <strong data-field="title">{data.title}</strong>
+      <span><time data-date-part="date" datetime={data.date}>{label.date}</time> · <time data-date-part="clock" datetime={data.date}>{label.clock}</time></span>
+      <span><span data-field="venue">{data.venue}</span><span data-field="city">{data.city}</span></span>
+    </div>
+    <button type="submit" class="mg-action">{words.preview}</button>
+    <button type="reset" class="mg-link">{words.reset}</button>
+    <p role="status" data-edit-status></p>
+  </form>
+</details>

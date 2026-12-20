@@ -1,9 +1,12 @@
 export interface CalendarEvent {
   id: string;
   date: string;
+  endDate?: string;
   title: string;
   venue?: string;
+  city?: string;
   description: string;
+  category?: string;
   appendWedding?: boolean;
 }
 
@@ -33,17 +36,21 @@ const foldCalendarLine = (line: string) => {
 };
 
 export function buildICS(event: CalendarEvent) {
+  const location = event.venue && [event.venue, event.city].filter(Boolean).join(', ');
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Shubhavele//Wedding Invitation//EN',
+    event.category && event.category !== 'wedding'
+      ? 'PRODID:-//Shubhavele//Invitation//EN'
+      : 'PRODID:-//Shubhavele//Wedding Invitation//EN',
     'BEGIN:VEVENT',
     `UID:${event.id}@shubhavele`,
     `DTSTAMP:${formatCalendarDate(new Date())}`,
     `DTSTART:${formatCalendarDate(event.date)}`,
+    ...(event.endDate ? [`DTEND:${formatCalendarDate(event.endDate)}`] : []),
     `SUMMARY:${escapeCalendarText(event.appendWedding === false ? event.title : `${event.title} wedding`)}`,
     `DESCRIPTION:${escapeCalendarText(event.description)}`,
-    ...(event.venue ? [`LOCATION:${escapeCalendarText(event.venue)}`] : []),
+    ...(location ? [`LOCATION:${escapeCalendarText(location)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
     '',

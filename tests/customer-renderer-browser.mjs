@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { INVITATION_TEMPLATES, renderInvitationHtml } from "../workers/shared/invitations.mjs";
 
-const fixtures = new Set(["bengaluru-in-bloom", "classic-ivory", "little-moon", "nam-mane", "woodland-birthday"]);
+const fixtures = new Set(["bengaluru-in-bloom", "classic-ivory", "little-moon", "nam-mane", "woodland-birthday", "midnight-groove"]);
 const screenshots = process.env.CUSTOMER_RENDER_SCREENSHOTS;
 if (screenshots) await mkdir(screenshots, { recursive: true });
 const browser = await chromium.launch({

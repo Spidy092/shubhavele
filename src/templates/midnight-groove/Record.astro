@@ -1,0 +1,23 @@
+---
+import type { Groove } from './parse';
+import Vinyl from './Vinyl.astro';
+interface Props { data: Groove; year: string }
+const { data, year } = Astro.props;
+const points = Array.from({ length: 36 }, (_, n) => {
+  const r = n % 2 ? 43 : 50;
+  return (50 + r * Math.cos(n * Math.PI / 18)) + '% ' + (50 + r * Math.sin(n * Math.PI / 18)) + '%';
+});
+---
+<a class="mg-record" href="#invitation" data-record aria-label={data.opening.label} tabindex="-1" aria-hidden="true">
+  <Vinyl year={year} scene={data.scene} id="mg-cover-label" />
+  <div class="mg-jacket">
+    <picture>
+      {data.smallSleeve && <source media="(max-width: 500px)" srcset={data.smallSleeve} />}
+      <img src={data.sleeve} fetchpriority="high" width="880" height="880" alt="" />
+    </picture>
+    {data.sticker && <div class="mg-seal" style={`clip-path:polygon(${points.join(',')})`}>
+      <span>✦ {data.sticker} ✦</span><strong data-field="year">{year}</strong>
+    </div>}
+    <span class="mg-glint"></span>
+  </div>
+</a>

@@ -20,8 +20,8 @@ const attendanceControls = [
   'select[name="partySize"]',
 ].join(', ');
 
-// These archived source templates did not have a wishes section.
-const withoutWishes = new Set(['cinematic-night', 'deepotsav', 'ivory-editorial']);
+// Keep the original templates without wishes and the music invitation guestbook-free.
+const withoutWishes = new Set(['cinematic-night', 'deepotsav', 'ivory-editorial', 'midnight-groove']);
 
 for (const id of routes) {
   test(`${id} preserves event details and existing wishes without RSVP`, async ({ page }) => {

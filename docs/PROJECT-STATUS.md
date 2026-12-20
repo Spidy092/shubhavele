@@ -1,3 +1,23 @@
+## 2026-12-20 · Midnight Groove, live playback and replay
+
+- The [local cover](http://localhost:4321/invitations/midnight-groove/) moves on arrival. Opening continues through viewport changes, and **Replay opening** on the ticket repeats the spin. Guests using reduced motion can choose **Play opening**. Scrolling stays locked to the cover until the guest opens or skips. The artist, running order, venue and closing star animate as guests reach them.
+- [Phone recording](../design/review/midnight-groove/playback/phone.mp4) · [Desktop recording](../design/review/midnight-groove/playback/desktop.mp4) · [Screenshots and verification](../design/review/midnight-groove/playback/README.md). Independent review prompted a quick-tap test. The label, sleeve and heading now continue from their current positions.
+- Type checking and scoped lint passed. Astro built 42 pages. Playwright passed 67 focused checks across Chrome, Firefox and WebKit. Two copies of the Chrome-only swipe test were skipped. No deployment. Physical WhatsApp testing, final approvals and the previously recorded wider-suite findings remain open.
+
+## 2026-12-20 · Midnight Groove, record opening and scroll behaviour
+
+- The [revised invitation](http://localhost:4321/invitations/midnight-groove/) keeps the cover closed until a guest opens the record or explicitly skips to the details. The 1.75-second opening pulls the disc out of the sleeve, spins it in a burst of gold and settles it behind the printed note. Returning to the record closes the invitation again. Direct links, keyboard navigation, reduced motion and native links without scripting remain available.
+- [Phone preview](../design/review/midnight-groove/record-opening/phone.mp4) · [Desktop preview](../design/review/midnight-groove/record-opening/desktop.mp4) · [Seven-size review and evidence](../design/review/midnight-groove/record-opening/README.md). Independent review led to an opaque background on the skip link for contrast during the burst.
+- Type checking and scoped lint passed. Astro built 42 pages. Playwright passed 58 focused checks across Chrome, Firefox and WebKit. Two copies of a Chrome-only touch test were skipped in the other engines. The test confirmed that a swipe scrolls only after opening. The work remains local. Physical WhatsApp testing, final approvals and review of the previously recorded wider-suite failures remain open.
+
+## 2026-12-20 · Midnight Groove, New Year’s Eve
+
+- [Midnight Groove](http://127.0.0.1:4323/invitations/midnight-groove/) is the single new design in the New Year category. Guests open a record sleeve, read a personalised note, play a captioned DJ preview, see the overnight programme and admission offer, contact the host and save the event. The example is fictional. Reservations, payments and guest list confirmation stay with the host.
+- The [customisation guide](midnight-groove.md) covers the reusable event data, media, time zone, English or Kannada copy, theme, section order, local editor and clean demo link. The collection and Studio now recognise 29 themes. Studio retains its existing script-free renderer with an editable cover and sections. The full audio, video and calendar experience runs on the Astro route.
+- See the [phone walkthrough](../design/review/midnight-groove/walkthrough.mp4), [visual review and file changes](../design/review/midnight-groove/README.md), [asset register](../design/asset-library/asset-registry.json) and [verification report](../design/review/midnight-groove/checks.md). Independent review led to corrections to landscape fit, title legibility during the record pull, the artist player and wording around admission.
+- Type checking reported zero errors and warnings. Astro built 42 pages. Focused lint, 51 Playwright checks across Chrome, Firefox and WebKit, 42 customer tests and 145 script-free renders passed. The [wider comparison](../design/review/midnight-groove/compatibility.md) records 174 passes, 68 failures and ten opt-in skips outside the focused suite. All 68 failing cases also failed on the clean build of `eeff1f9`. Two timing-sensitive tests stopped at different assertions.
+- Local only. The founder’s review of the new direction, physical WhatsApp checks, fluent copy review, final rights and likeness clearance, and host approval of event and location details are outstanding.
+
 ## 2026-12-13 · Bengaluru in Bloom, restored Garden Gates motion
 
 - The [local invitation](http://localhost:4321/invitations/bengaluru-in-bloom/) restores the personalised seal, reflected light, opening gates and brass arch. The letter rises inside the arch. Scrolling up reverses the transition. The ceremony and bench story still share one illustration.

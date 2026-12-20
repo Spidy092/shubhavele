@@ -1,0 +1,13 @@
+---
+interface Props { class: string }
+const { class: className } = Astro.props;
+---
+<svg class={className} viewBox="-100 -100 200 200" fill="currentColor" aria-hidden="true">
+  {Array.from({ length: 48 }, (_, i) => (
+    <g transform={`rotate(${i * 7.5})`}>
+      <path d={`M-.35 -48L0 -${[85,68,78,71,93,71][i % 6]}L.35 -48Z`} />
+      {i % 4 === 0 && <path d="M0 -100Q0 -91 5 -91Q0 -91 0 -82Q0 -91 -5 -91Q0 -91 0 -100"/>}
+      {i % 2 === 1 && <circle cy={76 + i % 7} r=".72" />}
+    </g>
+  ))}
+</svg>

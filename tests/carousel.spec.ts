@@ -29,6 +29,7 @@ const expectedTemplates = [
   { id: 'woodland-birthday', name: 'Woodland Birthday' },
   { id: 'nam-mane', name: 'Nam Mane' },
   { id: 'little-moon', name: 'Little Moon' },
+  { id: 'midnight-groove', name: 'Midnight Groove' },
 ];
 
 const templateCount = expectedTemplates.length;

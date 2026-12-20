@@ -1,0 +1,61 @@
+{
+  "id": "midnight-groove",
+  "version": 1,
+  "name": "Midnight Groove",
+  "category": "new-year",
+  "theme": "new-year",
+  "occasion": "New Year",
+  "art": {
+    "src": "/art/midnight-groove.webp",
+    "alt": "A vinyl record slides out of a sleeve printed with a mirror ball over Bengaluru"
+  },
+  "languages": ["en"],
+  "title": "Midnight Groove",
+  "scene": "New Year’s Eve",
+  "host": "Side B Social",
+  "greeting": "You’re invited.",
+  "subtitle": "One last dance before the year turns.",
+  "description": "We’re taking our record collection up to the roof. Come early for supper, bring a friend who knows all the words and stay for the first song of the new year.",
+  "date": "2026-12-31T20:00:00+05:30",
+  "timeZone": "Asia/Kolkata",
+  "city": "Bengaluru",
+  "venue": "The Skylark Terrace",
+  "opening": { "type": "vinyl", "label": "Open invitation", "duration": 1750 },
+  "features": { "music": true, "share": true, "countdown": true },
+  "style": {
+    "ink": "#180f1b", "paper": "#fff1d5", "gold": "#ffbf5b",
+    "flare": "#ff8457", "glow": "#532337", "display": "fraunces", "body": "sans"
+  },
+  "sleeve": "/media/midnight-groove/sleeve.webp",
+  "smallSleeve": "/media/midnight-groove/sleeve-small.webp",
+  "socialImage": "/media/midnight-groove/social.jpg",
+  "soundtrack": "/media/midnight-groove/groove.mp3",
+  "sticker": "NYE",
+  "sections": ["artist", "programme", "venue", "farewell"],
+  "artist": {
+    "name": "DJ Mira Vale",
+    "message": "I’ve saved a little of my opening set for you. Listen for the bass line. That’s your cue to find me on the dance floor.",
+    "photo": "/media/midnight-groove/artist.webp",
+    "alt": "Mira behind the decks under the rooftop mirror ball",
+    "film": {
+      "src": "/media/midnight-groove/session.mp4",
+      "captions": "/media/midnight-groove/session.vtt",
+      "label": "Play a preview",
+      "transcript": "An instrumental disco groove with a bouncing bass line and bright keys."
+    }
+  },
+  "programme": {
+    "title": "On the record",
+    "doors": "Doors open · Rooftop supper",
+    "tracks": [
+      { "time": "22:00", "label": "Vinyl set", "artist": true },
+      { "time": "00:00", "nextDay": true, "label": "Midnight toast & the first dance" },
+      { "time": "01:30", "nextDay": true, "label": "Last song" }
+    ]
+  },
+  "entry": "₹1,500 per guest including supper. Book by 24 December for ₹1,200.",
+  "venueNote": "Ask the hosts for the entrance and your guest list confirmation before you travel.",
+  "links": [{ "label": "Email the hosts", "href": "mailto:hello@sideb.example" }],
+  "calendar": true,
+  "farewell": "Meet you under the mirror ball."
+}

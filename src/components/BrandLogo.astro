@@ -2,14 +2,15 @@
 interface Props {
   compact?: boolean;
   lightSurface?: boolean;
+  lazy?: boolean;
 }
 
-const { compact = false, lightSurface = false } = Astro.props;
+const { compact = false, lightSurface = false, lazy = false } = Astro.props;
 ---
 <a class:list={['brand-lockup', { 'brand-lockup--light': lightSurface, 'brand-lockup--compact': compact }]} href="/" aria-label="Shubhavele home">
   <picture>
     {compact && <source media="(max-width: 480px)" srcset="/brand/brand-symbol.webp" width="366" height="414" />}
-    <img src="/brand/logo-transparent.webp" alt="Shubhavele" width="1062" height="646" />
+    <img src="/brand/logo-transparent.webp" loading={lazy ? 'lazy' : undefined} alt="Shubhavele" width="1062" height="646" />
   </picture>
 </a>
 
