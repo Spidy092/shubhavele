@@ -478,6 +478,7 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   if (pick !== state.choosing) return;
   if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
   state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
+  setCheckoutPhoneError();
   state.dirty = false;
   state.saveConflict = null;
   state.conflictRetained = null;
@@ -1579,6 +1580,14 @@ function loadCashfree() {
   }).catch((e) => { cashfreeLoader = null; throw e; });
   return cashfreeLoader;
 }
+function setCheckoutPhoneError(message = '') {
+  const phone = $('checkout').elements.namedItem('customerPhone');
+  const notice = $('checkout-phone-error');
+  if (message) phone.setAttribute('aria-invalid', 'true');
+  else phone.removeAttribute('aria-invalid');
+  notice.textContent = message;
+  show(notice, Boolean(message));
+}
 async function checkout(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1593,8 +1602,11 @@ async function checkout(event) {
     if (state.inv !== inv) return;
     const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
     if (!displayedQuote) { tell('error', 'The checkout amount is unavailable. Check payment status before paying.'); return; }
+    const phone = form.elements.namedItem('customerPhone');
+    const enteredPhone = phone.value;
     const customerPhone = plain(getForm(form).customerPhone).trim();
     if ((!resume || checkoutStatus(prior) === 'creating') && !customerPhone) return;
+    setCheckoutPhoneError();
     let data;
     try {
       data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
@@ -1602,11 +1614,20 @@ async function checkout(event) {
       } });
     } catch (error) {
       if (state.inv !== inv) return;
+      const recoveryFocus = document.activeElement;
       state.orderChecked = false;
       renderPublication();
       const readbackConfirmed = await refreshCheckout(false);
       if (state.inv !== inv) return;
-      const canFixPhoto = !prior && !resume && readbackConfirmed && state.order === null
+      const confirmedNoOrder = !prior && !resume && readbackConfirmed && state.order === null;
+      if (confirmedNoOrder && error instanceof ApiError && error.status === 400 && error.data.error === 'CUSTOMER_PHONE_INVALID') {
+        if (phone.value !== enteredPhone || form.hidden || phone.disabled) return;
+        setCheckoutPhoneError('Enter a 10-digit phone number. You can include +91.');
+        const active = document.activeElement;
+        if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
+        return;
+      }
+      const canFixPhoto = confirmedNoOrder
         && error instanceof ApiError && error.status === 409 && error.data.error === 'CHECKOUT_MEDIA_UNAVAILABLE';
       tell('error', canFixPhoto
         ? 'A photo in this saved invitation isn’t available. Replace or remove it, save your changes, then try checkout again.'
@@ -1933,6 +1954,7 @@ $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
 $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
+$('checkout').elements.namedItem('customerPhone').addEventListener('input', () => setCheckoutPhoneError());
 $('private-preview').addEventListener('click', openPrivatePreview);
 $('password-change').addEventListener('submit', (event) => {
   event.preventDefault();

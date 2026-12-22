@@ -255,7 +255,8 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
                 <form id="checkout" class="studio-form" hidden>
                   <p id="sandbox-price" class="studio-small"></p>
-                  <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" required /></label>
+                  <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
+                  <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>
                   <button class="studio-button studio-primary" type="submit">Continue to checkout</button>
                 </form>
                 <p id="payment-status" role="status" class="studio-small" hidden></p>
