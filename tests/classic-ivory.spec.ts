@@ -304,9 +304,18 @@ test('canonical dates, single programme, branding, music FAB, wishes, overflow a
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
 
   // Canonical line & single programme
-  await expect(page.locator('[data-event-date]')).toContainText('Sunday, 25 April 2027');
-  await expect(page.locator('[data-event-date]')).toContainText('11:00 AM IST');
-  await expect(page.locator('.ci-hero [data-event-venue]')).toContainText("St. Mary's Church, Kochi");
+  const saveTheDate = page.getByRole('region', { name: 'Save the date', exact: true });
+  await saveTheDate.locator('summary', { hasText: 'Reveal the date' }).click();
+  const eventDate = saveTheDate.locator('[data-event-date]');
+  await expect(eventDate).toBeVisible();
+  await expect(eventDate).toContainText('Sunday, 25 April 2027');
+  await expect(eventDate).toContainText('11:00 AM IST');
+  const venue = "St. Mary's Church, Kochi";
+  await expect(saveTheDate.locator('[data-event-venue]')).toBeVisible();
+  await expect(saveTheDate.locator('[data-event-venue]')).toContainText(venue);
+  const venueGuide = page.getByRole('region', { name: 'Venue and Guest Guide', exact: true });
+  await expect(venueGuide.locator('[data-event-venue]')).toBeVisible();
+  await expect(venueGuide.locator('[data-event-venue]')).toContainText(venue);
 
   const programme = page.locator('#programme');
   await expect(programme.locator('.ci-programme-row')).toHaveCount(2);
