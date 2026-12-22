@@ -7,9 +7,11 @@ test('portable album has a useful 320px static fallback and only offers review a
  const {portableHTML}=await import('./portable.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'shubhavele-review-static-'));
  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
- const a=album('Fictional wedding album'),art='data:image/svg+xml;charset=utf-8,'+
+ const title='FictionalMalnadWeddingFamilyAlbum'.repeat(4).slice(0,100);
+ const secondTitle='SecondDayCourtyardFamilyPortraits'.repeat(4).slice(0,100);
+ const a=album(title),art='data:image/svg+xml;charset=utf-8,'+
    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" fill="#b3915f"/></svg>');
- a.spreads.push(spread());a.spreads[0].title='First day';a.spreads[1].title='Second day';
+ a.spreads.push(spread());a.spreads[0].title='First day';a.spreads[1].title=secondTitle;
  for(const s of a.spreads)for(const side of ['left','right'])setFrame(s[side],0,'photo-a');
  const proof=freezeProof(a,[{id:'photo-a',name:'Fictional studio image',src:art}]);
  const css=await fs.readFile(path.join(__dirname,'style.css'),'utf8');
@@ -25,15 +27,22 @@ test('portable album has a useful 320px static fallback and only offers review a
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);return page;
  }
+ async function fits(page){
+  const width=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,
+   headings:[...document.querySelectorAll('h1,h2')].map(el=>({client:el.clientWidth,content:el.scrollWidth}))}));
+  assert.ok(width.document<=width.viewport&&width.headings.every(x=>x.content<=x.client),
+   'Unbroken full-length album title/caption must fit: '+JSON.stringify(width));
+ }
  const preview=await open(false);
- assert.equal(await preview.getByRole('heading',{name:'Fictional wedding album'}).isVisible(),true);
- assert.equal(await preview.getByRole('heading',{name:'Second day'}).isVisible(),true);
+ assert.equal(await preview.getByRole('heading',{name:title,exact:true}).isVisible(),true);
+ assert.equal(await preview.getByRole('heading',{name:secondTitle,exact:true}).isVisible(),true);
  assert.equal(await preview.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),true);
- assert.equal(await preview.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await fits(preview);
  assert.equal(await preview.getByRole('button',{name:'Download my review'}).count(),0,'a scriptless viewer must not advertise a dead Download action');
  assert.equal(await preview.getByRole('combobox').count(),0);
  assert.equal(await preview.getByText(/Viewing only\. Open this file in a browser with JavaScript enabled/).isVisible(),true);
  const interactive=await open(true);
+ await fits(interactive);
  assert.equal(await interactive.getByText(/Viewing only\. Open this file/).isVisible(),false);
  const rows=interactive.locator('[data-page]');
  await rows.nth(0).locator('select').selectOption('approved');
