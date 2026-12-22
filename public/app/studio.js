@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
+const saveConflictCue = $('conflict-cue');
 const clone = (data) => JSON.parse(JSON.stringify(data));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 const formFields = ['title', 'celebrants', 'description', 'eventDate', 'eventTime', 'venue', 'address', 'mapUrl', 'coverImageAlt'];
@@ -43,6 +44,7 @@ const state = {
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
   returnedPaymentPhase: null,
+  conflictRetained: null,
   correctionReview: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
@@ -339,12 +341,19 @@ async function checkReturnedPayment({ requested = false } = {}) {
   }
 }
 async function loadSession() {
+  const priorOwner = state.user?.id;
   let result;
   try { result = await api('/api/auth/get-session'); }
   catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
   state.user = result?.user?.id ? result.user : null;
+  if (state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
+    state.saveConflict = null;
+    state.conflictRetained = null;
+    renderSaveConflict();
+    renderRetainedConflictText();
+  }
   state.returnedPaymentPhase = null;
   show($('returned-payment-recovery'), false);
   show($('studio-boot'), false);
@@ -471,6 +480,7 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
   state.dirty = false;
   state.saveConflict = null;
+  state.conflictRetained = null;
   state.previewKey = null;
   state.publishKey = null;
   state.previews = [];
@@ -519,7 +529,8 @@ function renderEditor({ focus = false } = {}) {
   renderSections({ resetUndo: true });
   renderPublication();
   renderPreviews();
-  show($('conflict'), Boolean(state.saveConflict));
+  renderSaveConflict();
+  renderRetainedConflictText();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) $('editor-title').focus();
 }
@@ -530,6 +541,7 @@ function touch() {
     renderPublicationCorrection();
   }
   state.dirty = true;
+  if (boundSaveConflict()) renderSaveConflict();
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
   clearTimeout(state.timer);
   if (!state.saveConflict) state.timer = setTimeout(() => { void flushDraft(); }, 650);
@@ -544,7 +556,7 @@ async function flushDraft() {
   }
   if (!state.dirty) return true;
   if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
-  const inv = state.inv;
+  const inv = state.inv, owner = state.user?.id;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
   const retry = $('draft-save-retry');
@@ -566,11 +578,14 @@ async function flushDraft() {
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
       return true;
     } catch (error) {
-      if (state.inv !== inv) return false;
+      if (state.inv !== inv || state.user?.id !== owner) return false;
       if (error instanceof ApiError && error.status === 409 && error.data?.error === 'version_conflict') {
-        state.saveConflict = { version: Number(error.data.version), draft: error.data.draft };
+        const sameDraft = error.data.id === inv.id;
+        state.saveConflict = { inv, owner, field: conflictFieldAt(document.activeElement),
+          version: sameDraft || error.data.id == null ? Number(error.data.version) : NaN,
+          draft: sameDraft && error.data.draft?.templateId === inv.draft.templateId ? error.data.draft : null };
         setDraftSaveFailure();
-        show($('conflict'));
+        renderSaveConflict({ placeCue: true });
         setSave('Resolve conflict');
       } else {
         const status = error instanceof ApiError ? error.status : 0;
@@ -637,26 +652,109 @@ function formChange(event) {
   if (input.name === 'mapUrl') ownerMapReady();
   touch();
 }
+
+function boundSaveConflict() {
+  const item = state.saveConflict;
+  return item && item.inv === state.inv && state.user?.emailVerified === true && item.owner === state.user.id ? item : null;
+}
+function conflictFieldAt(control) {
+  if (!(control instanceof HTMLElement)) return '';
+  const row = control.closest('[data-section], [data-ceremony]');
+  if (row?.dataset.section) return 'section:' + row.dataset.section + ':' + control.dataset.field;
+  if (row?.dataset.ceremony) return 'ceremony:' + row.dataset.ceremony + ':' + control.dataset.field;
+  return control.getAttribute('name') || '';
+}
+function conflictTextChoices(item) {
+  if (!item?.draft) return [];
+  const options = [], mine = item.inv.draft, saved = item.draft;
+  const add = (key, label, a, b) => {
+    if (plain(a) !== plain(b)) options.push({ key, label, mine: plain(a), saved: plain(b) });
+  };
+  for (const [key, label] of [['title','Invitation title'], ['celebrants','Names'], ['description','Invitation message'],
+    ['venue','Venue'], ['address','Address']]) add(key, label, mine[key], saved[key]);
+  for (const [group, kind, label, fields] of [
+    ['sections','section','Section',[['title','title'],['text','text']]],
+    ['ceremonies','ceremony','Ceremony',[['title','name'],['venue','venue']]],
+  ]) {
+    const former = new Map((Array.isArray(saved[group]) ? saved[group] : []).map(row => [row.id, row]));
+    for (const [i, row] of (mine[group] || []).entries()) {
+      const other = former.get(row.id);
+      if (!other) continue; // Do not compare against a different or deleted row.
+      for (const [key, name] of fields) add(kind + ':' + row.id + ':' + key, label + ' ' + (i + 1) + ' ' + name, row[key], other[key]);
+    }
+  }
+  return options;
+}
+function selectedConflictText(item = boundSaveConflict()) {
+  return conflictTextChoices(item).find(row => row.key === $('conflict-field')?.value);
+}
+function renderConflictText() {
+  const mine = $('conflict-my-text'), saved = $('conflict-saved-text'), keep = $('conflict-keep-text');
+  if (!mine || !saved || !keep) return;
+  const choice = selectedConflictText();
+  mine.value = choice?.mine || '';
+  saved.value = choice?.saved || '';
+  keep.disabled = !choice?.mine;
+  if (keep.disabled) keep.checked = false;
+}
+function placeSaveConflictCue(focused) {
+  if (!saveConflictCue || !(focused instanceof HTMLElement) || !focused.matches('input,textarea,select,button[type="submit"]') ||
+    !focused.closest('#draft-form, #section-list, #owner-ceremony-list')) return;
+  (focused.closest('label') || focused).after(saveConflictCue);
+  show(saveConflictCue);
+}
+function renderSaveConflict({ placeCue = false } = {}) {
+  const item = boundSaveConflict(), field = $('conflict-field'), keep = $('conflict-keep-text');
+  show($('conflict'), Boolean(item));
+  // Older cached editor markup can still use its explicit reload and overwrite controls.
+  if (!field || !keep || !saveConflictCue) return;
+  const choices = conflictTextChoices(item), selection = field.value;
+  field.replaceChildren(...choices.map(choice => new Option(choice.label, choice.key)));
+  const chosen = choices.find(row => row.key === selection) || choices.find(row => row.key === item?.field) || choices[0];
+  if (chosen) field.value = chosen.key;
+  if (!chosen || field.value !== selection) keep.checked = false;
+  show($('conflict-comparison'), Boolean(chosen));
+  show($('conflict-no-text'), Boolean(item && !chosen));
+  renderConflictText();
+  if (placeCue && item) {
+    placeSaveConflictCue(document.activeElement);
+  } else if (!item) {
+    show(saveConflictCue, false);
+    $('conflict-cue-home')?.append(saveConflictCue);
+  }
+}
+function renderRetainedConflictText() {
+  const retained = state.conflictRetained;
+  const item = retained?.inv === state.inv && state.user?.emailVerified === true && retained.owner === state.user.id ? retained : null;
+  const label = $('conflict-retained-label'), text = $('conflict-retained-text');
+  if (!label || !text) return;
+  label.textContent = item?.label || '';
+  text.value = item?.mine || '';
+  show($('conflict-retained'), Boolean(item));
+}
+
 async function resolveConflict(action) {
   const inv = state.inv;
-  const conflict = state.saveConflict;
+  const conflict = boundSaveConflict();
   if (!inv || !conflict) return;
   if (action === 'overwrite') {
     if (!Number.isInteger(conflict.version)) {
       tell('error', 'The saved version couldn’t be read. Use saved version to reload.');
       return;
     }
-    if (!window.confirm('Replace the newer saved draft with the edits from this tab?')) return;
+    if (!window.confirm('Replace the newer saved draft with the edits from this tab? This replaces the whole invitation, including other changes.')) return;
     inv.version = conflict.version;
     state.saveConflict = null;
-    show($('conflict'), false);
+    renderSaveConflict();
     state.dirty = true;
     await ensureSaved();
   } else {
     if (state.uploading) { tell('status', 'Wait for the image upload to finish before using the saved version.'); return; }
-    if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?')) return;
+    const kept = $('conflict-keep-text')?.checked ? selectedConflictText(conflict) : null;
+    const warning = kept?.mine ? ' Only the selected text will be kept in this tab for copying.' : '';
+    if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?' + warning)) return;
     const confirmedDraft = JSON.stringify(inv.draft);
-    const isCurrent = () => state.inv === inv && state.saveConflict === conflict;
+    const isCurrent = () => state.inv === inv && boundSaveConflict() === conflict;
     let remote;
     try { remote = unwrap(await api(invitePath(inv.id)), 'invitation'); }
     catch (error) { if (!isCurrent()) return; throw error; }
@@ -673,7 +771,9 @@ async function resolveConflict(action) {
     inv.version = Number(remote.version);
     state.dirty = false;
     state.saveConflict = null;
+    if (kept?.mine) state.conflictRetained = { inv, owner: conflict.owner, label: kept.label, mine: kept.mine };
     renderEditor();
+    (kept?.mine ? $('conflict-retained-heading') : $('editor-title')).focus();
   }
 }
 
@@ -1644,6 +1744,16 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (action === 'account') { accountPanel(true); return; }
+  if (action === 'conflict-review') {
+    if (boundSaveConflict()) $('conflict-title').focus();
+    return;
+  }
+  if (action === 'conflict-clear-retained') {
+    state.conflictRetained = null;
+    renderRetainedConflictText();
+    $('editor-title').focus();
+    return;
+  }
   if (action === 'close-account') { accountPanel(false); return; }
   if (action === 'cover-remove' && state.inv) {
     state.inv.draft.coverImageAssetId = '';
@@ -1716,7 +1826,12 @@ $('owner-ceremony-list')?.addEventListener('input',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
 $('undo-section-delete')?.addEventListener('click', undoSectionDeletion);
-window.addEventListener('pagehide', () => { removedSection = null; renderSectionUndo(); });
+$('conflict-field')?.addEventListener('change', () => { $('conflict-keep-text').checked = false; renderConflictText(); });
+document.addEventListener('focusin', (event) => { if (boundSaveConflict()) placeSaveConflictCue(event.target); });
+window.addEventListener('pagehide', () => {
+  removedSection = null; renderSectionUndo();
+  state.conflictRetained = null; renderRetainedConflictText();
+});
 document.addEventListener('pointerdown', holdFocusedSectionActionsLayout, { capture: true, passive: true });
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);

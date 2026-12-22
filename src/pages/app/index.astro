@@ -153,13 +153,32 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
               <p id="draft-save-failure-message" role="alert"></p>
               <button id="draft-save-retry" class="studio-button" type="submit" form="draft-form" aria-describedby="draft-save-failure-message">Retry saving</button>
             </div>
-            <div id="conflict" class="studio-notice studio-error" hidden>
-              <strong>Another tab saved a newer version.</strong>
-              <p>Your edits are still here. Reload the saved version or choose to save your edits over it.</p>
+            <div id="conflict-cue-home">
+              <p id="conflict-cue" hidden><button type="button" class="studio-button" data-action="conflict-review" aria-controls="conflict">Review save conflict</button></p>
+            </div>
+            <div id="conflict" class="studio-notice studio-error" aria-labelledby="conflict-title" hidden>
+              <h3 id="conflict-title" tabindex="-1">Another tab saved a newer version.</h3>
+              <p>Your edits are still here. Use the saved draft or replace it with the entire draft from this tab.</p>
+              <p id="conflict-no-text" class="studio-small" hidden>No matching text fields differ. Dates, photos, section order and other settings may still differ.</p>
+              <div id="conflict-comparison" hidden>
+                <div class="studio-form">
+                  <label>Compare text from<select id="conflict-field"></select></label>
+                  <label>Your text in this tab<textarea id="conflict-my-text" rows="3" readonly></textarea></label>
+                  <label>Saved text when the conflict was detected<textarea id="conflict-saved-text" rows="3" readonly></textarea></label>
+                </div>
+                <p><label><input type="checkbox" id="conflict-keep-text" /> Keep this text in this tab when using the saved version</label></p>
+                <p class="studio-small">Only this text is kept for manual reuse. Nothing is merged or saved automatically.</p>
+              </div>
               <div class="studio-actions">
                 <button type="button" class="studio-button" data-action="conflict-reload">Use saved version</button>
                 <button type="button" class="studio-button" data-action="conflict-overwrite">Save my edits over it</button>
               </div>
+            </div>
+            <div id="conflict-retained" class="studio-notice" hidden>
+              <h3 id="conflict-retained-heading" tabindex="-1">Text kept from your edits</h3>
+              <p class="studio-small">Copy it back into the field you want to change. This text is not saved and clears when you leave this invitation.</p>
+              <div class="studio-form"><label><span id="conflict-retained-label"></span><textarea id="conflict-retained-text" rows="3" readonly></textarea></label></div>
+              <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
             </div>
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
