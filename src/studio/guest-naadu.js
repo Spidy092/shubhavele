@@ -3,6 +3,7 @@ import {createLocalImageSelection, LOCAL_IMAGE_ACCEPT} from './local-guest-image
 import {GUEST_DRAFT_TEMPLATE_ID} from './guest-entry.mjs';
 const $=id=>document.getElementById(id);
 const key='shubhavele:guest:naadu:v1';
+const temporaryDraftWarning='Refreshing or closing this tab will discard your edits.';
 const params=new URLSearchParams(location.search);
 const eligible=(params.get('template')||params.get('templateId'))===GUEST_DRAFT_TEMPLATE_ID&&params.get('mode')!=='reset'&&!['token','order_id','orderId','invitation','invite'].some(n=>params.has(n));
 const root=$('guest-workspace');
@@ -108,6 +109,7 @@ function start(){
     info.textContent=mismatch?'A save is pending. Use the same verified account to retry it.':
       saved?'This draft is now saved to your account.':
       view?.pending?'Retry the pending save to this account. It will not create a second copy.':
+      !storage?'This browser can’t keep these edits for account saving. You can still preview them in this tab.':
       owner()?'Save to '+(root.dataset.accountEmail||'your verified account')+'. This will not publish the invitation.':
       root.dataset.sessionState==='unavailable'?'Account saving is unavailable here. You can still edit and preview on this device.':
       root.dataset.sessionState==='unverified'?'Verify your email before saving to your account.':
@@ -174,13 +176,13 @@ function start(){
     if(storage){
       try{view=read();conflict=false;unsaved=false;draft=view?.pending&&view.pending.owner!==owner()?empty():view?.draft||empty();fill();
           note(view?.pending?'Account save pending':view?'Saved on this device':'Nothing saved yet.');}
-      catch{storage=null;unsaved=true;note('Preview only · Not saved');alert('Couldn’t read the browser draft. It has not been changed.');}
-    }else if(!view)note('Preview only · Browser storage unavailable');
+      catch{storage=null;unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);alert('Couldn’t read the browser draft. It has not been changed.');}
+    }else if(!view)note('Preview only · Browser storage unavailable. '+temporaryDraftWarning);
     controls();
   }
   function save(){
     hidePreview();
-    if(!storage){unsaved=true;note('Preview only · Not saved');controls();return;}
+    if(!storage){unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);controls();return;}
     const captured=structuredClone(draft);
     sequence=sequence.then(async()=>{
       try{
