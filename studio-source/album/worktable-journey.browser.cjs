@@ -200,10 +200,83 @@ test('studio worktable preserves the exact two-spread review and export across a
   assert.deepEqual(await input(page,'reviewspread').locator('option').allTextContents(),[
     'Spread 01 · Approved locally','Spread 02 · Changes requested'
   ]);
+  // 6. Same-project draft drag is an alternative to the existing picker,
+  // not a path to import another file or change an already frozen proof.
+  await page.setViewportSize({width:1280,height:1100});
+  await act(page,'edit').click();await wait(page,/Couple-approved selection · Gallery v2/);
+  const tray=page.locator('[data-al-photo-tray]');
+  assert.equal(await tray.count(),1,'the current local Photo for frame pool should have an optional pointer tray');
+  await tray.locator('summary').click();
+  const chips=tray.locator('[data-al-drag-photo]');
+  await chips.first().waitFor();
+  const chip=id=>tray.locator('[data-al-drag-photo="'+id+'"]');
+  const listed=await chips.evaluateAll(els=>els.map(x=>x.dataset.alDragPhoto));
+  const photoOptions=()=>input(page,'photo').locator('option').evaluateAll(els=>els.map(e=>e.value).filter(Boolean));
+  assert.equal(listed.length,3,['the tray is the current v2 approved pool',listed]);
+  assert.deepEqual(listed,await photoOptions());
+  const frame=page.locator('.al-stage [data-act=frame][data-side=left][data-i="0"]');
+  const beforeDrag=JSON.parse(await archive());
+  const external=await page.evaluateHandle(()=>{const d=new DataTransfer();d.setData('text/plain','not a project photo');return d});
+  await frame.dispatchEvent('dragover',{dataTransfer:external});await frame.dispatchEvent('drop',{dataTransfer:external});
+  await external.dispose();assert.deepEqual(JSON.parse(await archive()),beforeDrag);
+  await page.evaluate(()=>document.addEventListener('dragstart',e=>{window.dragPublic={text:e.dataTransfer.getData('text/plain'),types:[...e.dataTransfer.types]};},{once:true}));
+  async function dragIntoFrame(source){
+   await source.scrollIntoViewIfNeeded();await frame.scrollIntoViewIfNeeded();
+   const from=await source.boundingBox(),to=await frame.boundingBox();
+   assert.ok(from&&to);
+   const x=from.x+from.width/2,y=from.y+from.height/2,tx=to.x+to.width/2,ty=to.y+to.height/2;
+   await page.mouse.move(x,y);await page.mouse.down();
+   await page.mouse.move(x+12,y+1,{steps:4});
+   await page.mouse.move(tx,ty,{steps:20});
+   await page.mouse.move(tx+2,ty+2);await page.mouse.up();
+  }
+  await dragIntoFrame(chip(selected[1]));
+  await page.waitForFunction(id=>Object.entries(localStorage).some(([k,v])=>k.endsWith(':album.v1')&&JSON.parse(v).spreads[0].left.boxes[0].id===id),selected[1]);
+  assert.equal(await input(page,'photo').inputValue(),selected[1]);
+  assert.deepEqual(await page.evaluate(()=>window.dragPublic),{text:'Album photo',types:['text/plain']});
+  assert.deepEqual(JSON.parse(await archive()).proofs,beforeDrag.proofs,'draft drag cannot change frozen images or decisions');
+
+  // A formerly permitted source becomes unavailable through an ordinary
+  // local Gallery v3 approval made in another tab, not a forged app call.
+  const nextGallery=await context.newPage();nextGallery.on('pageerror',e=>errors.push(e.message));
+  await nextGallery.goto(origin+'/web/#gallery');
+  await nextGallery.getByRole('button',{name:'Couple',exact:true}).click();
+  await nextGallery.getByRole('button',{name:new RegExp('^Select '+names[0])}).click();
+  await nextGallery.getByRole('button',{name:'Review and approve',exact:true}).click();
+  await nextGallery.getByRole('button',{name:'Approve 2 proofs',exact:true}).click();
+  await wait(nextGallery,/Approved revision 3/);await nextGallery.close();
+  const beforeStale=await archive();
+  await dragIntoFrame(chip(selected[0]));
+  await wait(page,/The gallery selection changed. Choose a current photo/);
+  await wait(page,/Couple-approved selection · Gallery v3/);
+  assert.equal(await chip(selected[0]).count(),0);
+  assert.deepEqual(await photoOptions(),await chips.evaluateAll(els=>els.map(x=>x.dataset.alDragPhoto)));
+  assert.equal(await archive(),beforeStale,'a stale drag may refresh the source but must not write the draft');
+  for(const width of [390,320]){
+   await page.setViewportSize({width,height:820});
+   assert.equal(await input(page,'photo').isVisible(),true);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  const keyboardChoice=(await photoOptions()).find(id=>id!==selected[1]);
+  const pickByKeyboard=input(page,'photo');
+  await pickByKeyboard.focus();
+  const choiceIndex=(await photoOptions()).indexOf(keyboardChoice);
+  await pickByKeyboard.press(choiceIndex===0?'ArrowUp':'ArrowDown');
+  await page.waitForFunction(id=>Object.entries(localStorage).some(([k,v])=>k.endsWith(':album.v1')&&JSON.parse(v).spreads[0].left.boxes[0].id===id),keyboardChoice);
+  assert.deepEqual(JSON.parse(await archive()).proofs,beforeDrag.proofs);
+  await act(page,'proofs').click();
+  await wait(page,/Gallery v1 · 1\/2 spreads approved/);
+  await page.waitForFunction(()=>!document.querySelector('[data-act=print]').disabled);
+  assert.equal(await tray.count(),0);
+  const [afterDragPdf]=await download(out,page,()=>act(page,'print').click(),'after-drag.pdf');
+  const [afterDragHtml]=await download(out,page,()=>act(page,'portable').click(),'after-drag.html');
+  assert.equal(sha(await fs.readFile(afterDragPdf)),sha(pdfBytes),'draft dragging must not change actual earlier PDF bytes');
+  assert.equal(sha(await fs.readFile(afterDragHtml)),sha(await fs.readFile(html)),'draft dragging must not change actual earlier portable proof bytes');
+  console.log('6. Native draft drag uses the same approved photo IDs, carries no filename, rejects external and stale choices, and leaves the mobile keyboard picker and frozen proof files intact.');
   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
   console.log('4. Failed import left no approval; retry after true Chromium restart worked, replay was rejected, second restart kept review and the byte-identical PDF.');
   console.log('5. Stale editor caught a newer selection made in another tab; the new proof is unapproved and the old proof remains bound to Gallery v1.');
-  console.log('PASS: 5 end-to-end stages; zero uncaught browser errors and zero external network requests; PDF SHA-256 '+sha(pdfBytes));
+  console.log('PASS: 6 end-to-end stages; zero uncaught browser errors and zero external network requests; PDF SHA-256 '+sha(pdfBytes));
  }finally{
   try{if(context)await context.close();if(browser)await browser.close();}
   finally{

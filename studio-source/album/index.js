@@ -29,7 +29,7 @@ export function mountAlbum(root,ctx={}) {
  const identity=a=>JSON.stringify(a??null), lockKey='shubhavele-album-v1:'+pid;
  const initial=load();
  let state=validAlbum(initial)?initial:album(project.title||'Wedding album'),expected=identity(initial),conflicted=false;
- let renderedReview=null;
+ let renderedReview=null,trayOpen=false,dragEpoch=0,dragged=null;
  let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),missingRevision='',srcMode='gallery',photoSelection=null,msg='',busy=false,reviewPending=false,gone=false,gen=0,fetchN=0,urls=[];
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
@@ -119,6 +119,50 @@ export function mountAlbum(root,ctx={}) {
   if(!gone)draw();
  }
  const sourceText=()=>srcMode==='approved'?'Couple-approved selection'+galleryVersion(photoSelection):srcMode==='sample'?'Illustrative sample photos':'Gallery photos · not an approved selection';
+ const photoLabel=p=>(p.ceremony?p.ceremony+' · ':'')+p.name;
+ const dragList=()=>Array.from(photos.values(),p=>'<li draggable="true" data-al-drag-photo="'+E(p.id)+'" style="cursor:grab;overflow-wrap:anywhere">'+E(photoLabel(p))+'</li>').join('');
+ const photoTray=()=>ctx.getAlbumSource&&photos.size?
+  '<details class="al-wide" data-al-photo-tray '+(trayOpen?'open':'')+'><summary style="cursor:pointer;min-height:44px;padding:.55rem 0">Drag a photo to a frame</summary><p class="al-sub">Using touch or keyboard? Choose Photo for frame above.</p><ul class="al-feed" aria-label="Project photos for dragging">'+(trayOpen?dragList():'')+'</ul></details>':'';
+ function trayToggled(e){
+  if(!e.target.matches('[data-al-photo-tray]')||!host.contains(e.target))return;
+  trayOpen=e.target.open;
+  const list=e.target.querySelector('ul');
+  if(trayOpen&&!list.children.length)list.innerHTML=dragList();
+ }
+ function clearDrag(){dragged=null;}
+ function dragStart(e){
+  const entry=e.target.closest('[data-al-drag-photo]'),id=entry?.dataset.alDragPhoto;
+  if(tab!=='edit'||busy||reviewPending||conflicted||!entry||!host.contains(entry)||!photos.has(id)||!e.dataTransfer)return;
+  dragged={id,epoch:++dragEpoch};
+  e.dataTransfer.effectAllowed='copy';
+  // A drag export carries neither the file nor its name, URL, or project ID.
+  e.dataTransfer.clearData();e.dataTransfer.setData('text/plain','Album photo');
+ }
+ function dropFrame(e){
+  if(!dragged||dragged.epoch!==dragEpoch||busy||reviewPending||conflicted||!photos.has(dragged.id))return null;
+  const hit=e.target.closest('.al-stage [data-act="frame"]'),leaf=hit?.dataset.side,i=Number(hit?.dataset.i),s=state.spreads[cur];
+  return hit&&activePages(s).includes(leaf)&&Number.isInteger(i)&&i>=0&&i<activeBoxes(s[leaf]).length?{s,leaf,i}:null;
+ }
+ function dragOver(e){
+  if(tab!=='edit'||!e.target.closest('.al-stage'))return;
+  e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=dropFrame(e)?'copy':'none';
+ }
+ async function dropPhoto(e){
+  if(tab!=='edit'||!e.target.closest('.al-stage'))return;
+  e.preventDefault();
+  // Do not interpret external drag data as a project photo.
+  const target=dropFrame(e),job=dragged;clearDrag();if(!target||!job)return;
+  const {s,leaf,i}=target,snapshot=JSON.stringify(s[leaf].boxes[i]);
+  const current=()=>!gone&&job.epoch===dragEpoch&&!busy&&!reviewPending&&!conflicted&&JSON.stringify(s[leaf].boxes[i])===snapshot;
+  try{
+   const latest=await currentSource();if(!current())return;
+   const identical=latest.mode===srcMode&&selectionKey(latest.selection)===selectionKey(photoSelection)&&
+    latest.photos.size===photos.size&&[...photos.keys()].every(id=>latest.photos.has(id))&&latest.photos.get(job.id)?.src===photos.get(job.id)?.src;
+   if(!identical){++fetchN;useSource(latest);note('The gallery selection changed. Choose a current photo before placing it.');draw();return;}
+   side=leaf;which=i;setFrame(s[side],which,job.id);
+   note('Photo placed in the working copy.');changed();
+  }catch{if(current())note('Could not check the project photos. Open the gallery and try again.');}
+ }
  const shown=()=>state.proofs.find(p=>p.id===rev);
  const reviewInput=key=>host.querySelector('[data-input="'+key+'"]');
  const reviewText=()=>({reviewer:reviewInput('reviewer')?.value||'',comment:reviewInput('comment')?.value||''});
@@ -127,7 +171,7 @@ export function mountAlbum(root,ctx={}) {
   const {reviewer,comment}=reviewText();
   return !(reviewer.trim()||comment.trim())||window.confirm('Open '+destination+' without saving this review text?');
  }
- function draw(){if(gone)return;const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
+ function draw(){if(gone)return;++dragEpoch;clearDrag();const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
  const spreadId=tab==='proofs'&&p?.snapshot.spreads[Math.min(ri,p.snapshot.spreads.length-1)]?.id;
  const nextReview=spreadId?JSON.stringify([p.id,spreadId]):null;
  // Export and other redraws must not clear the form, but no unsaved review
@@ -138,7 +182,7 @@ export function mountAlbum(root,ctx={}) {
  '<div class="al-save-conflict" data-album-conflict '+(conflicted?'':'hidden')+'><p><strong>A newer copy is saved.</strong> Your unsaved edits are still in this tab. Copy anything you need before reopening.</p>'+btn('reopen-album','Reopen saved album')+'</div>';
  if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');if(pendingText)setReviewText(pendingText);return;}
  const b=s[side].boxes[which],ratio=FORMATS[state.format].ratio;
- host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,(p.ceremony?p.ceremony+' · ':'')+p.name])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p></div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div>';}
+ host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,photoLabel(p)])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p>'+photoTray()+'</div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div>';}
  function proofView(p){
  const rs=p.snapshot.spreads;ri=Math.min(ri,rs.length-1);const s=rs[ri],sum=summary(p),ready=proofPhotos.size===Object.keys(p.assets).length,a=p.reviews[s.id]||[];
  const statuses=rs.map(v=>status(p,v.id)),changes=statuses.filter(v=>v==='changes').length,pending=statuses.filter(v=>v==='pending').length;
@@ -278,6 +322,9 @@ export function mountAlbum(root,ctx={}) {
   }catch(err){note(err?.message||'Could not save this edit.');}
  }
  host.addEventListener('change',change);host.addEventListener('input',liveCrop);host.addEventListener('click',handle);
+ host.addEventListener('toggle',trayToggled,true);
+ host.addEventListener('dragstart',dragStart);host.addEventListener('dragover',dragOver);
+ host.addEventListener('drop',dropPhoto);host.addEventListener('dragend',clearDrag);
  document.addEventListener('studio:photos',sync);document.addEventListener('studio:approved',sync);draw();sync();
- return ()=>{gone=true;++gen;release();document.removeEventListener('studio:photos',sync);document.removeEventListener('studio:approved',sync);host.removeEventListener('change',change);host.removeEventListener('input',liveCrop);host.removeEventListener('click',handle);host.remove();};
+ return ()=>{gone=true;++gen;release();document.removeEventListener('studio:photos',sync);document.removeEventListener('studio:approved',sync);host.removeEventListener('change',change);host.removeEventListener('input',liveCrop);host.removeEventListener('click',handle);host.removeEventListener('toggle',trayToggled,true);host.removeEventListener('dragstart',dragStart);host.removeEventListener('dragover',dragOver);host.removeEventListener('drop',dropPhoto);host.removeEventListener('dragend',clearDrag);host.remove();};
 }
