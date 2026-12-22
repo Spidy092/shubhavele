@@ -72,7 +72,10 @@ function teamScreen(){
   const el=id=>document.getElementById(id), say=msg=>el('result').textContent=msg;
   let state=null, epoch=0, busy=false, verified=false;
   function forget(){el('link').value='';el('delivery').hidden=true;}
-  function clear(){state=null;el('action').hidden=true;el('replace').checked=false;forget();}
+  function clear(){
+    state=null;el('action').hidden=true;el('replace').checked=false;
+    el('heading').textContent='';el('summary').textContent='';forget();
+  }
   function refreshButton(){
     const usable=state&&['pending','expired','issued'].includes(state.activationStatus);
     el('issue').hidden=!usable;
@@ -113,9 +116,15 @@ function teamScreen(){
   }
   el('retry-access').onclick=gate;
   function fail(e){
+    if(e.status===401||e.status===403){
+      hide();
+      const retry=el('retry-access');retry.hidden=false;
+      say(e.status===401?'Your team access could not be confirmed. Sign in with your verified team account, then choose Retry access.':
+        'Your team access could not be confirmed. Check your fulfilment team access, then choose Retry access.');
+      retry.focus();return;
+    }
     clear();
-    if(e.status===401||e.status===403){verified=false;el('team').hidden=true;say('Your team access could not be confirmed. Sign in and reload.');}
-    else if(e.status===409)say('The purchase or activation has changed. Verify the details and prepare the studio again. No replacement is automatic.');
+    if(e.status===409)say('The purchase or activation has changed. Verify the details and prepare the studio again. No replacement is automatic.');
     else say('The result could not be confirmed. Prepare the studio again to check its current state before replacing a link.');
   }
   el('prepare').addEventListener('input',()=>{epoch++;busy=false;clear();say('Details changed. Prepare this studio before issuing a link.');});
