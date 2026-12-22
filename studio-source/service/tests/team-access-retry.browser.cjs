@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 
 const subject='fixture-team-operator',owner='fixture-verified-studio-owner',purchase='fixture-verified-purchase';
 const label='Fixture Purchased Studio',name='fixture-team-access',svc=path.resolve(__dirname,'..');
-test('Team Desk clears old purchase context and checks access again without replaying a refused issue',{
+test('Team Desk recovers from authorization loss and a lost issue reply without automatic writes',{
  timeout:90000,
 },async()=>{
  let worker,browser;
@@ -105,6 +105,54 @@ test('Team Desk clears old purchase context and checks access again without repl
   assert.equal(await page.evaluate(()=>document.activeElement.id),'retry-access');
   assert.equal(mutations.length,3,'Retry access never performs a purchase or activation write');
   assert.deepEqual(await db.prepare('SELECT studio_id,generation,token_digest FROM photo_owner_activations').first(),before);
+  // Recover the existing synthetic session and exercise an ordinary lost
+  // reply AFTER the actual one-use activation issue committed locally.
+  await ctx.addCookies([{name:'fixture-team',value:'yes',url:origin}]);
+  await retry.press('Enter');await awaitStatus('Enter the verified purchase details.');
+  await input.fill(label);await page.getByLabel('Purchase reference').fill(purchase);
+  await page.getByLabel('Verified owner account ID').fill(owner);
+  const prepare=page.getByRole('button',{name:'Prepare purchased studio'});
+  await prepare.click();await awaitStatus('Purchase checked.');
+  const issueURL=origin+'/api/team/studios/'+before.studio_id+'/activation';
+  let issuedStatus;
+  await page.route(issueURL,async route=>{
+   const upstream=await route.fetch();issuedStatus=upstream.status();
+   await upstream.dispose(); // Do not retain or inspect the secret response.
+   await route.abort('failed');
+  },{times:1});
+  const activation=()=>db.prepare('SELECT generation,token_digest IS NOT NULL AS has_link,used_at FROM photo_owner_activations WHERE studio_id=?')
+   .bind(before.studio_id).first();
+  const events=async()=>(await db.prepare('SELECT generation,kind FROM photo_owner_activation_events WHERE studio_id=? ORDER BY generation,kind')
+   .bind(before.studio_id).all()).results;
+  const writesBeforeLost=mutations.length;
+  await page.getByRole('button',{name:'Issue 24-hour link'}).click();
+  await awaitStatus('The result could not be confirmed.');
+  assert.equal(issuedStatus,201);
+  assert.deepEqual(await activation(),{generation:1,has_link:1,used_at:null});
+  assert.deepEqual(await events(),[{generation:1,kind:'issued'}]);
+  assert.equal(mutations.length,writesBeforeLost+1);
+  assert.equal(await page.locator('#link').inputValue(),'');
+  assert.equal(await page.locator('#action').isVisible(),false);
+  assert.equal(await input.inputValue(),label,'the verified selection is still available for a manual status recovery');
+
+  await prepare.click();await awaitStatus('Purchase checked.');
+  assert.match(await page.locator('#summary').textContent(),/A link has already been issued/);
+  const replace=page.getByRole('button',{name:'Replace previous link'});
+  assert.equal(await replace.isDisabled(),true);
+  assert.equal(await page.locator('#link').inputValue(),'','re-reading status cannot recover a raw activation link');
+  assert.deepEqual(await events(),[{generation:1,kind:'issued'}]);
+  assert.equal(mutations.length,writesBeforeLost+2);
+  await page.getByRole('checkbox',{name:'I understand the previous link will stop working.'}).check();
+  assert.equal(await replace.isEnabled(),true);
+  await replace.click();await awaitStatus('Link ready.');
+  assert.deepEqual(await activation(),{generation:2,has_link:1,used_at:null});
+  assert.deepEqual(await events(),[{generation:1,kind:'issued'},{generation:2,kind:'issued'}]);
+  assert.equal(mutations.length,writesBeforeLost+3);
+  const activeMembers=await db.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?')
+   .bind(before.studio_id).first('n');
+  assert.equal(activeMembers,0,'issue/recovery never confers studio membership');
+  await page.getByRole('button',{name:'Hide link'}).click();
+  assert.equal(await page.locator('#link').inputValue(),'');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(egress,[]);assert.deepEqual(failures,[]);
  }finally{await browser?.close();await worker?.dispose();}
