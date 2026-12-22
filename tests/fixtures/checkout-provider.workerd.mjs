@@ -6,6 +6,10 @@ export function checkoutFixture(application) {
   let statusReads = 0;
   let captureReads = 0;
   const findBySession = (session) => [...orders.values()].find(row => row.payment_session_id === session);
+  const capturedPayment = row => ({
+    order_id: row.order_id, payment_currency: row.order_currency, payment_amount: row.order_amount,
+    cf_payment_id: row.cf_payment_id, payment_status: 'SUCCESS', is_captured: true,
+  });
   const checkoutPage = (row) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Local checkout fixture</title><h1>Local checkout fixture</h1>
 <p>INR ${row.order_amount.toFixed(2)}</p><form method="post" action="/__fixture/pay">
@@ -33,7 +37,7 @@ export function checkoutFixture(application) {
       creates++;
       return Response.json({ ...row, order_status: 'ACTIVE' });
     }
-    const match = url.pathname.match(/^\/pg\/orders\/(shv_[a-f0-9]{32})(\/payments)?$/);
+    const match = url.pathname.match(/^\/pg\/orders\/(shv_[a-f0-9]{32})(\/payments(?:\/([0-9]+))?)?$/);
     const row = match && orders.get(match[1]);
     if (!row || options?.method !== 'GET') return Response.json({}, { status: 404 });
     if (!match[2]) {
@@ -41,10 +45,11 @@ export function checkoutFixture(application) {
       return Response.json({ ...row, order_status: row.paid ? 'PAID' : 'ACTIVE' });
     }
     captureReads++;
-    return Response.json(row.paid ? [{
-      order_id: row.order_id, payment_currency: row.order_currency, payment_amount: row.order_amount,
-      cf_payment_id: row.cf_payment_id, payment_status: 'SUCCESS', is_captured: true,
-    }] : []);
+    if (match[3]) {
+      return row.paid && match[3] === String(row.cf_payment_id)
+        ? Response.json(capturedPayment(row)) : new Response(null, { status: 404 });
+    }
+    return Response.json(row.paid ? [capturedPayment(row)] : []);
   };
 
   return {
@@ -73,6 +78,14 @@ export function checkoutFixture(application) {
       }
       // Only reachable through the Node test's direct Worker stub, not the browser proxy.
       if (url.pathname === '/__fixture/evidence') return Response.json({ creates, confirmations, statusReads, captureReads });
+      if (url.origin === env.APP_ORIGIN && url.pathname === '/__fixture/delayed-notice' && req.method === 'GET') {
+        const row = orders.get(url.searchParams.get('order'));
+        if (!row?.paid) return new Response(null, { status: 404 });
+        return Response.json({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: {
+          order: { order_id: row.order_id, order_amount: row.order_amount, order_currency: row.order_currency },
+          payment: capturedPayment(row),
+        } });
+      }
       if (url.pathname === '/__fixture/run-publication' && req.method === 'POST') {
         const tasks = [];
         await application.scheduled({}, env, { waitUntil(promise) { tasks.push(promise); } });

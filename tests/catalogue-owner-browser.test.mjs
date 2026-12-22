@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
@@ -94,12 +95,18 @@ async function catalogueOwner(t, withCheckout) {
   const worker = await mf.getWorker('catalogue-owner');
   const delivery = withCheckout ? await mf.getWorker('catalogue-delivery') : null;
   const backendWrites = [];
+  let intentionallyAbandonedReturn = null, interceptedReturns = 0;
   server.on('request', async (req, res) => {
     try {
       const requestOrigin = (withCheckout ? 'https' : 'http') + '://' + req.headers.host;
       const url = new URL(req.url, requestOrigin);
       if (url.origin !== requestOrigin || (requestOrigin !== origin && requestOrigin !== providerOrigin)) {
         res.writeHead(404).end();
+        return;
+      }
+      if (requestOrigin === origin && url.href === intentionallyAbandonedReturn) {
+        interceptedReturns++;
+        res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
         return;
       }
       const name = url.pathname;
@@ -243,7 +250,14 @@ async function catalogueOwner(t, withCheckout) {
   assert.equal(backendWrites.filter(name => name.endsWith('/claim-local')).length, 1);
   assert.ok(!backendWrites.some(name => /\/(?:orders|publish)\/?$/.test(name)));
   return { page, context, browser, worker, db, origin, providerOrigin, id, href, privatePage, backendWrites,
-    sdkLoads: () => sdkLoads, readCapturedMail: message => readAuthEmail(bindings, message) };
+    sdkLoads: () => sdkLoads, readCapturedMail: message => readAuthEmail(bindings, message),
+    leaveCheckoutReturnUnloaded(orderId) {
+      assert.ok(withCheckout);
+      assert.match(orderId, /^shv_[a-f0-9]{32}$/);
+      intentionallyAbandonedReturn = origin + '/app/?order_id=' + orderId;
+      return intentionallyAbandonedReturn;
+    },
+    interceptedReturns: () => interceptedReturns };
 }
 
 test('choose Naadu from the real catalogue, preview without signing in, claim and reopen as the owner', { timeout: 100_000 },
@@ -540,4 +554,121 @@ test('unpaid return, explicit resume and pending confirmation preserve the same 
   assert.equal(f.backendWrites.filter(name => name === orders).length, 2, 'new checkout followed by one explicit resume');
   assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
   assert.equal(f.sdkLoads(), 2);
+});
+
+test('AT-C04 recovers the original paid order after an abandoned checkout return and delayed capture', { timeout: 120_000 }, async t => {
+  const f = await catalogueOwner(t, true);
+  const { page, db, origin, providerOrigin, context, worker } = f;
+  await f.privatePage.close();
+  const invitationPath = '/api/invitations/' + f.id;
+  const orders = invitationPath + '/orders';
+  const titleA = 'A private invitation';
+  const titleB = 'Later private draft after leaving checkout';
+  const stats = async () => (await worker.fetch(origin + '/__fixture/evidence')).json();
+  const counts = async () => Promise.all(['payment_orders', 'payment_captures', 'entitlements', 'publication_jobs']
+    .map(table => db.prepare('SELECT count(*) AS n FROM ' + table).first('n')));
+  const orderResponse = page.waitForResponse(response => response.url() === origin + orders && response.request().method() === 'POST');
+  await page.locator('#checkout').getByLabel('Customer phone').fill('9000000000');
+  await page.getByRole('button', { name: 'Continue to checkout' }).click();
+  const initial = await orderResponse;
+  assert.equal(initial.status(), 200);
+  const order = await initial.json();
+  assert.equal(order.status, 'active');
+  assert.equal(order.entitled, false);
+  assert.match(order.paymentSessionId, /^local_shv_[a-f0-9]{32}$/);
+  await expect(page).toHaveURL(providerOrigin + '/__fixture/checkout?session=' + order.paymentSessionId);
+  assert.deepEqual(await counts(), [1, 0, 0, 0]);
+
+  // Intercept the exit redirect before it reaches the app, return an empty
+  // response so no dashboard document loads, then abandon the provider tab.
+  const abandoned = f.leaveCheckoutReturnUnloaded(order.orderId);
+  const dropped = page.waitForResponse(response => response.url() === abandoned, { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Return without paying' }).click({ noWaitAfter: true });
+  assert.equal((await dropped).status(), 204);
+  assert.equal(f.interceptedReturns(), 1);
+  await page.close();
+  // Use the same owner's ordinary authenticated API to save a later draft
+  // without navigating either the abandoned callback or a dashboard.
+  const owned = await context.request.get(origin + invitationPath);
+  assert.equal(owned.status(), 200);
+  const current = await owned.json();
+  assert.equal(current.draft.title, titleA);
+  const edited = await context.request.put(origin + invitationPath, {
+    headers: { origin }, data: { version: current.version, draft: { ...current.draft, title: titleB } },
+  });
+  assert.equal(edited.status(), 200);
+  assert.equal((await edited.json()).draft.title, titleB);
+  const ownerSession = await context.storageState();
+  await context.close();
+  assert.equal(f.browser.contexts().length, 0, 'no browser context was open for the delayed notification');
+  const exactOrderRoute = '/api/orders/' + order.orderId;
+  assert.equal(f.backendWrites.filter(path => path === exactOrderRoute).length, 0);
+  assert.deepEqual(await stats(), { creates: 1, confirmations: 0, statusReads: 0, captureReads: 0 });
+  assert.deepEqual(await counts(), [1, 0, 0, 0]);
+
+  // The fictional gateway settles the original attempt and emits a valid
+  // timestamped notice using its known local key, without any browser return.
+  const providerNotice = await worker.fetch(providerOrigin + '/__fixture/pay', {
+    method: 'POST', redirect: 'manual', headers: { origin: providerOrigin },
+    body: new URLSearchParams({ session: order.paymentSessionId }),
+  });
+  assert.equal(providerNotice.status, 303);
+  await providerNotice.body?.cancel();
+  const prepared = await worker.fetch(origin + '/__fixture/delayed-notice?order=' + order.orderId);
+  assert.equal(prepared.status, 200);
+  const raw = await prepared.text();
+  assert.equal(JSON.parse(raw).data.order.order_id, order.orderId);
+  const timestamp = String(Date.now());
+  const webhook = await worker.fetch(origin + '/api/webhooks/cashfree', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-webhook-timestamp': timestamp,
+      'x-webhook-signature': createHmac('sha256', 'local-checkout-fixture-secret').update(timestamp).update(raw).digest('base64') },
+    body: raw,
+  });
+  assert.equal(webhook.status, 200);
+  assert.deepEqual(await webhook.json(), { received: true, verified: true });
+  assert.equal(f.browser.contexts().length, 0);
+  assert.deepEqual(await counts(), [1, 1, 1, 1]);
+  const job = await db.prepare('SELECT generation,revision_id,work_state FROM publication_jobs WHERE invitation_id=?').bind(f.id).first();
+  assert.deepEqual(job, { generation: 1, revision_id: order.revisionId, work_state: 'queued' });
+  const { public_id: publicId } = await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(f.id).first();
+
+  const reopenedOwner = await f.browser.newContext({
+    storageState: ownerSession, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', ignoreHTTPSErrors: true,
+  });
+  t.after(() => reopenedOwner.close());
+  await reopenedOwner.route('**/*', route => new URL(route.request().url()).origin === origin
+    ? route.continue() : route.abort('blockedbyclient'));
+  const dashboard = await reopenedOwner.newPage();
+  await dashboard.goto(origin + f.href);
+  await expect(dashboard.locator('#editor').getByLabel('Invitation title')).toHaveValue(titleB);
+  await expect(dashboard.locator('#payment-status')).toContainText('Payment confirmed');
+  const guestLink = dashboard.getByRole('link', { name: 'Open permanent invitation' });
+  await expect(guestLink).toBeHidden();
+  await expect(dashboard.getByRole('button', { name: 'Continue to checkout' })).toBeHidden();
+  await expect(dashboard.getByRole('button', { name: 'Resume existing checkout' })).toBeHidden();
+  const signedOut = await f.browser.newContext({ ignoreHTTPSErrors: true });
+  await signedOut.route('**/*', route => new URL(route.request().url()).origin === origin
+    ? route.continue() : route.abort('blockedbyclient'));
+  try {
+    const guest = await signedOut.newPage();
+    const publicPath = origin + '/i/' + publicId + '/';
+    assert.equal((await guest.goto(publicPath)).status(), 404);
+    const work = await worker.fetch(origin + '/__fixture/run-publication', { method: 'POST' });
+    assert.equal(work.status, 200);
+    await work.body?.cancel();
+    await dashboard.getByRole('button', { name: 'Check publishing status' }).click();
+    await expect(guestLink).toHaveAttribute('href', publicPath);
+    assert.equal((await guest.goto(publicPath)).status(), 200);
+    await expect(guest.getByText(titleA, { exact: true })).toBeVisible();
+    await expect(guest.getByText(titleB, { exact: true })).toHaveCount(0);
+    await expect(dashboard.locator('#editor').getByLabel('Invitation title')).toHaveValue(titleB);
+    assert.deepEqual(await signedOut.cookies(origin), []);
+  } finally {
+    await signedOut.close();
+  }
+  assert.deepEqual(await counts(), [1, 1, 1, 1]);
+  assert.equal(f.backendWrites.filter(path => path === orders).length, 1);
+  assert.equal(f.backendWrites.filter(path => path === exactOrderRoute).length, 0);
+  assert.equal(f.sdkLoads(), 1);
+  assert.deepEqual(await stats(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
 });
