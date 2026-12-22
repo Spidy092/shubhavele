@@ -567,6 +567,102 @@ for(const hold of ['all new checkouts','this frozen order'] as const)test('an ex
   expect(sdkRequests).toBe(0);
 });
 
+test('a transient first payment return read can retry that exact older order without opening checkout',async({page})=>{
+  const fixture=samplePage(page,{gate:true});
+  await fixture.operation;
+  const original='shv_'+'9'.repeat(32);
+  const orderStatusPath='/api/orders/'+original;
+  const methodSequence:string[]=[];
+  let sdkRequests=0;
+  await page.route('**/api/invitations',route=>reply(route,{invitations:[
+    {id:'newer-listed-invite',version:2,draft:{...initial,title:'Newer saved invitation'}},
+  ]}));
+  await page.route('**'+orderStatusPath,route=>{
+    const method=route.request().method();
+    methodSequence.push(method);
+    if(methodSequence.length===1)return reply(route,{error:'temporary_failure'},503);
+    return reply(route,{orderId:original,invitationId:demoId,status:method==='POST'?'paid':'active',
+      amountPaisa:10000,currency:'INR',entitled:method==='POST'});
+  });
+  await page.route('https://sdk.cashfree.com/js/v3/cashfree.js',route=>{sdkRequests++;return route.abort();});
+  await page.goto('/app/?order_id='+original);
+  const retry=page.getByRole('button',{name:'Check this payment again'});
+  await expect(retry).toBeVisible();
+  await expect(retry).toBeFocused();
+  await expect(page.getByLabel('Invitation title')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  expect(methodSequence).toEqual(['GET']);
+  await retry.click();
+  await expect(page.getByLabel('Invitation title')).toHaveValue(initial.title);
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed. You do not need to pay again.');
+  await expect(retry).toBeHidden();
+  await expect(page.getByRole('button',{name:'Resume existing checkout'})).toBeHidden();
+  expect(methodSequence).toEqual(['GET','GET','POST']);
+  expect(fixture.requests.filter(row=>row.method==='POST'&&row.path.endsWith('/orders'))).toEqual([]);
+  expect(sdkRequests).toBe(0);
+});
+
+test('a late initial return read does not switch away from a deliberately selected invitation',async({page})=>{
+  const fixture=samplePage(page,{gate:true});
+  await fixture.operation;
+  const original='shv_'+'a'.repeat(32);
+  const other='different-private-invitation';
+  const orderPath='/api/orders/'+original;
+  const calls:string[]=[];
+  let release=()=>{};
+  const paused=new Promise<void>(resolve=>{release=resolve;});
+  const alternate={id:other,version:1,draft:{...initial,title:'Different saved invitation'}};
+  await page.route('**/api/invitations',route=>reply(route,{invitations:[alternate]}));
+  await page.route('**/api/invitations/'+other,route=>reply(route,alternate));
+  await page.route('**/api/invitations/'+other+'/publication',route=>reply(route,{state:'not-published',entitled:false,url:null,pending:null}));
+  await page.route('**/api/invitations/'+other+'/orders',route=>reply(route,{order:null}));
+  await page.route('**'+orderPath,async route=>{
+    const method=route.request().method();
+    calls.push(method);
+    if(calls.length===1)await paused;
+    return reply(route,{orderId:original,invitationId:demoId,status:method==='POST'?'paid':'active',
+      amountPaisa:10000,currency:'INR',entitled:method==='POST'});
+  });
+  await page.goto('/app/?order_id='+original);
+  await expect.poll(()=>[...calls]).toEqual(['GET']);
+  await page.getByRole('button',{name:'Different saved invitation'}).click();
+  await expect(page.getByLabel('Invitation title')).toHaveValue('Different saved invitation');
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  release();
+  const retry=page.getByRole('button',{name:'Check this payment again'});
+  await expect(retry).toBeVisible();
+  await expect(retry).not.toBeFocused();
+  await expect(page.getByLabel('Invitation title')).toHaveValue('Different saved invitation');
+  expect(calls).toEqual(['GET']);
+  await retry.click();
+  await expect(page.getByLabel('Invitation title')).toHaveValue(initial.title);
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  expect(calls).toEqual(['GET','GET','POST']);
+  expect(fixture.requests.filter(row=>row.method==='POST'&&row.path.endsWith('/orders'))).toEqual([]);
+});
+
+test('a returned order mismatch does not open an invitation or POST for payment verification',async({page})=>{
+  const fixture=samplePage(page,{gate:true});
+  await fixture.operation;
+  const original='shv_'+'b'.repeat(32);
+  const calls:string[]=[];
+  await page.route('**/api/orders/'+original,route=>{
+    calls.push(route.request().method());
+    return calls.length===1
+      ? reply(route,{orderId:'shv_'+'c'.repeat(32),invitationId:demoId,status:'active',amountPaisa:10000,currency:'INR'})
+      : reply(route,{error:'PAYMENT_ORDER_NOT_FOUND'},404);
+  });
+  await page.goto('/app/?order_id='+original);
+  const retry=page.getByRole('button',{name:'Check this payment again'});
+  await expect(retry).toBeVisible();
+  await expect(page.getByLabel('Invitation title')).toBeHidden();
+  await retry.click();
+  await expect(page.locator('#studio-error')).toContainText('This payment link couldn’t be opened.');
+  await expect(retry).toBeHidden();
+  expect(calls).toEqual(['GET','GET']);
+  expect(fixture.requests.filter(row=>row.path===path||row.path===path+'/orders')).toEqual([]);
+});
+
 test('payment return checks the original owned order even when its invitation is outside the latest list',async({page})=>{
   const api=samplePage(page,{gate:true});await api.operation;
   const chosen='shv_'+'3'.repeat(32);

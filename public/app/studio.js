@@ -40,6 +40,7 @@ const state = {
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
+  returnedPaymentPhase: null,
   correctionReview: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
@@ -221,6 +222,75 @@ function accountPanel(visible) {
   if (visible) $('account').focus();
   else $('show-account').focus();
 }
+function showReturnedPaymentPhase(phase, focus = false) {
+  state.returnedPaymentPhase = phase;
+  const panel = $('returned-payment-recovery');
+  if (panel) {
+    show(panel, Boolean(phase));
+    panel.setAttribute('aria-busy', String(phase === 'checking'));
+    $('returned-payment-note').textContent = phase === 'checking'
+      ? 'Checking the payment you returned from…'
+      : 'That payment couldn’t be checked yet. Check it again before starting another checkout.';
+    const retry = $('retry-returned-payment');
+    show(retry, phase === 'retry');
+    // The button is disabled by the shared busy handler while its request runs.
+    if (phase === 'retry' && focus) {
+      if (retry.disabled) $('returned-payment-heading').focus();
+      else retry.focus();
+    }
+  }
+  if (state.inv) renderPublication();
+}
+async function checkReturnedPayment({ requested = false } = {}) {
+  const signedInUser = state.user;
+  if (!signedInUser?.emailVerified || !returnedOrder || state.returnedPaymentPhase === 'checking') return;
+  if (!/^shv_[a-f0-9]{32}$/.test(returnedOrder)) {
+    tell('error', 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
+    return;
+  }
+  const startingSelection = state.choosing;
+  let expectedSelection = startingSelection;
+  const sameSelection = () => state.choosing === expectedSelection;
+  let opened = false;
+  showReturnedPaymentPhase('checking');
+  try {
+    const order = unwrap(await api(orderPath(returnedOrder)), 'order');
+    if (state.user !== signedInUser) return;
+    if (!sameSelection()) {
+      showReturnedPaymentPhase('retry');
+      return;
+    }
+    const invite = orderInviteId(order);
+    if (orderId(order) !== returnedOrder || !invite) throw new ApiError(502, {});
+    // The order endpoint verifies ownership, including invitations not in the recent list.
+    const opening = selectInvitation(invite, { order });
+    expectedSelection = state.choosing;
+    await opening;
+    if (state.user !== signedInUser) return;
+    if (state.inv?.id !== invite || state.order !== order) {
+      showReturnedPaymentPhase('retry');
+      return;
+    }
+    opened = true;
+    showReturnedPaymentPhase(null);
+    if (!serverPaid(order) && state.features.paymentCheckEnabled) await refreshOrder(true);
+  } catch (error) {
+    if (state.user !== signedInUser) return;
+    if (opened) {
+      if (sameSelection()) tell('error', publicError(error, 'This payment couldn’t be checked.'));
+      return;
+    }
+    const transient = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status);
+    if (transient) {
+      showReturnedPaymentPhase('retry', sameSelection() && (!state.inv || requested));
+    } else {
+      showReturnedPaymentPhase(null);
+      if (sameSelection()) {
+        tell('error', error.status === 401 ? publicError(error) : 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
+      }
+    }
+  }
+}
 async function loadSession() {
   let result;
   try { result = await api('/api/auth/get-session'); }
@@ -228,6 +298,8 @@ async function loadSession() {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
   state.user = result?.user?.id ? result.user : null;
+  state.returnedPaymentPhase = null;
+  show($('returned-payment-recovery'), false);
   show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
   show($('sign-out'), Boolean(state.user));
@@ -256,17 +328,7 @@ async function loadSession() {
   try { await loadInvites(); }
   catch (e) { tell('error', publicError(e, 'Your invitations couldn’t be loaded.')); }
   if (returnedOrder) {
-    try {
-      const order = unwrap(await api(orderPath(returnedOrder)), 'order');
-      const invite = orderInviteId(order);
-      if (invite) {
-        // The order endpoint already verified ownership. The dashboard only lists recent invitations.
-        await selectInvitation(invite, { order });
-        if (state.inv?.id === invite && state.order === order && !serverPaid(order) && state.features.paymentCheckEnabled) {
-          await refreshOrder(true);
-        }
-      } else showPaymentState(order, false);
-    } catch (e) { tell('error', publicError(e, 'This payment couldn’t be checked.')); }
+    await checkReturnedPayment();
   } else if (initialInvite) {
     // The recent list is bounded. The existing detail endpoint verifies ownership.
     const signedInUser = state.user;
@@ -1074,7 +1136,7 @@ function renderPublication() {
   const resume = matches && resumableCheckout(state.order);
   const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
-  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !state.returnedPaymentPhase
     && !paid && !state.paymentCheckNeedsRetry);
   checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
   const phone = checkoutForm.elements.namedItem('customerPhone');
@@ -1188,7 +1250,7 @@ async function checkout(event) {
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
-    if (!inv || !state.orderChecked || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
+    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
     const resume = resumableCheckout(prior);
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
@@ -1415,6 +1477,7 @@ document.addEventListener('click', (event) => {
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
     else if (action === 'refresh-payment') await refreshOrder(true);
+    else if (action === 'retry-returned-payment' && state.returnedPaymentPhase === 'retry') await checkReturnedPayment({ requested: true });
     else if (action === 'refresh-publication') await refreshPublication();
     else if (action === 'publish') await publishInvitation();
     else if (action === 'review-publication-correction') await reviewPublicationCorrection();

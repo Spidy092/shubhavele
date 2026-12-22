@@ -39,6 +39,12 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
 
+      <section id="returned-payment-recovery" class="studio-card" aria-labelledby="returned-payment-heading" hidden>
+        <h2 id="returned-payment-heading" tabindex="-1">Check your payment</h2>
+        <p id="returned-payment-note" role="status"></p>
+        <button id="retry-returned-payment" type="button" class="studio-button studio-primary" data-action="retry-returned-payment" hidden>Check this payment again</button>
+      </section>
+
       <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
         <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
         <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
