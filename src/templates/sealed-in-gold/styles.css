@@ -2053,6 +2053,8 @@ html:not(.js) [data-scratch-hint] {
 .sig-hero-names, .sig-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
 .sig-hero .sig-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
 .sig-hero:has([data-scene].opened) [data-open], .sig-hero [data-replay], .sig-hero [data-flip], .sig-hero [data-sig-spin] { display: none; }
+/* The in-page shortcut should not be a focus stop under the opening overlay. */
+body.sig-locked .sig-hero [data-sig-direct-details] { visibility: hidden; }
 .sig-scene-back { backface-visibility: hidden; visibility: hidden; }
 .sig-scene.flipped .sig-scene-back { visibility: visible; }
 .round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
