@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 
 const subject='fixture-team-operator',owner='fixture-verified-studio-owner',purchase='fixture-verified-purchase';
 const label='Fixture Purchased Studio',name='fixture-team-access',svc=path.resolve(__dirname,'..');
-test('Team Desk recovers from authorization loss and a lost issue reply without automatic writes',{
+test('Team Desk retains explicit activation and keeps issued links private across close and reopen',{
  timeout:90000,
 },async()=>{
  let worker,browser;
@@ -46,7 +46,7 @@ test('Team Desk recovers from authorization loss and a lost issue reply without 
    egress.push(url.origin);return route.abort();
   });
   const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));
-  page.on('request',r=>{if(r.method()==='POST')mutations.push(new URL(r.url()).pathname);});
+  ctx.on('request',r=>{if(r.method()==='POST')mutations.push(new URL(r.url()).pathname);});
   const team=page.locator('#team'),retry=page.getByRole('button',{name:'Retry access'});
   const input=page.getByLabel('Studio name'),result=page.getByRole('status');
   const awaitStatus=s=>page.waitForFunction(prefix=>document.getElementById('result').textContent.startsWith(prefix),s);
@@ -151,9 +151,71 @@ test('Team Desk recovers from authorization loss and a lost issue reply without 
   const activeMembers=await db.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?')
    .bind(before.studio_id).first('n');
   assert.equal(activeMembers,0,'issue/recovery never confers studio membership');
-  await page.getByRole('button',{name:'Hide link'}).click();
-  assert.equal(await page.locator('#link').inputValue(),'');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  // Close a real tab while the synthetic link is still visible, rather than
+  // asking the test to hide it or reading the raw token. Cookies stay in the
+  // same context, but the new Team Desk page has no copied form or link state.
+  assert.equal(await page.getByRole('button',{name:'Hide link'}).isVisible(),true);
+  assert.equal(await page.locator('#link').evaluate(input=>input.value.length>0),true);
+  assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+  const timing=()=>db.prepare('SELECT generation,issued_at,expires_at FROM photo_owner_activations WHERE studio_id=?')
+   .bind(before.studio_id).first();
+  const originalTiming=await timing(),writesBeforeReopen=mutations.length;
+  assert.equal(originalTiming.generation,2);
+  assert.equal(originalTiming.expires_at-originalTiming.issued_at,86400);
+  await page.close();
+  assert.equal(page.isClosed(),true);
+
+  async function reopenTeamDesk(){
+   const reopened=await ctx.newPage();reopened.on('pageerror',e=>failures.push(e.message));
+   await reopened.goto(origin+'/activate/team/');
+   await reopened.waitForFunction(()=>document.getElementById('result').textContent==='Enter the verified purchase details.');
+   assert.deepEqual(await reopened.locator('#prepare input').evaluateAll(fields=>fields.map(field=>field.value)),['','','']);
+   assert.equal(await reopened.locator('#action').isVisible(),false);
+   await noRawLink(reopened);
+   return reopened;
+  }
+  async function noRawLink(view){
+   assert.equal(await view.locator('#delivery').isVisible(),false);
+   assert.equal(await view.locator('#link').evaluate(input=>input.value.length),0);
+   assert.equal(/sa1_[a-f0-9]{64}/.test(await view.content()),false);
+  }
+  async function checkRecordedPurchase(view){
+   await view.getByLabel('Studio name').fill(label);
+   await view.getByLabel('Purchase reference').fill(purchase);
+   await view.getByLabel('Verified owner account ID').fill(owner);
+   await view.getByRole('button',{name:'Prepare purchased studio'}).click();
+   await view.waitForFunction(()=>document.getElementById('result').textContent==='Purchase checked.');
+   await noRawLink(view);
+   assert.equal(await view.getByRole('button',{name:'Replace previous link'}).isDisabled(),true);
+  }
+
+  const reopened=await reopenTeamDesk();
+  assert.equal(mutations.length,writesBeforeReopen);
+  assert.deepEqual(await timing(),originalTiming);
+  await checkRecordedPurchase(reopened);
+  const expiryText=await reopened.evaluate(seconds=>new Date(seconds*1000).toLocaleString(),originalTiming.expires_at);
+  assert.equal(await reopened.locator('#summary').textContent(),'A link has already been issued. Expires '+expiryText+'.');
+  assert.equal(mutations.length,writesBeforeReopen+1); // One deliberate idempotent check.
+  assert.deepEqual(await timing(),originalTiming);
+  assert.deepEqual(await events(),[{generation:1,kind:'issued'},{generation:2,kind:'issued'}]);
+  assert.equal(await reopened.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await reopened.close();
+
+  // Advance only this disposable fixture's issue/expiry ages. This is a
+  // closed-window metadata check, not a 24-hour wait or access policy change.
+  const elapsed=await db.prepare(`UPDATE photo_owner_activations SET issued_at=unixepoch()-86401,
+   expires_at=unixepoch()-1 WHERE studio_id=? AND generation=2
+   RETURNING generation,issued_at,expires_at`).bind(before.studio_id).first();
+  assert.equal(elapsed.expires_at-elapsed.issued_at,86400);
+  const afterExpiry=await reopenTeamDesk();
+  assert.equal(mutations.length,writesBeforeReopen+1);
+  await checkRecordedPurchase(afterExpiry);
+  assert.equal(await afterExpiry.locator('#summary').textContent(),'The previous link has expired.');
+  assert.equal(mutations.length,writesBeforeReopen+2);
+  assert.deepEqual(await timing(),elapsed);
+  assert.deepEqual(await events(),[{generation:1,kind:'issued'},{generation:2,kind:'issued'}]);
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?')
+   .bind(before.studio_id).first('n'),0);
   assert.deepEqual(egress,[]);assert.deepEqual(failures,[]);
  }finally{await browser?.close();await worker?.dispose();}
 });
