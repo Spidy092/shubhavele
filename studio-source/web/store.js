@@ -13,15 +13,21 @@ export const clients=()=>read('clients',[]);
 export const getActive=()=>read('active','');
 export const setActive=(id)=>write('active',id);
 export const fresh=(prefix)=>prefix+'-'+crypto.randomUUID();
+function assertClientLink(id){
+ if(id&&!clients().some(row=>row.id===id))
+  throw Error('This client is no longer available. Choose another client or select No client linked, then save again.');
+}
 export function createProject(p){
  const all=projects();
  if(all.some(row=>row.id===p.id))throw Error('This project already exists.');
+ assertClientLink(p.clientId);
  write('projects',[...all,p]);
 }
 export function updateProject(p){
  return projectWrite(p.id,()=>{
   const all=projects(),index=all.findIndex(row=>row.id===p.id);
   if(index<0)throw Error('This project is no longer available. Open Projects and choose another project.');
+  assertClientLink(p.clientId);
   all[index]=p;write('projects',all);
  });
 }
