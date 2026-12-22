@@ -120,9 +120,11 @@ function setSectionSaveLabel(node, message) {
   if (node.textContent !== label) node.textContent = label;
   node.classList.toggle('studio-error', message === 'Not saved' || message === 'Resolve conflict');
 }
-function setSave(message) {
+function setSave(message, { sectionRetry = false } = {}) {
   $('save-state').textContent = message;
-  for (const node of $('section-list').querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
+  const sections = $('section-list');
+  sections.toggleAttribute('data-section-retryable', sectionRetry);
+  for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
 }
 function setDraftSaveFailure(message = '') {
   const notice = $('draft-save-failure'), detail = $('draft-save-failure-message');
@@ -540,8 +542,9 @@ async function flushDraft() {
         show($('conflict'));
         setSave('Resolve conflict');
       } else {
-        setSave('Not saved');
         const status = error instanceof ApiError ? error.status : 0;
+        // Only transient failures can be retried here; validation, access and rate limits need a different action.
+        setSave('Not saved', { sectionRetry: status === 0 || status === 408 || (status >= 500 && status <= 599) });
         const message = status === 400 || status === 422
           ? 'Changes couldn’t be saved. Check the invitation fields and try again.'
           : [401, 403, 429].includes(status) ? publicError(error) : 'Changes couldn’t be saved. Try again.';
@@ -880,6 +883,9 @@ function renderSections({ resetUndo = false } = {}) {
     enabled.dataset.field = 'enabled';
     enabledLabel.append(enabled, document.createTextNode('Show this section'));
     const row = element('div', null, 'studio-actions');
+    row.tabIndex = -1;
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Section ' + (index + 1) + ' actions');
     const up = sectionButton('Move up', 'section-up', id);
     const down = sectionButton('Move down', 'section-down', id);
     const remove = sectionButton('Delete section', 'section-remove', id);
@@ -901,7 +907,11 @@ function renderSections({ resetUndo = false } = {}) {
     saveLabel.dataset.sectionSaveState = '';
     saveLabel.setAttribute('aria-hidden', 'true');
     setSectionSaveLabel(saveLabel, $('save-state').textContent);
-    row.append(saveLabel);
+    const retry = element('button', 'Retry saving', 'studio-button studio-section-save-retry');
+    retry.type = 'submit';
+    retry.setAttribute('form', 'draft-form');
+    retry.dataset.sectionSaveRetry = '';
+    row.append(saveLabel, retry);
     card.append(heading, titleLabel, textLabel, enabledLabel);
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
       if (sec.type === 'gallery') {
@@ -1614,10 +1624,16 @@ $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true })) { setSave('Not saved'); return; }
-  const retry = event.submitter?.id === 'draft-save-retry';
+  const submitter = event.submitter;
+  const sectionRetry = submitter?.hasAttribute('data-section-save-retry');
+  if (sectionRetry) {
+    if (!$('section-list').hasAttribute('data-section-retryable') || !state.dirty || state.flight || state.saveConflict || state.uploading) return;
+    submitter.closest('[role="group"]')?.focus({ preventScroll: true });
+  }
+  if (!ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
+  const retry = submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
-  void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry });
+  void busy(submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
 });
 $('cover-file').addEventListener('change', (event) => {
   const file = event.target.files?.[0];

@@ -56,6 +56,8 @@
 .studio-section-list .studio-row{gap:.35rem}
 .studio-section-save-state{display:none;min-width:0;max-width:100%;padding:.15rem .4rem;border-radius:.25rem}
 #section-list>[data-section]:focus-within .studio-section-save-state{display:inline-block}
+.studio-section-save-retry{display:none}
+#section-list[data-section-retryable]>[data-section]:focus-within .studio-section-save-retry{display:inline-flex}
 .studio-add-section{margin-top:.8rem;grid-template-columns:1fr auto;align-items:end}
 .studio-add-section button{align-self:end}
 .studio-invite-list button{width:100%;min-height:44px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:.35rem;overflow-wrap:anywhere}
