@@ -39,7 +39,10 @@ async function catalogueOwner(t, withCheckout) {
   await fs.access(path.join(dist, 'index.html'));
   const server = withCheckout ? await localTlsServer(t) : http.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  t.after(() => new Promise(resolve => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
   const port = server.address().port;
   const origin = (withCheckout ? 'https' : 'http') + '://127.0.0.1:' + port;
   const providerOrigin = withCheckout ? 'https://localhost:' + port : null;
@@ -239,7 +242,8 @@ async function catalogueOwner(t, withCheckout) {
   assert.equal((await db.prepare('SELECT count(*) AS n FROM invitations').first()).n, 1);
   assert.equal(backendWrites.filter(name => name.endsWith('/claim-local')).length, 1);
   assert.ok(!backendWrites.some(name => /\/(?:orders|publish)\/?$/.test(name)));
-  return { page, context, browser, worker, db, origin, providerOrigin, id, href, privatePage, backendWrites, sdkLoads: () => sdkLoads };
+  return { page, context, browser, worker, db, origin, providerOrigin, id, href, privatePage, backendWrites,
+    sdkLoads: () => sdkLoads, readCapturedMail: message => readAuthEmail(bindings, message) };
 }
 
 test('choose Naadu from the real catalogue, preview without signing in, claim and reopen as the owner', { timeout: 100_000 },
@@ -320,10 +324,91 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await expect(guest.getByText('Private edit while payment was open', { exact: true })).toHaveCount(0);
   await expect(guest.getByText('Private rehearsal', { exact: true })).toHaveCount(0);
   assert.deepEqual(await guestContext.cookies(f.origin), []);
-  assert.deepEqual(await (await f.worker.fetch(f.origin + '/__fixture/evidence')).json(), { creates: 1, confirmations: 1 });
+  assert.deepEqual(await (await f.worker.fetch(f.origin + '/__fixture/evidence')).json(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
   assert.equal(f.sdkLoads(), 1);
   assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 1);
   assert.equal(f.backendWrites.filter(name => name === '/api/orders/' + order.orderId).length, 1);
   assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
   assert.equal((await f.db.prepare('SELECT count(*) AS n FROM entitlements WHERE order_id=?').bind(order.orderId).first()).n, 1);
+});
+
+test('a signed-out checkout return survives a captured password reset and rechecks only the original order', { timeout: 120_000 }, async t => {
+  const f = await catalogueOwner(t, true);
+  const { page, db, origin } = f;
+  const auth = page.locator('#auth');
+  const checkout = page.locator('#checkout');
+  const route = '/api/invitations/' + f.id;
+  const newOrder = page.waitForResponse(response =>
+    response.url() === origin + route + '/orders' && response.request().method() === 'POST');
+  await checkout.getByLabel('Customer phone').fill('9000000000');
+  await checkout.getByRole('button', { name: 'Continue to checkout' }).click();
+  const created = await newOrder;
+  assert.equal(created.status(), 200);
+  const { orderId, revisionId } = await created.json();
+  assert.match(orderId, /^shv_[a-f0-9]{32}$/);
+  const orderPath = '/api/orders/' + orderId;
+  const returnPath = '/app/?order_id=' + orderId;
+  const orderReads = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin && url.pathname.startsWith('/api/orders/'))
+      orderReads.push({ path: url.pathname, method: request.method() });
+  });
+  const evidence = async () => (await f.worker.fetch(origin + '/__fixture/evidence')).json();
+  const entitlements = async () => (await db.prepare('SELECT count(*) AS n FROM entitlements').first()).n;
+
+  // Lose the browser's existing session before the provider redirects, as on an expired session.
+  await expect(page.getByRole('heading', { name: 'Local checkout fixture' })).toBeVisible();
+  await f.context.clearCookies();
+  await page.getByRole('button', { name: 'Confirm synthetic payment' }).click();
+  await expect(page).toHaveURL(origin + returnPath);
+  await expect(auth.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.locator('#editor')).toBeHidden();
+  await auth.getByRole('button', { name: 'Forgot password?' }).click();
+  await auth.getByLabel('Email', { exact: true }).fill('catalogue-owner@example.test');
+  await auth.getByRole('button', { name: 'Send recovery email' }).click();
+  await expect(auth.locator('#auth-result')).toContainText('check your inbox');
+  const resetMessage = await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose = 'reset'").first();
+  assert.ok(resetMessage, 'actual account recovery produced a locally captured message');
+  const resetLink = new URL((await f.readCapturedMail(resetMessage)).url);
+  assert.equal(resetLink.origin, origin);
+  assert.ok(resetLink.pathname.startsWith('/api/auth/reset-password/'));
+  const destination = new URL(resetLink.searchParams.get('callbackURL'), origin);
+  assert.equal(destination.origin, origin);
+  assert.equal(destination.pathname, '/app/');
+  assert.equal(destination.searchParams.get('mode'), 'reset');
+  assert.equal(destination.searchParams.get('order_id'), orderId, 'locally captured recovery email preserves the exact checkout reference');
+
+  await page.goto(resetLink.href);
+  await expect(auth.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+  await expect(page).toHaveURL(origin + '/app/?mode=reset&order_id=' + orderId);
+  const newPassword = 'A different long synthetic owner password!';
+  await auth.getByLabel('Password', { exact: true }).fill(newPassword);
+  await auth.getByRole('button', { name: 'Update password' }).click();
+  await expect(auth.locator('#auth-result')).toHaveText('Password updated. Sign in with your new password.');
+  await expect(page).toHaveURL(origin + returnPath);
+  await page.reload();
+  await expect(auth.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.locator('#editor')).toBeHidden();
+  assert.deepEqual(orderReads, []);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 0, captureReads: 0 });
+  assert.equal(await entitlements(), 0, 'neither the return link nor a password reset verifies payment');
+
+  await auth.getByLabel('Email', { exact: true }).fill('catalogue-owner@example.test');
+  await auth.getByLabel('Password', { exact: true }).fill(newPassword);
+  const payment = page.waitForResponse(response =>
+    response.url() === origin + orderPath && response.request().method() === 'POST');
+  await auth.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const confirmed = await payment;
+  assert.equal(confirmed.status(), 200);
+  const paid = await confirmed.json();
+  assert.equal(paid.orderId, orderId);
+  assert.equal(paid.revisionId, revisionId);
+  assert.equal(paid.entitled, true);
+  await expect(page.locator('#editor').getByLabel('Invitation title')).toHaveValue('A private invitation');
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  assert.deepEqual(orderReads, [{ path: orderPath, method: 'GET' }, { path: orderPath, method: 'POST' }]);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
+  assert.equal(await entitlements(), 1);
+  assert.equal(f.sdkLoads(), 1);
 });

@@ -3,6 +3,8 @@ export function checkoutFixture(application) {
   const orders = new Map();
   let creates = 0;
   let confirmations = 0;
+  let statusReads = 0;
+  let captureReads = 0;
   const findBySession = (session) => [...orders.values()].find(row => row.payment_session_id === session);
   const checkoutPage = (row) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Local checkout fixture</title><h1>Local checkout fixture</h1>
@@ -33,7 +35,11 @@ export function checkoutFixture(application) {
     const match = url.pathname.match(/^\/pg\/orders\/(shv_[a-f0-9]{32})(\/payments)?$/);
     const row = match && orders.get(match[1]);
     if (!row || options?.method !== 'GET') return Response.json({}, { status: 404 });
-    if (!match[2]) return Response.json({ ...row, order_status: row.paid ? 'PAID' : 'ACTIVE' });
+    if (!match[2]) {
+      statusReads++;
+      return Response.json({ ...row, order_status: row.paid ? 'PAID' : 'ACTIVE' });
+    }
+    captureReads++;
     return Response.json(row.paid ? [{
       order_id: row.order_id, payment_currency: row.order_currency, payment_amount: row.order_amount,
       cf_payment_id: row.cf_payment_id, payment_status: 'SUCCESS', is_captured: true,
@@ -62,7 +68,7 @@ export function checkoutFixture(application) {
         return new Response(null, { status: 404 });
       }
       // Only reachable through the Node test's direct Worker stub, not the browser proxy.
-      if (url.pathname === '/__fixture/evidence') return Response.json({ creates, confirmations });
+      if (url.pathname === '/__fixture/evidence') return Response.json({ creates, confirmations, statusReads, captureReads });
       if (url.pathname === '/__fixture/run-publication' && req.method === 'POST') {
         const tasks = [];
         await application.scheduled({}, env, { waitUntil(promise) { tasks.push(promise); } });

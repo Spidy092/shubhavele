@@ -34,7 +34,7 @@ function samplePage(page: Page, options: { signedIn?: boolean; gate?: boolean; e
     if (p === '/api/auth/get-session') return reply(route, signedIn ? { user, session: {} } : null);
     if (p === '/api/auth/sign-in/email') { signedIn = true; return reply(route, { user }); }
     if (p === '/api/auth/sign-in/social') return reply(route, { url: 'https://accounts.google.com/o/oauth2/v2/auth' });
-    if (p === '/api/auth/reset-password') return reply(route, { status: true });
+    if (p === '/api/auth/reset-password' || p === '/api/auth/request-password-reset') return reply(route, { status: true });
     if (p === '/api/invitations' && method === 'GET') return reply(route, { invitations: created ? [{ id: demoId, version, draft }] : [] });
     if (p === '/api/invitations' && method === 'POST') { created = true; return reply(route, { id: demoId, version, draft }, 201); }
     if (p === path && method === 'GET') return reply(route, { id: demoId, version, draft });
@@ -162,6 +162,27 @@ test('removes reset token from the URL and passes it only to the reset request',
   await page.getByRole('button', { name: 'Update password' }).click();
   await expect(page.getByText('Password updated. Sign in with your new password.')).toBeVisible();
   expect(api.requests.find((r) => r.path === '/api/auth/reset-password')?.data.token).toBe('synthetic-reset-test-token');
+  await expect(page).toHaveURL(/\/app\/$/);
+});
+
+test('password recovery keeps only a recognized checkout reference on a fixed app route', async ({ page }) => {
+  const api = samplePage(page, { signedIn: false });
+  await api.operation;
+  const valid = 'shv_0123456789abcdef0123456789abcdef';
+  for (const [field, reference, expected] of [
+    ['order_id', 'not-an-order', '/app/?mode=reset'],
+    ['orderId', valid, '/app/?mode=reset&order_id=' + valid],
+  ]) {
+    const query = new URLSearchParams({ [field]: reference, next: 'https://example.invalid/app/' });
+    await page.goto('/app/?' + query);
+    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await page.getByLabel('Email', { exact: true }).fill('host@example.test');
+    await page.getByRole('button', { name: 'Send recovery email' }).click();
+    await expect(page.locator('#auth-result')).toContainText('check your inbox');
+    const request = api.requests.filter(r => r.path === '/api/auth/request-password-reset').at(-1);
+    expect(request?.data).toEqual({ email: 'host@example.test', redirectTo: expected });
+  }
+  expect(api.requests.filter(r => r.path.startsWith('/api/orders/'))).toEqual([]);
 });
 
 test('test release does not collect credentials when Pages serves its HTML fallback for API routes', async ({ page }) => {

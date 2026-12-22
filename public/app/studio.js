@@ -12,12 +12,14 @@ const sectionNames = {
 const maxDraftSections = 32; // Existing canonical invitation section cap.
 const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery']);
 const params = new URLSearchParams(location.search);
-const resetToken = params.get('token');
-const resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
+let resetToken = params.get('token');
+let resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
 const oauthError = params.has('error') && !resetRequested;
 const preferredTemplate = params.get('template') || params.get('templateId');
 const initialInvite = params.get('invitation') || params.get('invite');
 const returnedOrder = params.get('order_id') || params.get('orderId');
+const recognizedReturnedOrder = /^shv_[a-f0-9]{32}$/.test(returnedOrder ?? '') ? returnedOrder : null;
+const orderContinuation = recognizedReturnedOrder ? '?order_id=' + recognizedReturnedOrder : '';
 const guestNaadu = preferredTemplate === 'naadu' && !resetRequested && !returnedOrder && !initialInvite;
 function guestSession() {
   const panel = $('guest-workspace');
@@ -199,13 +201,18 @@ async function authSubmit(e) {
         msg.textContent = 'Check your inbox for a verification link before continuing.';
         form.elements.namedItem('password').value = '';
       } else if (state.mode === 'forgot') {
-        await authRequest('request-password-reset', { email: data.email, redirectTo: '/app/?mode=reset' });
+        // The mail returns to this app only. Carry a recognized reference, not other URL input.
+        const redirect = '/app/?mode=reset' + (recognizedReturnedOrder ? '&order_id=' + recognizedReturnedOrder : '');
+        await authRequest('request-password-reset', { email: data.email, redirectTo: redirect });
         msg.textContent = 'If this address can receive a reset link, check your inbox.';
       } else if (state.mode === 'verify') {
         await authRequest('send-verification-email', { email: data.email, callbackURL: cb });
         msg.textContent = 'If verification mail can be sent to this address, check your inbox.';
       } else if (state.mode === 'reset' && resetToken) {
         await authRequest('reset-password', { token: resetToken, newPassword: data.password });
+        resetToken = null;
+        resetRequested = false;
+        history.replaceState(null, '', '/app/' + orderContinuation);
         setAuthMode('signin');
         msg.textContent = 'Password updated. Sign in with your new password.';
       }
@@ -244,7 +251,7 @@ function showReturnedPaymentPhase(phase, focus = false) {
 async function checkReturnedPayment({ requested = false } = {}) {
   const signedInUser = state.user;
   if (!signedInUser?.emailVerified || !returnedOrder || state.returnedPaymentPhase === 'checking') return;
-  if (!/^shv_[a-f0-9]{32}$/.test(returnedOrder)) {
+  if (!recognizedReturnedOrder) {
     tell('error', 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
     return;
   }
