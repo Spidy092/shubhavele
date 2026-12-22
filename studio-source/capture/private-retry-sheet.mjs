@@ -31,6 +31,8 @@ dt{font-weight:650;font-size:.9rem}dd{margin:0}
 .entries{padding:0;list-style:none;margin:0}
 .entries li{padding:.8rem 1rem;margin:0 0 .45rem;background:var(--paper);border:1px solid var(--rule);break-inside:avoid}
 .entries h3{font-size:1rem;margin:0}.measure{font-variant-numeric:tabular-nums}
+.selection-pause{margin:1rem 0;padding:.8rem 1rem;border:1px solid var(--rule);border-left:.3rem solid var(--accent);background:var(--paper);break-inside:avoid}
+.selection-pause h2{margin:0 0 .35rem}
 @media print{body{background:#fff}main{max-width:none;padding:0}header{border-top:0}}
 `;
 
@@ -44,12 +46,35 @@ function group(title,rows){
   return rows.length?`<section><h2>${esc(title)} (${rows.length})</h2><ol class="entries">${rows.map(item).join('')}</ol></section>`:'';
 }
 
+// Optional context from the most recent in-memory recovery call, not the
+// persisted journal page. Only project the exact known lock pause and its count.
+function selectionPause(outcome,scope){
+  if(outcome===undefined)return '';
+  const wrongScope=()=>{throw Object.assign(new Error('Recovery outcome did not match this retry sheet scope'),
+    {code:'LOCAL_RETRY_SHEET_RECOVERY_SCOPE'});};
+  if(outcome?.kind!=='selected-local-recovery'||!sameScope(outcome.scope,scope))wrongScope();
+  if(outcome.state!=='paused-local-recovery'||outcome.stopReason!=='journal-preflight-locked')return '';
+  const entries=outcome.entries;
+  if(!Array.isArray(entries)||entries.length<1||entries.length>500||
+    [...entries].some(entry=>!sameScope(entry?.ref,scope)))wrongScope();
+  const count=entries.length;
+  if(outcome.counts?.notAttempted!==count||entries.some(entry=>entry.status!=='not-attempted'||entry.sequence!==null)){
+    throw Object.assign(new Error('Recovery outcome did not describe untouched items'),
+      {code:'LOCAL_RETRY_SHEET_RECOVERY_STATE'});
+  }
+  return `<section class="selection-pause" aria-labelledby="selection-pause-title">
+<h2 id="selection-pause-title">Last selection paused</h2>
+<p>The local journal was busy. ${count} ${count===1?'selected file was':'selected files were'} not checked or recorded in that attempt. The saved references below are a separate check.</p>
+<p><strong>Next:</strong> Keep the selected originals. When the other local operation finishes, reopen the journal and retry the same selection if you have not already done so.</p></section>`;
+}
+
 /** Build an offline HTML document from exactly one local retry page. It is
  * an aid for the current authorized operator, not an authorization primitive,
  * a cloud receipt, or a signed handover. Do not send it to a guest.
  */
-export async function buildPrivateRetrySheet({journal,scope,probes=[],page}={}){
+export async function buildPrivateRetrySheet({journal,scope,probes=[],page,recoveryOutcome}={}){
   const selected=Object.freeze(Object.fromEntries(scopeKeys.map(k=>[k,scope?.[k]])));
+  const pause=selectionPause(recoveryOutcome,selected);
   const report=await journal.retryReport(selected,probes,page);
   if(report.kind!=='local-retry-only'||!sameScope(report.scope,selected)||!Array.isArray(report.entries)||
     report.entries.length>500||report.entries.some(x=>!sameScope(x,selected)||!Object.hasOwn(statusLabel,x.status))){
@@ -72,6 +97,7 @@ export async function buildPrivateRetrySheet({journal,scope,probes=[],page}={}){
 <p>Local checks only. A match is not an upload, a verified cloud original, or permission to release a photo.</p></header>
 <dl class="scope"><div><dt>Workspace</dt><dd>${esc(selected.workspace)}</dd></div>
 <div><dt>Project</dt><dd>${esc(selected.project)}</dd></div><div><dt>Event</dt><dd>${esc(selected.event)}</dd></div></dl>
+${pause}
 <section aria-label="Local checks on this page"><h2>This page only</h2><dl class="totals">
 <div><dt>Needs attention</dt><dd>${pending.length}</dd></div><div><dt>Not checked</dt><dd>${unchecked.length}</dd></div>
 <div><dt>Matches local reference</dt><dd>${matching.length}</dd></div></dl></section>
