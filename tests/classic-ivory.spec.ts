@@ -438,11 +438,18 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(kbPage.locator('[data-ci-cover]')).toBeHidden();
-  await expect(kbPage.locator('[data-open]')).toBeFocused();
+  await expect(kbPage.getByRole('heading', { level: 1 })).toBeFocused();
 
   // Replay restores cover
-  await kbPage.locator('[data-replay]').click();
+  const replay = kbPage.getByRole('button', { name: 'Replay opening' });
+  await expect(replay).toBeVisible();
+  await expect(replay).toHaveAttribute('aria-controls', 'classic-ivory-cover');
+  await replay.focus();
+  await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-ci-cover]')).toBeVisible();
+  await expect(kbPage.locator('[data-ci-cover-open]')).toBeFocused();
+  await kbPage.keyboard.press('Enter');
+  await expect(kbPage.getByRole('heading', { level: 1 })).toBeFocused();
   await kbCtx.close();
 
   // Reduced motion opens immediately with instant reception flip
@@ -451,7 +458,12 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await rmPage.goto(URL);
   await expect(rmPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(rmPage.locator('[data-ci-cover]')).toBeHidden();
-  await rmPage.locator('[data-flip]').click();
+  await rmPage.getByRole('button', { name: 'Replay opening' }).click();
+  await expect(rmPage.locator('[data-ci-cover]')).toBeVisible();
+  await expect(rmPage.locator('[data-ci-cover-open]')).toBeFocused();
+  await rmPage.keyboard.press('Enter');
+  await expect(rmPage.locator('[data-ci-cover]')).toBeHidden();
+  await rmPage.getByRole('group', { name: /^Broadsheet front page/ }).press('ArrowRight');
   await expect(rmPage.locator('[data-ci-under]')).toHaveAttribute('aria-hidden', 'false');
   await rmCtx.close();
 
