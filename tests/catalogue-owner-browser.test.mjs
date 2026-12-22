@@ -103,7 +103,7 @@ async function catalogueOwner(t, withCheckout) {
         return;
       }
       const name = url.pathname;
-      const gateway = requestOrigin === providerOrigin && ['/__fixture/checkout', '/__fixture/pay'].includes(name);
+      const gateway = requestOrigin === providerOrigin && ['/__fixture/checkout', '/__fixture/pay', '/__fixture/return-unpaid'].includes(name);
       const application = requestOrigin === origin && (name.startsWith('/api/') || name.startsWith('/preview/'));
       const guest = requestOrigin === origin && delivery && name.startsWith('/i/');
       if (gateway || application || guest) {
@@ -411,4 +411,133 @@ test('a signed-out checkout return survives a captured password reset and rechec
   assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
   assert.equal(await entitlements(), 1);
   assert.equal(f.sdkLoads(), 1);
+});
+
+test('unpaid return, explicit resume and pending confirmation preserve the same order through both cooldowns', { timeout: 120_000 }, async t => {
+  const f = await catalogueOwner(t, true);
+  const { page, db, origin } = f;
+  const ownerEditor = page.locator('#editor');
+  const checkout = page.locator('#checkout');
+  const checkPayment = page.getByRole('button', { name: 'Check payment status' });
+  const newCheckout = page.getByRole('button', { name: 'Continue to checkout' });
+  const resume = page.getByRole('button', { name: 'Resume existing checkout' });
+  const guestLink = page.getByRole('link', { name: 'Open permanent invitation' });
+  const orders = '/api/invitations/' + f.id + '/orders';
+  const postsTo = path => page.waitForResponse(response => response.url() === origin + path && response.request().method() === 'POST');
+  const evidence = async () => (await f.worker.fetch(origin + '/__fixture/evidence')).json();
+  const rights = async () => (await db.prepare('SELECT COUNT(*) AS n FROM entitlements').first()).n;
+  const stored = await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(f.id).first();
+  const guestPath = '/i/' + stored.public_id + '/';
+  const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(f.id).first()).n;
+  const createdResponse = postsTo(orders);
+  await checkout.getByLabel('Customer phone').fill('9000000000');
+  await newCheckout.click();
+  const response = await createdResponse;
+  assert.equal(response.status(), 200);
+  const { orderId, revisionId, paymentSessionId } = await response.json();
+  assert.match(orderId, /^shv_[a-f0-9]{32}$/);
+  const path = '/api/orders/' + orderId;
+  const returnUrl = origin + '/app/?order_id=' + orderId;
+  const frozenUrl = origin + '/preview/' + f.id + '/checkout/' + orderId + '/';
+  const providerPage = f.providerOrigin + '/__fixture/checkout?session=' + paymentSessionId;
+
+  await expect(page).toHaveURL(providerPage);
+  const unpaidCheck = postsTo(path);
+  // This is a synthetic exit without payment, not a claim that real Cashfree returns on cancel.
+  await page.getByRole('button', { name: 'Return without paying' }).click();
+  const unpaid = await unpaidCheck;
+  assert.equal(unpaid.status(), 200);
+  const active = await unpaid.json();
+  assert.equal(active.orderId, orderId);
+  assert.equal(active.status, 'active');
+  assert.equal(active.entitled, false);
+  await expect(page).toHaveURL(returnUrl);
+  await expect(ownerEditor.getByLabel('Invitation title')).toHaveValue('A private invitation');
+  await expect(resume).toBeVisible();
+  await expect(guestLink).toBeHidden();
+  await expect(newCheckout).toBeHidden();
+  assert.equal(await rights(), 0);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 0, statusReads: 1, captureReads: 0 });
+
+  // Save new content privately. The original provider session and paid candidate must stay frozen.
+  await ownerEditor.getByLabel('Invitation title').fill('Private update after leaving checkout');
+  await ownerEditor.getByRole('button', { name: 'Save changes' }).click();
+  await expect(ownerEditor.locator('#save-state')).toHaveText('Saved');
+  const previewLink = page.getByRole('link', { name: 'Preview checkout version (private)' });
+  await expect(previewLink).toHaveAttribute('href', new URL(frozenUrl).pathname);
+  const resumed = postsTo(orders);
+  await resume.click();
+  const same = await resumed;
+  assert.equal(same.status(), 200);
+  assert.equal(same.request().postDataJSON().resumeOrderId, orderId);
+  const existing = await same.json();
+  assert.equal(existing.orderId, orderId);
+  assert.equal(existing.revisionId, revisionId);
+  assert.equal(existing.paymentSessionId, paymentSessionId);
+  await expect(page).toHaveURL(providerPage);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 0, statusReads: 2, captureReads: 0 });
+
+  // The second provider return is rapid. The public 429 and readback must not offer another payment.
+  const initialHold = postsTo(path);
+  await page.getByRole('button', { name: 'Confirm synthetic payment' }).click();
+  assert.equal((await initialHold).status(), 429);
+  await expect(page.locator('#studio-error')).toContainText('Wait a moment');
+  await expect(checkPayment).toBeVisible();
+  await expect(resume).toBeHidden();
+  await expect(newCheckout).toBeHidden();
+  await expect(guestLink).toBeHidden();
+  assert.equal(await rights(), 0);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 2, captureReads: 0 });
+
+  // Fast-forward the UI cooldown only. A later resume/provider check leaves the provider window fresh.
+  await db.prepare('UPDATE reconciliation_cooldowns SET available_at=? WHERE order_id=?').bind(Date.now() - 1000, orderId).run();
+  await db.prepare('UPDATE payment_orders SET last_checked_at=? WHERE id=?').bind(Date.now(), orderId).run();
+  const ambiguous = postsTo(path);
+  await checkPayment.click();
+  const ambiguousStatus = (await ambiguous).status();
+  await expect(checkPayment).toBeEnabled();
+  assert.deepEqual({
+    status: ambiguousStatus, resumeOffered: await resume.isVisible(), statusReads: (await evidence()).statusReads,
+  }, { status: 429, resumeOffered: false, statusReads: 2 },
+  'a check that never reached the provider must not look like a fresh unpaid result or offer checkout');
+  await expect(page.locator('#studio-error')).toContainText('Wait a moment');
+  await expect(resume).toBeHidden();
+  await expect(newCheckout).toBeHidden();
+  await expect(guestLink).toBeHidden();
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 2, captureReads: 0 });
+
+  // Advance only the existing provider throttle. An ineligible check must not have consumed a new public cooldown.
+  await db.prepare('UPDATE payment_orders SET last_checked_at=? WHERE id=?').bind(Date.now() - 60000, orderId).run();
+  const successfulCheck = postsTo(path);
+  await checkPayment.click();
+  const paid = await successfulCheck;
+  assert.equal(paid.status(), 200);
+  const verified = await paid.json();
+  assert.equal(verified.orderId, orderId);
+  assert.equal(verified.revisionId, revisionId);
+  assert.equal(verified.entitled, true);
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  await expect(guestLink).toBeHidden();
+  assert.equal(await rights(), 1);
+  assert.equal(await count(), 1);
+  assert.deepEqual(await evidence(), { creates: 1, confirmations: 1, statusReads: 3, captureReads: 1 });
+
+  const isolated = await f.browser.newContext({ ignoreHTTPSErrors: true });
+  await isolated.route('**/*', request => new URL(request.request().url()).origin === origin
+    ? request.continue() : request.abort('blockedbyclient'));
+  try {
+    const guest = await isolated.newPage();
+    assert.equal((await guest.goto(origin + guestPath)).status(), 404);
+    assert.equal((await f.worker.fetch(origin + '/__fixture/run-publication', { method: 'POST' })).status, 200);
+    await page.getByRole('button', { name: 'Check publishing status' }).click();
+    await expect(guestLink).toHaveAttribute('href', origin + guestPath);
+    assert.equal((await guest.goto(origin + guestPath)).status(), 200);
+    await expect(guest.getByText('A private invitation', { exact: true })).toBeVisible();
+    await expect(guest.getByText('Private update after leaving checkout', { exact: true })).toHaveCount(0);
+    assert.equal((await guest.goto(frozenUrl)).status(), 401);
+    assert.deepEqual(await isolated.cookies(origin), []);
+  } finally { await isolated.close(); }
+  assert.equal(f.backendWrites.filter(name => name === orders).length, 2, 'new checkout followed by one explicit resume');
+  assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
+  assert.equal(f.sdkLoads(), 2);
 });

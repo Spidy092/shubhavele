@@ -244,12 +244,16 @@ async function publishedRender(env,{invitationId,revisionId}){
 async function reconcileOwnedPayment(env,owner,orderId){
  // Apply the cooldown after verifying order ownership; a different owner cannot block this order.
  await payments.readPaymentOrder(env,{ownerId:owner,orderId});
- const t=now(), window=30_000;
+ const t=now(), window=payments.PAYMENT_CHECK_INTERVAL_MS;
+ // Resume and scheduled maintenance also check the provider. Reserve a public
+ // retry slot only when the original unpaid order is due for an actual recheck.
  const op=await stmt(env,`
-  INSERT INTO reconciliation_cooldowns (order_id,available_at) VALUES (?,?)
+  INSERT INTO reconciliation_cooldowns (order_id,available_at)
+  SELECT o.id,? FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+  WHERE o.id=? AND i.owner_id=? AND (o.state='paid' OR o.last_checked_at<=?)
   ON CONFLICT(order_id) DO UPDATE SET available_at=excluded.available_at
   WHERE reconciliation_cooldowns.available_at<=?
- `,orderId,t+window,t).run();
+ `,t+window,orderId,owner,t-window,t).run();
  if(!op.meta.changes)fail(429,'payment_check_cooldown');
  return payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
 }

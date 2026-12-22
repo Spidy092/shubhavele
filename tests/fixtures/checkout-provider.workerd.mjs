@@ -10,6 +10,7 @@ export function checkoutFixture(application) {
 <title>Local checkout fixture</title><h1>Local checkout fixture</h1>
 <p>INR ${row.order_amount.toFixed(2)}</p><form method="post" action="/__fixture/pay">
 <input type="hidden" name="session" value="${row.payment_session_id}"><button>Confirm synthetic payment</button>
+<button formaction="/__fixture/return-unpaid">Return without paying</button>
 </form></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
   globalThis.fetch = async (input, options) => {
@@ -54,14 +55,17 @@ export function checkoutFixture(application) {
           const row = findBySession(url.searchParams.get('session'));
           return row ? checkoutPage(row) : new Response(null, { status: 404 });
         }
-        if (url.pathname === '/__fixture/pay' && req.method === 'POST' && req.headers.get('origin') === env.TEST_GATEWAY_ORIGIN) {
+        if (['/__fixture/pay', '/__fixture/return-unpaid'].includes(url.pathname) &&
+            req.method === 'POST' && req.headers.get('origin') === env.TEST_GATEWAY_ORIGIN) {
           const row = findBySession((await req.formData()).get('session'));
           if (!row || row.paid) return new Response(null, { status: 409 });
           const target = new URL(row.return_url.replace('{order_id}', row.order_id));
           if (target.origin !== env.APP_ORIGIN || target.pathname !== '/app/' ||
               target.searchParams.get('order_id') !== row.order_id) return new Response(null, { status: 400 });
-          row.paid = true;
-          confirmations++;
+          if (url.pathname === '/__fixture/pay') {
+            row.paid = true;
+            confirmations++;
+          }
           // Deliberately no webhook: the browser return must trigger the real owner status endpoint.
           return Response.redirect(target.href, 303);
         }

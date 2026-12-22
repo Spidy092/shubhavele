@@ -341,3 +341,24 @@ test("explicit resume does not reprice a confirmed expired order",async ()=>{
   assert.equal(rows(DB,'payment_orders'),1);
   assert.equal(gateway.calls.filter(c=>c.method==='POST').length,1);
 });
+
+test("a recent resume is not reported as a fresh manual provider check", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId: order.orderId, ownerId: OWNER.ownerId };
+  const resume = await resumePaymentOrder(env, { ...OWNER, ...input }, options);
+  assert.equal(resume.orderId, order.orderId);
+  assert.equal(resume.revisionId, order.revisionId);
+  gateway.capture(order.orderId);
+  const calls = gateway.calls.length;
+  await assert.rejects(reconcilePaymentOrder(env, input, { ...options, now: () => T + 29_999 }),
+    { status: 429, code: "payment_check_cooldown" });
+  assert.equal(gateway.calls.length, calls);
+  assert.equal(rows(DB, "entitlements"), 0);
+  const paid = await reconcilePaymentOrder(env, input, { ...options, now: () => T + 30_000 });
+  assert.equal(paid.orderId, order.orderId);
+  assert.equal(paid.revisionId, order.revisionId);
+  assert.equal(paid.status, "paid");
+  assert.equal(gateway.calls.length, calls + 2);
+  assert.equal(rows(DB, "entitlements"), 1);
+});

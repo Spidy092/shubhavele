@@ -8,7 +8,7 @@ const INR = "INR";
 export const CASHFREE_WEBHOOK_PATH = "/api/webhooks/cashfree";
 const ORDER_DURATION_MS = 30 * 60 * 1000;
 const LATE_RECONCILE_MS = 14 * 24 * 60 * 60 * 1000;
-const CHECK_INTERVAL_MS = 30 * 1000;
+export const PAYMENT_CHECK_INTERVAL_MS = 30 * 1000;
 const LATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 64 * 1024;
 const encoder = new TextEncoder();
@@ -371,7 +371,11 @@ export async function reconcilePaymentOrder(env, { orderId, ownerId }, options =
   if (!validOrderId(orderId) || !validKey(ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   const order = await first(store(env), ownedOrderSql, orderId, ownerId);
   if (!order) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
-  if (order.state !== "paid" && requestClock(options) - order.last_checked_at >= CHECK_INTERVAL_MS) {
+  if (order.state !== "paid") {
+    // Another check can refresh this row even after the customer's request reserved its retry slot.
+    // Do not report a stale snapshot as the result of a new provider check.
+    if (requestClock(options) - order.last_checked_at < PAYMENT_CHECK_INTERVAL_MS)
+      throw problem(429, "payment_check_cooldown");
     await reconcileOrder(env, order, options);
   }
   return readPaymentOrder(env, { orderId, ownerId });
@@ -388,7 +392,7 @@ export async function reconcilePendingPayments(env, options = {}) {
     (state IN ('creating','active','paid_pending') AND last_checked_at<=?) OR
     (state IN ('expired','superseded') AND created_at>? AND last_checked_at<=?)
     ORDER BY CASE WHEN state IN ('expired','superseded') THEN 1 ELSE 0 END,
-             last_checked_at,created_at LIMIT ?`, now - CHECK_INTERVAL_MS,
+             last_checked_at,created_at LIMIT ?`, now - PAYMENT_CHECK_INTERVAL_MS,
   now - LATE_RECONCILE_MS, now - LATE_CHECK_INTERVAL_MS,
   Math.max(1, Math.min(20, Number.isSafeInteger(limit) ? limit : 8))).all();
   let checked = 0;
