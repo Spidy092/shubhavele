@@ -271,6 +271,20 @@ function accountPanel(visible) {
   if (visible) $('account').focus();
   else $('show-account').focus();
 }
+let publishingReturn = null;
+const hasPublishingReturn = () => publishingReturn && publishingReturn.inv === state.inv
+  && publishingReturn.user === state.user && orderId(state.order) === returnedOrder && serverPaid(state.order);
+function renderReturnedPublishingShortcut() {
+  const visible = Boolean(hasPublishingReturn());
+  const summary = $('returned-publishing-summary');
+  const link = $('returned-publishing-link');
+  const title = plain(state.inv?.draft.title).trim();
+  $('returned-publishing-note').textContent = visible
+    ? (title ? 'For “' + title + '”. ' : '') + 'Go to publishing to see what happens next.'
+    : '';
+  show(summary, visible);
+  show(link, visible);
+}
 function showReturnedPaymentPhase(phase, focus = false) {
   state.returnedPaymentPhase = phase;
   const panel = $('returned-payment-recovery');
@@ -301,6 +315,11 @@ async function checkReturnedPayment({ requested = false } = {}) {
   let expectedSelection = startingSelection;
   const sameSelection = () => state.choosing === expectedSelection;
   let opened = false;
+  let focusMoved = false;
+  const spontaneousFocus = (event) => {
+    if (!$('returned-payment-recovery').contains(event.target)) focusMoved = true;
+  };
+  document.addEventListener('focusin', spontaneousFocus);
   showReturnedPaymentPhase('checking');
   try {
     const order = unwrap(await api(orderPath(returnedOrder)), 'order');
@@ -312,7 +331,7 @@ async function checkReturnedPayment({ requested = false } = {}) {
     const invite = orderInviteId(order);
     if (orderId(order) !== returnedOrder || !invite) throw new ApiError(502, {});
     // The order endpoint verifies ownership, including invitations not in the recent list.
-    const opening = selectInvitation(invite, { order });
+    const opening = selectInvitation(invite, { order, focusEditor: false });
     expectedSelection = state.choosing;
     await opening;
     if (state.user !== signedInUser) return;
@@ -323,6 +342,11 @@ async function checkReturnedPayment({ requested = false } = {}) {
     opened = true;
     showReturnedPaymentPhase(null);
     if (!serverPaid(order) && state.features.paymentCheckEnabled) await refreshOrder(true);
+    if (!sameSelection() || state.user !== signedInUser || state.inv?.id !== invite
+        || orderId(state.order) !== returnedOrder || !serverPaid(state.order)) return;
+    publishingReturn = { inv: state.inv, user: signedInUser };
+    renderReturnedPublishingShortcut();
+    if (!focusMoved) $('returned-publishing-heading').focus();
   } catch (error) {
     if (state.user !== signedInUser) return;
     if (opened) {
@@ -338,6 +362,8 @@ async function checkReturnedPayment({ requested = false } = {}) {
         tell('error', error.status === 401 ? publicError(error) : 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
       }
     }
+  } finally {
+    document.removeEventListener('focusin', spontaneousFocus);
   }
 }
 async function loadSession() {
@@ -355,6 +381,8 @@ async function loadSession() {
     renderRetainedConflictText();
   }
   state.returnedPaymentPhase = null;
+  publishingReturn = null;
+  renderReturnedPublishingShortcut();
   show($('returned-payment-recovery'), false);
   show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
@@ -468,7 +496,7 @@ function renderInvites() {
     list.append(li);
   }
 }
-async function selectInvitation(id, { order = null, force = false } = {}) {
+async function selectInvitation(id, { order = null, force = false, focusEditor = !force } = {}) {
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
   if (!force && state.inv?.id === id && !order) return;
   const pick = ++state.choosing;
@@ -478,6 +506,8 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   if (pick !== state.choosing) return;
   if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
   state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
+  publishingReturn = null;
+  renderReturnedPublishingShortcut();
   setCheckoutPhoneError();
   state.dirty = false;
   state.saveConflict = null;
@@ -494,7 +524,7 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   // Keep a draft outside the recent list reachable after its details are verified.
   if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
-  renderEditor({ focus: !force });
+  renderEditor({ focus: focusEditor });
   // Do not replace an explicit provider return order with the invitation's latest-order summary.
   await Promise.all([refreshPreviews(false), refreshPublication(false), order ? undefined : refreshCheckout(false)]);
 }
@@ -1956,6 +1986,13 @@ $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
 $('checkout').elements.namedItem('customerPhone').addEventListener('input', () => setCheckoutPhoneError());
 $('private-preview').addEventListener('click', openPrivatePreview);
+$('returned-publishing-link').addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !hasPublishingReturn()) return;
+  event.preventDefault();
+  const target = ['publish', 'review-publication-correction', 'refresh-publication']
+    .map(id => $(id)).find(button => !button.hidden && !button.disabled) || $('publishing-heading');
+  target.focus();
+});
 $('password-change').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;

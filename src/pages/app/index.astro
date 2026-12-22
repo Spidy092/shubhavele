@@ -45,6 +45,12 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
         <button id="retry-returned-payment" type="button" class="studio-button studio-primary" data-action="retry-returned-payment" hidden>Check this payment again</button>
       </section>
 
+      <section id="returned-publishing-summary" class="studio-card" aria-labelledby="returned-publishing-heading" hidden>
+        <h2 id="returned-publishing-heading" tabindex="-1">Payment confirmed</h2>
+        <p id="returned-publishing-note" role="status"></p>
+        <p class="studio-actions"><a id="returned-publishing-link" class="studio-button" href="#publishing-heading" hidden>Go to publishing status</a></p>
+      </section>
+
       <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
         <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
         <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
@@ -250,7 +256,7 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
                 <ul class="studio-link-list" id="preview-list"></ul>
               </div>
               <div>
-                <h3>Permanent link</h3>
+                <h3 id="publishing-heading" tabindex="-1">Permanent link</h3>
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
                 <form id="checkout" class="studio-form" hidden>
