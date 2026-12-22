@@ -8,6 +8,7 @@ import {crc32,deflateSync} from 'node:zlib';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {openLocalCaptureJournal} from '../studio-source/capture/local-capture-journal.mjs';
 import {reconcileCaptureReceipts} from '../studio-source/capture/receipt-reconciliation.mjs';
+import {recoverSelectedCaptures} from '../studio-source/capture/recover-selected-captures.mjs';
 import {approvedAlbumIntake} from '../studio-source/service/approved-album-intake.mjs';
 
 const origin='https://capture-proof.fixture.invalid';
@@ -40,7 +41,7 @@ async function loadSchema(db,name){
  await db.batch(statements.map(s=>db.prepare(s)));
 }
 
-test('Phase 6→5 local proof-only handoff: reopen capture journal, use real gallery API, approve exact proofs, and refuse album original intake', {
+test('Phase 6→5 local proof handoff: closed transfer is not completion; exact local selection survives restart before deliberate proof approval', {
  skip:process.platform!=='linux' && 'local capture-journal interoperability was qualified on Linux only',
  timeout:30000,
 },async t=>{
@@ -99,14 +100,57 @@ test('Phase 6→5 local proof-only handoff: reopen capture journal, use real gal
  assert.equal((await own(gal)).projectId,scope.project);
  const journalDir=join(dir,'refs');await mkdir(journalDir,{mode:0o700});
  journal=openLocalCaptureJournal(journalDir);
- const snapshots=[];
- for(const [device,rgb] of [['card-a',[110,27,80]],['card-b',[35,96,124]]]){
+ const snapshots=[['card-a',[110,27,80]],['card-b',[35,96,124]]].map(([device,rgb])=>{
   const ref={...scope,device,function:'reception',source:'frame-1'};
-  const file=join(dir,device+'.png'),original=png(2,rgb,sentinel);
-  await writeFile(file,original,{mode:0o600});
-  const fh=await open(file,'r');
-  try {await journal.recordCompleted(ref,fh);} finally {await fh.close();}
-  snapshots.push({ref,file,original,proof:png(1,rgb,'synthetic-proof-note')});
+  const original=png(2,rgb,sentinel);
+  return {ref,file:join(dir,device+'.png'),original,expected:{byteSize:original.length,sha:sha(original)},
+   proof:png(1,rgb,'synthetic-proof-note')};
+ });
+ // Fixture caller boundary only: these expected size/hash facts come from the
+ // independently known source above, never from the receiver notice or its file.
+ // Only an explicitly selected open handle that matches them enters the real
+ // recovery helper. Nothing here grants access, scans folders or runs a protocol.
+ async function offerSelected(item,notice,handle){
+  assert.equal(notice?.kind,'receiver-closed'); // Offline signal only, never authority.
+  if(!handle)return {state:'awaiting-explicit-completion'};
+  const selected=await handle.readFile();
+  if(selected.length!==item.expected.byteSize||sha(selected)!==item.expected.sha)
+   return {state:'candidate-not-source-complete'};
+  const result=await recoverSelectedCaptures({journal,scope,selection:[{ref:item.ref,handle}],
+   budget:{plannedBytes:item.expected.byteSize,reserveBytes:1}});
+  assert.equal(result.state,'selection-recorded-locally');
+  const [entry]=result.entries;
+  return {state:entry.status,sequence:entry.sequence};
+ }
+ async function noHandoff(item){
+  assert.deepEqual(journal.pendingReferences(scope),[]);
+  const status=reconcileCaptureReceipts({scope,manifest:[item.ref],receipts:journal.pendingReferences(scope),inventory:[]});
+  assert.equal(status.counts.verified,0);
+  assert.equal(status.classifications[0].reason,'receipt-missing');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM photo_proofs').first()).n,0);
+  assert.equal((await proofs.list()).objects.length,0);
+ }
+ const first=snapshots[0],abandoned=join(dir,'abandoned-receiver-copy.bin');
+ await writeFile(abandoned,first.original.subarray(0,first.original.length-12),{mode:0o600});
+ // A normal interrupted handoff can leave a closed candidate behind. Simulate
+ // the receipt of a transport callback, not a network protocol or adapter.
+ const receiverNotice=Object.freeze({kind:'receiver-closed',reference:'synthetic-transfer-a'});
+ assert.deepEqual(await offerSelected(first,receiverNotice),{state:'awaiting-explicit-completion'});
+ await noHandoff(first);
+ const short=await open(abandoned,'r');
+ try{assert.deepEqual(await offerSelected(first,receiverNotice,short),{state:'candidate-not-source-complete'});}
+ finally{await short.close();}
+ await noHandoff(first);
+ // A local restart before a qualified source was chosen cannot turn a receiver
+ // acknowledgment into a journal row, original or review proof.
+ journal.close();journal=openLocalCaptureJournal(journalDir);
+ await noHandoff(first);
+ for(const item of snapshots){
+  await writeFile(item.file,item.original,{mode:0o600});
+  const fh=await open(item.file,'r');
+  const notice=item===first?receiverNotice:{kind:'receiver-closed',reference:'synthetic-transfer-b'};
+  try{assert.equal((await offerSelected(item,notice,fh)).state,'recorded-local');}
+  finally{await fh.close();}
  }
 
  // Reselect explicitly known disposable files after reopen; the journal never returns paths
@@ -114,6 +158,10 @@ test('Phase 6→5 local proof-only handoff: reopen capture journal, use real gal
  journal.close();journal=undefined;journal=openLocalCaptureJournal(journalDir);
  const pending=journal.pendingReferences(scope);
  assert.equal(pending.length,2);
+ const exactReplay=await open(first.file,'r');
+ try{assert.deepEqual(await offerSelected(first,receiverNotice,exactReplay),{state:'already-recorded',sequence:pending[0].sequence});}
+ finally{await exactReplay.close();}
+ assert.deepEqual(journal.pendingReferences(scope),pending,'reselected exact bytes do not append a second row');
  const wrong=await open(snapshots[1].file,'r');
  try {await assert.rejects(journal.checkForRetry(snapshots[0].ref,wrong),{code:'SOURCE_VERSION_CONFLICT'});}
  finally {await wrong.close();}
@@ -184,4 +232,5 @@ test('Phase 6→5 local proof-only handoff: reopen capture journal, use real gal
  assert.deepEqual(captureReport.counts,{verified:0,rejected:0,excluded:0,unresolved:2});
  assert.equal(captureReport.expectedSourceCount,null);
  assert.deepEqual(external,[]);
+ t.diagnostic('Ordinary receiver close and short reselect produced no journal/original/proof; reopened explicit exact source was idempotent; deliberate review proof stayed distinct from originals.');
 });
