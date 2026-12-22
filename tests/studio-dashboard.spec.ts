@@ -402,3 +402,111 @@ test('payment return checks the original owned order even when its invitation is
   expect(latestSummaryReads).toBe(0);
   expect(orderCreates).toBe(0);expect(sdkCalls).toBe(0);
 });
+
+function paymentStatusReadback(page: Page, rejection: 429 | 503) {
+  const api=samplePage(page,{gate:true});
+  const id='shv_'+'5'.repeat(32);
+  const requests:string[]=[];
+  let state='active', attempts=0, creates=0, sdkLoads=0;
+  let releaseInitialPublication: () => void = () => {};
+  const initialPublication = rejection===503 ? new Promise<void>(resolve=>{releaseInitialPublication=resolve;}) : Promise.resolve();
+  const summary=()=>({orderId:id,invitationId:demoId,status:state,entitled:state==='paid',
+    amountPaisa:10000,currency:'INR'});
+  const ready=(async()=>{
+    await api.operation;
+    await page.route('**/api/orders/'+id,route=>{
+      const method=route.request().method();
+      requests.push(method);
+      if(method==='POST'){
+        attempts++;
+        if(attempts===1){
+          state=rejection===429?'paid':'expired';
+          return reply(route,{error:rejection===429?'payment_check_cooldown':'CASHFREE_UNREACHABLE'},rejection);
+        }
+        state='paid';
+      }
+      return reply(route,summary());
+    });
+    await page.route('**'+path+'/orders',route=>{
+      if(route.request().method()==='POST') creates++;
+      return reply(route,{order:summary()});
+    });
+    await page.route('**'+path+'/publication',async route=>{
+      if(attempts===0) await initialPublication;
+      return reply(route,{state:'not-published',entitled:state==='paid',url:null,
+        pending:state==='paid'?{kind:'live',work_state:'queued',generation:1}:null});
+    });
+    await page.route('https://sdk.cashfree.com/**',route=>{sdkLoads++;return route.abort();});
+  })();
+  return {ready,entry:'/app/?order_id='+id,requests,releaseInitialPublication,creates:()=>creates,sdkLoads:()=>sdkLoads};
+}
+
+test('a payment check cooldown reads already confirmed payment without restarting checkout',async({page})=>{
+  const f=paymentStatusReadback(page,429);await f.ready;
+  await page.goto(f.entry);
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed',{timeout:15000});
+  await expect(page.locator('#publication-status')).toContainText('Your invitation is being published');
+  await expect(page.locator('#studio-error')).toBeHidden();
+  await expect(page.locator('#checkout')).toBeHidden();
+  expect(f.requests).toEqual(['GET','POST','GET']);
+  expect(f.creates()).toBe(0);expect(f.sdkLoads()).toBe(0);
+});
+
+test('an unavailable provider check cannot reopen checkout before the status of the same order is confirmed',async({page})=>{
+  const f=paymentStatusReadback(page,503);await f.ready;
+  try {
+    await page.goto(f.entry);
+    // The initial publication read is deliberately blocked: no provider POST can yet occur.
+    await expect(page.locator('#payment-status')).toContainText('Payment isn’t confirmed yet',{timeout:15000});
+    await expect(page.locator('#checkout')).toBeHidden();
+    expect(f.requests).toEqual(['GET']);
+  } finally { f.releaseInitialPublication(); }
+  await expect(page.locator('#studio-error')).toContainText('Payment status couldn’t be confirmed',{timeout:15000});
+  await expect(page.locator('#payment-status')).toContainText('Payment isn’t confirmed yet');
+  await expect(page.locator('#checkout')).toBeHidden();
+  await page.getByRole('button',{name:'Check payment status'}).click();
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  await expect(page.locator('#checkout')).toBeHidden();
+  expect(f.requests).toEqual(['GET','POST','GET','POST']);
+  expect(f.creates()).toBe(0);expect(f.sdkLoads()).toBe(0);
+});
+
+test('an unfinished return check cannot withhold checkout or set a warning on a different invitation',async({page})=>{
+  const api=samplePage(page,{gate:true});await api.operation;
+  const otherId='second-demo-invitation';
+  const otherPath='/api/invitations/'+otherId;
+  const other={id:otherId,version:1,draft:{...initial,title:'The other invitation'}};
+  const id='shv_'+'6'.repeat(32);
+  const orderPath='/api/orders/'+id;
+  const original={orderId:id,invitationId:demoId,status:'active',entitled:false,amountPaisa:10000,currency:'INR'};
+  const methods:string[]=[];
+  let release: () => void = () => {};
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/invitations',route=>reply(route,{invitations:[{id:demoId,version:1,draft:initial},other]}));
+  await page.route('**'+otherPath+'**',route=>{
+    const target=new URL(route.request().url()).pathname;
+    if(target===otherPath+'/previews')return reply(route,{previews:[]});
+    if(target===otherPath+'/publication')return reply(route,{state:'not-published',entitled:false,url:null,pending:null});
+    if(target===otherPath+'/orders')return reply(route,{order:null});
+    return reply(route,other);
+  });
+  await page.route('**'+orderPath,async route=>{
+    const method=route.request().method();methods.push(method);
+    if(method==='POST'){await held;return reply(route,{error:'CASHFREE_UNREACHABLE'},503);}
+    return reply(route,original);
+  });
+  let response;
+  try {
+    await page.goto('/app/?order_id='+id);
+    await expect.poll(()=>methods,{timeout:15000}).toEqual(['GET','POST']);
+    await expect(page.locator('#checkout')).toBeHidden();
+    await page.getByRole('button',{name:'The other invitation'}).click();
+    await expect(page.getByLabel('Invitation title')).toHaveValue('The other invitation');
+    await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeVisible();
+    response=page.waitForResponse(r=>new URL(r.url()).pathname===orderPath && r.request().method()==='POST');
+  } finally { release(); }
+  expect((await response).status()).toBe(503);
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeVisible();
+  await expect(page.locator('#studio-error')).toBeHidden();
+  expect(methods).toEqual(['GET','POST']);
+});

@@ -36,7 +36,8 @@ const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
   templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
-  uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false, previewKey: null, publishKey: null,
+  uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
+  paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
 const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
@@ -224,6 +225,7 @@ async function loadSession() {
   guestSession();
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
+    state.paymentCheckNeedsRetry = false;
     show($('account'), false);
     show($('editor'), false);
     setAuthMode(resetRequested ? 'reset' : 'signin', false);
@@ -343,6 +345,8 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.publicationUncertain = false;
   state.order = order;
   state.orderChecked = Boolean(order);
+  // A return URL is not payment confirmation. Hold checkout before the first editor render.
+  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.checkoutEnabled);
   // Keep an older returned invitation reachable in this dashboard once its details are verified.
   if (order && !state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
@@ -821,6 +825,7 @@ function showPaymentState(order, scoped = true) {
   if (!order) { show(notice, false); return; }
   const status = checkoutStatus(order);
   const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
+    : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
     : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
     : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
       ? 'This checkout ended without a confirmed payment. Check an expected payment before starting another checkout.'
@@ -846,7 +851,8 @@ function renderPublication() {
   const resume = matches && resumableCheckout(state.order);
   const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
-  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !paid);
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled
+    && !paid && !state.paymentCheckNeedsRetry);
   checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
   const phone = checkoutForm.elements.namedItem('customerPhone');
   const askPhone = !resume || checkoutStatus(state.order) === 'creating';
@@ -946,7 +952,7 @@ async function checkout(event) {
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
-    if (!inv || !state.orderChecked || !state.features.checkoutEnabled || state.publication?.entitled
+    if (!inv || !state.orderChecked || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
     const resume = resumableCheckout(prior);
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
@@ -996,18 +1002,50 @@ async function checkout(event) {
     else if (orderId(state.order)) await refreshOrder();
   });
 }
+function showUnconfirmedPayment(error) {
+  tell('error', error?.status === 429
+    ? 'Payment is still being checked. Wait a moment, then check this order again before paying.'
+    : 'Payment status couldn’t be confirmed. Check this order again before paying.');
+}
 async function refreshOrder(reconcile = false) {
   const before = state.order;
   const inv = state.inv;
   if (!inv) return;
   if (!before || !orderId(before)) return refreshCheckout();
+  const id = orderId(before);
+  const path = orderPath(id);
+  const read = async (options) => {
+    const result = unwrap(await api(path, options), 'order');
+    if (orderId(result) !== id || orderInviteId(result) !== inv.id) throw new ApiError(502, {});
+    return result;
+  };
+  const stillSelected = () => state.inv === inv && state.order === before;
   const shouldReconcile = reconcile && state.features.checkoutEnabled && !serverPaid(before);
-  const order = unwrap(await api(orderPath(orderId(before)), shouldReconcile ? { method: 'POST', json: {} } : undefined), 'order');
-  if (state.inv !== inv || state.order !== before) return;
-  if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
-  state.order = { ...order, invitationId: inv.id };
+  let order, verificationIssue;
+  try {
+    order = await read(shouldReconcile ? { method: 'POST', json: {} } : undefined);
+  } catch (error) {
+    if (!stillSelected()) return;
+    if (!shouldReconcile || (error instanceof ApiError && error.status < 500 && ![408, 429].includes(error.status))) throw error;
+    verificationIssue = error;
+    // The check can fail or be rate-limited even after another attempt recorded the payment.
+    // Read the same order without asking the provider again or opening checkout.
+    try { order = await read(); }
+    catch (readError) {
+      if (!stillSelected()) return;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      if ([401, 403, 404].includes(readError?.status)) throw readError;
+      showUnconfirmedPayment(verificationIssue);
+      return;
+    }
+  }
+  if (!stillSelected()) return;
+  state.order = order;
+  state.paymentCheckNeedsRetry = Boolean(verificationIssue) && !serverPaid(order);
   renderPublication();
-  await refreshPublication();
+  if (state.paymentCheckNeedsRetry) showUnconfirmedPayment(verificationIssue);
+  else await refreshPublication();
 }
 async function publishInvitation() {
   const inv = state.inv;
