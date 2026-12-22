@@ -15,7 +15,7 @@ test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen p
   SHARED_PREVIEW_POLICY:JSON.stringify({scope:'preview',recipientVerification:'verified-email',ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false})};
  const code=`
 import app from './workers/application/index.mjs';
-const orders=new Map(); const paid=new Set();
+const orders=new Map(); const paid=new Map();
 let loseCreate=false, publicationOutage=false, creates=0, currentTestPrice=null;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url); if(u.origin!=='https://sandbox.cashfree.com')throw new Error('Fixture refuses all other outbound calls');
@@ -29,7 +29,9 @@ globalThis.fetch=async (url,options)=>{
  }
  const id=u.pathname.split('/')[3], o=orders.get(id);
  if(!o)return new Response(null,{status:404});
- if(u.pathname.endsWith('/payments'))return Response.json(paid.has(id)?[{order_id:id,cf_payment_id:o.cf_order_id+12,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true}]:[]);
+ if(u.pathname.endsWith('/payments'))return Response.json((paid.get(id)??[]).map(offset=>({
+  order_id:id,cf_payment_id:o.cf_order_id+offset,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true,
+ })));
  return Response.json({...o,order_status:paid.has(id)?'PAID':'ACTIVE'});
 };
 export default {fetch(req,env,ctx){
@@ -41,7 +43,10 @@ export default {fetch(req,env,ctx){
  if(u.pathname==='/__fixture/outage'){publicationOutage=u.searchParams.get('on')==='1';return Response.json({ok:true});}
  if(publicationOutage) env={...env,PUBLISHED_HTML:{head(){throw new Error('test storage outage');},get(){throw new Error('test storage outage');}}};
  if(u.pathname==='/__fixture/publish') {const pending=[];return (async()=>{await app.scheduled({},env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return Response.json({ok:true});})();}
- if(u.pathname==='/__fixture/capture') {paid.add(u.searchParams.get('id'));return Response.json({ok:true});}
+ if(u.pathname==='/__fixture/capture') {
+  paid.set(u.searchParams.get('id'),u.searchParams.get('twice')==='1'?[12,10012,12]:[12]);
+  return Response.json({ok:true});
+ }
  return app.fetch(req,env,ctx);
 }};
 `;
@@ -262,7 +267,7 @@ export default {fetch(req,env,ctx){
   assert.equal(stored.status,200);
   assert.equal((await stored.json()).invitationId,otherInvite.id);
   assert.equal((await worker.fetch(origin+returnedOrder)).status,401);
-  await request('/__fixture/capture?id='+original.orderId); // no webhook invoked
+  await request('/__fixture/capture?id='+original.orderId+'&twice=1'); // two captures and one replay, no webhook
   const beforeCheck=await (await request(returnedOrder)).json();
   assert.equal(beforeCheck.status,'active');assert.equal(beforeCheck.entitled,false);
   assert.equal((await(await request(returnedInvite+'/publication')).json()).url,null);
@@ -273,6 +278,10 @@ export default {fetch(req,env,ctx){
   assert.equal(recovered.revisionId,original.revisionId);
   assert.equal(recovered.entitled,true);
   assert.equal(recovered.paymentSessionId,null);
+  const providerId=Number(await db.prepare('SELECT provider_order_id FROM payment_orders WHERE id=?').bind(original.orderId).first('provider_order_id'));
+  const captured=await db.prepare('SELECT provider_payment_id FROM payment_captures WHERE order_id=? ORDER BY rowid').bind(original.orderId).all();
+  assert.deepEqual(captured.results.map(row=>row.provider_payment_id),[String(providerId+12),String(providerId+10012)]);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM entitlements WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM publication_jobs WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
   assert.equal((await(await request('/__fixture/checkout-count')).json()).creates,beforeCount);

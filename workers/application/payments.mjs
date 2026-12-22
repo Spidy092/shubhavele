@@ -308,17 +308,16 @@ async function provisionPaymentOrder(env, order, config, phone, options) {
   return orderResult(await first(DB, orderByIdSql, order.id), await first(DB, entitlementSql, order.invitation_id));
 }
 
-async function verifyAndGrant(env, order, externalOrder, payment, now) {
+async function verifyAndGrant(env, order, externalOrder, payment, now, discovered = []) {
   if (!matchingOrder(order, externalOrder) || externalOrder.order_status !== "PAID" ||
       !matchingCapture(order, payment)) {
     throw problem(503, "CASHFREE_PAYMENT_NOT_CONFIRMED");
   }
   const DB = store(env);
   const p = String(payment.cf_payment_id);
-  // The batch is indivisible: a durable captured payment, permanent entitlement,
-  // and publication job commit together. A distinct later capture is recorded
-  // for review but cannot replace the original entitlement or publish a revision.
-  await DB.batch([
+  // Only this first verified capture controls settlement. Any companions from the
+  // same provider list go into the same transaction as evidence, not grants.
+  const effects = [
     bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
               VALUES (?,?,?,?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
       p, order.id, order.amount_paisa, order.currency, now),
@@ -336,7 +335,19 @@ async function verifyAndGrant(env, order, externalOrder, payment, now) {
               AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=payment_orders.invitation_id)`,
       order.invitation_id, order.id),
     initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now }),
-  ]);
+  ];
+  const companions = new Set();
+  for (const candidate of discovered) if (matchingCapture(order, candidate)) companions.add(String(candidate.cf_payment_id));
+  companions.delete(p);
+  if (companions.size) {
+    // Never adopt a secondary ID as a substitute if the primary belongs to another order.
+    effects.push(bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
+      SELECT candidate.value,?,?,?,? FROM json_each(?) candidate
+      WHERE EXISTS (SELECT 1 FROM payment_captures c WHERE c.provider_payment_id=? AND c.order_id=?)
+      ON CONFLICT(provider_payment_id) DO NOTHING`,
+    order.id, order.amount_paisa, order.currency, now, JSON.stringify([...companions]), p, order.id));
+  }
+  await DB.batch(effects);
   const capture = await first(DB, "SELECT order_id FROM payment_captures WHERE provider_payment_id=?", p);
   if (capture?.order_id !== order.id) throw problem(409, "CASHFREE_PAYMENT_REFERENCE_CONFLICT");
 }
@@ -364,7 +375,7 @@ async function reconcileOrder(env, order, options = {}) {
   if (!Array.isArray(payments)) throw problem(503, "CASHFREE_RESPONSE_INVALID");
   const captured = payments.find(payment => matchingCapture(order, payment));
   if (!captured) throw problem(503, "CASHFREE_PAYMENT_NOT_CONFIRMED");
-  await verifyAndGrant(env, order, remote, captured, now);
+  await verifyAndGrant(env, order, remote, captured, now, payments);
 }
 
 export async function reconcilePaymentOrder(env, { orderId, ownerId }, options = {}) {

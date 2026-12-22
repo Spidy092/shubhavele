@@ -362,3 +362,90 @@ test("a recent resume is not reported as a fresh manual provider check", async (
   assert.equal(gateway.calls.length, calls + 2);
   assert.equal(rows(DB, "entitlements"), 1);
 });
+
+test("one reconciliation retains every distinct matching capture while granting and publishing once", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId: order.orderId, ownerId: OWNER.ownerId };
+  // Deliberately put an unmatched row first and numerically sort the first valid ID later.
+  // The existing first matching provider list entry, not a new sorting rule, remains primary.
+  gateway.capture(order.orderId, "884000008", { payment_amount: 48.99 });
+  gateway.capture(order.orderId, "884000005");
+  gateway.capture(order.orderId, "884000002");
+  gateway.capture(order.orderId, 884000005);
+  gateway.capture(order.orderId, "884000006", { payment_currency: "USD" });
+  gateway.capture(order.orderId, "884000007", { order_id: "different-fixture-order" });
+  gateway.capture(order.orderId, "884000009", { is_captured: false });
+  const before = gateway.calls.length;
+  const paid = await reconcilePaymentOrder(env, input, options);
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.entitlementOrderId, order.orderId);
+  assert.equal(paid.revisionId, OWNER.revisionId);
+  assert.deepEqual(gateway.calls.slice(before).map(({method,path})=>[method,path]), [
+    ["GET", "/pg/orders/" + order.orderId], ["GET", "/pg/orders/" + order.orderId + "/payments"],
+  ]);
+  const evidence = () => DB.sqlite.prepare(
+    "SELECT provider_payment_id,order_id,amount_paisa,currency FROM payment_captures ORDER BY rowid"
+  ).all().map(row => ({...row}));
+  const expected = ["884000005","884000002"].map(provider_payment_id=>({
+    provider_payment_id, order_id:order.orderId, amount_paisa:4900, currency:"INR",
+  }));
+  assert.deepEqual(evidence(), expected);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.deepEqual({...DB.sqlite.prepare("SELECT generation,revision_id,work_state FROM publication_jobs").get()},
+    {generation:1,revision_id:OWNER.revisionId,work_state:"queued"});
+
+  const atSettlement = gateway.calls.length;
+  assert.equal((await reconcilePaymentOrder(env, input, options)).status, "paid");
+  assert.deepEqual(await reconcilePendingPayments(env, options), {checked:0,errors:0,configured:true});
+  for (const id of ["884000005","884000002"]) {
+    assert.deepEqual(await receivePaymentWebhook(env, signedText(success(order.orderId,id)), options),
+      {received:true,duplicate:true});
+  }
+  assert.equal(gateway.calls.length, atSettlement);
+  assert.deepEqual(evidence(), expected);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+});
+
+test("a reused primary payment reference never lets another capture settle a different order", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const other = await createPaymentOrder(env, {
+    ...OWNER, invitationId:"inv-two", revisionId:"rev-two", ownerId:"owner-two",
+  }, options);
+  const reference = "884000003";
+  gateway.capture(other.orderId, reference);
+  await receivePaymentWebhook(env, signedText(success(other.orderId,reference)), options);
+
+  const current = await createPaymentOrder(env, OWNER, options);
+  gateway.capture(current.orderId, reference);
+  gateway.capture(current.orderId, "884000004");
+  await assert.rejects(reconcilePaymentOrder(env, { orderId:current.orderId, ownerId:OWNER.ownerId }, options),
+    {status:409, code:"CASHFREE_PAYMENT_REFERENCE_CONFLICT"});
+  assert.deepEqual({...DB.sqlite.prepare("SELECT provider_payment_id,order_id FROM payment_captures").get()},
+    {provider_payment_id:reference, order_id:other.orderId});
+  assert.equal(rows(DB, "payment_captures"), 1);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+  assert.equal((await readPaymentOrder(env,{orderId:current.orderId,ownerId:OWNER.ownerId})).entitled, false);
+});
+
+test("companion capture evidence, one grant and one publish intent roll back together", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId:order.orderId, ownerId:OWNER.ownerId };
+  gateway.capture(order.orderId, "884000010");
+  gateway.capture(order.orderId, "884000011");
+  DB.failAt=5;
+  await assert.rejects(reconcilePaymentOrder(env, input, options), /atomic write failure/);
+  assert.equal(rows(DB, "payment_captures"), 0);
+  assert.equal(rows(DB, "entitlements"), 0);
+  assert.equal(rows(DB, "publication_jobs"), 0);
+  assert.equal((await readPaymentOrder(env,input)).status,"paid_pending");
+  DB.failAt=null;
+  const paid = await reconcilePaymentOrder(env, input, { ...options, now:() => T+30_000 });
+  assert.equal(paid.entitlementOrderId,order.orderId);
+  assert.equal(rows(DB, "payment_captures"), 2);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+});
