@@ -4,7 +4,7 @@ const path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('n
 
 const privateNames=['client-private-rose@example.invalid.jpg','client-private-pine@example.invalid.jpg','client-private-gold@example.invalid.jpg','client-private-silver@example.invalid.jpg'];
 const fixture=`
-import {album,setFrame,freezeProof} from '/album/model.mjs';
+import {album,spread,setFrame,freezeProof} from '/album/model.mjs';
 import {saveProofPixels} from '/album/media.mjs';
 import {mountAlbum} from '/album/index.js';
 import {makeContext} from '/web/store.js';
@@ -18,15 +18,24 @@ if(!ctx.load('album.v1',null)){
    return {id:'photo-'+i,name,ceremony:'Private photographer folder',src:c.toDataURL('image/png')};
  });
  await ctx.setPhotos(photos);await ctx.setApprovedIds(['photo-0','photo-1']);
- const draft=album(project.title), spread=draft.spreads[0];
+ const draft=album(project.title), lead=draft.spreads[0];
  async function capture(i,list,source){
-   setFrame(spread.left,0,photos[i].id);
-   setFrame(spread.right,0,photos[i+1].id);
+   setFrame(lead.left,0,photos[i].id);
+   setFrame(lead.right,0,photos[i+1].id);
    const proof=freezeProof(draft,list,{source});await saveProofPixels(project.id,proof,list);
  }
- await capture(0,await ctx.getApprovedPhotos(),'approved');
- draft.title='Newer working layout';
- await capture(2,await ctx.listPhotos(),'gallery');
+ if(location.hash==='#long-review'){
+  draft.spreads.push(...Array.from({length:89},()=>spread()));
+  for(const bookSpread of draft.spreads){
+   setFrame(bookSpread.left,0,photos[0].id);
+   setFrame(bookSpread.right,0,photos[1].id);
+  }
+  await capture(0,await ctx.getApprovedPhotos(),'approved');
+ }else{
+  await capture(0,await ctx.getApprovedPhotos(),'approved');
+  draft.title='Newer working layout';
+  await capture(2,await ctx.listPhotos(),'gallery');
+ }
  ctx.save('album.v1',draft);
 }
 window.revisions=ctx.load('album.v1',null).proofs.map(p=>[p.id,p.snapshot.spreads[0].id]);
@@ -34,7 +43,7 @@ mountAlbum(document.querySelector('main'),ctx);
 `;
 const files=new Set(['/album/index.js','/album/style.css','/album/model.mjs','/album/media.mjs','/album/portable.mjs','/album/pdf.mjs','/web/store.js']);
 
-async function setup(t,width=393){
+async function setup(t,width=393,route=''){
  const server=http.createServer(async(req,res)=>{
    if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main></main><script type="module" src="/fixture.js"></script>');}
    if(req.url==='/fixture.js'){res.setHeader('Content-Type','text/javascript');return res.end(fixture);}
@@ -54,7 +63,7 @@ async function setup(t,width=393){
     if(r.request().url().startsWith(origin+'/')||r.request().url().startsWith('file:'))return r.continue();
     outgoing.push(r.request().url());return r.abort();
  });
- await page.goto(origin+'/');
+ await page.goto(origin+'/'+route);
  const ids=await page.waitForFunction(()=>window.revisions).then(h=>h.jsonValue());
  const action=x=>page.locator('[data-act="'+x+'"]');
  await action('proofs').click();
@@ -198,5 +207,57 @@ test('a missing archived image does not block making a new proof from available 
  await action('freeze').click();
  await page.getByText(/This layout already has a proof/).waitFor();
  assert.equal(await action('proofs').textContent(),'Proofs (3)');
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});
+
+test('a large multilingual offline review can be shortened and returned without exporting an unusable file',async t=>{
+ const {browser,page,action,errors,outgoing}=await setup(t,1280,'#long-review');
+ await page.waitForFunction(()=>!document.querySelector('[data-act=portable]')?.disabled);
+ const download=page.waitForEvent('download');
+ await action('portable').click();
+ const html=await download,dir=await fs.mkdtemp(path.join(os.tmpdir(),'album-review-size-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const local=path.join(dir,html.suggestedFilename());await html.saveAs(local);
+ const context=await browser.newContext({offline:true,viewport:{width:320,height:740},acceptDownloads:true});
+ const offline=await context.newPage(),files=[];
+ offline.on('download',f=>files.push(f));
+ await offline.goto(pathToFileURL(local).href);
+ assert.equal(await offline.locator('article').count(),90);
+ await offline.locator('form').evaluate(form=>{
+  for(const row of form.querySelectorAll('[data-page]')){
+   row.querySelector('select').value='changes';
+   row.querySelector('textarea').value='ನ'.repeat(1000);
+  }
+  form.querySelector('#reviewer').value='Fictional reviewer';
+ });
+ const submit=offline.getByRole('button',{name:'Download my review'});
+ await submit.click();
+ const feedback=offline.locator('output');
+ await offline.waitForFunction(()=>/too large|Review saved/.test(document.querySelector('output').textContent));
+ const result=await feedback.textContent();
+ if(result.startsWith('Review saved')){
+  // On the unfixed app show that the produced file cannot actually be used.
+  if(!files.length)await offline.waitForEvent('download');
+  const oversized=await files[0].path(),bytes=await fs.readFile(oversized);
+  assert.ok(bytes.length>256*1024);
+  await page.locator('[data-import]').setInputFiles({name:'album-review-r1.json',mimeType:'application/json',buffer:bytes});
+  await page.getByText(/This response exceeds the 256 KiB limit/).waitFor();
+ }
+ assert.match(result,/too large.+Shorten some.+Your notes are still here/);
+ assert.equal(files.length,0);
+ assert.equal(await offline.locator('textarea').first().inputValue(),'ನ'.repeat(1000));
+ await offline.locator('form').evaluate(form=>{
+  Array.from(form.querySelectorAll('textarea')).slice(0,10).forEach(el=>{el.value='Shorter retained note.'});
+ });
+ const returned=offline.waitForEvent('download');
+ await submit.click();
+ const bytes=await fs.readFile(await (await returned).path()),review=JSON.parse(bytes);
+ assert.ok(bytes.length<=256*1024);
+ assert.equal(review.spreads.length,90);
+ assert.equal(review.spreads[0].note,'Shorter retained note.');
+ assert.equal(review.spreads.at(-1).note,'ನ'.repeat(1000));
+ await page.locator('[data-import]').setInputFiles({name:'album-review-r1.json',mimeType:'application/json',buffer:bytes});
+ await page.getByText(/Imported offline decisions/).waitFor();
+ assert.match(await page.locator('.al-feed li').first().textContent(),/Shorter retained note/);
  assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
 });

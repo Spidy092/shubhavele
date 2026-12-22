@@ -1,6 +1,8 @@
 // Album negative: editable working copy; immutable proofs only include visible boxes.
 export const LAYOUTS = Object.freeze({hero: {label:'Full frame',n:1}, mat:{label:'Gallery mat',n:1}, diptych:{label:'Side by side',n:2}, stack:{label:'Two bands',n:2}, trio:{label:'Feature + two',n:3}, contact:{label:'Contact sheet',n:4}});
 export const FORMATS = Object.freeze({square:{label:'Square pages',ratio:2},portrait:{label:'Portrait pages',ratio:1.5},landscape:{label:'Landscape pages',ratio:2.5}});
+// The Studio file picker and standalone client form enforce the same byte bound.
+export const MAX_OFFLINE_RESPONSE_BYTES = 256 * 1024;
 export const clone = x => JSON.parse(JSON.stringify(x));
 const key = () => globalThis.crypto.randomUUID();
 const box = () => ({id:'',x:50,y:50});

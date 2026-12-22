@@ -1,5 +1,5 @@
 import {portableHTML} from './portable.mjs';
-import {applyOfflineReview} from './model.mjs';
+import {applyOfflineReview,MAX_OFFLINE_RESPONSE_BYTES} from './model.mjs';
 import {renderPages} from "./pdf.mjs";
 import {album,spread,clone,LAYOUTS,FORMATS,activePages,activeBoxes,setLayout,setFrame,freezeProof,review,status,summary,move} from './model.mjs';
 import {saveProofPixels,loadProofPixels} from './media.mjs';
@@ -155,7 +155,7 @@ export function mountAlbum(root,ctx={}) {
    if(el.matches('[data-import]')){
     const f=el.files?.[0],p=shown();el.value='';
     if(!f||!p)return;
-    if(f.size>256*1024)throw Error('This response exceeds the 256 KiB limit.');
+    if(f.size>MAX_OFFLINE_RESPONSE_BYTES)throw Error('This response exceeds the '+MAX_OFFLINE_RESPONSE_BYTES/1024+' KiB limit.');
     const saved=await saveProofReview(p,async next=>applyOfflineReview(next,JSON.parse(await f.text())));
     if(saved){note('Imported offline decisions; reviewer identity is not verified.');draw();}
     return;
