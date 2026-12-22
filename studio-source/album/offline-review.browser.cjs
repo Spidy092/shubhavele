@@ -261,3 +261,31 @@ test('a large multilingual offline review can be shortened and returned without 
  assert.match(await page.locator('.al-feed li').first().textContent(),/Shorter retained note/);
  assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
 });
+
+test('crop sliders keep native keyboard focus across repeated edits and restore the crop after reopening',async t=>{
+ const {page,action,errors,outgoing}=await setup(t,320);
+ await action('edit').click();
+ await page.locator('[data-input=photo] option[value=photo-0]').waitFor({state:'attached'});
+ await page.locator('[data-input=photo]').selectOption('photo-0');
+ const horizontal=page.getByRole('slider',{name:'Crop focus · horizontal'});
+ const vertical=page.getByRole('slider',{name:'Crop focus · vertical'});
+ await horizontal.focus();
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await horizontal.inputValue(),'51');
+ assert.equal(await horizontal.evaluate(el=>el===document.activeElement),true,'the same slider keeps keyboard focus');
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+ assert.equal(await horizontal.inputValue(),'53');
+ await vertical.focus();
+ await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');
+ assert.equal(await vertical.inputValue(),'48');
+ const image=page.locator('.al-stage [data-selected=yes] img');
+ const thumbnail=page.locator('.al-swatch[aria-current=true] .al-page').first().locator('img');
+ assert.equal(await image.evaluate(el=>el.style.objectPosition),'53% 48%');
+ assert.equal(await thumbnail.evaluate(el=>el.style.objectPosition),'53% 48%');
+ await page.keyboard.press('Tab');
+ assert.equal(await vertical.evaluate(el=>el===document.activeElement),false,'the next Tab leaves rather than trapping focus');
+ await page.reload();
+ await page.locator('.al-stage [data-selected=yes] img').waitFor();
+ assert.equal(await horizontal.inputValue(),'53');assert.equal(await vertical.inputValue(),'48');
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});

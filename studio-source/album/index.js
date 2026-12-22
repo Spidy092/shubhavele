@@ -85,8 +85,22 @@ export function mountAlbum(root,ctx={}) {
  function changed(){persist();draw();}
  function setValue(el){const name=el.dataset.input,v=el.value,s=state.spreads[cur],p=s[side];if(!name)return;
  if(name==='revision'){ri=0;getRevision(v);return;}if(name==='side'){side=v;which=0;draw();return;}if(name==='frame'){which=Number(v);draw();return;}
- if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){setFrame(p,which,v);}else if(name==='x'||name==='y'){p.boxes[which][name]=Number(v);}else return;changed();}
- function liveCrop(e){const name=e.target.dataset.input;if(name!=='x'&&name!=='y')return;const el=host.querySelector('.al-stage .al-frame[data-selected="yes"] img'),b=state.spreads[cur][side].boxes[which];if(el)el.style.objectPosition=(name==='x'?e.target.value:b.x)+'% '+(name==='y'?e.target.value:b.y)+'%';}
+ if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){setFrame(p,which,v);}else if(name==='x'||name==='y'){
+  // Native range inputs fire change after each arrow key. Replacing one
+  // here would drop its focus and stop repeated keyboard adjustments.
+  const box=p.boxes[which];box[name]=Number(v);paintCrop(el);
+  const swatch=host.querySelector('.al-swatch[aria-current="true"]');
+  const leaf=swatch?.querySelectorAll('.al-page')[activePages(s).indexOf(side)];
+  const thumbnail=leaf?.querySelectorAll('.al-frame')[which]?.querySelector('img');
+  if(thumbnail)thumbnail.style.objectPosition=box.x+'% '+box.y+'%';
+  persist();return;
+ }else return;changed();}
+ function paintCrop(input){
+  const name=input.dataset.input;if(name!=='x'&&name!=='y')return;
+  const image=host.querySelector('.al-stage .al-frame[data-selected="yes"] img'),b=state.spreads[cur][side].boxes[which];
+  if(image)image.style.objectPosition=(name==='x'?input.value:b.x)+'% '+(name==='y'?input.value:b.y)+'%';
+ }
+ function liveCrop(e){paintCrop(e.target);}
  async function handle(e){const el=e.target.closest('button[data-act]');if(!el||!host.contains(el))return;
  const act=el.dataset.act,s=state.spreads[cur],p=shown();const safe=()=>{if(!gone)draw();};
  if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
