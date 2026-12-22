@@ -1,0 +1,7 @@
+# Team-directed Studio revocation preserves the personal session · REQ-026 / REQ-059 / REQ-091 / REQ-093
+
+Local fixture on [`72c290d`](https://github.com/Spidy092/shubhavele/commit/72c290dc7545c5a5f98039032ec3b508d7d32f75), which already verifies concurrent 24-hour activation. A verified, legitimately activated synthetic owner created a gallery and authorized a couple review pass for one synthetic private RGB PNG. The intended review metadata and proof were readable with that pass before revocation. The verified team operator then used the existing Studio membership DELETE operation.
+
+The same owner's Better Auth session still identifies their personal account. Studio access no longer lists the workspace, the authenticated gallery/proof endpoints return 404, and the previously issued pass no longer authorizes review metadata or that proof's server bytes. The denial is private and non-cacheable; the stored proof is not deleted. Team status records the Studio role as revoked. This does not claim recall of already viewed/downloaded material or create new staff/project permissions.
+
+`node --test --test-concurrency=1 --test-timeout=120000 tests/studio-auth-boundary.workerd.test.mjs`: **1/1, 0 skipped**. The fixture also retains all prior activation checks with actual local Better Auth/Workerd, synthetic D1/R2 and outbound traffic disabled. No runtime, schema, custody, hosted provider or policy changes. Formal acceptance remains open.

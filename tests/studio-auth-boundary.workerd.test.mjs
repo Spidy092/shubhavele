@@ -69,9 +69,10 @@ test('actual Better Auth email verification and host-only session gate purchased
     async function fetch(path,body,opts={}){
       const url=new URL(path,origin);
       assert.equal(url.origin,origin,'Fixture never transfers a session to a different browser origin');
-      const result=await locals.dispatchFetch(url,{method:body===undefined?'GET':'POST',
-        redirect:'manual',headers:{...(body===undefined?{}:{Origin:origin,'content-type':'application/json'}),
-        ...(cookie?{cookie}:{}),...opts.headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+      const method=opts.method??(body===undefined?'GET':'POST');
+      const result=await locals.dispatchFetch(url,{method,
+        redirect:'manual',headers:{...(method==='GET'?{}:{Origin:origin}),...(body===undefined||opts.raw?{}:{'content-type':'application/json'}),
+        ...(cookie?{cookie}:{}),...opts.headers},...(body===undefined?{}:{body:opts.raw?body:JSON.stringify(body)})});
       const type=result.headers.get('content-type')??'';
       const data=type.includes('application/json')?await result.json():await result.text();
       if(opts.status!==undefined)assert.equal(result.status,opts.status,path);
@@ -175,4 +176,47 @@ test('actual Better Auth email verification and host-only session gate purchased
   await owner.fetch('/api/session',undefined,{status:401});
   await owner.login({status:200}); // Activation is durable; a new session needs no magic link.
   assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,access.studios);
+
+  // Legitimate review pass issued by the activated Studio owner. Revoking only
+  // their Studio membership must withdraw it without deleting their identity/proof.
+  const studioPath='/api/studios/'+s.id;
+  const client=(await owner.fetch(studioPath+'/clients',{name:'Fictional review client'},{status:201})).data;
+  const project=(await owner.fetch(studioPath+'/projects',{name:'Fictional project',clientId:client.id},{status:201})).data;
+  const gallery=(await owner.fetch(studioPath+'/galleries',{name:'Fictional review gallery',projectId:project.id},{status:201})).data;
+  const galleryPath=studioPath+'/galleries/'+gallery.id;
+  const assetId='local-revocation-proof';
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOYxmMIAAIPANQ6RS4dAAAAAElFTkSuQmCC','base64');
+  await owner.fetch(galleryPath+'/revisions',{expectedVersion:0,items:[{assetId,fileName:'synthetic.png'}]},{status:201});
+  await owner.fetch(galleryPath+'/proofs/'+assetId,png,{status:201,method:'PUT',raw:true,headers:{'Content-Type':'image/png'}});
+  const {data:grant}=await owner.fetch(galleryPath+'/grants',{role:'couple',version:1,expiresInHours:1},{status:201});
+  const reviewPath='/api/review', proofPath=reviewPath+'/proofs/'+assetId;
+  const review=path=>locals.dispatchFetch(origin+path,{headers:{Authorization:'Bearer '+grant.token}});
+  const reviewed=await review(reviewPath);
+  assert.equal(reviewed.status,200);
+  assert.equal((await reviewed.json()).items[0].assetId,assetId);
+  const proof=await review(proofPath);
+  assert.equal(proof.status,200);
+  assert.match(proof.headers.get('cache-control'),/private, no-store/);
+  const received=Buffer.from(await proof.arrayBuffer());
+  assert.deepEqual(received.subarray(0,8),png.subarray(0,8));
+  assert.equal(received.readUInt32BE(16),1);
+  assert.equal(received.readUInt32BE(20),1);
+
+  await operator.fetch('/api/team/studios/'+s.id+'/members/'+encodeURIComponent(ownerId),undefined,{status:204,method:'DELETE'});
+  assert.equal((await owner.fetch('/api/auth/get-session',undefined,{status:200})).data.user.id,ownerId,
+    'normal Studio revocation must not revoke the personal Better Auth session');
+  assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+  await owner.fetch(galleryPath,undefined,{status:404});
+  await owner.fetch(galleryPath+'/proofs/'+assetId,undefined,{status:404});
+  for (const path of [reviewPath,proofPath]) {
+    const result=await review(path);
+    assert.equal(result.status,404);
+    assert.match(result.headers.get('cache-control'),/private, no-store/);
+    assert.doesNotMatch(await result.text(),/Fictional review gallery|synthetic\.png/);
+  }
+  const {data:withdrawn}=await operator.fetch(activationPath,undefined,{status:200});
+  assert.equal(withdrawn.activationStatus,'revoked');
+  assert.equal((await studioDb.prepare('SELECT count(*) AS n FROM photo_proofs WHERE studio_id=? AND gallery_id=?')
+    .bind(s.id,gallery.id).first()).n,1,'normal access withdrawal does not delete the protected proof');
+
 });
