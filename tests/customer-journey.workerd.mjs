@@ -16,7 +16,7 @@ test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen p
  const code=`
 import app from './workers/application/index.mjs';
 const orders=new Map(); const paid=new Map();
-let loseCreate=false, publicationOutage=false, creates=0, currentTestPrice=null;
+let loseCreate=false, publicationOutage=false, creates=0, lookups=0, currentTestPrice=null;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url); if(u.origin!=='https://sandbox.cashfree.com')throw new Error('Fixture refuses all other outbound calls');
  if(options.method==='POST'&&u.pathname==='/pg/orders') {
@@ -29,6 +29,7 @@ globalThis.fetch=async (url,options)=>{
  }
  const id=u.pathname.split('/')[3], o=orders.get(id);
  if(!o)return new Response(null,{status:404});
+ lookups++;
  if(u.pathname.endsWith('/payments'))return Response.json((paid.get(id)??[]).map(offset=>({
   order_id:id,cf_payment_id:o.cf_order_id+offset,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true,
  })));
@@ -39,7 +40,7 @@ export default {fetch(req,env,ctx){
  if(u.pathname==='/__fixture/lose-create'){loseCreate=true;return Response.json({ok:true});}
  if(u.pathname==='/__fixture/new-quote'){currentTestPrice='19900';return Response.json({ok:true});}
  if(currentTestPrice) env={...env,PAYMENT_PRICE_PAISA:currentTestPrice};
- if(u.pathname==='/__fixture/checkout-count')return Response.json({creates});
+ if(u.pathname==='/__fixture/checkout-count')return Response.json({creates,lookups});
  if(u.pathname==='/__fixture/outage'){publicationOutage=u.searchParams.get('on')==='1';return Response.json({ok:true});}
  if(publicationOutage) env={...env,PUBLISHED_HTML:{head(){throw new Error('test storage outage');},get(){throw new Error('test storage outage');}}};
  if(u.pathname==='/__fixture/publish') {const pending=[];return (async()=>{await app.scheduled({},env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return Response.json({ok:true});})();}
@@ -288,10 +289,51 @@ export default {fetch(req,env,ctx){
   assert.equal((await request(returnedOrder,{})).status,429);
   assert.equal((await(await request(returnedOrder)).json()).status,'paid');
 
-  // Customer checkout, scheduled publication and guest reads continue while the
-  // Photo Studio proof store is still unavailable. No real provider is called.
-  await request('/__fixture/publish');
+  // A lost publication worker must not trigger a new payment. Simulate just its
+  // persisted lease, with the existing purchase and optional expiry kept unchanged.
+  const paymentSnapshot=async()=>Promise.all([
+   db.prepare('SELECT id,state,amount_paisa,currency,revision_id,expires_at,paid_at,last_checked_at FROM payment_orders WHERE id=?').bind(original.orderId).first(),
+   db.prepare('SELECT order_id,granted_at FROM entitlements WHERE invitation_id=?').bind(otherInvite.id).first(),
+  ]);
+  const publicationJob=async()=>db.prepare('SELECT * FROM publication_jobs WHERE invitation_id=?').bind(otherInvite.id).first();
+  const scheduled=async()=>assert.equal((await request('/__fixture/publish')).status,200);
+  const paymentBefore=await paymentSnapshot(), queued=await publicationJob();
+  const providerBefore=await(await request('/__fixture/checkout-count')).json();
+  assert.equal(queued.work_state,'queued');
+  assert.equal(queued.generation,1);
+  assert.equal(queued.revision_id,original.revisionId);
+  assert.equal(queued.request_key,'purchase:'+original.orderId);
+  const expectedGuest='/i/'+(await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(otherInvite.id).first('public_id'))+'/';
+
+  await db.prepare("UPDATE publication_jobs SET work_state='running',attempts=1,lease_id=?,lease_until=? WHERE invitation_id=? AND generation=?")
+   .bind('lost-local-publication-worker',Date.now()+120_000,otherInvite.id,queued.generation).run();
+  const heldJob=await publicationJob();
+  assert.equal((await request(returnedInvite+'/publication',{generation:queued.generation})).status,200);
+  await scheduled();
+  assert.deepEqual(await publicationJob(),heldJob,'a healthy lease is not stolen by owner retry or the scheduler');
+  assert.deepEqual(await paymentSnapshot(),paymentBefore);
+  assert.equal((await guest.fetch(origin+expectedGuest)).status,404);
+
+  // Only elapse the lost lease; do not enqueue a generation, alter a term or recheck money.
+  await db.prepare('UPDATE publication_jobs SET lease_until=0 WHERE invitation_id=? AND generation=?')
+   .bind(otherInvite.id,queued.generation).run();
+  await scheduled();
+  const completed=await publicationJob();
+  assert.equal(completed.work_state,'done');
+  assert.equal(completed.attempts,2);
+  assert.equal(completed.lease_id,null);
+  assert.equal(completed.generation,queued.generation);
+  assert.equal(completed.revision_id,queued.revision_id);
+  assert.equal(completed.request_key,queued.request_key);
+  assert.equal(completed.expires_at,queued.expires_at);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM publication_jobs WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
+  assert.deepEqual(await paymentSnapshot(),paymentBefore);
+  assert.deepEqual(await(await request('/__fixture/checkout-count')).json(),providerBefore);
+
+  // Guest reads continue while the unrelated Studio proof store remains unavailable.
   const secondPublication=await (await request(returnedInvite+'/publication')).json();
+  assert.equal(secondPublication.url,expectedGuest);
+  assert.equal(secondPublication.liveGeneration,queued.generation);
   assert.ok(secondPublication.url);
   assert.notEqual(secondPublication.url,published.url);
   const [stillPublished,newGuest]=await Promise.all([
