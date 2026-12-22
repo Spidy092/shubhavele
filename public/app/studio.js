@@ -481,9 +481,21 @@ async function resolveConflict(action) {
     state.dirty = true;
     await ensureSaved();
   } else {
+    if (state.uploading) { tell('status', 'Wait for the image upload to finish before using the saved version.'); return; }
     if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?')) return;
-    const remote = unwrap(await api(invitePath(inv.id)), 'invitation');
-    if (state.inv !== inv) return;
+    const confirmedDraft = JSON.stringify(inv.draft);
+    const isCurrent = () => state.inv === inv && state.saveConflict === conflict;
+    let remote;
+    try { remote = unwrap(await api(invitePath(inv.id)), 'invitation'); }
+    catch (error) { if (!isCurrent()) return; throw error; }
+    // A slow read can no longer act on this draft after another choice or more edits.
+    if (!isCurrent()) return;
+    if (state.uploading || JSON.stringify(inv.draft) !== confirmedDraft) {
+      tell('error', state.uploading
+        ? 'An image upload is still in progress. Your edits are still here. Wait for the upload and choose again.'
+        : 'You made more changes while the saved draft was loading. Your edits are still here. Choose again when ready.');
+      return;
+    }
     if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
