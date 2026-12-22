@@ -149,3 +149,54 @@ test('switching proof revisions during image encoding exports the original compl
  assert.ok(await asCouple.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
 });
+
+test('a missing archived image does not block making a new proof from available source photos',async t=>{
+ const {page,ids,action,show,status,errors,outgoing}=await setup(t);
+ await show(1,privateNames[2]);
+ await action('approve').click();
+ await page.getByText(/1\/1 spreads approved/).waitFor();
+ // Lose a single frozen derivative but keep album metadata and the source gallery.
+ await page.evaluate(async revision=>{
+   const {makeContext}=await import('/web/store.js');
+   const project={id:'fixture-proof-reopen'};
+   // The final fixture was frozen from unapproved gallery photos.
+   await makeContext(project,()=>{}).setApprovedIds([]);
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('shubhavele.album.proof.media.1');
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+   try{
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction('proof','readwrite');
+     tx.objectStore('proof').delete([project.id,revision,'photo-2']);
+     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+   }finally{db.close()}
+ },ids[1][0]);
+ await show(0,privateNames[0]);
+ await page.locator('[data-input=revision]').selectOption(ids[1][0]);
+ await page.getByText(/Some frozen proof images are unavailable/).waitFor();
+ assert.equal(await action('print').isDisabled(),true);
+ assert.equal(await action('portable').isDisabled(),true);
+ assert.equal(await action('approve').isDisabled(),true);
+ await page.getByRole('button',{name:'Open working copy'}).click();
+ await page.getByText(/Gallery photos · not an approved selection/).waitFor();
+ await action('freeze').click();
+ await page.waitForFunction(()=>/already has a proof|Revision 3 frozen/.test(document.querySelector('.al-status').textContent));
+ assert.match(await status(),/Revision 3 frozen/);
+ await page.getByText('Proof 3',{exact:true}).waitFor();
+ await page.getByText(/0\/1 spreads approved/).waitFor();
+ await page.waitForFunction(()=>!document.querySelector('[data-act=print]').disabled);
+ assert.deepEqual(await page.locator('.al-stage img').evaluateAll(imgs=>imgs.map(img=>img.alt)),privateNames.slice(2));
+ // The earlier local review history exists, but is not a new approval and the old image is never replaced.
+ await page.locator('[data-input=revision]').selectOption(ids[1][0]);
+ await page.getByText(/Some frozen proof images are unavailable/).waitFor();
+ await page.getByText(/1\/1 spreads approved/).waitFor();
+ assert.equal(await action('print').isDisabled(),true);
+ // A healthy latest proof still prevents duplicate freezes of the same layout.
+ await page.getByRole('button',{name:'Open working copy'}).click();
+ await action('freeze').click();
+ await page.getByText(/This layout already has a proof/).waitFor();
+ assert.equal(await action('proofs').textContent(),'Proofs (3)');
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});
