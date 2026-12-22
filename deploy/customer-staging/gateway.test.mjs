@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStagingGateway} from './gateway.mjs';
+
+const host = 'https://shubhavele-customer-staging.bhaivatech.workers.dev';
+test('staging isolation and exact read-only allowlist', async () => {
+  let assetCalls = 0;
+  let appCalls = 0;
+  const env = {APP_ENV:'staging', APP_ORIGIN:host, CASHFREE_MODE:'sandbox',
+    ASSETS:{fetch:async () => { assetCalls++; return new Response('test frontend'); }}};
+  const app = {fetch:async (req) => { appCalls++; return Response.json(req.url.endsWith('/capabilities')
+    ? {password:false,google:false}
+    : {checkoutEnabled:false,paymentCheckEnabled:false,sharedPreviewsEnabled:false,sandboxPrice:null}); }};
+  const worker = createStagingGateway(app);
+  const run = (path, opt={}, binding=env, origin=host) => worker.fetch(new Request(origin + path,opt),binding);
+  assert.equal((await run('/api/templates',{},env,'https://shubhavele.life')).status,404);
+  assert.equal((await run('/api/templates',{},{...env,APP_ENV:'production'})).status,404);
+  assert.equal((await run('/api/templates',{},{...env,CASHFREE_CLIENT_ID:'synthetic-blocked'})).status,404);
+  assert.equal((await run('/api/auth/sign-up/email',{method:'POST'})).status,403);
+  for(const path of ['/api/auth/get-session','/api/invitations','/preview/a','/share-preview/a','/i/a']){
+    assert.equal((await run(path)).status,503);
+  }
+  for(const path of ['/api/auth/capabilities','/api/templates']){
+    const r=await run(path);
+    assert.equal(r.status,200);assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');
+  }
+  const frontend=await run('/app/');
+  assert.equal(await frontend.text(),'test frontend');
+  assert.equal(frontend.headers.get('cache-control'),'no-store');
+  const head=await run('/i/a',{method:'HEAD'});assert.equal(await head.text(),'');
+  assert.equal(appCalls,2);assert.equal(assetCalls,1);
+});
+
+test('unexpected owner or payment flags fail closed rather than advertise checkout', async () => {
+  const env = {APP_ENV:'staging', APP_ORIGIN:host, CASHFREE_MODE:'sandbox'};
+  const w = createStagingGateway({fetch:async () => Response.json({password:true, google:false})});
+  const r = await w.fetch(new Request(host + '/api/auth/capabilities'), env);
+  assert.equal(r.status,503);
+  assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');
+});
