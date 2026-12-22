@@ -11,3 +11,5 @@ This is a scoped update to the [live work register](../registers/work.csv), not 
 ```sh
 node --test --test-concurrency=1 tests/application.test.mjs tests/customer-journey.workerd.mjs tests/payment-cron-diagnostics.workerd.test.mjs tests/payment-sandbox.test.mjs
 ```
+
+Follow-up at `a51b81085fa4f9c633dd81e97516e6263c2834eb`: [same-order capture evidence](2026-12-22-same-order-capture-evidence.md) passed 26/26 local native cases, no skips. A single synthetic provider response may contain multiple independently qualifying captures; all distinct matching IDs are kept in the existing ledger while a single entitlement/publication remains. No extra provider call, backfill of already-paid orders, pricing or refund action, or hosted gateway acceptance is established.
