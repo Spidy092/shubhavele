@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import {build} from 'esbuild';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {readAuthEmail} from '../workers/application/auth-email.mjs';
+import {preparePrivateProof,studioOutageWorker} from './studio-proof-storage-outage.fixture.mjs';
 
 test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
  const origin='https://localhost:8788';
@@ -44,9 +45,14 @@ export default {fetch(req,env,ctx){
 }};
 `;
  const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
+ const outgoing=[], outboundService='journey-no-egress';
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
-  {name:'journey-app',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,d1Databases:{DB:'journey-db'},r2Buckets:{DRAFTS:'journey-drafts',PUBLISHED_HTML:'journey-live',PUBLIC_ASSETS:'journey-assets'}},
-  {name:'journey-delivery',compatibilityDate:'2026-12-01',modules:[{type:'ESModule',path:'guest.mjs',contents:await fs.readFile('workers/delivery/index.mjs','utf8')}],r2Buckets:{PUBLISHED_HTML:'journey-live'}}
+  {name:'journey-app',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,outboundService,d1Databases:{DB:'journey-db'},r2Buckets:{DRAFTS:'journey-drafts',PUBLISHED_HTML:'journey-live',PUBLIC_ASSETS:'journey-assets'}},
+  {name:'journey-delivery',compatibilityDate:'2026-12-01',modules:[{type:'ESModule',path:'guest.mjs',contents:await fs.readFile('workers/delivery/index.mjs','utf8')}],r2Buckets:{PUBLISHED_HTML:'journey-live'},outboundService},
+  await studioOutageWorker(outboundService),
+  {name:outboundService,compatibilityDate:'2026-12-01',modules:true,
+   script:'export default {fetch(request,env){return env.DENY.fetch(request)}}',
+   serviceBindings:{DENY(request){outgoing.push(new URL(request.url).hostname);return new Response(null,{status:502})}}}
  ]}));
  try{
   const db=await mf.getD1Database('DB','journey-app');
@@ -225,6 +231,13 @@ export default {fetch(req,env,ctx){
   const returnedInvite='/api/invitations/'+otherInvite.id;
   const returnedSave=await request(returnedInvite,{version:otherInvite.version,draft:{...otherInvite.draft,title:'Older owner order fixture'}},'PUT');
   assert.equal(returnedSave.status,200,await returnedSave.clone().text());
+  const studioProof=await preparePrivateProof(mf);
+  const beforeStudioFault=await guest.fetch(origin+published.url);
+  assert.equal(beforeStudioFault.status,200);
+  const publishedEtag=beforeStudioFault.headers.get('etag');
+  assert.ok(publishedEtag);
+  assert.equal(await beforeStudioFault.text(),maxHtml);
+  await studioProof.proveUnavailable();
   const providerCheckout=await request(returnedInvite+'/orders',{customerPhone:'9000000000'});
   assert.equal(providerCheckout.status,200,await providerCheckout.clone().text());
   const original=await providerCheckout.json();
@@ -256,6 +269,26 @@ export default {fetch(req,env,ctx){
   assert.equal((await(await request('/__fixture/checkout-count')).json()).creates,beforeCount);
   assert.equal((await request(returnedOrder,{})).status,429);
   assert.equal((await(await request(returnedOrder)).json()).status,'paid');
+
+  // Customer checkout, scheduled publication and guest reads continue while the
+  // Photo Studio proof store is still unavailable. No real provider is called.
+  await request('/__fixture/publish');
+  const secondPublication=await (await request(returnedInvite+'/publication')).json();
+  assert.ok(secondPublication.url);
+  assert.notEqual(secondPublication.url,published.url);
+  const [stillPublished,newGuest]=await Promise.all([
+   guest.fetch(origin+published.url),guest.fetch(origin+secondPublication.url)
+  ]);
+  assert.equal(stillPublished.status,200);
+  assert.equal(stillPublished.headers.get('etag'),publishedEtag);
+  assert.equal(await stillPublished.text(),maxHtml);
+  assert.equal(newGuest.status,200);
+  const newGuestHtml=await newGuest.text();
+  assert.match(newGuestHtml,/Older owner order fixture/);
+  assert.doesNotMatch(newGuestHtml,/Synthetic private gallery|private-proof\.png/);
+  await studioProof.proveRestored();
+  assert.deepEqual(outgoing,[],'application, delivery and Photo Studio made no outbound connections');
+  t.diagnostic('DEV-29 local private-proof interruption: exact prior guest HTML and ETag unchanged, separate synthetic TEST order reconciled once and published, same private proof recovered after restore.');
 
  }finally{await mf.dispose();}
 });
