@@ -8,6 +8,10 @@ const roles = Object.freeze({
   'customer-invitations':['DB','DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS'],
   'photo-studio':['DB','PROOFS'],
 });
+export function restoreInventoryRoles(product) {
+  return typeof product==='string'&&Object.hasOwn(roles,product)?[...roles[product]]:[];
+}
+
 const id = value => typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value);
 const sha = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 const tally = value => Number.isSafeInteger(value) && value>=0;
@@ -18,7 +22,7 @@ const scopeMatches = (a,b) => a?.product===b?.product && a?.scopeRef===b?.scopeR
 export function checkRestoreEvidence(evidence) {
   const errors = new Set();
   const scope = evidence?.scope;
-  const scopedRoles = typeof scope?.product==='string' && Object.hasOwn(roles,scope.product) ? roles[scope.product] : [];
+  const scopedRoles = restoreInventoryRoles(scope?.product);
   if (!scopedRoles.length || !id(scope?.scopeRef)) errors.add('invalid-scope');
   const source=evidence?.source, target=evidence?.target;
   if (!id(source?.groupRef) || !id(target?.groupRef) || source.groupRef===target.groupRef ||

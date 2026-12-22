@@ -1,0 +1,7 @@
+# REQ-064 local inventory handoff
+
+Review source `9386d4e900caa47896d0e0db5126190c17d4749`, with the corrected customer-media inventory gate already present. That gate specifies the required measured counts/digests but deliberately cannot generate them or infer where objects came from. The new [local inventory command](../../../scripts/ph0/restore-inventory.md) gives an isolated operator a common, order-independent way to produce the inventory rows from independently measured lists. It computes canonical scoped digest/count pairs without putting object names or data in its output.
+
+`node --test scripts/ph0/restore-inventory.test.mjs scripts/ph0/restore-preflight.test.mjs` passed 13/13. The actual local CLI consumed metadata measured from a disposable SQLite file and synthetic objects on both sides; it generated matching rows despite different ordering, then failed after renaming the same bytes of one guest object. Missing inventories, tampered hashes, duplicates, mixed scopes, unknown vs empty and decomposed vs composed names were exercised. The generated rows alone do not satisfy the denial/positive probes.
+
+This is an inventory comparison, not a backup, restore, authorization, signature/manifest provenance check, cloud connector, or new retention rule. No real records, routes, or providers involved. D10/D13/D23 and an independently evidenced full isolated restore remain open.

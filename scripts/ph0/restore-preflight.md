@@ -21,7 +21,8 @@ The passing and denial fixtures are in
    and count for each in-scope binding. Use the same measured inventory
    rules on both sides; counts alone cannot establish equality. Record measured
    zero counts and matching digests for genuinely empty bindings; do not omit a
-   binding or treat its unknown state as empty.
+   binding or treat its unknown state as empty. Use the [local inventory handoff](./restore-inventory.md)
+   to turn checked content manifests into canonical comparison rows.
 3. Independently of the backup, collect the applicable current denial
    references through the observed coordination barrier. Missing history
    is not an empty list. Replay the corresponding denials on the isolated
