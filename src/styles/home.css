@@ -180,6 +180,23 @@ html.js .hero-mote {
   border-bottom-color: var(--programme-ink);
 }
 .filters button:hover { color: var(--programme-ink); }
+.catalogue-empty {
+  max-width: 30rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--programme-ink);
+  color: var(--programme-ink);
+}
+.catalogue-empty button {
+  min-height: 44px;
+  margin-top: .25rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: .25rem .45rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .invite-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.26fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .87fr);

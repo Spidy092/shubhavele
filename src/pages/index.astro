@@ -144,6 +144,10 @@ const categories = templates.filter(
               </article>
             ))}
           </div>
+          <div class="catalogue-empty" data-catalogue-empty hidden={templates.length > 0}>
+            <p data-catalogue-empty-message>No designs are available here right now.</p>
+            <button type="button" data-catalogue-reset hidden>Show all designs</button>
+          </div>
           <p class="sr" aria-live="polite" data-filter-result></p>
         </div>
       </section>
@@ -252,14 +256,32 @@ const categories = templates.filter(
   const filtersWrap = document.querySelector<HTMLElement>('[data-filters-wrap]');
   const filters = document.querySelector<HTMLElement>('.filters');
   const result = document.querySelector('[data-filter-result]');
-  const grid = document.querySelector('.invite-grid');
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-category]')];
+  const grid = document.querySelector<HTMLElement>('.invite-grid');
+  const cards = [...(grid?.querySelectorAll<HTMLElement>(':scope > article[data-category]') ?? [])];
+  const empty = document.querySelector<HTMLElement>('[data-catalogue-empty]');
+  const emptyMessage = document.querySelector('[data-catalogue-empty-message]');
+  const reset = document.querySelector<HTMLButtonElement>('[data-catalogue-reset]');
+  const all = filters?.querySelector<HTMLButtonElement>('[data-filter="all"]');
+  const noDesigns = 'No designs are available here right now.';
   function applyFilter(filter: string) {
-    if (grid instanceof HTMLElement) grid.dataset.filter = filter;
+    if (grid) grid.dataset.filter = filter;
     filters?.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
-    cards.forEach(card => { card.hidden = filter !== 'all' && card.dataset.category !== filter; });
-    if (result) result.textContent = `${cards.filter(card => !card.hidden).length} shown`;
+    let shown = 0;
+    cards.forEach(card => {
+      card.hidden = filter !== 'all' && card.dataset.category !== filter;
+      if (!card.hidden) shown++;
+    });
+    const canReset = shown === 0 && filter !== 'all' && cards.length > 0;
+    const message = canReset ? 'No designs match this occasion.' : noDesigns;
+    if (empty) empty.hidden = shown > 0;
+    if (emptyMessage) emptyMessage.textContent = message;
+    if (reset) reset.hidden = !canReset;
+    if (result) result.textContent = shown ? `${shown} shown` : message;
   }
+  reset?.addEventListener('click', () => {
+    applyFilter('all');
+    all?.focus();
+  });
   if (filters) {
     if (filtersWrap) filtersWrap.hidden = false;
     filters.hidden = false;
