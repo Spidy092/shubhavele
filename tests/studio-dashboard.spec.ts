@@ -206,6 +206,77 @@ test('paid republish retry uses the existing generation and keeps the existing g
   expect(writes).toEqual([{path:path+'/publication',body:{generation:2}}]);
 });
 
+function publicationRetryBoundary(page: Page, handleRetry: (route: Route) => Promise<void>, readLive: () => number | null) {
+  const fixture = samplePage(page, {gate:true});
+  const retries: unknown[] = [];
+  const guestPath = '/i/sample-link/';
+  const operation = (async () => {
+    await fixture.operation;
+    await page.route('**'+path+'/publication', route => {
+      if (route.request().method() === 'POST') {
+        retries.push(route.request().postDataJSON());
+        return handleRetry(route);
+      }
+      const generation = readLive();
+      if (generation === null) return reply(route, {error:'temporary_failure'}, 503);
+      return reply(route, {state:'live',entitled:true,url:guestPath,liveGeneration:generation,
+        pending:generation===1 ? {kind:'live',work_state:'retry',generation:2} : null});
+    });
+  })();
+  return {operation, retries, guestPath, otherWrites:() => fixture.requests.filter(row =>
+    row.method==='POST' && (row.path.endsWith('/orders') || row.path.endsWith('/publish')))};
+}
+
+test('lost publication retry response reports success only after the exact generation is read back',async({page})=>{
+  let generation = 1;
+  const fixture = publicationRetryBoundary(page,route=>{generation=2;return route.abort('timedout');},()=>generation);
+  await fixture.operation;
+  await page.goto('/app/?invitation='+demoId);
+  const retry=page.getByRole('button',{name:'Retry publishing (no extra payment)'});
+  await retry.click();
+  await expect(page.locator('#studio-status')).toContainText('The new version is published at the same link.');
+  await expect(page.locator('#studio-error')).toBeHidden();
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await expect(retry).toBeHidden();
+  expect(fixture.retries).toEqual([{generation:2}]);
+  expect(fixture.otherWrites()).toEqual([]);
+});
+
+test('ambiguous publication retry holds another write and labels the old guest link until status recovers',async({page})=>{
+  let generation: number | null = 1;
+  const fixture = publicationRetryBoundary(page,route=>{generation=null;return route.abort('timedout');},()=>generation);
+  await fixture.operation;
+  await page.goto('/app/?invitation='+demoId);
+  const retry=page.getByRole('button',{name:'Retry publishing (no extra payment)'});
+  await retry.click();
+  await expect(page.locator('#publication-status')).toContainText('publishing status is not confirmed');
+  await expect(retry).toBeHidden();
+  await expect(page.getByRole('button',{name:'Republish saved changes'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toBeHidden();
+  await expect(page.getByRole('link',{name:'Open last known guest link'})).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  const check=page.getByRole('button',{name:'Check publishing status'});
+  await expect(check).toBeFocused();
+  await check.click();
+  await expect(page.locator('#studio-error')).toContainText('Check again before sharing or retrying');
+  generation=2;
+  await check.click();
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  expect(fixture.retries).toEqual([{generation:2}]);
+  expect(fixture.otherWrites()).toEqual([]);
+});
+
+test('publication retry does not report the selected version live when it was superseded',async({page})=>{
+  const fixture = publicationRetryBoundary(page,route=>reply(route,{state:'live',entitled:true,url:'/i/sample-link/',liveGeneration:3,pending:null}),()=>1);
+  await fixture.operation;
+  await page.goto('/app/?invitation='+demoId);
+  await page.getByRole('button',{name:'Retry publishing (no extra payment)'}).click();
+  await expect(page.locator('#studio-status')).toContainText('A later version is already published at this link.');
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  expect(fixture.retries).toEqual([{generation:2}]);
+  expect(fixture.otherWrites()).toEqual([]);
+});
+
 test('lost checkout response recovers immutable paid order across reload during publication outage', async ({page})=>{
   const api=samplePage(page,{gate:true});
   await api.operation;

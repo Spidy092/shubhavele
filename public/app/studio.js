@@ -941,18 +941,28 @@ function renderPublication() {
   }
   showPaymentState(matches ? state.order : null);
 }
+function acceptPublicationStatus(data) {
+  const latest = unwrap(data, 'publication');
+  if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
+  state.publication = latest;
+  state.publicationUncertain = false;
+  renderPublication();
+  return latest;
+}
+function holdUnconfirmedPublication() {
+  const focus = document.activeElement;
+  state.publicationUncertain = true;
+  renderPublication();
+  if (focus === $('publish') || focus === document.body) $('refresh-publication').focus();
+  tell('error', 'The publishing status couldn’t be confirmed. Check publishing status before sharing or retrying. No extra payment is needed.');
+}
 async function refreshPublication(reportError = true) {
   const inv = state.inv;
   if (!inv) return;
   try {
     const data = await api(invitePath(inv.id) + '/publication');
     if (state.inv !== inv) return;
-    const latest = unwrap(data, 'publication');
-    if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
-    state.publication = latest;
-    state.publicationUncertain = false;
-    renderPublication();
-    return state.publication;
+    return acceptPublicationStatus(data);
   } catch (error) {
     if (!reportError || state.inv !== inv) return;
     if (state.publicationUncertain && ![401, 403].includes(error?.status)) {
@@ -1103,17 +1113,26 @@ async function publishInvitation() {
   if (retryablePublication(state.publication)) {
     const generation = state.publication.pending.generation;
     const priorLink = safeLocalUrl(state.publication.url);
+    let latest;
     try {
-      const data=await api(invitePath(inv.id)+'/publication',{method:'POST',json:{generation}});
-      if (state.inv!==inv) return;
-      state.publication=unwrap(data,'publication');
-      renderPublication();
-      if(state.publication?.liveGeneration>=generation && safeLocalUrl(state.publication?.url)) {
-        tell('status',priorLink?'The new version is published at the same link.':'Your invitation is published. The permanent link is ready.');
-      } else tell('status','Publishing hasn’t finished. It can retry automatically; check publishing status before sharing the update.');
+      const data = await api(invitePath(inv.id) + '/publication', { method: 'POST', json: { generation } });
+      if (state.inv !== inv) return;
+      latest = acceptPublicationStatus(data);
     } catch {
-      await refreshPublication(false);
-      if (state.inv===inv) tell('error','The retry could not be confirmed. Check publishing status. Do not start another payment.');
+      // The response can be lost after the existing generation is promoted. Never enqueue another write here.
+      if (state.inv !== inv) return;
+      latest = await refreshPublication(false);
+    }
+    if (state.inv !== inv) return;
+    const currentLink = latest?.state === 'live' && safeLocalUrl(latest.url);
+    if (!latest) {
+      holdUnconfirmedPublication();
+    } else if (currentLink && latest.liveGeneration === generation) {
+      tell('status', priorLink === currentLink ? 'The new version is published at the same link.' : 'Your invitation is published. The permanent link is ready.');
+    } else if (currentLink && latest.liveGeneration > generation) {
+      tell('status', 'A later version is already published at this link. This retry did not confirm the version you selected.');
+    } else {
+      tell('status', 'The requested version isn’t live yet. Check publishing status before sharing the update.');
     }
     return;
   }
@@ -1136,11 +1155,7 @@ async function publishInvitation() {
   const latest = await refreshPublication(false);
   if (state.inv !== inv) return;
   if (!latest) {
-    const focus = document.activeElement;
-    state.publicationUncertain = true;
-    renderPublication();
-    if (focus === $('publish') || focus === document.body) $('refresh-publication').focus();
-    tell('error', 'The publishing status couldn’t be confirmed. Check publishing status before sharing or retrying. No extra payment is needed.');
+    holdUnconfirmedPublication();
   } else if (unconfirmed) {
     tell('status', 'This publish request couldn’t be confirmed. Review the current status before sharing or retrying.');
   } else if (Number.isSafeInteger(result?.generation) && latest.liveGeneration >= result.generation && safeLocalUrl(latest.url)) {
