@@ -150,11 +150,15 @@ async function storeMedia(env,request,row){
  if(write.meta.changes!==1){await env.DRAFTS.delete(key);fail(409,'image_limit');}
  return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:image.width,height:image.height};
 }
+function checkedRevisionDraft(snapshot){
+ const draft=JSON.parse(snapshot);
+ if(draft._versions?.schema!==INVITATION_SCHEMA_VERSION||draft._versions?.renderer!==INVITATION_RENDERER_VERSION||draft._versions?.template!==INVITATION_TEMPLATE_VERSION)fail(409,'revision_requires_compatible_renderer');
+ return draft;
+}
 async function publishedRender(env,{invitationId,revisionId}){
  const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
  if(!revision)fail(409,'paid_revision_required');
- const draft=JSON.parse(revision.snapshot), known=new Map();
- if(draft._versions?.schema!==INVITATION_SCHEMA_VERSION||draft._versions?.renderer!==INVITATION_RENDERER_VERSION||draft._versions?.template!==INVITATION_TEMPLATE_VERSION)fail(409,'revision_requires_compatible_renderer');
+ const draft=checkedRevisionDraft(revision.snapshot), known=new Map();
  for(const asset of assetRefs(draft,true)){
   const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
   if(!m)fail(409,'media_unavailable');
@@ -215,10 +219,19 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  }
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
- const p=path.match(new RegExp('^/preview/('+ID+')/?$'));
+ const p=path.match(new RegExp('^/preview/('+ID+')(?:/checkout/(shv_[a-f0-9]{32}))?/?$'));
  if(p&&read){
   const row=await ownInvitation(env,p[1],owner);
-  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
+  let draft;
+  if(p[2]){
+   if(identity.emailVerified!==true)return missing();
+   const order=await payments.readPaymentOrder(env,{orderId:p[2],ownerId:owner});
+   if(order.invitationId!==row.id)return missing();
+   const revision=await stmt(env,'SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?',row.id,order.revisionId).first();
+   if(!revision)return missing();
+   draft=checkedRevisionDraft(revision.snapshot);
+   if(draft.templateId!==row.template_id)fail(409,'revision_requires_compatible_renderer');
+  }else draft=normalized(JSON.parse(row.draft),row.template_id,true);
   return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
  }
  if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);

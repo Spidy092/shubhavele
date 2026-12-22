@@ -863,6 +863,14 @@ function renderPublication() {
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p));
   if (live) linkLine(list, 'Open permanent invitation', publishedURL);
+  const checkoutOrder = matches ? orderId(state.order) : '';
+  if (/^shv_[a-f0-9]{32}$/.test(checkoutOrder)) {
+    const path = '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
+    const item = element('li'), link = element('a', 'Preview checkout version (private)');
+    link.href = path; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    item.append(link, element('span', 'The version saved for this checkout, not your latest draft.', 'studio-small'));
+    list.append(item);
+  }
   showPaymentState(matches ? state.order : null);
 }
 async function refreshPublication(reportError = true) {
