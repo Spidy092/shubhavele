@@ -168,8 +168,16 @@ export default {fetch(req,env,ctx){
   assert.equal(await (await request(checkoutPreview)).text(),checkoutHtml);
   await request('/__fixture/capture?id='+initial.orderId);
   await request('/__fixture/outage?on=1');
-  const attempt=await request(route+'/orders',{resumeOrderId:initial.orderId});assert.equal(attempt.status,200,await attempt.clone().text());
-  const paid=await attempt.json();assert.equal(paid.amountPaisa,12345);assert.equal(paid.currency,'INR');assert.equal(paid.orderId,initial.orderId);assert.equal(paid.revisionId,initial.revisionId);assert.equal(paid.entitled,true);assert.equal(paid.paymentSessionId,null);
+  // Outage bindings are missing put: stale Resume cannot open a payment session.
+  const attempt=await request(route+'/orders',{resumeOrderId:initial.orderId});assert.equal(attempt.status,503);
+  assert.deepEqual(await attempt.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM entitlements WHERE invitation_id=?').bind(draft.id).first()).n,0);
+  // The owner may independently verify the same existing capture, even while publication is unavailable.
+  const held=await(await request('/api/orders/'+initial.orderId)).json();
+  assert.equal(held.orderId,initial.orderId);assert.equal(held.resumeBlocked,true);assert.equal(held.paymentSessionId,null);
+  const reconciliation=await request('/api/orders/'+initial.orderId,{});
+  assert.equal(reconciliation.status,200,await reconciliation.clone().text());
+  const paid=await reconciliation.json();assert.equal(paid.amountPaisa,12345);assert.equal(paid.currency,'INR');assert.equal(paid.orderId,initial.orderId);assert.equal(paid.revisionId,initial.revisionId);assert.equal(paid.entitled,true);assert.equal(paid.paymentSessionId,null);
   assert.equal((await request(route+'/publication')).status,503);
   const known=(await (await request(route+'/orders')).json()).order;assert.equal(known.entitled,true);assert.equal('paymentSessionId' in known,false);
   assert.equal((await (await request('/__fixture/checkout-count')).json()).creates,1);
