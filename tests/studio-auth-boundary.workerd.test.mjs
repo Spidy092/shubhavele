@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { readAuthEmail } from '../workers/application/auth-email.mjs';
+
+// Fixture transport only: the synthetic browser origin sends auth requests through a
+// Worker service binding and studio requests to the actual studio Worker. No hosted route,
+// cookie Domain, sign-in UI, email provider, or resource ID comes from this test.
+const origin = 'https://localhost:8788';
+const root = fileURLToPath(new URL('..', import.meta.url));
+const binding = {
+  APP_ORIGIN: origin, APP_ENV: 'development', AUTH_LOCAL_DEV: 'true', AUTH_EMAIL_MODE: 'capture',
+  AUTH_EMAIL_OUTBOX_KEY: randomBytes(36).toString('hex'), BETTER_AUTH_SECRET: randomBytes(36).toString('hex'),
+};
+const files = ['worker.mjs', 'owner-activation.mjs', 'desk.mjs', 'recipient.mjs', 'review.mjs', 'images.mjs'];
+const entry = `import studio from './worker.mjs';
+export default {fetch(request,env) {
+  if (new URL(request.url).origin !== ${JSON.stringify(origin)}) return new Response(null,{status:404});
+  const path=new URL(request.url).pathname;
+  if (path==='/__fixture/binding-missing' || path==='/__fixture/origin-not-canonical') {
+    const req=new Request(new URL('/api/session',request.url),request);
+    return studio.fetch(req,path.endsWith('missing')?{DB:env.DB,AUTH_ORIGIN:env.AUTH_ORIGIN}:
+      {DB:env.DB,IDENTITY:env.IDENTITY,AUTH_ORIGIN:env.AUTH_ORIGIN+'/'});
+  }
+  if (path.startsWith('/api/auth/')) return env.IDENTITY.fetch(request);
+  return studio.fetch(request,env);
+}};`;
+const auth = `import {handleAuth} from './workers/application/auth.mjs';export default {fetch:handleAuth};`;
+
+async function migrate(db, directory, files) {
+  for (const file of files) {
+    const sql = await readFile(new URL(directory+file, import.meta.url), 'utf8');
+    await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/)
+      .map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
+  }
+}
+
+test('actual Better Auth email verification and host-only session gate purchased Photo Studio activation', async t => {
+  const { outputFiles } = await build({stdin:{contents:auth,resolveDir:root},bundle:true,write:false,
+    platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
+  const modules = await Promise.all(files.map(async path=>({type:'ESModule',path,
+    contents:await readFile(new URL('../studio-source/service/'+path, import.meta.url),'utf8')})));
+  const egress = [];
+  const locals = new Miniflare(convertV4MiniflareOptions({workers:[
+    {name:'studio-entry',compatibilityDate:'2026-12-10',
+      modules:[{type:'ESModule',path:'fixture.mjs',contents:entry},...modules],
+      d1Databases:{DB:'empty-studio-fixture'},r2Buckets:{PROOFS:'empty-proof-fixture'},
+      bindings:{AUTH_ORIGIN:origin},serviceBindings:{IDENTITY:'auth-service'},outboundService:'disabled-egress'},
+    {name:'auth-service',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
+      modules:[{type:'ESModule',path:'auth.mjs',contents:outputFiles[0].text}],
+      d1Databases:{DB:'empty-auth-fixture'},bindings:binding,outboundService:'disabled-egress'},
+    {name:'disabled-egress',compatibilityDate:'2026-12-10',modules:true,
+      script:'export default {fetch(request,env){return env.RECORD.fetch(request)}}',
+      serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}},
+  ]}));
+  t.after(async()=>{await locals.dispose();assert.deepEqual(egress,[]);});
+  const authDb=await locals.getD1Database('DB','auth-service');
+  const studioDb=await locals.getD1Database('DB','studio-entry');
+  await migrate(authDb,'../workers/application/migrations/',['0001_auth.sql']);
+  await migrate(studioDb,'../studio-source/service/migrations/',['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']);
+
+  function browser(label) {
+    const email=label+'@example.invalid', password='Fixture only passphrase '+randomBytes(12).toString('hex');
+    let cookie;
+    async function fetch(path,body,opts={}){
+      const url=new URL(path,origin);
+      assert.equal(url.origin,origin,'Fixture never transfers a session to a different browser origin');
+      const result=await locals.dispatchFetch(url,{method:body===undefined?'GET':'POST',
+        redirect:'manual',headers:{...(body===undefined?{}:{Origin:origin,'content-type':'application/json'}),
+        ...(cookie?{cookie}:{}),...opts.headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+      const type=result.headers.get('content-type')??'';
+      const data=type.includes('application/json')?await result.json():await result.text();
+      if(opts.status!==undefined)assert.equal(result.status,opts.status,path);
+      const value=result.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token='));
+      if(value){
+        assert.match(value,/;\s*Secure/i);assert.match(value,/;\s*HttpOnly/i);
+        assert.match(value,/;\s*SameSite=Lax/i);assert.doesNotMatch(value,/;\s*Domain=/i);
+        cookie=value.split(';')[0];
+      }
+      return {result,data};
+    }
+    return {email,fetch,signup:()=>fetch('/api/auth/sign-up/email',{name:label,email,password}, {status:200}),
+      login:(opts)=>fetch('/api/auth/sign-in/email',{email,password},opts)};
+  }
+  async function verify(email){
+    const rows=await authDb.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify' AND ciphertext IS NOT NULL").all();
+    for(const row of rows.results){
+      const data=await readAuthEmail(binding,row);
+      if(data.email!==email)continue;
+      assert.equal(new URL(data.url).origin,origin);
+      const r=await locals.dispatchFetch(data.url,{redirect:'manual'});
+      assert.ok([302,303].includes(r.status),'captured local verification completes');
+      assert.equal(new URL(r.headers.get('location'),origin).pathname,'/app/');
+      return;
+    }
+    assert.fail('Expected a local verification message');
+  }
+  const operator=browser('fulfilment'), owner=browser('owner'), personal=browser('personal');
+  const make=async actor=>(await actor.signup()).data.user.id;
+  const opId=await make(operator), ownerId=await make(owner), personalId=await make(personal);
+  assert.notEqual(ownerId,personalId);
+  await operator.fetch('/api/session',undefined,{status:401});
+  await verify(operator.email); await verify(personal.email);
+  for(const actor of [operator,personal]){
+    const result=await actor.login({status:200});assert.ok(!Object.hasOwn(result.data,'token'));
+    assert.ok((await actor.fetch('/api/auth/get-session')).data.user.emailVerified);
+    assert.deepEqual((await actor.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+  }
+  await studioDb.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind(opId).run();
+  const buying={name:'Fictional purchased workspace',purchaseReference:'synthetic-verification-only',ownerSubject:ownerId};
+  await studioDb.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(buying.purchaseReference,ownerId).run();
+  await personal.fetch('/api/team/studios',buying,{status:403});
+  const s=(await operator.fetch('/api/team/studios',buying,{status:201})).data;
+  assert.equal(s.activationStatus,'pending');
+  const issue=(await operator.fetch('/api/team/studios/'+s.id+'/activation',{expectedGeneration:0},{status:201})).data;
+  const token=new URLSearchParams(issue.activationPath.split('#')[1]).get('activation');
+  assert.ok(token?.startsWith('sa1_'));
+  assert.equal((await owner.login()).result.status,403,'unverified owner receives no session');
+  await owner.fetch('/api/studio-activation/consume',{token},{status:401});
+  await personal.fetch('/api/studio-activation/consume',{token},{status:409});
+  await verify(owner.email); await owner.login({status:200});
+  assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+  await owner.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
+  await owner.fetch('/api/studio-activation/consume',{token},{status:200});
+  const access=(await owner.fetch('/api/session',undefined,{status:200})).data;
+  assert.deepEqual(access.studios,[{id:s.id,name:s.name}]);assert.equal(access.teamAdmin,false);
+  await owner.fetch('/__fixture/binding-missing',undefined,{status:401});
+  await owner.fetch('/__fixture/origin-not-canonical',undefined,{status:401});
+  await personal.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
+  await owner.fetch('/api/studio-activation/consume',{token},{status:409});
+  await owner.fetch('/api/auth/sign-out',{}, {status:200});
+  await owner.fetch('/api/session',undefined,{status:401});
+  await owner.login({status:200}); // Activation is durable; a new session needs no magic link.
+  assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,access.studios);
+});
