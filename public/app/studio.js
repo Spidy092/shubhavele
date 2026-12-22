@@ -473,6 +473,7 @@ async function createInvite(event) {
 }
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
+  setPrivatePreviewFeedback();
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
@@ -1546,18 +1547,58 @@ function invitationTitlePresent() {
   $('draft-form').elements.namedItem('title').focus();
   return false;
 }
+function setPrivatePreviewFeedback(message = '') {
+  const feedback = $('private-preview-feedback');
+  feedback.textContent = message;
+  show(feedback, Boolean(message));
+  if (!message) return;
+  const link = $('private-preview');
+  const box = link.getBoundingClientRect();
+  // Bring the adjacent note into view only if the activating link is still in view and focused.
+  if (document.activeElement === link && box.bottom > 0 && box.top < innerHeight) {
+    $('private-preview-controls').scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }
+}
+function privatePreviewSaveFailure() {
+  if (state.uploading) return 'Preview didn’t open. Wait for the image upload to finish before trying again.';
+  if (state.saveConflict) return 'Preview didn’t open. Resolve the draft’s save conflict before trying again.';
+  if ($('section-list').hasAttribute('data-section-retryable')) {
+    return 'Preview didn’t open. Your edits are still in this tab. Choose Open private preview to try again.';
+  }
+  return 'Preview didn’t open. Check the draft’s save message before trying again.';
+}
 async function openPrivatePreview(event) {
-  if (!state.inv || !invitationTitlePresent()) { event.preventDefault(); return; }
+  const link = event.currentTarget;
+  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
+  const inv = state.inv;
+  setPrivatePreviewFeedback();
+  if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
   if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
   event.preventDefault();
-  const next = event.currentTarget.href;
-  const pending = window.open('about:blank', '_blank');
-  if (pending) pending.opener = null;
-  if (await ensureSaved()) {
+  const next = link.href;
+  const selection = state.choosing;
+  link.setAttribute('aria-busy', 'true');
+  setPrivatePreviewFeedback('Saving your changes before opening the preview…');
+  try {
+    const pending = window.open('about:blank', '_blank');
+    if (pending) pending.opener = null;
+    const saved = await ensureSaved();
+    // A dismissed tab or a change of invitation cancels this preview attempt.
+    if (state.inv !== inv || state.choosing !== selection || pending?.closed) {
+      pending?.close();
+      setPrivatePreviewFeedback();
+      return;
+    }
+    if (!saved) {
+      pending?.close();
+      setPrivatePreviewFeedback(privatePreviewSaveFailure());
+      return;
+    }
+    setPrivatePreviewFeedback();
     if (!pending) location.assign(next); // Popup blocked: keep the same-tab fallback.
-    else if (!pending.closed) pending.location.replace(next);
-  } else {
-    pending?.close();
+    else pending.location.replace(next);
+  } finally {
+    link.removeAttribute('aria-busy');
   }
 }
 document.addEventListener('click', (event) => {

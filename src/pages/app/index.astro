@@ -214,7 +214,10 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
               <div>
                 <h3>Private preview</h3>
                 <p>Open a preview for yourself. Editing and private previews are free.</p>
-                <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer">Open private preview</a></p>
+                <div id="private-preview-controls">
+                  <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
+                  <p id="private-preview-feedback" class="studio-small" hidden></p>
+                </div>
               </div>
               <div>
                 <h3>Shareable previews</h3>
