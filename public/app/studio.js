@@ -1530,8 +1530,8 @@ async function openPrivatePreview(event) {
   const pending = window.open('about:blank', '_blank');
   if (pending) pending.opener = null;
   if (await ensureSaved()) {
-    if (pending && !pending.closed) pending.location.replace(next);
-    else location.assign(next);
+    if (!pending) location.assign(next); // Popup blocked: keep the same-tab fallback.
+    else if (!pending.closed) pending.location.replace(next);
   } else {
     pending?.close();
   }
