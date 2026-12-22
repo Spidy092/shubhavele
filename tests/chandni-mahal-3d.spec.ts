@@ -121,22 +121,26 @@ test('card auto-tilts within 15s (sampled at 0/5/10/15s), hero fits 1280x800, ze
   const rotAt15 = Number(await cardStage.getAttribute('data-rot-y'));
   expect(Math.abs(rotAt15)).toBeLessThan(1);
 
+  // The keyboard-operable invitation card is the hero control.
+  await expect(cardStage).toHaveAttribute('tabindex', '0');
+  await expect(cardStage).toBeInViewport({ ratio: 1 });
+  await expect(cardStage).toHaveAccessibleName(/Tap or press Enter or Space to open or close/);
   // Hero fits 1280x800 without scrolling
   const heroFit = await page.evaluate(() => {
     const h1 = document.querySelector('h1')!.getBoundingClientRect();
     const sub = document.querySelector('.cm-hero-sub')!.getBoundingClientRect();
-    const btn = document.querySelector('[data-cm-book-btn]')!.getBoundingClientRect();
+    const control = document.querySelector('[data-cm-card-stage]')!.getBoundingClientRect();
     const stage = document.querySelector('#opening-scene')!.getBoundingClientRect();
     return {
       h1Bottom: h1.bottom,
       subBottom: sub.bottom,
-      btnBottom: btn.bottom,
+      controlBottom: control.bottom,
       stageBottom: stage.bottom,
     };
   });
   expect(heroFit.h1Bottom).toBeLessThanOrEqual(800);
   expect(heroFit.subBottom).toBeLessThanOrEqual(800);
-  expect(heroFit.btnBottom).toBeLessThanOrEqual(800);
+  expect(heroFit.controlBottom).toBeLessThanOrEqual(800);
   expect(heroFit.stageBottom).toBeLessThanOrEqual(800);
   expect(errors).toEqual([]);
 });
@@ -300,19 +304,14 @@ test('390px zero-scroll monogram on card + countdown, canonical dates/events, br
   await page.goto(URL, { waitUntil: 'networkidle' });
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
 
-  // Zero scroll at 390px: both top monogram and 3D card monogram visible inside viewport
+  // The invitation has one cover monogram, inside the card, visible without scrolling.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const topMono = page.locator('[data-cm-hero-monogram]');
-  const cardMono = page.locator('[data-cm-card-monogram]');
-  await expect(topMono).toBeVisible();
-  await expect(topMono).toHaveText('M & A');
+  const cardMono = page.locator('[data-cm-card-stage] [data-cm-card-monogram]');
+  await expect(page.locator('[data-cm-card-monogram]')).toHaveCount(1);
   await expect(cardMono).toBeVisible();
   await expect(cardMono).toHaveText('M & A');
 
-  const topBox = (await topMono.boundingBox())!;
   const cardMonoBox = (await cardMono.boundingBox())!;
-  expect(topBox.y).toBeGreaterThanOrEqual(0);
-  expect(topBox.y + topBox.height).toBeLessThanOrEqual(844);
   expect(cardMonoBox.y).toBeGreaterThanOrEqual(0);
   expect(cardMonoBox.y + cardMonoBox.height).toBeLessThanOrEqual(844);
 
@@ -325,8 +324,17 @@ test('390px zero-scroll monogram on card + countdown, canonical dates/events, br
   expect(sec2).not.toBe(sec1);
 
   // Canonical date & events
-  await expect(page.locator('[data-event-date]')).toContainText('Friday, 26 March 2027');
-  await expect(page.locator('[data-event-date]')).toContainText('7:00 PM IST');
+  const saveTheDate = page.getByRole('region', { name: 'Save the date', exact: true });
+  await saveTheDate.locator('summary', { hasText: 'Reveal the date' }).click();
+  const eventDate = saveTheDate.locator('[data-event-date]');
+  await expect(eventDate).toBeVisible();
+  await expect(eventDate).toContainText('Friday, 26 March 2027');
+  await expect(eventDate).toContainText('7:00 PM IST');
+  await expect(saveTheDate.locator('[data-event-venue]')).toBeVisible();
+  await expect(saveTheDate.locator('[data-event-venue]')).toHaveText('The Moonlit Palace, Udaipur');
+  const venueGuide = page.getByRole('region', { name: 'Venue and the Lake', exact: true });
+  await expect(venueGuide.locator('[data-event-venue]')).toBeVisible();
+  await expect(venueGuide.locator('[data-event-venue]')).toHaveText('The Moonlit Palace, Udaipur');
 
   const programme = page.locator('#programme');
   await expect(programme).toContainText('Sangeet');

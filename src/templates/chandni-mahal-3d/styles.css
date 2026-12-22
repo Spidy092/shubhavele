@@ -1741,7 +1741,8 @@ html:not(.js) .cm-palace-win {
 /* Round A: full-screen opening and date below the fold. */
 .cm-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .5rem; }
 .cm-hero-names, .cm-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
-.cm-hero .cm-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
+/* Keep the 3D card within its clipped scene on narrow and wide screens. */
+.cm-hero .cm-scene { width: min(100%, 20rem); max-width: 20rem; margin: 0 auto; }
 .cm-hero:has([data-scene].opened) [data-open], .cm-hero [data-replay], .cm-hero [data-flip], .cm-hero [data-cm-spin] { display: none; }
 .cm-scene-back { backface-visibility: hidden; visibility: hidden; }
 .cm-scene.flipped .cm-scene-back { visibility: visible; }
