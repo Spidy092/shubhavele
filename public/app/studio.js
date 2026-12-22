@@ -618,6 +618,8 @@ function undoSectionDeletion() {
 function renderSections({ resetUndo = false } = {}) {
   if (resetUndo) removedSection = null;
   renderSectionUndo();
+  const movement = $('section-move-status');
+  if (movement) movement.textContent = '';
   const list = $('section-list');
   list.replaceChildren();
   if (!state.inv) return;
@@ -645,6 +647,8 @@ function renderSections({ resetUndo = false } = {}) {
     const remove = sectionButton('Delete section', 'section-remove', id);
     up.disabled = index === 0;
     down.disabled = index === sections.length - 1;
+    up.setAttribute('aria-label', 'Move up section ' + (index + 1));
+    down.setAttribute('aria-label', 'Move down section ' + (index + 1));
     row.append(up, down, remove);
     card.append(heading, titleLabel, textLabel, enabledLabel);
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
@@ -729,6 +733,16 @@ function changeSections(action, id, index) {
     return;
   }
   const card = [...$('section-list').children].find((li) => li.dataset.section === id);
+  if (card && to >= 0 && to !== i) {
+    // The row just moved and was re-rendered. Keep the user's keyboard action on
+    // that same section; if it reached the end, focus its remaining valid action.
+    const up = card.querySelector('[data-action="section-up"]'), down = card.querySelector('[data-action="section-down"]');
+    const moved = to < i ? up : down, alternate = to < i ? down : up;
+    (moved && !moved.disabled ? moved : alternate)?.focus();
+    const status = $('section-move-status');
+    if (status) status.textContent = 'Section moved to position ' + (to + 1) + ' of ' + sections.length + '.';
+    return;
+  }
   (card?.querySelector('[data-field="title"]') || $('add-section').elements.namedItem('type')).focus();
 }
 function addSection(event) {
