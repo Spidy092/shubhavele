@@ -31,6 +31,7 @@ export const templateSchema = z.object({
   title: requiredText.max(160),
   subtitle: requiredText,
   date: z.iso.datetime({ offset: true }),
+  calendar: z.boolean().optional(),
   city: requiredText,
   venue: requiredText.optional(),
   description: requiredText.max(500),

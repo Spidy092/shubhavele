@@ -1,6 +1,7 @@
 {
   "id": "little-moon",
   "version": 1,
+  "calendar": true,
   "category": "baby-shower",
   "name": "Little Moon",
   "occasion": "Baby shower",
