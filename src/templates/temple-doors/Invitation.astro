@@ -115,10 +115,10 @@ const metaDescription = getTemplateMetaDescription(template);
           <p class="td-cover-place">{template.city}</p>
           <div class="td-cover-actions">
             <button class="td-cover-open-link" data-td-cover-open type="button">Open the Invitation</button>
-            <a href="#details" class="td-cover-skip" data-cover-skip>Skip opening</a>
           </div>
         </div>
       </div>
+      <a href="#details" class="td-cover-skip" data-cover-skip>Skip opening</a>
     </div>
 
     <main class="td-column" id="main">
@@ -156,6 +156,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <button type="button" class="td-text-action td-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <button type="button" class="td-text-action" data-replay hidden>Back to cover</button>
           <button type="button" class="td-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+          <a href="#details-title" class="td-text-action" data-td-direct-details data-skip>Go to event details</a>
         </div>
         <div class="td-jasmine-divider" aria-hidden="true">
           <span class="td-jasmine-strand"></span>
@@ -561,6 +562,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
     const cover = root.querySelector<HTMLElement>('[data-td-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-td-cover-open]');
+    const directDetails = root.querySelector<HTMLAnchorElement>('[data-td-direct-details]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-td-music-fab]');
     const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
 
@@ -578,21 +580,17 @@ const metaDescription = getTemplateMetaDescription(template);
         if (musicFab) musicFab.hidden = false;
 
         const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
-        if (instant) {
-          cover.classList.add('td-cover--open', 'td-cover--gone');
+        const finishCover = () => {
+          // Keep the guest's place only if they are still on the retiring cover.
+          const activeInCover = cover.contains(document.activeElement);
+          cover.classList.add('td-cover--gone');
           cover.classList.remove('td-cover--playing', 'td-cover--parting');
           cover.hidden = true;
-          if (!initial && document.activeElement === coverOpenBtn) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
-        } else {
-          cover.classList.add('td-cover--open');
-          hideCoverTimer = window.setTimeout(() => {
-            cover.classList.add('td-cover--gone');
-            cover.classList.remove('td-cover--playing', 'td-cover--parting');
-            cover.hidden = true;
-          }, 260);
-        }
+          if (activeInCover) directDetails?.focus({ preventScroll: true });
+        };
+        cover.classList.add('td-cover--open');
+        if (instant) finishCover();
+        else hideCoverTimer = window.setTimeout(finishCover, 260);
       } else {
         cover.hidden = false;
         cover.classList.remove('td-cover--open', 'td-cover--gone', 'td-cover--playing', 'td-cover--parting');

@@ -302,6 +302,26 @@ html:not(.js) .td-cover {
   outline-offset: 4px;
 }
 
+/* The Skip action stays in the cover, outside the fading invitation panel. */
+.td-cover > .td-cover-skip {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  inset-block-end: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  width: max-content;
+  margin-inline: auto;
+  padding-inline: 14px;
+  color: var(--paper);
+  background: var(--maroon-deep);
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  opacity: 1;
+}
+
+.td-cover > .td-cover-skip:focus-visible {
+  box-shadow: 0 0 0 6px var(--maroon-deep);
+}
+
 /* ---------- Footer ---------- */
 .td-demo-footer-bar > a,
 .td-demo-footer-bar .studio-footer-links a {
@@ -1818,6 +1838,8 @@ html:not(.js) [data-scratch-hint] {
 .td-hero-names, .td-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
 .td-hero .td-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
 .td-hero:has([data-scene].opened) [data-open], .td-hero [data-replay], .td-hero [data-flip], .td-hero [data-td-spin] { display: none; }
+/* Avoid another keyboard stop underneath the active cover. */
+body.td-locked .td-hero [data-td-direct-details] { display: none; }
 .td-scene-back { backface-visibility: hidden; visibility: hidden; }
 .td-scene.flipped .td-scene-back { visibility: visible; }
 .round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
