@@ -2,6 +2,7 @@ import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitati
 import { currentTemplatePins, compatibleRevisionPins } from './template-version.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
+import { freezeWoodlandStudyDraft, renderWoodlandStorybookStudy } from '../../src/studio/woodland-storybook-study.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
@@ -197,8 +198,15 @@ const genericPreview='<!doctype html><html lang="en"><meta charset="utf-8"><meta
 function safeMutation(req,env){
  if(!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.get('origin')!==env.APP_ORIGIN)fail(403,'origin_not_allowed');
 }
+function woodlandStudyAvailable(url,env){
+ return env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
+  env.WOODLAND_STORYBOOK_STUDY==='true' && url.origin===env.APP_ORIGIN &&
+  ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+}
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
- const {pathname:path}=new URL(request.url), method=request.method, read=method==='GET'||method==='HEAD';
+ const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
+ const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook/?$'));
+ if(woodland&&(!read||!woodlandStudyAvailable(url,env)))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
@@ -222,6 +230,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  }
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
+ if(woodland){
+  if(identity.emailVerified!==true)return missing();
+  const row=await ownInvitation(env,woodland[1],owner);
+  if(row.template_id!=='woodland-birthday')return missing();
+  let snapshot;
+  try{snapshot=freezeWoodlandStudyDraft(JSON.parse(row.draft));}
+  catch(error){
+   if(error instanceof TypeError||error instanceof RangeError)return asJSON({error:'woodland_study_unsupported_draft'},409);
+   throw error;
+  }
+  return html(renderWoodlandStorybookStudy(snapshot,{preview:true}),request);
+ }
  const p=path.match(new RegExp('^/preview/('+ID+')(?:/checkout/(shv_[a-f0-9]{32}))?/?$'));
  if(p&&read){
   const row=await ownInvitation(env,p[1],owner);
