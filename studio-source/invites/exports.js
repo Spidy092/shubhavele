@@ -46,13 +46,16 @@ export function pdfBook(images){
  const chunks=[];let len=0;const offsets=[0],add=b=>{b=typeof b==='string'?utf(b):b;chunks.push(b);len+=b.length};
  add('%PDF-1.4\n%');add(new Uint8Array([226,227,207,211,10]));
  const obj=(n,content)=>{offsets[n]=len;add(n+' 0 obj\n');content();add('\nendobj\n')};
- obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));
+ obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >> >>'));
  obj(2,()=>add('<< /Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>'));
  images.forEach((bytes,i)=>{let n=3+3*i;obj(n,()=>add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 504] /Resources << /XObject << /Im '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>'));
  obj(n+1,()=>{add('<< /Type /XObject /Subtype /Image /Width 1500 /Height 2100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream')});
  const ops='q 360 0 0 504 0 0 cm /Im Do Q\n';obj(n+2,()=>add('<< /Length '+ops.length+' >>\nstream\n'+ops+'endstream'))});
+ // Mark the detached file without altering the artwork or adding a page.
+ const info=3+images.length*3;
+ obj(info,()=>add('<< /Title (Shubhavele stationery draft proof) /Subject (Print approval and rights are not verified in Studio. Confirm lab requirements before printing.) >>'));
  const start=len;add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
- offsets.slice(1).forEach(x=>add(String(x).padStart(10,'0')+' 00000 n \n'));add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+ offsets.slice(1).forEach(x=>add(String(x).padStart(10,'0')+' 00000 n \n'));add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R /Info '+info+' 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
  return new Blob(chunks,{type:'application/pdf'});
 }
 export async function createExport(d,type){
