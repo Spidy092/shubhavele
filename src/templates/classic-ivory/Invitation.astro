@@ -140,7 +140,7 @@ const metaDescription = getTemplateMetaDescription(template);
           </header>
 
           <p class="round-eyebrow">The wedding edition</p>
-          <h1 id="invite-title" class="ci-hero-title" data-event-title>{template.title}</h1>
+          <h1 id="invite-title" tabindex="-1" class="ci-hero-title" data-event-title>{template.title}</h1>
           <p class="ci-hero-sub">{template.subtitle}</p>
 
           <div class="ci-hero-actions">
@@ -601,6 +601,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
     const cover = root.querySelector<HTMLElement>('[data-ci-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ci-cover-open]');
@@ -632,18 +633,16 @@ const metaDescription = getTemplateMetaDescription(template);
 
         if (instant) {
           cover.classList.add('ci-cover--open', 'ci-cover--gone');
+          const restoreFocus = !initial && cover.contains(document.activeElement);
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
+          if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
         } else {
           cover.classList.add('ci-cover--open');
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ci-cover--gone');
+            const restoreFocus = cover.contains(document.activeElement);
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
+            if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
           }, 960);
         }
       } else {

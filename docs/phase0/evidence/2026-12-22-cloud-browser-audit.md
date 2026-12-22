@@ -25,3 +25,7 @@ The emitted homepage HTML and all 39 actual same-origin resources in the failing
 The initially failing run sometimes hit the figure caption rather than the visible book. The trace showed more than 400 ms between the mid-turn read and the mouse-down command, enough for the sampled animation state to become stale. The corrected test checks the visible book hit, controls the browser clock during the genuine mid-turn pointer gesture, and asserts that the angle does not jump when the drag starts. No product code, easing, or thresholds changed.
 
 The full focused 390px scenario passed twice in serial Chromium (30.9 and 34.7 seconds), including the original slow peel, keyboard, regrab, scroll and visual drift assertions. Keep the original failing trace and the other suite outcomes above. This is not a physical-device test or evidence that all designs pass.
+
+## 7:45 PM IST audit continuation
+
+Four serial cases against the 23f47a6 Classic and Chandni route bytes failed. Chandni referenced a removed hero button and duplicate monogram; Classic referenced a venue under its former hero parent and exposed a real focus loss when the cover hid. The focus change records focus before hiding the cover, then moves it to the visible invitation heading. The new 390px focused keyboard check passed on a 42-page local build. The older combined scenario's later replay step remained blocked by its hidden control; retain that scenario and the other unresolved checks. No release, full browser matrix or physical-device sign-off.

@@ -455,3 +455,20 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await expect(noJsPage.getByRole('link', { name: 'Get directions' })).toBeVisible();
   await noJsCtx.close();
 });
+test('Classic Ivory keyboard cover hands focus to the visible invitation heading', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: {width: 390, height: 844} });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(URL, {waitUntil: 'domcontentloaded'});
+    const cover = page.locator('[data-ci-cover-open]');
+    await cover.focus();
+    await expect(cover).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-ci-cover]')).toBeHidden();
+    const title = page.getByRole('heading', {level: 1, name: 'Sarah Thomas & David Mathew'});
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+  } finally {
+    await ctx.close();
+  }
+});
