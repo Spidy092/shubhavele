@@ -1,0 +1,10 @@
+# 22 December · Restore Naadu's existing reading-position indicator
+
+The 3 December [catalogue implementation record](../../PROJECT-STATUS.md) documents the 3px reading-progress bar and Naadu's original marigold accent. The separately approved tap-to-open change removed Naadu's 4-second autoplay, which had also enabled the bar. The current compiled baseline (Naadu from `1db9bbc`) had no bar; the earlier approved layout (Naadu from `88af1ee`) did. The v3 PRD does not require a progress bar on every design.
+
+Use the existing, independent progress opt-in on the Naadu demo. No changes to shared animation code, user settings, payments, published invitations, or opening triggers. The bar is decorative, does not intercept pointer input, and updates in response to scroll. The compiled Naadu HTML differs by that single attribute; the other compiled files are byte-identical after ignoring the 33 generated calendar `DTSTAMP` timestamps.
+
+- Local Chromium: the new 320px regression failed on the baseline (no track), then passed on the candidate (0 → 50% → 100% → 0, 3px tall, pointer-inert, with working direct Skip and focus). The existing 320px no-autoplay, keyboard/touch opening/replay, reduced-motion skip and no-JS details tests also passed.
+- In reduced-motion screenshots at widths 360, 390, 768 and 1440, the old and restored layouts each showed exactly half-width marigold on all three top rows at 50% scroll. The intermediate baseline showed none; no horizontal overflow in any capture.
+- The unchanged Mysuru scroll/section-reveal test passed. The broader fourteen-route button audit reached Mallige Morning and failed because the unchanged page has no legacy `[data-scene]` element; it did not reach Naadu. An initial attempt at those two broad cases crashed Chromium; the retry with browser temporary files in shared memory completed. No audit assertions changed.
+- Astro built 42 pages and checked 109 files with zero errors or warnings (81 hints). No physical-device, hosted, or paid-invitation verification.

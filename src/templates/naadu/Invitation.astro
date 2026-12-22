@@ -97,7 +97,7 @@ const metaDescription = getTemplateMetaDescription(template);
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
+  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-scroll-progress>
     <canvas class="na-petals-canvas" data-na-petals-canvas aria-hidden="true"></canvas>
 
     <!-- Reusable storybook train (inline SVG symbol) -->
