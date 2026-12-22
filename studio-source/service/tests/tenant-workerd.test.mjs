@@ -14,7 +14,6 @@ const fixtureSource = `
     ['outsider', { subject: 'fixture-outsider', teamAdmin: false }],
   ]);
   const fixture = createPhotoStudioWorker({
-    confirmPurchase: async () => true, // fixture only
     resolveIdentity: async (request) => identities.get(request.headers.get('x-test-session')) ?? null,
   });
   export default {
@@ -31,7 +30,7 @@ let db;
 const outbound = [];
 before(async () => {
   const workerSource = await readFile(new URL('../worker.mjs', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../migrations/0001_photo_studio.sql', import.meta.url), 'utf8');
+  const migrations=await Promise.all(['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql'].map(f=>readFile(new URL('../migrations/'+f,import.meta.url),'utf8')));
   mf = new Miniflare(convertV4MiniflareOptions({
     workers: [{
       name: 'photo-studio-test',
@@ -39,7 +38,7 @@ before(async () => {
       modules: [
         { type: 'ESModule', path: 'test-fixture.mjs', contents: fixtureSource },
         { type: 'ESModule', path: 'worker.mjs', contents: workerSource },
-        ...await Promise.all(['review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')}))),
+        ...await Promise.all(['review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')}))),
       ],
       d1Databases: ['DB'],
       outboundService: 'qa-no-egress',
@@ -58,9 +57,13 @@ before(async () => {
   }));
   db = await mf.getD1Database('DB', 'photo-studio-test');
   // Statement terminators are at end-of-line. Keep each trigger's inline BEGIN...END together.
-  const statements = migration.replace(/^\s*--.*$/gm, '').split(/;[ \t]*(?:\r?\n|$)/)
+  const statements = migrations.join('\n').replace(/^\s*--.*$/gm, '').split(/;[ \t]*(?:\r?\n|$)/)
     .map(sql => sql.trim()).filter(Boolean);
   await db.batch(statements.map(sql => db.prepare(sql)));
+  await db.prepare("INSERT INTO photo_team_operators VALUES ('fixture-team',1)").run();
+  for(const [ref,owner] of [['owner-a','alice'],['tenant-one','alice'],['tenant-two','ben'],['revocation','alice'],['concurrency','alice']]){
+    await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('test-order-'+ref,'fixture-'+owner).run();
+  }
 });
 
 after(async () => {
@@ -91,8 +94,15 @@ async function req(path, { who, method = 'GET', body, headers = {}, expected = 2
 
 const team = '/api/team/studios';
 const studio = id => '/api/studios/' + id;
-const createStudio = (name, purchaseReference, ownerSubject, options = {}) =>
-  req(team, { who: 'team', method: 'POST', body: { name, purchaseReference, ownerSubject }, expected: 201, ...options });
+const activate = async(id,owner) => {
+  const issued=await req(team+'/'+id+'/activation',{who:'team',method:'POST',body:{expectedGeneration:0},expected:201});
+  return req('/api/studio-activation/consume',{who:owner,method:'POST',body:{token:new URLSearchParams(issued.activationPath.split('#')[1]).get('activation')}});
+};
+const createStudio = async(name,purchaseReference,ownerSubject,options={})=>{
+  const result=await req(team,{who:'team',method:'POST',body:{name,purchaseReference,ownerSubject},expected:201,...options});
+  if(result.activationStatus==='pending' && (options.expected??201)===201)await activate(result.id,ownerSubject.replace('fixture-',''));
+  return result;
+};
 const paths = (id, resource, item) => studio(id) + '/' + resource + (item ? '/' + item : '');
 const create = (id, resource, who, body, options = {}) =>
   req(paths(id, resource), { who, method: 'POST', body, expected: 201, ...options });
@@ -132,11 +142,14 @@ test('team records a purchase reference and grants exactly one initial studio me
   const attempt = (data) => req(team, { who: 'team', method: 'POST', body: data, expected: [200, 201], withStatus: true });
   const attempts = await Promise.all([attempt(body), attempt({ ...body, name: ' ' + body.name + ' ' })]);
   assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+  assert.ok(attempts.every(x=>x.data.activationStatus==='pending'));
+  assert.deepEqual((await req('/api/session',{who:'alice'})).studios,[]);
+  await activate(attempts[0].data.id,'alice');
   const one = (await req('/api/session', { who: 'alice' })).studios;
   assert.equal(one.length, 1);
   assert.equal(one[0].name, 'Purchase grant A');
   assert.ok(one[0].id);
-  assert.deepEqual(attempts.map(({ data }) => data), [one[0], one[0]]);
+  assert.deepEqual(attempts.map(({data:{id,name}})=>({id,name})), [one[0], one[0]]);
   assert.deepEqual((await req('/api/session', { who: 'ben' })).studios, []);
   const view = JSON.stringify(one);
   assert.doesNotMatch(view, /test-order-owner-a|ownerSubject|purchaseReference/);
@@ -210,7 +223,7 @@ test('member grant is team-only, revocation checks the same session and preserve
   assert.deepEqual((await req(paths(a.id, 'clients'), { who: 'alice' })).clients.map(x => x.id), [record.id]);
   await req(members + '/fixture-alice', { who: 'team', method: 'DELETE', expected: 204 });
   const replay = await createStudio(a.name, 'test-order-revocation', 'fixture-alice', { expected: 200 });
-  assert.deepEqual(replay, a);
+  assert.deepEqual([replay.id,replay.name,replay.activationStatus],[a.id,a.name,'revoked']);
   await req(paths(a.id, 'clients'), { who: 'alice', expected: 404 });
   assert.equal(await db.prepare('SELECT count(*) AS n FROM photo_clients WHERE studio_id = ?').bind(a.id).first('n'), 1);
 });

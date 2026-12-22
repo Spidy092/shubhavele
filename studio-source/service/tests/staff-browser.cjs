@@ -6,19 +6,31 @@ const {Miniflare,convertV4MiniflareOptions}=createRequire(path.resolve(__dirname
 const {chromium}=require('playwright'),{png}=require('../../qa/lib.cjs');
 (async()=>{const svc=path.resolve(__dirname,'..'),name='private-proof-service';let worker,browser,front;const paths=[],errs=[],egress=[];
  try{
- const mods=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async p=>({type:'ESModule',path:p,contents:await fs.readFile(path.join(svc,p),'utf8')})));
+ const mods=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async p=>({type:'ESModule',path:p,contents:await fs.readFile(path.join(svc,p),'utf8')})));
  worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{IDENTITY(req){const id={'s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
- const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
+ const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
  await db.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind('test-operator').run();await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('demo-sale','test-studio-owner').run();
  front=http.createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const p=req.url;paths.push(p);const bytes=Buffer.concat(chunks);const w=await worker.dispatchFetch('http://'+req.headers.host+p,{method:req.method,headers:req.headers,...(bytes.length?{body:bytes}:{})});res.writeHead(w.status,Object.fromEntries(w.headers.entries())).end(Buffer.from(await w.arrayBuffer()))}catch{res.writeHead(500).end('Test transport failed')}});
  await new Promise(r=>front.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+front.address().port;
  const req=async(p,method='GET',payload,who='owner',pngBody=false)=>{const res=await fetch(base+p,{method,headers:{Cookie:'s='+who,...(payload?{'Content-Type':pngBody?'image/png':'application/json',Origin:base}:{})},...(payload?{body:pngBody?payload:JSON.stringify(payload)}:{})});assert.ok(res.ok,method+' fixture '+p+' returned '+res.status);return res.json()};
  const s=await req('/api/team/studios','POST',{name:'Synthetic Studio',purchaseReference:'demo-sale',ownerSubject:'test-studio-owner'},'team'),org='/api/studios/'+s.id;
+ const issued=await req('/api/team/studios/'+s.id+'/activation','POST',{expectedGeneration:0},'team');
 
  browser=await chromium.launch({executablePath:process.env.CHROME_BINARY||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const ctx=await browser.newContext({viewport:{width:393,height:870},acceptDownloads:true});
+ const page=await ctx.newPage();page.on('pageerror',e=>errs.push(e.message));
+ await page.setViewportSize({width:320,height:690});
+ await ctx.route('**/*',route=>{const u=route.request().url();if(u.startsWith(base+'/')||u.startsWith('blob:')||u.startsWith('data:'))return route.continue();egress.push(new URL(u).origin);return route.abort()});
+ await page.goto(base+issued.activationPath);const activate=page.getByRole('button',{name:'Activate my studio'});
+ await page.waitForFunction(()=>!document.querySelector('#activate').disabled);
+ assert.equal(new URL(page.url()).hash,'');assert.equal(paths.filter(p=>p==='/api/studio-activation/consume').length,0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && localStorage.length===0 && sessionStorage.length===0),true);
+ assert.deepEqual((await req('/api/session','GET',undefined,'owner')).studios,[]);
+ await activate.click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Sign in with your verified'));
  await ctx.addCookies([{name:'s',value:'owner',url:base}]);
- const page=await ctx.newPage();page.on('pageerror',e=>errs.push(e.message));await page.goto(base+'/desk/');
+ await activate.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Your Photo Studio is active'));
+ assert.equal(await activate.isDisabled(),true);assert(!paths.some(p=>p.includes('sa1_')));
+ await page.locator('#desk').click();await page.setViewportSize({width:393,height:870});
  await page.locator('#workspace').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile overflow');
  for(const [kind,value] of [['client','Fictional client'],['project','Winter portraits'],['gallery','Wedding review']]){await page.locator('#new-'+kind).fill(value);await page.locator('#add-'+kind).click();await page.waitForFunction(v=>document.querySelector('#'+v).value!=='',kind)}
  const original=png(7),file={name:'DSC_0001.png',mimeType:'image/png',buffer:original};
@@ -28,6 +40,6 @@ const {chromium}=require('playwright'),{png}=require('../../qa/lib.cjs');
  const client=await browser.newContext({viewport:{width:390,height:844}}),guest=await client.newPage();await guest.goto(link);await guest.locator('.proof img').waitFor();await guest.locator('.proof').click();await guest.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');guest.once('dialog',d=>d.accept());await guest.locator('#approve').click();await guest.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
  await page.locator('#refresh').click();await page.waitForFunction(()=>!document.querySelector('#export').disabled);const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);const stream=await dl.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);const data=JSON.parse(Buffer.concat(chunks).toString());assert.equal(data.revision,1);assert.equal(data.records[0].fileName,file.name);assert.equal(data.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(original).digest('hex'));
  await page.locator('#grants button').click();await page.waitForFunction(()=>document.querySelector('#grants').textContent.includes('revoked'));await guest.goto(link);await guest.waitForFunction(()=>document.querySelector('#status').textContent.includes('expired'));assert.equal(await guest.locator('.proof').count(),0);
- assert.deepEqual(errs,[]);console.log('PASS: staff browser (393px), purchased studio project and gallery, original-file hash, local resize, actual private D1/R2 upload, idempotent reimport, couple link (390px), full review, exact approved JSON download and revocation.');
+ assert.deepEqual(egress,[]);assert.deepEqual(errs,[]);console.log('PASS: explicit keyboard activation (320px), no activation on link open, signed-out recovery and URL cleanup; staff browser (393px), purchased studio project and gallery, original-file hash, local resize, actual private D1/R2 upload, idempotent reimport, couple link (390px), full review, exact approved JSON download and revocation.');
  }finally{if(browser)await browser.close();if(front){front.closeAllConnections();await new Promise(r=>front.close(r))}if(worker)await worker.dispose()}
-})().catch(err=>{console.error(String(err.stack||err).replace(/ps1_[a-f0-9]{64}/g,'[redacted]'));process.exitCode=1});
+})().catch(err=>{console.error(String(err.stack||err).replace(/(?:ps1|sa1)_[a-f0-9]{64}/g,'[redacted]'));process.exitCode=1});

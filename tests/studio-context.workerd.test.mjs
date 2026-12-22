@@ -34,7 +34,7 @@ async function migrate(db,files){
 
 test('two purchased studios and a dual-role customer keep identity, proof bytes and revocation scoped',async()=>{
  const outgoing=[];
- const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async path=>({
+ const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async path=>({
   type:'ESModule',path,contents:await readFile(new URL('../studio-source/service/'+path,import.meta.url),'utf8')
  })));
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
@@ -58,7 +58,7 @@ test('two purchased studios and a dual-role customer keep identity, proof bytes 
   const photoDb=await mf.getD1Database('DB','photo-context');
   const inviteDb=await mf.getD1Database('DB','invite-context');
   const bucket=await mf.getR2Bucket('PROOFS','photo-context');
-  await migrate(photoDb,['../studio-source/service/migrations/0001_photo_studio.sql','../studio-source/service/migrations/0002_private_review.sql']);
+  await migrate(photoDb,['../studio-source/service/migrations/0001_photo_studio.sql','../studio-source/service/migrations/0002_private_review.sql','../studio-source/service/migrations/0003_owner_activation.sql']);
   await migrate(inviteDb,['../workers/application/migrations/0002_invitations.sql']);
   const invite=createApp({getIdentity:async request=>{
    const id=identityFor(request);return id?{id,emailVerified:true,membershipEmailVerified:true}:null;
@@ -89,6 +89,8 @@ test('two purchased studios and a dual-role customer keep identity, proof bytes 
    await photoDb.prepare('INSERT INTO photo_verified_purchases VALUES (?,?,1)').bind(ref,ids[who]).run();
    const post=(path,body,actor=who,status=201)=>studioJson(path,{who:actor,method:'POST',body,status});
    const s=await post(teamRoute,{name:'Synthetic '+who,purchaseReference:ref,ownerSubject:ids[who]},'team');
+   const link=await post(teamRoute+'/'+s.id+'/activation',{expectedGeneration:0},'team');
+   await post('/api/studio-activation/consume',{token:new URLSearchParams(link.activationPath.split('#')[1]).get('activation')},who,200);
    const path='/api/studios/'+s.id;
    const c=await post(path+'/clients',{name:'Same fictional client name'});
    const p=await post(path+'/projects',{clientId:c.id,name:'Same event name'});

@@ -6,14 +6,17 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 const base='https://photos.example.test', dig=(x)=>Buffer.from(x), place='photo-service', calls=[];
 let mf,db,bucket;
 before(async()=>{
- const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')})));
+ const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')})));
  mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:place,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://accounts.example.test'},serviceBindings:{IDENTITY(request){
  assert.equal(request.url,'https://accounts.example.test/api/auth/get-session');assert.equal(request.method,'GET');assert.equal(request.headers.has('x-test-session'),false);
  const cookie=request.headers.get('cookie')||'',who=({team:'operator-id',a:'photographer-a',b:'photographer-b',pending:'unconfirmed'})[cookie.slice(2)];
  return Response.json(who?{user:{id:who,emailVerified:who!=='unconfirmed'},session:{userId:who,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null);
  }},outboundService:'no-egress'},{name:'no-egress',compatibilityDate:'2026-12-01',modules:true,script:"export default {fetch(r,e){return e.SINK.fetch(r)}}",serviceBindings:{SINK(r){calls.push(r.url);return new Response('No network',{status:502})}}}]}));
  db=await mf.getD1Database('DB',place);bucket=await mf.getR2Bucket('PROOFS',place);
- for(const file of ['0001_photo_studio.sql','0002_private_review.sql']){const sql=await readFile(new URL('../migrations/'+file,import.meta.url),'utf8');const stmts=sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean);await db.batch(stmts.map(q=>db.prepare(q)))}
+ for(const file of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']){if(file==='0003_owner_activation.sql')for(const [id,active] of [['legacy-active',1],['legacy-revoked',0]]){
+   await db.prepare('INSERT INTO photo_studios VALUES(?,?,?,?,?,?)').bind(id,id,id,'photographer-b','operator-id','fixture').run();
+   await db.prepare('INSERT INTO photo_studio_memberships VALUES(?,?,?,?,?)').bind(id,'photographer-b',active,'operator-id','fixture').run();
+ }const sql=await readFile(new URL('../migrations/'+file,import.meta.url),'utf8');const stmts=sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean);await db.batch(stmts.map(q=>db.prepare(q)))}
  await db.prepare("INSERT INTO photo_team_operators VALUES('operator-id',1)").run();
 });
 after(async()=>{if(mf)await mf.dispose();assert.deepEqual(calls,[])});
@@ -26,6 +29,8 @@ async function tree(n){
  const ref='purchase-'+n,owner='photographer-a';await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(ref,owner).run();
  const post=(path,body,status=201,who='a')=>req(path,{who,body,method:'POST',status}).then(r=>r.content);
  const studio=await post('/api/team/studios',{name:'Studio '+n,purchaseReference:ref,ownerSubject:owner},201,'team');
+ const issued=await post('/api/team/studios/'+studio.id+'/activation',{expectedGeneration:0},201,'team');
+ await post('/api/studio-activation/consume',{token:new URLSearchParams(issued.activationPath.split('#')[1]).get('activation')},200);
  const path='/api/studios/'+studio.id,c=await post(path+'/clients',{name:'Fictional couple'}),p=await post(path+'/projects',{clientId:c.id,name:n}),g=await post(path+'/galleries',{projectId:p.id,name:'Ceremonies'}),gal=path+'/galleries/'+g.id;
  await post(gal+'/revisions',{expectedVersion:0,items:[{assetId:'A',fileName:'same.png'},{assetId:'B',fileName:'same.png'}]});
  const grant=(role)=>post(gal+'/grants',{role,expiresInHours:24,version:1});
@@ -116,6 +121,9 @@ test('verified fulfilment is subject-bound and concurrent provisioning replay ca
   owner_subject:person,provisioned_by:'operator-id'
  });
  const member=()=>db.prepare('SELECT active,updated_by,updated_at FROM photo_studio_memberships WHERE studio_id=? AND subject=?').bind(id,person).first();
+ assert.equal(await member(),null,'provisioning alone does not activate even on replay');
+ const issued=await req(path+'/'+id+'/activation',{who:'team',method:'POST',body:{expectedGeneration:0},status:201});
+ await req('/api/studio-activation/consume',{who:'a',method:'POST',body:{token:new URLSearchParams(issued.content.activationPath.split('#')[1]).get('activation')}});
  assert.equal((await member()).active,1);
  assert.equal(await db.prepare('SELECT count(*) AS n FROM photo_studio_memberships WHERE studio_id=?').bind(id).first('n'),1);
  assert.ok((await req('/api/session',{who:'a'})).content.studios.some(s=>s.id===id));
@@ -124,8 +132,90 @@ test('verified fulfilment is subject-bound and concurrent provisioning replay ca
  await req(path+'/'+id+'/members/'+person,{who:'team',method:'DELETE',status:204});
  const revoked=await member();
  assert.equal(revoked.active,0);
- assert.deepEqual((await provision(body,200)).content,{id,name:body.name});
+ const replay=(await provision(body,200)).content;assert.deepEqual([replay.id,replay.name,replay.activationStatus],[id,body.name,'revoked']);
  assert.deepEqual(await member(),revoked,'replaying recorded provisioning must not recreate access or change revocation audit');
  await req('/api/studios/'+id+'/clients',{who:'a',status:404});
  assert.equal(await count(),1);
+});
+
+// P01: exercise authorization through the served endpoints; purchase/operator and time
+// fixtures are injected at their existing trusted boundaries, never by public HTTP.
+const activationBody=(name)=>({name,ownerSubject:'photographer-a',purchaseReference:'p01-activation-'+name});
+async function newPending(label){
+ const body=activationBody(label);
+ await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(body.purchaseReference,body.ownerSubject).run();
+ const s=(await req('/api/team/studios',{who:'team',method:'POST',body,status:201})).content;
+ assert.equal(s.activationStatus,'pending');assert.equal(s.generation,0);
+ const path='/api/team/studios/'+s.id+'/activation',members='/api/team/studios/'+s.id+'/members';
+ const info=async(who='team',status=200)=>(await req(path,{who,status})).content;
+ const issue=async(gen,who='team',status=201)=>(await req(path,{who,method:'POST',status,body:{expectedGeneration:gen}}));
+ const member=()=>db.prepare('SELECT active FROM photo_studio_memberships WHERE studio_id=? AND subject=?').bind(s.id,body.ownerSubject).first();
+ return {s,body,path,members,info,issue,member};
+}
+const rawActivation=issued=>new URLSearchParams(issued.content.activationPath.split('#')[1]).get('activation');
+const redeem=(token,who='a',status=200)=>req('/api/studio-activation/consume',{who,method:'POST',status,body:{token}});
+test('activation invitation is team-issued, bound to the verified purchaser, secret-free on reads and exactly 24 hours',async()=>{
+ const {s,path,members,info,issue,member}=await newPending('bound');
+ const page=await req('/activate/');assert.match(page.content.toString(),/Activate my studio/);
+ await req('/api/studio-activation/consume',{who:'a',status:404});
+ await issue(0,'a',403);await info('a',403);await req(path,{status:401});
+ for(const subject of ['photographer-a','photographer-b'])await req(members,{method:'POST',who:'team',body:{subject},status:409});
+ assert.equal(await member(),null);assert.ok(!(await req('/api/session',{who:'a'})).content.studios.some(x=>x.id===s.id));
+ const a=await issue(0),token=rawActivation(a);
+ let rec=await db.prepare('SELECT * FROM photo_owner_activations WHERE studio_id=?').bind(s.id).first();
+ assert.equal(rec.expires_at-rec.issued_at,86400);assert.equal(rec.token_digest.length,64);
+ assert.ok(!Object.values(rec).includes(token));assert.ok(!JSON.stringify(await info()).includes(token));
+ const denied=await mf.dispatchFetch(base+path,{method:'POST',headers:{Origin:'https://elsewhere.invalid',Cookie:'s=team','Content-Type':'application/json'},body:JSON.stringify({expectedGeneration:1})});
+ assert.equal(denied.status,403);assert.equal((await info()).generation,1);
+ await req('/api/studio-activation/consume',{method:'POST',body:{token},status:401}); await redeem(token,'b',409);
+ assert.equal(await member(),null);assert.equal((await info()).activationStatus,'issued');
+});
+test('rotating and consuming are compare-and-set operations; replays and later expiry cannot extend or end an activated account',async()=>{
+ const {s,issue,member,info,members}=await newPending('rotate');
+ const first=await issue(0),results=await Promise.all([issue(1,'team',[201,409]),issue(1,'team',[201,409])]);
+ assert.deepEqual(results.map(x=>x.status).sort(),[201,409]);
+ const current=rawActivation(results.find(x=>x.status===201));
+ await redeem(rawActivation(first),'a',409);
+ await redeem(current,'b',409);await redeem(current,'pending',401);
+ assert.equal(await member(),null);
+ const two=await Promise.all([redeem(current,'a',[200,409]),redeem(current,'a',[200,409])]);assert.deepEqual(two.map(x=>x.status).sort(),[200,409]);
+ const row=await db.prepare('SELECT used_at,token_digest FROM photo_owner_activations WHERE studio_id=?').bind(s.id).first();
+ assert.ok(Number.isInteger(row.used_at));assert.equal(row.token_digest,null);assert.deepEqual(await member(),{active:1});
+ await db.prepare('UPDATE photo_owner_activations SET issued_at=unixepoch()-172800,expires_at=unixepoch()-86400 WHERE studio_id=?').bind(s.id).run();
+ assert.equal((await info()).activationStatus,'activated');assert.ok((await req('/api/session',{who:'a'})).content.studios.some(x=>x.id===s.id));
+ await redeem(current,'a',409);await issue(2,'team',409);
+ await req(members+'/photographer-a',{method:'DELETE',who:'team',status:204});
+ await issue(2,'team',409);await redeem(current,'a',409);assert.deepEqual(await member(),{active:0});
+ const history=await db.prepare('SELECT generation,kind,actor FROM photo_owner_activation_events WHERE studio_id=? ORDER BY rowid').bind(s.id).all();
+ assert.deepEqual(history.results.map(e=>[e.generation,e.kind,e.actor]),[[1,'issued','operator-id'],[2,'issued','operator-id'],[2,'consumed','photographer-a'],[2,'revoked','operator-id']]);
+ await assert.rejects(db.prepare("UPDATE photo_owner_activation_events SET actor='someone' WHERE studio_id=?").bind(s.id).run(),/immutable/);
+});
+test('time boundary, purchase withdrawal and explicit pending revocation are checked on writes, not just when issuing',async()=>{
+ const {s,body,issue,member,info,members}=await newPending('closed');
+ const a=await issue(0);
+ await db.prepare('UPDATE photo_owner_activations SET issued_at=unixepoch()-86400,expires_at=unixepoch() WHERE studio_id=?').bind(s.id).run();
+ assert.equal((await info()).activationStatus,'expired');await redeem(rawActivation(a),'a',409);
+ await db.prepare('UPDATE photo_verified_purchases SET active=0 WHERE purchase_reference=?').bind(body.purchaseReference).run();
+ await issue(1,'team',409);
+ await db.prepare('UPDATE photo_verified_purchases SET active=1 WHERE purchase_reference=?').bind(body.purchaseReference).run();
+ const b=await issue(1);
+ await db.prepare('UPDATE photo_verified_purchases SET active=0 WHERE purchase_reference=?').bind(body.purchaseReference).run();
+ await redeem(rawActivation(b),'a',409);assert.equal(await member(),null);
+ await db.prepare('UPDATE photo_verified_purchases SET active=1 WHERE purchase_reference=?').bind(body.purchaseReference).run();
+ await req(members+'/photographer-a',{method:'DELETE',who:'team',status:204});
+ await req(members+'/photographer-a',{method:'DELETE',who:'team',status:204});
+ assert.equal((await info()).activationStatus,'revoked');
+ await issue(2,'team',409);await redeem(rawActivation(b),'a',409);assert.equal(await member(),null);
+});
+test('legacy active and revoked studios remain unchanged; an old Worker instant-grant batch rolls back after migration',async()=>{
+ const get=(id)=>req('/api/team/studios/'+id+'/activation',{who:'team'}).then(r=>r.content);
+ assert.equal((await get('legacy-active')).activationStatus,'activated');assert.equal((await get('legacy-revoked')).activationStatus,'revoked');
+ const studios=(await req('/api/session',{who:'b'})).content.studios.map(x=>x.id);
+ assert.ok(studios.includes('legacy-active'));assert.ok(!studios.includes('legacy-revoked'));
+ for(const id of ['legacy-active','legacy-revoked'])await req('/api/team/studios/'+id+'/activation',{who:'team',method:'POST',status:409,body:{expectedGeneration:0}});
+ await assert.rejects(db.batch([
+   db.prepare("INSERT INTO photo_studios VALUES('old-write','Old worker','old-write-ref','photographer-a','operator-id','fixture')"),
+   db.prepare("INSERT INTO photo_studio_memberships VALUES('old-write','photographer-a',1,'operator-id','fixture')"),
+ ]),/activation is required/);
+ assert.equal(await db.prepare("SELECT 1 FROM photo_studios WHERE id='old-write'").first(),null);
 });

@@ -1,3 +1,4 @@
+import {activationInfo,issueActivation,consumeActivation,activationPage} from './owner-activation.mjs';
 import {deskPage} from './desk.mjs';
 import {reviewPage} from './recipient.mjs';
 import {studioReview,recipientReview} from './review.mjs';
@@ -172,12 +173,11 @@ async function provision(db, actor, request, confirmPurchase) {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   try {
-    await db.batch([
-      statement(db, `INSERT INTO photo_studios (id,name,purchase_reference,owner_subject,provisioned_by,created_at)
-        VALUES (?,?,?,?,?,?)`, id, studioName, purchaseReference, ownerSubject, actor, now),
-      statement(db, `INSERT INTO photo_studio_memberships (studio_id,subject,active,updated_by,updated_at)
-        VALUES (?,?,1,?,?)`, id, ownerSubject, actor, now),
-    ]);
+    const insert=await run(db,`INSERT INTO photo_studios (id,name,purchase_reference,owner_subject,provisioned_by,created_at)
+      SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM photo_verified_purchases WHERE purchase_reference=? AND owner_subject=? AND active=1)
+        AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)`,
+      id,studioName,purchaseReference,ownerSubject,actor,now,purchaseReference,ownerSubject,actor);
+    if(!changed(insert))reject(409,'An active operator and verified purchase for this owner are required');
   } catch (error) {
     // Recover a lost success response by comparing the original purchase facts, not current membership.
     if (!String(error).includes('photo_studios.purchase_reference')) throw error;
@@ -186,9 +186,9 @@ async function provision(db, actor, request, confirmPurchase) {
     if (!existing || existing.name !== studioName || existing.owner_subject !== ownerSubject) {
       reject(409, 'Purchase reference already recorded with different details');
     }
-    return json({ id: existing.id, name: existing.name });
+    return json({ id: existing.id, name: existing.name, ...(await activationInfo(db,existing.id)) });
   }
-  return json({ id, name: studioName }, 201);
+  return json({ id, name: studioName, activationStatus:'pending',generation:0,expiresAt:null }, 201);
 }
 
 async function addMember(db, studioId, actor, request) {
@@ -197,11 +197,16 @@ async function addMember(db, studioId, actor, request) {
   const result = await run(db, `
     INSERT INTO photo_studio_memberships (studio_id,subject,active,updated_by,updated_at)
     SELECT id,?,1,?,? FROM photo_studios WHERE id=?
+      AND NOT EXISTS(SELECT 1 FROM photo_owner_activations a WHERE a.studio_id=photo_studios.id AND a.used_at IS NULL)
     ON CONFLICT (studio_id,subject) DO NOTHING
   `, assignee, actor, new Date().toISOString(), studioId);
   if (!changed(result)) {
     const existing = await first(db, 'SELECT active FROM photo_studio_memberships WHERE studio_id=? AND subject=?', studioId, assignee);
-    if (!existing) notFound();
+    if (!existing) {
+      const activation=await activationInfo(db,studioId);
+      if(activation && ['pending','issued','expired','revoked'].includes(activation.activationStatus))reject(409,'Studio owner activation is required');
+      notFound();
+    }
     if (existing.active !== 1) reject(409, 'Membership was revoked; a new approval flow is required');
   }
   return json({ subject: assignee, active: true });
@@ -209,9 +214,15 @@ async function addMember(db, studioId, actor, request) {
 
 async function revokeMember(db, studioId, actor, assignee) {
   subject(assignee);
-  const result = await run(db, `UPDATE photo_studio_memberships SET active=0,updated_by=?,updated_at=?
-    WHERE studio_id=? AND subject=? AND active=1`, actor, new Date().toISOString(), studioId, assignee);
-  if (!changed(result) && !await first(db, 'SELECT 1 AS present FROM photo_studio_memberships WHERE studio_id=? AND subject=? AND active=0', studioId, assignee)) notFound();
+  const [membership,activation]=await db.batch([
+    statement(db,`UPDATE photo_studio_memberships SET active=0,updated_by=?,updated_at=?
+      WHERE studio_id=? AND subject=? AND active=1`,actor,new Date().toISOString(),studioId,assignee),
+    statement(db,`UPDATE photo_owner_activations SET revoked_at=unixepoch(),revoked_by=?,token_digest=NULL
+      WHERE studio_id=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM photo_studios WHERE id=? AND owner_subject=?)`,actor,studioId,studioId,assignee),
+  ]);
+  if(!changed(membership)&&!changed(activation)&&!await first(db,`SELECT 1 FROM photo_studio_memberships WHERE studio_id=? AND subject=? AND active=0
+    UNION ALL SELECT 1 FROM photo_owner_activations a JOIN photo_studios s ON a.studio_id=s.id
+      WHERE s.id=? AND s.owner_subject=? AND a.revoked_at IS NOT NULL`,studioId,assignee,studioId,assignee))notFound();
   const headers = new Headers(responseHeaders);
   headers.delete('content-type');
   return new Response(null, { status: 204, headers });
@@ -376,7 +387,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
     async fetch(request, env) {
       try {
         const url = new URL(request.url);
-        const recipientPage=reviewPage(request,url.pathname)||deskPage(request,url.pathname); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -389,10 +400,17 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if (!db) reject(503, 'Photo Studio is unavailable');
         const actor = identity.subject;
         if (parts.length === 2 && parts[1] === 'session' && method === 'GET') return await session(db, identity);
+        if(parts.length===3 && parts[1]==='studio-activation' && parts[2]==='consume' && method==='POST'){
+          return await consumeActivation(db,actor,await jsonBody(request),{json,reject});
+        }
         if (parts[1] === 'team') {
           if (identity.teamAdmin !== true) reject(403, 'Team access required');
           if (parts[2] !== 'studios') notFound();
           if (parts.length === 3 && method === 'POST') return await provision(db, actor, request, confirmPurchase);
+          if(parts.length===5 && parts[4]==='activation'){
+            if(method==='GET')return json(await activationInfo(db,parts[3])??notFound());
+            if(method==='POST')return await issueActivation(db,parts[3],actor,await jsonBody(request),{json,reject});
+          }
           if (parts[4] === 'members') {
             if (parts.length === 5 && method === 'POST') return await addMember(db, parts[3], actor, request);
             if (parts.length === 6 && method === 'DELETE') return await revokeMember(db, parts[3], actor, parts[5]);
