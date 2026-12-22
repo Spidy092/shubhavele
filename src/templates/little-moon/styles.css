@@ -1513,7 +1513,8 @@ html:not(.js) [data-scratch-hint] {
 .lm-hero  .lm-hero-names { width: min(65vw, 23rem); margin: .15rem auto; font-size: clamp(2.6rem, 12vw, 3.5rem); line-height: .96; overflow-wrap: anywhere; }
 .lm-hero .lm-kicker, .lm-hero-sub, .lm-hero-subtitle { margin: .2rem auto; line-height: 1.15; }
 .lm-hero .lm-scene { width: min(45vw, 14rem); margin: .75rem auto 0; }
-.lm-hero:has(.lm-scene.opened) [data-open] { display: none !important; }
+/* Keep the focused opener in the tree until the scene state hands focus to details. */
+.lm-hero:has(.lm-scene.opened) [data-open]:not(:focus) { display: none !important; }
 .lm-hero [data-replay], .lm-hero [data-flip], .lm-scene-caption { display: none !important; }
 .lm-scene-back { backface-visibility: hidden; }
 .round-date, .round-calendar, .round-rsvp { margin: 1rem auto; text-align: center; }
