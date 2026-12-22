@@ -51,7 +51,7 @@ function browser(){
  async function act(f){
   if(busy)return;busy=true;
   const ws=$('workspace'),reload=$('reload-access');ws.inert=true;reload.disabled=true;
-  try{await f();}catch(e){if(e.status===401)clearSession();say(e.message);}
+  try{return await f();}catch(e){if(e.status===401)clearSession();say(e.message);}
   finally{busy=false;ws.inert=false;reload.disabled=false;}
  }
  for(const [label,plural] of [['client','clients'],['project','projects'],['gallery','galleries']])$('add-'+label).onclick=()=>act(async()=>{const input=$('new-'+label),name=input.value.trim();if(!name)throw Error('Enter a '+label+' name.');const body={name};if(label==='project'){body.clientId=$('client').value;if(!body.clientId)throw Error('Create a client first.')}if(label==='gallery'){body.projectId=$('project').value;if(!body.projectId)throw Error('Create a project first.')}const row=await api(path()+'/'+plural,{method:'POST',body});input.value='';hidePass();await load(label,row.id);say('Created '+label+'.')});
@@ -90,7 +90,18 @@ function browser(){
   (failed?' '+failed+(failed===1?' file not imported.':' files not imported.')+' See Files to check.':'')+
   (kept===1?' Existing proof kept; it was not replaced.':kept>1?' '+kept+' existing proofs kept; none were replaced.':'')+
   (added?' Earlier revision passes no longer open.':''))});
- $('issue').onclick=()=>act(async()=>{if(!detail?.currentVersion)throw Error('Import photos first.');const g=await api(gal()+'/grants',{method:'POST',body:{version:detail.currentVersion,role:$('role').value,expiresInHours:Number($('hours').value)}});$('out').value=new URL(g.reviewPath,location.origin).href;$('outlabel').hidden=false;await refresh();say('Pass created. Send it privately to the intended recipient.');$('out').focus();$('out').select()});
+ $('issue').onclick=async()=>{
+  const out=await act(async()=>{
+   if(!detail?.currentVersion)throw Error('Import photos first.');
+   const g=await api(gal()+'/grants',{method:'POST',body:{version:detail.currentVersion,role:$('role').value,expiresInHours:Number($('hours').value)}});
+   await refresh();
+   const field=$('out');field.value=new URL(g.reviewPath,location.origin).href;$('outlabel').hidden=false;
+   say('Pass created. Send it privately to the intended recipient.');return field;
+  });
+  // act() makes the desk inert until the status refresh finishes. Focus only
+  // after that lock clears, and do not take focus from an unrelated control.
+  if(out&&(document.activeElement===document.body||document.activeElement===$('issue'))){out.focus();out.select();}
+ };
  $('export').onclick=()=>act(async()=>{
  const studio=$('studio').value,gallery=$('gallery').value,project=$('project').value,url=gal();
  if(!studio||!gallery||!project)throw Error('Choose a project gallery first.');
