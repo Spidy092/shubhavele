@@ -1,6 +1,10 @@
 import {expect,test,type Page} from '@playwright/test';
 import {normalizeInvitation} from '../workers/shared/invitations.mjs';
 
+type CeremonyFixtureDraft=ReturnType<typeof normalizeInvitation>&{
+  ceremonies:{id:string;enabled:boolean;title:string;date:string;time:string;timeZone:string;venue:string}[];
+};
+
 async function editor(page:Page){
   const id='ceremony-validation-fixture';
   const actor={id:'ceremony-fixture-owner',email:'studio@example.invalid',emailVerified:true};
@@ -9,7 +13,7 @@ async function editor(page:Page){
   let draft=normalizeInvitation({templateId:'naadu',title:'A synthetic wedding',ceremonies:[
     {id:'mehendi',enabled:true,title:'Mehendi ಕನ್ನಡ',date:'2028-02-14',time:'17:00',timeZone:'Asia/Kolkata',venue:'Courtyard'},
     {id:'reception',enabled:false,title:'Later reception',date:'2028-02-15',time:'',timeZone:'',venue:'Hall'}
-  ]});
+  ]}) as CeremonyFixtureDraft;
   await page.route('**/api/**', async route=>{
     const req=route.request(),p=new URL(req.url()).pathname;
     const out=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
@@ -25,7 +29,7 @@ async function editor(page:Page){
       writes++;
       const data=req.postDataJSON();
       if(data.version!==version)return out({error:'version_conflict',version,draft},409);
-      try { draft=normalizeInvitation(data.draft,{templateId:'naadu'}); } catch {
+      try { draft=normalizeInvitation(data.draft,{templateId:'naadu'}) as CeremonyFixtureDraft; } catch {
         return out({error:'invalid_invitation_content'},400);
       }
       version++;

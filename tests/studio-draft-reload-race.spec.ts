@@ -1,11 +1,15 @@
 import {expect,test,type Page} from '@playwright/test';
 import {normalizeInvitation} from '../workers/shared/invitations.mjs';
 
+type CeremonyFixtureDraft=ReturnType<typeof normalizeInvitation>&{
+  ceremonies:{id:string;enabled:boolean;title:string;date:string;time:string;timeZone:string;venue:string}[];
+};
+
 async function editor(page:Page){
   const id='draft-reload-fixture',actor={id:'draft-fixture-owner',email:'draft@example.invalid',emailVerified:true};
   const draft=normalizeInvitation({templateId:'naadu',title:'Original invitation',ceremonies:[
     {id:'muhurtham',enabled:true,title:'ಮುಹೂರ್ತ',date:'2028-02-14',time:'07:00',timeZone:'Asia/Kolkata',venue:'Courtyard'}
-  ]});
+  ]}) as CeremonyFixtureDraft;
   const first={id,version:1,draft};
   let current={id,version:2,draft:{...draft,title:'Server version from another tab'}};
   let reads=0;
@@ -33,7 +37,7 @@ async function editor(page:Page){
     if(req.method()==='PUT'){
       const data=req.postDataJSON();
       if(data.version!==current.version)return out({error:'version_conflict',version:current.version,draft:current.draft},409);
-      current={...current,version:current.version+1,draft:normalizeInvitation(data.draft,{templateId:'naadu'})};
+      current={...current,version:current.version+1,draft:normalizeInvitation(data.draft,{templateId:'naadu'}) as CeremonyFixtureDraft};
       acceptedWrites++;
       return out(current);
     }
