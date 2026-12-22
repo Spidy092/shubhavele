@@ -19,3 +19,5 @@ A release owner records the actual branch and commit, clean full-build evidence,
 - The internal Photo Studio helper reads the exact couple-approved gallery revision, scoped to an active member of that studio and the album's project. It does not add an HTTP route or persist an album.
 - Five synthetic SQLite tests passed against both Studio migrations, including cross-studio and inactive-member denial, preserving an older approval, rejecting family or staff picks, and refusing to substitute a proof for a verified original.
 - The server-side catalogue of verified originals, persistent album records, and end-to-end hosted delivery are still open. This does not close Phase 5 or authorize release.
+
+See the [22 December progress and remaining checks by phase](evidence/2026-12-22-review-progress.md) for later SHA-linked results. No overall acceptance is implied.
