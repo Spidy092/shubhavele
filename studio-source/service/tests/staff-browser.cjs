@@ -74,7 +74,33 @@ const {chromium}=require('playwright'),{png}=require('../../qa/lib.cjs');
  for(const [kind,value] of [['client','Fictional client'],['project','Winter portraits'],['gallery','Wedding review']]){await page.locator('#new-'+kind).fill(value);await page.locator('#add-'+kind).click();await page.waitForFunction(v=>document.querySelector('#'+v).value!=='',kind)}
  const original=png(7),file={name:'DSC_0001.png',mimeType:'image/png',buffer:original};
  await page.locator('#files').setInputFiles([file]);await page.locator('#upload').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('proofs ready'),{},{timeout:30000});
- await page.locator('#files').setInputFiles([file]);await page.locator('#upload').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('0 added to the gallery'));
+ // Simulate an unavailable immutable proof without altering its gallery reference.
+ // A repeated PUT is a real 409, not evidence that the file remains readable.
+ const proofRow=await db.prepare('SELECT storage_key,asset_id FROM photo_proofs').first();
+ assert.ok(proofRow);
+ const proofBucket=await worker.getR2Bucket('PROOFS',name),persisted=await proofBucket.get(proofRow.storage_key);
+ const saved=new Uint8Array(await persisted.arrayBuffer());
+ const lastProofUrl=paths.findLast(p=>p.includes('/proofs/'));
+ assert.equal(decodeURIComponent(lastProofUrl.split('/').at(-1)),proofRow.asset_id);
+ await proofBucket.delete(proofRow.storage_key); // disposable synthetic object only
+ await page.locator('#files').setInputFiles([file]);
+ const conflicted=page.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname===lastProofUrl);
+ await page.locator('#upload').click();assert.equal((await conflicted).status(),409);
+ await page.waitForFunction(()=>!document.querySelector('#workspace').inert);
+ assert.match(await page.locator('#status').textContent(),/Could not confirm the existing proof/);
+ assert.equal(await page.locator('#files').evaluate(input=>input.files.length),1);
+ assert.equal((await proofBucket.list()).objects.length,0);
+ // After restoring the exact fixture bytes, replay acknowledges the existing
+ // readable proof without claiming that it uploaded or replaced anything.
+ await proofBucket.put(proofRow.storage_key,saved,{httpMetadata:persisted.httpMetadata});
+ const replaceAttempt=await fetch(base+lastProofUrl,{method:'PUT',
+  headers:{Cookie:'s=owner',Origin:base,'Content-Type':'image/png'},body:png(8)});
+ assert.equal(replaceAttempt.status,409);
+ assert.deepEqual(new Uint8Array(await (await proofBucket.get(proofRow.storage_key)).arrayBuffer()),saved);
+ await page.locator('#files').setInputFiles([file]);await page.locator('#upload').click();
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Existing proof kept'));
+ assert.equal((await proofBucket.list()).objects.length,1);
+ assert.equal(await page.locator('#files').evaluate(input=>input.files.length),0);
  await page.locator('#role').selectOption('couple');await page.locator('#issue').click();await page.locator('#out').waitFor();const link=await page.locator('#out').inputValue();assert(link.startsWith(base+'/review/#review='));
  const client=await browser.newContext({viewport:{width:390,height:844}}),guest=await client.newPage();await guest.goto(link);await guest.locator('.proof img').waitFor();await guest.locator('.proof').click();await guest.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');guest.once('dialog',d=>d.accept());await guest.locator('#approve').click();await guest.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
  await page.locator('#refresh').click();await page.waitForFunction(()=>!document.querySelector('#export').disabled);const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);const stream=await dl.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);const data=JSON.parse(Buffer.concat(chunks).toString());assert.equal(data.revision,1);assert.equal(data.records[0].fileName,file.name);assert.equal(data.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(original).digest('hex'));

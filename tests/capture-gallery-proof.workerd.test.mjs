@@ -119,6 +119,16 @@ test('Phase 6→5 local proof-only handoff: reopen capture journal, use real gal
  finally {await wrong.close();}
  await assert.rejects(journal.checkForRetry({...snapshots[0].ref,event:'synthetic-other-event'},null),{code:'UNKNOWN_CAPTURE_REFERENCE'});
 
+ const previewHandles=[];
+ try{
+  for(const item of snapshots)previewHandles.push(await open(item.file,'r'));
+  const localReady=await journal.retryReport(scope,snapshots.map((item,i)=>({
+    ref:item.ref,observation:'present',handle:previewHandles[i],
+  })));
+  assert.equal(localReady.counts['ready-local'],snapshots.length);
+  assert.equal((await proofs.list()).objects.length,0,'matching local bytes do not upload a proof');
+ }finally{for(const h of previewHandles)await h.close();}
+
  const items=[];
  for(const item of snapshots){
   const fh=await open(item.file,'r');

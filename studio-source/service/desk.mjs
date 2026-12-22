@@ -55,10 +55,26 @@ function browser(){
  }
  for(const [label,plural] of [['client','clients'],['project','projects'],['gallery','galleries']])$('add-'+label).onclick=()=>act(async()=>{const input=$('new-'+label),name=input.value.trim();if(!name)throw Error('Enter a '+label+' name.');const body={name};if(label==='project'){body.clientId=$('client').value;if(!body.clientId)throw Error('Create a client first.')}if(label==='gallery'){body.projectId=$('project').value;if(!body.projectId)throw Error('Create a project first.')}const row=await api(path()+'/'+plural,{method:'POST',body});input.value='';hidePass();await load(label,row.id);say('Created '+label+'.')});
  async function prepare(f){if(!['image/jpeg','image/png'].includes(f.type)||f.size>30*1024*1024)throw Error('Use JPEG/PNG originals no larger than 30 MiB.');const raw=await f.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join(''),im=await createImageBitmap(f);try{if(im.width*im.height>50000000)throw Error('Original exceeds 50 MP. Resize it first.');const scale=Math.min(1,1200/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));cv.getContext('2d',{alpha:false}).drawImage(im,0,0,cv.width,cv.height);const proof=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));if(!proof||proof.size>4*1024*1024)throw Error('Resize this image before uploading.');return {assetId:'sha256:'+hash,fileName:f.name,proof}}finally{im.close()}}
- $('upload').onclick=()=>act(async()=>{if(!detail)throw Error('Create or select a gallery first.');const fs=[...$('files').files];if(!fs.length||fs.length>25)throw Error('Select between one and 25 photos per batch.');const url=gal(),items=[...(detail.latestRevision?.items||[])],seen=new Set(items.map(x=>x.assetId));let added=0,ok=0;
+ async function storedProofReadable(url){
+  try{
+   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+   if(!response.ok||response.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase()!=='image/png'){
+    await response.body?.cancel();return false;
+   }
+   const image=await createImageBitmap(await response.blob());image.close();return true;
+  }catch{return false}
+ }
+ $('upload').onclick=()=>act(async()=>{if(!detail)throw Error('Create or select a gallery first.');const fs=[...$('files').files];if(!fs.length||fs.length>25)throw Error('Select between one and 25 photos per batch.');const url=gal(),items=[...(detail.latestRevision?.items||[])],seen=new Set(items.map(x=>x.assetId));let added=0,ok=0,kept=0;
  for(const [i,file] of fs.entries()){say('Preparing '+(i+1)+' of '+fs.length+' · '+file.name);const p=await prepare(file);if(!seen.has(p.assetId)){if(items.length>=2500)throw Error('This gallery already has 2,500 proofs.');const ceremony=$('ceremony').value.trim();items.push({assetId:p.assetId,fileName:p.fileName,...(ceremony?{ceremony}:{})});try{await api(url+'/revisions',{method:'POST',body:{expectedVersion:detail.currentVersion,items}});detail.currentVersion++;detail.latestRevision={items:[...items]};seen.add(p.assetId);added++}catch(e){await refresh();throw e}}
- try{await api(url+'/proofs/'+encodeURIComponent(p.assetId),{method:'PUT',raw:p.proof});ok++}catch(e){if(e.status!==409){await refresh();throw e}ok++}}
- $('files').value='';hidePass();await refresh();say(ok+' proofs ready; '+added+' added to the gallery. Earlier revision passes no longer open.')});
+ const proofUrl=url+'/proofs/'+encodeURIComponent(p.assetId);
+ try{await api(proofUrl,{method:'PUT',raw:p.proof});ok++}catch(e){
+  if(e.status!==409){await refresh();throw e}
+  if(!await storedProofReadable(proofUrl)||gal()!==url){await refresh();throw Error('Could not confirm the existing proof. Keep the original and refresh the gallery before retrying.')}
+  ok++;kept++;
+ }}
+ $('files').value='';hidePass();await refresh();say(ok+' proofs ready; '+added+' added to the gallery.'+
+  (kept===1?' Existing proof kept; it was not replaced.':kept>1?' '+kept+' existing proofs kept; none were replaced.':'')+
+  (added?' Earlier revision passes no longer open.':''))});
  $('issue').onclick=()=>act(async()=>{if(!detail?.currentVersion)throw Error('Import photos first.');const g=await api(gal()+'/grants',{method:'POST',body:{version:detail.currentVersion,role:$('role').value,expiresInHours:Number($('hours').value)}});$('out').value=new URL(g.reviewPath,location.origin).href;$('outlabel').hidden=false;await refresh();say('Pass created. Send it privately to the intended recipient.');$('out').focus();$('out').select()});
  $('export').onclick=()=>act(async()=>{
  const studio=$('studio').value,gallery=$('gallery').value,project=$('project').value,url=gal();
