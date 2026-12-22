@@ -256,8 +256,19 @@ async function loadSession() {
         }
       } else showPaymentState(order, false);
     } catch (e) { tell('error', publicError(e, 'This payment couldn’t be checked.')); }
-  } else if (initialInvite && state.invites.some((item) => valueId(item) === initialInvite)) {
-    await selectInvitation(initialInvite);
+  } else if (initialInvite) {
+    // The recent list is bounded. The existing detail endpoint verifies ownership.
+    const signedInUser = state.user;
+    const nextSelection = state.choosing + 1;
+    try {
+      await selectInvitation(initialInvite);
+    } catch {
+      // Missing and other-account links are indistinguishable. A stale read must
+      // not put an error on a different invitation or signed-in account.
+      if (state.user === signedInUser && state.choosing === nextSelection) {
+        tell('error', 'This invitation couldn’t be opened. Check the link or choose one from your list.');
+      }
+    }
   }
 }
 function unwrap(data, key) { return data?.[key] ?? data; }
@@ -347,8 +358,8 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.orderChecked = Boolean(order);
   // A return URL is not payment confirmation. Hold checkout before the first editor render.
   state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.checkoutEnabled);
-  // Keep an older returned invitation reachable in this dashboard once its details are verified.
-  if (order && !state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
+  // Keep a draft outside the recent list reachable after its details are verified.
+  if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
   renderEditor({ focus: !force });
   // Do not replace an explicit provider return order with the invitation's latest-order summary.
