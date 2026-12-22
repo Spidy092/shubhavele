@@ -29,6 +29,7 @@ export function mountAlbum(root,ctx={}) {
  const identity=a=>JSON.stringify(a??null), lockKey='shubhavele-album-v1:'+pid;
  const initial=load();
  let state=validAlbum(initial)?initial:album(project.title||'Wedding album'),expected=identity(initial),conflicted=false;
+ let renderedReview=null;
  let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),missingRevision='',srcMode='gallery',photoSelection=null,msg='',busy=false,reviewPending=false,gone=false,gen=0,fetchN=0,urls=[];
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
@@ -58,7 +59,7 @@ export function mountAlbum(root,ctx={}) {
   if(!window.confirm('Reopen the saved album? Unsaved changes in this tab will be discarded. Copy anything you want to keep before continuing.'))return;
   const latest=load();
   if(!validAlbum(latest))throw Error('The saved album is no longer available. Return to Projects and reopen it there.');
-  state=latest;expected=identity(latest);conflicted=false;
+  state=latest;expected=identity(latest);conflicted=false;renderedReview=null;
   cur=Math.min(cur,state.spreads.length-1);note('Reopened the latest saved album.');
   if(tab==='proofs'&&state.proofs.length)await getRevision(shown()?.id||state.proofs.at(-1).id);
   else{if(!shown())rev='';draw();}
@@ -119,10 +120,23 @@ export function mountAlbum(root,ctx={}) {
  }
  const sourceText=()=>srcMode==='approved'?'Couple-approved selection'+galleryVersion(photoSelection):srcMode==='sample'?'Illustrative sample photos':'Gallery photos · not an approved selection';
  const shown=()=>state.proofs.find(p=>p.id===rev);
+ const reviewInput=key=>host.querySelector('[data-input="'+key+'"]');
+ const reviewText=()=>({reviewer:reviewInput('reviewer')?.value||'',comment:reviewInput('comment')?.value||''});
+ function setReviewText(text){for(const key of ['reviewer','comment']){const input=reviewInput(key);if(input)input.value=text[key]||'';}}
+ function mayLeaveReview(destination){
+  const {reviewer,comment}=reviewText();
+  return !(reviewer.trim()||comment.trim())||window.confirm('Open '+destination+' without saving this review text?');
+ }
  function draw(){if(gone)return;const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
+ const spreadId=tab==='proofs'&&p?.snapshot.spreads[Math.min(ri,p.snapshot.spreads.length-1)]?.id;
+ const nextReview=spreadId?JSON.stringify([p.id,spreadId]):null;
+ // Export and other redraws must not clear the form, but no unsaved review
+ // text may carry over to a different proof or spread.
+ const pendingText=nextReview&&nextReview===renderedReview?reviewText():null;
+ renderedReview=nextReview;
  const header='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Arrange the pages, freeze a proof and review the exact revision.</p></div><div class="al-tools">'+btn('edit','Layout desk',tab==='edit'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+btn('proofs','Proofs ('+state.proofs.length+')',tab==='proofs'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+'</div></div><div class="al-status" aria-live="polite">'+E(msg)+'</div>'+
  '<div class="al-save-conflict" data-album-conflict '+(conflicted?'':'hidden')+'><p><strong>A newer copy is saved.</strong> Your unsaved edits are still in this tab. Copy anything you need before reopening.</p>'+btn('reopen-album','Reopen saved album')+'</div>';
- if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');return;}
+ if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');if(pendingText)setReviewText(pendingText);return;}
  const b=s[side].boxes[which],ratio=FORMATS[state.format].ratio;
  host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,(p.ceremony?p.ceremony+' · ':'')+p.name])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p></div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div>';}
  function proofView(p){
@@ -136,11 +150,15 @@ export function mountAlbum(root,ctx={}) {
  function browse(i){cur=i;side=activePages(state.spreads[cur])[0];which=0;draw();}
  function changed(){persist();draw();}
  function setValue(el){const name=el.dataset.input,v=el.value,s=state.spreads[cur],p=s[side];if(!name)return;
- if(name==='revision'){ri=0;getRevision(v);return;}
+ if(name==='revision'){
+  if(v===rev)return;
+  if(!mayLeaveReview('another proof revision')){el.value=rev;return;}
+  ri=0;getRevision(v);return;
+ }
  if(name==='reviewspread'){
   const next=Number(v),p=shown();
   if(!p||!Number.isInteger(next)||next<0||next>=p.snapshot.spreads.length||next===ri)return;
-  if(host.querySelector('[data-input="comment"]')?.value.trim()&&!window.confirm('Open another spread without saving this comment?')){
+  if(!mayLeaveReview('another spread')){
    el.value=String(ri);return;
   }
   ri=next;draw();host.querySelector('[data-input="reviewspread"]')?.focus({preventScroll:true});return;
@@ -167,7 +185,8 @@ export function mountAlbum(root,ctx={}) {
  if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
  if(busy&&['freeze','print','portable'].includes(act))return;
  try{if(act==='reopen-album'){await reopenSavedAlbum();}
- else if(act==='edit'){tab='edit';draw();}else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
+ else if(act==='edit'){if(tab==='proofs'&&!mayLeaveReview('the layout desk'))return;tab='edit';draw();}
+ else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
  else if(act==='prev'||act==='next')browse(cur+(act==='next'?1:-1));else if(act==='go')browse(Number(el.dataset.i));
  else if(act==='frame'){side=el.dataset.side;which=Number(el.dataset.i);draw();host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});}
  else if(act==='add'){state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);}
@@ -208,13 +227,22 @@ export function mountAlbum(root,ctx={}) {
   note('Revision '+pr.number+' frozen.'+(replacement?' Previous approvals were not copied.':' Image previews included.'));
   await getRevision(pr.id);
  }
- else if(act==='rprev'||act==='rnext'){ri+=act==='rnext'?1:-1;draw();}
+ else if(act==='rprev'||act==='rnext'){
+  if(!mayLeaveReview('another spread'))return;
+  const focused=document.activeElement===el;
+  ri+=act==='rnext'?1:-1;draw();
+  if(focused)(host.querySelector('[data-act="'+act+'"]:not(:disabled)')||reviewInput('reviewspread'))?.focus({preventScroll:true});
+ }
  else if(['approve','changes','note'].includes(act)&&p){
   if(proofPhotos.size!==Object.keys(p.assets).length)throw Error('Restore the frozen images before reviewing.');
-  const spreadIndex=ri,comment=host.querySelector('[data-input="comment"]').value,reviewer=host.querySelector('[data-input="reviewer"]').value;
+  const spreadIndex=ri,{comment,reviewer}=reviewText();
   const saved=await saveProofReview(p,next=>review(next,next.snapshot.spreads[spreadIndex].id,
     act==='approve'?'approved':act==='changes'?'changes':'note',comment,reviewer));
-  if(saved){note('Saved for spread '+(spreadIndex+1)+' of revision '+p.number+'.');draw();}
+  if(saved){
+   const pending=reviewText();
+   if(pending.comment===comment&&pending.reviewer===reviewer)setReviewText({});
+   note('Saved for spread '+(spreadIndex+1)+' of revision '+p.number+'.');draw();
+  }
  }
  else if(act==='portable'&&p&&!busy){
   busy=true;
