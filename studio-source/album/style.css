@@ -11,3 +11,7 @@
 .al-proof-index .al-ctrl{flex:1 1 265px;padding:0}
 .al-proof-index select{width:100%}
 .al-proof-index .al-sub{padding-bottom:2px}
+
+
+.al-save-conflict{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px;padding:10px 12px;border:1px solid #c2a48c;border-radius:8px;background:#fff4e7;color:#533a28}
+.al-save-conflict p{flex:1 1 220px;margin:0}

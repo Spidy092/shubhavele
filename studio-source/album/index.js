@@ -25,11 +25,44 @@ export function mountAlbum(root,ctx={}) {
  const project=ctx.project||{id:'sample-album',title:'Sample wedding'},pid=String(project.id||'sample-album'),storage='album.v1';
  const load=()=>ctx.load?ctx.load(storage,null):JSON.parse(localStorage.getItem('shubhavele.album.'+pid)||'null');
  const save=(next)=>ctx.save?ctx.save(storage,next):localStorage.setItem('shubhavele.album.'+pid,JSON.stringify(next));
- let state=load();if(!state||state.version!==1||!Array.isArray(state.spreads)||!state.spreads.length)state=album(project.title||'Wedding album');
+ const validAlbum=a=>a&&a.version===1&&Array.isArray(a.spreads)&&a.spreads.length&&Array.isArray(a.proofs);
+ const identity=a=>JSON.stringify(a??null), lockKey='shubhavele-album-v1:'+pid;
+ const initial=load();
+ let state=validAlbum(initial)?initial:album(project.title||'Wedding album'),expected=identity(initial),conflicted=false;
  let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),missingRevision='',srcMode='gallery',photoSelection=null,msg='',busy=false,reviewPending=false,gone=false,gen=0,fetchN=0,urls=[];
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
- function persist(){const val=save(clone(state));if(val?.catch)val.catch(()=>note('Could not save this album. Keep this tab open and retry.'));return val;}
+ const conflictCode='ALBUM_LOCAL_SAVE_CONFLICT';
+ function changedInAnotherTab(){
+  conflicted=true;
+  const banner=host.querySelector('[data-album-conflict]');
+  if(banner)banner.hidden=false;
+  return Object.assign(Error('This album changed in another tab. Your changes here were not saved.'),{code:conflictCode});
+ }
+ async function saveCurrent(next){
+  const commit=async()=>{
+   if(conflicted||identity(load())!==expected)throw changedInAnotherTab();
+   await save(next);expected=identity(next);
+  };
+  // The load-and-save pair is serialized across cooperating tabs of this
+  // project. Without Web Locks, still reject a stale read, but it is not CAS.
+  return navigator.locks?.request?navigator.locks.request(lockKey,commit):commit();
+ }
+ function persist(){
+  const result=saveCurrent(clone(state));
+  result.catch(err=>note(err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.'));
+  return result;
+ }
+ async function reopenSavedAlbum(){
+  if(busy||reviewPending)throw Error('Wait for this album action to finish before reopening.');
+  if(!window.confirm('Reopen the saved album? Unsaved changes in this tab will be discarded. Copy anything you want to keep before continuing.'))return;
+  const latest=load();
+  if(!validAlbum(latest))throw Error('The saved album is no longer available. Return to Projects and reopen it there.');
+  state=latest;expected=identity(latest);conflicted=false;
+  cur=Math.min(cur,state.spreads.length-1);note('Reopened the latest saved album.');
+  if(tab==='proofs'&&state.proofs.length)await getRevision(shown()?.id||state.proofs.at(-1).id);
+  else{if(!shown())rev='';draw();}
+ }
  async function discardUnrecordedProof(proof){
   try{
    // A storage error can arrive after the record was written. Never discard
@@ -48,7 +81,10 @@ export function mountAlbum(root,ctx={}) {
    const next=clone(proof);await update(next);if(gone)return false;
    const i=state.proofs.findIndex(p=>p.id===proof.id),candidate=clone(state);
    candidate.proofs[i]=next;
-   try{await save(candidate);}catch{throw Error('Could not save this review. No decisions were applied. Try again.');}
+   try{await saveCurrent(candidate);}catch(err){
+    if(err.code===conflictCode)throw err;
+    throw Error('Could not save this review. No decisions were applied. Try again.');
+   }
    state.proofs[i]=next;return !gone;
   }finally{reviewPending=false;}
  }
@@ -84,7 +120,8 @@ export function mountAlbum(root,ctx={}) {
  const sourceText=()=>srcMode==='approved'?'Couple-approved selection'+galleryVersion(photoSelection):srcMode==='sample'?'Illustrative sample photos':'Gallery photos · not an approved selection';
  const shown=()=>state.proofs.find(p=>p.id===rev);
  function draw(){if(gone)return;const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
- const header='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Arrange the pages, freeze a proof and review the exact revision.</p></div><div class="al-tools">'+btn('edit','Layout desk',tab==='edit'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+btn('proofs','Proofs ('+state.proofs.length+')',tab==='proofs'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+'</div></div><div class="al-status" aria-live="polite">'+E(msg)+'</div>';
+ const header='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Arrange the pages, freeze a proof and review the exact revision.</p></div><div class="al-tools">'+btn('edit','Layout desk',tab==='edit'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+btn('proofs','Proofs ('+state.proofs.length+')',tab==='proofs'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+'</div></div><div class="al-status" aria-live="polite">'+E(msg)+'</div>'+
+ '<div class="al-save-conflict" data-album-conflict '+(conflicted?'':'hidden')+'><p><strong>A newer copy is saved.</strong> Your unsaved edits are still in this tab. Copy anything you need before reopening.</p>'+btn('reopen-album','Reopen saved album')+'</div>';
  if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');return;}
  const b=s[side].boxes[which],ratio=FORMATS[state.format].ratio;
  host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,(p.ceremony?p.ceremony+' · ':'')+p.name])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p></div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div>';}
@@ -129,7 +166,8 @@ export function mountAlbum(root,ctx={}) {
  const act=el.dataset.act,s=state.spreads[cur],p=shown();const safe=()=>{if(!gone)draw();};
  if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
  if(busy&&['freeze','print','portable'].includes(act))return;
- try{if(act==='edit'){tab='edit';draw();}else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
+ try{if(act==='reopen-album'){await reopenSavedAlbum();}
+ else if(act==='edit'){tab='edit';draw();}else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
  else if(act==='prev'||act==='next')browse(cur+(act==='next'?1:-1));else if(act==='go')browse(Number(el.dataset.i));
  else if(act==='frame'){side=el.dataset.side;which=Number(el.dataset.i);draw();host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});}
  else if(act==='add'){state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);}
@@ -137,6 +175,7 @@ export function mountAlbum(root,ctx={}) {
  else if(act==='up'||act==='down'){const to=cur+(act==='up'?-1:1);move(state.spreads,cur,to);persist();browse(to);}
  else if(act==='delete'&&state.spreads.length>1){if(window.confirm('Remove this spread from the working copy? Frozen proofs are not changed.')){state.spreads.splice(cur,1);persist();browse(Math.min(cur,state.spreads.length-1));}}
  else if(act==='freeze'&&!busy){
+  if(conflicted)throw changedInAnotherTab();
   busy=true;draw();const next=clone(state),expected=selectionKey(photoSelection),mode=srcMode;
   if(ctx.getAlbumSource){
    const latest=await currentSource();if(gone)return;
@@ -158,9 +197,10 @@ export function mountAlbum(root,ctx={}) {
   if(gone){await discardUnrecordedProof(pr);return;}
   // Append only the captured snapshot; never overwrite edits made while images decoded.
   state.proofs.push(pr);
-  try{await persist();}catch{
+  try{await persist();}catch(err){
    state.proofs=state.proofs.filter(p=>p.id!==pr.id);
    const discarded=await discardUnrecordedProof(pr);
+   if(err.code===conflictCode)throw err;
    throw Error(discarded?'Could not save this proof. Your working copy is unchanged. Try again.':
     'Proof save could not be confirmed. Reopen the album before retrying.');
   }
