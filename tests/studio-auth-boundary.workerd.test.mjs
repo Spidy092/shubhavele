@@ -43,7 +43,75 @@ async function migrate(db, directory, files) {
   }
 }
 
-test('verified Photo Studio activation and team withdrawal leave the owner\'s frozen personal invitation intact', async t => {
+async function checkActivationDashboards(t, locals, personal, owner, link, studioId) {
+  const { chromium, expect } = await import('@playwright/test');
+  const files = new Map([['/app/','app/index.html'],['/app/studio.js','app/studio.js'],['/app/studio.css','app/studio.css']]);
+  const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html; charset=utf-8',
+    '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.woff2':'font/woff2' };
+  const instance = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,
+    args:['--no-sandbox','--disable-dev-shm-usage','--renderer-process-limit=2'] });
+  t.after(() => instance.close());
+  const offOrigin=[], pageErrors=[], posts=[];
+  async function pageAs(actor) {
+    const ctx=await instance.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const cookie=actor.sessionCookie();
+    assert.ok(cookie);
+    await ctx.addCookies([{name:cookie.slice(0,cookie.indexOf('=')),value:cookie.slice(cookie.indexOf('=')+1),
+      url:origin+'/',httpOnly:true,sameSite:'Lax',secure:true}]);
+    await ctx.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      if(url.origin!==origin){offOrigin.push(url.origin);return route.abort();}
+      // Serve only the compiled app page/its public assets and exact Worker routes.
+      const publicFile=files.get(url.pathname)??(/^\/(?:_astro|brand)\/[a-z0-9_.-]+$/i.test(url.pathname)
+        ?url.pathname.slice(1):null);
+      if(publicFile){
+        const body=await readFile(new URL('../dist/'+publicFile,import.meta.url)).catch(error=>{
+          if(error.code==='ENOENT'&&!files.has(url.pathname))return null;
+          throw error;
+        });
+        return body?route.fulfill({status:200,body,contentType:types[publicFile.slice(publicFile.lastIndexOf('.'))]})
+          :route.fulfill({status:404,body:''});
+      }
+      if(!/^(?:\/api\/|\/desk\/|\/activate\/)/.test(url.pathname))return route.fulfill({status:404,body:''});
+      const method=request.method(), body=request.postDataBuffer();
+      if(method==='POST')posts.push(url.pathname);
+      const result=await locals.dispatchFetch(url,{method,headers:await request.allHeaders(),redirect:'manual',
+        ...(body?{body}:{})});
+      return route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())});
+    });
+    const page=await ctx.newPage();
+    page.on('pageerror',error=>pageErrors.push(error.name));
+    return page;
+  }
+  const customerPage=await pageAs(personal);
+  await customerPage.goto(origin+'/app/');
+  await expect(customerPage.getByRole('heading',{name:'Your invitations'})).toBeVisible();
+  await expect(customerPage.getByRole('heading',{name:'Start a design'})).toBeVisible();
+  await expect(customerPage.getByRole('heading',{name:'Gallery delivery'})).toHaveCount(0);
+  await customerPage.goto(origin+'/activate/team/');
+  await expect(customerPage.locator('#result')).toContainText('Only the Shubhavele fulfilment team can issue studio links.');
+  await expect(customerPage.locator('#team')).toBeHidden();
+  await customerPage.context().close();
+
+  const ownerPage=await pageAs(owner);
+  await ownerPage.goto(origin+link);
+  const activate=ownerPage.getByRole('button',{name:'Activate my studio'});
+  await expect(activate).toBeEnabled();
+  assert.equal(Boolean(new URL(ownerPage.url()).hash),false,'before redemption the browser removes the fragment from its URL');
+  assert.deepEqual(posts,[],'visiting either page must not create a Studio or activate it');
+  await activate.click();
+  await expect(ownerPage.locator('#status')).toContainText('Your Photo Studio is active');
+  await ownerPage.getByRole('link',{name:'Open studio desk'}).click();
+  await expect(ownerPage.getByRole('heading',{name:'Gallery delivery'})).toBeVisible();
+  await expect(ownerPage.getByLabel('Your studio')).toHaveValue(studioId);
+  await expect(ownerPage.getByRole('link',{name:'Manage studio owner activation'})).toBeHidden();
+  await expect(ownerPage.getByRole('heading',{name:'Your invitations'})).toHaveCount(0);
+  assert.deepEqual(posts,['/api/studio-activation/consume']);
+  assert.deepEqual(offOrigin,[]);
+  assert.deepEqual(pageErrors,[]);
+}
+
+test('verified Photo Studio activation and team withdrawal leave the owner\'s frozen personal invitation intact', {timeout:120_000}, async t => {
   const { outputFiles } = await build({stdin:{contents:customer,resolveDir:root},bundle:true,write:false,
     platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
   const modules = await Promise.all(files.map(async path=>({type:'ESModule',path,
@@ -88,7 +156,7 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
       }
       return {result,data};
     }
-    return {email,fetch,signup:()=>fetch('/api/auth/sign-up/email',{name:label,email,password}, {status:200}),
+    return {email,fetch,sessionCookie:()=>cookie,signup:(profile={})=>fetch('/api/auth/sign-up/email',{name:label,email,password,...profile}, {status:200}),
       login:(opts)=>fetch('/api/auth/sign-in/email',{email,password},opts)};
   }
   async function verify(email){
@@ -106,7 +174,11 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
   }
   const operator=browser('fulfilment'), owner=browser('owner'), personal=browser('personal');
   const make=async actor=>(await actor.signup()).data.user.id;
-  const opId=await make(operator), ownerId=await make(owner), personalId=await make(personal);
+  const opId=await make(operator), ownerId=await make(owner);
+  // A public signup that carries an unsupported role field remains a personal account.
+  const personalAccount=(await personal.signup({role:'studio-admin'})).data.user;
+  assert.equal(Object.hasOwn(personalAccount,'role'),false);
+  const personalId=personalAccount.id;
   assert.notEqual(ownerId,personalId);
   await operator.fetch('/api/session',undefined,{status:401});
   await verify(operator.email); await verify(personal.email);
@@ -115,6 +187,10 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
     assert.ok((await actor.fetch('/api/auth/get-session')).data.user.emailVerified);
     assert.deepEqual((await actor.fetch('/api/session',undefined,{status:200})).data.studios,[]);
   }
+  assert.deepEqual((await personal.fetch('/api/session',undefined,{status:200})).data,
+    {subject:personalId,teamAdmin:false,studios:[]});
+  assert.equal((await personal.fetch('/api/invitations',{templateId:'classic-ivory'},{status:201})).data.templateId,'classic-ivory');
+  assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_team_operators WHERE subject=?').bind(personalId).first('n'),0);
   await studioDb.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind(opId).run();
   const buying={name:'Fictional purchased workspace',purchaseReference:'synthetic-verification-only',ownerSubject:ownerId};
   await studioDb.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(buying.purchaseReference,ownerId).run();
@@ -254,6 +330,10 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
   ]);
   const access=(await owner.fetch('/api/session',undefined,{status:200})).data;
   assert.deepEqual(access.studios,[{id:s.id,name:s.name}]);assert.equal(access.teamAdmin,false);
+  // Owning a Studio is not a fulfilment-operator grant, even for that Studio.
+  await owner.fetch('/api/team/studios',buying,{status:403});
+  await owner.fetch('/api/team/studios/'+s.id+'/members',{subject:personalId},{status:403});
+  assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE subject=?').bind(personalId).first('n'),0);
   await owner.fetch('/__fixture/binding-missing',undefined,{status:401});
   await owner.fetch('/__fixture/origin-not-canonical',undefined,{status:401});
   await personal.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
@@ -307,5 +387,42 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
   assert.equal(withdrawn.activationStatus,'revoked');
   assert.equal((await studioDb.prepare('SELECT count(*) AS n FROM photo_proofs WHERE studio_id=? AND gallery_id=?')
     .bind(s.id,gallery.id).first()).n,1,'normal access withdrawal does not delete the protected proof');
+
+  // The formal local scenario checks two separate denial paths on unused links,
+  // distinct from losing a response, superseding an old link or revoking an
+  // already active membership. An aged synthetic row represents 24h passing.
+  const issueFixture=async tag=>{
+    const purchase={name:'Fixture '+tag,purchaseReference:'synthetic-at-g01-'+tag,ownerSubject:ownerId};
+    await studioDb.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(purchase.purchaseReference,ownerId).run();
+    const studio=(await operator.fetch('/api/team/studios',purchase,{status:201})).data;
+    const statusPath='/api/team/studios/'+studio.id+'/activation';
+    const issued=(await operator.fetch(statusPath,{expectedGeneration:0},{status:201})).data;
+    return {studio,statusPath,path:issued.activationPath,
+      token:new URLSearchParams(issued.activationPath.split('#')[1]).get('activation')};
+  };
+  const expired=await issueFixture('expired-before-use');
+  await studioDb.prepare('UPDATE photo_owner_activations SET issued_at=unixepoch()-86401,expires_at=unixepoch()-1 WHERE studio_id=?')
+    .bind(expired.studio.id).run();
+  assert.equal((await operator.fetch(expired.statusPath,undefined,{status:200})).data.activationStatus,'expired');
+  await owner.fetch('/api/studio-activation/consume',{token:expired.token},{status:409});
+  const cancelled=await issueFixture('revoked-before-use');
+  await operator.fetch('/api/team/studios/'+cancelled.studio.id+'/members/'+encodeURIComponent(ownerId),undefined,{status:204,method:'DELETE'});
+  assert.equal((await operator.fetch(cancelled.statusPath,undefined,{status:200})).data.activationStatus,'revoked');
+  await owner.fetch('/api/studio-activation/consume',{token:cancelled.token},{status:409});
+  for(const {studio} of [expired,cancelled]){
+    assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?').bind(studio.id).first('n'),0);
+    assert.equal(await studioDb.prepare("SELECT COUNT(*) AS n FROM photo_owner_activation_events WHERE studio_id=? AND kind='consumed'")
+      .bind(studio.id).first('n'),0);
+  }
+  assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+  if(process.env.SHUBHAVELE_AT_G01_BROWSER==='1'){
+    const valid=await issueFixture('browser-redemption');
+    await checkActivationDashboards(t,locals,personal,owner,valid.path,valid.studio.id);
+    assert.equal((await operator.fetch(valid.statusPath,undefined,{status:200})).data.activationStatus,'activated');
+    await owner.fetch('/api/studio-activation/consume',{token:valid.token},{status:409});
+    assert.deepEqual((await studioDb.prepare('SELECT generation,kind,actor FROM photo_owner_activation_events WHERE studio_id=? ORDER BY kind DESC')
+      .bind(valid.studio.id).all()).results,[{generation:1,kind:'issued',actor:opId},{generation:1,kind:'consumed',actor:ownerId}]);
+    assert.deepEqual(await personalSnapshot(),preActivation,'the browser activation does not touch the invitation');
+  }
 
 });
