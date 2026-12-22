@@ -16,7 +16,7 @@ async function shrink(file){
 }
 export function mountGallery(root,ctx){
  const lock='shubhavele:gallery:'+ctx.project.id;
- let active=true, photos=[], role=['studio','family','couple'].includes(ctx.proofRole)?ctx.proofRole:'studio',group='',filter='',page=1,compare=[],lastStatus='',busy=false,modal=null,groupDraft='',renderTicket=0;
+ let active=true, photos=[], albumSource=null, role=['studio','family','couple'].includes(ctx.proofRole)?ctx.proofRole:'studio',group='',filter='',page=1,compare=[],lastStatus='',busy=false,modal=null,groupDraft='',renderTicket=0;
  const state=()=>record(ctx.load(key,EMPTY())), notice=(s)=>{lastStatus=s;const n=root.querySelector('[data-gallery-status]');if(n)n.textContent=s;ctx.announce?.(s)};
 
  function close(){if(modal){if(modal.open)modal.close();modal.remove();modal=null}}
@@ -46,8 +46,20 @@ export function mountGallery(root,ctx){
    if(role!=='couple'||busy)return;const s=state();if(!s.couple.length){notice('Select a photo first.');return}
    let before;try{before=makeApproval(s,photos).snapshot}catch(e){notice(e.message);return}const rows=before.rows;
    const content=E('div',{class:'pg-confirm'},[panelText('Approve these exact proofs for the studio. Future changes create a new revision; they do not replace this handoff.'),E('ol',{},rows.map(r=>E('li',{text:(r.ceremony||'Unsorted')+' / '+r.name+' · '+short(r.id)})))]);
-   const ok=btn('Approve '+count(rows.length,'proof'),async()=>{if(busy)return;busy=true;ok.disabled=true;
-     try{await localLock(lock,async()=>{const fresh=await ctx.listPhotos(),next=makeApproval(state(),fresh);if(JSON.stringify(next.snapshot.rows)!==JSON.stringify(rows))throw Error('Selection changed. Review the updated list first.');ctx.save(key,next.state);await ctx.setApprovedIds(next.snapshot.rows.map(r=>r.id),{revision:next.snapshot.revision,approvedAt:next.snapshot.approvedAt});lastStatus='Approved revision '+next.snapshot.revision+' · '+count(rows.length,'proof')+'.'});close();await refresh();notice(lastStatus)}catch(e){close();notice('Approval could not finish: '+e.message+' You can retry without creating a duplicate revision.')}finally{busy=false;if(active)draw()}
+   const ok=btn('Approve '+count(rows.length,'proof'),async()=>{if(busy)return;busy=true;ok.disabled=true;let saved=null;
+     try{
+       await localLock(lock,async()=>{
+         const fresh=await ctx.listPhotos(),next=makeApproval(state(),fresh);
+         if(JSON.stringify(next.snapshot.rows)!==JSON.stringify(rows))throw Error('Selection changed. Review the updated list first.');
+         ctx.save(key,next.state);saved=next.snapshot;
+         await ctx.setApprovedIds(saved.rows.map(r=>r.id),{revision:saved.revision,approvedAt:saved.approvedAt});
+       });
+       close();await refresh();notice('Approved revision '+saved.revision+' · '+count(rows.length,'proof')+'.');
+     }catch(e){
+       close();if(saved)await refresh();
+       notice(saved?'Local approval for Gallery revision '+saved.revision+' was saved, but Album handoff could not finish. Review and approve the same selection again to retry.':
+        'No new approval was saved: '+e.message);
+     }finally{busy=false;if(active)draw()}
    },'pg-primary');content.append(ok);dialog('Approve the final list?',content);
  }
  async function importFiles(files,ceremony,progress){
@@ -90,7 +102,17 @@ export function mountGallery(root,ctx){
     const choose=input=>{if(busy)return;if(!validGroup(g.value)){g.setCustomValidity('Enter the ceremony or collection name.');g.reportValidity();g.setCustomValidity('');g.focus();return}input.click()};
     shell.append(E('div',{class:'pg-import'},[wrapLabel('Import into ceremony',g),btn('Add photos',()=>choose(up),'pg-primary'),btn('Add folder',()=>choose(upfolder),'pg-small'),up,upfolder,progress]),panelText('JPEG, PNG or WebP • 20 MB per file • optimized proofs stay in this browser; keep the originals. Folder import also preserves relative paths.'),settings());
   }
-  const numbers=E('div',{class:'pg-numbers'},[E('strong',{text:count(s.family.length,'family suggestion')}),E('strong',{text:count(s.couple.length,'couple pick')}),E('strong',{text:approved?'Approved v'+approved.revision:'No approval yet'})]);shell.append(numbers);if(s.target)shell.append(E('div',{class:'pg-target'},[E('label',{text:'Selection target: '+s.couple.length+' / '+s.target+' proofs'}),E('progress',{max:String(s.target),value:String(s.couple.length),'aria-label':'Couple selection target'})]));
+  const numbers=E('div',{class:'pg-numbers'},[E('strong',{text:count(s.family.length,'family suggestion')}),E('strong',{text:count(s.couple.length,'couple pick')}),E('strong',{text:approved?'Approved v'+approved.revision+' locally':'No approval yet'})]);shell.append(numbers);if(s.target)shell.append(E('div',{class:'pg-target'},[E('label',{text:'Selection target: '+s.couple.length+' / '+s.target+' proofs'}),E('progress',{max:String(s.target),value:String(s.couple.length),'aria-label':'Couple selection target'})]));
+  if(role!=='family'&&approved&&albumSource){
+   const selection=albumSource.selection;
+   const delivered=selection?.revision===approved.revision&&selection.approvedAt===approved.approvedAt;
+   // The local decision and the Album handoff are saved separately; always
+   // report the source actually read from Album, not the last Gallery action.
+   const message=delivered?'Album is using Gallery v'+approved.revision+'.':
+    (selection?'Album is still using Gallery v'+selection.revision+'.':'Album is not using a numbered Gallery revision yet.')+
+    ' Gallery v'+approved.revision+' has not reached it. In Couple, open Review and approve and confirm the same selection to retry.';
+   shell.append(E('p',{class:'pg-note','data-gallery-handoff-status':'',text:message}));
+  }
   if(role==='couple')shell.append(E('div',{class:'pg-decision'},[panelText('Family suggestions do not change your picks.'),btn('Review and approve',finalize,'pg-primary',s.couple.length?{}:{disabled:''})]));
   shell.append(E('div',{class:'pg-filters'},[wrapLabel('Ceremony',sel(group,[['','All ceremonies'],...groups.map(g=>[g,g])],(v,el)=>{group=v;page=1;redrawKeepingFocus(el,'[aria-label="Filter by ceremony"]')},'Filter by ceremony')),wrapLabel('Show',sel(filter,[['','Every proof'],['family','Family suggestions'],['couple','Couple picks'],['unpicked','Not picked by couple']],(v,el)=>{filter=v;page=1;redrawKeepingFocus(el,'[aria-label="Filter by selection"]')},'Filter by selection')),btn('Compare ('+compare.length+'/2)',()=>openProof(compare),'pg-small',compare.length===2?{}:{disabled:''})]),status);
   if(!filtered.length)shell.append(E('div',{class:'pg-empty'},[E('b',{text:photos.length?'No matching proofs':'Your contact sheet starts here.'}),panelText(photos.length?'Change a filter to see more photos.':role==='studio'?'Name a ceremony and add the first photos above.':'The photographer has not added proofs yet.')]));
@@ -115,7 +137,10 @@ export function mountGallery(root,ctx){
   }
   root.replaceChildren(shell)
  }
- async function refresh(){const ticket=++renderTicket;try{const next=await ctx.listPhotos();if(active&&ticket===renderTicket){photos=next;draw()}}catch(e){if(active)root.replaceChildren(E('p',{role:'alert',text:'Could not load this project’s proofs: '+e.message}))}}
+ async function refresh(){const ticket=++renderTicket;try{
+  const source=await ctx.getAlbumSource?.(),next=source?source.photos:await ctx.listPhotos();
+  if(active&&ticket===renderTicket){photos=next;albumSource=source||null;draw()}
+ }catch(e){if(active&&ticket===renderTicket)root.replaceChildren(E('p',{role:'alert',text:'Could not load this project’s proofs: '+e.message}))}}
  function sync(e){if(e.type==='storage' || e.type==='studio:photos')refresh()}
  window.addEventListener('storage',sync);document.addEventListener('studio:photos',sync);refresh();return ()=>{active=false;close();window.removeEventListener('storage',sync);document.removeEventListener('studio:photos',sync)};
 }
