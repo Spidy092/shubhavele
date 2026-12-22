@@ -84,6 +84,7 @@ test('studio worktable preserves the exact two-spread review and export across a
   assert.ok(!csvBytes.includes(names[2]));console.log('1. Three physical synthetic PNG inputs; only the two chosen proofs and source digests reached approval.');
   // 2. Freeze the album from the couple's choices, before making any client-facing files.
   await go(page,'album');await wait(page,/Couple-approved selection/);
+  assert.match(await page.locator('.al-inspect').textContent(),/Couple-approved selection · Gallery v1/);
   const choices=await input(page,'photo').locator('option').evaluateAll(els=>els.map(e=>e.value).filter(Boolean));
   assert.deepEqual(choices.slice().sort(),selected.slice().sort());
   await input(page,'photo').selectOption(selected[0]);await input(page,'side').selectOption('right');
@@ -100,7 +101,7 @@ test('studio worktable preserves the exact two-spread review and export across a
   const [html,htmlName]=await download(out,page,()=>act(page,'portable').click(),'for-couple.html');
   assert.equal(htmlName,'album-review-r1.html');
   const htmlText=await fs.readFile(html,'utf8');for(const name of names)assert.ok(!htmlText.includes(name));
-  assert.match(htmlText,/approved photo selection/);assert.match(htmlText,/not an approval record/);
+  assert.match(htmlText,/approved photo selection · Gallery v1/);assert.match(htmlText,/not an approval record/);
   console.log('2. Frozen 2-spread A4 PDF and self-contained HTML download from the same approved-photo revision.');
   // 3. Open the downloaded file on a separate, fully offline browser context.
   browser=await chromium.launch(browserOpts);
@@ -147,9 +148,30 @@ test('studio worktable preserves the exact two-spread review and export across a
   await act(page,'rnext').click();await wait(page,/Move portrait toward the margin/);
   const [after]=await download(out,page,()=>act(page,'print').click(),'after-restart.pdf');
   assert.equal(sha(await fs.readFile(after)),sha(pdfBytes),'persisted frozen proof PDF bytes unchanged');
+  // 5. The same layout may be frozen against a newer approved gallery handoff.
+  // The old archive stays pinned to v1 and never borrows the new proof's approvals.
+  await act(page,'edit').click();await wait(page,/Couple-approved selection · Gallery v1/);
+  const galleryTab=await context.newPage();galleryTab.on('pageerror',e=>errors.push(e.message));
+  await galleryTab.goto(origin+'/web/#gallery');
+  await galleryTab.getByRole('button',{name:'Couple',exact:true}).click();
+  await galleryTab.getByRole('button',{name:new RegExp('^Select '+names[2])}).click();
+  await galleryTab.getByRole('button',{name:'Review and approve',exact:true}).click();
+  await galleryTab.getByRole('button',{name:'Approve 3 proofs',exact:true}).click();
+  await wait(galleryTab,/Approved revision 2/);
+  await galleryTab.close();
+  await act(page,'freeze').click();
+  await wait(page,/The gallery selection changed. Check the photos/);
+  await wait(page,/Couple-approved selection · Gallery v2/);
+  assert.equal(await act(page,'proofs').textContent(),'Proofs (1)');
+  await act(page,'freeze').click();await page.getByText('Proof 2',{exact:true}).waitFor();
+  await wait(page,/Gallery v2 · 0\/2 spreads approved/);
+  const first=input(page,'revision').locator('option').first();
+  await input(page,'revision').selectOption(await first.getAttribute('value'));
+  await wait(page,/Gallery v1 · 1\/2 spreads approved/);
   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
   console.log('4. Failed import left no approval; retry after true Chromium restart worked, replay was rejected, second restart kept review and the byte-identical PDF.');
-  console.log('PASS: 4 end-to-end stages; zero uncaught browser errors and zero external network requests; PDF SHA-256 '+sha(pdfBytes));
+  console.log('5. Stale editor caught a newer selection made in another tab; the new proof is unapproved and the old proof remains bound to Gallery v1.');
+  console.log('PASS: 5 end-to-end stages; zero uncaught browser errors and zero external network requests; PDF SHA-256 '+sha(pdfBytes));
  }finally{
   try{if(context)await context.close();if(browser)await browser.close();}
   finally{
