@@ -88,5 +88,45 @@ const allowed=new Set(['index.js','model.mjs','media.mjs','portable.mjs','pdf.mj
   assert.deepEqual(errors,[]);
   assert.deepEqual(unexpected,[]);
   console.log('PASS: switched proof revisions between raster pages; both A4 pages rendered the originally selected frozen image, without external requests.');
+
+  // A failed local stylesheet load leaves the photos decodable but destroys
+  // their layout. Do not present an unstyled book as a successful PDF.
+  const mobile=await browser.newPage({viewport:{width:320,height:700}});
+  let stylesheetBlocked=true;
+  const downloads=[],mobileErrors=[];
+  mobile.on('download',d=>downloads.push(d.suggestedFilename()));
+  mobile.on('pageerror',e=>mobileErrors.push(String(e)));
+  await mobile.route('**/*',r=>{
+    const url=r.request().url();
+    if(!url.startsWith(origin+'/')){unexpected.push(url);return r.abort();}
+    return url===origin+'/album/style.css'&&stylesheetBlocked?r.abort():r.continue();
+  });
+  const openProof=async()=>{
+    await mobile.goto(origin+'/');
+    await mobile.waitForFunction(()=>window.fixtureReady);
+    await mobile.locator('[data-act=proofs]').click();
+    await mobile.waitForFunction(()=>!document.querySelector('[data-act=print]')?.disabled&&
+      document.querySelectorAll('.al-stage img').length===2);
+  };
+  await openProof();
+  assert.notEqual(await mobile.locator('.al-stage .al-book').evaluate(el=>getComputedStyle(el).display),'grid');
+  await mobile.locator('[data-act=print]').click();
+  await mobile.waitForFunction(()=>/PDF proof downloaded|Could not lay out this PDF proof/.test(document.querySelector('.al-status').textContent));
+  assert.match(await mobile.locator('.al-status').textContent(),/Could not lay out this PDF proof\. Reload the album and try again/);
+  assert.deepEqual(downloads,[]);
+  stylesheetBlocked=false;
+  await openProof();
+  assert.equal(await mobile.locator('.al-stage .al-book').evaluate(el=>getComputedStyle(el).display),'grid');
+  const downloadRetry=mobile.waitForEvent('download');
+  await mobile.locator('[data-act=print]').click();
+  const retry=await downloadRetry;
+  assert.equal(retry.suggestedFilename(),'album-proof-r2.pdf');
+  const retried=await fs.readFile(await retry.path(),'latin1');
+  assert.match(retried,/\/Type \/Pages \/Count 2/);
+  assert.match(retried,/\/MediaBox \[0 0 841\.89 595\.28\]/);
+  assert.deepEqual(downloads,['album-proof-r2.pdf']);
+  assert.deepEqual(mobileErrors,[]);
+  assert.deepEqual(unexpected,[]);
+  console.log('PASS: 320px browser safely refused unstyled PDF; reloading with styles restored produced the expected two A4 pages.');
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,4 +1,4 @@
-import {activeBoxes,activePages} from './model.mjs';
+import {activeBoxes,activePages,FORMATS} from './model.mjs';
 
 // Minimal PDF 1.4 writer: one RGB JPEG per A4-landscape viewing-proof page.
 // No external font, image server, print driver, or third-party library.
@@ -17,6 +17,20 @@ export function pdfFromJpegs(pages) {
  const xref=length;push('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(const x of offsets.slice(1))push(String(x).padStart(10,'0')+' 00000 n \n');
  push('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');return new Blob(chunks,{type:'application/pdf'});
 }
+const layoutFailure=()=>Error('Could not lay out this PDF proof. Reload the album and try again.');
+function measureBook(book,imgs,ratio){
+ // A missing or stale stylesheet can leave decoded images in ordinary
+ // document flow. No successful download should be possible in that state.
+ if(!book||!Number.isFinite(ratio)||getComputedStyle(book).display!=='grid')throw layoutFailure();
+ const view=book.getBoundingClientRect();
+ const usable=rect=>[rect.left,rect.top,rect.right,rect.bottom,rect.width,rect.height].every(Number.isFinite)&&rect.width>0&&rect.height>0;
+ if(!usable(view)||Math.abs(view.width-view.height*ratio)>1)throw layoutFailure();
+ const frames=imgs.map(img=>img.parentElement.getBoundingClientRect());
+ if(frames.some(frame=>!usable(frame)||frame.left<view.left-1||frame.right>view.right+1||
+   frame.top<view.top-1||frame.bottom>view.bottom+1))throw layoutFailure();
+ return {view,frames};
+}
+
 export async function renderPages(proof,drawBook,proofBlobs) {
  // Capture the selected proof's blobs before any await. Changing the preview
  // revokes its URLs, but must not change the PDF being rendered.
@@ -34,15 +48,18 @@ export async function renderPages(proof,drawBook,proofBlobs) {
  // The visible album host can redraw while an image or JPEG encoder is pending.
  document.body.append(staging);
  for(const [si,s] of proof.snapshot.spreads.entries()){
-  staging.innerHTML=drawBook(s,photos);const book=staging.firstElementChild,imgs=[...book.querySelectorAll('img')];
+  staging.innerHTML=drawBook(s,photos);const book=staging.firstElementChild;
+  if(!book)throw layoutFailure();
+  const imgs=[...book.querySelectorAll('img')];
   const expected=activePages(s).reduce((n,side)=>n+activeBoxes(s[side]).length,0);
   if(imgs.length!==expected)throw Error('A frozen image is unavailable. Restore it before exporting.');
   await Promise.all(imgs.map(i=>i.decode()));
-  const r=book.getBoundingClientRect(),c=document.createElement('canvas');[c.width,c.height]=size;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+  const {view:r,frames}=measureBook(book,imgs,FORMATS[proof.snapshot.format]?.ratio);
+  const c=document.createElement('canvas');[c.width,c.height]=size;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
   const factor=Math.min((c.width-112)/r.width,(c.height-206)/r.height),l=(c.width-r.width*factor)/2,t=101+(c.height-206-r.height*factor)/2;
   const fit=(text,x,y,max,font,color)=>{g.font=font;g.fillStyle=color;g.fillText(text,x,y,max);};fit(proof.snapshot.title,55,60,1180,'38px Georgia, serif','#29362e');fit('PROOF  '+String(proof.number).padStart(2,'0'),1410,55,210,'bold 23px sans-serif','#79513e');
   g.fillStyle='#fffdf8';g.fillRect(l,t,r.width*factor,r.height*factor);
-  for(const img of imgs){const f=img.parentElement.getBoundingClientRect(),{naturalWidth:w,naturalHeight:h}=img;const scale=Math.max(f.width/w,f.height/h),sw=f.width/scale,sh=f.height/scale,pos=img.style.objectPosition.split(' ').map(x=>parseFloat(x)/100);
+  for(const [i,img] of imgs.entries()){const f=frames[i],{naturalWidth:w,naturalHeight:h}=img;const scale=Math.max(f.width/w,f.height/h),sw=f.width/scale,sh=f.height/scale,pos=img.style.objectPosition.split(' ').map(x=>parseFloat(x)/100);
    g.drawImage(img,(w-sw)*pos[0],(h-sh)*pos[1],sw,sh,l+(f.x-r.x)*factor,t+(f.y-r.y)*factor,f.width*factor,f.height*factor);}
   g.strokeStyle='#b8b2a5';g.lineWidth=1;g.strokeRect(l,t,r.width*factor,r.height*factor);
   fit('SPREAD '+(si+1)+' / '+proof.snapshot.spreads.length+'  ·  '+(s.title||'Untitled spread'),55,1130,1070,'bold 22px sans-serif','#3a493e');
