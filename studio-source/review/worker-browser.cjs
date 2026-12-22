@@ -17,12 +17,43 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const issued=await req('/api/team/studios/'+s.id+'/activation','POST',{expectedGeneration:0},'team');
  await req('/api/studio-activation/consume','POST',{token:new URLSearchParams(issued.activationPath.split('#')[1]).get('activation')},'owner');
  const cl=await req(org+'/clients','POST',{name:'Fictional couple'}),p=await req(org+'/projects','POST',{name:'January ceremony',clientId:cl.id}),g=await req(org+'/galleries','POST',{name:'Synthetic proof session',projectId:p.id}),gal=org+'/galleries/'+g.id;
- await req(gal+'/revisions','POST',{expectedVersion:0,items:[{assetId:'portrait-A',fileName:'IMG_0001.png'},{assetId:'portrait-B',fileName:'IMG_0001.png'}]});
+ await req(gal+'/revisions','POST',{expectedVersion:0,items:[{assetId:'portrait-A',fileName:'IMG_0001.png'},{assetId:'portrait-B',fileName:'IMG_0001.png'},{assetId:'preview-pending',fileName:'unuploaded-synthetic.png'}]});
  for(const [i,id]of ['portrait-A','portrait-B'].entries())await req(gal+'/proofs/'+id,'PUT',png(i+1),'owner',true);
  const grant=role=>req(gal+'/grants','POST',{version:1,role,expiresInHours:1}),ff=await grant('family'),cc=await grant('couple'),other=await grant('couple');
  browser=await chromium.launch({executablePath:process.env.CHROME_BINARY||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  async function entry(grant,w=390,manual=false){const cx=await browser.newContext({viewport:{width:w,height:800},isMobile:w<600,hasTouch:w<600});await cx.route('**/*',r=>{let u=r.request().url();if(u.startsWith(base+'/')||u.startsWith('blob:')||u.startsWith('data:'))return r.continue();egress.push(new URL(u).origin);return r.abort()});const tab=await cx.newPage();tab.on('pageerror',e=>errs.push(e.message));tab.setDefaultTimeout(13000);await tab.goto(base+'/review/'+(manual?'':'#review='+grant.token));if(manual){await tab.locator('input[type=password]').fill(grant.token);await tab.getByRole('button',{name:/open|enter/i}).first().click()}await tab.locator('.proof').first().waitFor();assert.equal(new URL(tab.url()).hash,'');return tab}
  const a=await entry(ff,320), proof=(tab,id)=>tab.locator('.proof').filter({hasText:id});await a.waitForFunction(()=>[...document.querySelectorAll('.proof img')].length===2&&[...document.querySelectorAll('.proof img')].every(im=>im.complete&&im.naturalWidth>0));await proof(a,'portrait-B').click();await a.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');assert.equal(await a.locator('#approve').count(),0);assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.match(await proof(a,'preview-pending').textContent(),/Preview not available yet/);
+ assert.ok(await proof(a,'preview-pending').isDisabled(),'metadata without a private preview cannot be selected in this tab');
+ assert.equal(await a.getByRole('button',{name:'Retry unavailable previews'}).isVisible(),false);
+ // A saved selection belongs to a real preview, not merely its D1 row. An
+ // unavailable private blob must not leave the recipient's approval button active.
+ const recoveryPass=await grant('couple'),beforeLoss=await entry(recoveryPass,320);
+ await beforeLoss.waitForFunction(()=>document.querySelector('.proof img')?.naturalWidth>0);
+ await proof(beforeLoss,'portrait-A').click();
+ await beforeLoss.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');
+ await beforeLoss.context().close();
+ const bucket=await worker.getR2Bucket('PROOFS',name);
+ const key=(await db.prepare("SELECT storage_key FROM photo_proofs WHERE gallery_id=? AND asset_id='portrait-A'").bind(g.id).first()).storage_key;
+ const storedProof=await bucket.get(key),savedBytes=new Uint8Array(await storedProof.arrayBuffer());
+ await bucket.delete(key); // disposable fixture only
+ const recovery=await entry(recoveryPass,320);
+ await proof(recovery,'portrait-A').getByText('Preview unavailable',{exact:true}).waitFor();
+ assert.equal(await proof(recovery,'portrait-A').getAttribute('aria-pressed'),'true','saved choice was lost on failed readback');
+ assert.ok(await recovery.locator('#approve').isDisabled(),'An unavailable selected preview left approval enabled');
+ assert.match(await recovery.locator('#preview-note').textContent(),/Retry unavailable previews or remove/);
+ assert.equal(await proof(recovery,'portrait-B').getAttribute('aria-pressed'),'false');
+ assert.equal(await recovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ const retry=recovery.getByRole('button',{name:'Retry unavailable previews'});
+ assert.ok(await retry.isEnabled());
+ await bucket.put(key,savedBytes,{httpMetadata:storedProof.httpMetadata});
+ await retry.click();
+ await proof(recovery,'portrait-A').locator('img').waitFor();
+ await recovery.waitForFunction(()=>!document.querySelector('#approve').disabled);
+ assert.equal(await proof(recovery,'portrait-A').getAttribute('aria-pressed'),'true');
+ assert.equal(await proof(recovery,'portrait-B').getAttribute('aria-pressed'),'false');
+ assert.equal((await req(gal+'/couple-approval')).approval,null,'retry must not finalize or publish');
+ await recovery.context().close();
  const b=await entry(cc),c=await entry(other,1100);assert.match(await proof(b,'portrait-B').textContent(),/1 family suggestion/);await proof(c,'portrait-B').click();await c.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');
  await proof(b,'portrait-A').click();await b.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');b.once('dialog',d=>d.accept());await b.locator('#approve').click();await b.waitForFunction(()=>/Approved/.test(document.querySelector('#status').textContent));const verified=await req(gal+'/couple-approval');assert.deepEqual(verified.approval.assetIds,['portrait-A']);
  c.once('dialog',d=>d.accept());await c.locator('#approve').click();await c.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));assert.equal(await proof(c,'portrait-A').getAttribute('aria-pressed'),'true');assert.equal(await proof(c,'portrait-B').getAttribute('aria-pressed'),'false');assert(await c.locator('#approve').isDisabled());
