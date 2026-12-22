@@ -97,7 +97,7 @@ const metaDescription = getTemplateMetaDescription(template);
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="4000">
+  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration}>
     <canvas class="na-petals-canvas" data-na-petals-canvas aria-hidden="true"></canvas>
 
     <!-- Reusable storybook train (inline SVG symbol) -->
@@ -172,7 +172,7 @@ const metaDescription = getTemplateMetaDescription(template);
               <span>23 JAN</span>
             </span>
           </div>
-          <a href="#street" class="na-scroll-pill">Scroll down</a>
+          <a href="#details-title" class="na-scroll-pill" data-skip>Skip to wedding details</a>
           <button type="button" class="na-text-action na-opening-replay" data-replay hidden>Back to the ticket</button>
         </div>
         <div class="na-train-track na-train-track--hero" data-na-train-track aria-hidden="true">
@@ -722,7 +722,7 @@ const metaDescription = getTemplateMetaDescription(template);
       const syncPunch = () => {
         const opened = scene.classList.contains('opened');
         root.classList.toggle('na-punched', opened);
-        if (opened && !wasOpened && !reducedMotion.matches) {
+        if (opened && !wasOpened && !reducedMotion.matches && !scene.classList.contains('skipped')) {
           window.clearTimeout(punchTimer);
           root.classList.add('na-punching');
           ticketStage?.classList.add('na-punching');

@@ -265,7 +265,8 @@ test('naadu has its own sections in demo order', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/invitations/naadu/');
 
-  // Ticket gate: the ticket auto-punches a few seconds after load.
+  // Naadu opens only after a guest punches the ticket.
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
   await expect(page.getByRole('button', { name: 'View event details' })).toBeVisible();
 
@@ -276,7 +277,9 @@ test('naadu has its own sections in demo order', async ({ page }) => {
   await expect(page.locator('.na-signcard')).toHaveCount(4);
   await expect(page.locator('.na-programme-step')).toHaveCount(4);
   await expect(page.locator('.na-tile')).toHaveCount(4);
-  await expect(page.locator('[data-cd-days]')).toHaveText(/^\d{2,}$/);
+  const days = page.locator('[data-cd-days]');
+  await expect(days).toHaveCount(2);
+  await expect(days).toHaveText([/^\d{2,}$/, /^\d{2,}$/]);
   await expect(page.locator('[data-scratch-canvas]')).toHaveCount(1);
   await expect(page.locator('.na-before-board')).toHaveCount(1);
   await expect(page.getByText('#AnandWedsDivya').first()).toBeVisible();
@@ -298,6 +301,7 @@ test('naadu has its own sections in demo order', async ({ page }) => {
 
 test('naadu bell cord animates pull before revealing the wedding date banner', async ({ page }) => {
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   const cord = page.locator('[data-tap-reveal]');
@@ -399,6 +403,7 @@ test('naadu bell cord animates pull before revealing the wedding date banner', a
 
 test('naadu gallery lightbox opens, pages and closes', async ({ page }) => {
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   await page.locator('[data-na-gallery-item]').first().click();
@@ -420,14 +425,18 @@ test('naadu gallery lightbox opens, pages and closes', async ({ page }) => {
 
 test('naadu countdown ticks and chai sip lowers liquid level with steam', async ({ page }) => {
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   const secs = page.locator('[data-cd-secs]');
-  const first = await secs.textContent();
+  await expect(secs).toHaveCount(2);
+  await expect(secs).toHaveText([/^\d{2}$/, /^\d{2}$/]);
+  const first = await secs.allTextContents();
   await page.waitForTimeout(1500);
-  const second = await secs.textContent();
-  expect(first).toMatch(/^\d{2}$/);
-  expect(second).toMatch(/^\d{2}$/);
+  const second = await secs.allTextContents();
+  expect(first[0]).toBe(first[1]);
+  expect(second[0]).toBe(second[1]);
+  expect(second[0]).toMatch(/^\d{2}$/);
   expect(second).not.toEqual(first);
   await expect(page.locator('[data-countdown]')).toContainText(/to go|has passed/);
 
@@ -486,6 +495,7 @@ test('naadu ticket punch shows hole and tearing stub before pill state', async (
 test('naadu scroll scenes and bus drive-in respond to scroll position', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   const busFigure = page.locator('[data-na-bus]');
@@ -564,6 +574,7 @@ test('naadu moving trains cross viewport continuously without overflow', async (
 test('naadu falling petals change >2% of viewport pixels over 2s', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   // Position over the families board (no train track inside viewport) and let reveal settle.
@@ -614,6 +625,7 @@ test('naadu falling petals change >2% of viewport pixels over 2s', async ({ page
 test('naadu polaroid carousel swipes, buttons and arrow keys update centred slide at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
 
   const carousel = page.locator('[data-na-carousel]');
@@ -670,6 +682,7 @@ test('naadu polaroid carousel swipes, buttons and arrow keys update centred slid
 
 test('naadu scratch stub reveals the date on Tab-focus', async ({ page }) => {
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
   // The reveal button is gone (fix round, 2026-12-03): Tab-focus on the
   // card itself reveals the date, with no click or keypress.
@@ -714,6 +727,7 @@ test('naadu reduced motion finishes the scratch stub immediately', async ({ brow
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/invitations/naadu/');
+  await page.getByRole('button', { name: 'PUNCH THE TICKET' }).click();
   await expect(page.locator('.na')).toHaveClass(/na-punched/, { timeout: 10000 });
   await expect(page.locator('[data-scratch-canvas]')).toHaveClass(/done/);
   await expect(page.locator('[data-scratch-reveal]')).toHaveCount(0);
@@ -775,6 +789,7 @@ test('scratch card reveals on keyboard Tab-focus alone, with no click or keypres
   const failures: string[] = [];
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     const card = page.locator('[data-scratch-card]');
     await expect(card).toHaveCount(1);
@@ -865,13 +880,14 @@ const buttonFreeRoutes = [
   'naadu',
 ];
 
-test('openings auto-play on load with no click on all 14 templates', async ({ page }) => {
+test('openings resolve on load or after the Naadu ticket punch', async ({ page }) => {
   // Sealed-in-gold auto-plays over 12s, temple-doors over 8s; allow headroom.
   test.setTimeout(180000);
   for (const slug of buttonFreeRoutes) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     // The open control has become the post-open "View event details" action.
     await expect(page.getByRole('button', { name: 'View event details' })).toBeVisible();
@@ -1020,6 +1036,7 @@ test('buttons audit: tap-to-reveal is gone except the naadu bell cord; flip alte
   test.setTimeout(180000);
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     const tapCount = await page.locator('[data-tap-reveal]').count();
     expect(tapCount, `${slug} tap-reveal buttons`).toBe(slug === 'naadu' ? 1 : 0);
@@ -1069,7 +1086,7 @@ const openingProbes: Record<string, OpeningProbe> = {
   naadu: { kind: 'punched', selector: '.na' },
 };
 
-test('criterion 1: openings change from closed to fully open with zero input, sampled at 0/5/10/15s', async ({
+test('criterion 1: openings obey their trigger, sampled at 0/5/10/15s', async ({
   page,
 }) => {
   // 14 templates x 15s of sampling; allow headroom under full-suite load.
@@ -1115,6 +1132,13 @@ test('criterion 1: openings change from closed to fully open with zero input, sa
       if (!cond) failures.push(`${slug}: ${msg}`);
     };
     check(!series[0].opened, 'not closed at 0s');
+    if (slug === 'naadu') {
+      check(series.every(value => !value.opened && value.layer === 'not-punched'), 'ticket did not wait for guest input');
+      await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
+      await expect(page.locator('[data-scene]')).toHaveClass(/opened/);
+      await expect(page.locator('.na')).toHaveClass(/na-punched/);
+      continue;
+    }
     check(series[3].opened, 'not open at 15s');
     if (probe.kind === 'cover') {
       check(series[0].coverPresent === true, 'cover not present at 0s');
@@ -1141,6 +1165,7 @@ test('criterion 2: every below-fold section reveals on scroll on all 14 template
   const failures: string[] = [];
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     const hostSelector = slug === 'naadu' ? '.na-rv' : '[data-scroll-reveal]';
     const measure = () =>
@@ -1239,6 +1264,7 @@ test('criterion 4: ambient particles change more than 1% of VISIBLE SCREEN pixel
     );
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     const runs: number[] = [];
     for (let run = 0; run < 2; run += 1) {
@@ -1288,6 +1314,7 @@ test('criterion 5: button inventory maps every button to a real action on all 14
   const failures: string[] = [];
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     // Zero scratch-reveal buttons in the built HTML on every template.
     const scratchCount = await page.locator('[data-scratch-reveal]').count();
@@ -1324,6 +1351,7 @@ test('criterion 6a: reduced motion shows all content on all 14 templates', async
   const failures: string[] = [];
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
+    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 10000 });
     await page.waitForTimeout(1200);
     const hostSelector = slug === 'naadu' ? '.na-rv' : '[data-scroll-reveal]';
