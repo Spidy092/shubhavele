@@ -23,6 +23,11 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
    return send(r,saved);
   }
   if(p==='/api/invitations')return send(r,{invitations:saved&&session?.id===a.id?[saved]:[]});
+  if(p==='/api/invitations/'+id&&req.method()==='PUT'&&session?.id===a.id){
+   const put=req.postDataJSON();
+   if(put.version!==saved.version)return send(r,{error:'version_conflict',...saved},409);
+   saved={...saved,version:saved.version+1,draft:put.draft};return send(r,saved);
+  }
   if(p==='/api/invitations/'+id&&session?.id===a.id)return send(r,saved);
   if(p.endsWith('/previews'))return send(r,{previews:[]});
   if(p.endsWith('/publication'))return send(r,{state:'not-published',entitled:false,url:null,pending:null});
@@ -75,5 +80,22 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   expect(mutations.map(x=>x.p)).toEqual([path,path]);expect(mutations[0].d).toEqual(mutations[1].d);
   await page.locator('#guest-saved-link').click();
   await expect(page.getByLabel('Invitation title',{exact:true})).toHaveValue('Evening under the banyan');
+  const editor=page.locator('#owner-ceremony-panel');
+  await expect(editor).toBeVisible();
+  const rowIds=()=>editor.locator('[data-ceremony]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-ceremony')));
+  const claimed=await rowIds();expect(claimed).toHaveLength(2);
+  const save=()=>editor.getByRole('button',{name:'Save ceremony changes'}).click();
+  await editor.getByRole('button',{name:'Move up ceremony 2',exact:true}).click();
+  await expect(editor.getByLabel('Ceremony 1 name',{exact:true})).toHaveValue('Fictional welcome');
+  await save();await expect.poll(()=>saved.draft.ceremonies.map((c:any)=>c.id)).toEqual([...claimed].reverse());
+  await expect(page.locator('#save-state')).toHaveText('Saved');
+  await editor.getByLabel('Ceremony 1 name',{exact:true}).fill('ಸ್ವಾಗತ · Revised welcome');
+  await editor.getByLabel('Ceremony 1 venue',{exact:true}).fill('Fictional courtyard');
+  await save();await expect.poll(()=>saved.draft.ceremonies[0].title).toBe('ಸ್ವಾಗತ · Revised welcome');
+  await expect(page.locator('#save-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(editor.getByLabel('Ceremony 1 venue',{exact:true})).toHaveValue('Fictional courtyard');
+  await expect(editor.getByRole('checkbox',{name:'Show ceremony 2',exact:true})).not.toBeChecked();
+  expect(await rowIds()).toEqual([...claimed].reverse());
  }finally{release();}
 });

@@ -259,6 +259,7 @@ function unwrap(data, key) { return data?.[key] ?? data; }
 function cloneDraft(data) {
   const draft = clone(data || {});
   draft.sections = Array.isArray(draft.sections) ? draft.sections : [];
+  if(draft.templateId==='naadu') draft.ceremonies=Array.isArray(draft.ceremonies)?draft.ceremonies:[];
   return draft;
 }
 function renderTemplateSelect() {
@@ -361,6 +362,7 @@ function renderEditor({ focus = false } = {}) {
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
+  renderOwnerCeremonies();
   if (!inv) return;
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
   $('chosen-template').textContent = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
@@ -391,6 +393,7 @@ async function flushDraft() {
     return ok && (!state.dirty || await flushDraft());
   }
   if (!state.dirty) return true;
+  if (!ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
@@ -486,6 +489,74 @@ function labeledInput(labelText, value, { multiline = false, field = '', type = 
   input.maxLength = limit;
   label.append(input);
   return [label, input];
+}
+function ownerCeremonies() {
+  return state.inv?.draft.templateId === 'naadu' ? state.inv.draft.ceremonies : null;
+}
+function ownerCeremonyReady() {
+  const box=$('owner-ceremony-error');
+  const invalid=ownerCeremonies()?.findIndex(c=>c.time&&(!c.date||!plain(c.timeZone).trim()))??-1;
+  if(box){
+    box.textContent=invalid>=0?'Give ceremony '+(invalid+1)+' a date and a named time zone before saving its time.':'';
+    show(box,invalid>=0);
+  }
+  return invalid<0;
+}
+function renderOwnerCeremonies(focusId) {
+  const panel=$('owner-ceremony-panel'),list=$('owner-ceremony-list'),add=$('owner-add-ceremony');
+  if(!panel||!list||!add)return;
+  const items=ownerCeremonies();
+  show(panel,Boolean(items));list.replaceChildren();ownerCeremonyReady();
+  if(!items)return;
+  const limit=Number(panel.dataset.limit);
+  add.disabled=!Number.isSafeInteger(limit)||limit<1||items.length>=limit;
+  for(const [index,entry] of items.entries()){
+    const n=index+1,row=element('li');row.dataset.ceremony=entry.id;
+    const field=(label,key,type='text',limit=160)=>labeledInput('Ceremony '+n+' '+label,entry[key],{field:key,type,limit})[0];
+    const zone=field('time zone','timeZone','text',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
+    const toggle=element('label',null,'studio-check'), check=element('input');
+    check.type='checkbox';check.checked=entry.enabled===true;check.dataset.field='enabled';
+    toggle.append(check,document.createTextNode('Show ceremony '+n));
+    const actions=element('div',null,'studio-actions');
+    const btn=(label,action,disabled=false)=>{
+      const b=element('button',label,'studio-button');b.type='button';b.dataset.ceremonyAction=action;b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);actions.append(b);
+    };
+    btn('Move up','up',index===0);btn('Move down','down',index===items.length-1);btn('Remove','remove');
+    row.append(field('name','title'),field('date','date','date'),zone,field('time','time','time'),field('venue','venue','text',260),toggle,actions);
+    list.append(row);
+  }
+  if(!items.length)list.append(element('li','No ceremonies yet.','studio-small'));
+  if(focusId!==undefined)([...list.children].find(li=>li.dataset.ceremony===focusId)?.querySelector('[data-field="title"]')||add).focus();
+}
+function ownerCeremonyChange(event) {
+  const input=event.target, row=input.closest('[data-ceremony]'), field=input.dataset.field;
+  const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
+  if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
+  const value=field==='enabled'?input.checked:input.value;
+  if(entry[field]!==value){entry[field]=value;ownerCeremonyReady();touch();}
+}
+function ownerCeremonyAction(event) {
+  const button=event.target.closest('button[data-ceremony-action]'), items=ownerCeremonies();
+  if(!button||button.disabled||!items)return;
+  const id=button.closest('[data-ceremony]')?.dataset.ceremony, index=items.findIndex(x=>x.id===id);
+  if(index<0)return;
+  const action=button.dataset.ceremonyAction;
+  let focus=id;
+  if(action==='remove'){
+    if(!window.confirm('Remove this ceremony from your draft?'))return;
+    items.splice(index,1);focus=items[Math.min(index,items.length-1)]?.id||'';
+  }else if(action==='up'||action==='down'){
+    const next=index+(action==='up'?-1:1);
+    if(next<0||next>=items.length)return;
+    [items[index],items[next]]=[items[next],items[index]];
+  }else return;
+  touch();renderOwnerCeremonies(focus);
+}
+function addOwnerCeremony() {
+  const items=ownerCeremonies(), limit=Number($('owner-ceremony-panel').dataset.limit);
+  if(!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit)return;
+  const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
+  touch();renderOwnerCeremonies(id);
 }
 function renderCover() {
   const has = Boolean(state.inv?.draft.coverImageAssetId);
@@ -967,6 +1038,10 @@ $('cover-file').addEventListener('change', (event) => {
   event.target.value = '';
   if (file) void uploadFile(file);
 });
+$('owner-add-ceremony')?.addEventListener('click',addOwnerCeremony);
+$('owner-ceremony-list')?.addEventListener('input',ownerCeremonyChange);
+$('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
+$('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
