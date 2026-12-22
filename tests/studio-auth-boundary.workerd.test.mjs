@@ -116,16 +116,55 @@ test('actual Better Auth email verification and host-only session gate purchased
   await personal.fetch('/api/team/studios',buying,{status:403});
   const s=(await operator.fetch('/api/team/studios',buying,{status:201})).data;
   assert.equal(s.activationStatus,'pending');
-  const issue=(await operator.fetch('/api/team/studios/'+s.id+'/activation',{expectedGeneration:0},{status:201})).data;
-  const token=new URLSearchParams(issue.activationPath.split('#')[1]).get('activation');
-  assert.ok(token?.startsWith('sa1_'));
+  const activationPath='/api/team/studios/'+s.id+'/activation';
+  const issueConcurrently=async expectedGeneration=>{
+    const attempts=await Promise.all([
+      operator.fetch(activationPath,{expectedGeneration}),
+      operator.fetch(activationPath,{expectedGeneration}),
+    ]);
+    assert.deepEqual(attempts.map(a=>a.result.status).sort((a,b)=>a-b),[201,409]);
+    const won=attempts.find(a=>a.result.status===201).data;
+    const conflict=attempts.find(a=>a.result.status===409).data;
+    assert.equal(Object.hasOwn(conflict,'activationPath'),false);
+    const {data:status}=await operator.fetch(activationPath,undefined,{status:200});
+    assert.deepEqual(status,{activationStatus:'issued',generation:expectedGeneration+1,expiresAt:won.expiresAt});
+    const timing=await studioDb.prepare('SELECT issued_at,expires_at FROM photo_owner_activations WHERE studio_id=?')
+      .bind(s.id).first();
+    assert.equal(timing.expires_at-timing.issued_at,86_400,'the approved 24 hours applies to the winning link');
+    const issuedToken=new URLSearchParams(won.activationPath.split('#')[1]).get('activation');
+    assert.ok(issuedToken?.startsWith('sa1_'));
+    return issuedToken;
+  };
+  const originalToken=await issueConcurrently(0);
+  const token=await issueConcurrently(1);
+  assert.ok(token!==originalToken,'explicit reissue replaces the older link');
   assert.equal((await owner.login()).result.status,403,'unverified owner receives no session');
   await owner.fetch('/api/studio-activation/consume',{token},{status:401});
   await personal.fetch('/api/studio-activation/consume',{token},{status:409});
   await verify(owner.email); await owner.login({status:200});
   assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
   await owner.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
-  await owner.fetch('/api/studio-activation/consume',{token},{status:200});
+  await owner.fetch('/api/studio-activation/consume',{token:originalToken},{status:409});
+  const confirmations=await Promise.all([
+    owner.fetch('/api/studio-activation/consume',{token}),
+    owner.fetch('/api/studio-activation/consume',{token}),
+  ]);
+  assert.deepEqual(confirmations.map(c=>c.result.status).sort((a,b)=>a-b),[200,409]);
+  assert.deepEqual(confirmations.find(c=>c.result.status===200).data,{id:s.id,activationStatus:'activated'});
+  const membership=await studioDb.prepare('SELECT count(*) AS n FROM photo_studio_memberships WHERE studio_id=? AND subject=? AND active=1')
+    .bind(s.id,ownerId).first();
+  assert.equal(membership.n,1);
+  const activationRecord=await studioDb.prepare('SELECT used_at,token_digest FROM photo_owner_activations WHERE studio_id=?')
+    .bind(s.id).first();
+  assert.equal(typeof activationRecord.used_at,'number');
+  assert.equal(activationRecord.token_digest,null);
+  const audit=await studioDb.prepare('SELECT generation,kind,actor FROM photo_owner_activation_events WHERE studio_id=? ORDER BY generation,kind DESC')
+    .bind(s.id).all();
+  assert.deepEqual(audit.results,[
+    {generation:1,kind:'issued',actor:opId},
+    {generation:2,kind:'issued',actor:opId},
+    {generation:2,kind:'consumed',actor:ownerId},
+  ]);
   const access=(await owner.fetch('/api/session',undefined,{status:200})).data;
   assert.deepEqual(access.studios,[{id:s.id,name:s.name}]);assert.equal(access.teamAdmin,false);
   await owner.fetch('/__fixture/binding-missing',undefined,{status:401});
