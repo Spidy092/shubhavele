@@ -42,7 +42,11 @@ export async function consumeActivation(db,actor,body,{reject,json}){
   return json({id:row.studio_id,activationStatus:'activated'});
 }
 // This page accepts a fragment only. Loading it never activates a studio or sends the token.
-const script=`const status=document.getElementById('status'), button=document.getElementById('activate');
+const script=`const status=document.getElementById('status'), button=document.getElementById('activate'), desk=document.getElementById('desk');
+function referToDesk(message){
+  status.textContent=message;
+  if(document.activeElement===document.body||document.activeElement===button)desk.focus();
+}
 let token=new URLSearchParams(location.hash.slice(1)).get('activation');
 history.replaceState(null,'','/activate/');
 if(!/^sa1_[0-9a-f]{64}$/.test(token||'')){token=null;status.textContent='Open the full activation link from the Shubhavele team.'}
@@ -52,11 +56,11 @@ button.addEventListener('click',async()=>{
   button.disabled=true;status.textContent='Checking your activation…';
   try{
     const r=await fetch('/api/studio-activation/consume',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({token})});
-    if(r.ok){const result=await r.json();if(result?.activationStatus!=='activated'||typeof result.id!=='string')throw new Error('Not confirmed');token=null;status.textContent='Your Photo Studio is active. Open your studio desk to continue.';document.getElementById('desk').focus();}
+    if(r.ok){const result=await r.json();if(result?.activationStatus!=='activated'||typeof result.id!=='string')throw new Error('Not confirmed');token=null;status.textContent='Your Photo Studio is active. Open your studio desk to continue.';desk.focus();}
     else if(r.status===401){status.textContent='Sign in with your verified studio owner account in another tab, then return here and try again.';}
     else if(r.status===409){status.textContent='This link is not available for this account. Check that you signed in as the owner. If you already activated, open your studio desk; otherwise ask the team for a new link.';}
-    else{status.textContent='We could not confirm activation. Check your studio desk before trying again.';}
-  }catch{status.textContent='Connection interrupted. Check your studio desk before trying again.'}
+    else{referToDesk('We could not confirm activation. Open your studio desk before trying again.');}
+  }catch{referToDesk('Connection interrupted. Open your studio desk before trying again.')}
   finally{button.disabled=!token;}
 });`;
 const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate your Photo Studio · Shubhavele</title><link rel="stylesheet" href="/activate/style.css"><main><p class="brand">Shubhavele &nbsp; / &nbsp; Photo Studio</p><h1>Activate your studio</h1><p>This private link is for the owner of a purchased studio. Sign in to the verified owner account before continuing.</p><p>It can be used once, within 24 hours. Only the link expires. Opening this page does not activate your studio.</p><button type="button" id="activate" disabled>Activate my studio</button><p id="status" role="status" aria-live="polite"></p><a id="desk" href="/desk/">Open studio desk</a><noscript><p>Enable JavaScript and reopen the original link to activate your studio.</p></noscript></main><script src="/activate/activate.js"></script></html>`;
