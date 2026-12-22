@@ -1,0 +1,5 @@
+# REQ-035 local ordinary-photo validation
+
+At exact pinned review `8d03b223d224fe52f27e9947e99b26d20207b8ea`, verified ordinary invalid input through the real owner upload route, disposable D1 and R2, with fixture identity and a synthetic PNG. Legitimate PNG bytes mislabeled as JPEG and an ordinary PNG cut short each receive 415. No slot or private media object was added, no existing draft/photo changed, and no public artifact was written. Uploading the same complete PNG with its correct type then succeeds and is readable privately. The route receives MIME type from the existing client; it does not validate filename suffixes.
+
+Independent integration ran all seven `tests/application.test.mjs` tests: **7/7 passed**, not skipped, including adjacent protected image and local stage guard regressions. The earlier focused agent run was 2/2 after fixing a missing fixture import before the scenario. This is not a new parser/validator, upload limit, security or hosted claim. Broader camera/Studio intake, quota/storage policy, interruption handling across supported devices, and REQ-035 acceptance are open. No provider or real media used.

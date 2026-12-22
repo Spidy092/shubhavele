@@ -22,7 +22,7 @@ const runtime=async(callback)=>{
   }
   const identities=new Map([['a',owner],['b',other],['v',viewer],['x',impostor]]);
   const app=createApp({getIdentity:async req=>identities.get(req.headers.get('cookie'))});
-  const req=(path,{user='a',method='GET',body,headers={}}={})=>app.fetch(new Request(origin+path,{method,headers:{...(user?{Cookie:user}:{}),...(method==='GET'||method==='HEAD'?{}:{Origin:origin}),...(body==null?{}:{'Content-Type':'application/json'}),...headers},body:body instanceof Uint8Array?body:body==null?undefined:JSON.stringify(body)}),env);
+  const req=(path,{user='a',method='GET',body,headers={}}={})=>app.fetch(new Request(origin+path,{method,headers:{...(user?{Cookie:user}:{}),...(method==='GET'||method==='HEAD'?{}:{Origin:origin}),...(body==null?{}:{'Content-Type':'application/json'}),...headers},body:body instanceof Uint8Array||body instanceof Blob?body:body==null?undefined:JSON.stringify(body)}),env);
   await callback({env,req,app});
  } finally{await mf.dispose();}
 };
@@ -46,6 +46,45 @@ test('D1: cross-owner draft, preview and upload isolated; stale autosave rejecte
  const replay=await submit(req,first.invitation_id,first.request_key,JSON.parse(first.recipients));
  const data=await replay.json();assert.equal(data.id,first.id);assert.equal(data.expiresAt,first.expires_at);
  const changed=await submit(req,first.invitation_id,first.request_key,['different@example.test']);assert.equal(changed.status,409);
+}));
+
+test('owner upload rejects an ordinarily mislabeled or incomplete photo without consuming a slot',()=>runtime(async({env,req})=>{
+ const row=await create(req),path='/api/invitations/'+row.id;
+ const replacement=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO41CMHAAOwAX3z2KkBAAAAAElFTkSuQmCC','base64');
+ const upload=file=>req(path+'/uploads',{method:'POST',body:file,headers:{'Content-Type':file.type}});
+ const oldResponse=await upload(new File([png],'original.png',{type:'image/png'}));
+ assert.equal(oldResponse.status,201);
+ const old=await oldResponse.json();
+ assert.equal((await update(req,row,{coverImageAssetId:old.id,coverImageAlt:'Existing fixture photo'})).status,200);
+ const saved=await (await req(path)).json();
+ const mediaRows=async()=>(await env.DB.prepare('SELECT id,mime,storage_key FROM media WHERE invitation_id=? ORDER BY id').bind(row.id).all()).results;
+ const privateKeys=async()=>(await env.DRAFTS.list({prefix:'owned/'+row.id+'/'})).objects.map(object=>object.key).sort();
+ const beforeRows=await mediaRows(),beforeKeys=await privateKeys();
+ assert.equal(beforeRows.length,1);
+ assert.equal(beforeKeys.length,1);
+ // The browser sends the file body and declared MIME, not the original name.
+ for(const file of [new File([replacement],'renamed.jpg',{type:'image/jpeg'}),
+                    new File([replacement.subarray(0,-8)],'incomplete.png',{type:'image/png'})]){
+  const rejected=await upload(file);
+  assert.equal(rejected.status,415,file.name);
+  assert.deepEqual(await rejected.json(),{error:'invalid_image'});
+  assert.deepEqual(await mediaRows(),beforeRows);
+  assert.deepEqual(await privateKeys(),beforeKeys);
+  assert.deepEqual(await (await req(path)).json(),saved);
+ }
+ const retry=await upload(new File([replacement],'complete.png',{type:'image/png'}));
+ assert.equal(retry.status,201);
+ const attached=await retry.json();
+ const ownerRead=await req(attached.url);
+ assert.equal(ownerRead.status,200);
+ assert.equal(ownerRead.headers.get('content-type'),'image/png');
+ assert.deepEqual(Buffer.from(await ownerRead.arrayBuffer()),replacement);
+ assert.deepEqual(Buffer.from(await (await req(old.url)).arrayBuffer()),Buffer.from(png));
+ assert.equal((await mediaRows()).length,2);
+ assert.equal((await privateKeys()).length,2);
+ assert.deepEqual(await (await req(path)).json(),saved,'upload alone does not select a cover');
+ assert.equal((await env.PUBLIC_ASSETS.list()).objects.length,0);
+ assert.equal((await env.PUBLISHED_HTML.list()).objects.length,0);
 }));
 
 test('D1 + R2: protected images ignore range and conditionals; idle crawler is generic; draft changes do not change a grant; removal denies resources',()=>runtime(async({env,req})=>{
