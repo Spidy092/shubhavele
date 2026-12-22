@@ -73,7 +73,23 @@ const {chromium}=require('playwright'),{png}=require('../../qa/lib.cjs');
  await page.locator('#workspace').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile overflow');
  for(const [kind,value] of [['client','Fictional client'],['project','Winter portraits'],['gallery','Wedding review']]){await page.locator('#new-'+kind).fill(value);await page.locator('#add-'+kind).click();await page.waitForFunction(v=>document.querySelector('#'+v).value!=='',kind)}
  const original=png(7),file={name:'DSC_0001.png',mimeType:'image/png',buffer:original};
- await page.locator('#files').setInputFiles([file]);await page.locator('#upload').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('proofs ready'),{},{timeout:30000});
+ const damaged={name:'damaged <fixture> proof.png',mimeType:'image/png',buffer:Buffer.from('Synthetic invalid PNG')};
+ await page.locator('#files').setInputFiles([damaged,file]);await page.locator('#upload').click();
+ await page.waitForFunction(()=>!document.querySelector('#workspace').inert);
+ const prepared=(await db.prepare('SELECT COUNT(*) AS n FROM photo_proofs').first()).n;
+ assert.equal(prepared,1,'A malformed local file prevented a later valid proof from being saved');
+ assert.match(await page.locator('#status').textContent(),/1 proof ready.*1 file not imported/);
+ const issue=page.getByRole('region',{name:'Files to check'});
+ assert.ok(await issue.isVisible());
+ assert.match(await issue.locator('li').textContent(),/File 1: damaged <fixture> proof\.png.*Choose a readable JPEG or PNG/);
+ assert.equal(await issue.locator('fixture').count(),0);
+ assert.equal(await page.locator('#files').evaluate(input=>input.files.length),2);
+ for(const width of [320,393]){
+  await page.setViewportSize({width,height:870});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mixed-file list overflows at '+width+'px');
+ }
+ const localRevision=await db.prepare('SELECT version,items_json FROM photo_gallery_revisions').first();
+ assert.equal(localRevision.version,1);assert.equal(JSON.parse(localRevision.items_json).length,1);
  // Simulate an unavailable immutable proof without altering its gallery reference.
  // A repeated PUT is a real 409, not evidence that the file remains readable.
  const proofRow=await db.prepare('SELECT storage_key,asset_id FROM photo_proofs').first();
@@ -83,12 +99,16 @@ const {chromium}=require('playwright'),{png}=require('../../qa/lib.cjs');
  const lastProofUrl=paths.findLast(p=>p.includes('/proofs/'));
  assert.equal(decodeURIComponent(lastProofUrl.split('/').at(-1)),proofRow.asset_id);
  await proofBucket.delete(proofRow.storage_key); // disposable synthetic object only
- await page.locator('#files').setInputFiles([file]);
+ const laterValid={name:'later-valid.png',mimeType:'image/png',buffer:png(9)};
+ await page.locator('#files').setInputFiles([file,laterValid]);
+ assert.equal(await issue.isVisible(),false);
  const conflicted=page.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname===lastProofUrl);
  await page.locator('#upload').click();assert.equal((await conflicted).status(),409);
  await page.waitForFunction(()=>!document.querySelector('#workspace').inert);
  assert.match(await page.locator('#status').textContent(),/Could not confirm the existing proof/);
- assert.equal(await page.locator('#files').evaluate(input=>input.files.length),1);
+ assert.equal(await page.locator('#files').evaluate(input=>input.files.length),2);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM photo_proofs').first()).n,1);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM photo_gallery_revisions').first()).n,1);
  assert.equal((await proofBucket.list()).objects.length,0);
  // After restoring the exact fixture bytes, replay acknowledges the existing
  // readable proof without claiming that it uploaded or replaced anything.
