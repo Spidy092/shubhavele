@@ -186,12 +186,13 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
           </section>
           <section class="studio-card" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
-            <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft.</p>
+            <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.</p>
             <div id="section-undo" class="studio-notice" hidden>
               <p id="section-undo-status" role="status"></p>
               <button id="undo-section-delete" class="studio-button" type="button" aria-describedby="section-undo-status">Undo section deletion</button>
             </div>
             <p id="section-move-status" class="studio-small" role="status" aria-atomic="true"></p>
+            <p id="section-copy-limit" class="studio-small" hidden>This draft has 32 sections. Delete a section to make room for a copy.</p>
             <ol id="section-list" class="studio-section-list"></ol>
             <form class="studio-form studio-add-section" id="add-section">
               <label>Section type<select name="type"></select></label>

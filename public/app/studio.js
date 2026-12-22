@@ -9,6 +9,8 @@ const sectionNames = {
   schedule: 'Schedule', story: 'Our story', 'dress-code': 'Dress code', travel: 'Travel and directions',
   gallery: 'Photo gallery', note: 'A note to guests',
 };
+const maxDraftSections = 32; // Existing canonical invitation section cap.
+const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery']);
 const params = new URLSearchParams(location.search);
 const resetToken = params.get('token');
 const resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
@@ -685,7 +687,7 @@ function undoSectionDeletion() {
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
   const { section, beforeId, afterId, index } = entry;
   const sections = state.inv.draft.sections;
-  if (sections.length >= 32) { tell('error', 'There is no room to restore this section. An invitation can have up to 32 sections.'); return; }
+  if (sections.length >= maxDraftSections) { tell('error', 'There is no room to restore this section. An invitation can have up to 32 sections.'); return; }
   if (sections.some(s => s.id === section.id)) { removedSection = null; renderSectionUndo(); return; }
   const before = sections.findIndex(s => s.id === beforeId), after = sections.findIndex(s => s.id === afterId);
   // Reinsert near surviving neighbors without reverting later edits or moves.
@@ -704,15 +706,20 @@ function renderSections({ resetUndo = false } = {}) {
   if (movement) movement.textContent = '';
   const list = $('section-list');
   list.replaceChildren();
+  const sections = state.inv?.draft.sections || [];
+  const atLimit = sections.length >= maxDraftSections;
+  show($('section-copy-limit'), atLimit && sections.some(sec => copyableSectionTypes.has(sec.type)));
   if (!state.inv) return;
-  const sections = state.inv.draft.sections;
   for (const [index, sec] of sections.entries()) {
     const id = sec.id;
     const card = element('li');
     card.dataset.section = id;
     const heading = element('p');
     heading.append(element('strong', sectionNames[sec.type] || 'Section'));
-    if (sec.enabled === false) heading.append(document.createTextNode(' · hidden'));
+    const visibility = element('span', ' · hidden');
+    visibility.dataset.sectionVisibility = '';
+    show(visibility, sec.enabled === false);
+    heading.append(visibility);
     const [titleLabel, title] = labeledInput('Section title', sec.title, { field: 'title' });
     const [textLabel, input] = labeledInput('Section text', sec.text, { multiline: true, field: 'text', limit: 1500 });
     title.setAttribute('aria-label', 'Section ' + (index + 1) + ' title');
@@ -731,7 +738,15 @@ function renderSections({ resetUndo = false } = {}) {
     down.disabled = index === sections.length - 1;
     up.setAttribute('aria-label', 'Move up section ' + (index + 1));
     down.setAttribute('aria-label', 'Move down section ' + (index + 1));
-    row.append(up, down, remove);
+    row.append(up, down);
+    if (copyableSectionTypes.has(sec.type)) {
+      const duplicate = sectionButton('Duplicate section', 'section-duplicate', id);
+      duplicate.setAttribute('aria-label', 'Duplicate section ' + (index + 1));
+      duplicate.disabled = atLimit;
+      if (atLimit) duplicate.setAttribute('aria-describedby', 'section-copy-limit');
+      row.append(duplicate);
+    }
+    row.append(remove);
     card.append(heading, titleLabel, textLabel, enabledLabel);
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
       if (sec.type === 'gallery') {
@@ -776,6 +791,7 @@ function sectionChange(event) {
     touch();
   } else if (field === 'enabled' && Boolean(sec.enabled !== false) !== target.checked) {
     sec.enabled = target.checked;
+    show(target.closest('[data-section]')?.querySelector('[data-section-visibility]'), !sec.enabled);
     touch();
   } else if (field === 'gallery-alt') {
     const i = Number(target.dataset.index);
@@ -786,11 +802,32 @@ function sectionChange(event) {
     void uploadFile(file, id);
   }
 }
+function duplicateDraftSection(sections, index) {
+  const source = sections[index];
+  if (!source || !copyableSectionTypes.has(source.type)) return;
+  if (sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (state.uploading) { tell('status', 'Wait for the image upload to finish before duplicating a section.'); return; }
+  let id;
+  do { id = uid(); } while (sections.some(section => section.id === id));
+  // Copy canonical content only. Photo objects and captions are independent;
+  // existing asset IDs still refer to media already owned by this same draft.
+  const copy = { id, type: source.type, enabled: false, title: source.title, text: source.text,
+    imageAssetId: source.imageAssetId, imageAlt: source.imageAlt,
+    images: (source.images || []).map(({ assetId, alt }) => ({ assetId, alt })) };
+  sections.splice(index + 1, 0, copy);
+  touch();
+  renderSections();
+  const card = [...$('section-list').children].find(li => li.dataset.section === id);
+  card?.querySelector('[data-field="title"]')?.focus();
+  const status = $('section-move-status');
+  if (status) status.textContent = 'Section duplicated at position ' + (index + 2) + '. The copy is hidden.';
+}
 function changeSections(action, id, index) {
   const sections = state.inv?.draft.sections;
   if (!sections) return;
   const i = sections.findIndex((s) => s.id === id);
   if (i < 0) return;
+  if (action === 'section-duplicate') { duplicateDraftSection(sections, i); return; }
   let to = i;
   const sec = sections[i];
   if (action === 'section-up' && i > 0) to = i - 1;
@@ -832,7 +869,7 @@ function addSection(event) {
   if (!state.inv) return;
   const type = plain(getForm(event.currentTarget).type);
   if (!sectionNames[type]) return;
-  if (state.inv.draft.sections.length >= 32) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (state.inv.draft.sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
   const id = uid();
   state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
   touch();
