@@ -1,0 +1,15 @@
+database,table,column,sqlite_type,not_null_flag,default_sql,primary_key_position
+photography,photo_owner_activations,studio_id,TEXT,0,,1
+photography,photo_owner_activations,generation,INTEGER,1,0,0
+photography,photo_owner_activations,token_digest,TEXT,0,,0
+photography,photo_owner_activations,issued_by,TEXT,0,,0
+photography,photo_owner_activations,issued_at,INTEGER,0,,0
+photography,photo_owner_activations,expires_at,INTEGER,0,,0
+photography,photo_owner_activations,used_at,INTEGER,0,,0
+photography,photo_owner_activations,revoked_at,INTEGER,0,,0
+photography,photo_owner_activations,revoked_by,TEXT,0,,0
+photography,photo_owner_activation_events,studio_id,TEXT,1,,1
+photography,photo_owner_activation_events,generation,INTEGER,1,,2
+photography,photo_owner_activation_events,kind,TEXT,1,,3
+photography,photo_owner_activation_events,actor,TEXT,1,,0
+photography,photo_owner_activation_events,at,INTEGER,1,,0

@@ -1,6 +1,6 @@
 # 05 · Data ownership, schema and migration
 
-Physical baseline is in [ER](contracts/ER.md), [columns](contracts/columns.csv) and [foreign keys](contracts/foreign-keys.csv). The two sets of DB bindings name different stores. SQL constraints and triggers in the original six migrations remain authoritative. A SQLite not-null flag is the literal introspection value, not a statement about product optionality.
+Physical baseline is in [ER](contracts/ER.md), [columns](contracts/columns.csv) and [foreign keys](contracts/foreign-keys.csv). The two sets of DB bindings name different stores. The historical columns remain unchanged. The approved D16-A [owner activation columns](contracts/columns-owner-activation.csv) extend the review checkout only: Studio schema 0003 adds two tables to the previous 12. SQL constraints and triggers remain authoritative. The offline gate uses disposable SQLite to check both legacy membership preservation and the new 24-hour activation invariant. This is not a hosted rollout or a migration rehearsal on customer data. A SQLite not-null flag is the literal introspection value, not a statement about product optionality.
 
 | Current authority | Proposed mapping | Invariant and rollback |
 |---|---|---|
