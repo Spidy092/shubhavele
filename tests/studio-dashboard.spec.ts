@@ -362,3 +362,43 @@ test('accepted republish with status unavailable shows the last known link and w
   expect(fixture.publishRequests).toHaveLength(1);
   expect(fixture.paymentWrites()).toBe(0);
 });
+
+test('payment return checks the original owned order even when its invitation is outside the latest list',async({page})=>{
+  const api=samplePage(page,{gate:true});await api.operation;
+  const chosen='shv_'+'3'.repeat(32);
+  const checkPath='/api/orders/'+chosen;
+  let paid=false, sdkCalls=0, orderCreates=0, latestSummaryReads=0;
+  const orderReads:string[]=[];
+  const order=()=>({orderId:chosen,invitationId:demoId,status:paid?'paid':'active',entitled:paid,
+    amountPaisa:10000,currency:'INR'});
+  await page.route('**/api/invitations',route=>reply(route,{invitations:[
+    {id:'newer-invite-fixture',version:3,draft:{...initial,title:'More recent invitation'}},
+  ]}));
+  await page.route('**'+path+'/orders',route=>{
+    if(route.request().method()==='POST')orderCreates++;
+    else latestSummaryReads++;
+    return reply(route,{order:{...order(),orderId:'shv_'+'4'.repeat(32)}});
+  });
+  await page.route('**'+checkPath,route=>{
+    const req=route.request();
+    orderReads.push(req.method());
+    if(req.method()==='POST'){
+      expect(req.postDataJSON()).toEqual({});
+      paid=true; // Simulated capture recovered by the existing order check, not by the return URL.
+    }
+    return reply(route,order());
+  });
+  await page.route('**'+path+'/publication',route=>reply(route,{
+    state:'not-published',entitled:paid,pending:paid?{kind:'live',work_state:'queued',generation:1}:null,url:null,
+  }));
+  await page.route('https://sdk.cashfree.com/**',route=>{sdkCalls++;return route.abort();});
+  await page.goto('/app/?order_id='+chosen);
+  await expect(page.getByRole('heading',{name:'Edit invitation'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sample invitation'})).toHaveAttribute('aria-current','true');
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  await expect(page.locator('#publication-status')).toContainText('Your invitation is being published');
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  expect(orderReads).toEqual(['GET','POST']);
+  expect(latestSummaryReads).toBe(0);
+  expect(orderCreates).toBe(0);expect(sdkCalls).toBe(0);
+});

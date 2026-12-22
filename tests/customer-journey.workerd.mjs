@@ -20,14 +20,14 @@ globalThis.fetch=async (url,options)=>{
  if(options.method==='POST'&&u.pathname==='/pg/orders') {
   const x=JSON.parse(options.body);
   if(orders.has(x.order_id))return Response.json({}, {status:409});
-  const o={order_id:x.order_id,order_amount:x.order_amount,order_currency:x.order_currency,cf_order_id:888,payment_session_id:'local'};
+  const o={order_id:x.order_id,order_amount:x.order_amount,order_currency:x.order_currency,cf_order_id:888+creates,payment_session_id:'local'};
   orders.set(x.order_id,o);creates++;
   if(loseCreate){loseCreate=false;throw new Error('fixture lost gateway response after creating order');}
   return Response.json({...o,order_status:'ACTIVE'});
  }
  const id=u.pathname.split('/')[3], o=orders.get(id);
  if(!o)return new Response(null,{status:404});
- if(u.pathname.endsWith('/payments'))return Response.json(paid.has(id)?[{order_id:id,cf_payment_id:900,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true}]:[]);
+ if(u.pathname.endsWith('/payments'))return Response.json(paid.has(id)?[{order_id:id,cf_payment_id:o.cf_order_id+12,payment_amount:o.order_amount,payment_currency:o.order_currency,payment_status:'SUCCESS',is_captured:true}]:[]);
  return Response.json({...o,order_status:paid.has(id)?'PAID':'ACTIVE'});
 };
 export default {fetch(req,env,ctx){
@@ -174,6 +174,43 @@ export default {fetch(req,env,ctx){
   assert.equal((maxHtml.match(/<section/g)||[]).length>=32,true);
   t.diagnostic('32-section escape-heavy fixture: '+new TextEncoder().encode(maxHtml).length+
     ' bytes; local publish plus guest '+(performance.now()-startPublish).toFixed(1)+' ms wall; guest including body '+(performance.now()-startGuest).toFixed(1)+' ms wall. No deployed CPU or memory measurement.');
+
+  // A Cashfree return may point to a known order for an older invitation.
+  // Seed only the sidebar summaries; they have no payment, media or publication records.
+  const returnedInvite='/api/invitations/'+otherInvite.id;
+  const returnedSave=await request(returnedInvite,{version:otherInvite.version,draft:{...otherInvite.draft,title:'Older owner order fixture'}},'PUT');
+  assert.equal(returnedSave.status,200,await returnedSave.clone().text());
+  const providerCheckout=await request(returnedInvite+'/orders',{customerPhone:'9000000000'});
+  assert.equal(providerCheckout.status,200,await providerCheckout.clone().text());
+  const original=await providerCheckout.json();
+  assert.equal(original.status,'active');
+  const beforeCount=(await(await request('/__fixture/checkout-count')).json()).creates;
+  const newer=Date.now()+60_000;
+  await db.prepare("WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100) INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT 'recent-preview-fixture-'||i,?,'recent-public-fixture-'||i,'naadu','{}',?,?+i FROM n").bind(identity.id,newer,newer).run();
+  const sidebar=(await(await request('/api/invitations')).json()).invitations;
+  assert.equal(sidebar.length,100);
+  assert.ok(sidebar.every(item=>item.id!==otherInvite.id));
+  const returnedOrder='/api/orders/'+original.orderId;
+  const stored=await request(returnedOrder);
+  assert.equal(stored.status,200);
+  assert.equal((await stored.json()).invitationId,otherInvite.id);
+  assert.equal((await worker.fetch(origin+returnedOrder)).status,401);
+  await request('/__fixture/capture?id='+original.orderId); // no webhook invoked
+  const beforeCheck=await (await request(returnedOrder)).json();
+  assert.equal(beforeCheck.status,'active');assert.equal(beforeCheck.entitled,false);
+  assert.equal((await(await request(returnedInvite+'/publication')).json()).url,null);
+  const checked=await request(returnedOrder,{});
+  assert.equal(checked.status,200,await checked.clone().text());
+  const recovered=await checked.json();
+  assert.equal(recovered.orderId,original.orderId);
+  assert.equal(recovered.revisionId,original.revisionId);
+  assert.equal(recovered.entitled,true);
+  assert.equal(recovered.paymentSessionId,null);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM publication_jobs WHERE invitation_id=?').bind(otherInvite.id).first()).n,1);
+  assert.equal((await(await request('/__fixture/checkout-count')).json()).creates,beforeCount);
+  assert.equal((await request(returnedOrder,{})).status,429);
+  assert.equal((await(await request(returnedOrder)).json()).status,'paid');
 
  }finally{await mf.dispose();}
 });

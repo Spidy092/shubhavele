@@ -1,0 +1,11 @@
+# Phase 4: recover an older order on the Cashfree return
+
+Review base: `56ea2c95e7fd02ba0d501c28055c3aa34f422f54`. This is a bounded local regression under [REQ-045](../tickets/REQ-045.md) and [REQ-046](../tickets/REQ-046.md), not hosted payment acceptance.
+
+The invitation dashboard fetches at most 100 recent invitations. Its provider return flow used that list as a second gate even though the order endpoint already checked ownership. The old studio left the customer outside the editor for an older order and never checked its payment. The return now opens the invitation authorized by the original order, keeps that order selected instead of substituting a newer summary, and makes the existing owner status check when still unpaid and sandbox checkout is enabled. The app still verifies the invitation and payment server-side; the return URL alone never pays the order.
+
+- **13/13 Chromium studio cases** passed, none skipped. The new case failed on the unmodified script at the editor heading. The updated case enters through `/app/?order_id=…` with the original invitation missing from the dashboard list and an alternate latest-order summary. It opens the original draft, uses one GET and one status POST for the original order, and makes zero checkout writes or SDK requests. Verified with the repository’s studio shell and styles on loopback at 390 × 844 with fixture API responses.
+- `node --test tests/customer-journey.workerd.mjs`: **1/1** integrated local Workerd test, none skipped. With 100 newer synthetic drafts, the real list omitted the old invitation but the authenticated order GET still found it. Simulating a provider capture without invoking any webhook left the saved GET unpaid. The owner POST verified the original order and revision, created one entitlement and one publication job, and did not call Create Order. A repeated POST was cooled down and the subsequent GET reported paid.
+- `node --check public/app/studio.js` and `git diff --check` passed.
+
+No payment provider credentials, real checkout, hosted return, externally delivered webhook, physical device, production build or deployment was tested. Checkout-expiry policy and hosted Phase 4 acceptance remain open.

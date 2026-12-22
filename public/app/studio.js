@@ -246,9 +246,12 @@ async function loadSession() {
     try {
       const order = unwrap(await api(orderPath(returnedOrder)), 'order');
       const invite = orderInviteId(order);
-      if (invite && state.invites.some((item) => valueId(item) === invite)) {
+      if (invite) {
+        // The order endpoint already verified ownership. The dashboard only lists recent invitations.
         await selectInvitation(invite, { order });
-        if (!serverPaid(order) && state.features.checkoutEnabled) await refreshOrder(true);
+        if (state.inv?.id === invite && state.order === order && !serverPaid(order) && state.features.checkoutEnabled) {
+          await refreshOrder(true);
+        }
       } else showPaymentState(order, false);
     } catch (e) { tell('error', publicError(e, 'This payment couldn’t be checked.')); }
   } else if (initialInvite && state.invites.some((item) => valueId(item) === initialInvite)) {
@@ -339,10 +342,13 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.publication = null;
   state.publicationUncertain = false;
   state.order = order;
-  state.orderChecked = false;
+  state.orderChecked = Boolean(order);
+  // Keep an older returned invitation reachable in this dashboard once its details are verified.
+  if (order && !state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
   renderEditor({ focus: !force });
-  await Promise.all([refreshPreviews(false), refreshPublication(false), refreshCheckout(false)]);
+  // Do not replace an explicit provider return order with the invitation's latest-order summary.
+  await Promise.all([refreshPreviews(false), refreshPublication(false), order ? undefined : refreshCheckout(false)]);
 }
 async function createInvite(event) {
   event.preventDefault();
