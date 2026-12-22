@@ -9,9 +9,24 @@ const formatDate=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x||''))return 'Date not set'
 function announce(msg){notice.textContent=String(msg);clearTimeout(announce.timer);announce.timer=setTimeout(()=>notice.textContent='',5000)}
 const stageOf=p=>p.stage||'Planning';
 function stageLabel(p){return '<span class="sk-tag">'+e(stageOf(p))+'</span>'}
-function project(){return projects().find(x=>x.id===getActive())||projects()[0]||null}
+// Keep this worktable's client context across reloads, even if another tab
+// opens a different project. The shared active ID remains a new-tab default.
+const tabProjectKey='shubhavele.photo.desk.v1:tab-project';
+let tabProject=null;
+try{tabProject=sessionStorage.getItem(tabProjectKey)}catch{/* Current page still pins its project in memory. */}
+function pinProject(id){tabProject=id;try{sessionStorage.setItem(tabProjectKey,id)}catch{/* No tab persistence in this browser. */}}
+function project(list){
+ if(tabProject!==null)return list.find(p=>p.id===tabProject)||null;
+ const initial=list.find(p=>p.id===getActive())||list[0]||null;
+ if(initial)pinProject(initial.id);
+ return initial;
+}
 let cleanup=null,sequence=0,route='';
-function choose(id,tab='overview'){setActive(id);if(location.hash==='#'+tab)draw();else location.hash=tab}
+function choose(id,tab='overview'){
+ if(!projects().some(p=>p.id===id))return;
+ setActive(id);pinProject(id);
+ if(location.hash==='#'+tab)draw();else location.hash=tab;
+}
 const formField=(label,name,value='',attr='',wide=false,type='text')=>'<label class="'+(wide?'wide':'')+'">'+label+'<input type="'+type+'" name="'+name+'" value="'+e(value)+'" '+attr+'></label>';
 dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()});
 function getDialog(title,fields,saveLabel,handle,danger=false){
@@ -85,9 +100,19 @@ function records(kind){
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
 async function draw(){const ticket=++sequence;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
- const ps=projects(),p=project();pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));if(!p){pick.append(new Option('No project',''));pick.disabled=true}else{pick.disabled=false;pick.value=p.id}
+ const ps=projects(),p=project(ps);
+ pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));
+ pick.disabled=!ps.length;
+ if(!p){
+  const option=new Option(ps.length?'Choose a project':'No project','');option.disabled=!!ps.length;
+  pick.prepend(option);pick.value='';
+ }else pick.value=p.id;
  document.querySelectorAll('[data-nav]').forEach(a=>a.dataset.nav===route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  document.title=(p&&!['projects','clients'].includes(route)?p.title+' · ':'')+labels[route]+' · Photo Studio';main.replaceChildren();if(route==='projects'||route==='clients'){records(route);return}
+ if(!p&&tabProject!==null){
+  main.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Your worktable</p><h1>This project is no longer available</h1><p>Choose a project to continue. This tab did not open another project automatically.</p><a class="sk-button" href="#projects">View projects</a></div>';
+  return;
+ }
  if(!p){main.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Your worktable</p><h1>Start a project</h1><p>Create a project to organise its invitations, photo selections and album.</p><button class="sk-button" type="button">New project</button></div>';$('button',main).onclick=()=>projectForm();return}
  const ctx=makeContext(p,announce);if(route==='overview'){overview(p,ctx,ticket);return}
  const host=document.createElement('div');main.append(host);host.innerHTML='<p class="sk-muted" role="status">Opening '+labels[route]+'…</p>';
