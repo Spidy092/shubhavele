@@ -398,6 +398,93 @@ for (const ending of ['stale', 'superseded'] as const) {
   });
 }
 
+const checkFirstCheckout = 'Checkout hasn’t been confirmed. Check the existing payment before trying again.';
+const missingCheckoutPhoto = 'A photo in this saved invitation isn’t available. Replace or remove it, save your changes, then try checkout again.';
+const mediaOrder = {
+  invitationId: demoId, orderId: 'shv_' + '4'.repeat(32), status: 'active', amountPaisa: 10000, currency: 'INR',
+};
+const mediaCases = [
+  { name: 'confirmed empty readback', failure: 409, code: 'CHECKOUT_MEDIA_UNAVAILABLE', read: { order: null }, guidance: true },
+  { name: 'newly recorded order', failure: 409, code: 'CHECKOUT_MEDIA_UNAVAILABLE', read: { order: mediaOrder } },
+  { name: 'unavailable readback', failure: 409, code: 'CHECKOUT_MEDIA_UNAVAILABLE', unavailable: true },
+  { name: 'malformed readback', failure: 409, code: 'CHECKOUT_MEDIA_UNAVAILABLE', read: { order: false } },
+  { name: 'resumed order', failure: 409, code: 'CHECKOUT_MEDIA_UNAVAILABLE', prior: mediaOrder, read: { order: null } },
+  { name: 'transient storage failure', failure: 503, code: 'temporary_failure', read: { order: null } },
+  { name: 'unrelated conflict', failure: 409, code: 'other_conflict', read: { order: null } },
+  { name: 'wrong status for media code', failure: 503, code: 'CHECKOUT_MEDIA_UNAVAILABLE', read: { order: null } },
+];
+for (const scenario of mediaCases) test('checkout media guidance: ' + scenario.name, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outside: string[] = [];
+  await page.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.hostname === '127.0.0.1') return route.fallback();
+    outside.push(u.hostname);
+    return route.abort();
+  });
+  await samplePage(page, { gate: true }).operation;
+  let current = { id: demoId, version: 1, draft: { ...initial, coverImageAssetId: 'demo-asset-one' } as FixtureDraft };
+  await page.route('**' + path, route => {
+    const request = route.request();
+    if (request.method() === 'GET') return reply(route, current);
+    const update = request.postDataJSON();
+    expect(request.method()).toBe('PUT');
+    expect(update.version).toBe(current.version);
+    current = { id: demoId, version: current.version + 1, draft: update.draft };
+    return reply(route, current);
+  });
+  const posts: unknown[] = [];
+  let reads = 0, confirmReadback!: () => void;
+  const readbackHeld = new Promise<void>(r => { confirmReadback = r; });
+  await page.route('**' + path + '/orders', async route => {
+    if (route.request().method() === 'GET') {
+      reads++;
+      if (posts.length === 0) return reply(route, { order: scenario.prior ?? null });
+      await readbackHeld;
+      if (scenario.unavailable) return reply(route, { error: 'temporary_failure' }, 503);
+      return reply(route, scenario.read);
+    }
+    posts.push(route.request().postDataJSON());
+    if (posts.length === 2 && scenario.guidance) {
+      expect(current.version).toBe(2);
+      expect(current.draft.coverImageAssetId).toBe('');
+      return reply(route, { ...mediaOrder, paymentMode: 'sandbox', paymentSessionId: null });
+    }
+    return reply(route, { error: scenario.code }, scenario.failure);
+  });
+  try {
+    await page.goto('/app/?invitation=' + demoId);
+    await expect(page.getByText('Cover image attached.')).toBeVisible();
+    const start = page.getByRole('button', { name: scenario.prior ? 'Resume existing checkout' : 'Continue to checkout' });
+    await expect(start).toBeVisible();
+    if (!scenario.prior) await page.getByLabel('Customer phone').fill('9000000000');
+    await start.click();
+    const notice = page.locator('#studio-error');
+    await expect.poll(() => reads).toBe(2);
+    await expect(notice).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
+    expect(posts).toEqual([scenario.prior ? { customerPhone: '', resumeOrderId: mediaOrder.orderId } : { customerPhone: '9000000000' }]);
+    confirmReadback();
+    await expect(notice).toHaveText(scenario.guidance ? missingCheckoutPhoto : checkFirstCheckout);
+    expect(posts).toHaveLength(1);
+    if (scenario.unavailable || scenario.name === 'malformed readback') {
+      await expect(start).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
+    }
+    if (scenario.guidance) {
+      await page.getByRole('button', { name: 'Remove cover image' }).click();
+      await expect(page.locator('#save-state')).toHaveText('Saved');
+      await expect(page.getByText('No cover image attached.')).toBeVisible();
+      await start.click();
+      await expect(page.locator('#studio-status')).toContainText('Checkout isn’t ready');
+      expect(posts).toEqual([{ customerPhone: '9000000000' }, { customerPhone: '9000000000' }]);
+    }
+    expect(outside).toEqual([]);
+  } finally {
+    confirmReadback();
+  }
+});
+
 test('lost checkout response recovers immutable paid order across reload during publication outage', async ({page})=>{
   const api=samplePage(page,{gate:true});
   await api.operation;

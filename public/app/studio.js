@@ -1466,7 +1466,8 @@ async function refreshCheckout(reportError = true) {
   try {
     const data = await api(invitePath(inv.id) + '/orders');
     if (state.inv !== inv || state.order !== before) return;
-    if (!(data && Object.hasOwn(data, 'order')) || (data.order && orderInviteId(data.order) !== inv.id)) throw new ApiError(502, {});
+    if (!(data && Object.hasOwn(data, 'order'))
+        || (data.order !== null && (!orderId(data.order) || orderInviteId(data.order) !== inv.id))) throw new ApiError(502, {});
     state.order = data.order;
     state.orderChecked = true;
     renderPublication();
@@ -1519,8 +1520,13 @@ async function checkout(event) {
       if (state.inv !== inv) return;
       state.orderChecked = false;
       renderPublication();
-      await refreshCheckout(false);
-      if (state.inv === inv) tell('error', 'Checkout hasn’t been confirmed. Check the existing payment before trying again.');
+      const readbackConfirmed = await refreshCheckout(false);
+      if (state.inv !== inv) return;
+      const canFixPhoto = !prior && !resume && readbackConfirmed && state.order === null
+        && error instanceof ApiError && error.status === 409 && error.data.error === 'CHECKOUT_MEDIA_UNAVAILABLE';
+      tell('error', canFixPhoto
+        ? 'A photo in this saved invitation isn’t available. Replace or remove it, save your changes, then try checkout again.'
+        : 'Checkout hasn’t been confirmed. Check the existing payment before trying again.');
       return;
     }
     const order = unwrap(data, 'order');
