@@ -1,8 +1,8 @@
 // Laptop-only capture intake. Caller has already authorized the event/source and
 // established that the producer finished writing the open file. No network I/O.
 import {createHash} from 'node:crypto';
-import {constants, openSync, closeSync, fstatSync, lstatSync} from 'node:fs';
-import {join} from 'node:path';
+import {constants, openSync, closeSync, fstatSync, lstatSync, statfsSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
 const fail = code => { throw Object.assign(new Error(code), {code}); };
@@ -50,17 +50,43 @@ async function fingerprint(handle, allowEmpty=false) {
   return {sha:hash.digest('hex'), byteSize:size};
 }
 
+
+function readStorageBudget(budget){
+  if(budget===undefined)return null;
+  const {plannedBytes,reserveBytes}=budget??{};
+  if(!Number.isSafeInteger(plannedBytes)||plannedBytes<1||
+     !Number.isSafeInteger(reserveBytes)||reserveBytes<0)fail('INVALID_LOCAL_CAPTURE_BUDGET');
+  return {plannedBytes,reserveBytes,totalRequestedBytes:String(BigInt(plannedBytes)+BigInt(reserveBytes))};
+}
+
+// Only the already trusted journal directory's filesystem. An anchored Linux
+// descriptor avoids measuring a new directory substituted at the old path.
+function measureJournalVolume(dir,initial,safe){
+  if(process.platform!=='linux'||!constants.O_NOFOLLOW||!constants.O_DIRECTORY)return null;
+  let handle;
+  try {
+    handle=openSync(dir,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
+    const current=fstatSync(handle,{bigint:true});
+    if(!current.isDirectory()||!safe(current)||current.dev!==initial.dev||current.ino!==initial.ino)return null;
+    const v=statfsSync('/proc/self/fd/'+handle,{bigint:true});
+    if(v.bsize<=0n||v.bavail<0n||v.blocks<v.bavail)return null;
+    return {availableBytes:String(v.bavail*v.bsize),volumeBytes:String(v.blocks*v.bsize)};
+  } catch {return null;}
+  finally {if(handle!==undefined)closeSync(handle);}
+}
+
 export function openLocalCaptureJournal(privateDir) {
   // An app-owned local directory, never a camera-supplied path or network share.
+  privateDir=resolve(privateDir);
   const uid = process.getuid?.();
   if (uid === undefined) fail('LOCAL_FILE_PERMISSIONS_NOT_QUALIFIED');
-  const safe = stat => stat.uid === uid && !(stat.mode & 0o077);
-  const dirStat = lstatSync(privateDir);
+  const safe = stat => stat.uid === BigInt(uid) && !(stat.mode & 0o077n);
+  const dirStat = lstatSync(privateDir,{bigint:true});
   if (!dirStat.isDirectory() || !safe(dirStat)) fail('PRIVATE_CAPTURE_DIRECTORY_REQUIRED');
   const path = join(privateDir,'capture-journal-v1.sqlite3');
   const fd = openSync(path, constants.O_RDWR | constants.O_CREAT | (constants.O_NOFOLLOW || 0), 0o600);
   try {
-    const fileStat = fstatSync(fd);
+    const fileStat = fstatSync(fd,{bigint:true});
     if (!fileStat.isFile() || !safe(fileStat)) fail('PRIVATE_CAPTURE_DATABASE_REQUIRED');
   } finally { closeSync(fd); }
   const db = new DatabaseSync(path);
@@ -81,6 +107,7 @@ export function openLocalCaptureJournal(privateDir) {
     const where = keys.map(k => k+'=?').join(' AND ');
     const one = db.prepare('SELECT seq,sha,byteSize FROM capture_source_v1 WHERE '+where);
     const insert = db.prepare('INSERT INTO capture_source_v1('+keys.join(',')+',sha,byteSize) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT('+keys.join(',')+') DO NOTHING');
+    const scopeCount=db.prepare('SELECT COUNT(*) AS referenceCount FROM capture_source_v1 WHERE workspace=? AND project=? AND event=?');
     const page = db.prepare('SELECT seq,'+keys.join(',')+',sha,byteSize FROM capture_source_v1 WHERE workspace=? AND project=? AND event=? AND seq>? ORDER BY seq LIMIT ?');
     function pendingPage(scope, {after=0, limit=100}={}) {
       const args = values(scope, scopeKeys);
@@ -100,6 +127,32 @@ export function openLocalCaptureJournal(privateDir) {
         return {sequence:row.seq, inserted:changes === 1};
       },
       pendingReferences:pendingPage,
+
+      // A point-in-time operator check only. It neither reserves capacity nor
+      // counts source-file bytes as bytes stored on the journal filesystem.
+      localDiskPreflight(scope,budget){
+        const keys=values(scope,scopeKeys);
+        const reportScope=Object.fromEntries(scopeKeys.map((k,i)=>[k,keys[i]]));
+        const input=readStorageBudget(budget);
+        const observed=measureJournalVolume(privateDir,dirStat,safe);
+        const {referenceCount}=scopeCount.get(...keys);
+        let status,nextAction;
+        if(!observed){
+          status='capacity-unknown';
+          nextAction='Check the approved local journal directory before starting the batch.';
+        } else if(!input){
+          status='budget-not-set';
+          nextAction='Set the planned bytes and reserve before deciding whether to continue.';
+        } else if(BigInt(observed.availableBytes)<BigInt(input.totalRequestedBytes)){
+          status='insufficient-local-space';
+          nextAction='Pause this batch. Keep the originals on their source and free space or choose an approved local disk.';
+        } else {
+          status='meets-requested-budget';
+          nextAction='The current measurement meets this budget. Recheck before a new batch; space is not reserved.';
+        }
+        return {kind:'local-capture-disk-preflight',scope:reportScope,recordedLocalReferences:referenceCount,
+          status,budget:input,volume:observed,nextAction};
+      },
       // Caller already authorizes this scope. A probe is a caller-selected file
       // handle or an explicit observation; never infer a missing file from silence.
       async retryReport(scope, probes=[], options) {
