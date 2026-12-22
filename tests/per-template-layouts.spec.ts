@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // Per-template layout coverage (docs/per-template-layouts.md). The shared
 // behaviours (wishes, language toggle, gift QR, edit preview, .ics)
@@ -154,6 +154,7 @@ const sharedEngineTargets = [
     scratchText: 'Bengaluru and Pune',
     revealHint: /Revealed/,
     noteContent: 'The Gilded Courtyard',
+    noteIsVenueHeading: true,
   },
   {
     slug: 'little-moon',
@@ -162,6 +163,15 @@ const sharedEngineTargets = [
     noteContent: 'Nila felt the first gentle flutter',
   },
 ];
+
+function sharedRevealNote(page: Page, item: { noteContent: string; noteIsVenueHeading?: boolean }) {
+  // Sealed in Gold also repeats the venue inside an intentionally closed date disclosure.
+  if (item.noteIsVenueHeading) {
+    return page.getByRole('region', { name: item.noteContent, exact: true })
+      .getByRole('heading', { name: item.noteContent, exact: true, level: 2 });
+  }
+  return page.getByText(item.noteContent).first();
+}
 
 test('shared scratch-by-drag and scroll-reveal work across templates', async ({ page }) => {
   // Four full page loads + auto-play opens; allow extra time under full-suite load.
@@ -203,10 +213,11 @@ test('shared scratch-by-drag and scroll-reveal work across templates', async ({ 
     // The former tap-to-reveal note is now a scroll reveal: no button gates
     // it, and scrolling it into view reveals it.
     await expect(page.locator('[data-tap-reveal]')).toHaveCount(0);
-    const noteHost = page.locator('[data-scroll-reveal]', { hasText: item.noteContent }).first();
+    const note = sharedRevealNote(page, item);
+    const noteHost = item.noteIsVenueHeading ? note : page.locator('[data-scroll-reveal]', { hasText: item.noteContent }).first();
     await noteHost.scrollIntoViewIfNeeded();
     await expect(noteHost).toHaveClass(/in/);
-    await expect(page.getByText(item.noteContent).first()).toBeVisible();
+    await expect(note).toBeVisible();
 
     expect(errors).toEqual([]);
   }
@@ -230,7 +241,7 @@ test('shared scratch and scroll-reveal content is readable without JavaScript', 
       // No tap-to-reveal buttons anywhere; the former reveal notes are plain
       // readable text without scripting.
       await expect(page.locator('[data-tap-reveal]')).toHaveCount(0);
-      await expect(page.getByText(item.noteContent).first()).toBeVisible();
+      await expect(sharedRevealNote(page, item)).toBeVisible();
     }
   }
   await context.close();
@@ -254,7 +265,7 @@ test('reduced motion immediately finishes scratch cards and shows scroll reveals
     await expect(page.locator('[data-scratch-under]')).toContainText(item.scratchText);
     if (item.noteContent) {
       await expect(page.locator('[data-tap-reveal]')).toHaveCount(0);
-      await expect(page.getByText(item.noteContent).first()).toBeVisible();
+      await expect(sharedRevealNote(page, item)).toBeVisible();
     }
   }
   await context.close();
