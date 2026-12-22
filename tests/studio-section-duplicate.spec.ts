@@ -146,3 +146,31 @@ test('the existing 32-section cap removes copy capacity without touching support
   await expect(duplicate(page,'content-30')).toHaveCount(0);
   expect(api.writes()).toBe(1);
 });
+
+test('undo restores only the deleted hidden duplicate with its own identity and media',async({page})=>{
+  const api=await fixture(page);
+  const sourceId='gallery-one';
+  await duplicate(page,sourceId).press('Enter');
+  const order=await ids(page), copyId=order[order.indexOf(sourceId)+1];
+  expect(copyId).not.toBe(sourceId);
+  const source=section(page,sourceId),copied=section(page,copyId);
+  await copied.getByLabel('Photo 1 description').fill('New caption on the hidden copy only');
+  await api.save();
+
+  page.once('dialog',dialog=>dialog.accept());
+  await copied.getByRole('button',{name:'Delete section',exact:true}).press('Enter');
+  await expect(copied).toHaveCount(0);
+  await api.save();
+  expect(api.read().sections.map(section=>section.id)).not.toContain(copyId);
+  await source.getByLabel('Photo 1 description').fill('Source edit during undo window');
+  const undo=page.getByRole('button',{name:'Undo section deletion'});
+  await undo.press('Enter');
+  await expect(copied.getByRole('textbox',{name:/^Section [0-9]+ title$/})).toBeFocused();
+  await expect(copied.getByLabel('Show this section')).not.toBeChecked();
+  await api.save();
+  expect(api.read().sections.map(section=>section.id)).toEqual(order);
+  const restored=api.read().sections.find(section=>section.id===copyId);
+  expect(restored).toMatchObject({id:copyId,enabled:false,images:[{assetId:hiddenAsset,alt:'New caption on the hidden copy only'}]});
+  expect(api.read().sections.find(section=>section.id===sourceId)).toMatchObject({id:sourceId,enabled:false,images:[{assetId:hiddenAsset,alt:'Source edit during undo window'}]});
+  expect(getInvitationAssetIds(api.read(),{enabledOnly:true})).not.toContain(hiddenAsset);
+});

@@ -706,6 +706,8 @@ function ownerCeremonyReady({focus=false}={}) {
 function renderOwnerCeremonies(focusId) {
   const panel=$('owner-ceremony-panel'),list=$('owner-ceremony-list'),add=$('owner-add-ceremony');
   if(!panel||!list||!add)return;
+  const movement=$('owner-ceremony-move-status');
+  if(movement)movement.textContent='';
   const items=ownerCeremonies();
   show(panel,Boolean(items));list.replaceChildren();
   if(!items){ownerCeremonyReady();return;}
@@ -753,6 +755,14 @@ function ownerCeremonyAction(event) {
     const next=index+(action==='up'?-1:1);
     if(next<0||next>=items.length)return;
     [items[index],items[next]]=[items[next],items[index]];
+    touch();renderOwnerCeremonies();
+    const row=[...$('owner-ceremony-list').children].find(li=>li.dataset.ceremony===id);
+    const primary=row?.querySelector('[data-ceremony-action="'+action+'"]');
+    const alternate=row?.querySelector('[data-ceremony-action="'+(action==='up'?'down':'up')+'"]');
+    (primary&&!primary.disabled?primary:alternate)?.focus();
+    const movement=$('owner-ceremony-move-status');
+    if(movement)movement.textContent='Ceremony moved to position '+(next+1)+' of '+items.length+'.';
+    return;
   }else return;
   touch();renderOwnerCeremonies(focus);
 }
