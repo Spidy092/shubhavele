@@ -38,6 +38,7 @@ const state = {
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
+  correctionReview: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
 const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
@@ -103,6 +104,8 @@ function publicError(error, fallback = 'This action couldn’t be completed. Ple
   if (code === 'member_limit') return 'The member limit has been reached. Remove an address and try again.';
   if (code === 'owner_is_already_authorized') return 'Your own email already has access. Remove it from the recipient list.';
   if (code === 'invalid_recipients') return 'Check the recipient addresses and try again.';
+  if (['publication-media-unavailable', 'invalid_media_reference'].includes(code)) return 'A photo in the selected version is unavailable. Replace or remove it, then review the saved draft again. You do not need to pay again.';
+  if (code === 'publication-correction-changed') return 'The saved draft or publishing status changed. Refresh the editor and review the current version before publishing. You do not need to pay again.';
   if (/verified|verification/i.test(code)) return 'Verify your email before continuing.';
   if (error.status === 400 || error.status === 422) return fallback;
   return fallback;
@@ -400,6 +403,10 @@ function renderEditor({ focus = false } = {}) {
 }
 function touch() {
   if (!state.inv) return;
+  if (state.correctionReview) {
+    state.correctionReview = null;
+    renderPublicationCorrection();
+  }
   state.dirty = true;
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
   clearTimeout(state.timer);
@@ -954,6 +961,43 @@ function showPaymentState(order, scoped = true) {
 function retryablePublication(p) {
   return p?.pending?.kind === 'live' && p.pending.work_state === 'retry' && Number.isSafeInteger(p.pending.generation);
 }
+function canReviewCorrection() {
+  const p = state.publication;
+  return Boolean(state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+    && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
+}
+function renderPublicationCorrection() {
+  const trigger = $('review-publication-correction');
+  if (!trigger) return;
+  const eligible = canReviewCorrection();
+  const review = state.correctionReview;
+  const p = state.publication;
+  const open = eligible && review?.inv === state.inv && review?.version === state.inv?.version
+    && review?.generation === p?.pending?.generation;
+  show(trigger, eligible);
+  trigger.setAttribute('aria-expanded', String(open));
+  show($('publication-correction'), open);
+  if (!open) {
+    state.correctionReview = null;
+    return;
+  }
+  const preview = '/preview/' + encodeURIComponent(review.inv.id) + '/';
+  $('purchased-correction-preview').href = preview + 'checkout/' + p.checkoutOrderId + '/';
+  $('saved-correction-preview').href = preview + '?correction=' + review.version;
+}
+async function reviewPublicationCorrection() {
+  if (!canReviewCorrection() || !invitationTitlePresent()) return;
+  const inv = state.inv, generation = state.publication.pending.generation;
+  if (!(await ensureSaved()) || inv !== state.inv || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
+  const version = inv.version;
+  const saved = unwrap(await api(invitePath(inv.id)), 'invitation');
+  if (inv !== state.inv || inv.version !== version || state.dirty || state.flight
+    || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
+  if (saved?.id !== inv.id || Number(saved.version) !== version) throw new ApiError(409, { error: 'publication-correction-changed' });
+  state.correctionReview = { inv, generation, version };
+  renderPublicationCorrection();
+  $('publication-correction-title').focus();
+}
 function renderPublication() {
   const inv = state.inv;
   const p = state.publication;
@@ -988,6 +1032,8 @@ function renderPublication() {
   const status = $('publication-status');
   status.textContent = state.publicationUncertain
     ? 'The current publishing status is not confirmed. Check it again before sharing or retrying.'
+    : canReviewCorrection()
+    ? 'Payment is confirmed. A photo in the purchased version is unavailable. After replacing or removing it, review a corrected version. Nothing has been published.'
     : retry
     ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.')
     : pending?.kind === 'tombstone' ? 'Your request to take the invitation offline is pending.'
@@ -1007,6 +1053,7 @@ function renderPublication() {
     list.append(item);
   }
   showPaymentState(matches ? state.order : null);
+  renderPublicationCorrection();
 }
 function acceptPublicationStatus(data) {
   const latest = unwrap(data, 'publication');
@@ -1174,10 +1221,12 @@ async function refreshOrder(reconcile = false) {
   if (state.paymentCheckNeedsRetry) showUnconfirmedPayment(verificationIssue);
   else await refreshPublication();
 }
-async function publishInvitation() {
+async function publishInvitation(correction) {
   const inv = state.inv;
   if (!inv || state.publicationUncertain) return;
-  if (retryablePublication(state.publication)) {
+  if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
+    || !canReviewCorrection() || correction.generation !== state.publication.pending.generation)) return;
+  if (!correction && retryablePublication(state.publication)) {
     const generation = state.publication.pending.generation;
     const priorLink = safeLocalUrl(state.publication.url);
     let latest;
@@ -1203,17 +1252,35 @@ async function publishInvitation() {
     }
     return;
   }
-  if (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved())) return;
-  const signature = inv.id + ':' + inv.version;
+  if (!correction && (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved()))) return;
+  const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
+  const payload = { idempotencyKey: state.publishKey.key, ...(correction ? {
+    replacesFailedGeneration: correction.generation, draftVersion: correction.version,
+  } : {}) };
   let result, unconfirmed = false;
   try {
-    const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: { idempotencyKey: state.publishKey.key } });
+    const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: payload });
     if (state.inv !== inv) return;
     result = unwrap(data, 'publication');
     state.publishKey = null;
+    if (correction) {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('refresh-publication').focus();
+    }
   } catch (error) {
     if (state.inv !== inv) return;
+    if (correction && error instanceof ApiError && error.status === 409) {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('refresh-publication').focus();
+      const refreshed = await refreshPublication(false);
+      if (state.inv !== inv) return;
+      if (refreshed) tell('error', publicError(error, 'The corrected draft could not be published. Review the current saved draft and its publishing status.'));
+      else holdUnconfirmedPublication();
+      return;
+    }
     if (error instanceof ApiError && error.status < 500 && error.status !== 408) throw error;
     // A timeout can lose the response after the generation is already queued.
     // Keep the same key and check status; never submit another request here.
@@ -1225,7 +1292,10 @@ async function publishInvitation() {
     holdUnconfirmedPublication();
   } else if (unconfirmed) {
     tell('status', 'This publish request couldn’t be confirmed. Review the current status before sharing or retrying.');
-  } else if (Number.isSafeInteger(result?.generation) && latest.liveGeneration >= result.generation && safeLocalUrl(latest.url)) {
+  } else if (correction && Number.isSafeInteger(result?.generation) && latest.liveGeneration > result.generation && safeLocalUrl(latest.url)) {
+    tell('status', 'A later version is already published at this link. The corrected version you selected was not confirmed.');
+  } else if (Number.isSafeInteger(result?.generation) && (correction ? latest.liveGeneration === result.generation
+    : latest.liveGeneration >= result.generation) && safeLocalUrl(latest.url)) {
     tell('status', 'Your permanent invitation link is ready.');
   } else {
     tell('status', 'Publishing was requested. Check publishing status before sharing the update.');
@@ -1285,6 +1355,14 @@ document.addEventListener('click', (event) => {
     else if (action === 'refresh-payment') await refreshOrder(true);
     else if (action === 'refresh-publication') await refreshPublication();
     else if (action === 'publish') await publishInvitation();
+    else if (action === 'review-publication-correction') await reviewPublicationCorrection();
+    else if (action === 'confirm-publication-correction') {
+      if (state.correctionReview) await publishInvitation(state.correctionReview);
+    } else if (action === 'cancel-publication-correction') {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('review-publication-correction').focus();
+    }
     else if (action === 'copy') {
       const url = safeLocalUrl(b.dataset.url);
       try {

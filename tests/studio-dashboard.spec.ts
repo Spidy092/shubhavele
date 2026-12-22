@@ -277,6 +277,106 @@ test('publication retry does not report the selected version live when it was su
   expect(fixture.otherWrites()).toEqual([]);
 });
 
+test('paid missing photo recovery offers both private previews and requires separate version confirmation',async({page})=>{
+  const fixture=samplePage(page,{gate:true});
+  await fixture.operation;
+  const writes:Record<string,unknown>[]=[];
+  let queued=false, live=false;
+  const purchasedOrder='shv_'+'6'.repeat(32);
+  const uidPath='/i/fixed-paid-link/';
+  await page.route('**'+path+'/publication',route=>reply(route,{
+    state:live?'live':'not-published',url:live?uidPath:null,entitled:true,liveGeneration:live?2:0,
+    checkoutOrderId:queued?undefined:purchasedOrder,
+    pending:live?null:queued?{generation:2,kind:'live',work_state:'queued'}:{
+      generation:1,kind:'live',work_state:'retry',last_error:'publication-media-unavailable',replaceable:true},
+  }));
+  await page.route('**'+path+'/publish',route=>{
+    writes.push(route.request().postDataJSON());
+    queued=true;
+    return reply(route,{generation:2,kind:'live'},202);
+  });
+  await page.goto('/app/?invitation='+demoId);
+  const review=page.getByRole('button',{name:'Review a corrected version'});
+  const confirm=page.getByRole('button',{name:'Publish this corrected version'});
+  const original=page.getByRole('link',{name:'Preview purchased version (private)'});
+  const corrected=page.getByRole('link',{name:'Preview corrected version (private)'});
+  const title=page.getByLabel('Invitation title');
+  await expect(page.locator('#publication-status')).toContainText('A photo in the purchased version is unavailable');
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Retry publishing (no extra payment)'})).toBeVisible();
+  await title.fill('Corrected saved fixture');
+  await review.click();
+  await expect(page.getByRole('heading',{name:'Choose what guests will see'})).toBeFocused();
+  await expect(original).toHaveAttribute('href','/preview/'+demoId+'/checkout/'+purchasedOrder+'/');
+  await expect(corrected).toHaveAttribute('href','/preview/'+demoId+'/?correction=2');
+  expect(writes).toEqual([]);
+  await page.getByRole('button',{name:'Keep purchased version'}).click();
+  await expect(confirm).toBeHidden();
+  await expect(review).toBeFocused();
+  await review.click();
+  await title.fill('An edited correction needs another review');
+  await expect(confirm).toBeHidden();
+  await review.click();
+  await expect(corrected).toHaveAttribute('href','/preview/'+demoId+'/?correction=3');
+  await confirm.click();
+  await expect(page.locator('#publication-status')).toContainText('is being published');
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toBeHidden();
+  expect(writes).toEqual([{idempotencyKey:expect.any(String),replacesFailedGeneration:1,draftVersion:3}]);
+  expect(fixture.requests.filter(row=>row.method==='POST'&&row.path.endsWith('/orders'))).toEqual([]);
+  live=true;
+  await page.getByRole('button',{name:'Check publishing status'}).click();
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toHaveAttribute('href',new RegExp(uidPath+'$'));
+  await expect(review).toBeHidden();
+});
+
+for (const ending of ['stale', 'superseded'] as const) {
+  test('paid correction handles a '+ending+' confirmation without claiming the requested version is live',async({page})=>{
+    const fixture=samplePage(page,{gate:true});
+    await fixture.operation;
+    const paidOrderId='shv_'+'7'.repeat(32);
+    let submitted=false;
+    let posts=0;
+    const latest={version:3,draft:{...initial,title:'Saved later in another tab'}};
+    await page.route('**'+path,async r=>{
+      if (r.request().method()==='GET'&&submitted&&ending==='stale')return reply(r,{id:demoId,...latest});
+      await r.fallback();
+    });
+    await page.route('**'+path+'/publication',r=>{
+      if (submitted&&ending==='superseded')return reply(r,{state:'live',liveGeneration:3,entitled:true,url:'/i/fixed-paid-link/',pending:null});
+      return reply(r,{state:'not-published',liveGeneration:0,entitled:true,url:null,checkoutOrderId:paidOrderId,
+        pending:{kind:'live',generation:1,work_state:'retry',replaceable:true}});
+    });
+    await page.route('**'+path+'/publish',r=>{
+      submitted=true;
+      posts++;
+      return ending==='stale'?reply(r,{error:'publication-correction-changed'},409):reply(r,{generation:2},202);
+    });
+    await page.goto('/app/?invitation='+demoId);
+    const title=page.getByLabel('Invitation title');
+    const review=page.getByRole('button',{name:'Review a corrected version'});
+    const confirm=page.getByRole('button',{name:'Publish this corrected version'});
+    await title.fill('Local reviewed draft');
+    await review.click();
+    await confirm.click();
+    await expect(confirm).toBeHidden();
+    if(ending==='stale'){
+      await expect(page.locator('#studio-error')).toContainText('The saved draft or publishing status changed');
+      await expect(page.getByRole('button',{name:'Check publishing status'})).toBeFocused();
+      await review.click();
+      await expect(page.locator('#studio-error')).toContainText('The saved draft or publishing status changed');
+      await expect(confirm).toBeHidden();
+      await expect(title).toHaveValue('Local reviewed draft');
+    }else{
+      await expect(page.locator('#studio-status')).toContainText('A later version is already published at this link.');
+      await expect(page.locator('#studio-status')).not.toContainText('Your permanent invitation link is ready.');
+      await expect(page.getByRole('link',{name:'Open permanent invitation'})).toBeVisible();
+    }
+    expect(posts).toBe(1);
+    expect(fixture.requests.filter(row=>row.method==='POST'&&row.path.endsWith('/orders'))).toEqual([]);
+  });
+}
+
 test('lost checkout response recovers immutable paid order across reload during publication outage', async ({page})=>{
   const api=samplePage(page,{gate:true});
   await api.operation;

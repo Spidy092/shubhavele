@@ -11,6 +11,7 @@ test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen p
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   BETTER_AUTH_SECRET:'local-journey-synthetic-secret-more-than-thirty-two',AUTH_EMAIL_OUTBOX_KEY:'local-journey-outbox-secret-more-than-thirty-two',
   CASHFREE_CLIENT_ID:'fixture-provider',CASHFREE_CLIENT_SECRET:'fixture-provider-secret',CASHFREE_MODE:'sandbox',PAYMENT_PRICE_PAISA:'12345',
+  MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',
   SHARED_PREVIEW_POLICY:JSON.stringify({scope:'preview',recipientVerification:'verified-email',ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false})};
  const code=`
 import app from './workers/application/index.mjs';
@@ -287,6 +288,85 @@ export default {fetch(req,env,ctx){
   assert.match(newGuestHtml,/Older owner order fixture/);
   assert.doesNotMatch(newGuestHtml,/Synthetic private gallery|private-proof\.png/);
   await studioProof.proveRestored();
+
+  // Simulate loss of required original bytes after the owner's checkout was frozen and paid.
+  const correction=await(await request('/api/invitations',{templateId:'classic-ivory'})).json();
+  const correctionPath='/api/invitations/'+correction.id;
+  const savedPublic=(await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(correction.id).first()).public_id;
+  const stableGuest='/i/'+savedPublic+'/';
+  const photo=await worker.fetch(origin+correctionPath+'/uploads',{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'image/png'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=','base64')});
+  assert.equal(photo.status,201,await photo.clone().text());
+  const asset=await photo.json();
+  const bought=await(await request(correctionPath,{version:correction.version,draft:{...correction.draft,title:'Purchased version with photo',coverImageAssetId:asset.id}},'PUT')).json();
+  const submitted=await request(correctionPath+'/orders',{customerPhone:'9000000000'});
+  assert.equal(submitted.status,200,await submitted.clone().text());
+  const paidOrder=await submitted.json();
+  const frozenPath='/preview/'+correction.id+'/checkout/'+paidOrder.orderId+'/';
+  const originalPrivate=await(await request(frozenPath)).text();
+  assert.match(originalPrivate,/Purchased version with photo/);
+  assert.ok(originalPrivate.includes(asset.url));
+  const providerCreates=(await(await request('/__fixture/checkout-count')).json()).creates;
+  await request('/__fixture/capture?id='+paidOrder.orderId);
+  assert.equal((await(await request('/api/orders/'+paidOrder.orderId,{})).json()).entitled,true);
+  assert.equal((await guest.fetch(origin+stableGuest)).status,404);
+  const ordinaryPublish=key=>request(correctionPath+'/publish',{idempotencyKey:key});
+  assert.equal((await ordinaryPublish('avoid-bypass-queued')).status,409);
+  await db.prepare("UPDATE publication_jobs SET work_state='running',lease_id='fixture-held',lease_until=? WHERE invitation_id=?").bind(Date.now()+30_000,correction.id).run();
+  assert.equal((await ordinaryPublish('avoid-bypass-leased')).status,409);
+  await db.prepare("UPDATE publication_jobs SET work_state='queued',lease_id=NULL,lease_until=NULL WHERE invitation_id=?").bind(correction.id).run();
+  await request('/__fixture/outage?on=1');
+  await request('/__fixture/publish');
+  await request('/__fixture/outage?on=0');
+  const status=async()=>await(await request(correctionPath+'/publication')).json();
+  const transitional=await status();
+  assert.equal(transitional.entitled,true);
+  assert.equal(transitional.pending.last_error,'publication-infrastructure-error');
+  assert.equal((await ordinaryPublish('avoid-bypass-transient')).status,409);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM publication_jobs WHERE invitation_id=?').bind(correction.id).first()).n,1);
+  const proposed=async({generation=1,version=bought.version,key='explicit-corrected-snapshot'}={})=>request(correctionPath+'/publish',{
+    idempotencyKey:key,replacesFailedGeneration:generation,draftVersion:version});
+  const corrected=await(await request(correctionPath,{version:bought.version,draft:{...bought.draft,title:'Explicitly corrected version',coverImageAssetId:''}},'PUT')).json();
+  assert.equal((await proposed({version:corrected.version})).status,409,'infrastructure outage is exact-retry only');
+  const missingPhoto=(await db.prepare('SELECT storage_key FROM media WHERE id=?').bind(asset.id).first()).storage_key;
+  const draftBucket=await mf.getR2Bucket('DRAFTS','journey-app');
+  await draftBucket.delete(missingPhoto);
+  await db.prepare('UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=? AND generation=1').bind(correction.id).run();
+  const missingMediaStatus=await(await request(correctionPath+'/publication',{generation:1})).json();
+  assert.equal(missingMediaStatus.entitled,true);
+  assert.equal(missingMediaStatus.url,null);
+  assert.equal(missingMediaStatus.pending.last_error,'publication-media-unavailable');
+  assert.equal(missingMediaStatus.pending.replaceable,true);
+  assert.equal(missingMediaStatus.checkoutOrderId,paidOrder.orderId);
+  assert.equal((await proposed({generation:2,version:corrected.version})).status,409);
+  assert.equal((await proposed()).status,409);
+  assert.equal((await ordinaryPublish('no-explicit-selection')).status,409);
+  const stillBroken=await(await request(correctionPath,{version:corrected.version,draft:{...corrected.draft,coverImageAssetId:asset.id}},'PUT')).json();
+  assert.equal((await proposed({version:stillBroken.version})).status,409);
+  const finalCandidate=await(await request(correctionPath,{version:stillBroken.version,draft:corrected.draft},'PUT')).json();
+  const confirmedPreview='/preview/'+correction.id+'/?correction='+finalCandidate.version;
+  assert.match(await(await request(confirmedPreview)).text(),/Explicitly corrected version/);
+  assert.equal((await request('/preview/'+correction.id+'/?correction='+stillBroken.version)).status,409);
+  cookie=viewerLogin.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+  assert.equal((await proposed({version:finalCandidate.version})).status,404);
+  assert.equal((await request(confirmedPreview)).status,404);
+  cookie=ownerCookie;
+  const [firstChoice,competingChoice]=await Promise.all([proposed({version:finalCandidate.version}),proposed({version:finalCandidate.version,key:'competing-correction'})]);
+  assert.deepEqual([firstChoice.status,competingChoice.status].sort(),[202,409]);
+  const winningKey=firstChoice.status===202?'explicit-corrected-snapshot':'competing-correction';
+  const selection=await (firstChoice.status===202?firstChoice:competingChoice).json();
+  assert.equal(selection.generation,2);
+  assert.deepEqual(await(await proposed({version:finalCandidate.version,key:winningKey})).json(),selection,'only one replacement generation');
+  assert.equal((await guest.fetch(origin+stableGuest)).status,404,'queueing cannot publish by itself');
+  await request('/__fixture/publish');
+  assert.equal((await status()).url,stableGuest);
+  const correctedGuest=await(await guest.fetch(origin+stableGuest)).text();
+  assert.match(correctedGuest,/Explicitly corrected version/);
+  assert.doesNotMatch(correctedGuest,/Purchased version with photo/);
+  assert.equal(await(await request(frozenPath)).text(),originalPrivate);
+  assert.equal((await db.prepare('SELECT order_id FROM entitlements WHERE invitation_id=?').bind(correction.id).first()).order_id,paidOrder.orderId);
+  assert.equal((await(await request('/__fixture/checkout-count')).json()).creates,providerCreates);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(correction.id).first()).n,1);
+
   assert.deepEqual(outgoing,[],'application, delivery and Photo Studio made no outbound connections');
   t.diagnostic('DEV-29 local private-proof interruption: exact prior guest HTML and ETag unchanged, separate synthetic TEST order reconciled once and published, same private proof recovered after restore.');
 

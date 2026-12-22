@@ -226,8 +226,21 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
                 <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" hidden>Check payment status</button>
                 <div class="studio-actions">
                   <button class="studio-button studio-primary" type="button" data-action="publish" id="publish" hidden>Publish invitation</button>
+                  <button class="studio-button" type="button" data-action="review-publication-correction" id="review-publication-correction" aria-controls="publication-correction" aria-expanded="false" hidden>Review a corrected version</button>
                 </div>
                 <p id="publication-status" role="status" class="studio-small" hidden></p>
+                <section class="studio-form" id="publication-correction" aria-labelledby="publication-correction-title" hidden>
+                  <h3 id="publication-correction-title" tabindex="-1">Choose what guests will see</h3>
+                  <p class="studio-small">The purchased version stays on record. Only the saved revision you confirm here will be requested for publishing. There is no extra payment.</p>
+                  <div class="studio-actions">
+                    <a id="purchased-correction-preview" class="studio-button" target="_blank" rel="noopener noreferrer">Preview purchased version (private)</a>
+                    <a id="saved-correction-preview" class="studio-button" target="_blank" rel="noopener noreferrer">Preview corrected version (private)</a>
+                  </div>
+                  <div class="studio-actions">
+                    <button class="studio-button studio-primary" type="button" data-action="confirm-publication-correction" id="confirm-publication-correction">Publish this corrected version</button>
+                    <button class="studio-button" type="button" data-action="cancel-publication-correction">Keep purchased version</button>
+                  </div>
+                </section>
                 <button class="studio-button" type="button" data-action="refresh-publication" id="refresh-publication" hidden>Check publishing status</button>
                 <ul class="studio-link-list" id="publication-link"></ul>
               </div>

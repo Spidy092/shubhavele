@@ -5,7 +5,7 @@ import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { freezeWoodlandStudyDraft, renderWoodlandStorybookStudy } from '../../src/studio/woodland-storybook-study.mjs';
 import * as payments from './payments.mjs';
-import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication } from './publication.mjs';
+import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -74,7 +74,7 @@ async function claimLocalDraft(request,env,identity){
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
 }
-async function freeze(env,row){
+async function freeze(env,row,{checkVisibleMedia=false}={}){
  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
  const pins=currentTemplatePins(draft.templateId);
  if(!pins)fail(409,'revision_requires_compatible_renderer');
@@ -84,6 +84,7 @@ async function freeze(env,row){
  const estimate=renderInvitationHtml(snapshot,{mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
  if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
  await assertOwnedMedia(env,row.id,snapshot);
+ if(checkVisibleMedia)for(const asset of assetRefs(snapshot,true))await publicationMedia(env,row.id,asset,true);
  await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
  return stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
 }
@@ -161,26 +162,31 @@ function checkedRevisionDraft(snapshot){
  if(!compatibleRevisionPins(draft))fail(409,'revision_requires_compatible_renderer');
  return draft;
 }
-async function publishedRender(env,{invitationId,revisionId}){
- const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
- if(!revision)fail(409,'paid_revision_required');
- const draft=checkedRevisionDraft(revision.snapshot), known=new Map();
- for(const asset of assetRefs(draft,true)){
+async function publicationMedia(env,invitationId,asset,preflight=false){
   const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
-  if(!m)fail(409,'media_unavailable');
+  if(!m)throw new PublicationError(PUBLICATION_MEDIA_UNAVAILABLE);
   const base=new URL(env.PUBLIC_ASSET_ORIGIN);
   if(base.protocol!=='https:'||base.origin.length>200||base.pathname!=='/'||base.search||base.hash||base.username||base.password)fail(503,'public_asset_origin_missing');
   const key='customers/'+invitationId+'/'+m.sha256+'.'+m.storage_key.split('.').at(-1);
   const existing=await env.PUBLIC_ASSETS.head(key);
   if(existing){if(existing.customMetadata?.sha256!==m.sha256||existing.size!==m.bytes)fail(409,'immutable_asset_conflict');}
   else{
-   const source=await env.DRAFTS.get(m.storage_key);
-   if(!source||source.size!==m.bytes||source.customMetadata?.sha256!==m.sha256)fail(409,'media_unavailable');
+   const source=preflight?await env.DRAFTS.head(m.storage_key):await env.DRAFTS.get(m.storage_key);
+   if(!source||source.size!==m.bytes||source.customMetadata?.sha256!==m.sha256){
+    await source?.body?.cancel().catch(()=>{});
+    throw new PublicationError(PUBLICATION_MEDIA_UNAVAILABLE);
+   }
+   if(preflight)return;
    const result=await env.PUBLIC_ASSETS.put(key,source.body,{onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:m.mime,cacheControl:'public, max-age=31536000, immutable'},customMetadata:{sha256:m.sha256}});
    if(!result){const winner=await env.PUBLIC_ASSETS.head(key);if(winner?.customMetadata?.sha256!==m.sha256||winner?.size!==m.bytes)fail(409,'immutable_asset_conflict');}
   }
-  known.set(asset,new URL(key,base).href);
- }
+  return new URL(key,base).href;
+}
+async function publishedRender(env,{invitationId,revisionId}){
+ const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
+ if(!revision)fail(409,'paid_revision_required');
+ const draft=checkedRevisionDraft(revision.snapshot), known=new Map();
+ for(const asset of assetRefs(draft,true))known.set(asset,await publicationMedia(env,invitationId,asset));
  return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
 }
 async function reconcileOwnedPayment(env,owner,orderId){
@@ -260,6 +266,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   // Checkout previews stay pinned to their order snapshot; sharing/publication never use comparison options.
   if(p[2])return html(renderInvitationHtml(draft,draftPreview),request);
   const query=new URL(request.url).searchParams;
+  if(query.has('correction')){
+   if(identity.emailVerified!==true||query.size!==1||!/^\d+$/.test(query.get('correction')??''))return missing();
+   if(query.get('correction')!==String(row.draft_version))return html('<!doctype html><html lang="en"><title>Draft changed</title><p>The saved invitation changed. Return to the editor and review the current version before publishing.</p></html>',request,409);
+   return html(renderInvitationHtml(draft,draftPreview),request);
+  }
   if(identity.emailVerified!==true){
    if(query.has('compare'))return missing();
    return html(renderInvitationHtml(draft,draftPreview),request);
@@ -320,13 +331,19 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    await retryPublication(env,{ownerId:owner,invitationId:row.id,generation,render:args=>publishedRender(env,args)});
   }
   const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
-  const paid=await stmt(env,'SELECT invitation_id FROM entitlements WHERE invitation_id=?',row.id).first();
-  return asJSON({...p,entitled:!!paid,url:p.publicPath??null});
+  const paid=await stmt(env,'SELECT order_id FROM entitlements WHERE invitation_id=?',row.id).first();
+  return asJSON({...p,entitled:!!paid,url:p.publicPath??null,...(p.pending?.replaceable&&paid?{checkoutOrderId:paid.order_id}:{})});
  }
  if(['publish','unpublish'].includes(action)&&method==='POST'){
-  const idempotencyKey=token((await json(request)).idempotencyKey);
+  const {idempotencyKey:key,replacesFailedGeneration,draftVersion}=await json(request);
+  const idempotencyKey=token(key);
   const params={env,ownerId:owner,invitationId:row.id,idempotencyKey};
-  return asJSON(action==='publish'?await queuePublication({...params,revisionId:(await freeze(env,row)).id}):await queueUnpublication(params),202);
+  if(action==='unpublish')return asJSON(await queueUnpublication(params),202);
+  const correction=replacesFailedGeneration===undefined&&draftVersion===undefined?undefined:{generation:replacesFailedGeneration,version:draftVersion};
+  if(correction&&(!Number.isSafeInteger(correction.generation)||correction.generation<1||
+     !Number.isSafeInteger(correction.version)||correction.version<1))fail(400,'invalid-publication-correction');
+  if(correction&&correction.version!==row.draft_version)fail(409,'publication-correction-changed');
+  return asJSON(await queuePublication({...params,revisionId:(await freeze(env,row,{checkVisibleMedia:!!correction})).id,correction,protectInitialPurchase:true}),202);
  }
  return missing();
 }
