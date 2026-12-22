@@ -60,10 +60,75 @@ button.addEventListener('click',async()=>{
   finally{button.disabled=!token;}
 });`;
 const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate your Photo Studio · Shubhavele</title><link rel="stylesheet" href="/activate/style.css"><main><p class="brand">Shubhavele &nbsp; / &nbsp; Photo Studio</p><h1>Activate your studio</h1><p>This private link is for the owner of a purchased studio. Sign in to the verified owner account before continuing.</p><p>It can be used once, within 24 hours. Only the link expires. Opening this page does not activate your studio.</p><button type="button" id="activate" disabled>Activate my studio</button><p id="status" role="status" aria-live="polite"></p><a id="desk" href="/desk/">Open studio desk</a><noscript><p>Enable JavaScript and reopen the original link to activate your studio.</p></noscript></main><script src="/activate/activate.js"></script></html>`;
-const style=':root{color-scheme:light;background:#f6f1e7;color:#251d18;font:1rem/1.55 system-ui}body{margin:0}main{max-width:34rem;margin:clamp(1rem,10vh,7rem) auto;padding:1.5rem}h1{font:normal clamp(2rem,7vw,3.5rem)/1.1 Georgia,serif;margin:.4em 0}.brand{font-weight:650;color:#6b3245}button,a{font:inherit}button{padding:.7rem 1rem;border:0;border-radius:.2rem;background:#58283a;color:white;cursor:pointer}button:disabled{opacity:.6;cursor:default}a{color:#58283a}a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:3px}#status{min-height:1.5em}';
+const style='[hidden]{display:none!important}label{display:block;margin:.7rem 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:.55rem;margin-top:.2rem;font:inherit}#action,#delivery{margin-top:1.6rem}#issue:focus-visible{outline-color:#58283a}:root{color-scheme:light;background:#f6f1e7;color:#251d18;font:1rem/1.55 system-ui}body{margin:0}main{max-width:34rem;margin:clamp(1rem,10vh,7rem) auto;padding:1.5rem}h1{font:normal clamp(2rem,7vw,3.5rem)/1.1 Georgia,serif;margin:.4em 0}.brand{font-weight:650;color:#6b3245}button,a{font:inherit}button{padding:.7rem 1rem;border:0;border-radius:.2rem;background:#58283a;color:white;cursor:pointer}button:disabled{opacity:.6;cursor:default}a{color:#58283a}a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:3px}#status{min-height:1.5em}';
 export function activationPage(request,path){
   if(request.method!=='GET')return null;
-  const entry={'/activate/':[page,'text/html'],'/activate/activate.js':[script,'text/javascript'],'/activate/style.css':[style,'text/css']}[path];
+  const entry={'/activate/':[page,'text/html'],'/activate/team/':[teamPage,'text/html'],'/activate/team.js':['('+teamScreen.toString()+')();','text/javascript'],'/activate/activate.js':[script,'text/javascript'],'/activate/style.css':[style,'text/css']}[path];
   if(!Array.isArray(entry))return null;
   return new Response(entry[0],{headers:{'Content-Type':entry[1]+'; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+}
+const teamPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner activation · Shubhavele team</title><link rel="stylesheet" href="/activate/style.css"><main><p class="brand">Shubhavele &nbsp; / &nbsp; Team desk</p><h1>Studio owner activation</h1><p id="result" role="status" aria-live="polite">Checking team access…</p><section id="team" hidden><form id="prepare" autocomplete="off"><p>Use the details from the verified purchase. Preparing creates a pending studio if needed. It does not grant access or send an email.</p><label>Studio name<input id="name" maxlength="160" required></label><label>Purchase reference<input id="reference" maxlength="200" required></label><label>Verified owner account ID<input id="owner" maxlength="300" required></label><button>Prepare purchased studio</button></form><section id="action" hidden><h2 id="heading"></h2><p id="summary"></p><p id="warning" hidden><label><input id="replace" type="checkbox"> I understand the previous link will stop working.</label></p><button id="issue" type="button" disabled>Issue 24-hour link</button></section><section id="delivery" hidden><label>Private owner activation link<input id="link" readonly autocomplete="off" spellcheck="false"></label><p>Copy this link for the verified owner. Moving away clears it from this screen. Nothing is sent automatically.</p><button id="forget" type="button">Hide link</button></section></section><p><a href="/desk/">Back to desk</a></p><noscript>Enable JavaScript to use the team desk.</noscript></main><script src="/activate/team.js"></script></html>`;
+function teamScreen(){
+  const el=id=>document.getElementById(id), say=msg=>el('result').textContent=msg;
+  let state=null, epoch=0, busy=false, verified=false;
+  function forget(){el('link').value='';el('delivery').hidden=true;}
+  function clear(){state=null;el('action').hidden=true;el('replace').checked=false;forget();}
+  function refreshButton(){
+    const usable=state&&['pending','expired','issued'].includes(state.activationStatus);
+    el('issue').hidden=!usable;
+    el('issue').disabled=busy||!usable||(state.generation>0&&!el('replace').checked);
+  }
+  function render(){
+    el('heading').textContent=state.name;
+    el('summary').textContent=({pending:'The studio is prepared. Its owner does not have access yet.',
+      issued:'A link has already been issued.',expired:'The previous link has expired.',activated:'The owner has already activated this studio.',revoked:'Owner access was revoked. No link may be issued.'})[state.activationStatus]||'Status unavailable.';
+    if(state.expiresAt&&state.activationStatus==='issued')el('summary').textContent+=' Expires '+new Date(state.expiresAt).toLocaleString()+'.';
+    el('action').hidden=false;el('replace').checked=false;
+    el('warning').hidden=!(state.generation>0&&['issued','expired'].includes(state.activationStatus));
+    el('issue').textContent=state.generation>0?'Replace previous link':'Issue 24-hour link';refreshButton();
+  }
+  async function api(path,body){
+    const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+    const obj=await r.json();
+    if(!r.ok){const e=new Error(typeof obj.error==='string'?obj.error:'Request could not be completed.');e.status=r.status;throw e;}
+    return obj;
+  }
+  async function gate(){
+    const ticket=++epoch;verified=false;busy=false;el('team').hidden=true;clear();say('Checking team access…');
+    try{const s=await api('/api/session');if(ticket!==epoch)return;
+      if(s.teamAdmin!==true){say('Only the Shubhavele fulfilment team can issue studio links.');return;}
+      verified=true;el('team').hidden=false;say('Enter the verified purchase details.');
+    }catch{if(ticket===epoch)say('Sign in with your verified team account, then reload this page.');}
+  }
+  function fail(e){
+    clear();
+    if(e.status===401||e.status===403){verified=false;el('team').hidden=true;say('Your team access could not be confirmed. Sign in and reload.');}
+    else if(e.status===409)say('The purchase or activation has changed. Verify the details and prepare the studio again. No replacement is automatic.');
+    else say('The result could not be confirmed. Prepare the studio again to check its current state before replacing a link.');
+  }
+  el('prepare').addEventListener('input',()=>{epoch++;busy=false;clear();say('Details changed. Prepare this studio before issuing a link.');});
+  el('prepare').onsubmit=async event=>{
+    event.preventDefault();if(!verified||busy)return;clear();busy=true;const ticket=++epoch;say('Checking the recorded purchase…');
+    try{const s=await api('/api/team/studios',{name:el('name').value.trim(),purchaseReference:el('reference').value.trim(),ownerSubject:el('owner').value.trim()});
+      if(ticket!==epoch)return;if(!s.id||typeof s.name!=='string'||!['pending','issued','expired','activated','revoked'].includes(s.activationStatus))throw Error('Unconfirmed');
+      state=s;say('Purchase checked.');render();
+    }catch(e){if(ticket===epoch)fail(e);}finally{if(ticket===epoch){busy=false;refreshButton();}}
+  };
+  el('replace').onchange=refreshButton;
+  el('issue').onclick=async()=>{
+    if(!verified||!state||busy||el('issue').disabled)return;
+    const context=state, ticket=++epoch;busy=true;forget();refreshButton();
+    try{const next=await api('/api/team/studios/'+encodeURIComponent(context.id)+'/activation',{expectedGeneration:context.generation});
+      if(ticket!==epoch)return;
+      if(next.activationStatus!=='issued'||next.generation!==context.generation+1||!/^\/activate\/#activation=sa1_[0-9a-f]{64}$/.test(next.activationPath))throw Error('Unconfirmed');
+      state={...context,activationStatus:next.activationStatus,generation:next.generation,expiresAt:next.expiresAt};render();
+      el('link').value=new URL(next.activationPath,location.origin).href;el('delivery').hidden=false;el('link').focus();el('link').select();say('Link ready. Share it privately with the verified owner.');
+    }catch(e){if(ticket===epoch)fail(e);}finally{if(ticket===epoch){busy=false;refreshButton();}}
+  };
+  el('forget').onclick=()=>{forget();say('Link hidden. It cannot be retrieved from the server.');};
+  const hide=()=>{epoch++;verified=false;busy=false;clear();el('team').hidden=true;el('prepare').reset();};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else gate();});
+  window.addEventListener('pagehide',hide);window.addEventListener('pageshow',e=>{if(e.persisted)gate();});
+  gate();
 }
