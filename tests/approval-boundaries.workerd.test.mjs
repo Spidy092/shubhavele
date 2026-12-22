@@ -34,7 +34,7 @@ async function migrate(db,files){
 
 test('photo approval recovery and invitation stale-save recovery use independent revision histories',async()=>{
  const outgoing=[];
- const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async path=>({
+ const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async path=>({
   type:'ESModule',path,contents:await readFile(new URL('../studio-source/service/'+path,import.meta.url),'utf8')
  })));
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
@@ -58,7 +58,7 @@ test('photo approval recovery and invitation stale-save recovery use independent
   const photoDb=await mf.getD1Database('DB','photo-context');
   const inviteDb=await mf.getD1Database('DB','invite-context');
   const bucket=await mf.getR2Bucket('PROOFS','photo-context');
-  await migrate(photoDb,['../studio-source/service/migrations/0001_photo_studio.sql','../studio-source/service/migrations/0002_private_review.sql']);
+  await migrate(photoDb,['../studio-source/service/migrations/0001_photo_studio.sql','../studio-source/service/migrations/0002_private_review.sql','../studio-source/service/migrations/0003_owner_activation.sql']);
   await migrate(inviteDb,['../workers/application/migrations/0002_invitations.sql','../workers/application/migrations/0003_payments.sql','../workers/application/migrations/0004_publication.sql']);
   const invite=createApp({getIdentity:async request=>{
    const id=identityFor(request);return id?{id,email:id+'@fixture.invalid',emailVerified:true,membershipEmailVerified:true}:null;
@@ -114,6 +114,9 @@ test('photo approval recovery and invitation stale-save recovery use independent
   await photoDb.prepare('INSERT INTO photo_verified_purchases VALUES (?,?,1)').bind('phase3-verified-fixture',ids.dual).run();
   const post=(path,body,who='dual',status=201)=>studioJson(path,{who,method:'POST',body,status});
   const photoStudio=await post('/api/team/studios',{name:'Synthetic studio',purchaseReference:'phase3-verified-fixture',ownerSubject:ids.dual},'team');
+  const activatedLink=await post('/api/team/studios/'+photoStudio.id+'/activation',{expectedGeneration:0},'team');
+  const activationToken=new URLSearchParams(new URL(activatedLink.activationPath,photoOrigin).hash.slice(1)).get('activation');
+  await post('/api/studio-activation/consume',{token:activationToken},'dual',200);
   const photoPath='/api/studios/'+photoStudio.id;
   const client=await post(photoPath+'/clients',{name:'Fictional client'});
   const project=await post(photoPath+'/projects',{clientId:client.id,name:'Photo-workspace project'});
