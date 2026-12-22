@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs/promises');
 const path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url'),{test}=require('node:test'),{chromium}=require('playwright');
 
+const privateNames=['client-private-rose@example.invalid.jpg','client-private-pine@example.invalid.jpg','client-private-gold@example.invalid.jpg','client-private-silver@example.invalid.jpg'];
 const fixture=`
 import {album,setFrame,freezeProof} from '/album/model.mjs';
 import {saveProofPixels} from '/album/media.mjs';
@@ -10,19 +11,22 @@ import {makeContext} from '/web/store.js';
 const project={id:'fixture-proof-reopen',title:'Original album'};
 const ctx=makeContext(project,()=>{});
 if(!ctx.load('album.v1',null)){
- const photos=['Rose','Pine','Gold','Silver'].map((name,i)=>({id:'photo-'+i,name,src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
-   '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64"><rect width="72" height="64" fill="'+['#b43648','#126442','#b88712','#535b80'][i]+'"/></svg>')}));
+ const colors=['#b43648','#126442','#b88712','#535b80'],names=${JSON.stringify(privateNames)};
+ const photos=names.map((name,i)=>{
+   const c=document.createElement('canvas');c.width=72;c.height=64;
+   const g=c.getContext('2d');g.fillStyle=colors[i];g.fillRect(0,0,72,64);
+   return {id:'photo-'+i,name,ceremony:'Private photographer folder',src:c.toDataURL('image/png')};
+ });
+ await ctx.setPhotos(photos);await ctx.setApprovedIds(['photo-0','photo-1']);
  const draft=album(project.title), spread=draft.spreads[0];
- function capture(i,source){
+ async function capture(i,list,source){
    setFrame(spread.left,0,photos[i].id);
    setFrame(spread.right,0,photos[i+1].id);
-   return freezeProof(draft,photos,{source});
+   const proof=freezeProof(draft,list,{source});await saveProofPixels(project.id,proof,list);
  }
- const first=capture(0,'approved');
+ await capture(0,await ctx.getApprovedPhotos(),'approved');
  draft.title='Newer working layout';
- const second=capture(2,'gallery');
- await saveProofPixels(project.id,first,photos);
- await saveProofPixels(project.id,second,photos);
+ await capture(2,await ctx.listPhotos(),'gallery');
  ctx.save('album.v1',draft);
 }
 window.revisions=ctx.load('album.v1',null).proofs.map(p=>[p.id,p.snapshot.spreads[0].id]);
@@ -64,7 +68,7 @@ async function setup(t,width=393){
 
 test('storage failure neither approves nor consumes the exact offline response; retry survives reopen',async t=>{
  const {page,ids,action,show,status,errors,outgoing}=await setup(t);
- await show(0,'Rose');
+ await show(0,privateNames[0]);
  await page.evaluate(()=>{
    const save=Storage.prototype.setItem;window.fixtureStorageBlocked=true;
    Storage.prototype.setItem=function(key,...args){
@@ -74,7 +78,7 @@ test('storage failure neither approves nor consumes the exact offline response; 
  });
  await action('approve').click();
  await page.getByText(/Could not save this review/).waitFor();
- await show(1,'Gold');await show(0,'Rose');
+ await show(1,privateNames[2]);await show(0,privateNames[0]);
  await page.getByText(/0\/1 spreads approved/).waitFor();
  const [revision,spread]=ids[0],response={kind:'shubhavele.album.review.1',revision,id:'fixture-review-once',
    reviewer:'Synthetic reviewer',spreads:[{id:spread,decision:'approved',note:'Looks right.'}]};
@@ -84,7 +88,7 @@ test('storage failure neither approves nor consumes the exact offline response; 
  await page.waitForFunction(()=>/quota reached|Could not save this review/.test(document.querySelector('.al-status').textContent));
  assert.match(await status(),/quota reached|Could not save this review/);
  assert.equal(await page.locator('[data-import]').inputValue(),'','choosing the same file again can trigger change');
- await show(1,'Gold');await show(0,'Rose');
+ await show(1,privateNames[2]);await show(0,privateNames[0]);
  assert.match(await page.locator('.al-bar').first().textContent(),/0\/1 spreads approved/,
     'failed storage did not record approval in the in-memory proof');
  await page.evaluate(()=>{window.fixtureStorageBlocked=false});
@@ -96,14 +100,14 @@ test('storage failure neither approves nor consumes the exact offline response; 
  await page.reload();
  await page.locator('[data-input=title]').waitFor();
  assert.equal(await page.locator('[data-input=title]').inputValue(),'Newer working layout');
- await action('proofs').click();await show(1,'Gold');await page.getByText(/0\/1 spreads approved/).waitFor();
- await show(0,'Rose');await page.getByText(/1\/1 spreads approved/).waitFor();
+ await action('proofs').click();await show(1,privateNames[2]);await page.getByText(/0\/1 spreads approved/).waitFor();
+ await show(0,privateNames[0]);await page.getByText(/1\/1 spreads approved/).waitFor();
  assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
 });
 
 test('switching proof revisions during image encoding exports the original complete couple-facing file',async t=>{
  const {browser,page,action,show,errors,outgoing}=await setup(t,320);
- await show(0,'Rose');
+ await show(0,privateNames[0]);
  await page.evaluate(()=>{
    const read=FileReader.prototype.readAsDataURL;
    FileReader.prototype.readAsDataURL=function(...args){
@@ -114,7 +118,7 @@ test('switching proof revisions during image encoding exports the original compl
  const download=page.waitForEvent('download');
  await action('portable').click();
  await page.waitForFunction(()=>window.resumeOfflineExport);
- await show(1,'Gold');
+ await show(1,privateNames[2]);
  await page.evaluate(()=>window.resumeOfflineExport());
  const file=await download;
  assert.equal(file.suggestedFilename(),'album-review-r1.html');
@@ -126,7 +130,19 @@ test('switching proof revisions during image encoding exports the original compl
  await asCouple.goto(pathToFileURL(local).href);
  await asCouple.locator('h1').waitFor();
  assert.equal(await asCouple.locator('h1').textContent(),'Original album');
- assert.deepEqual(await asCouple.locator('img').evaluateAll(imgs=>imgs.map(img=>img.alt)),['Rose','Pine']);
+ const html=await fs.readFile(local,'utf8');
+ for(const name of privateNames)assert.ok(!html.includes(name),'offline file must not expose gallery filenames');
+ assert.ok(!html.includes('Private photographer folder'));
+ assert.deepEqual(await asCouple.locator('img').evaluateAll(imgs=>imgs.map(img=>img.alt)),
+   ['Photo 1 on the left page','Photo 1 on the right page']);
+ const pixelColors=await asCouple.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+  await img.decode();
+  const c=document.createElement('canvas');c.width=c.height=1;
+  const g=c.getContext('2d');g.drawImage(img,0,0,1,1);
+  return [...g.getImageData(0,0,1,1).data].slice(0,3);
+ })));
+ for(const [i,want] of [[0,[180,54,72]],[1,[18,100,66]]])
+  assert.ok(want.every((v,j)=>Math.abs(v-pixelColors[i][j])<=5),'export retains the exact frozen revision pixels');
  assert.ok(await asCouple.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)));
  assert.match(await asCouple.locator('main').textContent(),/not an approval record/i);
  assert.match(await asCouple.locator('main').textContent(),/approved photo selection/i);

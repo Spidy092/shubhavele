@@ -13,9 +13,9 @@ const field=(id,title,value,extra='')=>'<label class="al-ctrl"><span>'+E(title)+
 const btn=(act,label,opt='')=>'<button type="button" data-act="'+act+'" '+opt+'>'+label+'</button>';
 const labels=Object.entries(LAYOUTS).map(([id,a])=>[id,a.label]);
 const formatLabels=Object.entries(FORMATS).map(([id,a])=>[id,a.label]);
-const thumb=(s,photos,{editing=false,sel=[],ratio=2,mark=true}={})=>{
+const thumb=(s,photos,{editing=false,sel=[],ratio=2,mark=true,photoAlt}={})=>{
  const tag=editing?'button':'div', pages=activePages(s).map(side=>'<div class="al-page al-'+E(s[side].layout)+'">'+activeBoxes(s[side]).map((b,i)=>{
-  const p=photos.get(b.id),url=imgsrc(p?.src);return '<'+tag+' class="al-frame" '+(editing?'type="button" data-act="frame" data-side="'+side+'" data-i="'+i+'" aria-label="'+E(side+' frame '+(i+1)+': '+(p?.name||'empty'))+'" data-selected="'+(sel[0]===side&&sel[1]===i?'yes':'no')+'"':'')+'>'+(url?'<img draggable="false" alt="'+E(p?.name||'')+'" style="object-position:'+Number(b.x)+'% '+Number(b.y)+'%" src="'+E(url)+'">':'<span>'+(mark?(b.id?'Unavailable':'Empty'):'')+'</span>')+(editing&&sel[0]===side&&sel[1]===i?'<small>Edit frame</small>':'')+'</'+tag+'>';}).join('')+'</div>').join('');
+  const p=photos.get(b.id),url=imgsrc(p?.src);return '<'+tag+' class="al-frame" '+(editing?'type="button" data-act="frame" data-side="'+side+'" data-i="'+i+'" aria-label="'+E(side+' frame '+(i+1)+': '+(p?.name||'empty'))+'" data-selected="'+(sel[0]===side&&sel[1]===i?'yes':'no')+'"':'')+'>'+(url?'<img draggable="false" alt="'+E(photoAlt?photoAlt(side,i):(p?.name||''))+'" style="object-position:'+Number(b.x)+'% '+Number(b.y)+'%" src="'+E(url)+'">':'<span>'+(mark?(b.id?'Unavailable':'Empty'):'')+'</span>')+(editing&&sel[0]===side&&sel[1]===i?'<small>Edit frame</small>':'')+'</'+tag+'>';}).join('')+'</div>').join('');
  return '<div class="al-book" style="--al-ratio:'+Number(ratio)+'">'+pages+'</div>';
 };
 function fixtures(){return [['Jasmine','Morning','#bb9677','#5d796c'],['Courtyard','Ceremony','#a76649','#9faaa1'],['Silk','Portraits','#b98586','#7d5b7b'],['Dusk','Reception','#a38248','#586a73']].map(([name,ceremony,a,b],i)=>({id:'sample-'+i,name,ceremony,src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560"><rect width="800" height="560" fill="'+a+'"/><circle cx="570" cy="150" r="95" fill="#ffdea4"/><path d="M0 460 Q280 95 500 380 T800 160 V560H0Z" fill="'+b+'"/></svg>')}));}
@@ -92,9 +92,11 @@ export function mountAlbum(root,ctx={}) {
   // yield. Switching revisions clears the visible proof's image map.
   const pixels=new Map(proofBlobs),ids=Object.keys(p.assets),embedded=new Map();
   if(ids.some(id=>!pixels.get(id)))throw Error('A frozen image is unavailable.');
-  for(const id of ids)embedded.set(id,{...p.assets[id],src:await fileText(pixels.get(id))});
+  for(const id of ids)embedded.set(id,{src:await fileText(pixels.get(id))});
   const r=await fetch(style);if(!r.ok)throw Error('Could not load proof stylesheet.');
-  const html=portableHTML(p,s=>thumb(s,embedded,{ratio:FORMATS[p.snapshot.format].ratio}),await r.text());
+  // Review recipients need an accessible position, not a studio filename.
+  const photoAlt=(side,i)=>'Photo '+(i+1)+(side==='panorama'?' on this spread':' on the '+side+' page');
+  const html=portableHTML(p,s=>thumb(s,embedded,{ratio:FORMATS[p.snapshot.format].ratio,photoAlt}),await r.text());
   if(gone)return;
   download(new Blob([html],{type:'text/html'}),'album-review-r'+p.number+'.html');
   note('Private offline review downloaded. It includes the images; return responses as JSON.');

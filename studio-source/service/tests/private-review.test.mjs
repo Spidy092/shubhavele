@@ -9,7 +9,7 @@ before(async()=>{
  const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')})));
  mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:place,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://accounts.example.test'},serviceBindings:{IDENTITY(request){
  assert.equal(request.url,'https://accounts.example.test/api/auth/get-session');assert.equal(request.method,'GET');assert.equal(request.headers.has('x-test-session'),false);
- const cookie=request.headers.get('cookie')||'',who=({team:'operator-id',a:'photographer-a',b:'photographer-b',pending:'unconfirmed'})[cookie.slice(2)];
+ const cookie=request.headers.get('cookie')||'',who=({team:'operator-id',a:'photographer-a',b:'photographer-b',personal:'fixture-personal-client',pending:'unconfirmed'})[cookie.slice(2)];
  return Response.json(who?{user:{id:who,emailVerified:who!=='unconfirmed'},session:{userId:who,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null);
  }},outboundService:'no-egress'},{name:'no-egress',compatibilityDate:'2026-12-01',modules:true,script:"export default {fetch(r,e){return e.SINK.fetch(r)}}",serviceBindings:{SINK(r){calls.push(r.url);return new Response('No network',{status:502})}}}]}));
  db=await mf.getD1Database('DB',place);bucket=await mf.getR2Bucket('PROOFS',place);
@@ -218,4 +218,57 @@ test('legacy active and revoked studios remain unchanged; an old Worker instant-
    db.prepare("INSERT INTO photo_studio_memberships VALUES('old-write','photographer-a',1,'operator-id','fixture')"),
  ]),/activation is required/);
  assert.equal(await db.prepare("SELECT 1 FROM photo_studios WHERE id='old-write'").first(),null);
+});
+
+test('a client contact and its project review pass do not grant workspace or team authority',async()=>{
+ const {studio,post}=await tree('client-contact-boundary');
+ const root='/api/studios/'+studio.id, memberRoute='/api/team/studios/'+studio.id+'/members';
+ const studioIds=async who=>(await req('/api/session',{who})).content.studios.map(s=>s.id);
+ assert.deepEqual(await studioIds('personal'),[]);
+ assert.deepEqual(await studioIds('team'),[]);
+ assert.ok((await studioIds('a')).includes(studio.id));
+
+ // An existing verified personal account with the same identity label as this client
+ // remains separate. Two ordinary project records for that contact grant nothing.
+ const contact=await post(root+'/clients',{name:'fixture-personal-client'});
+ const projectA=await post(root+'/projects',{clientId:contact.id,name:'Project left'});
+ const projectB=await post(root+'/projects',{clientId:contact.id,name:'Project right'});
+ assert.notEqual(projectA.id,projectB.id);
+ assert.deepEqual(await studioIds('personal'),[]);
+ const assigned=await post(root+'/galleries',{projectId:projectA.id,name:'Project left proof'});
+ const gal=root+'/galleries/'+assigned.id;
+ await post(gal+'/revisions',{expectedVersion:0,items:[{assetId:'A',fileName:'same.png'},{assetId:'B',fileName:'second.png'}]});
+ const other=await post(root+'/galleries',{projectId:projectB.id,name:'Project right proof'});
+ const outside=root+'/galleries/'+other.id;
+ await post(outside+'/revisions',{expectedVersion:0,items:[{assetId:'outside-project',fileName:'same.png'}]});
+ await req(outside+'/proofs/outside-project',{who:'a',method:'PUT',raw:png(),status:201});
+
+ // The same studio and duplicate source filenames are not an authorization boundary.
+ // Only the expressly shared gallery revision and operations are allowed by the pass.
+ const pass=(await post(gal+'/grants',{role:'couple',expiresInHours:24,version:1})).token;
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:201});
+ const granted=await req('/api/review',{who:'personal',token:pass});
+ assert.deepEqual(granted.content.items.map(x=>x.assetId),['A','B']);
+ await req('/api/review/proofs/A',{who:'personal',token:pass});
+ await req('/api/review/proofs/outside-project',{who:'personal',token:pass,status:404});
+ await req('/api/review/picks',{who:'personal',token:pass,method:'PUT',body:{expectedEdition:0,selectedAssetIds:['outside-project']},status:400});
+ await req('/api/review/picks',{who:'personal',token:pass,method:'PUT',body:{expectedEdition:0,selectedAssetIds:['A']}});
+ await req('/api/review/approve',{who:'personal',token:pass,method:'POST',body:{expectedEdition:1},status:201});
+ assert.deepEqual((await req(gal+'/couple-approval',{who:'a'})).content.approval.assetIds,['A']);
+ assert.equal((await req(outside+'/couple-approval',{who:'a'})).content.approval,null);
+
+ // A reviewer cannot enumerate clients, write projects, upload proofs or provision
+ // membership. Being platform team does not grant visibility into a client's photos.
+ for(const who of ['personal','team']){
+  await req(root+'/clients',{who,token:pass,status:404});
+  await req(outside+'/proofs/outside-project',{who,token:pass,status:404});
+  await req(root+'/projects',{who,token:pass,method:'POST',body:{clientId:contact.id,name:'Denied project'},status:404});
+  await req(outside+'/proofs/outside-project',{who,token:pass,method:'PUT',raw:png(),status:404});
+ }
+ await req(memberRoute,{who:'personal',token:pass,method:'POST',body:{subject:'fixture-personal-client'},status:403});
+ await req(memberRoute,{token:pass,method:'POST',body:{subject:'fixture-personal-client'},status:401});
+ assert.deepEqual(await studioIds('personal'),[]);
+ const persisted=(await req(root+'/projects',{who:'a'})).content.projects.filter(r=>r.clientId===contact.id);
+ assert.deepEqual(new Set(persisted.map(r=>r.id)),new Set([projectA.id,projectB.id]));
+ assert.deepEqual((await db.prepare('SELECT subject FROM photo_studio_memberships WHERE studio_id=?').bind(studio.id).all()).results,[{subject:'photographer-a'}]);
 });
