@@ -8,6 +8,25 @@ async function holdCoverTimer(page: Page) {
   await page.clock.pauseAt(new Date('2026-12-22T14:00:00.500Z'));
 }
 
+for (const [width, height] of [[320, 568], [390, 844]]) {
+  test(`Sealed in Gold keeps its original opening action centered while locked at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await holdCoverTimer(page);
+    await page.goto(url);
+    await expect(page.getByRole('dialog', { name: 'Wedding invitation cover' })).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/sig-locked/);
+
+    const layout = await page.locator('.sig-hero [data-open]').evaluate((open) => {
+      const button = open.getBoundingClientRect();
+      const shortcut = document.querySelector('[data-sig-direct-details]')!.getBoundingClientRect();
+      return { center: button.x + button.width / 2, width: button.width, shortcutWidth: shortcut.width };
+    });
+    expect(layout.width).toBeGreaterThan(0);
+    expect(Math.abs(layout.center - width / 2), 'original opening action offset in CSS pixels').toBeLessThan(0.5);
+    expect(layout.shortcutWidth, 'concealed shortcut must not occupy layout').toBe(0);
+  });
+}
+
 test('Sealed in Gold moves focused Skip to permanent details when the timed seal finishes at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await holdCoverTimer(page);
