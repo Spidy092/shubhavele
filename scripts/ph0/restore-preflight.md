@@ -12,11 +12,16 @@ The passing and denial fixtures are in
 
 1. A qualified operator verifies the named source and isolated target in
    the control plane. Use opaque case, tenant, binding and scope references
-   only. Never point the exercise at the sole live stores. Keep customer
-   DB/publication and Photo Studio DB/proof bindings separate.
+   only. Never point the exercise at the sole live stores. Customer invitation
+   inventory must include `DB`, `DRAFTS` (private uploads), `PUBLISHED_HTML`
+   and `PUBLIC_ASSETS` (guest image copies). Photo Studio inventory is its
+   separate `DB` and private `PROOFS`; neither product can substitute the
+   other's records or buckets.
 2. From the source manifest and isolated copy, measure an inventory digest
    and count for each in-scope binding. Use the same measured inventory
-   rules on both sides; counts alone cannot establish equality.
+   rules on both sides; counts alone cannot establish equality. Record measured
+   zero counts and matching digests for genuinely empty bindings; do not omit a
+   binding or treat its unknown state as empty.
 3. Independently of the backup, collect the applicable current denial
    references through the observed coordination barrier. Missing history
    is not an empty list. Replay the corresponding denials on the isolated

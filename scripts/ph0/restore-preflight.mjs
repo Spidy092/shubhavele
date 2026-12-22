@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const roles = Object.freeze({
-  'customer-invitations':['DB','PUBLISHED_HTML'],
+  // Keep in step with the D1 and R2 bindings in the application Worker.
+  // A live HTML object does not contain the private upload or public image bytes.
+  'customer-invitations':['DB','DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS'],
   'photo-studio':['DB','PROOFS'],
 });
 const id = value => typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value);

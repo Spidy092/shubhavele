@@ -1,0 +1,9 @@
+# Phase 8 REQ-064 · Customer restore evidence must include media
+
+Application and restore-checker blobs verified at `1db9bbca17d1650eec148d6b4dfe0fc5710e41e5`; no affected files changed through review `6e72975eec4adb9c348ece5d948e0b03692afebb`.
+
+Before: the offline gate accepted matching customer `DB` and `PUBLISHED_HTML` inventories, plus valid synthetic denial probes, as evidence-complete. The pinned [application bindings](../../../workers/application/wrangler.toml) also store private draft uploads in `DRAFTS` and paid guest image bytes in `PUBLIC_ASSETS`. A bundle missing either can leave intact invitation HTML pointing at missing media.
+
+The gate now requires scoped inventories for all four customer bindings, even if an inventory measures zero objects. Omitting a media binding or disagreeing on its digest blocks the check; Photo Studio remains a separate `DB` and `PROOFS` inventory. The checker still compares supplied evidence as before; it does not perform the restore, measure provider objects, validate external provenance or authorize routing.
+
+Verification: unchanged gate accepted the legacy two-binding evidence in its failing regression. After the fix `node --test scripts/ph0/restore-preflight.test.mjs` passed 10/10, including the local Wrangler binding alignment. Independently, `node --test --test-name-pattern='protected images|Actual local R2 binding|cross-owner draft' tests/application.test.mjs` passed 3/3 with exact pinned sources: local native D1/R2 synthetic uploads, private previews, and published guest asset bytes. These are runtime coverage of the binding need, not a hosted recovery exercise. No customer records, production snapshot, provider access, retention changes, or deployment. Full REQ-064 restore, approved recovery objectives (D23), release roles/retention (D10/D13), and operator sign-off remain open.

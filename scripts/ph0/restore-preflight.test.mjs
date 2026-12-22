@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkRestoreEvidence as check } from './restore-preflight.mjs';
@@ -8,7 +9,7 @@ function fixture(product='customer-invitations') {
   const scope={product,scopeRef:'fixture-scope'};
   const source={groupRef:'fixture-backup',snapshotRef:'fixture-snapshot'};
   const target={groupRef:'fixture-dry-run',routing:'isolated'};
-  const keys=product==='customer-invitations' ? ['DB','PUBLISHED_HTML'] : ['DB','PROOFS'];
+  const keys=product==='customer-invitations' ? ['DB','DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS'] : ['DB','PROOFS'];
   const inventory=keys.map((role,i)=>({
     role,scope,sourceGroupRef:source.groupRef,targetGroupRef:target.groupRef,snapshotRef:source.snapshotRef,
     sourceRef:'fixture-source-'+i,targetRef:'fixture-target-'+i,
@@ -107,4 +108,36 @@ test('CLI exit status fails closed and prints codes without input references',()
     assert.equal(JSON.parse(fail.stdout).status,'blocked');
     assert.doesNotMatch(fail.stdout,/fixture-|not a JSON record/);
   }
+});
+
+test('legacy DB-and-HTML-only customer evidence is incomplete even with matching digests and denial probes',()=>{
+ const legacy=fixture();
+ legacy.inventory=legacy.inventory.filter(entry=>['DB','PUBLISHED_HTML'].includes(entry.role));
+ blocked(legacy,'incomplete-inventory');
+});
+
+test('a measured inventory is required for each private and public media binding',()=>{
+ for(const role of ['DRAFTS','PUBLIC_ASSETS']){
+  const missing=fixture();
+  missing.inventory=missing.inventory.filter(entry=>entry.role!==role);
+  blocked(missing,'incomplete-inventory');
+  const corrupted=fixture(),media=corrupted.inventory.find(entry=>entry.role===role);
+  media.observedDigest='b'.repeat(64);
+  blocked(corrupted,'inventory-mismatch');
+  const empty=fixture(),measured=empty.inventory.find(entry=>entry.role===role);
+  measured.expectedCount=measured.observedCount=0;
+  assert.deepEqual(check(empty),{status:'evidence-complete',codes:[]});
+ }
+});
+
+test('customer inventory scope agrees with the checked local application binding manifest',()=>{
+ const toml=readFileSync(new URL('../../workers/application/wrangler.toml',import.meta.url),'utf8');
+ const blocks=toml.split(/^(\[\[[^\]]+\]\]|\[[^\]]+\])[^\S\r\n]*$/m);
+ const currentBindings=[];
+ for(let n=1;n<blocks.length;n+=2)if(['[[d1_databases]]','[[r2_buckets]]'].includes(blocks[n])){
+  const match=/^binding\s*=\s*"([A-Z_]+)"/m.exec(blocks[n+1]);
+  assert.ok(match,'Every in-scope storage block needs a binding name');
+  currentBindings.push(match[1]);
+ }
+ assert.deepEqual(new Set(currentBindings),new Set(fixture().inventory.map(e=>e.role)));
 });
