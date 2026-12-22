@@ -220,7 +220,7 @@ test('lost checkout response recovers immutable paid order across reload during 
     const req=route.request();
     if(req.method()==='GET')return reply(route,{order:created?{...o,status:paid?'paid':'active',entitled:paid}:null});
     const data=req.postDataJSON();posts.push(data);
-    if(!created){created=true;return route.abort('connectionreset');}
+    if(!created){created=true;return reply(route,{error:'temporary_failure'},503);}
     expect(data.resumeOrderId).toBe(o.orderId);
     paid=true;
     return reply(route,{...o,status:'paid',entitled:true,paymentSessionId:null,paymentMode:'sandbox'});

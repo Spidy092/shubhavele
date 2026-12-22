@@ -322,3 +322,106 @@ test('targeted paid retry honors owner, backoff and exact generation without a n
   assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM publication_jobs').get().n,2);
   assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM entitlements').get().n,1);
 });
+
+// Phase 8 dry run: actual backup bytes and a cold restore, with local stand-ins
+// only. Uses the current publication/D1/R2 contracts; never calls a provider.
+test('Phase 8 disk backup restore smoke preserves active bytes and a newer denial', async t => {
+  const { backup } = await import('node:sqlite');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const started = performance.now();
+  const scratch = fs.mkdtempSync(join(tmpdir(), 'shubhavele-restore-fixture-'));
+  const opened = [];
+  t.after(() => {
+    for (const db of opened) db.close();
+    fs.rmSync(scratch, { recursive: true });
+  });
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const inventory = (bucket, name) => {
+    const file = join(scratch, name + '.json');
+    const payload = Buffer.from(JSON.stringify([...bucket.rows.entries()]), 'utf8');
+    fs.writeFileSync(file, payload, { flag: 'wx' });
+    return { file, digest: digest(payload) };
+  };
+  const recoverBucket = ({ file, digest: expected }) => {
+    const payload = fs.readFileSync(file);
+    assert.equal(digest(payload), expected);
+    const bucket = new R2Harness();
+    bucket.rows = new Map(JSON.parse(payload.toString('utf8')));
+    return bucket;
+  };
+  const restoreDB = (backupPath, expectedHash, name) => {
+    const restoredFile = join(scratch, name + '.sqlite');
+    fs.copyFileSync(backupPath, restoredFile, fs.constants.COPYFILE_EXCL);
+    assert.equal(digest(fs.readFileSync(restoredFile)), expectedHash);
+    const db = new D1Harness();
+    db.sqlite.close();
+    db.sqlite = new DatabaseSync(restoredFile);
+    opened.push(db.sqlite);
+    assert.deepEqual(db.sqlite.prepare('PRAGMA quick_check').all().map(row => row.quick_check), ['ok']);
+    return db;
+  };
+
+  const source = envFixture();
+  opened.push(source.DB.sqlite);
+  await pay(source);
+  const earlierD1 = join(scratch, 'paid-job-before-publish.sqlite');
+  await backup(source.DB.sqlite, earlierD1);
+  const earlierD1Hash = digest(fs.readFileSync(earlierD1));
+
+  assert.deepEqual(await runPublicationJobs(source, { render }), { done: 1 });
+  const active = await exerciseGuest(source);
+  assert.equal(active.status, 200);
+  const approvedBytes = Buffer.from(await active.arrayBuffer());
+  const activeTag = active.headers.get('etag');
+  assert.ok(activeTag);
+  const earlierR2 = inventory(source.PUBLISHED_HTML, 'live-generation-one');
+  const isolatedActive = await exerciseGuest({ PUBLISHED_HTML: recoverBucket(earlierR2) });
+  assert.equal(isolatedActive.status, 200);
+  assert.equal(isolatedActive.headers.get('etag'), activeTag);
+  assert.equal(digest(Buffer.from(await isolatedActive.arrayBuffer())), digest(approvedBytes));
+
+  await unpublish(source);
+  assert.deepEqual(await runPublicationJobs(source, { render }), { done: 1 });
+  const laterD1 = join(scratch, 'after-unpublish.sqlite');
+  await backup(source.DB.sqlite, laterD1);
+  const laterD1Hash = digest(fs.readFileSync(laterD1));
+  const laterR2 = inventory(source.PUBLISHED_HTML, 'tombstone-generation-two');
+
+  // Recover an older queued/paid DB with the separately retained newer denial.
+  const restored = {
+    DB: restoreDB(earlierD1, earlierD1Hash, 'restore-old-with-new-denial'),
+    PUBLISHED_HTML: recoverBucket(laterR2),
+  };
+  assert.notEqual(restored.DB.sqlite, source.DB.sqlite);
+  assert.notEqual(restored.PUBLISHED_HTML.rows, source.PUBLISHED_HTML.rows);
+  assert.deepEqual(
+    await reconcileRestoredPublication(restored, { invitationId: invite, publicId }),
+    { generation: 2, kind: 'tombstone' },
+  );
+  assert.deepEqual(await runPublicationJobs(restored, { render }), { superseded: 1 });
+  assert.deepEqual(restored.PUBLISHED_HTML.writes, []);
+  assert.equal(restored.DB.sqlite.prepare('SELECT order_id FROM entitlements WHERE invitation_id = ?').get(invite).order_id, 'p-order');
+  assert.equal((await status(restored)).state, 'unpublished');
+  for (const options of [
+    {},
+    { method: 'HEAD' },
+    { headers: { 'if-none-match': activeTag, range: 'bytes=0-31' } },
+  ]) {
+    const result = await exerciseGuest(restored, options);
+    assert.equal(result.status, 404);
+    assert.match(result.headers.get('cache-control'), /no-store/);
+  }
+
+  // Reversed recovery order is correctly held. Do not route delivery traffic
+  // to this stale bucket: the delivery Worker deliberately has no DB binding.
+  const quarantine = {
+    DB: restoreDB(laterD1, laterD1Hash, 'restore-new-with-old-live'),
+    PUBLISHED_HTML: recoverBucket(earlierR2),
+  };
+  await assert.rejects(reconcileRestoredPublication(quarantine, { invitationId: invite, publicId }),
+    { code: 'restored-live-object-needs-operator-review' });
+  assert.deepEqual(quarantine.PUBLISHED_HTML.writes, []);
+  t.diagnostic('Two SQLite snapshots, two bucket inventories, and a paid invitation restored with no provider I/O.');
+  t.diagnostic('Synthetic dry-run elapsed ms: ' + Math.round(performance.now() - started));
+});
