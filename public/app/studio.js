@@ -514,21 +514,59 @@ function labeledInput(labelText, value, { multiline = false, field = '', type = 
 function ownerCeremonies() {
   return state.inv?.draft.templateId === 'naadu' ? state.inv.draft.ceremonies : null;
 }
-function ownerCeremonyReady() {
-  const box=$('owner-ceremony-error');
-  const invalid=ownerCeremonies()?.findIndex(c=>c.time&&(!c.date||!plain(c.timeZone).trim()))??-1;
-  if(box){
-    box.textContent=invalid>=0?'Give ceremony '+(invalid+1)+' a date and a named time zone before saving its time.':'';
-    show(box,invalid>=0);
+function ownerCeremonyIssue(ceremony) {
+  const zone=plain(ceremony.timeZone).trim();
+  if(ceremony.time&&!ceremony.date)return ['date','Choose a date before saving this time.'];
+  if(ceremony.time&&!zone)return ['timeZone','Choose a time zone for this time, such as Asia/Kolkata or UTC.'];
+  if(zone){
+    // Match the canonical ceremony contract; freeform abbreviations and offsets are not named zones.
+    const invalid=['timeZone','Enter a named time zone, such as Asia/Kolkata or UTC.'];
+    if(!/^(?:UTC|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/.test(zone))return invalid;
+    try{new Intl.DateTimeFormat('en',{timeZone:zone});}catch{return invalid;}
   }
-  return invalid<0;
+  return null;
+}
+function ownerCeremonyReady({focus=false}={}) {
+  const box=$('owner-ceremony-error');
+  const items=ownerCeremonies()||[];
+  const rows=$('owner-ceremony-list')?.children;
+  let firstInvalid=null, invalid=false;
+  for(const [index,ceremony] of items.entries()){
+    const issue=ownerCeremonyIssue(ceremony),row=rows?.[index];
+    if(issue)invalid=true;
+    const notice=row?.querySelector('[data-ceremony-issue]');
+    if(!notice)continue;
+    const message=issue?.[1]||'';
+    if(notice.textContent!==message)notice.textContent=message;
+    show(notice,Boolean(issue));
+    for(const field of ['date','timeZone']){
+      const input=row.querySelector('[data-field="'+field+'"]');
+      if(!input)continue;
+      if(issue?.[0]===field){
+        input.setAttribute('aria-invalid','true');
+        input.setAttribute('aria-describedby',notice.id);
+        firstInvalid??=input;
+      }else{
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+      }
+    }
+  }
+  if(box){
+    const message=invalid?'Check the messages in your ceremony list before saving.':'';
+    if(box.textContent!==message)box.textContent=message;
+    show(box,invalid);
+  }
+  // Autosave may report a problem but should not interrupt typing elsewhere.
+  if(focus)firstInvalid?.focus();
+  return !invalid;
 }
 function renderOwnerCeremonies(focusId) {
   const panel=$('owner-ceremony-panel'),list=$('owner-ceremony-list'),add=$('owner-add-ceremony');
   if(!panel||!list||!add)return;
   const items=ownerCeremonies();
-  show(panel,Boolean(items));list.replaceChildren();ownerCeremonyReady();
-  if(!items)return;
+  show(panel,Boolean(items));list.replaceChildren();
+  if(!items){ownerCeremonyReady();return;}
   const limit=Number(panel.dataset.limit);
   add.disabled=!Number.isSafeInteger(limit)||limit<1||items.length>=limit;
   for(const [index,entry] of items.entries()){
@@ -543,10 +581,13 @@ function renderOwnerCeremonies(focusId) {
       const b=element('button',label,'studio-button');b.type='button';b.dataset.ceremonyAction=action;b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);actions.append(b);
     };
     btn('Move up','up',index===0);btn('Move down','down',index===items.length-1);btn('Remove','remove');
-    row.append(field('name','title'),field('date','date','date'),zone,field('time','time','time'),field('venue','venue','text',260),toggle,actions);
+    const issue=element('p',null,'studio-notice studio-error');
+    issue.id='owner-ceremony-issue-'+n;issue.dataset.ceremonyIssue='';issue.hidden=true;
+    row.append(field('name','title'),field('date','date','date'),zone,field('time','time','time'),field('venue','venue','text',260),toggle,issue,actions);
     list.append(row);
   }
   if(!items.length)list.append(element('li','No ceremonies yet.','studio-small'));
+  ownerCeremonyReady();
   if(focusId!==undefined)([...list.children].find(li=>li.dataset.ceremony===focusId)?.querySelector('[data-field="title"]')||add).focus();
 }
 function ownerCeremonyChange(event) {
@@ -1253,6 +1294,7 @@ $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
+  if(!ownerCeremonyReady({focus:true})){setSave('Not saved');return;}
   void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved);
 });
 $('cover-file').addEventListener('change', (event) => {
