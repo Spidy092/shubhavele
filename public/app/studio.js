@@ -380,7 +380,7 @@ function renderEditor({ focus = false } = {}) {
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
   renderCover();
-  renderSections();
+  renderSections({ resetUndo: true });
   renderPublication();
   renderPreviews();
   show($('conflict'), Boolean(state.saveConflict));
@@ -574,7 +574,39 @@ function renderCover() {
   show($('cover-remove'), has);
 }
 function sectionFinder(id) { return state.inv?.draft.sections.find((s) => s.id === id); }
-function renderSections() {
+// Last deletion is private to this mounted draft and tab. Never store it across
+// sessions or apply it to a freshly fetched version of the invitation.
+let removedSection = null;
+function currentSectionUndo() {
+  return removedSection && removedSection.inv === state.inv && state.user?.emailVerified === true &&
+    removedSection.owner === state.user.id ? removedSection : null;
+}
+function renderSectionUndo() {
+  const entry = currentSectionUndo(), status = $('section-undo-status');
+  if (status) status.textContent = entry ? 'Section deleted. You can undo it in this tab before leaving this invitation.' : '';
+  show($('section-undo'), Boolean(entry));
+}
+function undoSectionDeletion() {
+  const entry = currentSectionUndo();
+  if (!entry) return;
+  if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
+  const { section, beforeId, afterId, index } = entry;
+  const sections = state.inv.draft.sections;
+  if (sections.length >= 32) { tell('error', 'There is no room to restore this section. An invitation can have up to 32 sections.'); return; }
+  if (sections.some(s => s.id === section.id)) { removedSection = null; renderSectionUndo(); return; }
+  const before = sections.findIndex(s => s.id === beforeId), after = sections.findIndex(s => s.id === afterId);
+  // Reinsert near surviving neighbors without reverting later edits or moves.
+  const position = after >= 0 && before < after ? after : before >= 0 && after < 0 ? before + 1 : Math.min(index, sections.length);
+  sections.splice(position, 0, section);
+  removedSection = null;
+  touch(); renderSections();
+  const restored = [...$('section-list').children].find(li => li.dataset.section === section.id);
+  restored?.querySelector('[data-field="title"]')?.focus();
+  tell('status', 'Section restored to your draft.');
+}
+function renderSections({ resetUndo = false } = {}) {
+  if (resetUndo) removedSection = null;
+  renderSectionUndo();
   const list = $('section-list');
   list.replaceChildren();
   if (!state.inv) return;
@@ -599,7 +631,7 @@ function renderSections() {
     const row = element('div', null, 'studio-actions');
     const up = sectionButton('Move up', 'section-up', id);
     const down = sectionButton('Move down', 'section-down', id);
-    const remove = sectionButton('Remove', 'section-remove', id);
+    const remove = sectionButton('Delete section', 'section-remove', id);
     up.disabled = index === 0;
     down.disabled = index === sections.length - 1;
     row.append(up, down, remove);
@@ -669,7 +701,10 @@ function changeSections(action, id, index) {
   else if (action === 'section-image-remove') sec.imageAssetId = '';
   else if (action === 'gallery-remove' && sec.images?.[index]) sec.images.splice(index, 1);
   else if (action === 'section-remove') {
-    if (!window.confirm('Remove this section from your draft?')) return;
+    if (state.uploading) { tell('status', 'Wait for the image upload to finish before deleting a section.'); return; }
+    if (!window.confirm('Delete this section from the draft? To keep it without showing it, uncheck Show this section instead.')) return;
+    removedSection = { inv: state.inv, owner: state.user?.id, section: clone(sec), index: i,
+      beforeId: sections[i - 1]?.id, afterId: sections[i + 1]?.id };
     sections.splice(i, 1);
     to = -1;
   } else {
@@ -678,6 +713,10 @@ function changeSections(action, id, index) {
   if (to >= 0 && to !== i) sections.splice(to, 0, ...sections.splice(i, 1));
   touch();
   renderSections();
+  if (to === -1 && currentSectionUndo() && $('undo-section-delete')) {
+    $('undo-section-delete').focus();
+    return;
+  }
   const card = [...$('section-list').children].find((li) => li.dataset.section === id);
   (card?.querySelector('[data-field="title"]') || $('add-section').elements.namedItem('type')).focus();
 }
@@ -1185,6 +1224,8 @@ $('owner-add-ceremony')?.addEventListener('click',addOwnerCeremony);
 $('owner-ceremony-list')?.addEventListener('input',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
+$('undo-section-delete')?.addEventListener('click', undoSectionDeletion);
+window.addEventListener('pagehide', () => { removedSection = null; renderSectionUndo(); });
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
