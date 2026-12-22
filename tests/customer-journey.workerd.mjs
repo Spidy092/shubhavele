@@ -99,6 +99,8 @@ export default {fetch(req,env,ctx){
   const checkoutHtml=await preview.text();
   for(const tag of ['main','style'])assert.ok(extract(checkoutHtml,tag));
   assert.match(checkoutHtml,/Invitation fixture before payment/);
+  const checkoutRevision=await db.prepare('SELECT snapshot FROM revisions WHERE id=? AND invitation_id=?').bind(initial.revisionId,draft.id).first();
+  assert.deepEqual(JSON.parse(checkoutRevision.snapshot)._versions,{schema:1,template:1,renderer:1});
   assert.doesNotMatch(checkoutHtml,/Private rehearsal fixture|Private ceremony fixture/);
   const head=await request(checkoutPreview,undefined,'HEAD');
   assert.equal(head.status,200);assert.equal(await head.text(),'');
@@ -147,6 +149,20 @@ export default {fetch(req,env,ctx){
   const startGuest=performance.now();
   const maxHtml=await(await guest.fetch(origin+published.url)).text();
   assert.match(maxHtml,/Large fixture/);
+  // A separate old-style mutable draft has no pin; its first freeze is still Woodland v1.
+  const woodlandCreated=await request('/api/invitations',{templateId:'woodland-birthday'});assert.equal(woodlandCreated.status,201);
+  const woodland=await woodlandCreated.json();
+  assert.equal(Object.hasOwn(woodland.draft,'_versions'),false);
+  const woodlandSave=await request('/api/invitations/'+woodland.id,{version:woodland.version,draft:{...woodland.draft,title:'Synthetic birthday version fixture'}},'PUT');
+  assert.equal(woodlandSave.status,200);
+  const woodlandGrant=await request('/api/invitations/'+woodland.id+'/previews',{idempotencyKey:'woodland-version-preview',memberEmails:[]});assert.equal(woodlandGrant.status,201,await woodlandGrant.clone().text());
+  const woodlandRevision=await db.prepare('SELECT snapshot FROM revisions WHERE invitation_id=?').bind(woodland.id).first();
+  const woodlandSnapshot=JSON.parse(woodlandRevision.snapshot);
+  assert.equal(woodlandSnapshot.templateId,'woodland-birthday');
+  assert.deepEqual(woodlandSnapshot._versions,{schema:1,template:1,renderer:1});
+  const woodlandHTML=await (await request((await woodlandGrant.json()).url)).text();
+  assert.match(woodlandHTML,/data-template="woodland-birthday" data-layout="storybook"/);
+  assert.match(woodlandHTML,/Synthetic birthday version fixture/);
   assert.equal((maxHtml.match(/<section/g)||[]).length>=32,true);
   t.diagnostic('32-section escape-heavy fixture: '+new TextEncoder().encode(maxHtml).length+
     ' bytes; local publish plus guest '+(performance.now()-startPublish).toFixed(1)+' ms wall; guest including body '+(performance.now()-startGuest).toFixed(1)+' ms wall. No deployed CPU or memory measurement.');

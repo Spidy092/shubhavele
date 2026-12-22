@@ -1,4 +1,5 @@
-import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES, INVITATION_SCHEMA_VERSION, INVITATION_RENDERER_VERSION, INVITATION_TEMPLATE_VERSION } from '../shared/invitations.mjs';
+import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
+import { currentTemplatePins, compatibleRevisionPins } from './template-version.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import * as payments from './payments.mjs';
@@ -72,7 +73,10 @@ async function claimLocalDraft(request,env,identity){
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
 }
 async function freeze(env,row){
- const snapshot={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:{schema:INVITATION_SCHEMA_VERSION,template:INVITATION_TEMPLATE_VERSION,renderer:INVITATION_RENDERER_VERSION}};
+ const draft=normalized(JSON.parse(row.draft),row.template_id,true);
+ const pins=currentTemplatePins(draft.templateId);
+ if(!pins)fail(409,'revision_requires_compatible_renderer');
+ const snapshot={...draft,_versions:pins};
  // Refuse an unrenderable revision before opening checkout. Use a conservative
  // per-asset URL placeholder to leave room for the final retained asset URLs.
  const estimate=renderInvitationHtml(snapshot,{mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
@@ -152,7 +156,7 @@ async function storeMedia(env,request,row){
 }
 function checkedRevisionDraft(snapshot){
  const draft=JSON.parse(snapshot);
- if(draft._versions?.schema!==INVITATION_SCHEMA_VERSION||draft._versions?.renderer!==INVITATION_RENDERER_VERSION||draft._versions?.template!==INVITATION_TEMPLATE_VERSION)fail(409,'revision_requires_compatible_renderer');
+ if(!compatibleRevisionPins(draft))fail(409,'revision_requires_compatible_renderer');
  return draft;
 }
 async function publishedRender(env,{invitationId,revisionId}){
