@@ -9,6 +9,7 @@ own fixture identity and store.
 |---|---|
 | Customer sign-up, local draft claim and preview, paid publishing and same-link republish | `npm run test:customer` includes `tests/customer-journey.workerd.mjs`; native local auth/D1/R2, Cashfree mocked. |
 | Catalogue → owner claim → synthetic TEST provider return → frozen signed-out invitation | `node --test tests/catalogue-owner-browser.test.mjs` uses the compiled Astro site and native Workerd/D1/R2; only the gateway, SDK and email delivery are simulated. |
+| Reopen an owned draft outside the recent list; preserve same denial for another account and a missing ID | `node --test tests/owner-editor-deep-links.browser.test.mjs` uses compiled Studio, local Workerd/D1 and synthetic sessions. |
 | Real local verification/session gate before purchased studio activation | `node --test tests/studio-auth-boundary.workerd.test.mjs`; Better Auth with local email fixture, not actual provider mail. |
 | Actual team/owner desk, link issuance and private couple approval → exact-file receipt | `staff-browser.cjs` via `phase8-local.sh`; same-origin local fixture, no live provider. |
 | Separate invitation/photo approvals and workspaces; approved selection pin and immutable layout | Four focused Workerd/D1 tests via `phase8-local.sh`; album pin/layout use opt-in fixture schemas. |
