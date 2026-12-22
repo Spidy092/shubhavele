@@ -12,3 +12,20 @@ Run: node --test studio-source/processing/tests/processor-evidence.test.mjs
 Before integrating: settle D21 privacy, compatibility/coverage evidence and approved processors; D22 charge authorization, plan limits and fallback approvals; the transactional generation/outbox effect and worker lease; how a fresh shutdown proof is recorded and invalidated; and LIVE-07 consent, LIVE-05/11 private delivery/revocation, and LIVE-13 operations. No actual cutoff, automatic fallback, or handover rule is selected here. Keep field rows Not run until independently qualified.
 
 Malformed fixture checks also reject sparse asset-ID lists before they can certify a result.
+
+## Synthetic durable generation fixture
+
+Run on Node with built-in SQLite (verified on Node 24):
+`node --test studio-source/processing/tests/*.test.mjs`.
+
+The test-only adapter uses a disposable on-disk SQLite database and opaque
+fixture IDs. It validates atomic generation/lease checks and one durable
+receipt per scoped source-version, operation and compatibility profile.
+Independent processes race for a lease, complete the same lease, and race a
+cutover against completion. Old receipts can remain in the audit but are no
+longer current after a cutover. Reopen the database to check exact replay.
+The fixture does not elect a live route or grant delivery; it is not a D1
+migration, production protocol, privacy retention choice, or proof of
+remote index readiness. Disabled is terminal in this fixture only; re-enable
+and rescheduling of suppressed work are not evaluated. No deployment or live
+acceptance is implied.
