@@ -64,3 +64,61 @@ test('normal browser: latest text survives reload locally and stays unsent until
   expect(trace.writes).toEqual([]);
   expect(trace.outbound).toEqual([]);
 });
+
+async function refuseGuestDraftWrites(page:Page,hidePrevious=false){
+  await page.evaluate(({key,hidePrevious})=>{
+    const write=Storage.prototype.setItem,read=Storage.prototype.getItem;
+    let faulted=false;
+    Storage.prototype.setItem=function(name,value){
+      if(name===key){faulted=true;throw new DOMException('Synthetic quota exhaustion','QuotaExceededError');}
+      return write.call(this,name,value);
+    };
+    Storage.prototype.getItem=function(name){
+      if(name===key&&faulted&&hidePrevious)throw new DOMException('Synthetic storage denial','SecurityError');
+      return read.call(this,name);
+    };
+  },{key:localDraftKey,hidePrevious});
+}
+
+test('a late quota rejection explains that the known last saved version will return on refresh',async({page})=>{
+  const trace=await guest(page);
+  const title=page.locator('#guest-title');
+  await title.fill('Previously saved guest draft');
+  await expect(page.locator('#guest-save-status')).toHaveText('Saved on this device');
+  const previous=await page.evaluate(key=>localStorage.getItem(key),localDraftKey);
+  expect(previous).toContain('Previously saved guest draft');
+
+  await refuseGuestDraftWrites(page);
+  await title.fill('New preview text unsaved ಕನ್ನಡ');
+  await expect(page.locator('#guest-save-status')).toHaveText('Latest changes not saved');
+  await expect(page.locator('#guest-error')).toContainText('The last saved version is still on this device. If you refresh now, your latest edits won’t be included.');
+  await expect(page.locator('#guest-sign-in')).toBeDisabled();
+  await expect(page.locator('#guest-claim')).toBeHidden();
+  await page.getByRole('button',{name:'Preview invitation',exact:true}).click();
+  await expect(page.frameLocator('#guest-preview').getByText('New preview text unsaved ಕನ್ನಡ',{exact:true})).toBeVisible();
+  expect(await page.evaluate(key=>localStorage.getItem(key),localDraftKey)).toBe(previous);
+  await page.reload();
+  await expect(title).toHaveValue('Previously saved guest draft');
+  await expect(page.locator('#guest-sign-in')).toBeEnabled();
+  expect(trace.writes).toEqual([]);
+  expect(trace.outbound).toEqual([]);
+});
+
+for(const prior of ['no-saved-copy','cannot-recheck-copy'] as const){
+  test(prior+': a quota rejection does not promise a previous snapshot',async({page})=>{
+    const trace=await guest(page);
+    const title=page.locator('#guest-title');
+    if(prior==='cannot-recheck-copy'){
+      await title.fill('A previous title');
+      await expect(page.locator('#guest-save-status')).toHaveText('Saved on this device');
+    }
+    await refuseGuestDraftWrites(page,prior==='cannot-recheck-copy');
+    await title.fill('Unconfirmed current edits');
+    await expect(page.locator('#guest-save-status')).toHaveText('Latest changes not saved');
+    await expect(page.locator('#guest-error')).toHaveText('Couldn’t save these details to the browser.');
+    await expect(title).toHaveValue('Unconfirmed current edits');
+    await expect(page.locator('#guest-sign-in')).toBeDisabled();
+    expect(trace.writes).toEqual([]);
+    expect(trace.outbound).toEqual([]);
+  });
+}

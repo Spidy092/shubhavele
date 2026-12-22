@@ -93,6 +93,10 @@ function start(){
   };
   const tx=fn=>navigator.locks.request(key,{mode:'exclusive'},fn);
   const same=(a,b)=>a?.id===b?.id&&a?.version===b?.version;
+  function lastSavedDraftStillHere(){
+    if(!storage||!view)return false;
+    try{return JSON.stringify(read())===JSON.stringify(view);}catch{return false;}
+  }
   function controls(){
     const mismatch=Boolean(view?.pending&&view.pending.owner!==owner());
     locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
@@ -196,7 +200,11 @@ function start(){
         unsaved=false;note('Saved on this device');alert();
       }catch(e){
         unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
-        alert(conflict?'This draft changed in another tab. Reload before saving again.':e.message==='date_required'?'Add an event date before entering a time.':'Couldn’t save these details to the browser.');
+        const priorStillSaved=e.name==='QuotaExceededError'&&lastSavedDraftStillHere();
+        alert(conflict?'This draft changed in another tab. Reload before saving again.':
+          e.message==='date_required'?'Add an event date before entering a time.':
+          priorStillSaved?'Browser storage is full. The last saved version is still on this device. If you refresh now, your latest edits won’t be included.':
+          'Couldn’t save these details to the browser.');
       }
       controls();
     });
