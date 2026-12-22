@@ -13,7 +13,18 @@ export const clients=()=>read('clients',[]);
 export const getActive=()=>read('active','');
 export const setActive=(id)=>write('active',id);
 export const fresh=(prefix)=>prefix+'-'+crypto.randomUUID();
-export function updateProject(p){const all=projects();const n=all.findIndex(i=>i.id===p.id);if(n<0)all.push(p);else all[n]=p;write('projects',all)}
+export function createProject(p){
+ const all=projects();
+ if(all.some(row=>row.id===p.id))throw Error('This project already exists.');
+ write('projects',[...all,p]);
+}
+export function updateProject(p){
+ return projectWrite(p.id,()=>{
+  const all=projects(),index=all.findIndex(row=>row.id===p.id);
+  if(index<0)throw Error('This project is no longer available. Open Projects and choose another project.');
+  all[index]=p;write('projects',all);
+ });
+}
 export function updateClient(c){const all=clients();const n=all.findIndex(i=>i.id===c.id);if(n<0)all.push(c);else all[n]=c;write('clients',all)}
 export function removeClient(id){if(projects().some(p=>p.clientId===id))throw new Error('Unlink this client from their projects first.');write('clients',clients().filter(c=>c.id!==id))}
 let database;
