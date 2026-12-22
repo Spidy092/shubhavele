@@ -7,14 +7,17 @@ import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { readAuthEmail } from '../workers/application/auth-email.mjs';
 
-// Fixture transport only: the synthetic browser origin sends auth requests through a
-// Worker service binding and studio requests to the actual studio Worker. No hosted route,
-// cookie Domain, sign-in UI, email provider, or resource ID comes from this test.
+// Fixture transport only: the synthetic browser origin routes account/invitation requests
+// through the application Worker and Studio requests through the Studio Worker. The latter
+// uses the same app service binding for identity; no hosted route or external provider is used.
 const origin = 'https://localhost:8788';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const binding = {
   APP_ORIGIN: origin, APP_ENV: 'development', AUTH_LOCAL_DEV: 'true', AUTH_EMAIL_MODE: 'capture',
   AUTH_EMAIL_OUTBOX_KEY: randomBytes(36).toString('hex'), BETTER_AUTH_SECRET: randomBytes(36).toString('hex'),
+  MAX_UPLOAD_BYTES:'500000', MAX_IMAGE_DIMENSION:'1000', MAX_IMAGES_PER_INVITATION:'3',
+  SHARED_PREVIEW_POLICY:JSON.stringify({scope:'account',recipientVerification:'verified-email',ownerCounts:false,
+    pendingReserves:true,replacements:false,clock:'issuance',replenish:false}),
 };
 const files = ['worker.mjs', 'owner-activation.mjs', 'desk.mjs', 'recipient.mjs', 'review.mjs', 'images.mjs'];
 const entry = `import studio from './worker.mjs';
@@ -26,10 +29,11 @@ export default {fetch(request,env) {
     return studio.fetch(req,path.endsWith('missing')?{DB:env.DB,AUTH_ORIGIN:env.AUTH_ORIGIN}:
       {DB:env.DB,IDENTITY:env.IDENTITY,AUTH_ORIGIN:env.AUTH_ORIGIN+'/'});
   }
-  if (path.startsWith('/api/auth/')) return env.IDENTITY.fetch(request);
+  if (path.startsWith('/api/auth/') || path==='/api/invitations' || path.startsWith('/api/invitations/') ||
+      path.startsWith('/preview/') || path.startsWith('/share-preview/')) return env.IDENTITY.fetch(request);
   return studio.fetch(request,env);
 }};`;
-const auth = `import {handleAuth} from './workers/application/auth.mjs';export default {fetch:handleAuth};`;
+const customer = `export { default } from './workers/application/index.mjs';`;
 
 async function migrate(db, directory, files) {
   for (const file of files) {
@@ -39,8 +43,8 @@ async function migrate(db, directory, files) {
   }
 }
 
-test('actual Better Auth email verification and host-only session gate purchased Photo Studio activation', async t => {
-  const { outputFiles } = await build({stdin:{contents:auth,resolveDir:root},bundle:true,write:false,
+test('verified Photo Studio activation and team withdrawal leave the owner\'s frozen personal invitation intact', async t => {
+  const { outputFiles } = await build({stdin:{contents:customer,resolveDir:root},bundle:true,write:false,
     platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
   const modules = await Promise.all(files.map(async path=>({type:'ESModule',path,
     contents:await readFile(new URL('../studio-source/service/'+path, import.meta.url),'utf8')})));
@@ -51,8 +55,8 @@ test('actual Better Auth email verification and host-only session gate purchased
       d1Databases:{DB:'empty-studio-fixture'},r2Buckets:{PROOFS:'empty-proof-fixture'},
       bindings:{AUTH_ORIGIN:origin},serviceBindings:{IDENTITY:'auth-service'},outboundService:'disabled-egress'},
     {name:'auth-service',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
-      modules:[{type:'ESModule',path:'auth.mjs',contents:outputFiles[0].text}],
-      d1Databases:{DB:'empty-auth-fixture'},bindings:binding,outboundService:'disabled-egress'},
+      modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
+      d1Databases:{DB:'empty-auth-fixture'},r2Buckets:{DRAFTS:'empty-invitation-fixture'},bindings:binding,outboundService:'disabled-egress'},
     {name:'disabled-egress',compatibilityDate:'2026-12-10',modules:true,
       script:'export default {fetch(request,env){return env.RECORD.fetch(request)}}',
       serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}},
@@ -60,7 +64,7 @@ test('actual Better Auth email verification and host-only session gate purchased
   t.after(async()=>{await locals.dispose();assert.deepEqual(egress,[]);});
   const authDb=await locals.getD1Database('DB','auth-service');
   const studioDb=await locals.getD1Database('DB','studio-entry');
-  await migrate(authDb,'../workers/application/migrations/',['0001_auth.sql']);
+  await migrate(authDb,'../workers/application/migrations/',['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql']);
   await migrate(studioDb,'../studio-source/service/migrations/',['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']);
 
   function browser(label) {
@@ -74,7 +78,7 @@ test('actual Better Auth email verification and host-only session gate purchased
         redirect:'manual',headers:{...(method==='GET'?{}:{Origin:origin}),...(body===undefined||opts.raw?{}:{'content-type':'application/json'}),
         ...(cookie?{cookie}:{}),...opts.headers},...(body===undefined?{}:{body:opts.raw?body:JSON.stringify(body)})});
       const type=result.headers.get('content-type')??'';
-      const data=type.includes('application/json')?await result.json():await result.text();
+      const data=opts.binary?Buffer.from(await result.arrayBuffer()):type.includes('application/json')?await result.json():await result.text();
       if(opts.status!==undefined)assert.equal(result.status,opts.status,path);
       const value=result.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token='));
       if(value){
@@ -144,6 +148,40 @@ test('actual Better Auth email verification and host-only session gate purchased
   await personal.fetch('/api/studio-activation/consume',{token},{status:409});
   await verify(owner.email); await owner.login({status:200});
   assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+
+  // This is the same verified subject's ordinary *personal* invitation, stored
+  // by the actual customer app before they activate the separately purchased Studio.
+  const direct=(await owner.fetch('/api/invitations',{templateId:'classic-ivory'},{status:201})).data;
+  const directPath='/api/invitations/'+direct.id;
+  const personalPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQy9sHAAH4AUsjwV/pAAAAAElFTkSuQmCC','base64');
+  const image=(await owner.fetch(directPath+'/uploads',personalPng,{status:201,raw:true,headers:{'Content-Type':'image/png'}})).data;
+  const savePersonal=async(row,title)=>(await owner.fetch(directPath,{version:row.version,draft:{...row.draft,title,
+    eventDate:'2028-02-29',coverImageAssetId:image.id,coverImageAlt:'Fictional personal illustration'}},{method:'PUT',status:200})).data;
+  const frozenDraft=await savePersonal(direct,'Fictional personal frozen invitation');
+  const preview=(await owner.fetch(directPath+'/previews',{idempotencyKey:'personal-freeze-before-activation',memberEmails:[]},{status:201})).data;
+  const personalDraft=await savePersonal(frozenDraft,'Fictional later private edits');
+  const previewMedia=preview.url+'media/'+image.id;
+  const personalSnapshot=async()=>{
+    const grant=await owner.fetch(preview.url,undefined,{status:200});
+    const photo=await owner.fetch(previewMedia,undefined,{status:200,binary:true});
+    assert.match(grant.result.headers.get('cache-control'),/private, no-store/);
+    assert.match(photo.result.headers.get('cache-control'),/private, no-store/);
+    return {
+      draft:(await owner.fetch(directPath,undefined,{status:200})).data,
+      grants:(await owner.fetch(directPath+'/previews',undefined,{status:200})).data.previews,
+      html:grant.data,
+      image:photo.data,
+      stored:(await authDb.prepare('SELECT owner_id,revision_id,expires_at,html_key FROM preview_grants WHERE invitation_id=? AND id=?').bind(direct.id,preview.id).first()),
+    };
+  };
+  const preActivation=await personalSnapshot();
+  assert.deepEqual(preActivation.draft,personalDraft);
+  assert.match(preActivation.html,/Fictional personal frozen invitation/);
+  assert.doesNotMatch(preActivation.html,/Fictional later private edits/);
+  assert.deepEqual(preActivation.image,personalPng);
+  assert.equal(preActivation.grants.length,1);
+  assert.equal(preActivation.stored.owner_id,ownerId);
+  assert.equal(preActivation.stored.expires_at,preview.expiresAt);
   await owner.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
   await owner.fetch('/api/studio-activation/consume',{token:originalToken},{status:409});
   const confirmations=await Promise.all([
@@ -179,6 +217,7 @@ test('actual Better Auth email verification and host-only session gate purchased
 
   // Legitimate review pass issued by the activated Studio owner. Revoking only
   // their Studio membership must withdraw it without deleting their identity/proof.
+  assert.deepEqual(await personalSnapshot(),preActivation,'activating Studio does not mutate the existing personal preview');
   const studioPath='/api/studios/'+s.id;
   const client=(await owner.fetch(studioPath+'/clients',{name:'Fictional review client'},{status:201})).data;
   const project=(await owner.fetch(studioPath+'/projects',{name:'Fictional project',clientId:client.id},{status:201})).data;
@@ -214,6 +253,8 @@ test('actual Better Auth email verification and host-only session gate purchased
     assert.match(result.headers.get('cache-control'),/private, no-store/);
     assert.doesNotMatch(await result.text(),/Fictional review gallery|synthetic\.png/);
   }
+  assert.deepEqual(await personalSnapshot(),preActivation,'withdrawing Studio must leave the personal draft, frozen HTML, image and expiry unchanged');
+  assert.equal(await authDb.prepare('SELECT count(*) AS n FROM payment_orders').first('n'),0);
   const {data:withdrawn}=await operator.fetch(activationPath,undefined,{status:200});
   assert.equal(withdrawn.activationStatus,'revoked');
   assert.equal((await studioDb.prepare('SELECT count(*) AS n FROM photo_proofs WHERE studio_id=? AND gallery_id=?')
