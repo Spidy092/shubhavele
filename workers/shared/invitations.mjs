@@ -406,6 +406,26 @@ h1{font-weight:800;font-style:italic;color:var(--trim)}
 `;
 
 /** Render isolated guest HTML. Expiry/payment/capability checks belong to the calling route. */
+// Only the authenticated saved-draft route supplies this structured notice. None
+// of the data becomes markup unless the link is a tightly scoped relative href.
+const OWNER_COMPARE_CSS='.owner-compare{max-width:68rem;margin:1rem auto;padding:1rem;border:1px solid #744955;border-radius:.5rem;background:#fff7ee;color:#301e25}.owner-compare p,.owner-compare details{margin:.4rem 0}.owner-compare a{color:#622740;font-weight:700;text-decoration:underline}.owner-compare :focus-visible{outline:2px solid currentColor;outline-offset:.3rem}@media print{.owner-compare{display:none}}';
+function ownerCompareNotice(view){
+  if(!view||typeof view.href!=='string'||!/^\/preview\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/(?:\?compare=[a-z0-9-]{1,64}&v=[1-9][0-9]*)?$/.test(view.href))return "";
+  const name=escape(view.targetName), href=escape(view.href);
+  if(!view.active)return '<aside class="owner-compare" aria-label="Private design comparison">'+
+    (view.stale?'<p><strong>Your saved draft changed.</strong> This is the current draft. Open a fresh comparison below.</p>':'')+
+    '<p><a href="'+href+'">Compare with '+name+'</a> using this saved draft.</p><p>Private layout preview only. Nothing is applied, shared or published.</p></aside>';
+  const sections=view.retainedSections.filter(s=>SECTION_TYPES.includes(s.type)).map(s=>
+    '<li>'+escape(SECTION_TITLE[s.type]||s.type)+(s.enabled?'':' (hidden)')+'</li>').join('');
+  const omitted=view.sourceOnlyCeremonies?'<p><strong>Not shown:</strong> Naadu ceremony programme ('+
+    escape(view.sourceOnlyCeremonies)+' '+(view.sourceOnlyCeremonies===1?'entry':'entries')+'). It is still saved in Naadu.</p>':'<p>No sections from the saved draft were omitted by this comparison.</p>';
+  return '<aside class="owner-compare" aria-label="Private design comparison"><p><strong>'+name+' comparison</strong></p>'+
+    '<p>Private layout preview only. Demo animations are not included. Your saved draft, payment and published invitation are unchanged.</p>'+
+    '<p><a href="'+href+'">Back to original preview</a></p>'+omitted+
+    '<details><summary>What carries over in this preview</summary><p>Invitation details, cover image and the sections below. Hidden sections stay hidden.</p>'+
+    (sections?'<ul>'+sections+'</ul>':'<p>No optional sections are saved.</p>')+'</details></aside>';
+}
+
 export function renderInvitationHtml(snapshot, options = {}) {
   const data = normalizeInvitation(snapshot, { requireTitle: options.requireTitle !== false });
   const theme = INVITATION_TEMPLATES[data.templateId];
@@ -422,6 +442,7 @@ export function renderInvitationHtml(snapshot, options = {}) {
   const record = theme.layout === "record";
   const renderDetails = details.length || directions ? `<section${record ? ' id="programme" tabindex="-1"' : ""} class="details" aria-labelledby="event-details"><h2 id="event-details">Event details</h2>${details.length ? `<dl class="detail-grid">${details.join("")}</dl>` : ""}${directions}</section>` : "";
   const notice = preview ? `<p class="notice">Invitation preview${expiryText(expiresAt)}</p>` : "";
+  const comparison = preview ? ownerCompareNotice(options.ownerComparison) : "";
   const sections = data.sections.map((section) => renderSection(section, mediaUrl)).join("");
   return `<!doctype html>
 <html lang="en" style="${colors}" data-template="${escape(theme.id)}" data-layout="${escape(theme.layout)}">
@@ -432,11 +453,11 @@ export function renderInvitationHtml(snapshot, options = {}) {
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escape(title)}</title>
-<style>${CSS}${record ? RECORD_CSS : ""}</style>
+<style>${CSS}${record ? RECORD_CSS : ""}${comparison ? OWNER_COMPARE_CSS : ""}</style>
 </head>
 <body>
 <a class="skip" href="#invitation">Skip to invitation</a>
-${notice}
+${notice}${comparison}
 <main id="invitation" class="wrapper">
 <header class="hero${coverImage ? " has-cover" : ""}">
   <div class="hero-copy">

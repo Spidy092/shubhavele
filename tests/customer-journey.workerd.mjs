@@ -44,7 +44,7 @@ export default {fetch(req,env,ctx){
 }};
 `;
  const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
- const mf=new Miniflare(convertV4MiniflareOptions({workers:[
+ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
   {name:'journey-app',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,d1Databases:{DB:'journey-db'},r2Buckets:{DRAFTS:'journey-drafts',PUBLISHED_HTML:'journey-live',PUBLIC_ASSETS:'journey-assets'}},
   {name:'journey-delivery',compatibilityDate:'2026-12-01',modules:[{type:'ESModule',path:'guest.mjs',contents:await fs.readFile('workers/delivery/index.mjs','utf8')}],r2Buckets:{PUBLISHED_HTML:'journey-live'}}
  ]}));
@@ -67,7 +67,8 @@ export default {fetch(req,env,ctx){
   assert.equal(identity.emailVerified,true);
   const claimInput={templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501234',expectedOwnerId:identity.id,
    draft:{templateId:'naadu',title:'Naadu private draft fixture',celebrants:'ಮೀರಾ ಮತ್ತು ಕಿರಣ್',
-    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'}],
+    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'},
+      {id:'note-retained',type:'text',title:'Retained directions fixture',text:'The east entrance'}],
    ceremonies:[{id:'greeting',enabled:true,title:'Fictional Mehendi',date:'2028-02-14',time:'17:30',timeZone:'Asia/Kolkata',venue:'Fictional hall'},{id:'private-gathering',enabled:false,title:'Private ceremony fixture'}]}};
   const created=await request('/api/invitations/claim-local',claimInput);assert.equal(created.status,201,await created.clone().text());
   let draft=await created.json();const route='/api/invitations/'+draft.id;
@@ -76,8 +77,46 @@ export default {fetch(req,env,ctx){
   assert.equal((await (await request('/api/invitations')).json()).invitations.length,1);
   const privatePreview=await request('/preview/'+draft.id+'/');assert.equal(privatePreview.status,200);
   const html=await privatePreview.text();assert.match(html,/Naadu private draft fixture/);assert.doesNotMatch(html,/Private rehearsal fixture/);
+  const originalPreview='/preview/'+draft.id+'/';
+  const compareUrl=version=>originalPreview+'?compare=classic-ivory&v='+version;
+  const comparedVersion=draft.version;
+  const snapshotState=async()=>Promise.all(['invitations','revisions','payment_orders','entitlements','preview_grants','publication_jobs'].map(table=>
+   db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all().then(r=>r.results)));
+  const beforeComparison=await snapshotState();
+  assert.match(html,/Compare with Classic Ivory/);
+  const compared=await request(compareUrl(comparedVersion));
+  assert.equal(compared.status,200);assert.match(compared.headers.get('cache-control'),/private, no-store/);
+  const compareHtml=await compared.text();
+  assert.match(compareHtml,/data-template="classic-ivory"/);
+  assert.match(compareHtml,/Naadu private draft fixture/);assert.match(compareHtml,/Retained directions fixture/);
+  assert.match(compareHtml,/East entrance|east entrance/);
+  assert.match(compareHtml,/Naadu ceremony programme \(2 entries\)/);
+  assert.match(compareHtml,/text \(hidden\)/);
+  assert.doesNotMatch(compareHtml,/Private rehearsal fixture|Private ceremony fixture|Fictional Mehendi/);
+  assert.match(compareHtml,/Back to original preview/);
+  assert.equal(await (await request(originalPreview)).text(),html);
+  assert.equal((await worker.fetch(origin+compareUrl(comparedVersion))).status,401);
+  const ownerCookie=cookie;
+  cookie='';
+  const viewerEmail='different-verified-owner@example.test';
+  assert.equal((await request('/api/auth/sign-up/email',{email:viewerEmail,password,name:'Different owner fixture'})).status,200);
+  const viewerMail=await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify' ORDER BY created_at DESC LIMIT 1").first();
+  const viewerLink=await readAuthEmail(bindings,viewerMail);
+  assert.equal(viewerLink.email,viewerEmail);
+  assert.ok([302,303].includes((await worker.fetch(viewerLink.url,{redirect:'manual'})).status));
+  const viewerLogin=await request('/api/auth/sign-in/email',{email:viewerEmail,password});
+  assert.equal(viewerLogin.status,200);
+  cookie=viewerLogin.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+  assert.equal((await request(compareUrl(comparedVersion))).status,404);
+  cookie=ownerCookie;
+  assert.equal((await request(route,{version:draft.version,draft:{...draft.draft,templateId:'classic-ivory'}},'PUT')).status,400);
+  assert.equal((await request(originalPreview+'?compare=woodland-birthday&v='+comparedVersion)).status,404);
+  assert.equal((await request(compareUrl(comparedVersion)+'&v='+comparedVersion)).status,404);
+  assert.deepEqual(await snapshotState(),beforeComparison);
   const save=async title=>{const r=await request(route,{version:draft.version,draft:{...draft.draft,title,eventDate:'2027-01-30',venue:'Synthetic Hall'}},'PUT');assert.equal(r.status,200);draft=await r.json();};
   await save('Invitation fixture before payment');
+  const staleComparison=await request(compareUrl(comparedVersion));assert.equal(staleComparison.status,409);
+  assert.match(await staleComparison.text(),/Your saved draft changed/);
   const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
   assert.match(await (await request((await shared.json()).url)).text(),/Invitation fixture before payment/);
   await request('/__fixture/lose-create');
@@ -137,6 +176,11 @@ export default {fetch(req,env,ctx){
   const checkoutGuest=await (await guest.fetch(origin+published.url)).text();
   assert.match(checkoutGuest,/Invitation fixture before payment/);
   for(const tag of ['main','style'])assert.equal(extract(checkoutGuest,tag),extract(checkoutHtml,tag));
+  const paidBeforeComparison=await snapshotState();
+  const paidCompare=await request(compareUrl(draft.version));assert.equal(paidCompare.status,200);await paidCompare.body.cancel();
+  assert.equal(await (await request(checkoutPreview+'?compare=classic-ivory&v='+draft.version)).text(),checkoutHtml);
+  assert.equal(await (await guest.fetch(origin+published.url)).text(),checkoutGuest);
+  assert.deepEqual(await snapshotState(),paidBeforeComparison);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM preview_grants WHERE invitation_id=?').bind(draft.id).first()).n,1);
   assert.equal((await request(route+'/publish',{idempotencyKey:'journey-owner-republish'})).status,202);
   await request('/__fixture/publish');
@@ -163,6 +207,7 @@ export default {fetch(req,env,ctx){
   assert.equal(Object.hasOwn(woodland.draft,'_versions'),false);
   const woodlandSave=await request('/api/invitations/'+woodland.id,{version:woodland.version,draft:{...woodland.draft,title:'Synthetic birthday version fixture'}},'PUT');
   assert.equal(woodlandSave.status,200);
+  assert.equal((await request('/preview/'+woodland.id+'/woodland-storybook/')).status,404,'Woodland study stays independently off without its opt-in');
   const woodlandGrant=await request('/api/invitations/'+woodland.id+'/previews',{idempotencyKey:'woodland-version-preview',memberEmails:[]});assert.equal(woodlandGrant.status,201,await woodlandGrant.clone().text());
   const woodlandRevision=await db.prepare('SELECT snapshot FROM revisions WHERE invitation_id=?').bind(woodland.id).first();
   const woodlandSnapshot=JSON.parse(woodlandRevision.snapshot);

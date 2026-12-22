@@ -1,5 +1,6 @@
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
 import { currentTemplatePins, compatibleRevisionPins } from './template-version.mjs';
+import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { freezeWoodlandStudyDraft, renderWoodlandStorybookStudy } from '../../src/studio/woodland-storybook-study.mjs';
@@ -255,7 +256,17 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    draft=checkedRevisionDraft(revision.snapshot);
    if(draft.templateId!==row.template_id)fail(409,'revision_requires_compatible_renderer');
   }else draft=normalized(JSON.parse(row.draft),row.template_id,true);
-  return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+  const draftPreview={mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true};
+  // Checkout previews stay pinned to their order snapshot; sharing/publication never use comparison options.
+  if(p[2])return html(renderInvitationHtml(draft,draftPreview),request);
+  const query=new URL(request.url).searchParams;
+  if(identity.emailVerified!==true){
+   if(query.has('compare'))return missing();
+   return html(renderInvitationHtml(draft,draftPreview),request);
+  }
+  const layout=privateLayoutComparison({draft,id:row.id,version:row.draft_version,query});
+  if(layout.unsupported)return missing();
+  return html(renderInvitationHtml(layout.draft,{...draftPreview,ownerComparison:layout.notice}),request,layout.status??200);
  }
  if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
  if(path==='/api/invitations'){
