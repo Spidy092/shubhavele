@@ -123,6 +123,35 @@ function json(status, body, extra = {}) {
     status, headers: secureHeaders(new Headers({ 'content-type':'application/json; charset=utf-8', ...extra })),
   });
 }
+// Keep email-link failures out of the existing Google error flow, and leave
+// the credential-bearing request URL before rendering any recovery content.
+const VERIFICATION_HELP = '/api/auth/verification-help';
+const emailHelpPage = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Email verification link unavailable | Shubhavele</title>
+<style>html{color-scheme:light;background:#f6f1e7;color:#251d18;font:1rem/1.6 system-ui}body{margin:0}
+main{box-sizing:border-box;max-width:38rem;margin:clamp(1rem,10vh,6rem) auto;padding:1.5rem}
+h1{font:normal 2rem/1.18 Georgia,serif}a{color:#54283b;font-weight:650}
+a:focus-visible{outline:3px solid currentColor;outline-offset:4px}</style></head>
+<body><main><p>Shubhavele account</p><h1>Email verification link unavailable</h1>
+<p>This link may have expired or been copied incorrectly.</p>
+<p>Open sign-in and choose <strong>Resend verification email</strong> to get a fresh link.</p>
+<p><a href="/app/">Open sign-in</a></p></main></body></html>`;
+function verificationHelp() {
+  return new Response(emailHelpPage, { headers: secureHeaders(new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'x-robots-tag': 'noindex, nofollow',
+  })) });
+}
+function changedVerificationError(response, requestUrl, origin) {
+  if (![302,303,307,308].includes(response.status)) return false;
+  const location=response.headers.get('location');
+  if (!location || !allowedRedirect(location,origin)) return false;
+  const current=new URL(location,origin).searchParams.getAll('error');
+  const original=new URL(requestUrl.searchParams.get('callbackURL')||'/app/',origin).searchParams.getAll('error');
+  return current.length>0 && JSON.stringify(current)!==JSON.stringify(original);
+}
 async function copyAuthResponse(response) {
   // Explicitly preserve the multiple OAuth/session cookies Better Auth may set.
   const headers = new Headers(response.headers);
@@ -181,6 +210,7 @@ export async function handleAuth(request, env, workerContext) {
   const route = routeFor(url, request.method);
   if (!route) return json(404, { error: 'Not found.' });
   if (route === 'error') return Response.redirect(cfg.origin + '/app/?error=auth', 303);
+  if (route === 'verification-help') return verificationHelp();
   if (oauthRoutes.has(route) && !cfg.google) return json(503, { error: 'Google sign-in is not configured.' });
   if (passwordRoutes.has(route) && !cfg.password) return json(503, { error: 'Email and password access is not configured.' });
   const auth = createAuth(env, cfg, workerContext);
@@ -230,7 +260,11 @@ export async function handleAuth(request, env, workerContext) {
       headers.delete('content-length');
       supplied = new Request(request.url, { method:'POST', headers, body: JSON.stringify(input) });
     }
-    return await copyAuthResponse(await auth.handler(supplied));
+    const response=await auth.handler(supplied);
+    if(route==='verify-email' && changedVerificationError(response,url,cfg.origin)){
+      return new Response(null,{status:303,headers:secureHeaders(new Headers({location:cfg.origin+VERIFICATION_HELP}))});
+    }
+    return await copyAuthResponse(response);
   } catch {
     // Auth exceptions can contain full callback URLs, reset tokens or identifiers.
     return json(503, { error:'Sign-in is temporarily unavailable. Try again later.' });
