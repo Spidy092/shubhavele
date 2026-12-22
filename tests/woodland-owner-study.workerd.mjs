@@ -22,6 +22,7 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
     BETTER_AUTH_SECRET: 'synthetic-local-woodland-owner-signin-secret',
     AUTH_EMAIL_OUTBOX_KEY: 'synthetic-local-woodland-owner-mail-secret',
     WOODLAND_STORYBOOK_STUDY: 'true',
+    MAX_UPLOAD_BYTES: '2000000', MAX_IMAGE_DIMENSION: '1000', MAX_IMAGES_PER_INVITATION: '3',
     SHARED_PREVIEW_POLICY: JSON.stringify({ scope: 'preview', recipientVerification: 'verified-email', ownerCounts: false, pendingReserves: true, replacements: false, clock: 'issuance', replenish: false }),
   };
   const code = await build({
@@ -50,6 +51,7 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
   t.after(() => mf.dispose());
   const worker = await mf.getWorker('woodland-owner');
   const db = await mf.getD1Database('DB', 'woodland-owner');
+  const privateObjects = await mf.getR2Bucket('DRAFTS', 'woodland-owner');
   const migrations = path.join(root, 'workers/application/migrations');
   for (const file of (await fs.readdir(migrations)).sort()) {
     const sql = (await fs.readFile(path.join(migrations, file), 'utf8')).replace(/^\s*--.*$/gm, '');
@@ -133,6 +135,39 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
   assert.equal(await head.text(), '');
   assert.equal((await db.prepare('SELECT count(*) AS n FROM revisions').first()).n, 0, 'local study does not spend credit or create a revision');
 
+  const frozenVersion = draft.version;
+  const privateFrozen = study + 'frozen/' + frozenVersion + '/';
+  assert.equal((await call(privateFrozen, owner.cookie)).status, 404, 'an unfrozen version cannot be rendered from the draft');
+  assert.equal((await call(study, owner.cookie, { version: 0 })).status, 400);
+  assert.equal((await call(study, other.cookie, { version: frozenVersion })).status, 404);
+  const saved = await Promise.all([call(study, owner.cookie, { version: frozenVersion }), call(study, owner.cookie, { version: frozenVersion })]);
+  assert.deepEqual(saved.map(response => response.status).sort(), [200, 201]);
+  const expectedReceipt = { version: frozenVersion, templateId: 'woodland-birthday', _versions: { schema: 1, template: 2, renderer: 2 }, url: privateFrozen };
+  for (const response of saved) {
+    assert.match(response.headers.get('cache-control'), /private, no-store/);
+    assert.deepEqual(await response.json(), expectedReceipt);
+  }
+  const staged = (await privateObjects.list({ prefix: 'private-studies/woodland/1-2-2/' })).objects;
+  assert.equal(staged.length, 1, 'concurrent local freezes keep one immutable object');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM revisions').first()).n, 0, 'private freeze does not create a checkout-compatible revision');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM preview_grants').first()).n, 0, 'private freeze does not issue a shared grant');
+  const exactRead = await call(privateFrozen, owner.cookie);
+  assert.equal(exactRead.status, 200);
+  assert.match(exactRead.headers.get('cache-control'), /private, no-store/);
+  assert.match(exactRead.headers.get('x-robots-tag'), /noindex/);
+  const originalStudy = await exactRead.text();
+  assert.equal(originalStudy, studyHTML, 'the live and frozen private study run the exact same renderer and pins');
+  assert.doesNotMatch(originalStudy, /Private family note|Tara|Cubbon Park/);
+  assert.equal((await call(privateFrozen, undefined)).status, 401);
+  assert.equal((await call(privateFrozen, other.cookie)).status, 404);
+  for (const variant of ['woodland-off', 'woodland-production', 'woodland-no-auth-local']) {
+    assert.equal((await (await mf.getWorker(variant)).fetch(origin + privateFrozen)).status, 404, variant);
+  }
+  assert.equal((await worker.fetch('http://localhost:9' + privateFrozen)).status, 404);
+  const frozenHead = await call(privateFrozen, owner.cookie, undefined, 'HEAD');
+  assert.equal(frozenHead.status, 200);
+  assert.equal(await frozenHead.text(), '');
+
   const grantResp = await call(invitation + '/previews', owner.cookie, { idempotencyKey: 'woodland-standard-v1-preview', memberEmails: [] });
   assert.equal(grantResp.status, 201, await grantResp.clone().text());
   const grant = await grantResp.json();
@@ -145,7 +180,7 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
   server.on('request', async (req, res) => {
     // Only the owner preview endpoints are proxied to the local Workerd process.
     const name = new URL(req.url, origin).pathname;
-    if (name !== study && name !== standard) return res.writeHead(404).end();
+    if (![study, standard, privateFrozen].includes(name)) return res.writeHead(404).end();
     try {
       const result = await worker.fetch(origin + name, { method: req.method, headers: req.headers });
       res.writeHead(result.status, Object.fromEntries(result.headers)).end(Buffer.from(await result.arrayBuffer()));
@@ -178,11 +213,22 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
   await expect(page.getByRole('heading', { name: 'The fox trail' })).toBeVisible();
   await expect(page.getByText('Private family note')).toHaveCount(0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.equal((await page.goto(origin + privateFrozen)).status(), 200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(updates.title);
+  await page.getByRole('link', { name: 'Turn the page to party details' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#party')).toBeFocused();
   assert.deepEqual(external, []);
 
   await save({ ...draft.draft, title: 'Changed after opening the private study' });
   await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(updates.title);
+  assert.equal(await (await call(privateFrozen, owner.cookie)).text(), originalStudy);
+  assert.equal((await page.goto(origin + study)).status(), 200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Changed after opening the private study');
+  const stale = await call(study, owner.cookie, { version: frozenVersion });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).error, 'woodland_study_version_changed');
   assert.equal(await (await call(grant.url, owner.cookie)).text(), frozen, 'a newer draft did not alter the prior frozen v1 grant');
   const wroteOrders = await db.prepare('SELECT count(*) AS n FROM payment_orders').first();
   assert.equal(wroteOrders.n, 0);
@@ -191,6 +237,25 @@ test('opted-in local Woodland storybook uses the durable owner draft and never b
   assert.equal(unsupported.status, 409);
   assert.equal((await unsupported.json()).error, 'woodland_study_unsupported_draft');
   assert.equal((await call(standard, owner.cookie)).status, 200, 'unsupported study fields do not break the current owner renderer');
+  const unsupportedFreeze = await call(study, owner.cookie, { version: draft.version });
+  assert.equal(unsupportedFreeze.status, 409);
+  assert.equal((await unsupportedFreeze.json()).error, 'woodland_study_unsupported_draft');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRhoAAAAASUVORK5CYII=', 'base64');
+  const upload = await worker.fetch(origin + invitation + '/uploads', {
+    method: 'POST', headers: { Cookie: owner.cookie, Origin: origin, 'Content-Type': 'image/png' }, body: png,
+  });
+  assert.equal(upload.status, 201, await upload.clone().text());
+  await save({ ...draft.draft, coverImageAssetId: (await upload.json()).id, sections: [] });
+  const mediaFreeze = await call(study, owner.cookie, { version: draft.version });
+  assert.equal(mediaFreeze.status, 409);
+  assert.equal((await mediaFreeze.json()).error, 'woodland_study_unsupported_draft');
+  assert.equal((await call(study + 'frozen/' + draft.version + '/', owner.cookie)).status, 404);
+  assert.equal((await privateObjects.list({ prefix: 'private-studies/woodland/1-2-2/' })).objects.length, 1);
+  assert.equal(await (await call(grant.url, owner.cookie)).text(), frozen, 'the v1 render is still byte-identical');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM revisions').first()).n, 1, 'only v1 created a revision');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM preview_grants').first()).n, 1, 'only v1 issued a grant');
   const naadu = await (await call('/api/invitations', owner.cookie, { templateId: 'naadu' })).json();
-  assert.equal((await call('/preview/' + naadu.id + '/woodland-storybook/', owner.cookie)).status, 404);
+  const otherTemplate = '/preview/' + naadu.id + '/woodland-storybook/';
+  assert.equal((await call(otherTemplate, owner.cookie)).status, 404);
+  assert.equal((await call(otherTemplate, owner.cookie, { version: naadu.version })).status, 404);
 });
