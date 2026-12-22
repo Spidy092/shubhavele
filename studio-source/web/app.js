@@ -21,14 +21,18 @@ function project(list){
  if(initial)pinProject(initial.id);
  return initial;
 }
-let cleanup=null,sequence=0,route='';
+let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false;
 function choose(id,tab='overview'){
  if(!projects().some(p=>p.id===id))return;
  setActive(id);pinProject(id);
  if(location.hash==='#'+tab)draw();else location.hash=tab;
 }
 const formField=(label,name,value='',attr='',wide=false,type='text')=>'<label class="'+(wide?'wide':'')+'">'+label+'<input type="'+type+'" name="'+name+'" value="'+e(value)+'" '+attr+'></label>';
-dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()});
+dialog.addEventListener('close',()=>{
+ if(dialog.open)return;
+ dialog.replaceChildren();
+ if(projectQueuePending){projectQueuePending=false;refreshProjectQueue?.();}
+});
 function getDialog(title,fields,saveLabel,handle,danger=false){
  if(dialog.open)dialog.close();dialog.innerHTML='<form><p class="sk-eyebrow">Photo Studio</p><h2 id="sk-dialog-title">'+e(title)+'</h2><fieldset>'+fields+'</fieldset><p role="alert" class="sk-error"></p><div class="sk-form-end"><button type="button" class="secondary" data-cancel>Cancel</button><button type="submit" class="'+(danger?'danger':'')+'">'+e(saveLabel)+'</button></div></form>';
  const f=$('form',dialog);$('[data-cancel]',dialog).onclick=()=>dialog.close();f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity())return;const vals=Object.fromEntries(new FormData(f));Object.keys(vals).forEach(k=>vals[k]=String(vals[k]).trim());const submit=$('[type=submit]',f);submit.disabled=true;try{await handle(vals);dialog.close()}catch(err){$('.sk-error',f).textContent=err.message||'The change was not saved.'}finally{submit.disabled=false}};dialog.showModal();return f;
@@ -63,10 +67,10 @@ function records(kind){
  const grid=document.createElement('div');grid.className='sk-grid';main.append(grid);
  if(!all.length){
    grid.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Empty directory</p><h2>No '+kind+' yet</h2><p>Add your first '+(isP?'project':'client')+' using the button above.</p></div>';
+   if(isP)refreshProjectQueue=draw;
    return;
  }
- const clientNames=isP?new Map(clients().map(c=>[c.id,c.name])):null;
- function render(items){
+ function render(items,clientNames=null){
    grid.replaceChildren();
    if(!items.length){
      grid.innerHTML='<div class="sk-empty"><h2>No matching projects</h2><p>Try another search or clear the filters to see all projects in this browser.</p></div>';
@@ -74,6 +78,7 @@ function records(kind){
    }
    items.forEach(o=>{
      const card=document.createElement('article');card.className='sk-record';
+     if(isP)card.dataset.project=o.id;
      const title=isP?o.title:o.name, clientName=isP?clientNames.get(o.clientId):null;
      const detail=isP?'<p>'+e(formatDate(o.date))+' · '+e(o.venue||'Venue not set')+'</p>'+(clientName?'<p>'+e(clientName)+'</p>':'')
        :'<p>'+e([o.email,o.phone].filter(Boolean).join(' · ')||'No contact details entered')+'</p><p>'+e(o.note||'')+'</p><p>'+projects().filter(p=>p.clientId===o.id).length+' linked projects</p>';
@@ -92,24 +97,41 @@ function records(kind){
  const query=$('input',filters),stage=$('select',filters),count=$('[data-project-count]',filters);
  query.value=projectFilters.query;stage.value=projectFilters.stage;
  function applyFilters(){
+   const latest=projects();
+   if(!latest.length){draw();return;}
+   const clientNames=new Map(clients().map(c=>[c.id,c.name]));
    const keywords=searchText(query.value).trim().split(/\s+/u).filter(Boolean);
    projectFilters.query=query.value;projectFilters.stage=stage.value;
-   const items=all.filter(p=>{
+   const items=latest.filter(p=>{
      if(stage.value&&stageOf(p)!==stage.value)return false;
      if(!keywords.length)return true;
      const text=searchText([p.title,clientNames.get(p.clientId),p.venue].join(' '));
      return keywords.every(word=>text.includes(word));
    });
-   count.textContent=items.length+' of '+all.length+(all.length===1?' project':' projects');
-   render(items);
+   const total=items.length+' of '+latest.length+(latest.length===1?' project':' projects');
+   if(count.textContent!==total)count.textContent=total;
+   render(items,clientNames);
  }
+ refreshProjectQueue=()=>{
+   // Replace the rows, not the search controls or a live dialog. Preserve
+   // keyboard position when a focused action's project is still in view.
+   const focused=grid.contains(document.activeElement)?document.activeElement:null;
+   const id=focused?.closest('[data-project]')?.dataset.project;
+   const action=['open','edit','delete'].find(name=>focused?.hasAttribute('data-'+name));
+   applyFilters();
+   if(id&&action){
+     const row=Array.from(grid.children).find(el=>el.dataset.project===id);
+     const button=row?.querySelector('[data-'+action+']');
+     if(button)button.focus({preventScroll:true});else if(query.isConnected)query.focus();
+   }
+ };
  filters.onsubmit=ev=>ev.preventDefault();
  query.oninput=stage.onchange=applyFilters;
  $('[data-reset]',filters).onclick=()=>{query.value='';stage.value='';applyFilters();query.focus()};
  applyFilters();
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
-async function draw(){const ticket=++sequence;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
+async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
  const ps=projects(),p=project(ps);
  pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));
  pick.disabled=!ps.length;
@@ -131,9 +153,15 @@ async function draw(){const ticket=++sequence;if(typeof cleanup==='function'){tr
 }
 pick.onchange=()=>choose(pick.value,route==='projects'||route==='clients'?'overview':route);
 window.addEventListener('hashchange',()=>{draw();main.focus({preventScroll:true});window.scrollTo(0,0)});
-// A deleted project cannot keep an old Gallery/editor mounted in another tab.
+// Refresh the existing local queue; keep the separate removed-project recovery.
 window.addEventListener('storage',ev=>{
- if(ev.key!==PROJECTS_STORAGE_KEY||tabProject===null||projects().some(p=>p.id===tabProject))return;
+ if(ev.key!==PROJECTS_STORAGE_KEY)return;
+ const activeProjectMissing=tabProject!==null&&!projects().some(p=>p.id===tabProject);
+ if(route==='projects'&&!activeProjectMissing){
+  if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();
+  return;
+ }
+ if(!activeProjectMissing)return;
  if(route==='projects'||route==='clients'){
   // Do not close a directory dialog that may be editing an unrelated client.
   if(!dialog.open)draw();
