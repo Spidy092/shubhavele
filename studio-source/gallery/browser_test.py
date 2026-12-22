@@ -1,5 +1,5 @@
 """Real Chromium, synthetic JPEGs only. No external services. Run: python gallery/browser_test.py"""
-import csv,io,hashlib,socketserver,threading,functools,os
+import base64,csv,io,hashlib,socketserver,threading,functools,os
 from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 from PIL import Image
@@ -33,6 +33,17 @@ with socketserver.ThreadingTCPServer(('127.0.0.1',0),functools.partial(Handler,d
     p.get_by_label('Choose proof photos').set_input_files({'name':'IMG_0001.jpg','mimeType':'image/jpeg','buffer':jpg(color)})
     expect(p.get_by_role('status').filter(has_text='Imported 1 proof into '+ceremony+'.')).to_be_visible()
    p.get_by_label('Filter by ceremony').select_option('');expect(p.locator('.pg-card')).to_have_count(2)
+   if width==320:
+    ceremony=p.get_by_label('Filter by ceremony')
+    ceremony.focus()
+    p.keyboard.press('ArrowDown');expect(ceremony).to_have_value('Mehendi')
+    assert ceremony.evaluate('(el)=>el===document.activeElement'),'ceremony filter lost native keyboard focus'
+    p.keyboard.press('ArrowDown');expect(ceremony).to_have_value('Reception')
+    p.keyboard.press('Home');expect(ceremony).to_have_value('')
+    selection=p.get_by_label('Filter by selection');selection.focus()
+    p.keyboard.press('ArrowDown');expect(selection).to_have_value('family')
+    assert selection.evaluate('(el)=>el===document.activeElement'),'selection filter lost native keyboard focus'
+    p.keyboard.press('Home');expect(selection).to_have_value('')
    cards=p.locator('.pg-card')
    cards.first.get_by_role('button',name='Compare IMG_0001.jpg',exact=False).click();cards.last.get_by_role('button',name='Compare IMG_0001.jpg',exact=False).click();button('Compare (2/2)').click()
    expect(p.get_by_role('dialog')).to_be_visible();p.get_by_role('button',name='Zoom in',exact=True).first.click();expect(p.get_by_role('button',name='Fit photo')).to_be_visible();p.keyboard.press('Escape');expect(p.get_by_role('dialog')).to_have_count(0)
@@ -54,6 +65,21 @@ with socketserver.ThreadingTCPServer(('127.0.0.1',0),functools.partial(Handler,d
    button('Review and approve').click();button('Approve 2 proofs').click();expect(button('Export v3 CSV')).to_be_visible()
    with p.expect_download() as ev:button('Export v3 CSV').click()
    with Path(ev.value.path()).open() as staged:assert any(row['couple_note']=='Keep the original framing.' for row in csv.DictReader(staged))
+   if width==320:
+    # Use 51 tiny synthetic local proofs to exercise three actual pages.
+    p.evaluate("""async (src)=>await ctx.setPhotos(Array.from({length:51},(_,i)=>({
+       id:'gallery-fixture-'+i,name:'page-proof-'+i+'.jpg',ceremony:'Fixture',src
+    })))""",'data:image/jpeg;base64,'+base64.b64encode(jpg('green')).decode())
+    nav=p.get_by_role('navigation',name='Contact sheet pages')
+    next_page=nav.get_by_role('button',name='Next',exact=True)
+    previous=nav.get_by_role('button',name='Previous',exact=True)
+    next_page.focus();p.keyboard.press('Enter')
+    expect(nav.get_by_text('Page 2 of 3',exact=True)).to_be_visible();expect(next_page).to_be_focused()
+    expect(p.get_by_role('status').filter(has_text='Page 2 of 3')).to_be_visible()
+    p.keyboard.press('Enter');final_page=nav.get_by_text('Page 3 of 3',exact=True)
+    expect(final_page).to_be_focused();expect(next_page).to_be_disabled()
+    p.keyboard.press('Shift+Tab');expect(previous).to_be_focused()
+    p.keyboard.press('Enter');expect(nav.get_by_text('Page 2 of 3',exact=True)).to_be_visible();expect(previous).to_be_focused()
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),p.evaluate("[...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth).map(e=>[e.tagName,e.className,e.clientWidth,innerWidth])");assert not errors,errors
    print(f'PASS {width}px import/reload IndexedDB, independent family suggestion, conflicting couple pick, immutable v1/v2, file digest/ID CSV, compare/zoom/Escape, optional exact target and notes, no overflow/errors');c.close()
   browser.close()
