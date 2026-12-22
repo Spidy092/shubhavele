@@ -1232,10 +1232,9 @@ async function uploadFile(file, sectionId = '') {
   }
 }
 
-function linkLine(parent, label, url, subtitle = '') {
+function linkLine(parent, label, url, subtitle = '', li = element('li')) {
   const href = safeLocalUrl(url);
   if (!href) return;
-  const li = element('li');
   const a = element('a', label);
   a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
   const b = element('button', 'Copy link', 'studio-button');
@@ -1248,21 +1247,58 @@ function formatTime(date) {
   const d = new Date(date);
   return Number.isFinite(d.valueOf()) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '';
 }
-function renderPreviews() {
+const previewWithdrawals = new WeakMap();
+const previewGrantId = (value) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(plain(value));
+const previewRevoked = (p) => Boolean(p.revokedAt || p.revoked);
+const previewExpired = (p) => new Date(p.expiresAt || p.expires_at).valueOf() <= Date.now();
+function previewWithdrawalState(inv) {
+  if (!previewWithdrawals.has(inv)) previewWithdrawals.set(inv, new Map());
+  return previewWithdrawals.get(inv);
+}
+function renderPreviews({ focusId, focusAction } = {}) {
   show($('share-disabled'), !state.features.sharedPreviewsEnabled);
   show($('share-preview'), state.features.sharedPreviewsEnabled && Boolean(state.inv));
   const list = $('preview-list');
-  list.replaceChildren();
-  if (!state.inv) return;
-  for (const p of state.previews) {
-    const expiresAt = p.expiresAt || p.expires_at;
-    const date = formatTime(expiresAt);
-    if (p.revokedAt || p.revoked || (date && new Date(expiresAt).valueOf() <= Date.now())) {
-      list.append(element('li', p.revokedAt || p.revoked ? 'Preview no longer available.' : 'Preview expired.', 'studio-small'));
+  const previousFocus = document.activeElement;
+  const focusedRow = previousFocus?.closest('#preview-list li[data-preview-id]');
+  focusId ||= focusedRow?.dataset.previewId;
+  focusAction ||= focusedRow?.contains(previousFocus) ? previousFocus.dataset.action : '';
+  const withdrawals = previewWithdrawals.get(state.inv);
+  const fragment = document.createDocumentFragment();
+  let focusTarget;
+  if (state.inv && state.features.sharedPreviewsEnabled) for (const p of state.previews) {
+    const date = formatTime(p.expiresAt || p.expires_at);
+    const withdrawn = previewRevoked(p);
+    const row = element('li');
+    if (previewGrantId(p.id)) row.dataset.previewId = p.id;
+    if (withdrawn || previewExpired(p)) {
+      row.className = 'studio-small';
+      row.textContent = withdrawn ? 'Preview withdrawn.' : 'Preview expired.';
+      if (withdrawn) row.tabIndex = -1;
+      fragment.append(row);
     } else {
-      linkLine(list, 'Open shareable preview', p.url, date ? 'Expires ' + date : '');
+      if (!safeLocalUrl(p.url)) continue;
+      linkLine(fragment, 'Open shareable preview', p.url, date ? 'Expires ' + date : '', row);
+      if (state.user?.emailVerified === true && row.dataset.previewId) {
+        const control = element('button', 'Withdraw link', 'studio-button');
+        control.type = 'button'; control.dataset.action = 'withdraw-preview'; control.dataset.id = p.id;
+        const message = withdrawals?.get(p.id);
+        if (message?.pending) control.setAttribute('aria-disabled', 'true');
+        if (message) {
+          const details = element('span', message.text, message.pending ? 'studio-small' : 'studio-small studio-error');
+          details.id = 'preview-withdraw-' + p.id;
+          details.setAttribute('role', 'status');
+          control.setAttribute('aria-describedby', details.id);
+          row.append(control, details);
+        } else row.append(control);
+      }
+    }
+    if (row.dataset.previewId && row.dataset.previewId === focusId) {
+      focusTarget = withdrawn ? row : focusAction ? row.querySelector('[data-action="' + focusAction + '"]') : row.querySelector('a');
     }
   }
+  list.replaceChildren(fragment);
+  focusTarget?.focus({ preventScroll: true });
 }
 async function refreshPreviews(reportError = true) {
   const inv = state.inv;
@@ -1270,11 +1306,58 @@ async function refreshPreviews(reportError = true) {
   try {
     const data = await api(invitePath(inv.id) + '/previews');
     if (state.inv !== inv) return;
-    state.previews = Array.isArray(data) ? data : (data?.previews || []);
+    const current = state.previews;
+    const incoming = Array.isArray(data) ? data : (data?.previews || []);
+    // A list read begun before a confirmed withdrawal may return an old row.
+    // Withdrawal is irreversible for one grant; never put its controls back.
+    state.previews = incoming.map(p => {
+      const revoked = current.find(earlier => earlier.id === p.id && previewRevoked(earlier));
+      return revoked && !previewRevoked(p) ? revoked : p;
+    });
     renderPreviews();
   } catch (error) {
-    if (reportError) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
+    if (reportError && state.inv === inv) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
   }
+}
+async function withdrawPreview(trigger) {
+  const inv = state.inv, user = state.user, id = trigger.dataset.id;
+  if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || !previewGrantId(id)) return;
+  const grant = state.previews.find(p => p.id === id);
+  const withdrawals = previewWithdrawalState(inv);
+  if (!grant || previewRevoked(grant) || previewExpired(grant) || withdrawals.get(id)?.pending) return;
+  const expires = formatTime(grant.expiresAt || grant.expires_at);
+  const context = expires ? ' (expires ' + expires + ')' : '';
+  if (!window.confirm('Withdraw this preview link? This stops future access through this link' + context
+    + '. Other links and copies already saved are not affected.')) return;
+  const row = trigger.closest('li');
+  const preserveFocus = () => row?.contains(document.activeElement) || document.activeElement?.closest('#preview-list li')?.dataset.previewId === id;
+  const sameOwner = () => state.user === user && state.inv === inv && state.features.sharedPreviewsEnabled;
+  const repaint = () => renderPreviews(preserveFocus() ? { focusId: id, focusAction: 'withdraw-preview' } : {});
+  withdrawals.set(id, { pending: true, text: 'Withdrawing link…' });
+  repaint();
+  const path = invitePath(inv.id) + '/previews';
+  let confirmed = false;
+  let revokedAt;
+  try {
+    const result = await api(path + '/' + encodeURIComponent(id), { method: 'DELETE' });
+    confirmed = result?.revoked === true;
+  } catch { /* The request may have committed before the response was lost. */ }
+  if (!confirmed && sameOwner()) {
+    try {
+      const data = await api(path);
+      const matched = Array.isArray(data?.previews) ? data.previews.find(p => p?.id === id) : null;
+      revokedAt = matched?.revokedAt;
+      confirmed = Number.isSafeInteger(revokedAt) && revokedAt > 0;
+    } catch { /* Keep withdrawal explicitly unconfirmed. */ }
+  }
+  if (!sameOwner()) { withdrawals.delete(id); return; }
+  if (confirmed) {
+    withdrawals.delete(id);
+    state.previews = state.previews.map(p => p.id === id ? { ...p, ...(revokedAt ? { revokedAt } : { revoked: true }) } : p);
+  } else {
+    withdrawals.set(id, { pending: false, text: 'Couldn’t confirm withdrawal. Choose Withdraw link to try again.' });
+  }
+  repaint();
 }
 async function sharePreview(event) {
   event.preventDefault();
@@ -1764,6 +1847,7 @@ document.addEventListener('click', (event) => {
     $('editor-title').focus();
     return;
   }
+  if (action === 'withdraw-preview') { void withdrawPreview(b); return; }
   if (action === 'close-account') { accountPanel(false); return; }
   if (action === 'cover-remove' && state.inv) {
     state.inv.draft.coverImageAssetId = '';
