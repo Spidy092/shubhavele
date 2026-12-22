@@ -1,0 +1,780 @@
+ordinal,commit_sha,change_type,repo_path,prior_path_if_reported,verification_basis
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,.github/ISSUE_TEMPLATE/development.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,.github/pull_request_template.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,.github/workflows/phase0.yml,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,AGENTS.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/ARCHITECTURE.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/DECISIONS.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/EXECUTION-PLAN.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/PRD.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/PROJECT-STATUS.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,docs/SECURITY.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/00-reconciliation.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/01-agents.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/02-environment.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/03-first-sprint.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/04-decisions.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/05-data.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/06-interfaces.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/07-states.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/08-experience.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/09-creative.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/10-photography.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/11-commerce.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/12-security.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/13-qa.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/14-operations.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/15-support.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/16-readiness.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/baseline/171-Audit.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/baseline/AI-Development-Guide.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/baseline/Architecture-v3.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/baseline/Backlog-v3.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/baseline/PRD-v3.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/ER.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/columns.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/event.example.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/event.schema.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/fixtures.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/foreign-keys.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/observed-main.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/observed-studio.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/proposed-vnext.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/contracts/role-policy.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/evidence/branches.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/evidence/quick.log,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/evidence/source-hashes.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/binding-references.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/bookings.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/cameras.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/changes.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/coverage.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/debt.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/decisions-log.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/decisions.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/defects.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/execution.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/handoffs.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/legacy-policy.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/lock-inventory.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/metrics.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/models.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/phases.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/providers.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/release.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/risks.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/scenarios.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/support.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/registers/work.csv,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-01.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-02.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-03.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-04.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-05.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-06.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-07.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-08.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-09.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-10.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-11.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-12.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-13.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-14.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-15.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-16.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-17.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-18.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-19.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-20.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-21.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-22.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-23.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-24.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-25.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-26.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-27.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-28.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-29.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/DEV-30.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-01.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-02.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-03.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-04.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-05.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-06.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-07.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-08.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-09.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-10.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-11.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-12.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-13.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/LIVE-14.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-001.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-002.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-003.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-004.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-005.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-006.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-007.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-008.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-009.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-010.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-011.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-012.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-013.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-014.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-015.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-016.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-017.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-018.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-019.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-020.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-021.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-022.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-023.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-024.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-025.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-026.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-027.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-028.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-029.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-030.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-031.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-032.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-033.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-034.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-035.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-036.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-037.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-038.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-039.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-040.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-041.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-042.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-043.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-044.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-045.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-046.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-047.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-048.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-049.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-050.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-051.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-052.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-053.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-054.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-055.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-056.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-057.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-058.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-059.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-060.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-061.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-062.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-063.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-064.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-065.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-066.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-067.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-068.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-069.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-070.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-071.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-072.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-073.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-074.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-075.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-076.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-077.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-078.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-079.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-080.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-081.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-082.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-083.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-084.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-085.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-086.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-087.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-088.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-089.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-090.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-091.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-092.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-093.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-094.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-095.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-096.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-097.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-098.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-099.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-100.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-101.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-102.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-103.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-104.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-105.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-106.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-107.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-108.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-109.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-110.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-111.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-112.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-113.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-114.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-115.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-116.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-117.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-118.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-119.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-120.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-121.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-122.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-123.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-124.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-125.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-126.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,docs/phase0/tickets/REQ-127.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,package.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,public/app/studio.css,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,public/app/studio.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,scripts/ph0/check.py,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,scripts/ph0/full.sh,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,scripts/ph0/identity.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,scripts/ph0/run.sh,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,src/pages/app/index.astro,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,src/studio/guest-naadu.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/RELEASE-NOTES.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/START-HERE.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/browser.test.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/index.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/media.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/model.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/model.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/pdf.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/portable.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/album/style.css,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/browser_test.py,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/gallery.css,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/index.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/model.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/gallery/model.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/designs.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/exports.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/index.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/invites.css,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/invites/qa_invites.py,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/preview-manifest.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/SCENARIO.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/albums.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/browser-boundary.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/gallery.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/invitations.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/lib.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/run.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/staged/receipt.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/staged/runtime-manifest.sha256,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/qa/workspace.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/review/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/review/worker-browser.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/FOUNDATION-README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/design-review.html,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/desk.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/images.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/migrations/0001_photo_studio.sql,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/migrations/0002_private_review.sql,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/package-lock.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/package.json,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/recipient.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/review.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/selection-handoff.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/tests/private-review.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/tests/selection-handoff.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/tests/staff-browser.cjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/tests/tenant-workerd.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/service/worker.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/README.md,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/app.css,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/app.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/art-source/make_proofs.py,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-1.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-2.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-3.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-4.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-5.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/assets/proof-6.jpg,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/index.html,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,studio-source/web/store.js,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,tests/customer-journey.workerd.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,tests/guest-naadu.spec.ts,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,added,tests/local-claim.test.mjs,,Recursive tree difference
+1,c8714ee7ff1ac74a1f699bfc08f0fc9b2911ca95,modified,workers/application/index.mjs,,Recursive tree difference
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,docs/PROJECT-STATUS.md,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,src/studio/guest-naadu.js,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,src/templates/blush-minimal/Invitation.astro,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,added,studio-source/service/approved-album-intake.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,added,studio-source/service/tests/approved-album-intake.test.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,studio-source/service/tests/tenant-workerd.test.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,studio-source/service/worker.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/blush-minimal.spec.ts,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/customer-invitations.test.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/guest-naadu.spec.ts,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/publication.test.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,workers/application/publication.mjs,,Exact one-parent GitHub comparison
+2,b4c3e00203c1a9415fab447d84a8e589051f7ed2,modified,workers/shared/invitations.mjs,,Exact one-parent GitHub comparison
+3,845d8323d135e51b2e2aaa05592e492661d3ba24,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+3,845d8323d135e51b2e2aaa05592e492661d3ba24,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+3,845d8323d135e51b2e2aaa05592e492661d3ba24,modified,studio-source/service/desk.mjs,,Exact one-parent GitHub comparison
+3,845d8323d135e51b2e2aaa05592e492661d3ba24,added,studio-source/service/tests/desk-export.test.mjs,,Exact one-parent GitHub comparison
+3,845d8323d135e51b2e2aaa05592e492661d3ba24,modified,tests/guest-naadu.spec.ts,,Exact one-parent GitHub comparison
+4,f2ff56146e3ec447d8a73fe6efbec5878d7f0370,modified,docs/phase0/16-readiness.md,,Exact one-parent GitHub comparison
+4,f2ff56146e3ec447d8a73fe6efbec5878d7f0370,added,studio-source/service/album-source.mjs,,Exact one-parent GitHub comparison
+4,f2ff56146e3ec447d8a73fe6efbec5878d7f0370,added,studio-source/service/tests/album-source.test.mjs,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,tests/payment-sandbox.test.mjs,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+5,9d37c5211e7d480cf9cdd2c49c9fa8f577f64026,modified,workers/application/payments.mjs,,Exact one-parent GitHub comparison
+6,37072ba9d2825af886c297f9ee95e52f000cba71,added,studio-source/capture/README.md,,Exact one-parent GitHub comparison
+6,37072ba9d2825af886c297f9ee95e52f000cba71,added,studio-source/capture/receipt-reconciliation.mjs,,Exact one-parent GitHub comparison
+6,37072ba9d2825af886c297f9ee95e52f000cba71,added,studio-source/capture/tests/receipt-reconciliation.test.mjs,,Exact one-parent GitHub comparison
+7,6bc4bc0d0f166e0ae9ac594af804d21a03403790,modified,tests/publication.test.mjs,,Exact one-parent GitHub comparison
+7,6bc4bc0d0f166e0ae9ac594af804d21a03403790,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+8,cfd994fe115dc5e71627ea20ee6f3cbdff19d5ec,added,tests/studio-context.workerd.test.mjs,,Exact one-parent GitHub comparison
+9,5fcc7b5c0c2f2099dbedd5861e486b739ff78b27,modified,studio-source/service/tests/private-review.test.mjs,,Exact one-parent GitHub comparison
+10,3df16ff7f80e3f9c82673b21cdc38dc105caa1fc,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+10,3df16ff7f80e3f9c82673b21cdc38dc105caa1fc,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+10,3df16ff7f80e3f9c82673b21cdc38dc105caa1fc,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+11,5caca1a1a8993842e0c04d3ac03466495dc38cb0,added,studio-source/processing/README.md,,Exact one-parent GitHub comparison
+11,5caca1a1a8993842e0c04d3ac03466495dc38cb0,added,studio-source/processing/processor-evidence.mjs,,Exact one-parent GitHub comparison
+11,5caca1a1a8993842e0c04d3ac03466495dc38cb0,added,studio-source/processing/tests/processor-evidence.test.mjs,,Exact one-parent GitHub comparison
+12,bba532cb455aecab21fd7464c927b28a3f090a9a,added,tests/delivery-local-portability.test.mjs,,Exact one-parent GitHub comparison
+13,55c3680a55cbd95b4bd7eb91841b9dd4b9a05638,modified,docs/phase0/16-readiness.md,,Exact one-parent GitHub comparison
+13,55c3680a55cbd95b4bd7eb91841b9dd4b9a05638,added,docs/phase0/evidence/2026-12-22-review-progress.md,,Exact one-parent GitHub comparison
+14,9e311a465e49de59465e55aff345716d579f67cd,added,tests/approval-boundaries.workerd.test.mjs,,Exact one-parent GitHub comparison
+15,8816ede2eb691a264391e4e9a430b086e114e1e8,added,docs/phase0/proposals/template-manifest-v1.mjs,,Exact one-parent GitHub comparison
+15,8816ede2eb691a264391e4e9a430b086e114e1e8,added,docs/phase0/proposals/template-version-seam.md,,Exact one-parent GitHub comparison
+15,8816ede2eb691a264391e4e9a430b086e114e1e8,added,tests/template-manifest-proposal.test.mjs,,Exact one-parent GitHub comparison
+15,8816ede2eb691a264391e4e9a430b086e114e1e8,added,tests/woodland-birthday-parity.test.mjs,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,modified,public/app/studio.css,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,modified,src/studio/guest-naadu.js,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,added,src/studio/local-guest-images.mjs,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,added,tests/guest-local-images.chromium.mjs,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,modified,tests/guest-naadu.spec.ts,,Exact one-parent GitHub comparison
+16,2214a8fd4b592802aa5a6fbf9523614113ae3fde,added,tests/local-guest-images.unit.mjs,,Exact one-parent GitHub comparison
+17,b0a9d8aaceb1f5ac09afe4487894619f6fc2b36e,modified,src/templates/chandni-mahal-3d/Invitation.astro,,Exact one-parent GitHub comparison
+17,b0a9d8aaceb1f5ac09afe4487894619f6fc2b36e,modified,src/templates/classic-ivory/Invitation.astro,,Exact one-parent GitHub comparison
+17,b0a9d8aaceb1f5ac09afe4487894619f6fc2b36e,modified,tests/chandni-mahal-3d.spec.ts,,Exact one-parent GitHub comparison
+17,b0a9d8aaceb1f5ac09afe4487894619f6fc2b36e,modified,tests/classic-ivory.spec.ts,,Exact one-parent GitHub comparison
+18,4ac96c08d80a78612d1cab05fdba00aa9264d200,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+18,4ac96c08d80a78612d1cab05fdba00aa9264d200,added,tests/template-version.test.mjs,,Exact one-parent GitHub comparison
+18,4ac96c08d80a78612d1cab05fdba00aa9264d200,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+18,4ac96c08d80a78612d1cab05fdba00aa9264d200,added,workers/application/template-version.mjs,,Exact one-parent GitHub comparison
+19,b7558505d670d8deeb10d2976690516ecf061603,added,docs/phase0/evidence/2026-12-22-cloud-browser-audit.md,,Exact one-parent GitHub comparison
+20,5e6f8e0e2dbe723d1781ba8c8058ce0c7b680296,modified,docs/phase0/evidence/2026-12-22-cloud-browser-audit.md,,Exact one-parent GitHub comparison
+20,5e6f8e0e2dbe723d1781ba8c8058ce0c7b680296,modified,tests/classic-ivory.spec.ts,,Exact one-parent GitHub comparison
+21,23f47a65321e84a6c3d74436b9f5a44927487c39,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+21,23f47a65321e84a6c3d74436b9f5a44927487c39,added,studio-source/album/pdf-revision.browser.cjs,,Exact one-parent GitHub comparison
+21,23f47a65321e84a6c3d74436b9f5a44927487c39,modified,studio-source/album/pdf.mjs,,Exact one-parent GitHub comparison
+22,b485e5b8a0562ce5670ec676279085a2673fbc90,modified,docs/phase0/evidence/2026-12-22-cloud-browser-audit.md,,Exact one-parent GitHub comparison
+22,b485e5b8a0562ce5670ec676279085a2673fbc90,modified,src/templates/classic-ivory/Invitation.astro,,Exact one-parent GitHub comparison
+22,b485e5b8a0562ce5670ec676279085a2673fbc90,modified,tests/classic-ivory.spec.ts,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,docs/phase0/registers/decisions-log.csv,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/review/worker-browser.cjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/service/README.md,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,added,studio-source/service/migrations/0003_owner_activation.sql,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,added,studio-source/service/owner-activation.mjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/service/tests/private-review.test.mjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/service/tests/staff-browser.cjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/service/tests/tenant-workerd.test.mjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,studio-source/service/worker.mjs,,Exact one-parent GitHub comparison
+23,f1d99a95444df6388403750b73320c9fe7442c75,modified,tests/studio-context.workerd.test.mjs,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,docs/phase0/evidence/2026-12-22-album-selection-pin.md,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,modified,studio-source/capture/README.md,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,studio-source/capture/local-capture-journal.mjs,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,studio-source/capture/tests/local-capture-journal.test.mjs,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,studio-source/service/album-selection-pin.mjs,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,studio-source/service/review-schema/album-selection-pins.sql,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,studio-source/service/tests/album-selection-pin.test.mjs,,Exact one-parent GitHub comparison
+24,81b95a2a06514c416c9c167c22da70ec810e7432,added,tests/studio-album-pin.workerd.test.mjs,,Exact one-parent GitHub comparison
+25,0fe6915454a749522910fa79cd1fab5d5ee53555,modified,studio-source/service/README.md,,Exact one-parent GitHub comparison
+25,0fe6915454a749522910fa79cd1fab5d5ee53555,modified,studio-source/service/desk.mjs,,Exact one-parent GitHub comparison
+25,0fe6915454a749522910fa79cd1fab5d5ee53555,modified,studio-source/service/owner-activation.mjs,,Exact one-parent GitHub comparison
+25,0fe6915454a749522910fa79cd1fab5d5ee53555,modified,studio-source/service/tests/staff-browser.cjs,,Exact one-parent GitHub comparison
+26,03ae5a84b50973ef891bc483cdc9e4be87488f69,added,docs/phase0/evidence/2026-12-22-checkout-quote-recovery.md,,Exact one-parent GitHub comparison
+26,03ae5a84b50973ef891bc483cdc9e4be87488f69,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+26,03ae5a84b50973ef891bc483cdc9e4be87488f69,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+26,03ae5a84b50973ef891bc483cdc9e4be87488f69,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+27,74ca8aa413cf1fcb6d57c10f258b6c306bc6a351,modified,tests/classic-ivory.spec.ts,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,added,studio-source/capture/fixtures/README.md,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,added,studio-source/capture/fixtures/completed-folder-drop.mjs,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,added,studio-source/capture/tests/completed-folder-drop.test.mjs,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,modified,studio-source/processing/README.md,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,added,studio-source/processing/tests/durable-ledger.test.mjs,,Exact one-parent GitHub comparison
+28,53b348867c38df04427ca0f64f38c8b576fc5d7f,added,studio-source/processing/tests/fixtures/durable-ledger.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,docs/phase0/evidence/2026-12-22-album-layout-fixture.md,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,scripts/ph0/restore-preflight.md,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,scripts/ph0/restore-preflight.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,scripts/ph0/restore-preflight.test.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,studio-source/capture/first-producer-evidence.md,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,studio-source/capture/tests/interrupted-candidate.test.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,studio-source/service/album-layout-fixture.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,studio-source/service/review-schema/album-layout-fixture.sql,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,studio-source/service/tests/album-layout-fixture.test.mjs,,Exact one-parent GitHub comparison
+29,8285712dfb3c7569eb04ac835330418f14d5f6e0,added,tests/studio-album-layout.workerd.test.mjs,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,modified,docs/phase0/11-commerce.md,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,added,docs/phase0/evidence/2026-12-22-cashfree-staging-readiness.md,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,modified,tests/application.test.mjs,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,modified,tests/payment-sandbox.test.mjs,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+30,36425e806cfbb94a56f75d85911c6204cc39d614,modified,workers/application/payments.mjs,,Exact one-parent GitHub comparison
+31,57b68a66c87a28f15b0532def5a10b9e78c1fbcd,modified,src/templates/classic-ivory/Invitation.astro,,Exact one-parent GitHub comparison
+31,57b68a66c87a28f15b0532def5a10b9e78c1fbcd,modified,src/templates/shared/invitation-client.ts,,Exact one-parent GitHub comparison
+31,57b68a66c87a28f15b0532def5a10b9e78c1fbcd,modified,tests/classic-ivory.spec.ts,,Exact one-parent GitHub comparison
+32,5e854869a6eb8684d1f5145326e0ca96746f0d4b,added,docs/phase0/evidence/2026-12-22-private-proof-portability.md,,Exact one-parent GitHub comparison
+32,5e854869a6eb8684d1f5145326e0ca96746f0d4b,added,studio-source/service/tests/private-proof-portability.test.mjs,,Exact one-parent GitHub comparison
+33,04501028c37206eda2f4b721c0cd38da02af00ec,added,docs/phase0/evidence/2026-12-22-photo-studio-signin-preflight.md,,Exact one-parent GitHub comparison
+33,04501028c37206eda2f4b721c0cd38da02af00ec,modified,scripts/ph0/full.sh,,Exact one-parent GitHub comparison
+33,04501028c37206eda2f4b721c0cd38da02af00ec,added,tests/studio-auth-boundary.workerd.test.mjs,,Exact one-parent GitHub comparison
+34,13b15aa7861bcad14061253d9dd9115dedbcd253,added,docs/phase0/evidence/2026-12-22-album-offline-review.md,,Exact one-parent GitHub comparison
+34,13b15aa7861bcad14061253d9dd9115dedbcd253,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+34,13b15aa7861bcad14061253d9dd9115dedbcd253,added,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+34,13b15aa7861bcad14061253d9dd9115dedbcd253,modified,studio-source/album/portable.mjs,,Exact one-parent GitHub comparison
+35,11430136caa8dcb139bf4b3d045d274a8213e24d,modified,docs/phase0/evidence/2026-12-22-review-progress.md,,Exact one-parent GitHub comparison
+36,de92d9e9987329bfc1a522ee9a69777e1b92748c,modified,src/templates/chandni-mahal-3d/Invitation.astro,,Exact one-parent GitHub comparison
+36,de92d9e9987329bfc1a522ee9a69777e1b92748c,modified,src/templates/chandni-mahal-3d/styles.css,,Exact one-parent GitHub comparison
+36,de92d9e9987329bfc1a522ee9a69777e1b92748c,modified,tests/chandni-mahal-3d.spec.ts,,Exact one-parent GitHub comparison
+37,4ce26d010b1633c3ec10538557984993ee7153c1,added,docs/phase0/evidence/2026-12-22-album-offline-metadata.md,,Exact one-parent GitHub comparison
+37,4ce26d010b1633c3ec10538557984993ee7153c1,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+37,4ce26d010b1633c3ec10538557984993ee7153c1,modified,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+37,4ce26d010b1633c3ec10538557984993ee7153c1,modified,studio-source/service/tests/private-review.test.mjs,,Exact one-parent GitHub comparison
+38,91670c836e620f9c8c9e05912165a9bcf4cc1f95,modified,docs/phase0/05-data.md,,Exact one-parent GitHub comparison
+38,91670c836e620f9c8c9e05912165a9bcf4cc1f95,added,docs/phase0/contracts/columns-owner-activation.csv,,Exact one-parent GitHub comparison
+38,91670c836e620f9c8c9e05912165a9bcf4cc1f95,modified,scripts/ph0/check.py,,Exact one-parent GitHub comparison
+39,56ea2c95e7fd02ba0d501c28055c3aa34f422f54,added,docs/phase0/evidence/2026-12-22-republish-status-recovery.md,,Exact one-parent GitHub comparison
+39,56ea2c95e7fd02ba0d501c28055c3aa34f422f54,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+39,56ea2c95e7fd02ba0d501c28055c3aa34f422f54,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+40,5cf4ded42eb3d0926fc4cb8d04a5639d95704c41,modified,tests/approval-boundaries.workerd.test.mjs,,Exact one-parent GitHub comparison
+41,f15328d4cd4d66dd3527dffea44ded8b1c72a0c3,modified,src/templates/blush-minimal/Invitation.astro,,Exact one-parent GitHub comparison
+41,f15328d4cd4d66dd3527dffea44ded8b1c72a0c3,modified,tests/blush-minimal.spec.ts,,Exact one-parent GitHub comparison
+42,582ac4515800a70b8a5668e591b1a93c91e6c0da,modified,studio-source/service/owner-activation.mjs,,Exact one-parent GitHub comparison
+42,582ac4515800a70b8a5668e591b1a93c91e6c0da,modified,studio-source/service/tests/staff-browser.cjs,,Exact one-parent GitHub comparison
+43,7691fe8907d6038981ece95e3002735ae6b6d061,added,docs/phase0/evidence/2026-12-22-payment-return-older-invitation.md,,Exact one-parent GitHub comparison
+43,7691fe8907d6038981ece95e3002735ae6b6d061,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+43,7691fe8907d6038981ece95e3002735ae6b6d061,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+43,7691fe8907d6038981ece95e3002735ae6b6d061,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+44,33ec2df23fe9bcf7784c7940f5115a2c7d60df8b,added,docs/phase0/evidence/2026-12-22-capture-gallery-proof.md,,Exact one-parent GitHub comparison
+44,33ec2df23fe9bcf7784c7940f5115a2c7d60df8b,added,tests/capture-gallery-proof.workerd.test.mjs,,Exact one-parent GitHub comparison
+45,84ba5600effc5e7d0443e53c21f086bf1994b618,modified,scripts/ph0/full.sh,,Exact one-parent GitHub comparison
+45,84ba5600effc5e7d0443e53c21f086bf1994b618,added,scripts/ph0/phase8-local.md,,Exact one-parent GitHub comparison
+45,84ba5600effc5e7d0443e53c21f086bf1994b618,added,scripts/ph0/phase8-local.sh,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,modified,src/pages/index.astro,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,added,src/studio/guest-entry.mjs,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,modified,src/studio/guest-naadu.js,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,modified,src/styles/home.css,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,modified,src/templates/naadu/Invitation.astro,,Exact one-parent GitHub comparison
+46,78e8efcad266ee2ecbe42b7470c0c1857910eddd,added,tests/catalogue-owner-browser.test.mjs,,Exact one-parent GitHub comparison
+47,c6ed02d429ec2e8ad70c42c4ce2ebc588153b00a,added,docs/phase0/evidence/2026-12-22-album-worktable-regression.md,,Exact one-parent GitHub comparison
+47,c6ed02d429ec2e8ad70c42c4ce2ebc588153b00a,modified,studio-source/album/README.md,,Exact one-parent GitHub comparison
+47,c6ed02d429ec2e8ad70c42c4ce2ebc588153b00a,added,studio-source/album/worktable-journey.browser.cjs,,Exact one-parent GitHub comparison
+48,6faab601763b8991013192db2067fc2856dbef40,modified,tests/auth-workerd.integration.mjs,,Exact one-parent GitHub comparison
+48,6faab601763b8991013192db2067fc2856dbef40,modified,workers/application/auth-security.mjs,,Exact one-parent GitHub comparison
+48,6faab601763b8991013192db2067fc2856dbef40,modified,workers/application/auth.mjs,,Exact one-parent GitHub comparison
+49,5c5d49503132c2baf296e866340eed80ecbdacb7,modified,studio-source/capture/local-capture-journal.mjs,,Exact one-parent GitHub comparison
+49,5c5d49503132c2baf296e866340eed80ecbdacb7,added,studio-source/capture/local-retry-report.md,,Exact one-parent GitHub comparison
+49,5c5d49503132c2baf296e866340eed80ecbdacb7,added,studio-source/capture/tests/local-retry-report.test.mjs,,Exact one-parent GitHub comparison
+50,ca587e051d29f48ec95584a30b7995fb963a8de3,added,docs/phase0/evidence/2026-12-22-album-missing-proof-recovery.md,,Exact one-parent GitHub comparison
+50,ca587e051d29f48ec95584a30b7995fb963a8de3,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+50,ca587e051d29f48ec95584a30b7995fb963a8de3,modified,studio-source/album/model.mjs,,Exact one-parent GitHub comparison
+50,ca587e051d29f48ec95584a30b7995fb963a8de3,modified,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+51,c473376e4b37785aab26a59172f8a2ef609c773d,added,docs/phase0/evidence/2026-12-22-woodland-storybook-entry.md,,Exact one-parent GitHub comparison
+51,c473376e4b37785aab26a59172f8a2ef609c773d,added,src/studio/woodland-storybook-study.mjs,,Exact one-parent GitHub comparison
+51,c473376e4b37785aab26a59172f8a2ef609c773d,added,tests/woodland-storybook-study-browser.test.mjs,,Exact one-parent GitHub comparison
+52,378f51fb061a9d9401a65736d6259c489679c418,added,studio-source/capture/fixtures/local-retry-report-view.mjs,,Exact one-parent GitHub comparison
+52,378f51fb061a9d9401a65736d6259c489679c418,added,studio-source/capture/opt-in-retry-operator-view.md,,Exact one-parent GitHub comparison
+52,378f51fb061a9d9401a65736d6259c489679c418,added,studio-source/capture/tests/local-retry-report-view.test.mjs,,Exact one-parent GitHub comparison
+53,d3d04c1c83beb307cc46c6ba69b43b0f66599d76,added,docs/phase0/evidence/2026-12-22-catalogue-checkout-browser.md,,Exact one-parent GitHub comparison
+53,d3d04c1c83beb307cc46c6ba69b43b0f66599d76,modified,scripts/ph0/full.sh,,Exact one-parent GitHub comparison
+53,d3d04c1c83beb307cc46c6ba69b43b0f66599d76,modified,scripts/ph0/phase8-local.md,,Exact one-parent GitHub comparison
+53,d3d04c1c83beb307cc46c6ba69b43b0f66599d76,modified,tests/catalogue-owner-browser.test.mjs,,Exact one-parent GitHub comparison
+53,d3d04c1c83beb307cc46c6ba69b43b0f66599d76,added,tests/fixtures/checkout-provider.workerd.mjs,,Exact one-parent GitHub comparison
+54,fbd06eb66a78571966781f80275fcdd33ac73227,modified,studio-source/service/README.md,,Exact one-parent GitHub comparison
+54,fbd06eb66a78571966781f80275fcdd33ac73227,added,studio-source/service/project-read-fixture.mjs,,Exact one-parent GitHub comparison
+54,fbd06eb66a78571966781f80275fcdd33ac73227,added,studio-source/service/review-schema/project-read-fixture.sql,,Exact one-parent GitHub comparison
+54,fbd06eb66a78571966781f80275fcdd33ac73227,added,tests/studio-project-read.workerd.test.mjs,,Exact one-parent GitHub comparison
+55,9c4fbfc869983ad2ab2820625920ee73628b3f20,added,docs/phase0/evidence/2026-12-22-phase0-exact-tree-build.md,,Exact one-parent GitHub comparison
+56,b9cff059876e59956e1676c33726a647cffb0879,modified,studio-source/capture/local-retry-report.md,,Exact one-parent GitHub comparison
+56,b9cff059876e59956e1676c33726a647cffb0879,added,studio-source/capture/private-retry-sheet.md,,Exact one-parent GitHub comparison
+56,b9cff059876e59956e1676c33726a647cffb0879,added,studio-source/capture/private-retry-sheet.mjs,,Exact one-parent GitHub comparison
+56,b9cff059876e59956e1676c33726a647cffb0879,added,studio-source/capture/tests/private-retry-sheet.test.mjs,,Exact one-parent GitHub comparison
+57,88af1ee64255795097e04c5623b59b54f1a3fbd2,added,docs/phase0/evidence/2026-12-22-woodland-owner-preview.md,,Exact one-parent GitHub comparison
+57,88af1ee64255795097e04c5623b59b54f1a3fbd2,added,tests/woodland-owner-study.workerd.mjs,,Exact one-parent GitHub comparison
+57,88af1ee64255795097e04c5623b59b54f1a3fbd2,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,added,docs/phase0/evidence/2026-12-22-album-gallery-revision.md,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/album/README.md,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/album/model.mjs,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/album/portable.mjs,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/album/worktable-journey.browser.cjs,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/gallery/index.mjs,,Exact one-parent GitHub comparison
+58,e1fc097a1bdf3bb30d60e1b385196be0292ede57,modified,studio-source/web/store.js,,Exact one-parent GitHub comparison
+59,9eff2dc6cd73294c859212f46eb847b1fb815490,modified,studio-source/capture/local-capture-journal.mjs,,Exact one-parent GitHub comparison
+59,9eff2dc6cd73294c859212f46eb847b1fb815490,added,studio-source/capture/local-disk-preflight.md,,Exact one-parent GitHub comparison
+59,9eff2dc6cd73294c859212f46eb847b1fb815490,added,studio-source/capture/tests/local-disk-preflight.test.mjs,,Exact one-parent GitHub comparison
+60,f48645df9cef562573de9fe18a2b4c5d0a0bb6a8,added,scripts/ph0/browser-preflight.md,,Exact one-parent GitHub comparison
+60,f48645df9cef562573de9fe18a2b4c5d0a0bb6a8,added,scripts/ph0/browser-preflight.mjs,,Exact one-parent GitHub comparison
+60,f48645df9cef562573de9fe18a2b4c5d0a0bb6a8,added,scripts/ph0/browser-preflight.test.mjs,,Exact one-parent GitHub comparison
+61,96d28f3913e82906a0b665d2dd17ba824655a165,added,docs/phase0/evidence/2026-12-22-album-pdf-preflight.md,,Exact one-parent GitHub comparison
+61,96d28f3913e82906a0b665d2dd17ba824655a165,modified,studio-source/album/pdf-revision.browser.cjs,,Exact one-parent GitHub comparison
+61,96d28f3913e82906a0b665d2dd17ba824655a165,modified,studio-source/album/pdf.mjs,,Exact one-parent GitHub comparison
+62,14ce3fdbcabfcc048144495e48996e1b0839fc8d,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+62,14ce3fdbcabfcc048144495e48996e1b0839fc8d,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+62,14ce3fdbcabfcc048144495e48996e1b0839fc8d,added,workers/application/template-comparison.mjs,,Exact one-parent GitHub comparison
+62,14ce3fdbcabfcc048144495e48996e1b0839fc8d,modified,workers/shared/invitations.mjs,,Exact one-parent GitHub comparison
+63,e667de2dcacef03cabf3ca30daf560778bb467fe,added,studio-source/capture/local-selected-recovery.md,,Exact one-parent GitHub comparison
+63,e667de2dcacef03cabf3ca30daf560778bb467fe,added,studio-source/capture/recover-selected-captures.mjs,,Exact one-parent GitHub comparison
+63,e667de2dcacef03cabf3ca30daf560778bb467fe,added,studio-source/capture/tests/recover-selected-captures.test.mjs,,Exact one-parent GitHub comparison
+64,47f178e53244825e9a9b93f89ba7a1fcf700389c,added,docs/phase0/evidence/2026-12-22-payment-status-readback.md,,Exact one-parent GitHub comparison
+64,47f178e53244825e9a9b93f89ba7a1fcf700389c,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+64,47f178e53244825e9a9b93f89ba7a1fcf700389c,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+65,6956330899128474a272707fada12ef0ac35bbe4,added,docs/phase0/evidence/2026-12-22-album-portable-size.md,,Exact one-parent GitHub comparison
+65,6956330899128474a272707fada12ef0ac35bbe4,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+65,6956330899128474a272707fada12ef0ac35bbe4,modified,studio-source/album/model.mjs,,Exact one-parent GitHub comparison
+65,6956330899128474a272707fada12ef0ac35bbe4,modified,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+65,6956330899128474a272707fada12ef0ac35bbe4,modified,studio-source/album/portable.mjs,,Exact one-parent GitHub comparison
+66,4250d319e3124a903c47dbfa3d41db4d6c301bf9,added,docs/phase0/evidence/2026-12-22-private-proof-conflict-readback.md,,Exact one-parent GitHub comparison
+66,4250d319e3124a903c47dbfa3d41db4d6c301bf9,modified,studio-source/service/desk.mjs,,Exact one-parent GitHub comparison
+66,4250d319e3124a903c47dbfa3d41db4d6c301bf9,modified,studio-source/service/tests/staff-browser.cjs,,Exact one-parent GitHub comparison
+66,4250d319e3124a903c47dbfa3d41db4d6c301bf9,modified,tests/capture-gallery-proof.workerd.test.mjs,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,added,docs/phase0/evidence/2026-12-22-naadu-mobile-opening.md,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,modified,src/templates/naadu/Invitation.astro,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,modified,src/templates/naadu/styles.css,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,modified,tests/invitations.spec.ts,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,added,tests/naadu-mobile-opening.spec.ts,,Exact one-parent GitHub comparison
+67,1d7138aba4d02c54b28139e0e610735a50f4f5c1,modified,tests/per-template-layouts.spec.ts,,Exact one-parent GitHub comparison
+68,19fdfa6a566e067a22313b8dd14b897884582b9c,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+68,19fdfa6a566e067a22313b8dd14b897884582b9c,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+68,19fdfa6a566e067a22313b8dd14b897884582b9c,added,tests/studio-section-undo.spec.ts,,Exact one-parent GitHub comparison
+69,0d9fd0b276865d7ecee5c2de20d40fd9ab273107,added,docs/phase0/evidence/2026-12-22-stationery-jpg.md,,Exact one-parent GitHub comparison
+69,0d9fd0b276865d7ecee5c2de20d40fd9ab273107,modified,studio-source/invites/README.md,,Exact one-parent GitHub comparison
+69,0d9fd0b276865d7ecee5c2de20d40fd9ab273107,modified,studio-source/invites/exports.js,,Exact one-parent GitHub comparison
+69,0d9fd0b276865d7ecee5c2de20d40fd9ab273107,modified,studio-source/invites/index.js,,Exact one-parent GitHub comparison
+69,0d9fd0b276865d7ecee5c2de20d40fd9ab273107,modified,studio-source/invites/qa_invites.py,,Exact one-parent GitHub comparison
+70,dfa7f0c4b193430ac08c1777d2fb09ac102963ac,added,docs/phase0/evidence/2026-12-22-desk-mixed-proof-preparation.md,,Exact one-parent GitHub comparison
+70,dfa7f0c4b193430ac08c1777d2fb09ac102963ac,modified,studio-source/service/desk.mjs,,Exact one-parent GitHub comparison
+70,dfa7f0c4b193430ac08c1777d2fb09ac102963ac,modified,studio-source/service/tests/staff-browser.cjs,,Exact one-parent GitHub comparison
+71,5ebff074680e06f0c93e8d401e67e005242fe9ff,added,docs/phase0/evidence/2026-12-22-emerald-details-access.md,,Exact one-parent GitHub comparison
+71,5ebff074680e06f0c93e8d401e67e005242fe9ff,modified,src/templates/emerald-arch/Invitation.astro,,Exact one-parent GitHub comparison
+71,5ebff074680e06f0c93e8d401e67e005242fe9ff,modified,src/templates/emerald-arch/styles.css,,Exact one-parent GitHub comparison
+71,5ebff074680e06f0c93e8d401e67e005242fe9ff,added,tests/emerald-details-access.spec.ts,,Exact one-parent GitHub comparison
+72,632b6bb3a3b9e12c5186a48ddbcbb06262d78c79,added,docs/phase0/evidence/2026-12-22-stationery-pdf-proof-label.md,,Exact one-parent GitHub comparison
+72,632b6bb3a3b9e12c5186a48ddbcbb06262d78c79,modified,studio-source/invites/exports.js,,Exact one-parent GitHub comparison
+72,632b6bb3a3b9e12c5186a48ddbcbb06262d78c79,modified,studio-source/invites/index.js,,Exact one-parent GitHub comparison
+72,632b6bb3a3b9e12c5186a48ddbcbb06262d78c79,modified,studio-source/invites/qa_invites.py,,Exact one-parent GitHub comparison
+73,1db9bbca17d1650eec148d6b4dfe0fc5710e41e5,added,docs/phase0/evidence/2026-12-22-owner-editor-deep-link.md,,Exact one-parent GitHub comparison
+73,1db9bbca17d1650eec148d6b4dfe0fc5710e41e5,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+73,1db9bbca17d1650eec148d6b4dfe0fc5710e41e5,added,tests/owner-editor-deep-links.browser.test.mjs,,Exact one-parent GitHub comparison
+74,3bf7f0bea74a3af6be168f2d42cd0760afd4523d,modified,scripts/ph0/full.sh,,Exact one-parent GitHub comparison
+74,3bf7f0bea74a3af6be168f2d42cd0760afd4523d,modified,scripts/ph0/phase8-local.md,,Exact one-parent GitHub comparison
+75,d7cd18c0acf3fc1b0f9a5b91f8f648b3ce4f400a,added,docs/phase0/evidence/2026-12-22-print-release-boundary.md,,Exact one-parent GitHub comparison
+76,6e72975eec4adb9c348ece5d948e0b03692afebb,added,docs/phase0/evidence/2026-12-22-publication-retry-verified-status.md,,Exact one-parent GitHub comparison
+76,6e72975eec4adb9c348ece5d948e0b03692afebb,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+76,6e72975eec4adb9c348ece5d948e0b03692afebb,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+77,ca02d73f5ee9233b74aa8a9a2a5947ca17d55f8f,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+77,ca02d73f5ee9233b74aa8a9a2a5947ca17d55f8f,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+77,ca02d73f5ee9233b74aa8a9a2a5947ca17d55f8f,added,tests/studio-section-reorder.spec.ts,,Exact one-parent GitHub comparison
+78,fa980e73d1ea112c5930a535ea9c0cdf3325357e,added,docs/phase0/evidence/2026-12-22-private-preview-retry.md,,Exact one-parent GitHub comparison
+78,fa980e73d1ea112c5930a535ea9c0cdf3325357e,modified,studio-source/review/worker-browser.cjs,,Exact one-parent GitHub comparison
+78,fa980e73d1ea112c5930a535ea9c0cdf3325357e,modified,studio-source/service/recipient.mjs,,Exact one-parent GitHub comparison
+79,b506af352c990233a9357930f3f3ec8a8f28564a,added,docs/phase0/evidence/2026-12-22-restore-media-inventory.md,,Exact one-parent GitHub comparison
+79,b506af352c990233a9357930f3f3ec8a8f28564a,modified,scripts/ph0/restore-preflight.md,,Exact one-parent GitHub comparison
+79,b506af352c990233a9357930f3f3ec8a8f28564a,modified,scripts/ph0/restore-preflight.mjs,,Exact one-parent GitHub comparison
+79,b506af352c990233a9357930f3f3ec8a8f28564a,modified,scripts/ph0/restore-preflight.test.mjs,,Exact one-parent GitHub comparison
+80,b80057d384368212ad412ae01e2611f744bd5241,added,docs/phase0/evidence/2026-12-22-naadu-reading-progress.md,,Exact one-parent GitHub comparison
+80,b80057d384368212ad412ae01e2611f744bd5241,modified,src/templates/naadu/Invitation.astro,,Exact one-parent GitHub comparison
+80,b80057d384368212ad412ae01e2611f744bd5241,added,tests/naadu-reading-progress.spec.ts,,Exact one-parent GitHub comparison
+81,b9bf71426f33f473bc57b11b2a4e9ab6791c34d3,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+81,b9bf71426f33f473bc57b11b2a4e9ab6791c34d3,added,tests/studio-ceremony-validation.spec.ts,,Exact one-parent GitHub comparison
+82,7d021e9fda8aabe92826878e04d504a791688716,added,docs/phase0/evidence/2026-12-22-album-crop-keyboard.md,,Exact one-parent GitHub comparison
+82,7d021e9fda8aabe92826878e04d504a791688716,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+82,7d021e9fda8aabe92826878e04d504a791688716,modified,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+83,2da7b4fdb74dc891b406da50442d6c5b288b7688,modified,playwright.config.ts,,Exact one-parent GitHub comparison
+84,80e6594d21bad5db9c23dfc93b8e4f9b6ecad11c,added,docs/phase0/evidence/2026-12-22-photo-proof-outage-isolation.md,,Exact one-parent GitHub comparison
+84,80e6594d21bad5db9c23dfc93b8e4f9b6ecad11c,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+84,80e6594d21bad5db9c23dfc93b8e4f9b6ecad11c,added,tests/studio-proof-storage-outage.fixture.mjs,,Exact one-parent GitHub comparison
+85,6c0cd77e842536ffa6821e4e9f9c466d10c397e7,added,docs/phase0/evidence/2026-12-22-template-runtime-regression-lane.md,,Exact one-parent GitHub comparison
+85,6c0cd77e842536ffa6821e4e9f9c466d10c397e7,modified,package.json,,Exact one-parent GitHub comparison
+86,6e4d340096d72d11b25c87e78925884c72ae3aee,added,docs/phase0/evidence/2026-12-22-mallige-opening-intent.md,,Exact one-parent GitHub comparison
+86,6e4d340096d72d11b25c87e78925884c72ae3aee,modified,src/templates/mallige-morning/opening.ts,,Exact one-parent GitHub comparison
+86,6e4d340096d72d11b25c87e78925884c72ae3aee,added,tests/mallige-opening-intent.spec.ts,,Exact one-parent GitHub comparison
+86,6e4d340096d72d11b25c87e78925884c72ae3aee,modified,tests/per-template-layouts.spec.ts,,Exact one-parent GitHub comparison
+87,16acd15c71c42a64a31a71e3395bdce44d903019,added,docs/phase0/evidence/2026-12-22-phase6-private-pilot-checklist.md,,Exact one-parent GitHub comparison
+88,b298b6408b0625831338d3986a5c57ebdd7a8392,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+88,b298b6408b0625831338d3986a5c57ebdd7a8392,added,tests/studio-draft-reload-race.spec.ts,,Exact one-parent GitHub comparison
+89,f30ddd4e6543691424dd491b7a873314cdeae8c1,added,docs/phase0/evidence/2026-12-22-album-static-offline-review.md,,Exact one-parent GitHub comparison
+89,f30ddd4e6543691424dd491b7a873314cdeae8c1,modified,studio-source/album/README.md,,Exact one-parent GitHub comparison
+89,f30ddd4e6543691424dd491b7a873314cdeae8c1,added,studio-source/album/portable-static.browser.cjs,,Exact one-parent GitHub comparison
+89,f30ddd4e6543691424dd491b7a873314cdeae8c1,modified,studio-source/album/portable.mjs,,Exact one-parent GitHub comparison
+90,279cea094dc78aa696492bbe2ffc3e00f42d0daa,added,docs/phase0/evidence/2026-12-22-little-moon-details-access.md,,Exact one-parent GitHub comparison
+90,279cea094dc78aa696492bbe2ffc3e00f42d0daa,modified,src/templates/little-moon/Invitation.astro,,Exact one-parent GitHub comparison
+90,279cea094dc78aa696492bbe2ffc3e00f42d0daa,modified,src/templates/little-moon/styles.css,,Exact one-parent GitHub comparison
+90,279cea094dc78aa696492bbe2ffc3e00f42d0daa,added,tests/little-moon-details-access.spec.ts,,Exact one-parent GitHub comparison
+90,279cea094dc78aa696492bbe2ffc3e00f42d0daa,modified,tests/little-moon.spec.ts,,Exact one-parent GitHub comparison
+91,4445de850e2ce4a939fad557bf0a72ab1d23c41d,added,docs/phase0/evidence/2026-12-22-album-proof-save-cleanup.md,,Exact one-parent GitHub comparison
+91,4445de850e2ce4a939fad557bf0a72ab1d23c41d,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+91,4445de850e2ce4a939fad557bf0a72ab1d23c41d,modified,studio-source/album/media.mjs,,Exact one-parent GitHub comparison
+91,4445de850e2ce4a939fad557bf0a72ab1d23c41d,modified,studio-source/album/offline-review.browser.cjs,,Exact one-parent GitHub comparison
+92,11e33b58215d84b0024d4a72d8a92b0e060d4b00,modified,tests/studio-ceremony-validation.spec.ts,,Exact one-parent GitHub comparison
+92,11e33b58215d84b0024d4a72d8a92b0e060d4b00,modified,tests/studio-draft-reload-race.spec.ts,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,added,docs/phase0/evidence/2026-12-22-paid-missing-photo-recovery.md,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,tests/customer-journey.workerd.mjs,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+93,0f034614aafda052e10087da74cac590fd94cf3f,modified,workers/application/publication.mjs,,Exact one-parent GitHub comparison
+94,6569fc12f4b936b8a3a0ae0db5126190c17d4749,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+94,6569fc12f4b936b8a3a0ae0db5126190c17d4749,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+94,6569fc12f4b936b8a3a0ae0db5126190c17d4749,added,tests/studio-save-retry.spec.ts,,Exact one-parent GitHub comparison
+95,9386d4e900caa47896d0e0ff0daeed2aa4050f5d,added,docs/phase0/evidence/2026-12-22-sealed-venue-disclosure.md,,Exact one-parent GitHub comparison
+95,9386d4e900caa47896d0e0ff0daeed2aa4050f5d,modified,tests/per-template-layouts.spec.ts,,Exact one-parent GitHub comparison
+95,9386d4e900caa47896d0e0ff0daeed2aa4050f5d,added,tests/sealed-venue-disclosure.spec.ts,,Exact one-parent GitHub comparison
+96,52cf1179e8bf1c98af4a89377ec82b38c5328631,added,docs/phase0/evidence/2026-12-22-post-purchase-evidence-map.md,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,added,docs/phase0/evidence/2026-12-22-restore-inventory-handoff.md,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,added,scripts/ph0/restore-inventory.md,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,added,scripts/ph0/restore-inventory.mjs,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,added,scripts/ph0/restore-inventory.test.mjs,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,modified,scripts/ph0/restore-preflight.md,,Exact one-parent GitHub comparison
+97,095fc1fa843de35d9ff2af37634dee0348711755,modified,scripts/ph0/restore-preflight.mjs,,Exact one-parent GitHub comparison
+98,a17b8ea07e6650a5c2079b9bdaaa8c3e4b4ef143,added,docs/phase0/evidence/2026-12-22-private-proof-keyboard-focus.md,,Exact one-parent GitHub comparison
+98,a17b8ea07e6650a5c2079b9bdaaa8c3e4b4ef143,modified,studio-source/review/worker-browser.cjs,,Exact one-parent GitHub comparison
+98,a17b8ea07e6650a5c2079b9bdaaa8c3e4b4ef143,modified,studio-source/service/recipient.mjs,,Exact one-parent GitHub comparison
+99,fcc63391f5100260e9db62c17f636b32a848b372,added,docs/phase0/evidence/2026-12-22-sealed-cover-details-access.md,,Exact one-parent GitHub comparison
+99,fcc63391f5100260e9db62c17f636b32a848b372,modified,src/templates/sealed-in-gold/Invitation.astro,,Exact one-parent GitHub comparison
+99,fcc63391f5100260e9db62c17f636b32a848b372,modified,src/templates/sealed-in-gold/styles.css,,Exact one-parent GitHub comparison
+99,fcc63391f5100260e9db62c17f636b32a848b372,added,tests/sealed-cover-details-access.spec.ts,,Exact one-parent GitHub comparison
+100,78765309d026e2623a455f20c0b938a75bfbf815,added,docs/phase0/evidence/2026-12-22-gallery-keyboard-browsing.md,,Exact one-parent GitHub comparison
+100,78765309d026e2623a455f20c0b938a75bfbf815,modified,studio-source/gallery/browser_test.py,,Exact one-parent GitHub comparison
+100,78765309d026e2623a455f20c0b938a75bfbf815,modified,studio-source/gallery/index.mjs,,Exact one-parent GitHub comparison
+101,3513ee9736327f17d496ef139ab55837907aeb87,added,docs/phase0/evidence/2026-12-22-temple-cover-details-access.md,,Exact one-parent GitHub comparison
+101,3513ee9736327f17d496ef139ab55837907aeb87,modified,src/templates/temple-doors/Invitation.astro,,Exact one-parent GitHub comparison
+101,3513ee9736327f17d496ef139ab55837907aeb87,modified,src/templates/temple-doors/styles.css,,Exact one-parent GitHub comparison
+101,3513ee9736327f17d496ef139ab55837907aeb87,added,tests/temple-cover-details-access.spec.ts,,Exact one-parent GitHub comparison
+102,a48bbfd3a67dbe1c04e38dbc00ca7e3f1a284d03,added,docs/phase0/evidence/2026-12-22-cashfree-storage-readiness.md,,Exact one-parent GitHub comparison
+102,a48bbfd3a67dbe1c04e38dbc00ca7e3f1a284d03,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+102,a48bbfd3a67dbe1c04e38dbc00ca7e3f1a284d03,modified,tests/application.test.mjs,,Exact one-parent GitHub comparison
+102,a48bbfd3a67dbe1c04e38dbc00ca7e3f1a284d03,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+102,a48bbfd3a67dbe1c04e38dbc00ca7e3f1a284d03,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+103,cd30888af461e27484776c6db242e696068e1b5c,modified,src/templates/sealed-in-gold/styles.css,,Exact one-parent GitHub comparison
+103,cd30888af461e27484776c6db242e696068e1b5c,modified,tests/sealed-cover-details-access.spec.ts,,Exact one-parent GitHub comparison
+104,3676b81d0bd40867f8839e1fc2b1f3a0a5ef62ed,added,docs/phase0/evidence/2026-12-22-private-section-duplication.md,,Exact one-parent GitHub comparison
+104,3676b81d0bd40867f8839e1fc2b1f3a0a5ef62ed,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+104,3676b81d0bd40867f8839e1fc2b1f3a0a5ef62ed,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+104,3676b81d0bd40867f8839e1fc2b1f3a0a5ef62ed,added,tests/studio-section-duplicate.spec.ts,,Exact one-parent GitHub comparison
+105,ac38f7f24f7f693dc61a260e3f8fb8af93be781c,added,docs/phase0/evidence/2026-12-22-desk-private-link-focus.md,,Exact one-parent GitHub comparison
+105,ac38f7f24f7f693dc61a260e3f8fb8af93be781c,modified,studio-source/service/desk.mjs,,Exact one-parent GitHub comparison
+105,ac38f7f24f7f693dc61a260e3f8fb8af93be781c,added,studio-source/service/tests/desk-link-focus.browser.cjs,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,added,docs/phase0/evidence/2026-12-22-native-demo-calendars.md,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,modified,src/templates/little-moon/demo.json,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,modified,src/templates/nam-mane/demo.json,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,modified,src/templates/shared/schema.ts,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,modified,src/templates/woodland-birthday/demo.json,,Exact one-parent GitHub comparison
+106,cadc2de3cb1920252f4e8d4c2776e54bf7b74727,added,tests/native-demo-calendar.spec.ts,,Exact one-parent GitHub comparison
+107,2d161e008ac33cc49663d4a57eab8f7243dbd96c,modified,docs/phase0/01-agents.md,,Exact one-parent GitHub comparison
+107,2d161e008ac33cc49663d4a57eab8f7243dbd96c,modified,docs/phase0/registers/decisions-log.csv,,Exact one-parent GitHub comparison
+107,2d161e008ac33cc49663d4a57eab8f7243dbd96c,modified,docs/phase0/registers/work.csv,,Exact one-parent GitHub comparison
+108,5bb2531b7275cb03927a3bb9797a1d2393674ce8,added,docs/phase0/evidence/2026-12-22-woodland-private-frozen-study.md,,Exact one-parent GitHub comparison
+108,5bb2531b7275cb03927a3bb9797a1d2393674ce8,modified,tests/woodland-owner-study.workerd.mjs,,Exact one-parent GitHub comparison
+108,5bb2531b7275cb03927a3bb9797a1d2393674ce8,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+108,5bb2531b7275cb03927a3bb9797a1d2393674ce8,added,workers/application/woodland-study-preview.mjs,,Exact one-parent GitHub comparison
+109,8a64eea70ba482e052ea952984aa62b70d5036eb,added,docs/phase0/evidence/2026-12-22-photography-lp-evidence-map.md,,Exact one-parent GitHub comparison
+109,8a64eea70ba482e052ea952984aa62b70d5036eb,added,studio-source/capture/tests/out-of-order-transfer-replay.test.mjs,,Exact one-parent GitHub comparison
+110,54196541b510a8d8a464148e20410bdff2287285,added,studio-source/gallery/exact_manifest.browser.py,,Exact one-parent GitHub comparison
+110,54196541b510a8d8a464148e20410bdff2287285,modified,studio-source/gallery/gallery.css,,Exact one-parent GitHub comparison
+110,54196541b510a8d8a464148e20410bdff2287285,modified,studio-source/gallery/index.mjs,,Exact one-parent GitHub comparison
+110,54196541b510a8d8a464148e20410bdff2287285,modified,studio-source/gallery/model.mjs,,Exact one-parent GitHub comparison
+110,54196541b510a8d8a464148e20410bdff2287285,modified,studio-source/gallery/model.test.mjs,,Exact one-parent GitHub comparison
+111,96cd038a078010247efa7dcbe91626a92dce6281,added,docs/phase0/evidence/2026-12-22-initial-payment-return-status-retry.md,,Exact one-parent GitHub comparison
+111,96cd038a078010247efa7dcbe91626a92dce6281,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+111,96cd038a078010247efa7dcbe91626a92dce6281,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+111,96cd038a078010247efa7dcbe91626a92dce6281,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+112,c975e8ea380c61625f6285609619cbdb0d2f59b4,added,docs/phase0/evidence/2026-12-22-exact-draft-save-acknowledgement.md,,Exact one-parent GitHub comparison
+112,c975e8ea380c61625f6285609619cbdb0d2f59b4,added,tests/draft-save-acknowledgement.workerd.test.mjs,,Exact one-parent GitHub comparison
+112,c975e8ea380c61625f6285609619cbdb0d2f59b4,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+113,e8ed534125bf3cda860d93ad0e48c9a5ae8f0617,modified,docs/phase0/registers/work.csv,,Exact one-parent GitHub comparison
+113,e8ed534125bf3cda860d93ad0e48c9a5ae8f0617,modified,scripts/ph0/check.py,,Exact one-parent GitHub comparison
+114,cf058845fe6af2ffb10ad046a858301301ad7d6c,added,docs/phase0/evidence/2026-12-22-private-image-upload-feedback.md,,Exact one-parent GitHub comparison
+114,cf058845fe6af2ffb10ad046a858301301ad7d6c,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+114,cf058845fe6af2ffb10ad046a858301301ad7d6c,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+114,cf058845fe6af2ffb10ad046a858301301ad7d6c,added,tests/studio-image-feedback.spec.ts,,Exact one-parent GitHub comparison
+115,bece897a14d770f0ced2a4410304a0e173331360,added,docs/phase0/evidence/2026-12-22-qa-baseline.md,,Exact one-parent GitHub comparison
+115,bece897a14d770f0ced2a4410304a0e173331360,added,docs/phase0/evidence/2026-12-22-qa-evidence-crosswalk.csv,,Exact one-parent GitHub comparison
+116,550da6c3e804ccc6445c743791f2355d6034d3be,added,docs/phase0/evidence/2026-12-22-camera-transfer-qualification-research.md,,Exact one-parent GitHub comparison
+117,527f09cf024ea155fa220eef844e8c389b60d87b,modified,studio-source/web/app.css,,Exact one-parent GitHub comparison
+117,527f09cf024ea155fa220eef844e8c389b60d87b,modified,studio-source/web/app.js,,Exact one-parent GitHub comparison
+117,527f09cf024ea155fa220eef844e8c389b60d87b,added,studio-source/web/project_queue.browser.py,,Exact one-parent GitHub comparison
+118,72c290dc7545c5a5f98039032ec3b508d7d32f75,added,docs/phase0/evidence/2026-12-22-identity-and-activation-concurrency.md,,Exact one-parent GitHub comparison
+118,72c290dc7545c5a5f98039032ec3b508d7d32f75,modified,tests/studio-auth-boundary.workerd.test.mjs,,Exact one-parent GitHub comparison
+119,8a67d32655c050b52e2c7dbd90c41bf2f416f9f2,added,docs/phase0/evidence/2026-12-22-guest-preview-without-browser-storage.md,,Exact one-parent GitHub comparison
+119,8a67d32655c050b52e2c7dbd90c41bf2f416f9f2,modified,src/studio/guest-naadu.js,,Exact one-parent GitHub comparison
+119,8a67d32655c050b52e2c7dbd90c41bf2f416f9f2,added,tests/guest-storage-warning.spec.ts,,Exact one-parent GitHub comparison
+120,c016ebc478820f1983f047383db9b1b9fc85b8ba,added,docs/phase0/evidence/2026-12-22-receiver-close-completion-evidence.md,,Exact one-parent GitHub comparison
+120,c016ebc478820f1983f047383db9b1b9fc85b8ba,modified,tests/capture-gallery-proof.workerd.test.mjs,,Exact one-parent GitHub comparison
+121,83fb1141b7773266be9fa4cd4661d8e5d1b1b1bd,added,docs/phase0/evidence/2026-12-22-studio-project-approval-evidence.md,,Exact one-parent GitHub comparison
+122,c6c01ee25ac323f2d0bf577a8dfee1425586ca8f,added,docs/phase0/evidence/2026-12-22-agent2-phase2-evidence.md,,Exact one-parent GitHub comparison
+122,c6c01ee25ac323f2d0bf577a8dfee1425586ca8f,added,docs/phase0/evidence/2026-12-22-agent5-commerce-reconciliation.md,,Exact one-parent GitHub comparison
+122,c6c01ee25ac323f2d0bf577a8dfee1425586ca8f,added,docs/phase0/evidence/2026-12-22-owner-event-lifecycle-gap.md,,Exact one-parent GitHub comparison
+122,c6c01ee25ac323f2d0bf577a8dfee1425586ca8f,modified,docs/phase0/registers/defects.csv,,Exact one-parent GitHub comparison
+122,c6c01ee25ac323f2d0bf577a8dfee1425586ca8f,modified,docs/phase0/registers/work.csv,,Exact one-parent GitHub comparison
+123,1445d7a4aa65b1bd0e812b4a9749c619a45b20c7,added,docs/phase0/evidence/2026-12-22-studio-team-revocation-isolation.md,,Exact one-parent GitHub comparison
+123,1445d7a4aa65b1bd0e812b4a9749c619a45b20c7,modified,tests/studio-auth-boundary.workerd.test.mjs,,Exact one-parent GitHub comparison
+124,bc8456d4351258335aa4369bf7a437ff713b5ca0,added,docs/phase0/evidence/2026-12-22-password-reset-payment-return.md,,Exact one-parent GitHub comparison
+124,bc8456d4351258335aa4369bf7a437ff713b5ca0,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+124,bc8456d4351258335aa4369bf7a437ff713b5ca0,modified,tests/catalogue-owner-browser.test.mjs,,Exact one-parent GitHub comparison
+124,bc8456d4351258335aa4369bf7a437ff713b5ca0,modified,tests/fixtures/checkout-provider.workerd.mjs,,Exact one-parent GitHub comparison
+124,bc8456d4351258335aa4369bf7a437ff713b5ca0,modified,tests/studio-dashboard.spec.ts,,Exact one-parent GitHub comparison
+125,f9255a0776aff36004401a6922403a3d61a87519,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+125,f9255a0776aff36004401a6922403a3d61a87519,modified,studio-source/album/style.css,,Exact one-parent GitHub comparison
+125,f9255a0776aff36004401a6922403a3d61a87519,modified,studio-source/album/worktable-journey.browser.cjs,,Exact one-parent GitHub comparison
+126,e8165977b73de7feb27259e1e20666112d85ea8a,modified,docs/phase0/evidence/2026-12-22-photography-lp-evidence-map.md,,Exact one-parent GitHub comparison
+126,e8165977b73de7feb27259e1e20666112d85ea8a,added,studio-source/capture/local-transfer-drain.md,,Exact one-parent GitHub comparison
+126,e8165977b73de7feb27259e1e20666112d85ea8a,added,studio-source/capture/local-transfer-drain.mjs,,Exact one-parent GitHub comparison
+126,e8165977b73de7feb27259e1e20666112d85ea8a,added,studio-source/capture/tests/local-transfer-drain.test.mjs,,Exact one-parent GitHub comparison
+127,bd3bf9070886e07ae79636543cafc6e7415e041d,added,docs/phase0/evidence/2026-12-22-agent5-refund-scope-template-reconciliation.md,,Exact one-parent GitHub comparison
+127,bd3bf9070886e07ae79636543cafc6e7415e041d,added,docs/phase0/evidence/2026-12-22-cloudflare-service-fit.md,,Exact one-parent GitHub comparison
+127,bd3bf9070886e07ae79636543cafc6e7415e041d,added,docs/phase0/evidence/2026-12-22-final-tracker-source-evidence.md,,Exact one-parent GitHub comparison
+127,bd3bf9070886e07ae79636543cafc6e7415e041d,added,docs/phase0/evidence/2026-12-22-studio-creative-rights-evidence.md,,Exact one-parent GitHub comparison
+127,bd3bf9070886e07ae79636543cafc6e7415e041d,modified,docs/phase0/registers/work.csv,,Exact one-parent GitHub comparison
+128,2a27cdb429c2681bd4f7e46ccc9c1413a47f98e6,added,docs/phase0/evidence/2026-12-22-optional-map-link-feedback.md,,Exact one-parent GitHub comparison
+128,2a27cdb429c2681bd4f7e46ccc9c1413a47f98e6,modified,public/app/studio.js,,Exact one-parent GitHub comparison
+128,2a27cdb429c2681bd4f7e46ccc9c1413a47f98e6,modified,src/pages/app/index.astro,,Exact one-parent GitHub comparison
+128,2a27cdb429c2681bd4f7e46ccc9c1413a47f98e6,added,tests/studio-map-link-validation.spec.ts,,Exact one-parent GitHub comparison
+129,4a6a785192f8f384cb07f5efce749a9f0c704c6f,added,docs/phase0/evidence/2026-12-22-guest-quota-last-saved-warning.md,,Exact one-parent GitHub comparison
+129,4a6a785192f8f384cb07f5efce749a9f0c704c6f,modified,src/studio/guest-naadu.js,,Exact one-parent GitHub comparison
+129,4a6a785192f8f384cb07f5efce749a9f0c704c6f,modified,tests/guest-storage-warning.spec.ts,,Exact one-parent GitHub comparison
+130,0274d34d810dddd7900b42990c35e3641852d032,added,docs/phase0/evidence/2026-12-22-payment-cron-diagnostics.md,,Exact one-parent GitHub comparison
+130,0274d34d810dddd7900b42990c35e3641852d032,modified,package.json,,Exact one-parent GitHub comparison
+130,0274d34d810dddd7900b42990c35e3641852d032,added,tests/payment-cron-diagnostics.workerd.test.mjs,,Exact one-parent GitHub comparison
+130,0274d34d810dddd7900b42990c35e3641852d032,modified,workers/application/index.mjs,,Exact one-parent GitHub comparison
+131,6475d2a63bff38d92a015d5acd1ac1b496f4b85d,modified,studio-source/album/index.js,,Exact one-parent GitHub comparison
+131,6475d2a63bff38d92a015d5acd1ac1b496f4b85d,added,studio-source/album/stale-archive.browser.cjs,,Exact one-parent GitHub comparison
+131,6475d2a63bff38d92a015d5acd1ac1b496f4b85d,modified,studio-source/album/style.css,,Exact one-parent GitHub comparison
+132,012d93b78633947a1406f51d6bff12aeff52e5f6,added,docs/phase0/evidence/2026-12-22-owner-media-replacement.md,,Exact one-parent GitHub comparison
+132,012d93b78633947a1406f51d6bff12aeff52e5f6,added,tests/owner-media-replacement.workerd.test.mjs,,Exact one-parent GitHub comparison
+133,6757c0336bb8e9f19aadae61c49a664cc35d9f4f,added,docs/phase0/evidence/2026-12-22-preview-last-credit-expiry.md,,Exact one-parent GitHub comparison
+133,6757c0336bb8e9f19aadae61c49a664cc35d9f4f,added,tests/preview-last-credit.workerd.test.mjs,,Exact one-parent GitHub comparison
