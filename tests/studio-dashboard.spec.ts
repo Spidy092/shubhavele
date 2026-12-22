@@ -292,3 +292,73 @@ test('missing frozen amount does not fall back to the catalogue or open the prov
   await expect(page.getByRole('button',{name:'Check payment status'})).toBeVisible();
   expect(posts).toBe(0);expect(sdk).toBe(0);
 });
+
+function republishBoundary(page: Page, replyLost: boolean) {
+  const api=samplePage(page,{gate:true});
+  const guestPath='/i/sample-link/';
+  const publishRequests: Array<{idempotencyKey:string}>=[];
+  let latest:'old'|'queued'|'unavailable'|'new'='old';
+  let reads=0, paymentWrites=0;
+  page.on('request',request=>{
+    if(request.method()==='POST' && new URL(request.url()).pathname===path+'/orders')paymentWrites++;
+  });
+  const operation=(async()=>{
+    await api.operation;
+    await page.route('**'+path+'/publication',route=>{
+      expect(route.request().method()).toBe('GET');
+      reads++;
+      if(latest==='unavailable')return reply(route,{error:'temporary_failure'},503);
+      return reply(route,{
+        state:'live',entitled:true,url:guestPath,liveGeneration:latest==='new'?2:1,
+        pending:latest==='queued'?{kind:'live',work_state:'queued',generation:2}:null,
+      });
+    });
+    await page.route('**'+path+'/publish',route=>{
+      expect(route.request().method()).toBe('POST');
+      publishRequests.push(route.request().postDataJSON());
+      latest=replyLost?'queued':'unavailable';
+      // The server already accepted generation 2 in either scenario.
+      return replyLost?route.abort('timedout'):reply(route,{generation:2,kind:'live'},202);
+    });
+  })();
+  return {operation,guestPath,publishRequests,readCount:()=>reads,paymentWrites:()=>paymentWrites,
+    recover:()=>{latest='new';}};
+}
+
+test('lost republish response checks the pending generation without another publish or payment',async({page})=>{
+  const fixture=republishBoundary(page,true);await fixture.operation;
+  await page.goto('/app/?invitation='+demoId);
+  const guest=page.getByRole('link',{name:'Open permanent invitation'});
+  await expect(guest).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await page.getByRole('button',{name:'Republish saved changes'}).click();
+  await expect(page.locator('#publication-status')).toContainText('new version is being published');
+  await expect(guest).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await expect(page.getByRole('button',{name:'Republish saved changes'})).toBeHidden();
+  expect(fixture.readCount()).toBe(2);
+  expect(fixture.publishRequests).toHaveLength(1);
+  expect(fixture.paymentWrites()).toBe(0);
+});
+
+test('accepted republish with status unavailable shows the last known link and waits for a fresh check',async({page})=>{
+  const fixture=republishBoundary(page,false);await fixture.operation;
+  await page.goto('/app/?invitation='+demoId);
+  const guest=page.getByRole('link',{name:'Open permanent invitation'});
+  await expect(guest).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await page.getByRole('button',{name:'Republish saved changes'}).click();
+  await expect(page.locator('#publication-status')).toContainText('publishing status is not confirmed');
+  await expect(guest).toBeHidden();
+  await expect(page.getByRole('link',{name:'Open last known guest link'})).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await expect(page.getByRole('button',{name:'Republish saved changes'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  const check=page.getByRole('button',{name:'Check publishing status'});
+  await expect(check).toBeFocused();
+  await check.click();
+  await expect(page.locator('#studio-error')).toContainText('Check again before sharing or retrying');
+  fixture.recover();
+  await check.click();
+  await expect(guest).toHaveAttribute('href',new RegExp(fixture.guestPath+'$'));
+  await expect(page.getByRole('button',{name:'Republish saved changes'})).toBeVisible();
+  expect(fixture.readCount()).toBe(4);
+  expect(fixture.publishRequests).toHaveLength(1);
+  expect(fixture.paymentWrites()).toBe(0);
+});
