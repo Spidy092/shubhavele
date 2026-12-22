@@ -1036,8 +1036,17 @@ test('buttons audit: tap-to-reveal is gone except the naadu bell cord; flip alte
   test.setTimeout(180000);
   for (const slug of buttonFreeRoutes) {
     await page.goto(`/invitations/${slug}/`);
-    if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
-    await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
+    if (slug === 'mallige-morning') {
+      // The approved jasmine/dial design is user-initiated, not a shared cover.
+      const bloom = page.locator('[data-mallige-cover] .bloom-shape').first();
+      await expect(bloom).toHaveCSS('opacity', '0');
+      await page.getByRole('button', { name: 'Pull the jasmine strand' }).press('Enter');
+      await expect(bloom).toHaveCSS('opacity', '1');
+      await expect(page.getByRole('heading', { name: 'The morning dial' })).toBeFocused();
+    } else {
+      if (slug === 'naadu') await page.getByRole('button', { name: 'PUNCH THE TICKET' }).press('Enter');
+      await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
+    }
     const tapCount = await page.locator('[data-tap-reveal]').count();
     expect(tapCount, `${slug} tap-reveal buttons`).toBe(slug === 'naadu' ? 1 : 0);
     const flips = page.locator('[data-flip]');
@@ -1047,11 +1056,14 @@ test('buttons audit: tap-to-reveal is gone except the naadu bell cord; flip alte
     }
     const scratchBtns = page.locator('[data-scratch-reveal]');
     await expect(scratchBtns).toHaveCount(0);
-    // Ambient motion present: shared canvas, or naadu's own petal canvas.
-    const ambient = slug === 'naadu' ? '[data-na-petals-canvas]' : '[data-ambient-particles]';
-    await expect(page.locator(ambient)).toHaveCount(1);
-    // Scroll-progress bar present on every template.
-    await expect(page.locator('[data-scroll-progress-bar]')).toHaveCount(1);
+    if (slug === 'mallige-morning') {
+      // Bloom motion was exercised above; its progress indicator tracks the wedding date.
+      await expect(page.getByRole('progressbar', { name: 'Progress toward wedding morning' })).toBeVisible();
+    } else {
+      const ambient = slug === 'naadu' ? '[data-na-petals-canvas]' : '[data-ambient-particles]';
+      await expect(page.locator(ambient)).toHaveCount(1);
+      await expect(page.locator('[data-scroll-progress-bar]')).toHaveCount(1);
+    }
   }
 });
 

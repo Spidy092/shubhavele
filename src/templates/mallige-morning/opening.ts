@@ -13,13 +13,26 @@ export function wireMalligeMorning(root: HTMLElement) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   control.hidden = false;
   let pending = 0;
-  let consumedUntil = 0;
-  let drag: { id: number; x: number } | undefined;
-  const cancel = () => { clearTimeout(pending); pending = 0; };
+  let focusAtPull: Element | null = null;
+  let ignorePointerClick = false;
+  let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
+  const cancel = () => {
+    clearTimeout(pending);
+    pending = 0;
+    focusAtPull = null;
+  };
   const visit = (smooth = false) => {
     cancel();
     title.focus({ preventScroll: true });
     details.scrollIntoView({ behavior: smooth && !reduced.matches ? 'smooth' : 'instant' });
+  };
+  const visitAfterBloom = (smooth = false) => {
+    // The guest can keep navigating while the flowers open.
+    if (document.activeElement !== focusAtPull) {
+      cancel();
+      return;
+    }
+    visit(smooth);
   };
   const open = () => {
     if (pending) return;
@@ -28,19 +41,31 @@ export function wireMalligeMorning(root: HTMLElement) {
       visit();
     } else {
       cover.classList.add('unthreaded');
-      pending = window.setTimeout(() => visit(true), 810);
+      focusAtPull = document.activeElement;
+      pending = window.setTimeout(() => visitAfterBloom(true), 810);
     }
     control.setAttribute('aria-label', 'View the morning dial');
     if (copy) copy.textContent = 'View the morning dial';
   };
-  control.addEventListener('click', () => { if (performance.now() >= consumedUntil) open(); });
+  control.addEventListener('click', event => {
+    // Pointer capture may dispatch click even after a cancelled or reversed pull.
+    // Keyboard and assistive activation still use the button's native click.
+    if (event.detail > 0 && ignorePointerClick) return;
+    open();
+  });
   control.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || cover.classList.contains('unthreaded')) return;
-    drag = { id: event.pointerId, x: event.clientX };
+    if (!event.isPrimary || event.button !== 0) return;
+    ignorePointerClick = false;
+    if (cover.classList.contains('unthreaded')) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     control.setPointerCapture(event.pointerId);
   });
+  const movedBeyondTap = (event: PointerEvent, start: { x: number; y: number }) =>
+    Math.abs(event.clientX - start.x) > 7 || Math.abs(event.clientY - start.y) > 7;
   control.addEventListener('pointermove', event => {
-    if (drag?.id !== event.pointerId || reduced.matches) return;
+    if (drag?.id !== event.pointerId) return;
+    drag.moved ||= movedBeyondTap(event, drag);
+    if (reduced.matches) return;
     const distance = Math.max(0, event.clientX - drag.x);
     if (distance <= 7) return;
     cover.classList.add('pulling');
@@ -49,10 +74,11 @@ export function wireMalligeMorning(root: HTMLElement) {
   const end = (event: PointerEvent, aborted: boolean) => {
     if (drag?.id !== event.pointerId) return;
     const activate = !aborted && event.clientX - drag.x > 44;
+    ignorePointerClick = aborted || drag.moved || movedBeyondTap(event, drag);
     drag = undefined;
     cover.classList.remove('pulling');
     cover.style.removeProperty('--pull');
-    if (activate) { consumedUntil = performance.now() + 360; open(); }
+    if (activate) open();
   };
   control.addEventListener('pointerup', event => end(event,false));
   control.addEventListener('pointercancel', event => end(event,true));
@@ -64,7 +90,7 @@ export function wireMalligeMorning(root: HTMLElement) {
     history.replaceState(null, '', link.hash);
     visit();
   }));
-  reduced.addEventListener('change', () => { if (pending && reduced.matches) visit(); });
+  reduced.addEventListener('change', () => { if (pending && reduced.matches) visitAfterBloom(); });
   const dial = root.querySelector<HTMLElement>('[data-mallige-dial]');
   const field = dial?.querySelector<HTMLFieldSetElement>('[data-mallige-stops]');
   if (dial && field) {
