@@ -7,8 +7,9 @@ const fixture=`
 import {album,spread,setFrame,freezeProof} from '/album/model.mjs';
 import {saveProofPixels} from '/album/media.mjs';
 import {mountAlbum} from '/album/index.js';
-import {makeContext} from '/web/store.js';
+import {makeContext,updateProject,projects} from '/web/store.js';
 const project={id:'fixture-proof-reopen',title:'Original album'};
+if(!projects().some(p=>p.id===project.id))updateProject(project);
 const ctx=makeContext(project,()=>{});
 if(!ctx.load('album.v1',null)){
  const colors=['#b43648','#126442','#b88712','#535b80'],names=${JSON.stringify(privateNames)};
@@ -296,7 +297,10 @@ test('failed archive save discards only the unrecorded proof pixels; a confirmed
  const photo=page.locator('[data-input=photo]'),side=page.locator('[data-input=side]'),title=page.locator('[data-input=title]');
  await photo.locator('option[value=photo-0]').waitFor({state:'attached'});
  await photo.selectOption('photo-0');await side.selectOption('right');await photo.selectOption('photo-1');
+ const savedLayoutTitle=next=>page.waitForFunction(title=>
+  Object.entries(localStorage).some(([key,value])=>key.endsWith(':album.v1')&&JSON.parse(value).title===title),next);
  await title.fill('New proof after failed save');await title.press('Tab');
+ await savedLayoutTitle('New proof after failed save');
  const keys=()=>page.evaluate(async()=>{
   const db=await new Promise((resolve,reject)=>{
    const req=indexedDB.open('shubhavele.album.proof.media.1');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
@@ -327,6 +331,9 @@ test('failed archive save discards only the unrecorded proof pixels; a confirmed
  const prior=await keys();assert.equal(prior.length,6);
  for(const key of original)assert.ok(prior.some(x=>JSON.stringify(x)===JSON.stringify(key)));
  await action('edit').click();await title.fill('Commit acknowledged late');await title.press('Tab');
+ // Fail the archive write, not an earlier layout autosave still queued under
+ // the local Album lock.
+ await savedLayoutTitle('Commit acknowledged late');
  await page.evaluate(()=>{window.albumFixtureSave='commit-then-throw'});
  await action('freeze').click();
  await page.getByText(/Proof save could not be confirmed/).waitFor();

@@ -1,4 +1,4 @@
-import {init,projects,clients,getActive,setActive,fresh,stages,DEMO,updateProject,updateClient,removeProject,removeClient,makeContext} from './store.js';
+import {init,projects,clients,getActive,setActive,fresh,stages,DEMO,updateProject,updateClient,removeProject,removeClient,makeContext,PROJECTS_STORAGE_KEY} from './store.js';
 const $=(s,root=document)=>root.querySelector(s),main=$('#studio-main'),pick=$('#sk-project-select'),dialog=$('#sk-dialog'),notice=$('#sk-notice');
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const lines={overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',gallery:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/>',album:'<path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/>',invites:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',projects:'<path d="M3 8V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11H3Z"/>',clients:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18"/>',pin:'<path d="M12 21s7-7.6 7-12a7 7 0 0 0-14 0c0 4.4 7 12 7 12Z"/><circle cx="12" cy="9" r="2.4"/>',arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m5 16-1 4 4-1L20 7l-3-3Zm9-9 3 3"/>',back:'<path d="M20 12H5m6-6-6 6 6 6"/>'};
@@ -121,4 +121,15 @@ async function draw(){const ticket=++sequence;if(typeof cleanup==='function'){tr
 }
 pick.onchange=()=>choose(pick.value,route==='projects'||route==='clients'?'overview':route);
 window.addEventListener('hashchange',()=>{draw();main.focus({preventScroll:true});window.scrollTo(0,0)});
+// A deleted project cannot keep an old Gallery/editor mounted in another tab.
+window.addEventListener('storage',ev=>{
+ if(ev.key!==PROJECTS_STORAGE_KEY||tabProject===null||projects().some(p=>p.id===tabProject))return;
+ if(route==='projects'||route==='clients'){
+  // Do not close a directory dialog that may be editing an unrelated client.
+  if(!dialog.open)draw();
+  return;
+ }
+ if(dialog.open)dialog.close();
+ draw();main.focus({preventScroll:true});
+});
 try{init();draw()}catch(err){main.innerHTML='<section class="sk-empty"><h1>Storage unavailable</h1><p>The desk needs browser storage to keep projects. Allow site storage or try a new browser profile. Existing records have not been reset.</p><p role="alert">'+e(err.message)+'</p></section>'}
