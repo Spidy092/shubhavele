@@ -55,9 +55,11 @@ export async function removeProject(id){
 const titles=['COURTYARD_001','GARLAND_002','MANDAP_003','COURTYARD_004','ARCHES_005','PALMS_006'];const ceremonies=['Wedding','Mehendi','Wedding','Reception','Reception','Mehendi'];
 let seed;
 function demoPhotos(){return seed??=Promise.all(titles.map(async(name,i)=>{const r=await fetch(new URL('./assets/proof-'+(i+1)+'.jpg',import.meta.url));if(!r.ok)throw new Error('Could not load the sample illustrations.');const blob=await r.blob();const src=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=()=>rej(f.error);f.readAsDataURL(blob)});return {id:'proof-'+(i+1),name:name+'.jpg',ceremony:ceremonies[i],src}})).catch(e=>{seed=null;throw e})}
-async function record(id){
+async function record(id,{materializeEmpty=false}={}){
  assertProject(id);
  const v=await operation(id);assertProject(id);if(v)return v;
+ // Ordinary client gallery reads need no stored record until a write.
+ if(id!==DEMO&&!materializeEmpty)return {projectId:id,photos:[],approvedIds:[]};
  const photos=id===DEMO?await demoPhotos():[];
  return projectWrite(id,()=>operation(id,current=>{
   assertProject(id);return current||{projectId:id,photos,approvedIds:[]};
@@ -99,7 +101,7 @@ export function makeContext(project,announce){const id=project.id,prefix='p:'+id
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length)throw new Error('Choose each proof once.');
   const handoff=photoHandoff(selection);
   if(selection&&(!handoff||!ids.length))throw new Error('The selected gallery revision is unavailable.');
-  await record(id);
+  await record(id,{materializeEmpty:true});
   await projectWrite(id,()=>operation(id,old=>{
    assertProject(id);
    if(!old||ids.some(s=>!old.photos.some(p=>p.id===s)))throw new Error('The gallery changed. Please review the current proofs.');
