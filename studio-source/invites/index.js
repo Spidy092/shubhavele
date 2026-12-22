@@ -8,8 +8,14 @@ async function localImage(src){
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*ratio));c.height=Math.max(1,Math.round(im.naturalHeight*ratio));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const result=c.toDataURL('image/jpeg',.8);if(!safePhoto(result))throw Error('Please choose a smaller portrait.');return result;
 }
 export function mountInvites(root,ctx){
- const sessionDrafts=new Map();const initial=ctx.load(MODE_KEY,'invitation');let mode=Object.hasOwn(modes,initial)?initial:'invitation',d=sanitize(ctx.load(key(mode),{}),ctx.project,mode),busy=false,alive=true,change=0;
+ const sessionDrafts=new Map(),portraitIntents=new Map();const initial=ctx.load(MODE_KEY,'invitation');let mode=Object.hasOwn(modes,initial)?initial:'invitation',d=sanitize(ctx.load(key(mode),{}),ctx.project,mode),busy=false,alive=true,change=0;
  const $=s=>root.querySelector(s);const note=m=>{if(!alive)return;const el=$('.inv-status');if(el)el.textContent=m;ctx.announce?.(m)};
+ // A decode can finish after a later upload, approved choice or removal.
+ // Only the latest explicit request in the currently open edition may write.
+ function portraitIntent(){
+  const edition=mode,ticket=Symbol();portraitIntents.set(edition,ticket);
+  return ()=>alive&&mode===edition&&portraitIntents.get(edition)===ticket;
+ }
  function save(){let version=++change;sessionDrafts.set(mode,structuredClone(d));try{let result=ctx.save(key(mode),structuredClone(d));Promise.resolve(result).then(()=>{if(alive&&change===version) $('.inv-savemark').textContent='Draft saved'}).catch(()=>{if(alive&&change===version){$('.inv-savemark').textContent='Not saved';note('Could not save this draft. Keep the tab open and download a copy.')}})}catch(e){$('.inv-savemark').textContent='Not saved';note('Draft not saved. Keep this tab open and download a copy.')}}
  const fld=(label,f,type,n,placeholder='')=>'<label><span>'+label+'</span><input data-field="'+f+'" type="'+type+'" maxlength="'+n+'" value="'+esc(d[f])+'" placeholder="'+esc(placeholder)+'"></label>';
  function layout(){
@@ -30,9 +36,9 @@ export function mountInvites(root,ctx){
  }
  async function changeInput(e){const t=e.target;if(t.matches('[data-motion]')){d.motion=t.checked;save();preview()}
  if(!t.matches('[data-photo]')||!t.files?.length)return;
- const f=t.files[0],oldMode=mode;t.value='';if(f.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){note('Choose a JPEG, PNG or WebP under 12 MB.');return}
+ const f=t.files[0],isCurrent=portraitIntent();t.value='';if(f.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){note('Choose a JPEG, PNG or WebP under 12 MB.');return}
  const url=URL.createObjectURL(f);
- try{const val=await localImage(url);if(alive&&oldMode===mode){d.photo=val;save();preview();note('Portrait added to this design.')}}catch{note('That image could not be opened. Try a JPEG, PNG or WebP.')}finally{URL.revokeObjectURL(url)}}
+ try{const val=await localImage(url);if(isCurrent()){d.photo=val;save();preview();note('Portrait added to this design.')}}catch{if(isCurrent())note('That image could not be opened. Try a JPEG, PNG or WebP.')}finally{URL.revokeObjectURL(url)}}
  async function click(e){
  let b=e.target.closest('button');if(!b||!root.contains(b))return;
  if(b.dataset.mode){
@@ -42,14 +48,19 @@ export function mountInvites(root,ctx){
  if(act==='addEvent'){if(d.events.length>=60){note('This document already has 60 ceremonies.');return}d.events.push({title:'',when:'',where:''});save();rows();preview();$('.inv-rows fieldset:last-child input').focus();}
  if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();$('.inv-rows [data-event="'+j+'"]').focus();}}
  if(act==='removeEvent'&&d.events[i]){d.events.splice(i,1);save();rows();preview();$('[data-act=addEvent]').focus()}
- if(act==='removePhoto'){d.photo='';save();preview();note('Portrait removed.')}
+ if(act==='removePhoto'){portraitIntent();d.photo='';save();preview();note('Portrait removed.')}
  if(act==='replay'){preview(true);if(matchMedia('(prefers-reduced-motion: reduce)').matches)note('Your device requests reduced motion. The final artwork is shown.');}
  if(act==='approved'){
   const hold=mode;try{const pics=await ctx.getApprovedPhotos?.()||[];if(!alive||hold!==mode)return;
   const area=$('.inv-approved');area.replaceChildren();if(!pics.length){note('No couple-approved photos in this project yet. You can upload a portrait instead.');return}
   const safe=pics.filter(p=>{try{if(!p?.src)return false;const u=new URL(p.src,location.href);return /^data:image\/(jpeg|png|webp);base64,/i.test(p.src)||((u.protocol==='blob:'||/^https?:$/.test(u.protocol))&&u.origin===location.origin)}catch{return false}});
   if(!safe.length){note('Approved files have no images available in this workspace.');return}
-  for(const p of safe){const pick=document.createElement('button');pick.type='button';pick.textContent=[p.name||'Approved portrait',p.ceremony||'No ceremony',String(p.id||'').slice(-12)].filter(Boolean).join(' · ');pick.addEventListener('click',async()=>{try{const val=await localImage(p.src);if(hold===mode&&alive){d.photo=val;save();preview();area.replaceChildren();note('Approved portrait added.')}}catch{note('Could not open that photo. Upload it from your device instead.')}});area.append(pick)}
+  for(const p of safe){const pick=document.createElement('button');pick.type='button';pick.textContent=[p.name||'Approved portrait',p.ceremony||'No ceremony',String(p.id||'').slice(-12)].filter(Boolean).join(' · ');pick.addEventListener('click',async()=>{
+   if(!alive||hold!==mode)return;
+   const isCurrent=portraitIntent();
+   try{const val=await localImage(p.src);if(isCurrent()){d.photo=val;save();preview();area.replaceChildren();note('Approved portrait added.')}}
+   catch{if(isCurrent())note('Could not open that photo. Upload it from your device instead.')}
+  });area.append(pick)}
   }catch{note('The approved list could not be opened.')}
  }
  if(b.dataset.out&&!busy){const issue=missing(d);if(issue){note(issue);$(d.one.trim()?'[data-field=date]':'[data-field=one]').focus();return}
