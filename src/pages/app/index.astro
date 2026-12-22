@@ -32,7 +32,7 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
       <div class="studio-intro">
         <p class="eyebrow">Shubhavele invitation studio</p>
         <h1>Make it yours.</h1>
-        <p>Test version. Do not enter real guest details, upload private photos, or use real payment information.</p>
+        <p>Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information.</p>
       </div>
       <noscript><p class="studio-notice">You need JavaScript to sign in and edit invitations. Existing public invitation pages do not require this editor.</p></noscript>
       <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
@@ -66,6 +66,16 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
               <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
               <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
             </div><iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+            <section id="guest-local-photos" class="studio-fieldset guest-local-photos" aria-labelledby="guest-local-photo-heading" hidden>
+              <h3 id="guest-local-photo-heading">Try sample photo previews</h3>
+              <p id="guest-local-photo-help" class="studio-small">Sample images only. They appear here, not in the invitation. They are not uploaded or saved, and clear when you start signing in, leave or reload.</p>
+              <label for="guest-local-photo-files">Choose sample photos</label>
+              <input id="guest-local-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="guest-local-photo-help guest-local-photo-limits" />
+              <p id="guest-local-photo-limits" class="studio-small">Up to 4 still JPEG, PNG or WebP images. 8 MB each, 20 MB total.</p>
+              <ul id="guest-local-photo-list" class="guest-local-photo-list" aria-label="Local sample photos"></ul>
+              <div class="studio-actions"><button id="guest-discard-photos" class="studio-button" type="button" disabled>Discard sample photos</button></div>
+              <p id="guest-local-photo-status" class="studio-small" role="status"></p>
+            </section>
           </div>
         </div>
         <div class="guest-resume">

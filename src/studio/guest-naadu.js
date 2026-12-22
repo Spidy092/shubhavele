@@ -1,4 +1,5 @@
 import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds,MAX_CEREMONIES} from '../../workers/shared/invitations.mjs';
+import {createLocalImageSelection, LOCAL_IMAGE_ACCEPT} from './local-guest-images.mjs';
 const $=id=>document.getElementById(id);
 const key='shubhavele:guest:naadu:v1';
 const params=new URLSearchParams(location.search);
@@ -20,6 +21,58 @@ function start(){
   const ceremonies=$('guest-ceremonies'), addCeremony=$('guest-add-ceremony');
   const signIn=$('guest-sign-in'), claim=$('guest-claim'), discard=$('guest-discard'), add=$('guest-add-section'), link=$('guest-saved-link');
   const status=$('guest-save-status'), err=$('guest-error'), info=$('guest-account-note');
+  const photoPanel=$('guest-local-photos'), photoInput=$('guest-local-photo-files'), photoList=$('guest-local-photo-list');
+  const photoStatus=$('guest-local-photo-status'), photoDiscard=$('guest-discard-photos');
+  const photos=globalThis.Blob?.prototype.arrayBuffer&&globalThis.HTMLImageElement?.prototype.decode&&
+    globalThis.URL?.createObjectURL&&globalThis.URL?.revokeObjectURL&&globalThis.AbortController ?
+    createLocalImageSelection() : null;
+  let photoVersion=0;
+  function clearLocalPhotos(){
+    photoVersion++;
+    photos?.discard();
+    photoInput.value='';
+    photoList.replaceChildren();
+    photoStatus.textContent='';
+    photoDiscard.disabled=true;
+  }
+  function mayPickPhotos(){
+    return Boolean(photos&&!locked&&$('auth').hidden&&
+      ['signed-out','unavailable'].includes(root.dataset.sessionState));
+  }
+  function updateLocalPhotos(){
+    const show=mayPickPhotos();
+    if(!show&&!photoPanel.hidden)clearLocalPhotos();
+    photoPanel.hidden=!show;
+  }
+  photoInput.accept=LOCAL_IMAGE_ACCEPT;
+  photoInput.addEventListener('change',async()=>{
+    const files=[...photoInput.files];
+    photoInput.value='';
+    if(!files.length||!mayPickPhotos())return;
+    const current=++photoVersion;
+    photoDiscard.disabled=false;photoStatus.textContent='Checking sample photos…';
+    try{
+      const result=await photos.select(files);
+      if(current!==photoVersion||result.status!=='selected'||!mayPickPhotos())return;
+      photoList.replaceChildren(...result.previews.map((preview,i)=>{
+        const item=element('li'), image=element('img');
+        image.src=preview.url;image.alt='Local sample photo '+(i+1);image.decoding='async';
+        item.append(image);return item;
+      }));
+      photoStatus.textContent=result.previews.length===1?'1 sample photo, only on this device.':
+        result.previews.length+' sample photos, only on this device.';
+    }catch(e){
+      if(current!==photoVersion||!mayPickPhotos())return;
+      photoStatus.textContent=e.code==='TOO_MANY'?'Choose up to four sample photos.':
+        ['FILE_TOO_LARGE','TOTAL_BYTES_TOO_LARGE','DIMENSIONS_TOO_LARGE','TOTAL_PIXELS_TOO_LARGE'].includes(e.code)?
+          'Choose smaller sample photos.':
+          'Could not preview that selection. Choose still JPEG, PNG or WebP sample photos.';
+    }finally{if(current===photoVersion)photoDiscard.disabled=!photos.snapshot().length;}
+  });
+  photoDiscard.addEventListener('click',()=>{
+    clearLocalPhotos();photoStatus.textContent='Sample photos discarded.';photoInput.focus();
+  });
+  window.addEventListener('pagehide',clearLocalPhotos);
   let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
   const owner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
@@ -50,6 +103,7 @@ function start(){
     signIn.textContent=view?.draft?.title?'Sign in to save':'Sign in';
     claim.hidden=!owner()||mismatch||Boolean(saved);
     claim.disabled=busy||unsaved||conflict||!view?.draft?.title;
+    updateLocalPhotos();
     info.textContent=mismatch?'A save is pending. Use the same verified account to retry it.':
       saved?'This draft is now saved to your account.':
       view?.pending?'Retry the pending save to this account. It will not create a second copy.':
@@ -156,13 +210,21 @@ function start(){
   });
   discard.addEventListener('click',async()=>{
     if(discard.disabled||!confirm('Discard this draft from this browser?'))return;
+    clearLocalPhotos();
     await sequence;
     try{await tx(()=>{const current=read();if(!same(current,view)||current?.pending)fail('concurrent');storage.removeItem(key);});hydrate();alert();}
     catch{alert('The draft changed. Reload and check it before discarding.');}
   });
-  signIn.addEventListener('click',async()=>{await sequence;if(!unsaved)root.dispatchEvent(new Event('guest-request-sign-in'));});
+  signIn.addEventListener('click',async()=>{
+    await sequence;
+    if(unsaved)return;
+    clearLocalPhotos();
+    root.dispatchEvent(new Event('guest-request-sign-in'));
+    updateLocalPhotos();
+  });
   claim.addEventListener('click',async()=>{
     if(busy||claim.disabled)return;
+    clearLocalPhotos();
     busy=true;controls();alert();
     try{
       await sequence;
@@ -197,6 +259,7 @@ function start(){
   });
   let last=owner();
   root.addEventListener('guest-session',()=>{
+    updateLocalPhotos();
     if(owner()!==last){saved='';link.hidden=true;}last=owner();
     sequence.then(()=>{if(!busy){if(!unsaved||view?.pending)hydrate();else controls();}});
   });

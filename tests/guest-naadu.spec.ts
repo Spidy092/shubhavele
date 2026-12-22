@@ -35,6 +35,24 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
  });
  const title=page.locator('#guest-title'), names=page.locator('#guest-celebrants'), claim=page.locator('#guest-claim'), signOut=page.locator('#sign-out');
  const count=(n:number)=>expect.poll(()=>mutations.length).toBe(n);
+ const sampleImages=page.locator('#guest-local-photo-list img'), sampleFiles=page.locator('#guest-local-photo-files');
+ const textDraft=()=>page.evaluate(()=>localStorage.getItem('shubhavele:guest:naadu:v1'));
+ async function addLocalImages(){
+  const fixtures=await page.evaluate(()=>['image/jpeg','image/png'].map(type=>{
+   const c=document.createElement('canvas');c.width=3;c.height=2;
+   const ctx=c.getContext('2d')!;ctx.fillStyle='#245db5';ctx.fillRect(0,0,3,2);
+   return {type,data:c.toDataURL(type).split(',')[1]};
+  }));
+  await sampleFiles.setInputFiles(fixtures.map(({type,data})=>({
+   name:'synthetic-naadu-image.'+(type==='image/jpeg'?'jpg':'png'),mimeType:type,buffer:Buffer.from(data,'base64')
+  })));
+  await expect(sampleImages).toHaveCount(2);
+  await expect.poll(()=>sampleImages.evaluateAll(images=>images.every(element=>{
+   const img=element as HTMLImageElement;
+   return img.complete&&img.naturalWidth===3&&img.naturalHeight===2&&img.src.startsWith('blob:');
+  }))).toBe(true);
+  await expect(sampleFiles).toHaveValue('');
+ }
  async function login(user:typeof a){
   desired=user;await page.locator('#guest-sign-in').click();
   await page.getByLabel('Email',{exact:true}).fill(user.email);
@@ -59,17 +77,26 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   await page.getByRole('button',{name:'Move up ceremony 2',exact:true}).click();
   await page.getByRole('checkbox',{name:'Show ceremony 1',exact:true}).uncheck();
   await expect(page.locator('#guest-save-status')).toHaveText('Saved on this device');
+  await expect.poll(async()=>JSON.parse(await textDraft()||'null')?.draft?.ceremonies?.[0]?.enabled).toBe(false);
+  const beforePhotos=await textDraft();
+  await addLocalImages();expect(await textDraft()).toBe(beforePhotos);await count(0);
+  await page.locator('#guest-discard-photos').click();await expect(sampleImages).toHaveCount(0);
+  await expect(page.locator('#guest-local-photo-status')).toHaveText('Sample photos discarded.');
+  await addLocalImages();
   await page.locator('#guest-open-preview').click();
   const frame=page.frameLocator('#guest-preview');await expect(frame.getByRole('heading',{level:1})).toHaveText('Evening under the banyan');
   await expect(frame.getByText('Private rehearsal')).toHaveCount(0);
   await expect(frame.getByRole('heading',{name:'Fictional welcome'})).toBeVisible();
   await expect(frame.getByText('Asia/Kolkata')).toBeVisible();
   await expect(frame.getByText('Hidden family celebration')).toHaveCount(0);
+  await expect(frame.locator('img[src^="blob:"]')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await count(0);await page.reload();await expect(title).toHaveValue('Evening under the banyan');await expect(names).toHaveValue('ಮೀರಾ ಮತ್ತು ಕಿರಣ್');
   await expect(page.getByLabel('Ceremony 1 name',{exact:true})).toHaveValue('Hidden family celebration');
   await expect(page.getByRole('checkbox',{name:'Show ceremony 1',exact:true})).not.toBeChecked();
-  await login({...a,emailVerified:false});await expect(claim).toBeHidden();await count(0);
+  await expect(sampleImages).toHaveCount(0);await addLocalImages();
+  await login({...a,emailVerified:false});await expect(sampleImages).toHaveCount(0);
+  await expect(page.locator('#guest-local-photos')).toBeHidden();await expect(claim).toBeHidden();await count(0);
   await logout();await login(a);await expect(claim).toBeEnabled();await count(0);
   await claim.evaluate(node=>{(node as HTMLButtonElement).click();(node as HTMLButtonElement).click();});
   await count(1);await expect(claim).toBeDisabled();release();
@@ -78,6 +105,7 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   await logout();await login(a);await expect(claim).toBeEnabled();await count(1);
   await claim.click();await expect(page.locator('#guest-saved-link')).toBeVisible();await count(2);
   expect(mutations.map(x=>x.p)).toEqual([path,path]);expect(mutations[0].d).toEqual(mutations[1].d);
+  expect(JSON.stringify(mutations[0].d)).not.toMatch(/blob:|data:image|synthetic-naadu-image/);
   await page.locator('#guest-saved-link').click();
   await expect(page.getByLabel('Invitation title',{exact:true})).toHaveValue('Evening under the banyan');
   const editor=page.locator('#owner-ceremony-panel');

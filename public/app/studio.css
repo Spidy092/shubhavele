@@ -73,4 +73,11 @@
 .guest-preview-empty h3,.guest-preview-empty p{margin:0!important}#guest-preview{display:block;min-height:28rem}
 .guest-resume{border-top:1px solid var(--line);padding-top:1rem;margin-top:1.25rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem}
 #guest-account-note{max-width:54ch;margin:0}#guest-error{margin-top:1rem;margin-bottom:0}
+.guest-local-photos{display:grid;min-width:0;gap:.55rem;margin-top:1rem;padding:1rem}
+.guest-local-photos h3,.guest-local-photos p{margin:0}
+.guest-local-photos input{min-width:0;max-width:100%;width:100%;font:inherit}
+.guest-local-photo-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;list-style:none;margin:0;padding:0}
+.guest-local-photo-list:empty,#guest-local-photo-status:empty{display:none}
+.guest-local-photo-list li{min-width:0}
+.guest-local-photo-list img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:.4rem;background:#f5eee1}
 @media(max-width:760px){.guest-grid{grid-template-columns:minmax(0,1fr)}.guest-preview-empty{min-height:9rem}}
