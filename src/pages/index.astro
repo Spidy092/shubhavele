@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import BrandLogo from '../components/BrandLogo.astro';
 import { templates } from '../templates/shared/catalogue';
+import { GUEST_DRAFT_TEMPLATE_ID, GUEST_DRAFT_ENTRY_URL } from '../studio/guest-entry.mjs';
 import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '../styles/home.css';
@@ -137,6 +138,9 @@ const categories = templates.filter(
                   <h3>{item.name}</h3>
                   <span class="see">Open demo</span>
                 </a>
+                {item.id === GUEST_DRAFT_TEMPLATE_ID && (
+                  <a class="invite-edit" href={GUEST_DRAFT_ENTRY_URL}>Customize Naadu</a>
+                )}
               </article>
             ))}
           </div>

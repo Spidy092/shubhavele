@@ -1,9 +1,10 @@
 import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds,MAX_CEREMONIES} from '../../workers/shared/invitations.mjs';
 import {createLocalImageSelection, LOCAL_IMAGE_ACCEPT} from './local-guest-images.mjs';
+import {GUEST_DRAFT_TEMPLATE_ID} from './guest-entry.mjs';
 const $=id=>document.getElementById(id);
 const key='shubhavele:guest:naadu:v1';
 const params=new URLSearchParams(location.search);
-const eligible=(params.get('template')||params.get('templateId'))==='naadu'&&params.get('mode')!=='reset'&&!['token','order_id','orderId','invitation','invite'].some(n=>params.has(n));
+const eligible=(params.get('template')||params.get('templateId'))===GUEST_DRAFT_TEMPLATE_ID&&params.get('mode')!=='reset'&&!['token','order_id','orderId','invitation','invite'].some(n=>params.has(n));
 const root=$('guest-workspace');
 const validId=x=>typeof x==='string'&&x.length===36&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const fail=code=>{throw new Error(code);};
