@@ -1,0 +1,9 @@
+# Shared preview last-credit race and exact expiry
+
+Review pin: [`e8165977b73de7feb27259e1e20666112d85ea8a`](https://github.com/Spidy092/shubhavele/commit/e8165977b73de7feb27259e1e20666112d85ea8a), application Worker blob `a41c20a2b661d5cf301322275b74fbf76a554659`. This is local REQ-023 / DEV-02 evidence for the existing three-credit, one-hour configuration, not acceptance of new preview policy.
+
+Two independently authenticated, email-verified Better Auth sessions for one fictional owner first spent two credits across two invitations. Both sessions then attempted the last credit from different invitations. A local fixture gate paused both after native R2 finished preparing their private HTML; only slots 1 and 2 existed in D1. On release, the unmodified native D1 reservation returned one 201 and one 409 `preview_allowance_exhausted`; only slot 3 was added and the losing private HTML was removed. Repeating the successful key returned the same link and expiry.
+
+After a newer private draft saved, the fixed preview still contained its previous HTML and exact original PNG. An isolated request clock verified private non-cacheable GET/HEAD of both resources at `expiresAt - 1 ms`, and 404/no-store at `expiresAt`, with exactly 3,600,000 ms stored between issue and expiry. The fixture strips clock/gate headers before forwarding requests to the real application. No outbound traffic, orders, public changes, hosted UI or lifecycle changes occurred.
+
+`TMPDIR="$PWD/tmp" node --test --test-concurrency=1 --test-timeout=120000 tests/preview-last-credit.workerd.test.mjs`: **1 passed, 0 skipped** (8.94 s total), Node 24.24.0 / Miniflare 5.20261210.0. Active-policy member scope, audience verification, owner inclusion, overrides, replenishment, watermark behavior, and hosted delivery remain outside this test; D17 and formal acceptance remain open.
