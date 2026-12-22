@@ -23,10 +23,14 @@ export function createProject(p){
  assertClientLink(p.clientId);
  write('projects',[...all,p]);
 }
-export function updateProject(p){
+export function updateProject(p,expected){
  return projectWrite(p.id,()=>{
   const all=projects(),index=all.findIndex(row=>row.id===p.id);
   if(index<0)throw Error('This project is no longer available. Open Projects and choose another project.');
+  // The form writes a complete project, so don't silently replace details
+  // changed by another tab after the operator opened it.
+  if(JSON.stringify(all[index])!==JSON.stringify(expected))
+   throw Error('This project changed in another tab. Your edits were not saved. Copy your changes, then cancel and reopen Edit project to see the saved details.');
   assertClientLink(p.clientId);
   all[index]=p;write('projects',all);
  });
