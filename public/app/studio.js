@@ -520,7 +520,11 @@ function renderEditor({ focus = false } = {}) {
   renderOwnerCeremonies();
   if (!inv) return;
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
-  $('chosen-template').textContent = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  const housewarming = t?.category === 'housewarming';
+  $('chosen-template').textContent = housewarming ? name + ' · Housewarming' : name;
+  const celebrationsLabel = $('draft-celebrants-label');
+  if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
   ownerMapReady();
   $('cover-file').value = '';

@@ -182,7 +182,7 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
             </div>
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
-              <label>Who are we celebrating?<input name="celebrants" maxlength="180" /></label>
+              <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
               <label>Your invitation message<textarea name="description" maxlength="1400" rows="4"></textarea></label>
               <div class="studio-fields">
                 <label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label>
