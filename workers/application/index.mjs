@@ -430,7 +430,14 @@ export const createApp=(adapter={})=>({
  },
  async scheduled(_event,env,ctx){
   const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
-  ctx.waitUntil(Promise.allSettled(tasks).then(results=>{for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});}));
+  ctx.waitUntil(Promise.allSettled(tasks).then(results=>{
+   const payment=results[0];
+   // A fulfilled cron can still contain individual payment failures. Never log order/provider details.
+   if(payment.status==='fulfilled'&&payment.value?.errors>0){
+    console.error('payment_reconciliation_incomplete',{checked:payment.value.checked,failed:payment.value.errors});
+   }
+   for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});
+  }));
  }
 });
 export default createApp();
