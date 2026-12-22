@@ -534,6 +534,39 @@ test('accepted republish with status unavailable shows the last known link and w
   expect(fixture.paymentWrites()).toBe(0);
 });
 
+for(const hold of ['all new checkouts','this frozen order'] as const)test('an existing order can still be verified when checkout is blocked for '+hold,async({page})=>{
+  const fixture=samplePage(page,{gate:true});
+  await fixture.operation;
+  const original='shv_'+'8'.repeat(32);
+  const calls:string[]=[];
+  let confirmations=0,sdkRequests=0;
+  const newCheckoutAllowed=hold==='this frozen order';
+  await page.route('**/api/templates',route=>reply(route,{
+    templates:[{id:'classic-ivory',name:'Classic Ivory'}],
+    checkoutEnabled:newCheckoutAllowed,sandboxPrice:newCheckoutAllowed?{amountPaisa:10000,currency:'INR'}:null,
+    paymentCheckEnabled:true,sharedPreviewsEnabled:false,
+  }));
+  await page.route('**/api/orders/'+original,route=>{
+    const method=route.request().method();
+    calls.push(method);
+    if(method==='POST')confirmations++;
+    const paid=confirmations===2;
+    return reply(route,{orderId:original,invitationId:demoId,status:paid?'paid':'active',
+      amountPaisa:10000,currency:'INR',entitled:paid,...(newCheckoutAllowed&&!paid?{resumeBlocked:true}:{})});
+  });
+  await page.route('https://sdk.cashfree.com/js/v3/cashfree.js',route=>{sdkRequests++;return route.abort();});
+  await page.goto('/app/?order_id='+original);
+  await expect.poll(()=>[...calls]).toEqual(['GET','POST']);
+  if(newCheckoutAllowed)await expect(page.locator('#payment-status')).toContainText('Checkout for this order is unavailable.');
+  await expect(page.getByRole('button',{name:'Resume existing checkout'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  await page.getByRole('button',{name:'Check payment status'}).click();
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed. You do not need to pay again.');
+  expect(calls).toEqual(['GET','POST','POST']);
+  expect(fixture.requests.filter(row=>row.method==='POST'&&row.path.endsWith('/orders'))).toEqual([]);
+  expect(sdkRequests).toBe(0);
+});
+
 test('payment return checks the original owned order even when its invitation is outside the latest list',async({page})=>{
   const api=samplePage(page,{gate:true});await api.operation;
   const chosen='shv_'+'3'.repeat(32);

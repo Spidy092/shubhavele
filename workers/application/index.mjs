@@ -74,7 +74,7 @@ async function claimLocalDraft(request,env,identity){
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
 }
-async function freeze(env,row,{checkVisibleMedia=false}={}){
+async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
  const pins=currentTemplatePins(draft.templateId);
  if(!pins)fail(409,'revision_requires_compatible_renderer');
@@ -84,6 +84,10 @@ async function freeze(env,row,{checkVisibleMedia=false}={}){
  const estimate=renderInvitationHtml(snapshot,{mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
  if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
  await assertOwnedMedia(env,row.id,snapshot);
+ if(checkout){
+  const issues=checkoutMediaIssues(env,snapshot);
+  if(issues.length)blockUnconfiguredCheckout(issues);
+ }
  if(checkVisibleMedia)for(const asset of assetRefs(snapshot,true))await publicationMedia(env,row.id,asset,true);
  await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
  return stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
@@ -162,11 +166,59 @@ function checkedRevisionDraft(snapshot){
  if(!compatibleRevisionPins(draft))fail(409,'revision_requires_compatible_renderer');
  return draft;
 }
+function publicAssetOrigin(env){
+ try{
+  const base=new URL(env.PUBLIC_ASSET_ORIGIN);
+  if(base.protocol==='https:'&&base.origin.length<=200&&base.pathname==='/'&&
+     !base.search&&!base.hash&&!base.username&&!base.password)return base;
+ }catch{}
+ return null;
+}
+const checkoutStorageMethods={
+ DB:['prepare','batch'],
+ DRAFTS:['head','get','put','delete'],
+ PUBLISHED_HTML:['head','get','put'],
+ PUBLIC_ASSETS:['head','put'],
+};
+function checkoutStorageIssues(env){
+ // Check binding types only. Do not call storage or the provider from preflight.
+ return Object.entries(checkoutStorageMethods)
+  .filter(([binding,methods])=>!methods.every(method=>typeof env[binding]?.[method]==='function'))
+  .map(([binding])=>binding);
+}
+function checkoutMediaIssues(env,snapshot){
+ if(!assetRefs(snapshot,true).length)return [];
+ const base=publicAssetOrigin(env);
+ return !base||(env.APP_ENV==='staging'&&base.origin==='https://assets.test.invalid')?['PUBLIC_ASSET_ORIGIN']:[];
+}
+function blockUnconfiguredCheckout(issues){
+ // Keep diagnostics to fixed names. Never output credentials, binding IDs or origins.
+ console.error('checkout_storage_not_configured',{issues});
+ fail(503,'CHECKOUT_STORAGE_NOT_CONFIGURED');
+}
+function canHandOffPaymentSession(order){
+ return !order.entitled&&['creating','active','paid_pending'].includes(order.status);
+}
+async function recordedCheckoutIssues(env,order){
+ const issues=checkoutStorageIssues(env);
+ if(issues.length||!canHandOffPaymentSession(order))return issues;
+ const revision=await stmt(env,`SELECT r.snapshot,i.template_id FROM revisions r JOIN invitations i ON i.id=r.invitation_id
+   WHERE r.id=? AND r.invitation_id=?`,order.revisionId,order.invitationId).first();
+ if(!revision)return ['CHECKOUT_REVISION'];
+ try{
+  const draft=checkedRevisionDraft(revision.snapshot);
+  return draft.templateId===revision.template_id?checkoutMediaIssues(env,draft):['CHECKOUT_REVISION'];
+ }catch{return ['CHECKOUT_REVISION'];}
+}
+async function orderForStatus(env,order){
+ if(!order||!canHandOffPaymentSession(order)||!(await recordedCheckoutIssues(env,order)).length)return order;
+ return {...order,...(Object.hasOwn(order,'paymentSessionId')?{paymentSessionId:null}:{}),resumeBlocked:true};
+}
 async function publicationMedia(env,invitationId,asset,preflight=false){
   const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
   if(!m)throw new PublicationError(PUBLICATION_MEDIA_UNAVAILABLE);
-  const base=new URL(env.PUBLIC_ASSET_ORIGIN);
-  if(base.protocol!=='https:'||base.origin.length>200||base.pathname!=='/'||base.search||base.hash||base.username||base.password)fail(503,'public_asset_origin_missing');
+  const base=publicAssetOrigin(env);
+  if(!base)fail(503,'public_asset_origin_missing');
   const key='customers/'+invitationId+'/'+m.sha256+'.'+m.storage_key.split('.').at(-1);
   const existing=await env.PUBLIC_ASSETS.head(key);
   if(existing){if(existing.customMetadata?.sha256!==m.sha256||existing.size!==m.bytes)fail(409,'immutable_asset_conflict');}
@@ -217,8 +269,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
-  const sandboxPrice=payments.sandboxCheckoutQuote(env);
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled:sandboxPrice!==null,sandboxPrice});
+  const quote=payments.sandboxCheckoutQuote(env);
+  const issues=quote?checkoutStorageIssues(env):[];
+  const sandboxPrice=quote&&!issues.length?quote:null;
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),
+   checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
@@ -290,8 +345,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   }
  }
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
- if(ord&&read)return asJSON(await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]}));
- if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await reconcileOwnedPayment(env,owner,ord[1]));
+ if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
+ if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
  const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication)(?:/('+ID+'))?)?/?$'));
  if(!m)return missing();
  const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
@@ -316,13 +371,24 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
  }
- if(action==='orders'&&!child&&read)return asJSON({order:await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id})});
+ if(action==='orders'&&!child&&read)return asJSON({order:await orderForStatus(env,await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id}))});
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
   const {customerPhone,resumeOrderId}=await json(request);
-  if(resumeOrderId!==undefined)return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
+  if(resumeOrderId!==undefined){
+   const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
+   if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
+   if(!canHandOffPaymentSession(order)){
+    return asJSON({...order,paymentSessionId:null,paymentMode:'sandbox'});
+   }
+   const issues=await recordedCheckoutIssues(env,order);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
+  }
   payments.assertSandboxCheckoutConfigured(env);
-  const revision=await freeze(env,row);
+  const issues=checkoutStorageIssues(env);
+  if(issues.length)blockUnconfiguredCheckout(issues);
+  const revision=await freeze(env,row,{checkout:true});
   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }
  if(action==='publication'&&!child&&(read||method==='POST')){

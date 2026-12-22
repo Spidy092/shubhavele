@@ -34,7 +34,7 @@ if (resetToken || oauthError || resetRequested) {
 }
 const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
-  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, sandboxPrice: null },
+  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
@@ -260,7 +260,7 @@ async function loadSession() {
       if (invite) {
         // The order endpoint already verified ownership. The dashboard only lists recent invitations.
         await selectInvitation(invite, { order });
-        if (state.inv?.id === invite && state.order === order && !serverPaid(order) && state.features.checkoutEnabled) {
+        if (state.inv?.id === invite && state.order === order && !serverPaid(order) && state.features.paymentCheckEnabled) {
           await refreshOrder(true);
         }
       } else showPaymentState(order, false);
@@ -314,6 +314,8 @@ async function loadCatalogue() {
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
+    state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
+      ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
   } catch (error) {
     state.templates = [];
   }
@@ -366,7 +368,7 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.order = order;
   state.orderChecked = Boolean(order);
   // A return URL is not payment confirmation. Hold checkout before the first editor render.
-  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.checkoutEnabled);
+  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.paymentCheckEnabled);
   // Keep a draft outside the recent list reachable after its details are verified.
   if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
@@ -958,7 +960,9 @@ function sandboxQuote(value) {
     ? { currency: value.currency, amountPaisa: value.amountPaisa } : null;
 }
 function checkoutStatus(order) { return plain(order?.status || order?.orderStatus || order?.order_status).toLowerCase(); }
-function resumableCheckout(order) { return ['creating', 'active'].includes(checkoutStatus(order)) && Boolean(orderId(order)); }
+function resumableCheckout(order) {
+  return !order?.resumeBlocked && ['creating', 'active'].includes(checkoutStatus(order)) && Boolean(orderId(order));
+}
 function serverPaid(order) {
   if (!order) return false;
   const status = checkoutStatus(order);
@@ -970,6 +974,7 @@ function showPaymentState(order, scoped = true) {
   const status = checkoutStatus(order);
   const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
     : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
+    : order.resumeBlocked ? 'Checkout for this order is unavailable. You can still check its payment status.'
     : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
     : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
       ? 'This checkout ended without a confirmed payment. Check an expected payment before starting another checkout.'
@@ -1214,7 +1219,7 @@ async function refreshOrder(reconcile = false) {
     return result;
   };
   const stillSelected = () => state.inv === inv && state.order === before;
-  const shouldReconcile = reconcile && state.features.checkoutEnabled && !serverPaid(before);
+  const shouldReconcile = reconcile && state.features.paymentCheckEnabled && !serverPaid(before);
   let order, verificationIssue;
   try {
     order = await read(shouldReconcile ? { method: 'POST', json: {} } : undefined);
