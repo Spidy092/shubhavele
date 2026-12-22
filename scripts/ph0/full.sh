@@ -6,6 +6,7 @@ npm run check
 npm run build
 npm run test:customer
 npm run test:customer:browser
+node --test tests/catalogue-owner-browser.test.mjs
 CROSS_BROWSER=1 npm test
 node --test tests/studio-auth-boundary.workerd.test.mjs
 (cd studio-source/service && npm test)
