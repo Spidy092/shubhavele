@@ -87,6 +87,7 @@ async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
  if(checkout){
   const issues=checkoutMediaIssues(env,snapshot);
   if(issues.length)blockUnconfiguredCheckout(issues);
+  await assertCheckoutVisibleMedia(env,row.id,snapshot);
  }
  if(checkVisibleMedia)for(const asset of assetRefs(snapshot,true))await publicationMedia(env,row.id,asset,true);
  await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
@@ -190,6 +191,22 @@ function checkoutMediaIssues(env,snapshot){
  if(!assetRefs(snapshot,true).length)return [];
  const base=publicAssetOrigin(env);
  return !base||(env.APP_ENV==='staging'&&base.origin==='https://assets.test.invalid')?['PUBLIC_ASSET_ORIGIN']:[];
+}
+async function assertCheckoutVisibleMedia(env,invitationId,snapshot){
+ const ids=assetRefs(snapshot,true);
+ if(!ids.length)return;
+ const {results}=await stmt(env,`SELECT storage_key,bytes,sha256 FROM media
+   WHERE invitation_id=? AND id IN (SELECT value FROM json_each(?))`,invitationId,JSON.stringify(ids)).all();
+ if(results.length!==ids.length)fail(409,'CHECKOUT_MEDIA_UNAVAILABLE');
+ // The paid preview uses these exact private bytes. Before creating a new
+ // order, check only its visible assets; do not copy or publish anything.
+ for(let i=0;i<results.length;i+=4){
+  const readable=await Promise.all(results.slice(i,i+4).map(async media=>{
+   const source=await env.DRAFTS.head(media.storage_key);
+   return source?.size===media.bytes&&source.customMetadata?.sha256===media.sha256;
+  }));
+  if(readable.some(value=>!value))fail(409,'CHECKOUT_MEDIA_UNAVAILABLE');
+ }
 }
 function blockUnconfiguredCheckout(issues){
  // Keep diagnostics to fixed names. Never output credentials, binding IDs or origins.
