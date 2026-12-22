@@ -7,7 +7,8 @@ document.querySelectorAll('[data-nav]').forEach(a=>a.insertAdjacentHTML('afterbe
 const labels={overview:'Overview',gallery:'Gallery',album:'Album',invites:'Invitations',projects:'Projects',clients:'Clients'};
 const formatDate=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x||''))return 'Date not set';const d=new Date(x+'T12:00:00');return Number.isNaN(+d)?'Date not set':d.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})};
 function announce(msg){notice.textContent=String(msg);clearTimeout(announce.timer);announce.timer=setTimeout(()=>notice.textContent='',5000)}
-function stageLabel(p){return '<span class="sk-tag">'+e(p.stage||'Planning')+'</span>'}
+const stageOf=p=>p.stage||'Planning';
+function stageLabel(p){return '<span class="sk-tag">'+e(stageOf(p))+'</span>'}
 function project(){return projects().find(x=>x.id===getActive())||projects()[0]||null}
 let cleanup=null,sequence=0,route='';
 function choose(id,tab='overview'){setActive(id);if(location.hash==='#'+tab)draw();else location.hash=tab}
@@ -27,10 +28,60 @@ function overview(p,ctx,ticket){
  '</div><section class="sk-info" aria-label="Project details"><div><div class="sk-eyebrow">Client contact</div><p>'+e(linked?.name||'Not linked')+'</p></div><div><div class="sk-eyebrow">Proof collection</div><p data-tally>Reading local gallery…</p></div><div><div class="sk-eyebrow">Workspace access</div><p>Local preview only</p></div></section>';
  $('[data-edit]',main).onclick=()=>projectForm(p);Promise.all([ctx.listPhotos(),ctx.getApprovedPhotos()]).then(([ps,ap])=>{if(sequence!==ticket)return;$('[data-tally]',main).textContent=ps.length+' proofs · '+ap.length+' approved';const cover=ps.find(proof=>proof.id===p.coverId);if(cover){const img=$('.sk-art img',main);img.src=cover.src;img.alt='Project cover: '+cover.name;$('.sk-artcap',main).textContent=cover.name}else if(p.id!==DEMO){$('.sk-artcap',main).textContent='Studio illustration · choose a proof in Edit project'}}).catch(()=>{if(sequence===ticket)$('[data-tally]',main).textContent='Could not read local storage.'});
 }
-function records(kind){const isP=kind==='projects',all=isP?projects():clients();main.innerHTML='<div class="sk-heading"><div><p class="sk-eyebrow">Studio directory</p><h1>'+labels[kind]+'</h1><p class="sk-copy">'+(isP?'Each project keeps its proofs, approved picks, albums and invitations separate.':'Link a client to one or more projects without retyping their contact details.')+'</p></div><button type="button" class="sk-button" data-new>'+icon('plus',15)+'New '+(isP?'project':'client')+'</button></div><div class="sk-grid"></div>';
- $('[data-new]',main).onclick=()=>isP?projectForm():clientForm();const grid=$('.sk-grid',main);if(!all.length){grid.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Empty directory</p><h2>No '+kind+' yet</h2><p>Add your first '+(isP?'project':'client')+' using the button above.</p></div>';return}
- all.forEach(o=>{const card=document.createElement('article');card.className='sk-record';card.innerHTML=(isP?stageLabel(o):'<p class="sk-eyebrow">Client record</p>')+'<h2>'+e(isP?o.title:o.name)+'</h2>'+(isP?'<p>'+e(formatDate(o.date))+' · '+e(o.venue||'Venue not set')+'</p>':'<p>'+e([o.email,o.phone].filter(Boolean).join(' · ')||'No contact details entered')+'</p><p>'+e(o.note||'')+'</p><p>'+projects().filter(p=>p.clientId===o.id).length+' linked projects</p>')+'<div class="sk-actions">'+(isP?'<button type="button" class="sk-button" data-open>Open project</button>':'')+'<button type="button" class="sk-button secondary" data-edit>Edit</button><button type="button" class="sk-button secondary" data-delete>Delete</button></div>';
- if(isP)$('[data-open]',card).onclick=()=>choose(o.id);$('[data-edit]',card).onclick=()=>isP?projectForm(o):clientForm(o);$('[data-delete]',card).onclick=()=>deleteRecord(isP?'project':'client',o);grid.append(card)})
+// Search controls affect this directory only. No filters are written to storage.
+const projectFilters={query:'',stage:''};
+const searchText=x=>String(x??'').normalize('NFC').toLocaleLowerCase();
+function records(kind){
+ const isP=kind==='projects',all=isP?projects():clients();
+ main.innerHTML='<div class="sk-heading"><div><p class="sk-eyebrow">Studio directory</p><h1>'+labels[kind]+'</h1><p class="sk-copy">'+(isP?'Each project keeps its proofs, approved picks, albums and invitations separate.':'Link a client to one or more projects without retyping their contact details.')+'</p></div><button type="button" class="sk-button" data-new>'+icon('plus',15)+'New '+(isP?'project':'client')+'</button></div>';
+ $('[data-new]',main).onclick=()=>isP?projectForm():clientForm();
+ const grid=document.createElement('div');grid.className='sk-grid';main.append(grid);
+ if(!all.length){
+   grid.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Empty directory</p><h2>No '+kind+' yet</h2><p>Add your first '+(isP?'project':'client')+' using the button above.</p></div>';
+   return;
+ }
+ const clientNames=isP?new Map(clients().map(c=>[c.id,c.name])):null;
+ function render(items){
+   grid.replaceChildren();
+   if(!items.length){
+     grid.innerHTML='<div class="sk-empty"><h2>No matching projects</h2><p>Try another search or clear the filters to see all projects in this browser.</p></div>';
+     return;
+   }
+   items.forEach(o=>{
+     const card=document.createElement('article');card.className='sk-record';
+     const title=isP?o.title:o.name, clientName=isP?clientNames.get(o.clientId):null;
+     const detail=isP?'<p>'+e(formatDate(o.date))+' · '+e(o.venue||'Venue not set')+'</p>'+(clientName?'<p>'+e(clientName)+'</p>':'')
+       :'<p>'+e([o.email,o.phone].filter(Boolean).join(' · ')||'No contact details entered')+'</p><p>'+e(o.note||'')+'</p><p>'+projects().filter(p=>p.clientId===o.id).length+' linked projects</p>';
+     card.innerHTML=(isP?stageLabel(o):'<p class="sk-eyebrow">Client record</p>')+'<h2>'+e(title)+'</h2>'+detail+'<div class="sk-actions">'+(isP?'<button type="button" class="sk-button" data-open>Open project</button>':'')+'<button type="button" class="sk-button secondary" data-edit>Edit</button><button type="button" class="sk-button secondary" data-delete>Delete</button></div>';
+     if(isP)$('[data-open]',card).onclick=()=>choose(o.id);
+     $('[data-edit]',card).onclick=()=>isP?projectForm(o):clientForm(o);$('[data-delete]',card).onclick=()=>deleteRecord(isP?'project':'client',o);
+     grid.append(card);
+   });
+ }
+ if(!isP){render(all);return}
+ grid.id='project-results';
+ const filters=document.createElement('form');
+ filters.className='sk-project-filter';filters.setAttribute('role','search');filters.setAttribute('aria-label','Project directory');
+ filters.innerHTML='<div class="sk-filter-field"><label for="sk-project-query">Search projects</label><input type="search" id="sk-project-query" maxlength="160" autocomplete="off" placeholder="Project, client or venue" aria-controls="project-results"></div><div class="sk-filter-field"><label for="sk-project-stage">Filter by stage</label><select id="sk-project-stage" aria-controls="project-results"><option value="">All stages</option>'+stages.map(stage=>'<option>'+e(stage)+'</option>').join('')+'</select></div><button class="sk-button secondary" type="button" data-reset>Clear filters</button><p class="sk-count" data-project-count role="status"></p>';
+ main.insertBefore(filters,grid);
+ const query=$('input',filters),stage=$('select',filters),count=$('[data-project-count]',filters);
+ query.value=projectFilters.query;stage.value=projectFilters.stage;
+ function applyFilters(){
+   const keywords=searchText(query.value).trim().split(/\s+/u).filter(Boolean);
+   projectFilters.query=query.value;projectFilters.stage=stage.value;
+   const items=all.filter(p=>{
+     if(stage.value&&stageOf(p)!==stage.value)return false;
+     if(!keywords.length)return true;
+     const text=searchText([p.title,clientNames.get(p.clientId),p.venue].join(' '));
+     return keywords.every(word=>text.includes(word));
+   });
+   count.textContent=items.length+' of '+all.length+(all.length===1?' project':' projects');
+   render(items);
+ }
+ filters.onsubmit=ev=>ev.preventDefault();
+ query.oninput=stage.onchange=applyFilters;
+ $('[data-reset]',filters).onclick=()=>{query.value='';stage.value='';applyFilters();query.focus()};
+ applyFilters();
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
 async function draw(){const ticket=++sequence;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';

@@ -14,3 +14,15 @@
 @media(max-width:540px){.sk-main{padding:18px 13px 22px}.sk-heading{align-items:start;gap:8px}.sk-heading h1{font-size:36px}.sk-heading h2{font-size:28px}.sk-top .sk-choose label{display:none}.sk-top{padding:6px 13px}.sk-hero{display:flex;flex-direction:column-reverse}.sk-art{min-height:134px}.sk-art img{object-position:50% 57%}.sk-artcap{font-size:8px}.sk-herocopy{padding:16px;align-self:stretch}.sk-hero h1{font-size:39px;margin:5px 0 7px}.sk-facts{margin:0 0 8px}.sk-tools{grid-template-columns:1fr}.sk-tool{display:grid;grid-template-columns:40px 1fr 20px;gap:0 8px;align-items:center}.sk-chip{grid-row:1/3;margin:0}.sk-tool p{margin:3px 0 0}.sk-toollink{grid-column:3;grid-row:1/3;margin:0}.sk-toollink span{display:none}.sk-info{margin-top:17px;gap:16px}.sk-fields{grid-template-columns:1fr}.sk-fields .wide{grid-column:auto}.sk-dialog form{padding:17px}.sk-nav a{font-size:12px;min-height:39px}.sk-choose select{max-width:145px}.sk-button{padding:8px 10px}.sk-artcap{bottom:7px}}
 @media(prefers-reduced-motion:reduce){.sk-tool{transition:none}}
 @media(max-width:540px){.sk-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px 4px;overflow:visible}.sk-nav a{margin:0;min-height:36px;padding:4px 8px}.sk-rail{padding-bottom:7px}.sk-brand{padding-bottom:7px}}
+
+
+/* Keep the queue controls steady while results update. */
+.sk-project-filter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:8px 12px;margin:0 0 16px}
+.sk-filter-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;font-weight:620}
+.sk-project-filter input,.sk-project-filter select{min-width:0;width:100%;min-height:42px;padding:8px 10px;border-radius:5px;border:1px solid #bfc8ba;background:#fffef9;color:var(--sk-ink);font:16px var(--sk-sans)}
+.sk-project-filter .sk-button{min-height:42px}
+.sk-project-filter .sk-count{grid-column:1/-1;margin:0}
+@media(max-width:540px){
+ .sk-project-filter{grid-template-columns:minmax(0,1fr) auto;gap:8px 9px}
+ .sk-filter-field:first-child{grid-column:1/-1}
+}
