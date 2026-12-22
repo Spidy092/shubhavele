@@ -51,6 +51,10 @@ import '../../styles/base.css';
               <label>Venue<input name="venue" maxlength="260" autocomplete="off" /></label>
               <label>Welcome message<textarea name="description" maxlength="1400" rows="3"></textarea></label>
             </fieldset>
+            <fieldset id="guest-ceremony-fields" class="studio-fieldset"><legend>Ceremonies</legend>
+              <p class="studio-small">Add each ceremony separately. Hidden or unnamed entries stay in your draft and don’t appear to guests.</p>
+              <ol id="guest-ceremonies" class="studio-section-list"></ol><button id="guest-add-ceremony" class="studio-button" type="button">Add a ceremony</button>
+            </fieldset>
             <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
               <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
             </fieldset>

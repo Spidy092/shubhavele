@@ -287,7 +287,18 @@ function toTarget(row) {
   };
 }
 
-async function claim(env, token, now) {
+async function claim(env, token, now, onlyRetry) {
+  if (onlyRetry) {
+    return operation(env, `
+      UPDATE publication_jobs AS j SET work_state='running', attempts=attempts+1, lease_id=?, lease_until=?
+      WHERE j.invitation_id=? AND j.generation=? AND j.kind='live'
+        AND j.work_state='retry' AND j.next_attempt_at<=?
+        AND (j.expires_at IS NULL OR j.expires_at>?)
+        AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=j.invitation_id)
+        AND NOT EXISTS (SELECT 1 FROM publication_jobs n WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
+      RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts`,
+      token, now + LEASE_MS, onlyRetry.invitationId, onlyRetry.generation, now, now).first();
+  }
   // Claim at most one due generation. No read/modify/write race; condition is rechecked inside UPDATE.
   return operation(env, `
     UPDATE publication_jobs SET
@@ -364,13 +375,18 @@ async function processJob(env, row, leaseId, render) {
   return outcome.outcome;
 }
 
-export async function runPublicationJobs(env, { render, limit = 1 } = {}) {
+export async function retryPublication(env, { ownerId, invitationId, generation, render }) {
+  if (!Number.isSafeInteger(generation) || generation < 1) throw new PublicationError('invalid-publication-generation', 400);
+  await ownerInvitation(env, ownerId, invitationId);
+  return runPublicationJobs(env, {render, onlyRetry:{invitationId,generation}});
+}
+export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } = {}) {
   if (typeof render !== 'function') throw new TypeError('A trusted publication renderer is required');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new TypeError('Invalid job limit');
   const counts = {};
   for (let i = 0; i < limit; i++) {
     const leaseId = crypto.randomUUID();
-    const row = await claim(env, leaseId, date());
+    const row = await claim(env, leaseId, date(), onlyRetry);
     if (!row) break;
     try {
       const outcome = await processJob(env, row, leaseId, render);

@@ -156,3 +156,20 @@ test("the record sleeve accepts only the draft cover and links to readable detai
   assert.match(blank, /<div class="jacket"><svg/);
   assert.doesNotMatch(blank, /href="#programme"/);
 });
+
+test('Naadu stores each ceremony with its stable ID and named zone; guest markup only contains visible rows in order',()=>{
+ const items=Array.from({length:12},(_,i)=>({
+   id:'event-'+i,enabled:i!==3,title:i===3?'Private ceremony only':'ಸ್ವಾಗತ '+i,date:'2028-02-14',time:'17:30',
+   timeZone:i===3?'Pacific/Honolulu':'Asia/Kolkata',venue:i===3?'Private venue only':'Fictional hall'
+ })).reverse();
+ const d=normalizeInvitation({templateId:'naadu',title:'Fictional invite',ceremonies:items});
+ assert.deepEqual(normalizeInvitation(JSON.parse(JSON.stringify(d))).ceremonies,items);
+ const html=renderInvitationHtml(d);
+ assert.match(html,/datetime="2028-02-14T17:30"[^]*5:30 PM[^]*Asia\/Kolkata/);
+ assert.deepEqual([...html.matchAll(/<li id="ceremony-entry-([^"]+)">/g)].map(x=>x[1]),items.filter(x=>x.enabled).map(x=>x.id));
+ for(const marker of ['ce'+'remony-entry-event-3','Private ceremony only','Private venue only','Pacific/Honolulu'])assert(!html.includes(marker));
+ const data={templateId:'naadu',title:'Synthetic'};
+ assert.deepEqual(normalizeInvitation(data).ceremonies,[]);
+ for(const change of [{enabled:undefined},{timeZone:'+05:30'},{date:'2028-02-30'}])assert.throws(()=>normalizeInvitation({...data,ceremonies:[{...items[0],...change}]}),TypeError);
+ assert.throws(()=>normalizeInvitation({...data,ceremonies:[items[0],items[0]]}),/distinct/);
+});

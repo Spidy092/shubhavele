@@ -742,6 +742,9 @@ function showPaymentState(order, scoped = true) {
   notice.textContent = text;
   show(notice);
 }
+function retryablePublication(p) {
+  return p?.pending?.kind === 'live' && p.pending.work_state === 'retry' && Number.isSafeInteger(p.pending.generation);
+}
 function renderPublication() {
   const inv = state.inv;
   const p = state.publication;
@@ -753,21 +756,26 @@ function renderPublication() {
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
   show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
-  show($('checkout'), Boolean(inv) && state.features.checkoutEnabled && !paid);
+  show($('checkout'), Boolean(inv && p) && state.features.checkoutEnabled && !paid);
   const price = state.features.sandboxPrice;
   $('sandbox-price').textContent = price
     ? 'Sandbox test only: ' + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : '';
   show($('refresh-payment'), Boolean(matches && orderId(state.order) && !paid));
-  show($('publish'), Boolean(inv) && paid);
-  $('publish').textContent = live ? 'Republish saved changes' : 'Publish invitation';
-  const pending = Boolean(p?.pending);
+  const pending = p?.pending;
+  const retry = retryablePublication(p);
+  show($('publish'), Boolean(inv) && paid && p?.state !== 'expired' && (!pending || retry));
+  $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
-  status.textContent = pending ? (live ? 'Your new version is being published. The current link remains available.' : 'Your invitation is being published. Check the status to get the link.')
+  status.textContent = retry
+    ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.')
+    : pending?.kind === 'tombstone' ? 'Your request to take the invitation offline is pending.'
+    : pending ? (live ? 'Your new version is being published. The current link still shows the last published version.' : 'Your invitation is being published. Check the status to get the link.')
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
-    : p?.state === 'unpublished' ? 'Your invitation is not public.' : '';
+    : p?.state === 'unpublished' ? 'Your invitation is not public.'
+    : p?.entitled && !live ? 'Payment is confirmed. You do not need to pay again.' : '';
   show(status, Boolean(status.textContent));
-  show($('refresh-publication'), Boolean(inv) && (paid || pending));
+  show($('refresh-publication'), Boolean(inv) && (paid || pending || !p));
   if (live) linkLine(list, 'Open permanent invitation', publishedURL);
   showPaymentState(matches ? state.order : null);
 }
@@ -780,6 +788,7 @@ async function refreshPublication(reportError = true) {
     state.publication = unwrap(data, 'publication');
     if (!state.order && data?.order && orderInviteId(data.order) === inv.id) state.order = data.order;
     renderPublication();
+    return state.publication;
   } catch (error) {
     if (reportError && !(error instanceof ApiError && error.status === 404)) tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
   }
@@ -808,7 +817,7 @@ async function checkout(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    if (!inv || !state.features.checkoutEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    if (!inv || !state.publication || state.publication.entitled || safeLocalUrl(state.publication.url) || (orderInviteId(state.order)===inv.id && serverPaid(state.order)) || !state.features.checkoutEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
     const customerPhone = plain(getForm(form).customerPhone).trim();
     if (!customerPhone) return;
     const data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: { customerPhone } });
@@ -844,7 +853,25 @@ async function refreshOrder(reconcile = false) {
 }
 async function publishInvitation() {
   const inv = state.inv;
-  if (!inv || !invitationTitlePresent() || !(await ensureSaved())) return;
+  if (!inv) return;
+  if (retryablePublication(state.publication)) {
+    const generation = state.publication.pending.generation;
+    const priorLink = safeLocalUrl(state.publication.url);
+    try {
+      const data=await api(invitePath(inv.id)+'/publication',{method:'POST',json:{generation}});
+      if (state.inv!==inv) return;
+      state.publication=unwrap(data,'publication');
+      renderPublication();
+      if(state.publication?.liveGeneration>=generation && safeLocalUrl(state.publication?.url)) {
+        tell('status',priorLink?'The new version is published at the same link.':'Your invitation is published. The permanent link is ready.');
+      } else tell('status','Publishing hasn’t finished. It can retry automatically; check publishing status before sharing the update.');
+    } catch {
+      await refreshPublication(false);
+      if (state.inv===inv) tell('error','The retry could not be confirmed. Check publishing status. Do not start another payment.');
+    }
+    return;
+  }
+  if (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved())) return;
   const signature = inv.id + ':' + inv.version;
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
   const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: { idempotencyKey: state.publishKey.key } });
@@ -853,9 +880,10 @@ async function publishInvitation() {
   if (result?.url) state.publication = result;
   state.publishKey = null;
   renderPublication();
-  await refreshPublication();
-  if (safeLocalUrl(state.publication?.url)) tell('status', 'Your permanent invitation link is ready.');
-  else tell('status', 'Publishing was requested. Check the invitation status before sharing.');
+  const latest=await refreshPublication();
+  if(state.inv!==inv)return;
+  if(Number.isSafeInteger(result?.generation)&&latest?.liveGeneration>=result.generation&&safeLocalUrl(latest?.url)) tell('status','Your permanent invitation link is ready.');
+  else tell('status','Publishing was requested. Check publishing status before sharing the update.');
 }
 function invitationTitlePresent() {
   if (plain(state.inv?.draft.title).trim()) return true;

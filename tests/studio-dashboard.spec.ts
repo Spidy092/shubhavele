@@ -171,3 +171,32 @@ test('test release does not collect credentials when Pages serves its HTML fallb
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeHidden();
   expect(apiPaths).toEqual(['/api/auth/capabilities']);
 });
+
+test('paid republish retry uses the existing generation and keeps the existing guest link', async ({page}) => {
+  let retried=false;
+  const writes:{path:string,body:any}[]=[];
+  await page.route('**/api/**',async route=>{
+    const req=route.request(),p=new URL(req.url()).pathname,method=req.method();
+    if(method!=='GET'&&method!=='HEAD')writes.push({path:p,body:req.postDataJSON()});
+    if(p==='/api/auth/capabilities')return reply(route,{google:false,password:true});
+    if(p==='/api/auth/get-session')return reply(route,{user,session:{}});
+    if(p==='/api/templates')return reply(route,{templates:[{id:'classic-ivory',name:'Classic Ivory'}],checkoutEnabled:true,sandboxPrice:{amountPaisa:10000,currency:'INR'}});
+    if(p==='/api/invitations')return reply(route,{invitations:[{id:demoId,version:1,draft:initial}]});
+    if(p===path)return reply(route,{id:demoId,version:1,draft:initial});
+    if(p===path+'/previews')return reply(route,{previews:[]});
+    if(p===path+'/publication'){
+      if(method==='POST')retried=true;
+      return reply(route,{state:'live',entitled:true,url:'/i/sample-link/',liveGeneration:retried?2:1,pending:retried?null:{kind:'live',work_state:'retry',generation:2}});
+    }
+    return reply(route,{error:'not_found'},404);
+  });
+  await page.goto('/app/?invitation='+demoId);
+  const link=page.getByRole('link',{name:'Open permanent invitation'});
+  await expect(link).toHaveAttribute('href',/\/i\/sample-link\/$/);
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  await expect(page.locator('#publication-status')).toContainText('last published version');
+  await page.getByRole('button',{name:'Retry publishing (no extra payment)'}).click();
+  await expect(page.locator('#studio-status')).toContainText('same link');
+  await expect(link).toHaveAttribute('href',/\/i\/sample-link\/$/);
+  expect(writes).toEqual([{path:path+'/publication',body:{generation:2}}]);
+});

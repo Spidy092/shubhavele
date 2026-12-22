@@ -200,6 +200,10 @@ test('member grant is team-only, revocation checks the same session and preserve
   assert.deepEqual((await req('/api/session', { who: 'staff' })).studios.map(x => x.id), [a.id]);
   const record = await create(a.id, 'clients', 'staff', { name: 'Fictional customer' });
   await req(members + '/' + body.subject, { who: 'team', method: 'DELETE', expected: 204 });
+  const audit = await db.prepare('SELECT active, updated_by, updated_at FROM photo_studio_memberships WHERE studio_id=? AND subject=?').bind(a.id, body.subject).first();
+  await req(members + '/' + body.subject, { who: 'team', method: 'DELETE', expected: 204 });
+  await req(members, { who: 'team', method: 'POST', body, expected: 409 });
+  assert.deepEqual(await db.prepare('SELECT active, updated_by, updated_at FROM photo_studio_memberships WHERE studio_id=? AND subject=?').bind(a.id, body.subject).first(), audit);
   assert.deepEqual((await req('/api/session', { who: 'staff' })).studios, []);
   await req(paths(a.id, 'clients'), { who: 'staff', expected: 404 });
   await create(a.id, 'clients', 'staff', { name: 'Revoked write' }, { expected: 404 });

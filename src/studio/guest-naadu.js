@@ -1,4 +1,4 @@
-import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds} from '../../workers/shared/invitations.mjs';
+import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds,MAX_CEREMONIES} from '../../workers/shared/invitations.mjs';
 const $=id=>document.getElementById(id);
 const key='shubhavele:guest:naadu:v1';
 const params=new URLSearchParams(location.search);
@@ -17,6 +17,7 @@ const clean=x=>{
 if(root&&eligible)start();
 function start(){
   const form=$('guest-form'), list=$('guest-sections'), frame=$('guest-preview'), submit=$('guest-open-preview');
+  const ceremonies=$('guest-ceremonies'), addCeremony=$('guest-add-ceremony');
   const signIn=$('guest-sign-in'), claim=$('guest-claim'), discard=$('guest-discard'), add=$('guest-add-section'), link=$('guest-saved-link');
   const status=$('guest-save-status'), err=$('guest-error'), info=$('guest-account-note');
   let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
@@ -40,7 +41,7 @@ function start(){
   function controls(){
     const mismatch=Boolean(view?.pending&&view.pending.owner!==owner());
     locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
-    flag('guest-fields',locked);flag('guest-section-fields',locked);
+    flag('guest-fields',locked);flag('guest-section-fields',locked);flag('guest-ceremony-fields',locked);
     submit.disabled=mismatch||Boolean(saved);
     discard.disabled=locked||!view;
     add.disabled=draft.sections.length>=32;
@@ -58,9 +59,10 @@ function start(){
       'On a shared device, discard this draft when you’re done.';
   }
   const element=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
-  function input(caption,value,limit,onChange,multi=false){
+  function input(caption,value,limit,onChange,multi=false,type="text"){
     const label=element('label',caption), box=element(multi?'textarea':'input');
-    box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
+    if(!multi)box.type=type;
+    if(type==='text')box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
     box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
   }
   function renderSections(){
@@ -83,10 +85,35 @@ function start(){
     });
     add.disabled=draft.sections.length>=32;
   }
+  function renderCeremonies(){
+    ceremonies.replaceChildren();
+    draft.ceremonies.forEach((c,i)=>{
+      const n=i+1,row=element('li'),actions=element('div'),visible=element('label','Show ceremony '+n), check=element('input');
+      actions.className='studio-actions';visible.className='studio-check';check.type='checkbox';check.checked=c.enabled;visible.prepend(check);
+      check.addEventListener('change',()=>{if(!locked){c.enabled=check.checked;save();}});
+      const field=(label,key,limit,type='text')=>input('Ceremony '+n+' '+label,c[key],limit,v=>{c[key]=v;},false,type);
+      const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
+      const action=(label,disabled,change)=>{
+        const b=element('button',label);b.type='button';b.className='studio-button';b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);
+        b.addEventListener('click',()=>{if(!locked){const j=change();renderCeremonies();save();(ceremonies.children[j]?.querySelector('input')||addCeremony).focus();}});
+        actions.append(b);
+      };
+      const move=step=>{const j=i+step;[draft.ceremonies[i],draft.ceremonies[j]]=[draft.ceremonies[j],draft.ceremonies[i]];return j;};
+      action('Move up',i===0,()=>move(-1));action('Move down',i===draft.ceremonies.length-1,()=>move(1));
+      action('Remove',false,()=>{draft.ceremonies.splice(i,1);return Math.min(i,draft.ceremonies.length-1);});
+      row.append(field('name','title',160),field('date','date',10,'date'),zone,field('time','time',5,'time'),field('venue','venue',260),visible,actions);ceremonies.append(row);
+    });
+    addCeremony.disabled=draft.ceremonies.length>=MAX_CEREMONIES;
+  }
+  addCeremony.addEventListener('click',()=>{
+    if(locked||draft.ceremonies.length>=MAX_CEREMONIES)return;
+    draft.ceremonies.push({id:crypto.randomUUID(),enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
+    renderCeremonies();save();ceremonies.lastElementChild?.querySelector('input')?.focus();
+  });
   function hidePreview(){frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
   function fill(){
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
-    renderSections();hidePreview();
+    renderSections();renderCeremonies();hidePreview();
   }
   function hydrate(){
     if(storage){

@@ -18,6 +18,7 @@ export const INVITATION_SCHEMA_VERSION = 1;
 export const INVITATION_RENDERER_VERSION = 1;
 export const INVITATION_TEMPLATE_VERSION = 1;
 const MAX_SECTIONS = 32;
+export const MAX_CEREMONIES = 32;
 const MAX_SECTION_IMAGES = 12;
 const MAX_ASSETS = 48;
 const ASSET_ID = /^[A-Za-z0-9_-]{8,128}$/;
@@ -116,6 +117,27 @@ function normalizeSections(input) {
   });
 }
 
+/** Structured Naadu ceremonies. Existing drafts may omit the array. */
+function normalizeCeremonies(input, templateId) {
+  if (input == null) return [];
+  if (!Array.isArray(input) || input.length > MAX_CEREMONIES || (input.length && templateId !== "naadu")) throw new TypeError("Unsupported ceremony list");
+  const ids = new Set();
+  return Array.from(input, (entry) => {
+    const row = object(entry, "Ceremony"), id = string(row.id, "ceremony.id", 80);
+    if (!SECTION_ID.test(id) || ids.has(id)) throw new TypeError("Each ceremony needs a distinct valid ID");
+    ids.add(id);
+    if (typeof row.enabled !== "boolean") throw new TypeError("ceremony.enabled must be explicit");
+    const date = dateOnly(row.date), time = timeOnly(row.time), timeZone = string(row.timeZone, "ceremony.timeZone", 64);
+    if (time && (!date || !timeZone)) throw new TypeError("A ceremony time needs its date and time zone");
+    if (timeZone) {
+      if (!/^(?:UTC|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/.test(timeZone)) throw new TypeError("Choose a supported named ceremony time zone");
+      try { new Intl.DateTimeFormat("en", { timeZone }); }
+      catch { throw new TypeError("Choose a supported named ceremony time zone"); }
+    }
+    return {id, enabled: row.enabled, title: string(row.title, "ceremony.title", 160), date, time, timeZone, venue: string(row.venue, "ceremony.venue", 260)};
+  });
+}
+
 /** Canonical guest data. Drafts can be incomplete; public callers should require a real title. */
 export function normalizeInvitation(input, options = {}) {
   const value = object(input, "Invitation");
@@ -139,6 +161,8 @@ export function normalizeInvitation(input, options = {}) {
     coverImageAlt: string(value.coverImageAlt, "coverImageAlt", 240),
     sections: normalizeSections(value.sections),
   };
+  const ceremonies = normalizeCeremonies(value.ceremonies, templateId);
+  if (templateId === "naadu") normalized.ceremonies = ceremonies;
   if (getInvitationAssetIds(normalized).length > MAX_ASSETS) throw new RangeError("Too many invitation assets");
   return normalized;
 }
@@ -241,6 +265,18 @@ function expiryText(value) {
     timeZoneName: "short",
   }).format(date);
   return ` · expires <time datetime="${escape(iso)}">${escape(label)}</time>`;
+}
+
+function renderCeremonies(ceremonies = []) {
+  const visible = ceremonies.filter(c => c.enabled && c.title);
+  if (!visible.length) return "";
+  const rows = visible.map(({id,title,date,time,timeZone,venue}) => {
+    const dateTime = time ? date + "T" + time : date;
+    const label = date ? dateLabel(date) + (time ? " · " + timeLabel(time) : "") : "";
+    const when = date ? '<p class="ceremony-when"><time datetime="' + escape(dateTime) + '">' + escape(label) + '</time>' + (time ? ' <span>(' + escape(timeZone) + ')</span>' : '') + '</p>' : '';
+    return '<li id="ceremony-entry-' + escape(id) + '"><h3>' + escape(title) + '</h3>' + when + para(venue) + '</li>';
+  });
+  return '<section class="section section-ceremonies" aria-labelledby="ceremony-programme"><div class="section-content"><h2 id="ceremony-programme">Ceremonies</h2><ol class="schedule ceremony-list">' + rows.join("") + '</ol></div></section>';
 }
 
 function renderSection(section, mediaUrl) {
@@ -357,6 +393,9 @@ h1{font-weight:800;font-style:italic;color:var(--trim)}
 .record-open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:var(--trim);color:var(--ground);font-weight:700;padding:.65rem 1.4rem;border-radius:2rem;text-decoration:none;margin-top:1.3rem}
 .record-open:focus-visible{outline-color:var(--ink)}
 .section-schedule{border-style:dashed}
+.ceremony-list>li{min-width:0;overflow-wrap:anywhere;padding-block:.75rem}
+.ceremony-list h3,.ceremony-list p{margin:.15rem 0}
+.ceremony-when span{font-size:.875em}
 @media(min-width:44rem){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}}
 @media(prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
@@ -411,6 +450,7 @@ ${notice}
   ${record ? `<figure class="cover"><div class="jacket">${coverImage || ornament(theme)}</div></figure>` : coverImage ? `<figure class="cover">${coverImage}</figure>` : ""}
 </header>
 ${renderDetails}
+${renderCeremonies(data.ceremonies)}
 ${sections}
 </main>
 </body>

@@ -2,7 +2,7 @@ import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitati
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import * as payments from './payments.mjs';
-import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs } from './publication.mjs';
+import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -59,7 +59,7 @@ async function claimLocalDraft(request,env,identity){
  const draft=normalized(input.draft,'naadu',true);
  if(assetRefs(draft).length||draft.coverImageAlt||draft.address||draft.mapUrl||
     draft.sections.some(x=>x.type!=='text'||x.imageAlt))fail(400,'local_draft_content_not_supported');
- if((draft.eventTime&&!draft.eventDate)||input.draft?.ceremonies?.length)fail(400,'invalid_invitation_content');
+ if(draft.eventTime&&!draft.eventDate)fail(400,'invalid_invitation_content');
  const key=new TextEncoder().encode(JSON.stringify(['shubhavele:claim-local:v1',owner,localId]));
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);
  bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
@@ -264,7 +264,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const revision=await freeze(env,row);
   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }
- if(action==='publication'&&read){
+ if(action==='publication'&&!child&&(read||method==='POST')){
+  if(method==='POST'){
+   const {generation}=await json(request);
+   await retryPublication(env,{ownerId:owner,invitationId:row.id,generation,render:args=>publishedRender(env,args)});
+  }
   const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
   const paid=await stmt(env,'SELECT invitation_id FROM entitlements WHERE invitation_id=?',row.id).first();
   return asJSON({...p,entitled:!!paid,url:p.publicPath??null});

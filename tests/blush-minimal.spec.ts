@@ -394,7 +394,13 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(kbPage.locator('[data-bm-cover]')).toBeHidden();
-  await expect(kbPage.locator('[data-open]')).toBeFocused();
+  await expect(kbPage.locator('#invite-title')).toBeFocused();
+  await kbPage.keyboard.press('Tab');
+  await expect(kbPage.locator('[data-bm-bloom-stage]')).toBeFocused();
+  await kbPage.keyboard.press('Tab');
+  await expect(kbPage.getByRole('button', { name: 'View event details' })).toBeFocused();
+  await kbPage.keyboard.press('Enter');
+  await expect(kbPage.locator('#details-title')).toBeFocused();
 
   // Replay restores cover
   await kbPage.locator('[data-replay]').click();

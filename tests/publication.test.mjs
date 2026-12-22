@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import {
   getPublicationStatus, initialPublicationStatement, queuePublication, queueUnpublication,
   reconcileRestoredPublication, runPublicationJobs,
+  retryPublication,
 } from '../workers/application/publication.mjs';
 import delivery from '../workers/delivery/index.mjs';
 
@@ -296,4 +297,28 @@ test('unknown/corrupt storage fails-closed and corrupt generation is not replace
   const response = await exerciseGuest(env);
   assert.equal(response.status, 503);
   assert.doesNotMatch(await response.text(), /diagnostics/);
+});
+
+test('targeted paid retry honors owner, backoff and exact generation without a new order', async () => {
+  const env=envFixture();await pay(env);
+  const fail=()=>{throw new Error('Synthetic render failure');};
+  const good=({revisionId})=>base.replace('Fictional invitation</h1>',revisionId+'</h1>');
+  const retry=generation=>retryPublication(env,{ownerId,invitationId:invite,generation,render:good});
+  const due=g=>env.DB.sqlite.prepare('UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=? AND generation=?').run(invite,g);
+  assert.deepEqual(await runPublicationJobs(env,{render:fail}),{retry:1});
+  assert.equal((await status(env)).pending.work_state,'retry');
+  await assert.rejects(retryPublication(env,{ownerId:'other-owner',invitationId:invite,generation:1,render:good}),{status:404});
+  await assert.rejects(retry(0),{status:400});
+  assert.deepEqual(await retry(1),{});
+  due(1);assert.deepEqual(await retry(1),{done:1});
+  const before=await status(env);assert.equal(before.liveGeneration,1);
+  assert.match(await (await exerciseGuest(env)).text(),/revision-a/);
+  await publish(env);assert.deepEqual(await runPublicationJobs(env,{render:fail}),{retry:1});
+  const failed=await status(env);assert.equal(failed.publicPath,before.publicPath);assert.equal(failed.pending.generation,2);
+  assert.deepEqual(await retry(1),{});assert.match(await (await exerciseGuest(env)).text(),/revision-a/);
+  due(2);assert.deepEqual(await retry(2),{done:1});assert.deepEqual(await retry(2),{});
+  const after=await status(env);assert.equal(after.publicPath,before.publicPath);assert.equal(after.liveGeneration,2);
+  assert.match(await (await exerciseGuest(env)).text(),/revision-b/);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM publication_jobs').get().n,2);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM entitlements').get().n,1);
 });

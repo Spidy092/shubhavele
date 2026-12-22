@@ -197,18 +197,21 @@ async function addMember(db, studioId, actor, request) {
   const result = await run(db, `
     INSERT INTO photo_studio_memberships (studio_id,subject,active,updated_by,updated_at)
     SELECT id,?,1,?,? FROM photo_studios WHERE id=?
-    ON CONFLICT (studio_id,subject) DO UPDATE SET
-      active=1, updated_by=excluded.updated_by, updated_at=excluded.updated_at
+    ON CONFLICT (studio_id,subject) DO NOTHING
   `, assignee, actor, new Date().toISOString(), studioId);
-  if (!changed(result)) notFound();
+  if (!changed(result)) {
+    const existing = await first(db, 'SELECT active FROM photo_studio_memberships WHERE studio_id=? AND subject=?', studioId, assignee);
+    if (!existing) notFound();
+    if (existing.active !== 1) reject(409, 'Membership was revoked; a new approval flow is required');
+  }
   return json({ subject: assignee, active: true });
 }
 
 async function revokeMember(db, studioId, actor, assignee) {
   subject(assignee);
   const result = await run(db, `UPDATE photo_studio_memberships SET active=0,updated_by=?,updated_at=?
-    WHERE studio_id=? AND subject=?`, actor, new Date().toISOString(), studioId, assignee);
-  if (!changed(result)) notFound();
+    WHERE studio_id=? AND subject=? AND active=1`, actor, new Date().toISOString(), studioId, assignee);
+  if (!changed(result) && !await first(db, 'SELECT 1 AS present FROM photo_studio_memberships WHERE studio_id=? AND subject=? AND active=0', studioId, assignee)) notFound();
   const headers = new Headers(responseHeaders);
   headers.delete('content-type');
   return new Response(null, { status: 204, headers });

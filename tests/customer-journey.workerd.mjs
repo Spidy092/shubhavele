@@ -57,7 +57,8 @@ export default {fetch(req,env,ctx){
   assert.equal(identity.emailVerified,true);
   const claimInput={templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501234',expectedOwnerId:identity.id,
    draft:{templateId:'naadu',title:'Naadu private draft fixture',celebrants:'ಮೀರಾ ಮತ್ತು ಕಿರಣ್',
-    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'}]}};
+    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'}],
+   ceremonies:[{id:'greeting',enabled:true,title:'Fictional Mehendi',date:'2028-02-14',time:'17:30',timeZone:'Asia/Kolkata',venue:'Fictional hall'},{id:'private-gathering',enabled:false,title:'Private ceremony fixture'}]}};
   const created=await request('/api/invitations/claim-local',claimInput);assert.equal(created.status,201,await created.clone().text());
   let draft=await created.json();const route='/api/invitations/'+draft.id;
   const retryClaim=await request('/api/invitations/claim-local',claimInput);assert.equal(retryClaim.status,200);
@@ -85,7 +86,8 @@ export default {fetch(req,env,ctx){
   assert.equal((await(await request(route+'/publication')).json()).url,published.url);
   const start=performance.now();const guestBody=await (await guest.fetch(origin+published.url)).text();
   assert.match(guestBody,/Second draft stays private until republished/);
-  assert.doesNotMatch(guestBody,/Private rehearsal fixture/);
+  assert.match(guestBody,/Fictional Mehendi/);
+  assert.doesNotMatch(guestBody,/Private rehearsal fixture|Private ceremony fixture/);
   t.diagnostic('Local workerd guest response including complete body: '+(performance.now()-start).toFixed(1)+' ms wall; not deployed CPU.');
   const largest=Array.from({length:32},(_,i)=>({id:'section-'+i,type:'text',title:'H'.repeat(160),text:'&'.repeat(1500),enabled:true}));
   const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',sections:largest}},'PUT');
