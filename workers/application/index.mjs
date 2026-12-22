@@ -258,9 +258,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
  }
- if(action==='orders'&&method==='POST'){
+ if(action==='orders'&&!child&&read)return asJSON({order:await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id})});
+ if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
-  const {customerPhone}=await json(request);
+  const {customerPhone,resumeOrderId}=await json(request);
+  if(resumeOrderId!==undefined)return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
   const revision=await freeze(env,row);
   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }

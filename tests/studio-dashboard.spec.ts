@@ -15,6 +15,7 @@ function samplePage(page: Page, options: { signedIn?: boolean; gate?: boolean; e
   let failedOnce = false;
   let snapshots = 0;
   let state = 'active';
+  let checkoutCreated = false;
   let live = false;
   const requests: { path: string; method: string; data?: any }[] = [];
   const order = () => ({ orderId: 'test-order-id', invitationId: demoId, status: state, entitled: state === 'paid', paymentSessionId: 'sandbox-fixture', paymentMode: 'sandbox' });
@@ -56,7 +57,11 @@ function samplePage(page: Page, options: { signedIn?: boolean; gate?: boolean; e
       return reply(route, { id: 'example-preview-link', url: '/share-preview/example-preview-link/', expiresAt: Date.now() + 3600000, recipients: data.memberEmails }, 201);
     }
     if (p === path + '/previews') return reply(route, { previews: snapshots ? [{ id: 'example-preview-link', url: '/share-preview/example-preview-link/', expiresAt: Date.now() + 3600000 }] : [] });
-    if (p === path + '/orders') return reply(route, order());
+    if (p === path + '/orders') {
+      if (method === 'GET') return reply(route, {order:checkoutCreated ? {...order(), paymentSessionId:undefined} : null});
+      checkoutCreated=true;
+      return reply(route, order());
+    }
     if (p === '/api/orders/test-order-id') { if (method === 'POST') state = 'paid'; return reply(route, order()); }
     if (p === path + '/publish') { live = true; return reply(route, { generation: 1 }, 202); }
     return reply(route, { error: 'not_found' }, 404);
@@ -199,4 +204,44 @@ test('paid republish retry uses the existing generation and keeps the existing g
   await expect(page.locator('#studio-status')).toContainText('same link');
   await expect(link).toHaveAttribute('href',/\/i\/sample-link\/$/);
   expect(writes).toEqual([{path:path+'/publication',body:{generation:2}}]);
+});
+
+test('lost checkout response recovers immutable paid order across reload during publication outage', async ({page})=>{
+  const api=samplePage(page,{gate:true});
+  await api.operation;
+  const posts:any[]=[];
+  let created=false, paid=false, outage=false, sdkCalls=0;
+  await page.route('https://sdk.cashfree.com/js/v3/cashfree.js', route=>{
+    sdkCalls++;
+    return route.abort('blockedbyclient');
+  });
+  const o={invitationId:demoId,orderId:'persistent-order-fixture',status:'active',revisionId:'captured-revision'};
+  await page.route('**'+path+'/orders', async route=>{
+    const req=route.request();
+    if(req.method()==='GET')return reply(route,{order:created?{...o,status:paid?'paid':'active',entitled:paid}:null});
+    const data=req.postDataJSON();posts.push(data);
+    if(!created){created=true;return route.abort('connectionreset');}
+    expect(data.resumeOrderId).toBe(o.orderId);
+    paid=true;
+    return reply(route,{...o,status:'paid',entitled:true,paymentSessionId:null,paymentMode:'sandbox'});
+  });
+  await page.route('**'+path+'/publication', route=>{
+    if(outage)return reply(route,{error:'temporary_failure'},503);
+    return reply(route,{state:'not-published',entitled:false,url:null,pending:null});
+  });
+  await page.goto('/app/?invitation='+demoId);
+  await page.getByLabel('Customer phone').fill('9000000000');
+  await page.getByRole('button',{name:'Continue to checkout'}).click();
+  await expect(page.locator('#studio-error')).toContainText('Check the existing payment');
+  await expect(page.getByRole('button',{name:'Resume existing checkout'})).toBeVisible();
+  outage=true;
+  await page.reload();
+  await expect(page.locator('#payment-status')).toContainText('version saved');
+  await page.getByRole('button',{name:'Resume existing checkout'}).click();
+  await expect(page.locator('#payment-status')).toContainText('Payment confirmed');
+  await expect(page.getByRole('button',{name:'Continue to checkout'})).toBeHidden();
+  await expect(page.getByRole('link',{name:'Open permanent invitation'})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Check publishing status'})).toBeVisible();
+  expect(posts).toEqual([{customerPhone:'9000000000'},{customerPhone:'',resumeOrderId:o.orderId}]);
+  expect(sdkCalls).toBe(0);
 });

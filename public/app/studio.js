@@ -36,7 +36,7 @@ const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
   templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
-  uploading: 0, previews: [], publication: null, order: null, previewKey: null, publishKey: null,
+  uploading: 0, previews: [], publication: null, order: null, orderChecked: false, previewKey: null, publishKey: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
 const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
@@ -340,9 +340,10 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   state.previews = [];
   state.publication = null;
   state.order = order;
+  state.orderChecked = false;
   renderInvites();
   renderEditor({ focus: !force });
-  await Promise.all([refreshPreviews(false), refreshPublication(false)]);
+  await Promise.all([refreshPreviews(false), refreshPublication(false), refreshCheckout(false)]);
 }
 async function createInvite(event) {
   event.preventDefault();
@@ -798,17 +799,22 @@ async function sharePreview(event) {
 
 function orderInviteId(order) { return plain(order?.invitationId ?? order?.invitation_id ?? order?.invitation?.id); }
 function orderId(order) { return plain(order?.orderId ?? order?.order_id ?? order?.id); }
+function checkoutStatus(order) { return plain(order?.status || order?.orderStatus || order?.order_status).toLowerCase(); }
+function resumableCheckout(order) { return ['creating', 'active'].includes(checkoutStatus(order)) && Boolean(orderId(order)); }
 function serverPaid(order) {
   if (!order) return false;
-  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
+  const status = checkoutStatus(order);
   return order.entitled === true || order.paid === true || order.paymentVerified === true || ['paid', 'verified_paid'].includes(status);
 }
 function showPaymentState(order, scoped = true) {
   const notice = $('payment-status');
   if (!order) { show(notice, false); return; }
-  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
-  const text = serverPaid(order) ? 'Payment confirmed.' : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
-    ? 'Payment hasn’t been confirmed. You can start a new checkout if it is available.' : 'Payment isn’t confirmed yet. Check its status before publishing.';
+  const status = checkoutStatus(order);
+  const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
+    : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
+    : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
+      ? 'This checkout ended without a confirmed payment. Check an expected payment before starting another checkout.'
+      : 'Payment is still being checked. Do not start another checkout.';
   if (!scoped) { tell('status', text); return; }
   notice.textContent = text;
   show(notice);
@@ -827,15 +833,24 @@ function renderPublication() {
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
   show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
-  show($('checkout'), Boolean(inv && p) && state.features.checkoutEnabled && !paid);
+  const resume = matches && resumableCheckout(state.order);
+  const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
+  const checkoutForm = $('checkout');
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !paid);
+  checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
+  const phone = checkoutForm.elements.namedItem('customerPhone');
+  const askPhone = !resume || checkoutStatus(state.order) === 'creating';
+  show(phone.closest('label'), askPhone);
+  phone.required = askPhone;
+  phone.disabled = !askPhone;
   const price = state.features.sandboxPrice;
   $('sandbox-price').textContent = price
     ? 'Sandbox test only: ' + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : '';
-  show($('refresh-payment'), Boolean(matches && orderId(state.order) && !paid));
+  show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
-  show($('publish'), Boolean(inv) && paid && p?.state !== 'expired' && (!pending || retry));
+  show($('publish'), Boolean(inv && p) && paid && p?.state !== 'expired' && (!pending || retry));
   $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
   status.textContent = retry
@@ -857,11 +872,25 @@ async function refreshPublication(reportError = true) {
     const data = await api(invitePath(inv.id) + '/publication');
     if (state.inv !== inv) return;
     state.publication = unwrap(data, 'publication');
-    if (!state.order && data?.order && orderInviteId(data.order) === inv.id) state.order = data.order;
     renderPublication();
     return state.publication;
   } catch (error) {
     if (reportError && !(error instanceof ApiError && error.status === 404)) tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
+  }
+}
+async function refreshCheckout(reportError = true) {
+  const inv = state.inv, before = state.order;
+  if (!inv) return;
+  try {
+    const data = await api(invitePath(inv.id) + '/orders');
+    if (state.inv !== inv || state.order !== before) return;
+    if (!(data && Object.hasOwn(data, 'order')) || (data.order && orderInviteId(data.order) !== inv.id)) throw new ApiError(502, {});
+    state.order = data.order;
+    state.orderChecked = true;
+    renderPublication();
+    return true;
+  } catch (error) {
+    if (reportError && state.inv === inv) tell('error', 'Checkout status couldn’t be checked. Please try checking again before starting payment.');
   }
 }
 let cashfreeLoader;
@@ -888,10 +917,28 @@ async function checkout(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    if (!inv || !state.publication || state.publication.entitled || safeLocalUrl(state.publication.url) || (orderInviteId(state.order)===inv.id && serverPaid(state.order)) || !state.features.checkoutEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
+    if (!inv || !state.orderChecked || !state.features.checkoutEnabled || state.publication?.entitled
+        || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
+    const resume = resumableCheckout(prior);
+    if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
+        || !invitationTitlePresent() || !(await ensureSaved()))) return;
+    if (state.inv !== inv) return;
     const customerPhone = plain(getForm(form).customerPhone).trim();
-    if (!customerPhone) return;
-    const data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: { customerPhone } });
+    if ((!resume || checkoutStatus(prior) === 'creating') && !customerPhone) return;
+    let data;
+    try {
+      data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
+        customerPhone, ...(resume ? { resumeOrderId: orderId(prior) } : {}),
+      } });
+    } catch (error) {
+      if (state.inv !== inv) return;
+      state.orderChecked = false;
+      renderPublication();
+      await refreshCheckout(false);
+      if (state.inv === inv) tell('error', 'Checkout hasn’t been confirmed. Check the existing payment before trying again.');
+      return;
+    }
     const order = unwrap(data, 'order');
     if (state.inv !== inv) return;
     if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
@@ -901,7 +948,7 @@ async function checkout(event) {
     const mode = order?.paymentMode ?? data?.paymentMode;
     const paymentSessionId = plain(order?.paymentSessionId || order?.payment_session_id || data?.paymentSessionId);
     if (mode !== 'sandbox' || !paymentSessionId) {
-      tell('error', 'Checkout isn’t available in this environment.');
+      tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
       return;
     }
     const launch = await loadCashfree();
@@ -913,7 +960,8 @@ async function checkout(event) {
 async function refreshOrder(reconcile = false) {
   const before = state.order;
   const inv = state.inv;
-  if (!before || !inv || !orderId(before)) return;
+  if (!inv) return;
+  if (!before || !orderId(before)) return refreshCheckout();
   const shouldReconcile = reconcile && state.features.checkoutEnabled && !serverPaid(before);
   const order = unwrap(await api(orderPath(orderId(before)), shouldReconcile ? { method: 'POST', json: {} } : undefined), 'order');
   if (state.inv !== inv || state.order !== before) return;

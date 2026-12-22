@@ -14,12 +14,16 @@ test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen p
  const code=`
 import app from './workers/application/index.mjs';
 const orders=new Map(); const paid=new Set();
+let loseCreate=false, publicationOutage=false, creates=0;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url); if(u.origin!=='https://sandbox.cashfree.com')throw new Error('Fixture refuses all other outbound calls');
  if(options.method==='POST'&&u.pathname==='/pg/orders') {
   const x=JSON.parse(options.body);
+  if(orders.has(x.order_id))return Response.json({}, {status:409});
   const o={order_id:x.order_id,order_amount:x.order_amount,order_currency:x.order_currency,cf_order_id:888,payment_session_id:'local'};
-  orders.set(x.order_id,o); return Response.json({...o,order_status:'ACTIVE'});
+  orders.set(x.order_id,o);creates++;
+  if(loseCreate){loseCreate=false;throw new Error('fixture lost gateway response after creating order');}
+  return Response.json({...o,order_status:'ACTIVE'});
  }
  const id=u.pathname.split('/')[3], o=orders.get(id);
  if(!o)return new Response(null,{status:404});
@@ -28,6 +32,10 @@ globalThis.fetch=async (url,options)=>{
 };
 export default {fetch(req,env,ctx){
  const u=new URL(req.url);
+ if(u.pathname==='/__fixture/lose-create'){loseCreate=true;return Response.json({ok:true});}
+ if(u.pathname==='/__fixture/checkout-count')return Response.json({creates});
+ if(u.pathname==='/__fixture/outage'){publicationOutage=u.searchParams.get('on')==='1';return Response.json({ok:true});}
+ if(publicationOutage) env={...env,PUBLISHED_HTML:{head(){throw new Error('test storage outage');},get(){throw new Error('test storage outage');}}};
  if(u.pathname==='/__fixture/publish') {const pending=[];return (async()=>{await app.scheduled({},env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return Response.json({ok:true});})();}
  if(u.pathname==='/__fixture/capture') {paid.add(u.searchParams.get('id'));return Response.json({ok:true});}
  return app.fetch(req,env,ctx);
@@ -70,15 +78,27 @@ export default {fetch(req,env,ctx){
   await save('Invitation fixture before payment');
   const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
   assert.match(await (await request((await shared.json()).url)).text(),/Invitation fixture before payment/);
-  const checkout=await request(route+'/orders',{customerPhone:'9000000000',price:1,paid:true});assert.equal(checkout.status,200,await checkout.clone().text());
-  const order=await checkout.json();assert.equal(order.amountPaisa,12345);assert.equal(order.status,'active');
+  await request('/__fixture/lose-create');
+  const lost=await request(route+'/orders',{customerPhone:'9000000000',price:1,paid:true});assert.equal(lost.status,503);
   assert.equal((await request(route+'/publish',{idempotencyKey:'unpaid-should-not-publish'})).status,403);
+  const initial=(await (await request(route+'/orders')).json()).order;
+  assert.equal(initial.amountPaisa,12345);assert.equal(initial.status,'creating');assert.equal('paymentSessionId' in initial,false);
   assert.equal((await (await request(route+'/publication')).json()).url,null);
-  await request('/__fixture/capture?id='+order.orderId);
-  const reconciled=await request('/api/orders/'+order.orderId,{});assert.equal(reconciled.status,200,await reconciled.clone().text());assert.equal((await reconciled.json()).status,'paid');
-  assert.equal((await (await request(route+'/publication')).json()).url,null);
+  await db.prepare('UPDATE payment_orders SET expires_at=? WHERE id=?').bind(Date.now()-60_000,initial.orderId).run();
   await save('Second draft stays private until republished');
+  await request('/__fixture/capture?id='+initial.orderId);
+  await request('/__fixture/outage?on=1');
+  const attempt=await request(route+'/orders',{resumeOrderId:initial.orderId});assert.equal(attempt.status,200,await attempt.clone().text());
+  const paid=await attempt.json();assert.equal(paid.orderId,initial.orderId);assert.equal(paid.revisionId,initial.revisionId);assert.equal(paid.entitled,true);assert.equal(paid.paymentSessionId,null);
+  assert.equal((await request(route+'/publication')).status,503);
+  const known=(await (await request(route+'/orders')).json()).order;assert.equal(known.entitled,true);assert.equal('paymentSessionId' in known,false);
+  assert.equal((await (await request('/__fixture/checkout-count')).json()).creates,1);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders WHERE invitation_id=?').bind(draft.id).first()).n,1);
   await request('/__fixture/publish');
+  await request('/__fixture/outage?on=0');
+  const failed=await (await request(route+'/publication')).json();assert.equal(failed.url,null);assert.equal(failed.pending.work_state,'retry');
+  await db.prepare('UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=?').bind(draft.id).run();
+  const retried=await request(route+'/publication',{generation:failed.pending.generation});assert.equal(retried.status,200);assert.ok((await retried.json()).url);
   const published=await(await request(route+'/publication')).json();assert.ok(published.url,JSON.stringify(published));
   assert.match(await (await guest.fetch(origin+published.url)).text(),/Invitation fixture before payment/);
   assert.equal((await request(route+'/publish',{idempotencyKey:'journey-owner-republish'})).status,202);

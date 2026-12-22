@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHmac } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  cashfreeAmountToPaise, createPaymentOrder, receivePaymentWebhook, readPaymentOrder,
+  cashfreeAmountToPaise, createPaymentOrder, receivePaymentWebhook, readPaymentOrder, readInvitationCheckout, resumePaymentOrder,
   reconcilePaymentOrder, reconcilePendingPayments, verifyCashfreeSignature,
 } from "../workers/application/payments.mjs";
 
@@ -311,4 +311,31 @@ test("webhook body is bounded before provider or database work", async () => {
     {status:400,code:"CASHFREE_WEBHOOK_JSON_INVALID"});
   assert.equal(gateway.calls.length,0);
   assert.equal(rows(DB,"entitlements"),0);
+});
+
+test("masked owner checkout can recover ambiguous paid order without a replacement", async () => {
+  const {DB,gateway,env,options}=fixture();
+  gateway.throwAfterPost=true;
+  await assert.rejects(createPaymentOrder(env,OWNER,options),{status:503});
+  const calls=gateway.calls.length;
+  const known=await readInvitationCheckout(env,OWNER);
+  assert.equal(known.status,'creating');assert.equal(known.revisionId,'rev-one');assert.equal(Object.hasOwn(known,'paymentSessionId'),false);
+  assert.equal(await readInvitationCheckout(env,{...OWNER,ownerId:'owner-two'}),null);
+  assert.equal(gateway.calls.length,calls);
+  await assert.rejects(resumePaymentOrder(env,{...OWNER,invitationId:'inv-two',orderId:known.orderId},options),{status:404});
+  gateway.capture(known.orderId);
+  const status=await resumePaymentOrder(env,{...OWNER,orderId:known.orderId,revisionId:'rev-new'},options);
+  assert.equal(status.entitled,true);assert.equal(status.revisionId,'rev-one');assert.equal(status.paymentSessionId,null);
+  assert.equal(rows(DB,'entitlements'),1);assert.equal(rows(DB,'publication_jobs'),1);assert.equal(rows(DB,'payment_orders'),1);
+  assert.equal(DB.sqlite.prepare('SELECT revision_id FROM publication_jobs').get().revision_id,'rev-one');
+  assert.equal(gateway.calls.filter(c=>c.method==='POST').length,1);
+});
+test("explicit resume does not reprice a confirmed expired order",async ()=>{
+  const {DB,gateway,env,options}=fixture();
+  const o=await createPaymentOrder(env,OWNER,options);
+  gateway.orders.get(o.orderId).order_status='EXPIRED';
+  const expired=await resumePaymentOrder(env,{...OWNER,orderId:o.orderId},options);
+  assert.equal(expired.status,'expired');assert.equal(expired.paymentSessionId,null);
+  assert.equal(rows(DB,'payment_orders'),1);
+  assert.equal(gateway.calls.filter(c=>c.method==='POST').length,1);
 });

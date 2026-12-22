@@ -170,6 +170,22 @@ export async function readPaymentOrder(env, { orderId, ownerId }) {
   return orderResult(order, await first(DB, entitlementSql, order.invitation_id));
 }
 
+// Read-only recovery: do not expose provider sessions or depend on publication storage.
+export async function readInvitationCheckout(env, { invitationId, ownerId }) {
+  if (![invitationId, ownerId].every(validKey)) throw problem(404, "INVITATION_NOT_FOUND");
+  const DB = store(env);
+  const order = await first(DB, `SELECT o.*, e.order_id AS entitlement_order_id
+    FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+    LEFT JOIN entitlements e ON e.invitation_id=i.id
+    WHERE i.id=? AND i.owner_id=?
+    ORDER BY CASE WHEN o.id=e.order_id THEN 0
+                  WHEN o.state IN ('creating','active','paid_pending') THEN 1 ELSE 2 END,
+             o.created_at DESC, o.id DESC LIMIT 1`, invitationId, ownerId);
+  if (!order) return null;
+  const { paymentSessionId, ...summary } = orderResult(order, { order_id: order.entitlement_order_id });
+  return summary;
+}
+
 async function updateProviderOrder(DB, order, providerOrder) {
   if (!matchingOrder(order, providerOrder)) throw problem(503, "CASHFREE_ORDER_MISMATCH");
   const providerId = String(providerOrder.cf_order_id);
@@ -232,6 +248,30 @@ export async function createPaymentOrder(env, input, options = {}) {
     return orderResult(order, await first(DB, entitlementSql, invitationId));
   }
 
+  return provisionPaymentOrder(env, order, config, phone, options);
+}
+
+// Explicitly resume an immutable existing order. Never allocate a replacement here.
+export async function resumePaymentOrder(env, { invitationId, ownerId, orderId, customerPhone }, options = {}) {
+  if (!validOrderId(orderId) || ![invitationId, ownerId].every(validKey)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  const DB = store(env);
+  let order = await first(DB, ownedOrderSql, orderId, ownerId);
+  if (order?.invitation_id !== invitationId) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  let entitled = await first(DB, entitlementSql, invitationId);
+  if (entitled || !["creating", "active", "paid_pending"].includes(order.state)) return orderResult(order, entitled);
+  const config = createConfig(env);
+  const now = requestClock(options);
+  // Never hand back a payment session until the sandbox provider has checked the existing order.
+  await reconcileOrder(env, order, options);
+  order = await first(DB, orderByIdSql, orderId);
+  entitled = await first(DB, entitlementSql, invitationId);
+  if (!entitled && order.expires_at <= now && order.state === "active") return orderResult({ ...order, payment_session_id: null }, entitled);
+  if (entitled || order.state !== "creating" || order.expires_at <= now) return orderResult(order, entitled);
+  return provisionPaymentOrder(env, order, config, normalizePhone(customerPhone), options);
+}
+
+async function provisionPaymentOrder(env, order, config, phone, options) {
+  const DB = store(env);
   // Use a pseudonymous per-order customer ID; store no contact details in D1.
   const orderMeta = { return_url: new URL("/app/", config.app).href + "?order_id={order_id}" };
   if (config.notify) orderMeta.notify_url = config.notify;
@@ -253,7 +293,7 @@ export async function createPaymentOrder(env, input, options = {}) {
     if (!external) throw problem(503, "CASHFREE_ORDER_PENDING");
   }
   await updateProviderOrder(DB, order, external);
-  return orderResult(await first(DB, orderByIdSql, order.id), await first(DB, entitlementSql, invitationId));
+  return orderResult(await first(DB, orderByIdSql, order.id), await first(DB, entitlementSql, order.invitation_id));
 }
 
 async function verifyAndGrant(env, order, externalOrder, payment, now) {
