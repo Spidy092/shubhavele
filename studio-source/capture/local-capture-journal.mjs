@@ -17,11 +17,22 @@ function values(row, fields) {
   });
 }
 
+
+const retryGuidance = Object.freeze({
+  'ready-local': ['Matches the saved local reference.', 'Retry transfer using this completed source.'],
+  'missing-local': ['The selected source file is missing.', 'Locate the original on the source card or backup, then check again.'],
+  'shorter-local': ['The selected file is shorter than the saved reference.', 'Recover or reselect the complete source, then check again.'],
+  'changed-local': ['The selected file has different bytes from the saved reference.', 'Reselect the original. Treat an intentional edit as a separate source version.'],
+  'changing-local': ['The file changed while it was being checked.', 'Wait for the producer to finish writing, then check again.'],
+  'unreadable-local': ['The selected source could not be read as a completed file.', 'Check access to the original and reselect a readable file.'],
+  'not-checked': ['No source file was checked.', 'Select the corresponding completed source or record that it is missing.'],
+});
+
 // Positional reads leave the caller's descriptor/offset intact. A stable stat
 // during a read is a consistency check, NOT proof a producer finished writing.
-async function fingerprint(handle) {
+async function fingerprint(handle, allowEmpty=false) {
   const before = await handle.stat({bigint:true});
-  if (!before.isFile() || before.size <= 0n || before.size > BigInt(Number.MAX_SAFE_INTEGER))
+  if (!before.isFile() || before.size < 0n || (!allowEmpty && before.size === 0n) || before.size > BigInt(Number.MAX_SAFE_INTEGER))
     fail('NOT_A_COMPLETED_NONEMPTY_FILE');
   const size = Number(before.size);
   const buf = Buffer.allocUnsafe(Math.min(size, 128 * 1024));
@@ -71,6 +82,13 @@ export function openLocalCaptureJournal(privateDir) {
     const one = db.prepare('SELECT seq,sha,byteSize FROM capture_source_v1 WHERE '+where);
     const insert = db.prepare('INSERT INTO capture_source_v1('+keys.join(',')+',sha,byteSize) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT('+keys.join(',')+') DO NOTHING');
     const page = db.prepare('SELECT seq,'+keys.join(',')+',sha,byteSize FROM capture_source_v1 WHERE workspace=? AND project=? AND event=? AND seq>? ORDER BY seq LIMIT ?');
+    function pendingPage(scope, {after=0, limit=100}={}) {
+      const args = values(scope, scopeKeys);
+      if (!Number.isSafeInteger(after) || after < 0 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 500)
+        fail('INVALID_CAPTURE_PAGE');
+      return page.all(...args,after,limit).map(({seq,...ref})=>({...ref,sequence:seq,status:'pending'}));
+    }
     return {
       async recordCompleted(ref, handle) {
         const args = values(ref, keys);
@@ -81,12 +99,50 @@ export function openLocalCaptureJournal(privateDir) {
         if (row.sha !== sha || row.byteSize !== byteSize) fail('SOURCE_VERSION_CONFLICT');
         return {sequence:row.seq, inserted:changes === 1};
       },
-      pendingReferences(scope, {after=0, limit=100}={}) {
-        const args = values(scope, scopeKeys);
-        if (!Number.isSafeInteger(after) || after < 0 ||
-            !Number.isSafeInteger(limit) || limit < 1 || limit > 500)
-          fail('INVALID_CAPTURE_PAGE');
-        return page.all(...args,after,limit).map(({seq,...ref})=>({...ref,sequence:seq,status:'pending'}));
+      pendingReferences:pendingPage,
+      // Caller already authorizes this scope. A probe is a caller-selected file
+      // handle or an explicit observation; never infer a missing file from silence.
+      async retryReport(scope, probes=[], options) {
+        const scopeValues=values(scope,scopeKeys);
+        const reportScope=Object.fromEntries(scopeKeys.map((key,i)=>[key,scopeValues[i]]));
+        const rows=pendingPage(reportScope,options);
+        if (!Array.isArray(probes) || probes.length>rows.length) fail('INVALID_CAPTURE_RETRY_PROBES');
+        const pageKeys=new Set(rows.map(row=>JSON.stringify(values(row,keys))));
+        const byRef=new Map();
+        for (const probe of probes) {
+          const key=JSON.stringify(values(probe?.ref,keys));
+          if (!pageKeys.has(key)) fail('CAPTURE_RETRY_PROBE_OUTSIDE_PAGE');
+          const {observation,handle}=probe;
+          if (byRef.has(key) || !['present','missing','unreadable'].includes(observation) ||
+              (observation==='present'
+                ? typeof handle?.stat!=='function' || typeof handle?.read!=='function'
+                : handle!==undefined))
+            fail('INVALID_CAPTURE_RETRY_PROBE');
+          byRef.set(key,{observation,handle});
+        }
+        const counts=Object.fromEntries(Object.keys(retryGuidance).map(status=>[status,0]));
+        const entries=[];
+        for (const row of rows) {
+          const {sha,byteSize,status:_pending,...ref}=row;
+          const probe=byRef.get(JSON.stringify(values(ref,keys)));
+          let status='not-checked', observedBytes=null;
+          if (probe?.observation==='missing') status='missing-local';
+          else if (probe?.observation==='unreadable') status='unreadable-local';
+          else if (probe?.observation==='present') {
+            try {
+              const checked=await fingerprint(probe.handle,true);
+              observedBytes=checked.byteSize;
+              status=checked.byteSize<byteSize?'shorter-local':
+                checked.byteSize!==byteSize || checked.sha!==sha?'changed-local':'ready-local';
+            } catch (e) {
+              status=e?.code==='CAPTURE_BYTES_CHANGED_DURING_READ'?'changing-local':'unreadable-local';
+            }
+          }
+          const [message,nextAction]=retryGuidance[status];
+          entries.push({...ref,status,expectedBytes:byteSize,observedBytes,message,nextAction});
+          counts[status]++;
+        }
+        return {scope:reportScope,kind:'local-retry-only',counts,cursor:rows.at(-1)?.sequence??null,entries};
       },
       async checkForRetry(ref, handle) {
         const row = one.get(...values(ref, keys));
