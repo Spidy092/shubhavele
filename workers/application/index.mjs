@@ -362,9 +362,13 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
   const draft=normalized(input.draft,row.template_id);
   await assertOwnedMedia(env,row.id,draft);
-  const res=await stmt(env,'UPDATE invitations SET draft=?, draft_version=draft_version+1,updated_at=? WHERE id=? AND owner_id=? AND draft_version=?',JSON.stringify(draft),now(),row.id,owner,input.version).run();
+  // Acknowledge this write's row atomically, not a later save from another owner session.
+  const saved=await stmt(env,`UPDATE invitations SET draft=?,draft_version=draft_version+1,updated_at=?
+   WHERE id=? AND owner_id=? AND draft_version=?
+   RETURNING id,template_id,draft_version,draft,updated_at`,JSON.stringify(draft),now(),row.id,owner,input.version).first();
+  if(saved)return asJSON(invitationDTO(saved));
   const current=invitationDTO(await ownInvitation(env,row.id,owner));
-  return res.meta.changes===1?asJSON(current):asJSON({error:'version_conflict',...current},409);
+  return asJSON({error:'version_conflict',...current},409);
  }
  if(action==='uploads'&&method==='POST'&&!child)return asJSON(await storeMedia(env,request,row),201);
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
