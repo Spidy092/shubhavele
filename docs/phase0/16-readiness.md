@@ -13,3 +13,9 @@
 ## Exit record
 
 A release owner records the actual branch and commit, clean full-build evidence, applicable browser and Workerd checks, updated decisions, identity and storage isolation, independent diff review and rollback verification. Keep unresolved items as scoped blocks. Only after that evidence should the development baseline be marked accepted.
+
+## 2026-12-22 · Approved revision to album intake
+
+- The internal Photo Studio helper reads the exact couple-approved gallery revision, scoped to an active member of that studio and the album's project. It does not add an HTTP route or persist an album.
+- Five synthetic SQLite tests passed against both Studio migrations, including cross-studio and inactive-member denial, preserving an older approval, rejecting family or staff picks, and refusing to substitute a proof for a verified original.
+- The server-side catalogue of verified originals, persistent album records, and end-to-end hosted delivery are still open. This does not close Phase 5 or authorize release.
