@@ -287,9 +287,7 @@ async function loadCatalogue() {
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
-    const price = data?.sandboxPrice;
-    state.features.sandboxPrice = price?.currency === 'INR' && Number.isSafeInteger(price.amountPaisa) && price.amountPaisa > 0
-      ? { currency: price.currency, amountPaisa: price.amountPaisa } : null;
+    state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
   } catch (error) {
     state.templates = [];
@@ -799,6 +797,11 @@ async function sharePreview(event) {
 
 function orderInviteId(order) { return plain(order?.invitationId ?? order?.invitation_id ?? order?.invitation?.id); }
 function orderId(order) { return plain(order?.orderId ?? order?.order_id ?? order?.id); }
+// Existing orders carry their own server-frozen quote, independent of today's catalogue.
+function sandboxQuote(value) {
+  return value?.currency === 'INR' && Number.isSafeInteger(value.amountPaisa) && value.amountPaisa > 0
+    ? { currency: value.currency, amountPaisa: value.amountPaisa } : null;
+}
 function checkoutStatus(order) { return plain(order?.status || order?.orderStatus || order?.order_status).toLowerCase(); }
 function resumableCheckout(order) { return ['creating', 'active'].includes(checkoutStatus(order)) && Boolean(orderId(order)); }
 function serverPaid(order) {
@@ -843,10 +846,10 @@ function renderPublication() {
   show(phone.closest('label'), askPhone);
   phone.required = askPhone;
   phone.disabled = !askPhone;
-  const price = state.features.sandboxPrice;
+  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
   $('sandbox-price').textContent = price
-    ? 'Sandbox test only: ' + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
-    : '';
+    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
+    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
   show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
@@ -932,6 +935,8 @@ async function checkout(event) {
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
     if (state.inv !== inv) return;
+    const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
+    if (!displayedQuote) { tell('error', 'The checkout amount is unavailable. Check payment status before paying.'); return; }
     const customerPhone = plain(getForm(form).customerPhone).trim();
     if ((!resume || checkoutStatus(prior) === 'creating') && !customerPhone) return;
     let data;
@@ -957,6 +962,15 @@ async function checkout(event) {
     const paymentSessionId = plain(order?.paymentSessionId || order?.payment_session_id || data?.paymentSessionId);
     if (mode !== 'sandbox' || !paymentSessionId) {
       tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+      return;
+    }
+    // The catalogue may change between displaying the form and creating the order.
+    // Never open the payment provider against an amount the owner hasn't reviewed.
+    const actualQuote = sandboxQuote(order);
+    if (!actualQuote || actualQuote.amountPaisa !== displayedQuote.amountPaisa || actualQuote.currency !== displayedQuote.currency) {
+      tell('status', actualQuote
+        ? 'The checkout amount changed. Review the saved amount, then resume this checkout if you agree.'
+        : 'The checkout amount could not be confirmed. Check payment status before paying.');
       return;
     }
     const launch = await loadCashfree();

@@ -18,7 +18,7 @@ function samplePage(page: Page, options: { signedIn?: boolean; gate?: boolean; e
   let checkoutCreated = false;
   let live = false;
   const requests: { path: string; method: string; data?: any }[] = [];
-  const order = () => ({ orderId: 'test-order-id', invitationId: demoId, status: state, entitled: state === 'paid', paymentSessionId: 'sandbox-fixture', paymentMode: 'sandbox' });
+  const order = () => ({ orderId: 'test-order-id', invitationId: demoId, status: state, amountPaisa: 10000, currency: 'INR', entitled: state === 'paid', paymentSessionId: 'sandbox-fixture', paymentMode: 'sandbox' });
   const operation = page.route('**/api/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
@@ -215,7 +215,7 @@ test('lost checkout response recovers immutable paid order across reload during 
     sdkCalls++;
     return route.abort('blockedbyclient');
   });
-  const o={invitationId:demoId,orderId:'persistent-order-fixture',status:'active',revisionId:'captured-revision'};
+  const o={invitationId:demoId,orderId:'persistent-order-fixture',status:'active',amountPaisa:10000,currency:'INR',revisionId:'captured-revision'};
   await page.route('**'+path+'/orders', async route=>{
     const req=route.request();
     if(req.method()==='GET')return reply(route,{order:created?{...o,status:paid?'paid':'active',entitled:paid}:null});
@@ -244,4 +244,51 @@ test('lost checkout response recovers immutable paid order across reload during 
   await expect(page.getByRole('button',{name:'Check publishing status'})).toBeVisible();
   expect(posts).toEqual([{customerPhone:'9000000000'},{customerPhone:'',resumeOrderId:o.orderId}]);
   expect(sdkCalls).toBe(0);
+});
+
+test('a changed sandbox quote must be reviewed; reload and resume keep the order amount, not the catalogue price', async ({page})=>{
+  const api=samplePage(page,{gate:true}); await api.operation;
+  const posts:any[]=[];
+  const id='shv_'+'1'.repeat(32);
+  const frozen={orderId:id,invitationId:demoId,status:'active',currency:'INR',amountPaisa:6250,entitled:false};
+  let opened=0;
+  await page.exposeFunction('countSyntheticCheckout',()=>{opened++;});
+  await page.route('https://sdk.cashfree.com/js/v3/cashfree.js',route=>route.fulfill({
+    contentType:'text/javascript',body:'window.Cashfree=()=>({checkout:async()=>{await window.countSyntheticCheckout();return {}}});'
+  }));
+  await page.route('**'+path+'/orders',async route=>{
+    const request=route.request();
+    if(request.method()==='GET') return reply(route,{order:posts.length ? frozen : null});
+    posts.push(request.postDataJSON());
+    return reply(route,{...frozen,paymentSessionId:'fictional-session',paymentMode:'sandbox'});
+  });
+  await page.route('**/api/orders/'+id,route=>reply(route,frozen));
+  await page.goto('/app/?invitation='+demoId);
+  await expect(page.locator('#sandbox-price')).toContainText('₹100.00');
+  await page.getByLabel('Customer phone').fill('9000000000');
+  await page.getByRole('button',{name:'Continue to checkout'}).click();
+  await expect(page.locator('#studio-status')).toContainText('amount changed');
+  expect(opened).toBe(0);
+  await page.reload();
+  await expect(page.locator('#sandbox-price')).toHaveText('Existing checkout: ₹62.50. No real charge.');
+  expect(opened).toBe(0);
+  await page.getByRole('button',{name:'Resume existing checkout'}).click();
+  await expect.poll(()=>opened).toBe(1);
+  expect(posts).toEqual([{customerPhone:'9000000000'},{customerPhone:'',resumeOrderId:id}]);
+});
+
+test('missing frozen amount does not fall back to the catalogue or open the provider', async ({page})=>{
+  const api=samplePage(page,{gate:true});await api.operation;
+  let posts=0, sdk=0;
+  await page.route('https://sdk.cashfree.com/**',route=>{sdk++;return route.abort();});
+  await page.route('**'+path+'/orders',route=>{
+    if(route.request().method()==='POST') posts++;
+    return reply(route,{order:{invitationId:demoId,orderId:'shv_'+'2'.repeat(32),status:'active',currency:'INR'}});
+  });
+  await page.goto('/app/?invitation='+demoId);
+  await expect(page.locator('#sandbox-price')).toContainText('saved price is unavailable');
+  await page.getByRole('button',{name:'Resume existing checkout'}).click();
+  await expect(page.locator('#studio-error')).toContainText('amount is unavailable');
+  await expect(page.getByRole('button',{name:'Check payment status'})).toBeVisible();
+  expect(posts).toBe(0);expect(sdk).toBe(0);
 });

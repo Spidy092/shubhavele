@@ -14,7 +14,7 @@ test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen p
  const code=`
 import app from './workers/application/index.mjs';
 const orders=new Map(); const paid=new Set();
-let loseCreate=false, publicationOutage=false, creates=0;
+let loseCreate=false, publicationOutage=false, creates=0, currentTestPrice=null;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url); if(u.origin!=='https://sandbox.cashfree.com')throw new Error('Fixture refuses all other outbound calls');
  if(options.method==='POST'&&u.pathname==='/pg/orders') {
@@ -33,6 +33,8 @@ globalThis.fetch=async (url,options)=>{
 export default {fetch(req,env,ctx){
  const u=new URL(req.url);
  if(u.pathname==='/__fixture/lose-create'){loseCreate=true;return Response.json({ok:true});}
+ if(u.pathname==='/__fixture/new-quote'){currentTestPrice='19900';return Response.json({ok:true});}
+ if(currentTestPrice) env={...env,PAYMENT_PRICE_PAISA:currentTestPrice};
  if(u.pathname==='/__fixture/checkout-count')return Response.json({creates});
  if(u.pathname==='/__fixture/outage'){publicationOutage=u.searchParams.get('on')==='1';return Response.json({ok:true});}
  if(publicationOutage) env={...env,PUBLISHED_HTML:{head(){throw new Error('test storage outage');},get(){throw new Error('test storage outage');}}};
@@ -82,6 +84,12 @@ export default {fetch(req,env,ctx){
   const lost=await request(route+'/orders',{customerPhone:'9000000000',price:1,paid:true});assert.equal(lost.status,503);
   assert.equal((await request(route+'/publish',{idempotencyKey:'unpaid-should-not-publish'})).status,403);
   const initial=(await (await request(route+'/orders')).json()).order;
+  // A catalogue change applies to new purchases, not the existing order, even after reload.
+  await request('/__fixture/new-quote');
+  assert.deepEqual((await (await request('/api/templates')).json()).sandboxPrice,{currency:'INR',amountPaisa:19900});
+  const frozenOrder=(await (await request(route+'/orders')).json()).order;
+  assert.equal(frozenOrder.amountPaisa,12345);assert.equal(frozenOrder.currency,'INR');
+  assert.equal(frozenOrder.orderId,initial.orderId);
   assert.equal(initial.amountPaisa,12345);assert.equal(initial.status,'creating');assert.equal('paymentSessionId' in initial,false);
   assert.equal((await (await request(route+'/publication')).json()).url,null);
   // Checkout and publication must use the same immutable snapshot; viewing it spends no shared credit.
@@ -115,7 +123,7 @@ export default {fetch(req,env,ctx){
   await request('/__fixture/capture?id='+initial.orderId);
   await request('/__fixture/outage?on=1');
   const attempt=await request(route+'/orders',{resumeOrderId:initial.orderId});assert.equal(attempt.status,200,await attempt.clone().text());
-  const paid=await attempt.json();assert.equal(paid.orderId,initial.orderId);assert.equal(paid.revisionId,initial.revisionId);assert.equal(paid.entitled,true);assert.equal(paid.paymentSessionId,null);
+  const paid=await attempt.json();assert.equal(paid.amountPaisa,12345);assert.equal(paid.currency,'INR');assert.equal(paid.orderId,initial.orderId);assert.equal(paid.revisionId,initial.revisionId);assert.equal(paid.entitled,true);assert.equal(paid.paymentSessionId,null);
   assert.equal((await request(route+'/publication')).status,503);
   const known=(await (await request(route+'/orders')).json()).order;assert.equal(known.entitled,true);assert.equal('paymentSessionId' in known,false);
   assert.equal((await (await request('/__fixture/checkout-count')).json()).creates,1);
