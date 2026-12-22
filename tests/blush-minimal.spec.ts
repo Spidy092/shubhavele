@@ -91,6 +91,7 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   // t = 0s: cover visible, bloom unfurling, not yet opened
   await expect(cover).toBeVisible();
   await expect(scene).not.toHaveClass(/opened/);
+  await cover.locator('[data-bm-cover-open]').focus();
   const closedShot = await page.screenshot();
 
   // t ~ 4.2s: cover still visible as SVG bloom unfurls
@@ -111,9 +112,10 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   await page.waitForTimeout(3600);
   await expect(scene).toHaveClass(/opened/);
   await expect(cover).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   const bloom10 = Number(await scene.getAttribute('data-bloom-open'));
 
-  // t = 15s: stays open, bloom opened further, hero headline, subtitle, canonical line, CTA & bloom fit 1280x800
+  // t = 15s: the hero fits one screen; the date and CTA are in the section below.
   await page.waitForTimeout(5000);
   await expect(scene).toHaveClass(/opened/);
   const bloom15 = Number(await scene.getAttribute('data-bloom-open'));
@@ -122,26 +124,27 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   const heroFit = await page.evaluate(() => {
     const h1 = document.querySelector('h1')!.getBoundingClientRect();
     const sub = document.querySelector('.bm-hero-sub')!.getBoundingClientRect();
-    const canonical = document.querySelector('.bm-hero-canonical')!.getBoundingClientRect();
-    const openBtn = document.querySelector('[data-open]')!.getBoundingClientRect();
+    const saveDate = document.querySelector('.bm-save-date')!.getBoundingClientRect();
     const visual = document.querySelector('#opening-scene')!.getBoundingClientRect();
     return {
       h1Bottom: h1.bottom,
       subBottom: sub.bottom,
-      canonicalBottom: canonical.bottom,
-      btnBottom: openBtn.bottom,
+      saveDateTop: saveDate.top,
       visualBottom: visual.bottom,
     };
   });
   expect(heroFit.h1Bottom).toBeLessThanOrEqual(800);
   expect(heroFit.subBottom).toBeLessThanOrEqual(800);
-  expect(heroFit.canonicalBottom).toBeLessThanOrEqual(800);
-  expect(heroFit.btnBottom).toBeLessThanOrEqual(800);
   expect(heroFit.visualBottom).toBeLessThanOrEqual(800);
+  expect(heroFit.saveDateTop).toBeGreaterThanOrEqual(heroFit.visualBottom);
+  await expect(scene).toBeInViewport({ ratio: 1 });
+  const openDetails = page.getByRole('region', { name: 'Save the Date', exact: true }).getByRole('button', { name: 'View event details' });
+  await openDetails.scrollIntoViewIfNeeded();
+  await expect(openDetails).toBeInViewport({ ratio: 1 });
   expect(errors).toEqual([]);
 });
 
-test('390px rose-stem monogram + countdown, drag petals drift & regather, scroll stem-line, single petal >1%', async ({ page }) => {
+test('390px cover monogram + visible bloom + countdown, drag petals drift & regather, scroll stem-line, single petal >1%', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -150,10 +153,13 @@ test('390px rose-stem monogram + countdown, drag petals drift & regather, scroll
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
   // Cover monogram visible at 390px with zero scroll
-  const coverMono = await page.locator('[data-bm-cover-monogram]').boundingBox();
+  const coverMonogram = page.locator('[data-bm-cover-monogram]');
+  await expect(coverMonogram).toBeVisible();
+  await expect(coverMonogram).toHaveText('Z & D');
+  const coverMono = await coverMonogram.boundingBox();
   expect(coverMono).not.toBeNull();
   expect(coverMono!.y).toBeGreaterThanOrEqual(0);
   expect(coverMono!.y + coverMono!.height).toBeLessThanOrEqual(844);
@@ -161,19 +167,16 @@ test('390px rose-stem monogram + countdown, drag petals drift & regather, scroll
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
   await expect(page.locator('[data-bm-cover]')).toBeHidden();
 
-  // Rose-stem monogram + live countdown visible in first viewport with ZERO scrolling at 390px
+  // The bloom fits the zero-scroll hero; the ticking countdown is in Save the Date below.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const heroMono = page.locator('[data-bm-hero-monogram]');
-  await expect(heroMono).toBeVisible();
-  await expect(heroMono).toHaveText('Z & D');
-  const heroMonoBox = await heroMono.boundingBox();
-  expect(heroMonoBox).not.toBeNull();
-  expect(heroMonoBox!.y).toBeGreaterThanOrEqual(0);
-  expect(heroMonoBox!.y + heroMonoBox!.height).toBeLessThanOrEqual(844);
-
-  const cdBox = await page.locator('.bm-countdown').boundingBox();
-  expect(cdBox).not.toBeNull();
-  expect(cdBox!.y).toBeGreaterThan(heroMonoBox!.y);
+  const bloom = page.getByRole('group', { name: /^Single blush rose bloom/ });
+  await expect(bloom).toBeInViewport({ ratio: 1 });
+  const countdown = page.getByRole('timer', { name: 'Countdown to wedding ceremony' });
+  const bloomBox = (await bloom.boundingBox())!;
+  const cdBox = (await countdown.boundingBox())!;
+  expect(cdBox.y).toBeGreaterThanOrEqual(bloomBox.y + bloomBox.height);
+  await countdown.scrollIntoViewIfNeeded();
+  await expect(countdown).toBeInViewport({ ratio: 1 });
   const sec1 = await page.locator('[data-cd-secs]').textContent();
   await page.waitForTimeout(1250);
   const sec2 = await page.locator('[data-cd-secs]').textContent();
@@ -262,11 +265,19 @@ test('canonical dates, single programme, branding, music FAB, wishes, overflow a
   await page.goto(URL, { waitUntil: 'networkidle' });
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
 
-  // Canonical line & single programme
-  await expect(page.locator('[data-event-date]')).toContainText('Saturday, 5 June 2027');
-  await expect(page.locator('[data-event-date]')).toContainText('4:00 PM IST');
-  await expect(page.locator('.bm-hero-canonical')).toContainText('Wedding ceremony');
-  await expect(page.locator('.bm-hero [data-event-venue]')).toContainText('The Ivory Lawn, Bandra West, Mumbai');
+  // The canonical date, ceremony and venue are shown under Save the Date.
+  const saveTheDate = page.getByRole('region', { name: 'Save the Date', exact: true });
+  const eventDate = saveTheDate.locator('[data-event-date]');
+  await expect(eventDate).toBeVisible();
+  await expect(eventDate).toContainText('Saturday, 5 June 2027');
+  await expect(eventDate).toContainText('4:00 PM IST');
+  await expect(saveTheDate).toContainText('Wedding ceremony');
+  const venue = 'The Ivory Lawn, Bandra West, Mumbai';
+  await expect(saveTheDate.locator('[data-event-venue]')).toBeVisible();
+  await expect(saveTheDate.locator('[data-event-venue]')).toHaveText(venue);
+  const venueGuide = page.getByRole('region', { name: 'The Ivory Lawn & Travel', exact: true });
+  await expect(venueGuide.locator('[data-event-venue]')).toBeVisible();
+  await expect(venueGuide.locator('[data-event-venue]')).toHaveText(venue);
 
   const programme = page.locator('#programme');
   await expect(programme.locator('.bm-programme-row')).toHaveCount(2);
@@ -403,8 +414,15 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await expect(kbPage.locator('#details-title')).toBeFocused();
 
   // Replay restores cover
-  await kbPage.locator('[data-replay]').click();
-  await expect(kbPage.locator('[data-bm-cover]')).toBeVisible();
+  const replay = kbPage.getByRole('button', { name: 'Replay bloom' });
+  await expect(replay).toHaveAttribute('aria-controls', 'blush-bloom-cover');
+  await replay.press('Enter');
+  await expect(kbPage.locator('#blush-bloom-cover')).toBeVisible();
+  await expect(kbPage.locator('[data-bm-cover-open]')).toBeFocused();
+  expect(await kbPage.evaluate(() => window.scrollY)).toBe(0);
+  await kbPage.keyboard.press('Enter');
+  await expect(kbPage.locator('#invite-title')).toBeFocused();
+  await expect(kbPage.locator('#invite-title')).toBeInViewport();
   await kbCtx.close();
 
   // Reduced motion opens immediately
@@ -413,6 +431,11 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await rmPage.goto(URL);
   await expect(rmPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(rmPage.locator('[data-bm-cover]')).toBeHidden();
+  await rmPage.getByRole('button', { name: 'Replay bloom' }).click();
+  await expect(rmPage.locator('#blush-bloom-cover')).toBeVisible();
+  await expect(rmPage.locator('[data-bm-cover-open]')).toBeFocused();
+  await rmPage.keyboard.press('Enter');
+  await expect(rmPage.locator('#blush-bloom-cover')).toBeHidden();
   await rmCtx.close();
 
   // No-JS renders full content immediately
