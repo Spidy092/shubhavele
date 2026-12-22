@@ -22,7 +22,21 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const grant=role=>req(gal+'/grants','POST',{version:1,role,expiresInHours:1}),ff=await grant('family'),cc=await grant('couple'),other=await grant('couple');
  browser=await chromium.launch({executablePath:process.env.CHROME_BINARY||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  async function entry(grant,w=390,manual=false){const cx=await browser.newContext({viewport:{width:w,height:800},isMobile:w<600,hasTouch:w<600});await cx.route('**/*',r=>{let u=r.request().url();if(u.startsWith(base+'/')||u.startsWith('blob:')||u.startsWith('data:'))return r.continue();egress.push(new URL(u).origin);return r.abort()});const tab=await cx.newPage();tab.on('pageerror',e=>errs.push(e.message));tab.setDefaultTimeout(13000);await tab.goto(base+'/review/'+(manual?'':'#review='+grant.token));if(manual){await tab.locator('input[type=password]').fill(grant.token);await tab.getByRole('button',{name:/open|enter/i}).first().click()}await tab.locator('.proof').first().waitFor();assert.equal(new URL(tab.url()).hash,'');return tab}
- const a=await entry(ff,320), proof=(tab,id)=>tab.locator('.proof').filter({hasText:id});await a.waitForFunction(()=>[...document.querySelectorAll('.proof img')].length===2&&[...document.querySelectorAll('.proof img')].every(im=>im.complete&&im.naturalWidth>0));await proof(a,'portrait-B').click();await a.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');assert.equal(await a.locator('#approve').count(),0);assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const staleFamily=await entry(ff,390),a=await entry(ff,320), proof=(tab,id)=>tab.locator('.proof').filter({hasText:id});await a.waitForFunction(()=>[...document.querySelectorAll('.proof img')].length===2&&[...document.querySelectorAll('.proof img')].every(im=>im.complete&&im.naturalWidth>0));await proof(a,'portrait-B').focus();await a.keyboard.press('Space');await a.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');
+ assert.equal(await proof(a,'portrait-B').evaluate(button=>document.activeElement===button),true,'Keyboard focus must stay on the selected proof after saving');
+ assert.equal(await proof(a,'portrait-B').evaluate(button=>getComputedStyle(button).outlineColor),'rgb(30, 89, 130)','Selected keyboard focus is visually distinct');
+ await a.keyboard.press('Shift+Tab');
+ assert.equal(await proof(a,'portrait-A').evaluate(button=>document.activeElement===button),true,'Keyboard reading order continues from the focused proof');
+ assert.equal(await proof(a,'portrait-B').evaluate(button=>getComputedStyle(button).outlineColor),'rgb(35, 87, 62)','A selected but unfocused proof keeps its separate selected outline');
+ // This tab was opened before another device saved. Keep the same proof control
+ // focused when a normal edition conflict reloads the authoritative selection.
+ await proof(staleFamily,'portrait-A').focus();await staleFamily.keyboard.press('Enter');
+ await staleFamily.waitForFunction(()=>document.querySelector('#status').textContent.includes('Another device changed these picks.'));
+ assert.equal(await proof(staleFamily,'portrait-A').evaluate(button=>document.activeElement===button),true,'Focus must follow the same proof after a conflict reload');
+ assert.equal(await proof(staleFamily,'portrait-B').getAttribute('aria-pressed'),'true');
+ assert.equal(await proof(staleFamily,'portrait-A').getAttribute('aria-pressed'),'false');
+ await staleFamily.context().close();
+ assert.equal(await a.locator('#approve').count(),0);assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.match(await proof(a,'preview-pending').textContent(),/Preview not available yet/);
  assert.ok(await proof(a,'preview-pending').isDisabled(),'metadata without a private preview cannot be selected in this tab');
  assert.equal(await a.getByRole('button',{name:'Retry unavailable previews'}).isVisible(),false);
@@ -47,15 +61,18 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const retry=recovery.getByRole('button',{name:'Retry unavailable previews'});
  assert.ok(await retry.isEnabled());
  await bucket.put(key,savedBytes,{httpMetadata:storedProof.httpMetadata});
- await retry.click();
+ await retry.focus();await recovery.keyboard.press('Enter');
  await proof(recovery,'portrait-A').locator('img').waitFor();
+ await retry.waitFor({state:'hidden'});
+ assert.equal(await recovery.locator('#tally').evaluate(el=>document.activeElement===el),true,'A resolved retry focuses the selection tally instead of disappearing under the keyboard');
  await recovery.waitForFunction(()=>!document.querySelector('#approve').disabled);
  assert.equal(await proof(recovery,'portrait-A').getAttribute('aria-pressed'),'true');
  assert.equal(await proof(recovery,'portrait-B').getAttribute('aria-pressed'),'false');
  assert.equal((await req(gal+'/couple-approval')).approval,null,'retry must not finalize or publish');
  await recovery.context().close();
  const b=await entry(cc),c=await entry(other,1100);assert.match(await proof(b,'portrait-B').textContent(),/1 family suggestion/);await proof(c,'portrait-B').click();await c.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');
- await proof(b,'portrait-A').click();await b.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');b.once('dialog',d=>d.accept());await b.locator('#approve').click();await b.waitForFunction(()=>/Approved/.test(document.querySelector('#status').textContent));const verified=await req(gal+'/couple-approval');assert.deepEqual(verified.approval.assetIds,['portrait-A']);
+ await proof(b,'portrait-A').click();await b.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');b.once('dialog',d=>d.accept());await b.locator('#approve').focus();await b.keyboard.press('Enter');await b.waitForFunction(()=>/Approved/.test(document.querySelector('#status').textContent));
+ assert.equal(await b.locator('#tally').evaluate(el=>document.activeElement===el),true,'Finalizing focuses the final read-only selection tally');const verified=await req(gal+'/couple-approval');assert.deepEqual(verified.approval.assetIds,['portrait-A']);
  c.once('dialog',d=>d.accept());await c.locator('#approve').click();await c.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));assert.equal(await proof(c,'portrait-A').getAttribute('aria-pressed'),'true');assert.equal(await proof(c,'portrait-B').getAttribute('aria-pressed'),'false');assert(await c.locator('#approve').isDisabled());
  assert(!paths.some(s=>s.includes('ps1_')),'No token should enter HTTP URLs');assert.deepEqual(errs,[]);assert.deepEqual(egress,[]);
  const stored=await b.evaluate(()=>JSON.stringify(Object.entries(sessionStorage))+JSON.stringify(Object.entries(localStorage)));assert(!stored.includes('ps1_'),'Pass must not persist after closing/reloading');
@@ -63,7 +80,7 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const m=await entry(cc,393,true);assert.equal(await proof(m,'portrait-A').getAttribute('aria-pressed'),'true');
  // Exercise the photographer's actual interface against the same Worker. No authentication bypass is exposed in it.
  const own=await browser.newContext({viewport:{width:393,height:830},acceptDownloads:true});await own.addCookies([{name:'s',value:'owner',url:base,httpOnly:true,sameSite:'Strict'}]);const desk=await own.newPage();desk.setDefaultTimeout(15000);desk.on('pageerror',e=>errs.push(e.message));await desk.goto(base+'/desk/');await desk.waitForFunction(()=>document.querySelector('#status').textContent==='Private studio connected.');
- for(const [kind,text]of [['client','Second test household'],['project','Temple evening'],['gallery','Photographer E2E']]){await desk.locator('#new-'+kind).fill(text);await desk.locator('#add-'+kind).click();await desk.waitForFunction(([k,txt])=>document.querySelector('#'+k+' option:checked')?.text===txt,[kind,text])}
+ for(const [kind,text]of [['client','Second test household'],['project','Temple evening'],['gallery','Photographer E2E']]){await desk.locator('#new-'+kind).fill(text);await desk.locator('#add-'+kind).click();await desk.waitForFunction(([k,txt])=>document.querySelector('#'+k+' option:checked')?.text===txt&&!document.querySelector('#workspace').inert&&!document.querySelector('#studio-tools').hidden,[kind,text])}
  const originals=[png(20),png(35)];await desk.locator('#files').setInputFiles(originals.map(buffer=>({name:'IMG_identical.png',mimeType:'image/png',buffer})));await desk.locator('#upload').click();
  await desk.waitForFunction(()=>document.querySelector('#status').textContent.includes('2 proofs ready'));assert(!await desk.locator('#export').isEnabled());
  await desk.locator('#role').selectOption('couple');await desk.locator('#issue').click();await desk.waitForFunction(()=>document.querySelector('#outlabel').hidden===false&&document.querySelector('#out').value.includes('#review='));
