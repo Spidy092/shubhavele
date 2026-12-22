@@ -37,7 +37,7 @@ export function guestFile(d){
 export async function raster(svg,format='image/png',w=1500,h=2100){
  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
  try {const im=new Image();im.src=url;await im.decode();const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('The image could not be rendered.')),format,.94))}
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?.type===format?resolve(b):reject(new Error('The requested image format could not be rendered.')),format,.94))}
  finally{URL.revokeObjectURL(url)}
 }
 // Standard PDF 1.4, 5 × 7 inch pages with embedded 300 ppi RGB JPEGs. Byte offsets
@@ -58,6 +58,7 @@ export function pdfBook(images){
 export async function createExport(d,type){
  if(type==='html')return new Blob([guestFile(d)],{type:'text/html;charset=utf-8'});
  const svg=artwork(d);if(type==='png')return raster(svg);
+ if(type==='jpg')return raster(svg,'image/jpeg');
  if(type!=='pdf')throw new Error('Unknown file type.');
  const imgs=[];for(const page of [svg,...bookletPages(d)])imgs.push(new Uint8Array(await (await raster(page,'image/jpeg')).arrayBuffer()));
  return pdfBook(imgs);

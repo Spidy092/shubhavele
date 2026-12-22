@@ -35,19 +35,30 @@ with sync_playwright() as pw:
   page.reload();assert page.get_by_label('First name',exact=True).input_value()=='ಸಿರಿ & Asha';assert page.locator('.inv-art image').count()==1;assert page.locator('.inv-extra strong').nth(0).text_content()=='Sangeet';mark('Editable names, venue, time, note, add/reorder ceremonies and context-backed reload')
   def download(label,filename):
     with page.expect_download(timeout=30000) as download:page.get_by_role('button',name=label,exact=True).click()
-    dst=out/filename;download.value.save_as(dst);return dst
+    dst=out/filename;assert download.value.suggested_filename.endswith(dst.suffix);download.value.save_as(dst);return dst
   png=download('Download PNG','lantern.png');img=Image.open(png).convert('RGB');assert img.size==(1500,2100);pr=img.getpixel((750,900));assert pr[0]>150 and pr[1]<40 and pr[2]>190,pr
   mark('Approved image embedded in actual 1500 × 2100 PNG; ceremony and stable ID distinguish duplicate filenames')
+  assert page.get_by_role('button',name='Download JPG',exact=True).count()==1,'JPG sharing copy is missing from the private stationery desk'
+  jpg=download('Download JPG','lantern.jpg');jpeg=Image.open(jpg);assert jpeg.format=='JPEG' and jpeg.mode=='RGB' and jpeg.size==(1500,2100)
+  for xy in [(750,900),(120,120),(1400,2000)]:
+    assert max(abs(a-b) for a,b in zip(jpeg.getpixel(xy),img.getpixel(xy)))<=15,xy
+  mark('JPG uses the same captured card front, palette and approved portrait as PNG, not a screenshot or mislabeled PNG')
   pdf=download('Download PDF','lantern.pdf');doc=fitz.open(pdf);assert len(doc)==2;assert all(p.rect.width==360 and p.rect.height==504 for p in doc)
   rendered=doc[0].get_pixmap(matrix=fitz.Matrix(1,1));color=rendered.pixel(180,216);assert color[0]>150 and color[1]<40 and color[2]>190,color
   assert doc[0].get_images()[0][2:4]==(1500,2100);doc[1].get_pixmap().save(out/'enclosure.png');doc.close();mark('Reopened PDF with PyMuPDF: 2 pages at 5 × 7 in, actual 300 ppi image, portrait in first page')
   guest=download('Download guest HTML','lantern.html');offline=b.new_page(viewport={'width':393,'height':851},reduced_motion='reduce');gr=[];offline.on('request',lambda req:gr.append(req.url));offline.goto(guest.as_uri());assert offline.get_by_role('heading',name='ಸಿರಿ & Asha & Dev').is_visible();assert offline.get_by_text('We saved a seat for you.').is_visible();offline.locator('summary').click();assert offline.locator('svg').is_visible();assert offline.locator('.lantern').first.evaluate("e=>getComputedStyle(e).animationName")=='none';assert len([x for x in gr if x.startswith('http')])==0;mark('Offline guest HTML retains guest details, guest ceremony ordering, touch opening, no HTTP calls and reduced-motion still')
   page.get_by_role('button',name=re.compile('Save the date',re.I)).first.click();assert page.get_by_label('First name',exact=True).input_value()=='Ananya';page.get_by_label('First name',exact=True).fill('Date only')
-  de=download('Download guest HTML','post.html');assert 'courierFlight' in de.read_text();download('Download PNG','post.png');mark('Save the Date independent draft and distinct Blue Post artwork/mobile guest file')
+  de=download('Download guest HTML','post.html');assert 'courierFlight' in de.read_text();download('Download PNG','post.png');assert Image.open(download('Download JPG','post.jpg')).size==(1500,2100);mark('Save the Date independent draft and distinct Blue Post artwork/mobile guest file')
   page.get_by_role('button',name=re.compile('Printed card',re.I)).first.click();page.get_by_label('Guest note (optional)').fill('');page.get_by_text('Portrait & artwork').click()
   page.locator('[data-photo]').set_input_files({'name':'violet.png','mimeType':'image/png','buffer':photo});page.wait_for_function("document.querySelectorAll('.inv-art image').length===1");assert page.get_by_role('button',name='Download guest HTML').count()==0
+  page.set_viewport_size({'width':320,'height':850})
+  card=Image.open(download('Download JPG','jasmine.jpg'));assert card.format=='JPEG' and card.size==(1500,2100)
+  color=card.getpixel((750,636));assert color[0]>150 and color[1]<40 and color[2]>190,color
   stat=download('Download PDF','jasmine.pdf');assert len(fitz.open(stat))==1;download('Download PNG','jasmine.png');page.get_by_role('button',name='Remove portrait').click();assert page.locator('.inv-art image').count()==0;mark('Static card upload/removal, separate static-only actions, one-page print PDF and PNG')
-  page.get_by_label('First name',exact=True).fill('');page.get_by_role('button',name='Download PDF').click();assert 'first name' in page.locator('.inv-status').text_content();mark('Incomplete name blocked with actionable status and focus')
+  page.get_by_label('First name',exact=True).fill('');page.get_by_role('button',name='Download JPG',exact=True).click()
+  assert 'first name' in page.locator('.inv-status').text_content()
+  assert page.get_by_label('First name',exact=True).evaluate("(el)=>el===document.activeElement")
+  mark('Incomplete name also blocks JPG and focuses the required field')
   for w in [320,393,768,1440]:
     page.set_viewport_size({'width':w,'height':850});assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth"),w
   mark('No page width overflow at 320 / 393 / 768 / 1440 px')
