@@ -9,7 +9,15 @@ function browser(){
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  function gate(){const box=$('controls'),form=el('form'),label=el('label','Your review pass '),field=el('input'),submit=el('button','Open private review');field.type='password';field.autocomplete='off';field.spellcheck=false;field.required=true;field.id='review-pass';label.htmlFor=field.id;label.append(field);submit.type='submit';form.append(label,submit);const enter=()=>{const value=field.value.trim();if(!/^ps1_[0-9a-f]{64}$/.test(value)){message('Enter the full pass beginning ps1_.');field.focus();return}token=value;field.value='';reload()};form.onsubmit=e=>{e.preventDefault();enter()};box.replaceChildren(form)}
 
- async function call(path,method='GET',body){const r=await fetch('/api/review'+path,{method,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let v;try{v=await r.json()}catch{v={}}if(!r.ok){const e=new Error(v.error||'Review unavailable');e.status=r.status;throw e}return v}
+ async function call(path,method='GET',body){
+  const reviewRead=path===''&&method==='GET';
+  let r;
+  try{r=await fetch('/api/review'+path,{method,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+  catch(e){if(!reviewRead)throw e;throw Object.assign(Error('Could not reach the private review.'),{temporaryReviewRead:true});}
+  let v;try{v=await r.json()}catch{v={}}
+  if(!r.ok){const e=new Error(v.error||'Review unavailable');e.status=r.status;e.temporaryReviewRead=reviewRead&&r.status>=500;throw e}
+  return v;
+ }
  function el(tag,txt,cls){const a=document.createElement(tag);if(txt!==undefined)a.textContent=txt;if(cls)a.className=cls;return a}
  function clean(){controller?.abort();controller=new AbortController();observer?.disconnect();objectURLs.forEach(u=>URL.revokeObjectURL(u));objectURLs.clear();retrying=false;epoch++}
  const tiles=new Map();
@@ -19,7 +27,7 @@ function browser(){
  function reviewFocus(){
   const active=document.activeElement;
   for(const [assetId,tile]of tiles)if(tile.button===active)return {assetId};
-  if(['approve','review-close','retry-previews','tally'].includes(active?.id))return {id:active.id};
+  if(['approve','review-close','retry-previews','retry-review','tally'].includes(active?.id))return {id:active.id};
   return null;
  }
  function restoreReviewFocus(marker,tally){
@@ -80,7 +88,34 @@ function browser(){
  const note=el('span');note.id='preview-note';note.setAttribute('role','status');ctrl.append(note);
  observer=new IntersectionObserver(items=>{for(const hit of items)if(hit.isIntersecting){observer.unobserve(hit.target);loadPhoto(hit.target.dataset.id,stamp)}},{rootMargin:'120px'});
  const grid=$('grid');grid.replaceChildren();for(const item of data.items){const b=el('button',undefined,'proof'),pic=el('span',item.hasProof?'Loading proof…':'Preview not available yet','empty');pic.dataset.id=item.assetId;b.append(pic,el('span',(item.ceremony?item.ceremony+' · ':'')+item.fileName+' · '+item.assetId,'label'));const mark=el('span','','mark');b.append(mark);const count=data.familyCounts?.[item.assetId];if(count>0)b.append(el('span',count+' family suggestion'+(count===1?'':'s'),'label family'));b.onclick=()=>save(item.assetId);tiles.set(item.assetId,{button:b,mark,pic,state:item.hasProof?'waiting':'missing',loading:false});grid.append(b);if(item.hasProof)observer.observe(pic)}update();restoreReviewFocus(marker,tally)}
- async function reload(){try{if(!token)throw Error('Open the full private link from your photographer.');data=await call('');if(data.role==='couple'&&data.locked&&data.approval)data.selectedAssetIds=data.approval.assetIds;render();message(data.locked?'This gallery has a final selection.':'Your selections save as you go.')}catch(e){clean();data=null;tiles.clear();$('controls').replaceChildren();$('grid').replaceChildren();$('name').textContent='Private review unavailable';$('purpose').textContent='Ask your photographer for a current link.';message(e.message);gate()}}
+ function reviewReadRetry(){
+  $('name').textContent='Private review temporarily unavailable';
+  $('purpose').textContent='Retry to check this same pass. Retrying does not resubmit any selections.';
+  message('The private review could not be loaded. You can retry without entering the pass again.');
+  const button=el('button','Retry private review');button.id='retry-review';button.type='button';
+  button.onclick=()=>{
+   if(button.getAttribute('aria-disabled')==='true')return;
+   pending(button,true);message('Checking this review pass…');reload();
+  };
+  $('controls').replaceChildren(button);button.focus();
+ }
+ async function reload(){
+  try{
+   if(!token)throw Error('Open the full private link from your photographer.');
+   data=await call('');
+   if(data.role==='couple'&&data.locked&&data.approval)data.selectedAssetIds=data.approval.assetIds;
+   render();message(data.locked?'This gallery has a final selection.':'Your selections save as you go.');
+  }catch(e){
+   const wasRetry=document.activeElement?.id==='retry-review';
+   clean();data=null;tiles.clear();$('controls').replaceChildren();$('grid').replaceChildren();
+   // Only a temporary metadata-read failure can reuse the current in-memory
+   // pass. The server still authorizes every retry; there is no write replay.
+   if(token&&e.temporaryReviewRead){reviewReadRetry();return;}
+   token='';$('name').textContent='Private review unavailable';$('purpose').textContent='Ask your photographer for a current link.';
+   message(e.message);gate();
+   if(wasRetry)$('review-pass').focus();
+  }
+ }
  reload();
 }
 const js='('+browser.toString()+')();';

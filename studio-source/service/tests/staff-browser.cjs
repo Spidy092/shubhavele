@@ -175,7 +175,34 @@ function pngTypes(bytes){
  await page.locator('#role').selectOption('couple');await page.locator('#issue').click();await page.locator('#out').waitFor();const link=await page.locator('#out').inputValue();assert(link.startsWith(base+'/review/#review='));
  const client=await browser.newContext({viewport:{width:390,height:844}});
  await client.route('**/*',route=>{const u=route.request().url();if(u.startsWith(base+'/')||u.startsWith('blob:')||u.startsWith('data:'))return route.continue();egress.push(new URL(u).origin);return route.abort()});
- const guest=await client.newPage();guest.on('pageerror',e=>errs.push(e.message));await guest.goto(link);const rendered=guest.locator('.proof img');await rendered.waitFor();
+ const guest=await client.newPage();guest.on('pageerror',e=>errs.push(e.message));
+ // Fail only this browser's metadata reads, not any proof or write endpoint.
+ // The successful retry still reaches the real local Worker with the same pass.
+ const reviewFaults=['proxy','transport'];
+ await guest.route('**/api/review',route=>{
+  const fault=reviewFaults.shift();
+  if(fault==='proxy')return route.fulfill({status:503,contentType:'text/plain',body:'Synthetic temporary review outage'});
+  if(fault==='transport')return route.abort('internetdisconnected');
+  return route.continue();
+ });
+ const retryReview=guest.getByRole('button',{name:'Retry private review',exact:true});
+ const reviewWrites=()=>paths.filter(p=>p==='/api/review/picks'||p==='/api/review/approve').length;
+ async function retryAvailable(){
+  await guest.waitForFunction(()=>/^Private review (?:temporarily )?unavailable$/.test(document.getElementById('name').textContent));
+  assert.equal(await retryReview.count(),1,'a temporary read failure must not require re-entering an issued pass');
+  await retryReview.waitFor();
+  assert.equal(await retryReview.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await guest.locator('.proof,#approve,#review-pass').count(),0);
+  assert.equal(new URL(guest.url()).hash,'');
+  assert.deepEqual(await guest.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+ }
+ await guest.goto(link);await retryAvailable();assert.equal(reviewFaults.length,1);
+ await retryReview.press('Enter');await guest.waitForFunction(()=>document.querySelector('#retry-review:not([aria-disabled=true])'));
+ await retryAvailable();assert.equal(reviewFaults.length,0);
+ await retryReview.press('Enter');
+ const rendered=guest.locator('.proof img');await rendered.waitFor();
+ assert.equal(await guest.evaluate(()=>document.activeElement.id),'tally');assert.equal(reviewWrites(),0);
+ assert.equal(await retryReview.count(),0);
  const proof=await rendered.evaluate(img=>{
   const width=img.naturalWidth,height=img.naturalHeight,canvas=document.createElement('canvas');
   canvas.width=width;canvas.height=height;
@@ -192,7 +219,14 @@ function pngTypes(bytes){
  assert.ok(submittedProofs.length>=2&&submittedProofs.every(body=>body.png&&!body.hasExif&&body.sha!==originalHash),'Only private PNG derivatives, never originals or their EXIF, were submitted');
  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Downloaded the approved file list')&&!document.querySelector('#workspace').inert);
  await page.locator('#grants').getByRole('button',{name:'Revoke',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('#status').textContent==='Pass revoked.'&&document.querySelector('#grants').textContent.includes('revoked')&&!document.querySelector('#workspace').inert);await guest.goto(link);await guest.waitForFunction(()=>document.querySelector('#status').textContent.includes('expired'));assert.equal(await guest.locator('.proof').count(),0);
+ await page.waitForFunction(()=>document.querySelector('#status').textContent==='Pass revoked.'&&document.querySelector('#grants').textContent.includes('revoked')&&!document.querySelector('#workspace').inert);
+ reviewFaults.push('proxy');await guest.goto(link);await retryAvailable();
+ const beforeRevokedRetry=reviewWrites();await retryReview.press('Enter');
+ await guest.waitForFunction(()=>document.querySelector('#status').textContent.includes('expired'));
+ assert.equal(await guest.locator('.proof,#approve').count(),0);
+ assert.equal(await retryReview.count(),0);assert.equal(await guest.locator('#review-pass').isVisible(),true);
+ assert.equal(reviewWrites(),beforeRevokedRetry);
+ console.log('PASS review recovery: HTTP 503 and transport outage retry with focus; same private pass recovers exact proof without replaying writes or saving the pass; revoked retry remains denied.');
  assert.deepEqual(egress,[]);assert.deepEqual(errs,[]);console.log('PASS EXIF: private proof 720×1200, clockwise pixels, no ancillary/EXIF, unchanged original on disk and exact approved SHA after retry.');console.log('PASS: 320px session outage fails closed and retries without losing authorization guidance; team desk entry with no photographer membership, ledger mismatch blocked, deliberate replacement invalidates its predecessor, raw link safely hidden; explicit keyboard activation (320px), no activation on link open, signed-out recovery and URL cleanup; staff browser (393px), purchased studio project and gallery, original-file hash, local resize, actual private D1/R2 upload, idempotent reimport, couple link (390px), full review, exact approved JSON download and revocation.');
  }finally{if(browser)await browser.close();if(front){front.closeAllConnections();await new Promise(r=>front.close(r))}if(worker)await worker.dispose();if(fixtureDir)await fs.rm(fixtureDir,{recursive:true,force:true})}
 })().catch(err=>{console.error(String(err.stack||err).replace(/(?:ps1|sa1)_[a-f0-9]{64}/g,'[redacted]'));process.exitCode=1});
