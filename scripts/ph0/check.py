@@ -14,6 +14,21 @@ order={r['id']:int(r['order']) for r in W}
 expected={f'REQ-{i:03}' for i in range(1,128)}|{f'LIVE-{i:02}' for i in range(1,15)}|{f'DEV-{i:02}' for i in range(1,31)}
 assert len(R)==len(W)==len(order)==171 and expected==set(order)=={r['id'] for r in R}
 assert set(order.values())==set(range(1,172))
+# Delivery and formal acceptance are independent. The immutable baseline has no live-queue columns.
+if 'delivery_state' in W[0]:
+ delivery={'Unreconciled','Ready','In progress','Awaiting integration','Awaiting review','Testing',
+           'Failed verification','Blocked','Awaiting owner decision','Completed and verified'}
+ implementation={'Unreconciled','Pending','Partial','Verified'}
+ for row in W:
+  assert row['delivery_state'] in delivery and row['local_implementation'] in implementation,row['id']
+  if row['delivery_state']=='Unreconciled':
+   assert row['local_implementation']=='Unreconciled',row['id']
+  else:
+   assert row['assigned'] and row['branch'] and row['next_action'],row['id']
+   evidence=P(row['evidence'])
+   assert row['evidence'] and not evidence.is_absolute() and '..' not in evidence.parts and evidence.is_file(),row['id']
+  if row['delivery_state']=='Completed and verified':
+   assert row['local_implementation']=='Verified' and row['state']!='Acceptance open' and row['reviewer'],row['id']
 assert len(AT)==len({x['id'] for x in AT})==129
 assert sum(x['id'].startswith('AT-') for x in AT)==65
 assert {s['id'] for s in AT}=={s['scenario'] for s in load(G/'execution.csv')}
