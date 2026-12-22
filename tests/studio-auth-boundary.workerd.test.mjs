@@ -182,6 +182,35 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
   assert.equal(preActivation.grants.length,1);
   assert.equal(preActivation.stored.owner_id,ownerId);
   assert.equal(preActivation.stored.expires_at,preview.expiresAt);
+  // A separate, previously eligible fictional purchase can be withdrawn
+  // before its owner activates. Link status is historical, not purchase proof.
+  const withdrawnPurchase={name:'Fictional withdrawn purchase',purchaseReference:'synthetic-withdrawal-only',ownerSubject:ownerId};
+  await studioDb.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(withdrawnPurchase.purchaseReference,ownerId).run();
+  const barredStudio=(await operator.fetch('/api/team/studios',withdrawnPurchase,{status:201})).data;
+  const barredPath='/api/team/studios/'+barredStudio.id+'/activation';
+  const {data:barredLink}=await operator.fetch(barredPath,{expectedGeneration:0},{status:201});
+  const barredToken=new URLSearchParams(barredLink.activationPath.split('#')[1]).get('activation');
+  assert.ok(barredToken?.startsWith('sa1_'));
+  await studioDb.prepare('UPDATE photo_verified_purchases SET active=0 WHERE purchase_reference=? AND owner_subject=?')
+    .bind(withdrawnPurchase.purchaseReference,ownerId).run();
+
+  const staleLinkStatus=(await operator.fetch(barredPath,undefined,{status:200})).data;
+  assert.deepEqual(staleLinkStatus,{activationStatus:'issued',generation:1,expiresAt:barredLink.expiresAt});
+  await operator.fetch('/api/team/studios',withdrawnPurchase,{status:409});
+  const reissue=await operator.fetch(barredPath,{expectedGeneration:1},{status:409});
+  assert.equal(Object.hasOwn(reissue.data,'activationPath'),false);
+  const deniedOwner=await owner.fetch('/api/studio-activation/consume',{token:barredToken},{status:409});
+  assert.equal(Object.hasOwn(deniedOwner.data,'id'),false);
+  assert.deepEqual((await owner.fetch('/api/session',undefined,{status:200})).data.studios,[]);
+  await owner.fetch('/api/studios/'+barredStudio.id+'/clients',undefined,{status:404});
+  assert.deepEqual(await studioDb.prepare('SELECT generation,used_at FROM photo_owner_activations WHERE studio_id=?')
+    .bind(barredStudio.id).first(),{generation:1,used_at:null});
+  assert.deepEqual((await studioDb.prepare('SELECT generation,kind FROM photo_owner_activation_events WHERE studio_id=?')
+    .bind(barredStudio.id).all()).results,[{generation:1,kind:'issued'}]);
+  assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?')
+    .bind(barredStudio.id).first('n'),0);
+  assert.deepEqual(await personalSnapshot(),preActivation,'the fictional purchase hold must not affect the owner’s personal assets');
+
   await owner.fetch('/api/studios/'+s.id+'/clients',undefined,{status:404});
   await owner.fetch('/api/studio-activation/consume',{token:originalToken},{status:409});
   const confirmations=await Promise.all([

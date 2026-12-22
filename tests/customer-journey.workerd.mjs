@@ -426,6 +426,100 @@ export default {fetch(req,env,ctx){
   assert.equal((await(await request('/__fixture/checkout-count')).json()).creates,providerCreates);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(correction.id).first()).n,1);
 
+  // Real owner endpoint: a requested take-offline is pending until the native
+  // delivery tombstone, then the same paid URL remains reserved for an explicitly
+  // selected later version. The current released candidate is text-only.
+  const beforeStop=await guest.fetch(origin+stableGuest);
+  assert.equal(beforeStop.status,200);
+  const servedTag=beforeStop.headers.get('etag');
+  assert.ok(servedTag);
+  assert.equal(await beforeStop.text(),correctedGuest);
+  const ownedStatus=await status();
+  assert.equal(ownedStatus.publicId,savedPublic);
+  assert.equal(ownedStatus.liveGeneration,2);
+  const paymentEvidenceBefore=await(await request('/__fixture/checkout-count')).json();
+  const durableCommerce=async()=>Promise.all(['payment_orders','payment_captures','entitlements'].map(table=>
+   db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all().then(result=>result.results)));
+  const commerceBeforeStop=await durableCommerce();
+  const beforeStopVersion=await(await request(correctionPath)).json();
+  const takeOffline=()=>request(correctionPath+'/unpublish',{idempotencyKey:'owner-take-offline'});
+  const stop=await takeOffline();
+  assert.equal(stop.status,202);
+  const stopIntent=await stop.json();
+  assert.deepEqual(stopIntent,{generation:3,kind:'tombstone'});
+  const repeatedStop=await takeOffline();
+  assert.equal(repeatedStop.status,202);
+  assert.deepEqual(await repeatedStop.json(),stopIntent);
+  const pendingStop=await status();
+  assert.equal(pendingStop.state,'live');
+  assert.equal(pendingStop.url,stableGuest);
+  assert.equal(pendingStop.pending.kind,'tombstone');
+  assert.equal(pendingStop.pending.generation,stopIntent.generation);
+  const whileStopping=await guest.fetch(origin+stableGuest,{headers:{'If-None-Match':servedTag}});
+  assert.equal(whileStopping.status,304,'only the committed delivery tombstone can take the page offline');
+
+  await request('/__fixture/publish');
+  const stopped=await status();
+  assert.deepEqual({state:stopped.state,url:stopped.url,generation:stopped.liveGeneration,
+   pending:stopped.pending,entitled:stopped.entitled},
+   {state:'unpublished',url:null,generation:stopIntent.generation,pending:null,entitled:true});
+  const mustNotBeServed=async()=>{
+   for(const method of ['GET','HEAD']){
+    const gone=await guest.fetch(origin+stableGuest,{method,headers:{'If-None-Match':servedTag,Range:'bytes=0-500'}});
+    assert.equal(gone.status,404,'the former cache validator must not return a cached success after take-offline');
+    assert.match(gone.headers.get('cache-control'),/no-store/);
+    assert.equal(gone.headers.get('etag'),null);
+    assert.equal(await gone.text(),method==='GET'?'Invitation not found.':'');
+   }
+  };
+  await mustNotBeServed();
+  const retainedOwner=await(await request(correctionPath)).json();
+  assert.deepEqual(retainedOwner,beforeStopVersion,'taking public HTML offline does not remove the private draft');
+  const revivedTitle='Fictional invitation explicitly republished after going offline';
+  const saveWhileOffline=await request(correctionPath,{version:retainedOwner.version,
+   draft:{...retainedOwner.draft,title:revivedTitle}},'PUT');
+  assert.equal(saveWhileOffline.status,200);
+  const nextDraft=await saveWhileOffline.json();
+  const nextPrivate=await request('/preview/'+correction.id+'/');
+  assert.equal(nextPrivate.status,200);
+  assert.match(await nextPrivate.text(),/explicitly republished after going offline/);
+  await mustNotBeServed();
+
+  const reopen=()=>request(correctionPath+'/publish',{idempotencyKey:'owner-republish-offline'});
+  const reopened=await reopen();
+  assert.equal(reopened.status,202);
+  const reopenIntent=await reopened.json();
+  assert.deepEqual(reopenIntent,{generation:4,kind:'live'});
+  const repeatedReopen=await reopen();
+  assert.equal(repeatedReopen.status,202);
+  assert.deepEqual(await repeatedReopen.json(),reopenIntent);
+  const pendingReopen=await status();
+  assert.equal(pendingReopen.state,'unpublished');
+  assert.equal(pendingReopen.url,null);
+  assert.equal(pendingReopen.pending.generation,reopenIntent.generation);
+  await mustNotBeServed();
+
+  await request('/__fixture/publish');
+  const back=await status();
+  assert.deepEqual({state:back.state,url:back.url,publicId:back.publicId,generation:back.liveGeneration,
+   pending:back.pending,entitled:back.entitled},
+   {state:'live',url:stableGuest,publicId:savedPublic,generation:reopenIntent.generation,pending:null,entitled:true});
+  const nextPublic=await guest.fetch(origin+stableGuest,{headers:{'If-None-Match':servedTag}});
+  assert.equal(nextPublic.status,200);
+  assert.notEqual(nextPublic.headers.get('etag'),servedTag);
+  const restarted=await nextPublic.text();
+  assert.ok(restarted.includes(revivedTitle));
+  assert.doesNotMatch(restarted,/Explicitly corrected version/);
+  assert.doesNotMatch(restarted,/Purchased version with photo/);
+  const publishedJobs=(await db.prepare('SELECT generation,kind,revision_id FROM publication_jobs WHERE invitation_id=? ORDER BY generation')
+   .bind(correction.id).all()).results;
+  assert.deepEqual(publishedJobs.map(row=>[row.generation,row.kind]),[[1,'live'],[2,'live'],[3,'tombstone'],[4,'live']]);
+  assert.equal(await db.prepare('SELECT draft_version FROM revisions WHERE id=?').bind(publishedJobs.at(-1).revision_id)
+   .first('draft_version'),nextDraft.version);
+  assert.equal(await(await request(frozenPath)).text(),originalPrivate);
+  assert.deepEqual(await durableCommerce(),commerceBeforeStop,'take-offline and republish do not alter payment, capture, or entitlement rows');
+  assert.deepEqual(await(await request('/__fixture/checkout-count')).json(),paymentEvidenceBefore,'no in-memory gateway traffic during either operation');
+
   assert.deepEqual(outgoing,[],'application, delivery and Photo Studio made no outbound connections');
   t.diagnostic('DEV-29 local private-proof interruption: exact prior guest HTML and ETag unchanged, separate synthetic TEST order reconciled once and published, same private proof recovered after restore.');
 
