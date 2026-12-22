@@ -471,6 +471,7 @@ function renderEditor({ focus = false } = {}) {
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
   $('chosen-template').textContent = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
+  ownerMapReady();
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
   renderCover();
@@ -501,7 +502,7 @@ async function flushDraft() {
     return ok && (!state.dirty || await flushDraft());
   }
   if (!state.dirty) return true;
-  if (!ownerCeremonyReady()) { setSave('Not saved'); return false; }
+  if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
@@ -557,12 +558,41 @@ async function ensureSaved() {
   }
   return !state.saveConflict;
 }
+function optionalMapLinkValid(raw) {
+  // Mirror the canonical map address contract before autosave; the Worker stays authoritative.
+  if (raw.length > 2048 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)) return false;
+  const value = raw.trim();
+  if (!value) return true;
+  if (/[\s\\]/u.test(value) || !/^https:\/\//i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 2048;
+  } catch { return false; }
+}
+function ownerMapReady({ focus = false } = {}) {
+  const input = $('draft-form')?.elements.namedItem('mapUrl'), notice = $('map-link-error');
+  const valid = optionalMapLinkValid(plain(state.inv?.draft.mapUrl));
+  if (notice) {
+    const message = valid ? '' : 'Enter a valid HTTPS map link without a username or password. Paste the full link, or leave it blank.';
+    show(notice, !valid);
+    if (notice.textContent !== message) notice.textContent = message;
+  }
+  if (input) {
+    if (valid) input.removeAttribute('aria-invalid');
+    else {
+      input.setAttribute('aria-invalid', 'true');
+      if (focus) input.focus();
+    }
+  }
+  return valid;
+}
 function formChange(event) {
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name)) return;
   const next = input.value;
   if (state.inv.draft[input.name] === next) return;
   state.inv.draft[input.name] = next;
+  if (input.name === 'mapUrl') ownerMapReady();
   touch();
 }
 async function resolveConflict(action) {
@@ -1560,7 +1590,7 @@ $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  if(!ownerCeremonyReady({focus:true})){setSave('Not saved');return;}
+  if (!ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true })) { setSave('Not saved'); return; }
   const retry = event.submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
   void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry });
