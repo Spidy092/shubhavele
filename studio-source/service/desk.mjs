@@ -4,36 +4,50 @@ function browser(){
  const $=id=>document.getElementById(id),say=t=>{$('status').textContent=t};let session,clients=[],projects=[],galleries=[],detail=null,approved=null,busy=false;
  const path=()=>'/api/studios/'+encodeURIComponent($('studio').value),gal=()=>path()+'/galleries/'+encodeURIComponent($('gallery').value);
  const api=async(url,{method='GET',body,raw}={})=>{const r=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:raw?{'Content-Type':'image/png'}:(body?{'Content-Type':'application/json'}:{}),body:raw??(body?JSON.stringify(body):undefined)});let data;try{data=await r.json()}catch{}if(!r.ok){const e=Error(data?.error||'Studio unavailable');e.status=r.status;throw e}return data};
- const options=(id,items,preferred)=>{const el=$(id),old=preferred||el.value;el.replaceChildren();if(!items.length){el.append(new Option('None yet',''));return}for(const o of items)el.append(new Option(o.name,o.id));if(items.some(o=>o.id===old))el.value=old;};
+ const options=(id,items,preferred,requireChoice=false)=>{
+  const el=$(id),old=preferred??el.value;el.replaceChildren();
+  if(!items.length){el.append(new Option('None yet',''));return}
+  for(const o of items)el.append(new Option(o.name,o.id));
+  if(items.some(o=>o.id===old))el.value=old;
+  else if(requireChoice){const choose=new Option('Choose a '+id,'');choose.disabled=true;el.prepend(choose);el.value='';}
+ };
  function hidePass(){$('out').value='';$('outlabel').hidden=true;}
  function clearImportIssues(){$('import-issues').replaceChildren();$('import-feedback').hidden=true;}
  function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files'])$(id).value='';clearImportIssues();}
- function clearReview(){detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('export').disabled=true;}
+ function clearReview(){detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
   $('studio-tools').hidden=true;clients=[];projects=[];galleries=[];
   for(const id of ['client','project','gallery'])options(id,[]);
   clearInputs();clearReview();hidePass();
  }
  function clearSession(){session=null;$('team-entry').hidden=true;$('workspace').hidden=true;options('studio',[]);clearStudio();}
- async function load(which,id){
+ const preferred=(scope,kind,which,id)=>scope?scope[kind]:which===kind?id:null;
+ async function load(which,id,scope=null){
   const sid=$('studio').value;if(!sid)return;
   const base=path();$('studio-tools').hidden=true;
   try{
    const next=await Promise.all(['clients','projects','galleries'].map(async k=>(await api(base+'/'+k))[k]));
    if($('studio').value!==sid)throw Error('Studio selection changed. Refresh studio access.');
    [clients,projects,galleries]=next;
-   options('client',clients,which==='client'?id:null);await projectsFor(which,id);$('studio-tools').hidden=false;
+   options('client',clients,preferred(scope,'client',which,id),!!scope);
+   await projectsFor(which,id,scope);$('studio-tools').hidden=false;
   }catch(e){clearStudio();throw e;}
  }
- async function projectsFor(which,id){options('project',projects.filter(p=>p.clientId===$('client').value),which==='project'?id:null);await galleriesFor(which,id);}
- async function galleriesFor(which,id){options('gallery',galleries.filter(g=>g.projectId===$('project').value),which==='gallery'?id:null);await refresh();}
+ async function projectsFor(which,id,scope=null){
+  options('project',projects.filter(p=>p.clientId===$('client').value),preferred(scope,'project',which,id),!!scope);
+  await galleriesFor(which,id,scope);
+ }
+ async function galleriesFor(which,id,scope=null){
+  options('gallery',galleries.filter(g=>g.projectId===$('project').value),preferred(scope,'gallery',which,id),!!scope);
+  await refresh();
+ }
  async function refresh(){
   clearReview();if(!$('gallery').value){hidePass();return;}
   const url=gal();
   try{
    const [next,approval,grants]=await Promise.all([api(url),api(url+'/couple-approval'),api(url+'/grants')]);
    if(url!==gal())throw Error('Gallery selection changed. Refresh review status.');
-   detail=next;approved=approval.approval;
+   detail=next;approved=approval.approval;$('upload').disabled=false;
    $('summary').textContent=detail.currentVersion?'Revision '+detail.currentVersion+' · '+detail.latestRevision.items.length+' photos':'No photos yet';
    $('export').disabled=!approved;
    for(const g of grants.grants){
@@ -131,13 +145,20 @@ function browser(){
  setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);say('Downloaded the approved file list (revision '+final.version+').');
  });
  async function connect(){
-  const previousSubject=session?.subject,previousStudio=$('studio').value;
+  const previous=session?.subject?{subject:session.subject,studio:$('studio').value,client:$('client').value,project:$('project').value,gallery:$('gallery').value}:null;
   clearSession();say('Checking studio access…');session=await api('/api/session');
   $('team-entry').hidden=session?.teamAdmin!==true;
   if(session?.teamAdmin===true&&!session.studios?.length){say('Team access confirmed. Manage owner activation here; no photographer workspace is assigned.');return;}
   if(!session?.studios?.length)throw Error('Your account has no active studio access. Ask the Shubhavele team.');
-  options('studio',session.studios,session.subject===previousSubject?previousStudio:null);
-  $('workspace').hidden=false;await load();say('Private studio connected.');
+  // Only restored IDs freshly returned to the same verified subject are eligible.
+  // A missing member of the old hierarchy must not imply a different target.
+  const scope=previous?.subject===session.subject?previous:null;
+  options('studio',session.studios,scope?.studio,!!scope);
+  $('workspace').hidden=false;
+  if(!$('studio').value){say('Choose a studio you can access before continuing.');return;}
+  await load(null,null,scope);
+  const missing=scope&&['client','project','gallery'].some(id=>scope[id]&&$(id).value!==scope[id]);
+  say(missing?'The previous client, project or gallery selection is no longer available. Choose where to work before importing.':'Private studio connected.');
  }
  $('reload-access').onclick=()=>act(connect);
  $('refresh').onclick=()=>act(async()=>{await refresh();say('Review status refreshed.');});

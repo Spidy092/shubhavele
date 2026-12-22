@@ -227,6 +227,54 @@ function pngTypes(bytes){
  assert.equal(await retryReview.count(),0);assert.equal(await guest.locator('#review-pass').isVisible(),true);
  assert.equal(reviewWrites(),beforeRevokedRetry);
  console.log('PASS review recovery: HTTP 503 and transport outage retry with focus; same private pass recovers exact proof without replaying writes or saving the pass; revoked retry remains denied.');
+ // Refreshing access is not a project switch. Work from a non-default
+ // hierarchy so a silent first-option fallback would be observable.
+ await page.setViewportSize({width:320,height:740});
+ const deskReady=()=>page.waitForFunction(()=>!document.querySelector('#workspace').inert&&!document.querySelector('#studio-tools').hidden);
+ const deskScope=()=>page.evaluate(()=>Object.fromEntries(['studio','client','project','gallery'].map(id=>[id,document.getElementById(id).value])));
+ const addDesk=async(kind,value)=>{
+  await page.locator('#new-'+kind).fill(value);await page.locator('#add-'+kind).click();await deskReady();
+  return (await deskScope())[kind];
+ };
+ const otherClient=await addDesk('client','Fictional second client');
+ const otherProject=await addDesk('project','Fictional second project');
+ const keptGallery=await addDesk('gallery','Fictional spare empty gallery');
+ const missingGallery=await addDesk('gallery','Fictional removable empty gallery');
+ const dirs=await page.locator('#client option').evaluateAll(els=>els.map(el=>el.value).filter(Boolean));
+ assert.equal(dirs.length,2);
+ await page.locator('#client').selectOption(dirs[1]);await deskReady();
+ const beforeRefresh=await deskScope();assert.equal(beforeRefresh.client,dirs[1]);assert.ok(beforeRefresh.project&&beforeRefresh.gallery);
+ const refreshAccess=page.getByRole('button',{name:'Refresh studio access',exact:true});
+ await refreshAccess.press('Enter');await deskReady();
+ assert.deepEqual(await deskScope(),beforeRefresh,'refresh must preserve the explicit non-default, still-authorized project and gallery');
+ assert.equal(await page.locator('#out').inputValue(),'');assert.equal(await page.locator('#outlabel').isVisible(),false);
+
+ // Remove only an empty fixture gallery from this disposable DB. The other
+ // valid gallery must not be substituted when refreshed lists omit the old one.
+ await page.locator('#client').selectOption(otherClient);await deskReady();
+ await page.locator('#project').selectOption(otherProject);await deskReady();
+ await page.locator('#gallery').selectOption(missingGallery);await deskReady();
+ assert.equal((await deskScope()).gallery,missingGallery);
+ await db.prepare('DELETE FROM photo_galleries WHERE studio_id=? AND id=? AND NOT EXISTS (SELECT 1 FROM photo_gallery_revisions WHERE gallery_id=?)')
+  .bind(beforeRefresh.studio,missingGallery,missingGallery).run();
+ const sinceMissing=paths.length;await refreshAccess.press('Enter');await deskReady();
+ assert.deepEqual(await deskScope(),{studio:beforeRefresh.studio,client:otherClient,project:otherProject,gallery:''});
+ assert.match(await page.locator('#status').textContent(),/previous.*selection.*no longer available/i);
+ assert.ok(!paths.slice(sinceMissing).some(p=>p.includes('/galleries/'+keptGallery)||p.includes('/galleries/'+missingGallery)));
+ assert.equal(await page.locator('#upload').isDisabled(),true);
+ assert.equal(await page.locator('#gallery option:checked').textContent(),'Choose a gallery');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.locator('#gallery').selectOption(keptGallery);await deskReady();
+ assert.equal(await page.locator('#upload').isEnabled(),true);
+
+ // A real membership withdrawal is still authoritative on the next refresh.
+ await db.prepare('UPDATE photo_studio_memberships SET active=0 WHERE studio_id=? AND subject=?').bind(beforeRefresh.studio,'test-studio-owner').run();
+ const sinceWithdrawal=paths.length;await refreshAccess.press('Enter');
+ await page.waitForFunction(()=>!document.getElementById('reload-access').disabled&&document.getElementById('status').textContent.includes('no active studio access'));
+ assert.equal(await page.locator('#workspace').isVisible(),false);
+ assert.equal(await page.locator('#out').inputValue(),'');
+ assert.ok(!paths.slice(sinceWithdrawal).some(p=>p.startsWith('/api/studios/')));
+ console.log('PASS Desk access refresh: 320px reauthorization keeps exact selected client/project/gallery; a missing gallery requires explicit selection, and a withdrawn membership clears the workspace.');
  assert.deepEqual(egress,[]);assert.deepEqual(errs,[]);console.log('PASS EXIF: private proof 720×1200, clockwise pixels, no ancillary/EXIF, unchanged original on disk and exact approved SHA after retry.');console.log('PASS: 320px session outage fails closed and retries without losing authorization guidance; team desk entry with no photographer membership, ledger mismatch blocked, deliberate replacement invalidates its predecessor, raw link safely hidden; explicit keyboard activation (320px), no activation on link open, signed-out recovery and URL cleanup; staff browser (393px), purchased studio project and gallery, original-file hash, local resize, actual private D1/R2 upload, idempotent reimport, couple link (390px), full review, exact approved JSON download and revocation.');
  }finally{if(browser)await browser.close();if(front){front.closeAllConnections();await new Promise(r=>front.close(r))}if(worker)await worker.dispose();if(fixtureDir)await fs.rm(fixtureDir,{recursive:true,force:true})}
 })().catch(err=>{console.error(String(err.stack||err).replace(/(?:ps1|sa1)_[a-f0-9]{64}/g,'[redacted]'));process.exitCode=1});
