@@ -115,14 +115,14 @@ function fixture() {
   const gateway = testGateway();
   const env = { DB, CASHFREE_CLIENT_ID: "fictional-id", CASHFREE_CLIENT_SECRET: SECRET,
     CASHFREE_MODE: "sandbox", PAYMENT_PRICE_PAISA: "4900", APP_ORIGIN: "https://shubhavele.example",
-    CASHFREE_WEBHOOK_URL: "https://shubhavele.example/api/payment/webhook" };
+    CASHFREE_WEBHOOK_URL: "https://shubhavele.example/api/webhooks/cashfree" };
   const options = { now: () => T, fetcher: gateway.fetcher };
   return { DB, gateway, env, options };
 }
 
 function signedText(body, timestamp = String(T), signature = null) {
   const value = signature ?? createHmac("sha256",SECRET).update(timestamp + body).digest("base64");
-  return new Request("https://shubhavele.example/api/payment/webhook", {
+  return new Request("https://shubhavele.example/api/webhooks/cashfree", {
     method:"POST", headers:{"x-webhook-timestamp":timestamp,"x-webhook-signature":value,
       "content-type":"application/json"}, body,
   });
@@ -148,6 +148,7 @@ test("missing credentials and non-sandbox config fail closed without remote call
   const { DB, gateway, env, options } = fixture();
   await assert.rejects(createPaymentOrder({ ...env, CASHFREE_CLIENT_SECRET: "" }, OWNER, options), {status:503});
   await assert.rejects(createPaymentOrder({ ...env, CASHFREE_MODE: "production" }, OWNER, options), {status:503});
+  await assert.rejects(createPaymentOrder({ ...env, APP_ENV: "production" }, OWNER, options), {status:503,code:"live_checkout_not_approved"});
   await assert.rejects(createPaymentOrder({ ...env, APP_ORIGIN: "http://unsafe.example" }, OWNER, options), {status:503});
   await assert.rejects(createPaymentOrder({ ...env, PAYMENT_PRICE_PAISA: "0" }, OWNER, options), {status:503});
   assert.deepEqual(await reconcilePendingPayments({ ...env, CASHFREE_CLIENT_SECRET:"" },options),
@@ -173,6 +174,7 @@ test("order uses one checkout, configured INR price and authorized immutable rev
   assert.equal(body.order_currency,"INR");
   assert.equal(body.customer_details.customer_phone,"9876543210");
   assert.equal(body.order_meta.return_url,"https://shubhavele.example/app/?order_id={order_id}");
+  assert.equal(body.order_meta.notify_url,"https://shubhavele.example/api/webhooks/cashfree");
   assert.ok(gateway.calls[0].headers["x-idempotency-key"]);
   await assert.rejects(createPaymentOrder(env,{...OWNER, revisionId:"rev-new"},options), {status:409});
   await assert.rejects(readPaymentOrder(env,{orderId:order.orderId,ownerId:"owner-two"}),{status:404});

@@ -5,6 +5,7 @@ const CASHFREE = "https://sandbox.cashfree.com/pg";
 const API_VERSION = "2025-01-01";
 const PROVIDER = "cashfree_sandbox";
 const INR = "INR";
+export const CASHFREE_WEBHOOK_PATH = "/api/webhooks/cashfree";
 const ORDER_DURATION_MS = 30 * 60 * 1000;
 const LATE_RECONCILE_MS = 14 * 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 30 * 1000;
@@ -32,7 +33,8 @@ const first = (DB, sql, ...params) => bind(DB, sql, ...params).first();
 const run = (DB, sql, ...params) => bind(DB, sql, ...params).run();
 
 function gatewayConfig(env) {
-  if (!env.CASHFREE_CLIENT_ID || !env.CASHFREE_CLIENT_SECRET ||
+  if (typeof env.CASHFREE_CLIENT_ID !== "string" || !env.CASHFREE_CLIENT_ID.trim() ||
+      typeof env.CASHFREE_CLIENT_SECRET !== "string" || !env.CASHFREE_CLIENT_SECRET.trim() ||
       env.CASHFREE_MODE !== "sandbox") {
     throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
   }
@@ -53,6 +55,7 @@ function secureUrl(value) {
 }
 
 function createConfig(env) {
+  if (env.APP_ENV === "production") throw problem(503, "live_checkout_not_approved");
   gatewayConfig(env);
   if (!/^\d+$/.test(String(env.PAYMENT_PRICE_PAISA ?? ""))) {
     throw problem(503, "PAYMENT_PRICE_NOT_CONFIGURED");
@@ -62,10 +65,19 @@ function createConfig(env) {
     throw problem(503, "PAYMENT_PRICE_NOT_CONFIGURED");
   }
   const app = secureUrl(env.APP_ORIGIN);
-  if (app.pathname !== "/" || app.search) throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
+  // The mutation gate compares the browser's canonical Origin header verbatim.
+  if (app.origin !== env.APP_ORIGIN) throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
   const notify = env.CASHFREE_WEBHOOK_URL ? secureUrl(env.CASHFREE_WEBHOOK_URL).href : null;
   return { price, app, notify };
 }
+
+// Safe to expose as a readiness hint: this checks settings, not provider connectivity.
+export function sandboxCheckoutQuote(env) {
+  try { return { amountPaisa: createConfig(env).price, currency: INR }; }
+  catch (error) { if (error instanceof PaymentError) return null; throw error; }
+}
+
+export function assertSandboxCheckoutConfigured(env) { createConfig(env); }
 
 // Convert documented two-decimal INR values exactly; reject rounding or ambiguous syntax.
 export function cashfreeAmountToPaise(amount) {

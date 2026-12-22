@@ -10,3 +10,5 @@ For each booking record dates and functions, venue uplink, devices, estimated as
 - Margin = net booking revenue less attributable expense, in a common currency with dated conversions. No rate is approved here. Obtain current terms for R2, Workers, Queues, Vectorize, hosted compute, camera gateway, email and payments.
 
 Before checkout pin buyer, quote, revision, term, currency, service, expiry and conditions. After provider verification enforce one effect per intended order. A late second capture goes to reconciliation. Payment success with failed publication shows paid, unpublished and recovery without repurchase. Verify payment, refund, dispute and tax documents with the merchant owner. Never downgrade a plan while any sold gallery relies on it without a proven replacement. Test overlapping bookings, canceled events, overage and cross-period renewals through LP-60–64.
+
+For the Cashfree TEST handoff, use the [staging configuration and verification checklist](evidence/2026-12-22-cashfree-staging-readiness.md). It does not approve a live price, account or deployment.

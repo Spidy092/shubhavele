@@ -200,11 +200,10 @@ function safeMutation(req,env){
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const {pathname:path}=new URL(request.url), method=request.method, read=method==='GET'||method==='HEAD';
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
- if(path==='/api/webhooks/cashfree'&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
+ if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
-  const amountPaisa=Number(env.PAYMENT_PRICE_PAISA);
-  const checkoutEnabled=env.APP_ENV!=='production'&&env.CASHFREE_MODE==='sandbox'&&!!env.CASHFREE_CLIENT_ID&&!!env.CASHFREE_CLIENT_SECRET&&Number.isSafeInteger(amountPaisa)&&amountPaisa>=100;
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled,sandboxPrice:checkoutEnabled?{amountPaisa,currency:'INR'}:null});
+  const sandboxPrice=payments.sandboxCheckoutQuote(env);
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled:sandboxPrice!==null,sandboxPrice});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
@@ -280,6 +279,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
   const {customerPhone,resumeOrderId}=await json(request);
   if(resumeOrderId!==undefined)return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
+  payments.assertSandboxCheckoutConfigured(env);
   const revision=await freeze(env,row);
   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }

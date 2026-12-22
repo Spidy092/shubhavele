@@ -111,3 +111,67 @@ test('Actual local R2 binding: an entitled draft publishes then republishes at t
  await run();
  const fresh=await(await req(path+'/publication')).json();assert.equal(fresh.url,published.url);assert.match(await (await guest()).text(),/Second customer fixture/);
 }));
+
+test('staging checkout uses the same preflight for the catalogue and order creation',async t=>runtime(async({env,req})=>{
+ const complete={CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'unused-cashfree-fixture-id',
+  CASHFREE_CLIENT_SECRET:'unused-cashfree-fixture-secret',PAYMENT_PRICE_PAISA:'12345',
+  CASHFREE_WEBHOOK_URL:origin+'/api/webhooks/cashfree'};
+ Object.assign(env,complete);
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const path='/api/invitations/'+row.id+'/orders';
+ const providerRequests=[];
+ const realFetch=globalThis.fetch;
+ t.mock.method(globalThis,'fetch',async(input,...options)=>{
+  const url=new URL(input instanceof Request?input.url:input);
+  if(url.origin==='https://sandbox.cashfree.com'){
+   providerRequests.push(url.pathname);
+   throw new Error('No Cashfree calls are allowed in the preflight fixture');
+  }
+  return realFetch(input,...options);
+ });
+
+ const read=async ()=>{
+  const response=await req('/api/templates',{user:null});
+  assert.equal(response.status,200);
+  const body=await response.text();
+  assert.doesNotMatch(body,/unused-cashfree-fixture/);
+  const {checkoutEnabled,sandboxPrice}=JSON.parse(body);
+  return {checkoutEnabled,sandboxPrice};
+ };
+ assert.deepEqual(await read(),{checkoutEnabled:true,sandboxPrice:{amountPaisa:12345,currency:'INR'}});
+ const cases=[
+  ['price exponent',{PAYMENT_PRICE_PAISA:'1e3'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price decimal notation',{PAYMENT_PRICE_PAISA:'100.0'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price above bound',{PAYMENT_PRICE_PAISA:'100000001'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price below bound',{PAYMENT_PRICE_PAISA:'99'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price missing',{PAYMENT_PRICE_PAISA:undefined},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['placeholder origin uses HTTP',{APP_ORIGIN:origin.replace('https:','http:')},403,'origin_not_allowed'],
+  ['return URL has a path',{APP_ORIGIN:origin+'/app'},403,'origin_not_allowed'],
+  ['return origin has a trailing slash',{APP_ORIGIN:origin+'/'},403,'origin_not_allowed'],
+  ['return origin has redundant default port',{APP_ORIGIN:origin+':443'},403,'origin_not_allowed'],
+  ['return URL has a query',{APP_ORIGIN:origin+'?x=1'},403,'origin_not_allowed'],
+  ['notify URL uses HTTP',{CASHFREE_WEBHOOK_URL:'http://notify.fixture.invalid/api/webhooks/cashfree'},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['key is missing',{CASHFREE_CLIENT_SECRET:undefined},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['key is whitespace',{CASHFREE_CLIENT_SECRET:'  '},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['gateway mode is not sandbox',{CASHFREE_MODE:'production'},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['app is production',{APP_ENV:'production'},503,'live_checkout_not_approved'],
+ ];
+ for(const [label,config,status,error] of cases){
+  Object.assign(env,{APP_ENV:'development',APP_ORIGIN:origin},complete,config);
+  assert.deepEqual(await read(),{checkoutEnabled:false,sandboxPrice:null},label);
+  const response=await req(path,{method:'POST',body:{customerPhone:'9000000000'}});
+  assert.equal(response.status,status,label);
+  assert.deepEqual(await response.json(),{error},label);
+ }
+ assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM revisions WHERE invitation_id=?').bind(row.id).first('n'),0);
+ assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(row.id).first('n'),0);
+ Object.assign(env,complete,{APP_ENV:'development',APP_ORIGIN:origin});
+ // Public configuration read and normal verification route do not contact the provider.
+ const unsigned=await req('/api/webhooks/cashfree',{user:null,method:'POST',body:{}});
+ assert.equal(unsigned.status,401);
+ assert.deepEqual(await unsigned.json(),{error:'CASHFREE_SIGNATURE_INVALID'});
+ assert.deepEqual(providerRequests,[]);
+ Object.assign(env,{CASHFREE_WEBHOOK_URL:undefined,PAYMENT_PRICE_PAISA:'100000000'});
+ assert.deepEqual(await read(),{checkoutEnabled:true,sandboxPrice:{amountPaisa:100000000,currency:'INR'}});
+}));
