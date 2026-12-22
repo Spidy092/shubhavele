@@ -2,7 +2,7 @@ import {portableHTML} from './portable.mjs';
 import {applyOfflineReview,MAX_OFFLINE_RESPONSE_BYTES} from './model.mjs';
 import {renderPages} from "./pdf.mjs";
 import {album,spread,clone,LAYOUTS,FORMATS,activePages,activeBoxes,setLayout,setFrame,freezeProof,review,status,summary,move} from './model.mjs';
-import {saveProofPixels,loadProofPixels} from './media.mjs';
+import {saveProofPixels,loadProofPixels,discardProofPixels} from './media.mjs';
 const style=new URL('./style.css',import.meta.url).href;
 const E=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nice=(s,i)=>s.title||'Spread '+String(i+1).padStart(2,'0');
@@ -29,6 +29,15 @@ export function mountAlbum(root,ctx={}) {
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
  function persist(){const val=save(clone(state));if(val?.catch)val.catch(()=>note('Could not save this album. Keep this tab open and retry.'));return val;}
+ async function discardUnrecordedProof(proof){
+  try{
+   // A storage error can arrive after the record was written. Never discard
+   // pixels if reading back the archive finds the revision or is inconclusive.
+   const stored=load();
+   if(stored!=null&&(!Array.isArray(stored.proofs)||stored.proofs.some(p=>p.id===proof.id)))return false;
+   await discardProofPixels(pid,proof);return true;
+  }catch{return false;}
+ }
  async function saveProofReview(proof,update){
   // Do not accept decisions into the open proof (or consume a response ID)
   // until the exact updated version has actually been saved.
@@ -130,9 +139,16 @@ export function mountAlbum(root,ctx={}) {
    if(Object.keys(old.assets).every(id=>validBlob(pixels.get(id))))throw err;
    pr=freezeProof(next,sourcePhotos,{source,photoSelection:selection,missingMediaOf:old.id});replacement=true;
   }
-  await saveProofPixels(pid,pr,sourcePhotos);if(gone)return;
+  await saveProofPixels(pid,pr,sourcePhotos);
+  if(gone){await discardUnrecordedProof(pr);return;}
   // Append only the captured snapshot; never overwrite edits made while images decoded.
-  state.proofs.push(pr);try{await persist();}catch(err){state.proofs.pop();throw err;}
+  state.proofs.push(pr);
+  try{await persist();}catch{
+   state.proofs=state.proofs.filter(p=>p.id!==pr.id);
+   const discarded=await discardUnrecordedProof(pr);
+   throw Error(discarded?'Could not save this proof. Your working copy is unchanged. Try again.':
+    'Proof save could not be confirmed. Reopen the album before retrying.');
+  }
   tab='proofs';ri=0;
   note('Revision '+pr.number+' frozen.'+(replacement?' Previous approvals were not copied.':' Image previews included.'));
   await getRevision(pr.id);

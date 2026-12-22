@@ -289,3 +289,51 @@ test('crop sliders keep native keyboard focus across repeated edits and restore 
  assert.equal(await horizontal.inputValue(),'53');assert.equal(await vertical.inputValue(),'48');
  assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
 });
+
+test('failed archive save discards only the unrecorded proof pixels; a confirmed save is not deleted',async t=>{
+ const {page,action,errors,outgoing}=await setup(t);
+ await action('edit').click();
+ const photo=page.locator('[data-input=photo]'),side=page.locator('[data-input=side]'),title=page.locator('[data-input=title]');
+ await photo.locator('option[value=photo-0]').waitFor({state:'attached'});
+ await photo.selectOption('photo-0');await side.selectOption('right');await photo.selectOption('photo-1');
+ await title.fill('New proof after failed save');await title.press('Tab');
+ const keys=()=>page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('shubhavele.album.proof.media.1');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+  try{
+   return await new Promise((resolve,reject)=>{
+    const req=db.transaction('proof','readonly').objectStore('proof').getAllKeys();
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+  }finally{db.close()}
+ });
+ const original=await keys();assert.equal(original.length,4);
+ await page.evaluate(()=>{
+  const save=Storage.prototype.setItem;window.albumFixtureSave='reject';
+  Storage.prototype.setItem=function(key,...args){
+   if(!key.endsWith(':album.v1')||window.albumFixtureSave==='normal')return save.call(this,key,...args);
+   if(window.albumFixtureSave==='commit-then-throw')save.call(this,key,...args);
+   throw new DOMException('Fixture archive quota reached','QuotaExceededError');
+  };
+ });
+ await action('freeze').click();
+ await page.getByText(/Could not save this proof|Fixture archive quota reached/).waitFor();
+ assert.equal(await action('proofs').textContent(),'Proofs (2)');
+ assert.deepEqual(await keys(),original,'no unrecorded proof bytes should survive a confirmed archive write failure');
+ await page.evaluate(()=>{window.albumFixtureSave='normal'});
+ await action('freeze').click();await page.getByText('Proof 3',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelectorAll('.al-stage img').length===2);
+ const prior=await keys();assert.equal(prior.length,6);
+ for(const key of original)assert.ok(prior.some(x=>JSON.stringify(x)===JSON.stringify(key)));
+ await action('edit').click();await title.fill('Commit acknowledged late');await title.press('Tab');
+ await page.evaluate(()=>{window.albumFixtureSave='commit-then-throw'});
+ await action('freeze').click();
+ await page.getByText(/Proof save could not be confirmed/).waitFor();
+ await page.reload();
+ await action('proofs').click();
+ await page.getByText('Proof 4',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelectorAll('.al-stage img').length===2&&!document.querySelector('[data-act=print]').disabled);
+ assert.equal((await keys()).length,8);
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});

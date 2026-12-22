@@ -17,4 +17,15 @@ export async function saveProofPixels(project,proof,photos) {
  } finally {db.close();}
 }
 export async function loadProofPixels(project,proof){const db=await open();try {const t=db.transaction('proof','readonly'),store=t.objectStore('proof');return new Map(await Promise.all(Object.keys(proof.assets).map(id=>new Promise((ok,bad)=>{const r=store.get([project,proof.id,id]);r.onerror=()=>bad(r.error);r.onsuccess=()=>ok([id,r.result||null]);}))));}finally{db.close();}}
+// Remove only a newly attempted proof whose archive entry never committed.
+export async function discardProofPixels(project,proof){
+ const db=await open();
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('proof','readwrite'),store=tx.objectStore('proof');
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+   for(const id of Object.keys(proof.assets))store.delete([project,proof.id,id]);
+  });
+ }finally{db.close();}
+}
 export async function deleteAlbumAssets(projectId){const db=await open();try{await new Promise((ok,bad)=>{const t=db.transaction('proof','readwrite');t.objectStore('proof').delete(IDBKeyRange.bound([String(projectId)],[String(projectId),[]]));t.oncomplete=ok;t.onerror=()=>bad(t.error);t.onabort=()=>bad(t.error);});}finally{db.close();}}
