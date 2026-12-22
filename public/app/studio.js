@@ -111,10 +111,16 @@ function publicError(error, fallback = 'This action couldn’t be completed. Ple
   return fallback;
 }
 function setSave(message) { $('save-state').textContent = message; }
-function busy(target, job) {
+function setDraftSaveFailure(message = '') {
+  const notice = $('draft-save-failure'), detail = $('draft-save-failure-message');
+  if (!notice || !detail) return;
+  show(notice, Boolean(message));
+  detail.textContent = message;
+}
+function busy(target, job, { clearGlobalNotices = true } = {}) {
   if (target?.disabled) return;
   if (target) target.disabled = true;
-  clearNotices();
+  if (clearGlobalNotices) clearNotices();
   return Promise.resolve().then(job).catch((error) => tell('error', publicError(error))).finally(() => {
     if (target?.isConnected) target.disabled = false;
   });
@@ -383,6 +389,7 @@ async function createInvite(event) {
   });
 }
 function renderEditor({ focus = false } = {}) {
+  setDraftSaveFailure();
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
@@ -425,6 +432,8 @@ async function flushDraft() {
   const inv = state.inv;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
+  const retry = $('draft-save-retry');
+  if (retry) retry.disabled = true;
   setSave('Saving…');
   const job = (async () => {
     try {
@@ -437,6 +446,7 @@ async function flushDraft() {
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
       const listRecord = state.invites.find((x) => valueId(x) === inv.id);
       if (listRecord && listRecord.title !== sent.title) { listRecord.title = sent.title; renderInvites(); }
+      setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
       return true;
@@ -444,18 +454,28 @@ async function flushDraft() {
       if (state.inv !== inv) return false;
       if (error instanceof ApiError && error.status === 409 && error.data?.error === 'version_conflict') {
         state.saveConflict = { version: Number(error.data.version), draft: error.data.draft };
+        setDraftSaveFailure();
         show($('conflict'));
         setSave('Resolve conflict');
       } else {
         setSave('Not saved');
-        tell('error', publicError(error, 'Changes couldn’t be saved. Check the invitation fields and try Save changes.'));
+        const status = error instanceof ApiError ? error.status : 0;
+        const message = status === 400 || status === 422
+          ? 'Changes couldn’t be saved. Check the invitation fields and try again.'
+          : [401, 403, 429].includes(status) ? publicError(error) : 'Changes couldn’t be saved. Try again.';
+        setDraftSaveFailure(message + ' Your edits are still in this tab.');
       }
       return false;
     }
   })();
   state.flight = job;
   try { return await job; }
-  finally { if (state.flight === job) state.flight = null; }
+  finally {
+    if (state.flight === job) {
+      state.flight = null;
+      if (retry) retry.disabled = false;
+    }
+  }
 }
 async function ensureSaved() {
   if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
@@ -1385,7 +1405,9 @@ $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
   if(!ownerCeremonyReady({focus:true})){setSave('Not saved');return;}
-  void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved);
+  const retry = event.submitter?.id === 'draft-save-retry';
+  if (retry) $('save-state').focus();
+  void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry });
 });
 $('cover-file').addEventListener('change', (event) => {
   const file = event.target.files?.[0];

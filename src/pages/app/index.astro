@@ -141,7 +141,11 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
           <section class="studio-card">
             <div class="studio-row studio-editor-heading">
               <div><p class="eyebrow" id="chosen-template">Your design</p><h2 id="editor-title" tabindex="-1">Edit invitation</h2></div>
-              <p id="save-state" class="studio-small studio-save-state" role="status">Saved</p>
+              <p id="save-state" class="studio-small studio-save-state" role="status" tabindex="-1">Saved</p>
+            </div>
+            <div id="draft-save-failure" class="studio-notice studio-error" hidden>
+              <p id="draft-save-failure-message" role="alert"></p>
+              <button id="draft-save-retry" class="studio-button" type="submit" form="draft-form" aria-describedby="draft-save-failure-message">Retry saving</button>
             </div>
             <div id="conflict" class="studio-notice studio-error" hidden>
               <strong>Another tab saved a newer version.</strong>
