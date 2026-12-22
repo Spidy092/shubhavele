@@ -67,7 +67,7 @@ export function activationPage(request,path){
   if(!Array.isArray(entry))return null;
   return new Response(entry[0],{headers:{'Content-Type':entry[1]+'; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }
-const teamPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner activation · Shubhavele team</title><link rel="stylesheet" href="/activate/style.css"><main><p class="brand">Shubhavele &nbsp; / &nbsp; Team desk</p><h1>Studio owner activation</h1><p id="result" role="status" aria-live="polite">Checking team access…</p><section id="team" hidden><form id="prepare" autocomplete="off"><p>Use the details from the verified purchase. Preparing creates a pending studio if needed. It does not grant access or send an email.</p><label>Studio name<input id="name" maxlength="160" required></label><label>Purchase reference<input id="reference" maxlength="200" required></label><label>Verified owner account ID<input id="owner" maxlength="300" required></label><button>Prepare purchased studio</button></form><section id="action" hidden><h2 id="heading"></h2><p id="summary"></p><p id="warning" hidden><label><input id="replace" type="checkbox"> I understand the previous link will stop working.</label></p><button id="issue" type="button" disabled>Issue 24-hour link</button></section><section id="delivery" hidden><label>Private owner activation link<input id="link" readonly autocomplete="off" spellcheck="false"></label><p>Copy this link for the verified owner. Moving away clears it from this screen. Nothing is sent automatically.</p><button id="forget" type="button">Hide link</button></section></section><p><a href="/desk/">Back to desk</a></p><noscript>Enable JavaScript to use the team desk.</noscript></main><script src="/activate/team.js"></script></html>`;
+const teamPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner activation · Shubhavele team</title><link rel="stylesheet" href="/activate/style.css"><main><p class="brand">Shubhavele &nbsp; / &nbsp; Team desk</p><h1>Studio owner activation</h1><p id="result" role="status" aria-live="polite">Checking team access…</p><button id="retry-access" type="button" hidden>Retry access</button><section id="team" hidden><form id="prepare" autocomplete="off"><p>Use the details from the verified purchase. Preparing creates a pending studio if needed. It does not grant access or send an email.</p><label>Studio name<input id="name" maxlength="160" required></label><label>Purchase reference<input id="reference" maxlength="200" required></label><label>Verified owner account ID<input id="owner" maxlength="300" required></label><button>Prepare purchased studio</button></form><section id="action" hidden><h2 id="heading"></h2><p id="summary"></p><p id="warning" hidden><label><input id="replace" type="checkbox"> I understand the previous link will stop working.</label></p><button id="issue" type="button" disabled>Issue 24-hour link</button></section><section id="delivery" hidden><label>Private owner activation link<input id="link" readonly autocomplete="off" spellcheck="false"></label><p>Copy this link for the verified owner. Moving away clears it from this screen. Nothing is sent automatically.</p><button id="forget" type="button">Hide link</button></section></section><p><a href="/desk/">Back to desk</a></p><noscript>Enable JavaScript to use the team desk.</noscript></main><script src="/activate/team.js"></script></html>`;
 function teamScreen(){
   const el=id=>document.getElementById(id), say=msg=>el('result').textContent=msg;
   let state=null, epoch=0, busy=false, verified=false;
@@ -90,17 +90,28 @@ function teamScreen(){
   async function api(path,body){
     const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
       ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-    const obj=await r.json();
-    if(!r.ok){const e=new Error(typeof obj.error==='string'?obj.error:'Request could not be completed.');e.status=r.status;throw e;}
+    const obj=await r.json().catch(()=>null);
+    if(!r.ok){const e=new Error(typeof obj?.error==='string'?obj.error:'Request could not be completed.');e.status=r.status;throw e;}
+    if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Response could not be confirmed.');
     return obj;
   }
   async function gate(){
-    const ticket=++epoch;verified=false;busy=false;el('team').hidden=true;clear();say('Checking team access…');
+    const retry=el('retry-access'), requested=document.activeElement===retry;
+    const ticket=++epoch;verified=false;busy=false;retry.hidden=true;el('team').hidden=true;clear();say('Checking team access…');
     try{const s=await api('/api/session');if(ticket!==epoch)return;
-      if(s.teamAdmin!==true){say('Only the Shubhavele fulfilment team can issue studio links.');return;}
+      if(s.teamAdmin===false){say('Only the Shubhavele fulfilment team can issue studio links.');return;}
+      if(s.teamAdmin!==true)throw Error('Team access could not be verified.');
       verified=true;el('team').hidden=false;say('Enter the verified purchase details.');
-    }catch{if(ticket===epoch)say('Sign in with your verified team account, then reload this page.');}
+      if(requested)el('name').focus();
+    }catch(e){
+      if(ticket!==epoch)return;
+      say(e.status===401?'Sign in with your verified team account, then choose Retry access.':
+        e.status===403?'Check that you signed in with your verified fulfilment team account, then retry.':
+        'Could not check team access. Check your connection, then retry.');
+      retry.hidden=false;if(requested)retry.focus();
+    }
   }
+  el('retry-access').onclick=gate;
   function fail(e){
     clear();
     if(e.status===401||e.status===403){verified=false;el('team').hidden=true;say('Your team access could not be confirmed. Sign in and reload.');}
@@ -127,7 +138,7 @@ function teamScreen(){
     }catch(e){if(ticket===epoch)fail(e);}finally{if(ticket===epoch){busy=false;refreshButton();}}
   };
   el('forget').onclick=()=>{forget();say('Link hidden. It cannot be retrieved from the server.');};
-  const hide=()=>{epoch++;verified=false;busy=false;clear();el('team').hidden=true;el('prepare').reset();};
+  const hide=()=>{epoch++;verified=false;busy=false;clear();el('team').hidden=true;el('retry-access').hidden=true;el('prepare').reset();};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else gate();});
   window.addEventListener('pagehide',hide);window.addEventListener('pageshow',e=>{if(e.persisted)gate();});
   gate();
