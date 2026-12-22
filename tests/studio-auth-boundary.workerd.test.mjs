@@ -119,8 +119,27 @@ test('verified Photo Studio activation and team withdrawal leave the owner\'s fr
   const buying={name:'Fictional purchased workspace',purchaseReference:'synthetic-verification-only',ownerSubject:ownerId};
   await studioDb.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(buying.purchaseReference,ownerId).run();
   await personal.fetch('/api/team/studios',buying,{status:403});
-  const s=(await operator.fetch('/api/team/studios',buying,{status:201})).data;
-  assert.equal(s.activationStatus,'pending');
+  // Two operator requests may both start before the team receives the first
+  // success reply. The intentional duplicate may only find the same pending
+  // Studio, never create another one or mint a link.
+  const preparePair=await Promise.all([
+    operator.fetch('/api/team/studios',buying),
+    operator.fetch('/api/team/studios',buying),
+  ]);
+  assert.deepEqual(preparePair.map(r=>r.result.status).sort((x,y)=>x-y),[200,201]);
+  const s=preparePair.find(r=>r.result.status===201).data;
+  assert.deepEqual(s,{id:s.id,name:buying.name,activationStatus:'pending',generation:0,expiresAt:null});
+  assert.deepEqual(preparePair.find(r=>r.result.status===200).data,s);
+  const conflict=await operator.fetch('/api/team/studios',{...buying,name:'Fictional inconsistent name'},{status:409});
+  assert.deepEqual(conflict.data,{error:'Purchase reference already recorded with different details'});
+  const replay=await operator.fetch('/api/team/studios',buying,{status:200});
+  assert.deepEqual(replay.data,s);
+  assert.deepEqual((await studioDb.prepare('SELECT id,name,purchase_reference,owner_subject,provisioned_by FROM photo_studios').all()).results,
+    [{id:s.id,name:buying.name,purchase_reference:buying.purchaseReference,owner_subject:ownerId,provisioned_by:opId}]);
+  assert.deepEqual((await studioDb.prepare('SELECT generation,expires_at,token_digest FROM photo_owner_activations WHERE studio_id=?')
+    .bind(s.id).first()),{generation:0,expires_at:null,token_digest:null});
+  assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_studio_memberships WHERE studio_id=?').bind(s.id).first('n'),0);
+  assert.equal(await studioDb.prepare('SELECT COUNT(*) AS n FROM photo_owner_activation_events WHERE studio_id=?').bind(s.id).first('n'),0);
   const activationPath='/api/team/studios/'+s.id+'/activation';
   const issueConcurrently=async expectedGeneration=>{
     const attempts=await Promise.all([
