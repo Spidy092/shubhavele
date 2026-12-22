@@ -1,4 +1,4 @@
-import {EMPTY,LIMIT,validName,validGroup,record,toggle,makeApproval,exportCSV,filterPhotos} from './model.mjs';
+import {EMPTY,LIMIT,validName,validGroup,record,toggle,makeApproval,exportCSV,exportManifest,filterPhotos} from './model.mjs';
 const key='gallery.proofs.v1';
 const E=(tag,attrs={},children=[])=>{const el=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null)continue;if(k==='text')el.textContent=v;else if(k==='class')el.className=v;else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);else el.setAttribute(k,v)}for(const c of children){if(c)el.append(c)}return el};
 const btn=(label,action,cls='',attrs={})=>E('button',{type:'button',text:label,class:cls,onclick:action,...attrs});
@@ -8,7 +8,7 @@ const short=id=>id.slice(-8), count=(n,w)=>n+' '+w+(n===1?'':'s');
 const wrapLabel=(name,control)=>E('label',{class:'pg-field'},[E('span',{text:name}),control]);
 const safeSrc=x=>{if(typeof x!=='string')return '';if(/^data:image\/(jpeg|png|webp|gif);base64,/i.test(x))return x;if(x.startsWith('data:image/svg+xml')&&x.length<220000)return x;try{let u=new URL(x,location.href);if(u.origin===location.origin&&['http:','https:','file:'].includes(u.protocol))return u.href}catch{}return ''};
 const image=p=>{const src=safeSrc(p.src);return src?E('img',{src,alt:p.name,loading:'lazy',decoding:'async',draggable:'false'}):E('span',{class:'pg-placeholder',text:'No preview'})};
-function saveFile(name,text){const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=E('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function saveFile(name,text,type='text/csv;charset=utf-8'){const url=URL.createObjectURL(new Blob([text],{type}));const a=E('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 const localLock=(name,fn)=>navigator.locks?navigator.locks.request(name,fn):fn();
 async function shrink(file){
  if(!validName(file.name)||!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>20*1024*1024)throw Error('Use a JPEG, PNG or WebP up to 20 MB.');
@@ -95,7 +95,24 @@ export function mountGallery(root,ctx){
   shell.append(E('div',{class:'pg-filters'},[wrapLabel('Ceremony',sel(group,[['','All ceremonies'],...groups.map(g=>[g,g])],(v,el)=>{group=v;page=1;redrawKeepingFocus(el,'[aria-label="Filter by ceremony"]')},'Filter by ceremony')),wrapLabel('Show',sel(filter,[['','Every proof'],['family','Family suggestions'],['couple','Couple picks'],['unpicked','Not picked by couple']],(v,el)=>{filter=v;page=1;redrawKeepingFocus(el,'[aria-label="Filter by selection"]')},'Filter by selection')),btn('Compare ('+compare.length+'/2)',()=>openProof(compare),'pg-small',compare.length===2?{}:{disabled:''})]),status);
   if(!filtered.length)shell.append(E('div',{class:'pg-empty'},[E('b',{text:photos.length?'No matching proofs':'Your contact sheet starts here.'}),panelText(photos.length?'Change a filter to see more photos.':role==='studio'?'Name a ceremony and add the first photos above.':'The photographer has not added proofs yet.')]));
   else{const grid=E('div',{class:'pg-grid'}),familySet=new Set(s.family),coupleSet=new Set(s.couple);for(const p of filtered.slice((page-1)*24,page*24)){const selected=compare.includes(p.id),inspect=btn('',()=>openProof([p.id]),'pg-image',{'aria-label':'Inspect '+p.name+' · '+short(p.id)});inspect.append(image(p));if(coupleSet.has(p.id))inspect.append(E('span',{class:'pg-badge',text:'Couple pick'}));const cb=btn(selected?'Compared ✓':'Compare',()=>{if(!selected&&compare.length>=2){notice('Two proofs are ready. Open Compare (2/2) or remove one.');return}compare=selected?compare.filter(id=>id!==p.id):[...compare,p.id];draw();root.querySelector('[data-compare="'+CSS.escape(p.id)+'"]')?.focus({preventScroll:true})},'pg-small',{'aria-pressed':String(selected),'data-compare':p.id,'aria-label':'Compare '+p.name+' · '+short(p.id)});grid.append(E('article',{class:'pg-card'},[inspect,E('div',{class:'pg-caption'},[E('b',{text:p.name}),E('small',{text:(p.ceremony||'Unsorted')+' · '+short(p.id)}),familySet.has(p.id)?E('span',{class:'pg-suggestion',text:'Family suggestion'}):null,E('div',{class:'pg-card-actions'},[role!=='studio'?pickButton(p,s):null,cb])])]))}shell.append(grid);if(filtered.length>24)shell.append(E('nav',{class:'pg-pages','aria-label':'Contact sheet pages'},[btn('Previous',e=>turnPage(-1,e.currentTarget),'pg-small',{'data-gallery-page':'previous',disabled:page<=1?'':null}),E('span',{text:'Page '+page+' of '+Math.ceil(filtered.length/24),tabindex:'-1','data-gallery-page-summary':''}),btn('Next',e=>turnPage(1,e.currentTarget),'pg-small',{'data-gallery-page':'next',disabled:page*24>=filtered.length?'':null})]))}
-  if(role!=='family'&&s.approvals.length){const history=E('section',{class:'pg-history'},[E('h3',{text:'Approved handoffs'}),panelText('Each revision freezes the selected filenames, ceremony, file IDs and available source fingerprints. Later picks do not alter an earlier export.')]);for(const snap of [...s.approvals].reverse()){history.append(E('div',{class:'pg-history-row'},[E('span',{text:'Version '+snap.revision+' · '+count(snap.rows.length,'proof')+' · '+new Date(snap.approvedAt).toLocaleString()}),btn('Export v'+snap.revision+' CSV',()=>{saveFile('approved-proofs-v'+snap.revision+'.csv',exportCSV(snap));notice('Exported approved version '+snap.revision+'.')},'pg-small')]))}shell.append(history)}
+  if(role!=='family'&&s.approvals.length){
+    const history=E('section',{class:'pg-history'},[
+      E('h3',{text:'Approved handoffs'}),
+      panelText('Each version keeps its approved picks and original filenames, file IDs and available source fingerprints. Later picks do not change earlier exports.'),
+      panelText('Use CSV for spreadsheets or JSON for exact file matching in other tools. Both include approved metadata only, not photos.')
+    ]);
+    for(const snap of [...s.approvals].reverse()){
+      const name='approved-proofs-v'+snap.revision;
+      const actions=E('div',{class:'pg-history-actions'},[
+        btn('Export v'+snap.revision+' CSV',()=>{saveFile(name+'.csv',exportCSV(snap));notice('Exported approved version '+snap.revision+' CSV.')},'pg-small'),
+        btn('Export v'+snap.revision+' JSON',()=>{saveFile(name+'.json',exportManifest(snap),'application/json;charset=utf-8');notice('Exported approved version '+snap.revision+' JSON.')},'pg-small')
+      ]);
+      history.append(E('div',{class:'pg-history-row'},[
+        E('span',{text:'Version '+snap.revision+' · '+count(snap.rows.length,'proof')+' · '+new Date(snap.approvedAt).toLocaleString()}),actions
+      ]));
+    }
+    shell.append(history);
+  }
   root.replaceChildren(shell)
  }
  async function refresh(){const ticket=++renderTicket;try{const next=await ctx.listPhotos();if(active&&ticket===renderTicket){photos=next;draw()}}catch(e){if(active)root.replaceChildren(E('p',{role:'alert',text:'Could not load this project’s proofs: '+e.message}))}}

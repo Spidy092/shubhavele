@@ -16,4 +16,11 @@ export function makeApproval(state,photos,time=new Date().toISOString()){
 }
 export function csvCell(v){let x=String(v??'');if(/^[\s\uFEFF]*[=+@-]/u.test(x)||/^[\t\r\n]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'}
 export function exportCSV(snap){if(!snap||!snap.rows.length)throw Error('No approved revision.');return [['revision','approved_at','ceremony','original_filename','source_relative_path','source_sha256','proof_id','couple_note'],...snap.rows.map(r=>[snap.revision,snap.approvedAt,r.ceremony,r.name,r.path,r.sha256,r.id,r.note])].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
+// The CSV deliberately quotes spreadsheet-sensitive text. For machine matching,
+// serialize the same frozen rows without changing any approved field.
+export function exportManifest(snap){
+ if(!snap||!snap.rows.length)throw Error('No approved revision.');
+ const rows=snap.rows.map(r=>({proof_id:r.id,ceremony:r.ceremony,original_filename:r.name,source_relative_path:r.path,source_sha256:r.sha256,couple_note:r.note}));
+ return JSON.stringify({schema:'shubhavele.approved-gallery-selection.v1',revision:snap.revision,approved_at:snap.approvedAt,rows},null,2)+'\n';
+}
 export function filterPhotos(items,group,filter,state){const f=new Set(state.family),c=new Set(state.couple);return items.filter(p=>(!group||p.ceremony===group)&&(!filter||filter==='family'&&f.has(p.id)||filter==='couple'&&c.has(p.id)||filter==='unpicked'&&!c.has(p.id)))}
