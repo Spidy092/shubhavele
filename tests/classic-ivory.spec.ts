@@ -181,13 +181,22 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   await page.waitForTimeout(300);
 
   const stage = page.locator('[data-ci-folio-stage]');
+  const book = page.locator('[data-ci-folio-book]');
   const leaf = page.locator('[data-ci-leaf]');
   const under = page.locator('[data-ci-under]');
   const stageBox = (await stage.boundingBox())!;
+  const bookBox = (await book.boundingBox())!;
+
+  // Use the visible book, not the figure's caption, as the pointer hit target.
+  const startX = bookBox.x + bookBox.width * 0.82;
+  const startY = bookBox.y + bookBox.height * 0.78;
+  const hitVisibleBook = () => book.evaluate((el, { x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && el.contains(hit);
+  }, { x: startX, y: startY });
+  await expect.poll(hitVisibleBook).toBe(true);
 
   // 25% drag peeks ~-45deg, then springs back to 0 on release
-  const startX = stageBox.x + stageBox.width * 0.82;
-  const startY = stageBox.y + stageBox.height * 0.78;
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   // Slow peek drag: pause between steps so the release velocity stays
@@ -206,7 +215,6 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   expect(Math.abs(springBackAngle)).toBeLessThan(3);
 
   // The visible folio uses arrow keys; Round A hides the legacy hero flip button.
-  const book = page.locator('[data-ci-folio-book]');
   await expect(stage).toHaveAccessibleName(/Right Arrow/);
   await stage.press('ArrowRight');
   await page.waitForTimeout(950);
@@ -217,19 +225,27 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   await expect(under).toContainText('The Harbour View Hall, Kochi');
   await expect(book).toHaveAttribute('data-book-open', 'true');
 
-  // Turn back and verify mid-turn interruption + keyboard ArrowRight/ArrowLeft
+  // Freeze JS time only while coordinating native input across the live turn.
+  // Otherwise Playwright round trips can finish the 500ms turn before mousedown.
+  const turnClock = new Date();
+  await page.clock.install({ time: turnClock });
+  await page.clock.pauseAt(new Date(turnClock.getTime() + 10000));
   await stage.press('ArrowLeft');
-  await page.waitForTimeout(220);
-  // Grab mid-flight and drag back toward open (-180) with no jump
+  await page.clock.runFor(220);
+  // Grab mid-flight and drag back toward open (-180) with no jump.
   const midAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(midAngle).toBeLessThan(-10);
   expect(midAngle).toBeGreaterThan(-175);
+  await expect.poll(hitVisibleBook).toBe(true);
   await page.mouse.move(startX, startY);
   await page.mouse.down();
+  await expect(stage).toHaveAttribute('data-dragging', 'true');
+  expect(Number(await leaf.getAttribute('data-leaf-angle'))).toBe(midAngle);
   await page.mouse.move(startX - stageBox.width * 0.4, startY, { steps: 6 });
   const grabbedAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(grabbedAngle).toBeLessThan(midAngle);
   await page.mouse.up();
+  await page.clock.resume();
   await page.waitForTimeout(650);
 
   // Ensure front page state is restored before keyboard test

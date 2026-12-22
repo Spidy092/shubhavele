@@ -19,3 +19,9 @@ The emitted homepage HTML and all 39 actual same-origin resources in the failing
 - Scoped full Astro build: 42 pages in 5.57 seconds from 483 verified Git inputs plus two verified unchanged shared Worker modules.
 - Targeted serial Chromium: one passed, one failed, zero skips. Chandni's drag, timing, book controls, keyboard and scroll behavior passed. Classic's 390px monogram, ticking countdown, initial peel/spring-back and keyboard opening worked. Mid-turn regrab still failed at its actual motion assertion: a prior sample of -14.6° versus -5.3° at the second drag. It was not the earlier missing selector. Later Classic assertions were not reached. Instrument actual pointerdown and immediate transform before changing motion or the test.
 - Do not claim physical-device checks, the entire current browser matrix, hosted behavior or release acceptance from this run.
+
+## Classic regrab: deterministic fixture follow-up
+
+The initially failing run sometimes hit the figure caption rather than the visible book. The trace showed more than 400 ms between the mid-turn read and the mouse-down command, enough for the sampled animation state to become stale. The corrected test checks the visible book hit, controls the browser clock during the genuine mid-turn pointer gesture, and asserts that the angle does not jump when the drag starts. No product code, easing, or thresholds changed.
+
+The full focused 390px scenario passed twice in serial Chromium (30.9 and 34.7 seconds), including the original slow peel, keyboard, regrab, scroll and visual drift assertions. Keep the original failing trace and the other suite outcomes above. This is not a physical-device test or evidence that all designs pass.
