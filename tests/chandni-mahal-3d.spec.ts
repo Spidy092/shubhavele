@@ -235,17 +235,23 @@ test('drag rotates card >30deg with momentum, tap opens kankotri like a book, sc
   expect(Math.abs(s600.angleAttr)).toBeLessThan(170);
   expect(Math.abs(s850.angleAttr)).toBeGreaterThanOrEqual(175);
   await expect(book).toHaveAttribute('data-book-open', 'true');
-  await expect(page.locator('[data-cm-book-btn]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardStage).toHaveAccessibleName(/Enter or Space/);
+  await expect(page.locator('[data-cm-inside-front]')).toHaveAttribute('aria-hidden', 'false');
   await expect(page.locator('[data-cm-inside-front]')).toContainText('Sangeet');
   await expect(page.locator('[data-cm-inside-front]')).toContainText('Wedding');
   await expect(page.locator('[data-cm-inside-front]')).toContainText('Reception');
 
-  // Keyboard toggle closes the kankotri
-  await page.locator('[data-cm-book-btn]').focus();
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(600);
+  // The focusable card itself toggles the kankotri by keyboard.
+  const inside = page.locator('[data-cm-inside-front]');
+  await cardStage.press('Enter');
   await expect(book).toHaveAttribute('data-book-open', 'false');
-  await expect(page.locator('[data-cm-book-btn]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(inside).toHaveAttribute('aria-hidden', 'true');
+  await cardStage.press('Space');
+  await expect(book).toHaveAttribute('data-book-open', 'true');
+  await expect(inside).toHaveAttribute('aria-hidden', 'false');
+  await cardStage.press('Enter');
+  await expect(book).toHaveAttribute('data-book-open', 'false');
+  await expect(inside).toHaveAttribute('aria-hidden', 'true');
 
   // 4. Scroll raises the moon and lights palace windows one by one
   const getScrollState = () =>

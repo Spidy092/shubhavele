@@ -155,7 +155,7 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
   await expect(page.locator('[data-ci-cover]')).toBeHidden();
 
-  // Masthead nameplate monogram + countdown visible in first viewport with ZERO scrolling at 390px
+  // Masthead monogram visible in the first viewport; Round A puts the countdown in Save the Date.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const heroMono = page.locator('[data-ci-hero-monogram]');
   await expect(heroMono).toBeVisible();
@@ -165,15 +165,15 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   expect(heroMonoBox!.y).toBeGreaterThanOrEqual(0);
   expect(heroMonoBox!.y + heroMonoBox!.height).toBeLessThanOrEqual(844);
 
-  const cdBox = await page.locator('.ci-countdown').boundingBox();
-  expect(cdBox).not.toBeNull();
-  expect(cdBox!.y).toBeGreaterThan(heroMonoBox!.y);
-  const sec1 = await page.locator('[data-cd-secs]').textContent();
-  await page.waitForTimeout(1250);
-  const sec2 = await page.locator('[data-cd-secs]').textContent();
-  expect(sec1).toMatch(/^\d{2}$/);
-  expect(sec2).toMatch(/^\d{2}$/);
-  expect(sec2).not.toBe(sec1);
+  const saveTheDate = page.getByRole('region', { name: 'Save the date', exact: true });
+  const timer = saveTheDate.getByRole('timer', { name: 'Countdown to the wedding' });
+  await timer.scrollIntoViewIfNeeded();
+  await expect(timer).toBeInViewport();
+  const seconds = timer.locator('[data-cd-secs]');
+  await expect(seconds).toHaveText(/^\d{2}$/);
+  const sec1 = await seconds.textContent();
+  await expect.poll(() => seconds.textContent()).not.toBe(sec1);
+  await expect(seconds).toHaveText(/^\d{2}$/);
 
   // Desktop: Drag corner peel & book-flip (1:1 track, spring back, full peel to Reception, mid-turn interrupt)
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -205,20 +205,20 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   const springBackAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(Math.abs(springBackAngle)).toBeLessThan(3);
 
-  // Button / full turn reveals Reception beneath
-  const flipBtn = page.locator('[data-flip]');
-  await expect(flipBtn).toHaveText('See the reception');
-  await flipBtn.click();
+  // The visible folio uses arrow keys; Round A hides the legacy hero flip button.
+  const book = page.locator('[data-ci-folio-book]');
+  await expect(stage).toHaveAccessibleName(/Right Arrow/);
+  await stage.press('ArrowRight');
   await page.waitForTimeout(950);
   const openAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(openAngle).toBeLessThan(-170);
   await expect(under).toHaveAttribute('aria-hidden', 'false');
   await expect(under).toContainText('Reception');
   await expect(under).toContainText('The Harbour View Hall, Kochi');
-  await expect(flipBtn).toHaveText('See the front page');
+  await expect(book).toHaveAttribute('data-book-open', 'true');
 
   // Turn back and verify mid-turn interruption + keyboard ArrowRight/ArrowLeft
-  await flipBtn.click();
+  await stage.press('ArrowLeft');
   await page.waitForTimeout(220);
   // Grab mid-flight and drag back toward open (-180) with no jump
   const midAngle = Number(await leaf.getAttribute('data-leaf-angle'));
@@ -234,7 +234,7 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
 
   // Ensure front page state is restored before keyboard test
   if (Number(await leaf.getAttribute('data-leaf-angle')) <= -90) {
-    await flipBtn.click();
+    await stage.press('ArrowLeft');
     await page.waitForTimeout(650);
   }
   expect(Math.abs(Number(await leaf.getAttribute('data-leaf-angle')))).toBeLessThan(3);
