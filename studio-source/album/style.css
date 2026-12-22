@@ -4,3 +4,10 @@
 @media(prefers-reduced-motion:reduce){.al-host *{scroll-behavior:auto!important;transition:none!important}}
 /* Keep the binding exactly centred even when one leaf has a deeper mat. */
 .al-book{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+
+
+/* Keep the exact-proof spread selector readable alongside its local counts. */
+.al-proof-index{display:flex;flex-wrap:wrap;align-items:end;gap:6px 16px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--a-rule);border-radius:8px;background:var(--a-paper)}
+.al-proof-index .al-ctrl{flex:1 1 265px;padding:0}
+.al-proof-index select{width:100%}
+.al-proof-index .al-sub{padding-bottom:2px}

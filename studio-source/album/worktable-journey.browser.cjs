@@ -94,6 +94,9 @@ test('studio worktable preserves the exact two-spread review and export across a
   await input(page,'side').selectOption('right');await input(page,'photo').selectOption(selected[0]);
   await act(page,'freeze').click();await act(page,'approve').waitFor();
   await page.waitForFunction(()=>!document.querySelector('[data-act=print]').disabled);
+  assert.deepEqual(await input(page,'reviewspread').locator('option').allTextContents(),[
+    'Spread 01 · Not reviewed','Spread 02 · Not reviewed'
+  ],'a frozen proof must expose a direct index of its own spreads');
   const [pdf,pdfName]=await download(out,page,()=>act(page,'print').click(),'before.pdf');
   assert.equal(pdfName,'album-proof-r1.pdf');
   const pdfBytes=await fs.readFile(pdf);assert.match(pdfBytes.toString('latin1'),/\/Type \/Pages \/Count 2/);
@@ -138,14 +141,37 @@ test('studio worktable preserves the exact two-spread review and export across a
   page=await launch('album');await act(page,'proofs').click();await wait(page,/0\/2 spreads approved/);
   await page.waitForFunction(()=>!document.querySelector('[data-act=print]').disabled);
   await page.locator('[data-import]').setInputFiles(response);await wait(page,/Imported offline decisions/);
-  await wait(page,/1\/2 spreads approved/);await act(page,'rnext').click();await wait(page,/Move portrait toward the margin/);
+  await wait(page,/1\/2 spreads approved/);
+  await page.setViewportSize({width:320,height:820});
+  const jump=input(page,'reviewspread');
+  assert.deepEqual(await jump.locator('option').allTextContents(),[
+    'Spread 01 · Approved locally','Spread 02 · Changes requested'
+  ]);
+  const archive=()=>page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.endsWith(':album.v1'))?.[1]);
+  const beforeJump=await archive();
+  await jump.focus();await jump.press('ArrowDown');
+  assert.equal(await jump.inputValue(),'1');
+  assert.equal(await jump.evaluate(el=>el===document.activeElement),true);
+  await wait(page,/Move portrait toward the margin/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await input(page,'comment').fill('Unsaved fictional feedback');
+  page.once('dialog',d=>d.dismiss());
+  await jump.selectOption('0');
+  assert.equal(await jump.inputValue(),'1','cancel restores the current spread');
+  assert.equal(await input(page,'comment').inputValue(),'Unsaved fictional feedback');
+  await input(page,'comment').fill('');
+  await jump.selectOption('0');await jump.selectOption('1');
+  assert.equal(await archive(),beforeJump,'navigating cannot change the archive');
   await page.locator('[data-import]').setInputFiles(response);await wait(page,/already imported/);
   await context.close();context=null;
   page=await launch('album');await input(page,'side').selectOption('right');
   assert.equal(await input(page,'x').inputValue(),'25');
   await act(page,'proofs').click();await wait(page,/1\/2 spreads approved/);
   await page.waitForFunction(()=>!document.querySelector('[data-act=print]').disabled);
-  await act(page,'rnext').click();await wait(page,/Move portrait toward the margin/);
+  assert.deepEqual(await input(page,'reviewspread').locator('option').allTextContents(),[
+    'Spread 01 · Approved locally','Spread 02 · Changes requested'
+  ]);
+  await input(page,'reviewspread').selectOption('1');await wait(page,/Move portrait toward the margin/);
   const [after]=await download(out,page,()=>act(page,'print').click(),'after-restart.pdf');
   assert.equal(sha(await fs.readFile(after)),sha(pdfBytes),'persisted frozen proof PDF bytes unchanged');
   // 5. The same layout may be frozen against a newer approved gallery handoff.
@@ -165,9 +191,15 @@ test('studio worktable preserves the exact two-spread review and export across a
   assert.equal(await act(page,'proofs').textContent(),'Proofs (1)');
   await act(page,'freeze').click();await page.getByText('Proof 2',{exact:true}).waitFor();
   await wait(page,/Gallery v2 · 0\/2 spreads approved/);
+  assert.deepEqual(await input(page,'reviewspread').locator('option').allTextContents(),[
+    'Spread 01 · Not reviewed','Spread 02 · Not reviewed'
+  ]);
   const first=input(page,'revision').locator('option').first();
   await input(page,'revision').selectOption(await first.getAttribute('value'));
   await wait(page,/Gallery v1 · 1\/2 spreads approved/);
+  assert.deepEqual(await input(page,'reviewspread').locator('option').allTextContents(),[
+    'Spread 01 · Approved locally','Spread 02 · Changes requested'
+  ]);
   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
   console.log('4. Failed import left no approval; retry after true Chromium restart worked, replay was rejected, second restart kept review and the byte-identical PDF.');
   console.log('5. Stale editor caught a newer selection made in another tab; the new proof is unapproved and the old proof remains bound to Gallery v1.');
