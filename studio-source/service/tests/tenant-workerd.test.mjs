@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+
+const origin = 'https://photo-studio.example.test';
+const fixtureSource = `
+  import defaultWorker, { createPhotoStudioWorker } from './worker.mjs';
+  const identities = new Map([
+    ['team', { subject: 'fixture-team', teamAdmin: true }],
+    ['alice', { subject: 'fixture-alice', teamAdmin: false }],
+    ['ben', { subject: 'fixture-ben', teamAdmin: false }],
+    ['staff', { subject: 'fixture-staff', teamAdmin: false }],
+    ['outsider', { subject: 'fixture-outsider', teamAdmin: false }],
+  ]);
+  const fixture = createPhotoStudioWorker({
+    confirmPurchase: async () => true, // fixture only
+    resolveIdentity: async (request) => identities.get(request.headers.get('x-test-session')) ?? null,
+  });
+  export default {
+    fetch(request, env) {
+      return (request.headers.get('x-test-default-worker') ? defaultWorker : fixture).fetch(request, env);
+    },
+  };
+`;
+
+// This control is the Worker acting against native ephemeral D1. The only substitute
+// is the credential decoder. Workerd outbound fetch goes to a service that cannot send.
+let mf;
+let db;
+const outbound = [];
+before(async () => {
+  const workerSource = await readFile(new URL('../worker.mjs', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../migrations/0001_photo_studio.sql', import.meta.url), 'utf8');
+  mf = new Miniflare(convertV4MiniflareOptions({
+    workers: [{
+      name: 'photo-studio-test',
+      compatibilityDate: '2026-12-01',
+      modules: [
+        { type: 'ESModule', path: 'test-fixture.mjs', contents: fixtureSource },
+        { type: 'ESModule', path: 'worker.mjs', contents: workerSource },
+        ...await Promise.all(['review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')}))),
+      ],
+      d1Databases: ['DB'],
+      outboundService: 'qa-no-egress',
+    }, {
+      name: 'qa-no-egress',
+      compatibilityDate: '2026-12-01',
+      script: 'export default {fetch(request, env) { return env.CAPTURE.fetch(request); }}',
+      modules: true,
+      serviceBindings: {
+        CAPTURE(request) {
+          outbound.push({ method: request.method, host: new URL(request.url).host });
+          return new Response('External traffic is blocked in this test', { status: 502 });
+        },
+      },
+    }],
+  }));
+  db = await mf.getD1Database('DB', 'photo-studio-test');
+  // Statement terminators are at end-of-line. Keep each trigger's inline BEGIN...END together.
+  const statements = migration.replace(/^\s*--.*$/gm, '').split(/;[ \t]*(?:\r?\n|$)/)
+    .map(sql => sql.trim()).filter(Boolean);
+  await db.batch(statements.map(sql => db.prepare(sql)));
+});
+
+after(async () => {
+  if (mf) await mf.dispose();
+  assert.deepEqual(outbound, [], 'application attempted payment, email, or other outside calls');
+});
+
+async function req(path, { who, method = 'GET', body, headers = {}, expected = 200, withStatus = false } = {}) {
+  const res = await mf.dispatchFetch(new URL(path, origin), {
+    method,
+    redirect: 'manual',
+    headers: {
+      ...(who ? { 'x-test-session': who } : {}),
+      ...(!['GET', 'HEAD', 'OPTIONS'].includes(method) ? { Origin: origin } : {}),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  const label = `${method} ${path} as ${who ?? 'signed out'} returned ${res.status}: ${text}`;
+  if (Array.isArray(expected)) assert.ok(expected.includes(res.status), label);
+  else assert.equal(res.status, expected, label);
+  if (res.status !== 204) assert.match(res.headers.get('cache-control') ?? '', /\bno-store\b/i, label);
+  const data = res.headers.get('content-type')?.includes('json') && text ? JSON.parse(text) : text;
+  return withStatus ? { status: res.status, data } : data;
+}
+
+const team = '/api/team/studios';
+const studio = id => '/api/studios/' + id;
+const createStudio = (name, purchaseReference, ownerSubject, options = {}) =>
+  req(team, { who: 'team', method: 'POST', body: { name, purchaseReference, ownerSubject }, expected: 201, ...options });
+const paths = (id, resource, item) => studio(id) + '/' + resource + (item ? '/' + item : '');
+const create = (id, resource, who, body, options = {}) =>
+  req(paths(id, resource), { who, method: 'POST', body, expected: 201, ...options });
+
+test('default export and browser-provided identities cannot provision access', async () => {
+  await req('/api/session', { expected: 401 });
+  await req('/api/session', {
+    who: 'team',
+    headers: { 'x-test-default-worker': '1', 'CF-Access-Authenticated-User-Email': 'fake@example.test', Cookie: 'user=admin' },
+    expected: 401,
+  });
+  await req(team, {
+    who: 'alice', method: 'POST', headers: { 'x-role': 'teamAdmin' },
+    body: { name: 'Unapproved', purchaseReference: 'test-order-self-001', ownerSubject: 'fixture-alice', teamAdmin: true },
+    expected: 403,
+  });
+  assert.deepEqual(await req('/api/session', { who: 'alice' }), {
+    subject: 'fixture-alice', teamAdmin: false, studios: [],
+  });
+});
+
+test('team records a purchase reference and grants exactly one initial studio membership', async () => {
+  await createStudio('No verified reference', '', 'fixture-alice', { expected: 400 });
+  await createStudio('No owner', 'test-order-no-owner', '', { expected: 400 });
+  await createStudio('Cross-origin', 'test-order-cross-origin', 'fixture-alice', {
+    headers: { Origin: 'https://unrelated.example.test' }, expected: 403,
+  });
+  await createStudio('Cross-site', 'test-order-cross-site', 'fixture-alice', {
+    headers: { 'Sec-Fetch-Site': 'cross-site' }, expected: 403,
+  });
+  await createStudio('Wrong MIME type', 'test-order-wrong-mime-type', 'fixture-alice', {
+    headers: { 'Content-Type': 'text/plain' }, expected: 400,
+  });
+  assert.deepEqual((await req('/api/session', { who: 'alice' })).studios, []);
+
+  const body = { name: 'Purchase grant A', purchaseReference: 'test-order-owner-a', ownerSubject: 'fixture-alice' };
+  const attempt = (data) => req(team, { who: 'team', method: 'POST', body: data, expected: [200, 201], withStatus: true });
+  const attempts = await Promise.all([attempt(body), attempt({ ...body, name: ' ' + body.name + ' ' })]);
+  assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+  const one = (await req('/api/session', { who: 'alice' })).studios;
+  assert.equal(one.length, 1);
+  assert.equal(one[0].name, 'Purchase grant A');
+  assert.ok(one[0].id);
+  assert.deepEqual(attempts.map(({ data }) => data), [one[0], one[0]]);
+  assert.deepEqual((await req('/api/session', { who: 'ben' })).studios, []);
+  const view = JSON.stringify(one);
+  assert.doesNotMatch(view, /test-order-owner-a|ownerSubject|purchaseReference/);
+  await createStudio('Duplicate purchase', body.purchaseReference, 'fixture-alice', { expected: 409 });
+  await createStudio(body.name, body.purchaseReference, 'fixture-ben', { expected: 409 });
+  await createStudio('Duplicate purchase', body.purchaseReference, 'fixture-ben', { expected: 409 });
+  assert.deepEqual((await req('/api/session', { who: 'ben' })).studios, []);
+});
+
+test('Workerd lists only the active studio’s clients/projects/galleries, with same-name clients isolated', async () => {
+  const a = await createStudio('Tenant One', 'test-order-tenant-one', 'fixture-alice');
+  const b = await createStudio('Tenant Two', 'test-order-tenant-two', 'fixture-ben');
+  const ac = await create(a.id, 'clients', 'alice', { name: 'Skylar Example' });
+  const bc = await create(b.id, 'clients', 'ben', { name: 'Skylar Example' });
+  assert.notEqual(ac.id, bc.id);
+  const ap = await create(a.id, 'projects', 'alice', { clientId: ac.id, name: 'Tenant One private project' });
+  const bp = await create(b.id, 'projects', 'ben', { clientId: bc.id, name: 'Tenant Two private project' });
+  const ag = await create(a.id, 'galleries', 'alice', { projectId: ap.id, name: 'Tenant One private gallery' });
+  const bg = await create(b.id, 'galleries', 'ben', { projectId: bp.id, name: 'Tenant Two private gallery' });
+  for (const [resource, aItem, bItem] of [['clients', ac, bc], ['projects', ap, bp], ['galleries', ag, bg]]) {
+    assert.deepEqual((await req(paths(a.id, resource), { who: 'alice' }))[resource].map(x => x.id), [aItem.id]);
+    assert.deepEqual((await req(paths(b.id, resource), { who: 'ben' }))[resource].map(x => x.id), [bItem.id]);
+    await req(paths(b.id, resource), { who: 'alice', expected: 404 });
+    await req(paths(a.id, resource), { who: 'outsider', expected: 404 });
+    await req(paths(a.id, resource), { expected: 401 });
+    await req(paths(a.id, resource), { who: 'team', expected: 404 });
+  }
+  await create(a.id, 'projects', 'alice', { clientId: bc.id, name: 'Cross-tenant attempt' }, { expected: 404 });
+  await create(b.id, 'galleries', 'ben', { projectId: ap.id, name: 'Cross-tenant attempt' }, { expected: 404 });
+  await assert.rejects(
+    db.prepare('INSERT INTO photo_projects (id, studio_id, client_id, name, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind('foreign-project', a.id, bc.id, 'Invalid parent', '2027-01-01').run(),
+    /FOREIGN KEY constraint failed/i,
+  );
+  await assert.rejects(
+    db.prepare('INSERT INTO photo_galleries (id, studio_id, project_id, name, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind('foreign-gallery', b.id, ap.id, 'Invalid parent', '2027-01-01').run(),
+    /FOREIGN KEY constraint failed/i,
+  );
+  const valid = await req(paths(a.id, 'galleries', ag.id), { who: 'alice' });
+  assert.equal(valid.id, ag.id);
+  assert.equal(valid.currentVersion, 0);
+  assert.equal(valid.latestRevision, null);
+  await req(paths(a.id, 'galleries', bg.id), { who: 'alice', expected: 404 });
+  await req(paths(a.id, 'galleries', bg.id) + '/revisions', {
+    who: 'alice', method: 'POST', body: { expectedVersion: 0, items: [{ assetId: 'asset-demo-one', fileName: 'one.jpg' }] }, expected: 404,
+  });
+  await req(paths(a.id, 'galleries', bg.id) + '/approvals', {
+    who: 'alice', method: 'POST', body: { version: 1, selectedAssetIds: ['asset-demo-one'] }, expected: 404,
+  });
+});
+
+test('member grant is team-only, revocation checks the same session and preserves owner’s records', async () => {
+  const a = await createStudio('Grant-and-revoke fixture', 'test-order-revocation', 'fixture-alice');
+  const members = team + '/' + a.id + '/members';
+  const body = { subject: 'fixture-staff' };
+  await req(members, { method: 'POST', body, expected: 401 });
+  await req(members, { who: 'alice', method: 'POST', body, expected: 403 });
+  await req(paths(a.id, 'clients'), { who: 'staff', expected: 404 });
+  assert.deepEqual(await req(members, { who: 'team', method: 'POST', body }), { subject: body.subject, active: true });
+  assert.deepEqual((await req('/api/session', { who: 'staff' })).studios.map(x => x.id), [a.id]);
+  const record = await create(a.id, 'clients', 'staff', { name: 'Fictional customer' });
+  await req(members + '/' + body.subject, { who: 'team', method: 'DELETE', expected: 204 });
+  assert.deepEqual((await req('/api/session', { who: 'staff' })).studios, []);
+  await req(paths(a.id, 'clients'), { who: 'staff', expected: 404 });
+  await create(a.id, 'clients', 'staff', { name: 'Revoked write' }, { expected: 404 });
+  assert.deepEqual((await req(paths(a.id, 'clients'), { who: 'alice' })).clients.map(x => x.id), [record.id]);
+  await req(members + '/fixture-alice', { who: 'team', method: 'DELETE', expected: 204 });
+  const replay = await createStudio(a.name, 'test-order-revocation', 'fixture-alice', { expected: 200 });
+  assert.deepEqual(replay, a);
+  await req(paths(a.id, 'clients'), { who: 'alice', expected: 404 });
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM photo_clients WHERE studio_id = ?').bind(a.id).first('n'), 1);
+});
+
+test('competing writes keep one revision per version and only one internal approval per saved revision', async () => {
+  const a = await createStudio('Concurrency fixture', 'test-order-concurrency', 'fixture-alice');
+  const client = await create(a.id, 'clients', 'alice', { name: 'Fictional couple' });
+  const project = await create(a.id, 'projects', 'alice', { clientId: client.id, name: 'Selection fixture' });
+  const gallery = await create(a.id, 'galleries', 'alice', { projectId: project.id, name: 'Proof fixture' });
+  const path = paths(a.id, 'galleries', gallery.id);
+  const revise = (expectedVersion, items, options = {}) =>
+    req(path + '/revisions', { who: 'alice', method: 'POST', body: { expectedVersion, items }, expected: 201, ...options });
+  const approve = (version, selectedAssetIds, options = {}) =>
+    req(path + '/approvals', { who: 'alice', method: 'POST', body: { version, selectedAssetIds }, expected: 201, ...options });
+  const first = { assetId: 'asset-demo-first', fileName: ' ceremony.jpg ' };
+  const second = { assetId: 'asset-demo-second', fileName: ' ceremony.jpg ' };
+  await revise(0, [first, first], { expected: 400 });
+  await revise(0, [{ ...first, fileName: 'invalid/folder-name.jpg' }], { expected: 400 });
+  const competing = { expected: [201, 409], withStatus: true };
+  const two = await Promise.all([revise(0, [first], competing), revise(0, [second], competing)]);
+  assert.deepEqual(two.map(({ status }) => status).sort(), [201, 409]);
+  const detail = await req(path, { who: 'alice' });
+  assert.equal(detail.currentVersion, 1);
+  assert.equal(detail.latestRevision.version, 1);
+  assert.equal(detail.latestRevision.items.length, 1, 'stale writes must not rewrite the winning snapshot');
+  const winner = detail.latestRevision.items[0];
+  assert.equal(winner.fileName, first.fileName, 'preserve an exact filename when matching externally selected files');
+  const loser = winner.assetId === first.assetId ? second : first;
+  await approve(1, [loser.assetId], { expected: 400 });
+  await approve(1, [winner.assetId], { who: 'outsider', expected: 404 });
+  const approvals = await Promise.all([approve(1, [winner.assetId], competing), approve(1, [winner.assetId], competing)]);
+  assert.deepEqual(approvals.map(({ status }) => status).sort(), [201, 409]);
+  const next = await revise(1, [first, second]);
+  assert.equal(next.version, 2);
+  await revise(1, [first], { expected: 409 });
+  const latest = await req(path, { who: 'alice' });
+  assert.equal(latest.latestRevision.version, 2);
+  assert.equal(latest.approvals.length, 1);
+  assert.equal(latest.approvals[0].version, 1, 'an earlier approval must not count for a new snapshot');
+  assert.deepEqual(latest.approvals[0].selectedAssetIds, [winner.assetId]);
+  await approve(1, [winner.assetId], { expected: 409 });
+  assert.deepEqual(
+    (await req(path + '/revisions', { who: 'alice' })).revisions.map(r => r.version),
+    [2, 1],
+  );
+  const savedFirst = await req(path + '/revisions/1', { who: 'alice' });
+  assert.deepEqual(savedFirst, detail.latestRevision);
+  await req(path + '/revisions/1', { who: 'outsider', expected: 404 });
+  for (const [table, column] of [['photo_gallery_revisions', 'items_json'], ['photo_gallery_approvals', 'selected_ids_json']]) {
+    await assert.rejects(
+      db.prepare(`UPDATE ${table} SET ${column} = '[]' WHERE studio_id = ? AND gallery_id = ? AND version = 1`)
+        .bind(a.id, gallery.id).run(),
+      /immutable/i,
+    );
+  }
+});
+
+test('public signup, payments, provider webhooks, upload delivery and notifications are not exposed', async () => {
+  for (const path of ['/api/signup', '/api/auth/signup', '/api/auth/sign-up/email', '/api/payments', '/api/webhooks/cashfree', '/api/send', '/api/uploads', '/api/public/galleries/demo']) {
+    await req(path, { who: 'outsider', method: 'POST', body: {}, expected: 404 });
+  }
+  await req('/api/public/galleries/demo', { expected: 401 });
+  await req('/api/public/galleries/demo', { who: 'outsider', expected: 404 });
+  assert.deepEqual((await req('/api/session', { who: 'outsider' })).studios, []);
+});

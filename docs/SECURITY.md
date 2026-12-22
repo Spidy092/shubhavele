@@ -1,3 +1,5 @@
+> Historical record. Use the [Phase 0 engineering map](phase0/README.md) for the v3 scope, current source boundary and pending decisions.
+
 # Security and privacy
 
 The site contains fictional event data. No authenticated controls, guest-record submission or server writes. Edits apply to text nodes and remain in the open page. Sharing sends the fixed demo URL. Directions use an encoded query on a single HTTPS map origin. Music is a local opt-in asset.

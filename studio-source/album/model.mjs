@@ -1,0 +1,42 @@
+// Album negative: editable working copy; immutable proofs only include visible boxes.
+export const LAYOUTS = Object.freeze({hero: {label:'Full frame',n:1}, mat:{label:'Gallery mat',n:1}, diptych:{label:'Side by side',n:2}, stack:{label:'Two bands',n:2}, trio:{label:'Feature + two',n:3}, contact:{label:'Contact sheet',n:4}});
+export const FORMATS = Object.freeze({square:{label:'Square pages',ratio:2},portrait:{label:'Portrait pages',ratio:1.5},landscape:{label:'Landscape pages',ratio:2.5}});
+export const clone = x => JSON.parse(JSON.stringify(x));
+const key = () => globalThis.crypto.randomUUID();
+const box = () => ({id:'',x:50,y:50});
+export const page = layout => ({layout,boxes:Array.from({length:4},box)});
+export const spread = () => ({id:key(),title:'',mode:'pages',left:page('mat'),right:page('hero'),panorama:page('hero')});
+export function album(title='Wedding album') {return {version:1,title,format:'square',spreads:[spread()],proofs:[]};}
+export function activePages(s) {return s.mode==='panorama'?['panorama']:['left','right'];}
+export function activeBoxes(p) {return p.boxes.slice(0,LAYOUTS[p.layout]?.n||1);}
+export function setLayout(s,side,layout){if(!Object.hasOwn(LAYOUTS,layout)||!['left','right','panorama'].includes(side))throw Error('Unknown layout');s[side].layout=layout;}
+export function setFrame(p,i,id,x=50,y=50){if(!Number.isInteger(i)||i<0||i>=4)throw Error('Invalid frame');const clamp=n=>Math.min(100,Math.max(0,Number.isFinite(+n)?+n:50));p.boxes[i]={id:String(id),x:clamp(x),y:clamp(y)};}
+export function draftSnapshot(a){return {title:a.title,format:a.format,spreads:a.spreads.map(s=>({id:s.id,title:s.title,mode:s.mode,...Object.fromEntries(activePages(s).map(side=>[side,{layout:s[side].layout,boxes:clone(activeBoxes(s[side]))}]))}))};}
+export function freezeProof(a,photos,{date=new Date().toISOString(),source='gallery'}={}) {
+ const snap=draftSnapshot(a), available=new Map(photos.map(p=>[p.id,p])),assets={};
+ if(!snap.spreads.length)throw Error('Add a spread before making a proof.');
+ for(const [si,s] of snap.spreads.entries())for(const side of activePages(s))for(const [i,f] of activeBoxes(s[side]).entries()) {
+  const p=available.get(f.id);if(!p)throw Error('Spread '+(si+1)+': choose an available photo for '+side+' frame '+(i+1)+'.');
+  assets[f.id]={id:p.id,name:p.name||'Photo',ceremony:p.ceremony||''};
+ }
+ if(!Object.hasOwn(FORMATS,snap.format))throw Error('Choose a page format.');
+ const last=a.proofs.at(-1);if(last&&JSON.stringify(last.snapshot)===JSON.stringify(snap)&&last.source===source)throw Error('This layout already has a proof. Open the existing revision.');
+ const v={id:key(),number:(last?.number||0)+1,created:date,source,assets,snapshot:snap,reviews:{}};a.proofs.push(v);return v;
+}
+export function review(proof,spreadId,decision,note,reviewer=''){
+ if(!proof.snapshot.spreads.some(s=>s.id===spreadId))throw Error('This spread is not in this proof.');
+ if(!['approved','changes','note'].includes(decision))throw Error('Choose a review action.');
+ note=String(note||'').trim().slice(0,1000);reviewer=String(reviewer||'').trim().slice(0,80);
+ if(decision!=='approved'&&!note)throw Error('Add a note so the studio knows what to change.');
+ if(!proof.reviews[spreadId])proof.reviews[spreadId]=[];
+ proof.reviews[spreadId].push({id:key(),at:new Date().toISOString(),decision,note,reviewer});
+}
+export function status(proof,spreadId){return [...(proof.reviews[spreadId]||[])].reverse().find(x=>x.decision!=='note')?.decision||'pending';}
+export function summary(proof){const states=proof.snapshot.spreads.map(s=>status(proof,s.id));return {approved:states.filter(s=>s==='approved').length,total:states.length,changes:states.includes('changes'),complete:states.length>0&&states.every(s=>s==='approved')};}
+export function move(arr,from,to){if(from<0||from>=arr.length||to<0||to>=arr.length)return;const [v]=arr.splice(from,1);arr.splice(to,0,v);}
+export function applyOfflineReview(proof,response){if(response?.kind!=='shubhavele.album.review.1'||response.revision!==proof.id||!Array.isArray(response.spreads)||typeof response.id!=='string'||response.id.length>100||!response.id)throw Error('This is not a response to this proof revision.');
+ if((proof.imported||[]).includes(response.id))throw Error('This response was already imported.');
+ const expected=new Set(proof.snapshot.spreads.map(s=>s.id));if(response.spreads.length!==expected.size)throw Error('The response is missing a spread.');
+ const result=clone(proof);for(const row of response.spreads){if(!expected.delete(row.id)||!['approved','changes'].includes(row.decision))throw Error('Invalid spread in response.');review(result,row.id,row.decision,row.note,String(response.reviewer||'Reviewer').slice(0,55)+' (offline file)');}
+ proof.reviews=result.reviews;(proof.imported??=[]).push(response.id);
+}

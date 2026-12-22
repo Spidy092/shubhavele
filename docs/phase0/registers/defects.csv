@@ -1,0 +1,3 @@
+id,severity,affected_ids,fixture,reproduction,expected,actual,owner,status,evidence
+ENV01,Blocks full checks,DEV-29,Selected checkout,npm ci --offline,Install locked dependencies,ENOTCACHED,Unassigned,Blocked,16-readiness.md
+DOC01,Conflicting guidance,DEV-27,Main,Read docs/SECURITY.md,Current identity scope,Legacy fictional-only scope,Unassigned,Pointer prepared,00-reconciliation.md

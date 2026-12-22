@@ -1,0 +1,184 @@
+import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds} from '../../workers/shared/invitations.mjs';
+const $=id=>document.getElementById(id);
+const key='shubhavele:guest:naadu:v1';
+const params=new URLSearchParams(location.search);
+const eligible=(params.get('template')||params.get('templateId'))==='naadu'&&params.get('mode')!=='reset'&&!['token','order_id','orderId','invitation','invite'].some(n=>params.has(n));
+const root=$('guest-workspace');
+const validId=x=>typeof x==='string'&&x.length===36&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
+const fail=code=>{throw new Error(code);};
+const empty=()=>emptyInvitation('naadu');
+const fields=['title','celebrants','eventDate','eventTime','venue','description'];
+const clean=x=>{
+  const d=normalizeInvitation(x,{templateId:'naadu'});
+  if(d.eventTime&&!d.eventDate)fail('date_required');
+  if(d.address||d.mapUrl||d.coverImageAlt||getInvitationAssetIds(d).length||d.sections.some(s=>s.type!=='text'||s.imageAlt))fail('unsupported');
+  return d;
+};
+if(root&&eligible)start();
+function start(){
+  const form=$('guest-form'), list=$('guest-sections'), frame=$('guest-preview'), submit=$('guest-open-preview');
+  const signIn=$('guest-sign-in'), claim=$('guest-claim'), discard=$('guest-discard'), add=$('guest-add-section'), link=$('guest-saved-link');
+  const status=$('guest-save-status'), err=$('guest-error'), info=$('guest-account-note');
+  let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
+  try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
+  const owner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
+  const flag=(name,value)=>{$(name).disabled=value;};
+  function alert(text=''){err.textContent=text;err.hidden=!text;}
+  function note(text){if(status.textContent!==text)status.textContent=text;}
+  const read=()=>{
+    const raw=storage.getItem(key);if(raw===null)return null;
+    if(raw.length>65536)fail('bad_storage');
+    const r=JSON.parse(raw);
+    if(r.schema!==1||!validId(r.id)||!Number.isSafeInteger(r.version)||r.version<1||(r.pending&&(!validId(r.pending.requestId)||typeof r.pending.owner!=='string'||!r.pending.owner)))fail('bad_storage');
+    return {...r,draft:clean(r.draft)};
+  };
+  const put=r=>{
+    const raw=JSON.stringify(r);if(new TextEncoder().encode(raw).length>65536)fail('too_large');storage.setItem(key,raw);
+  };
+  const tx=fn=>navigator.locks.request(key,{mode:'exclusive'},fn);
+  const same=(a,b)=>a?.id===b?.id&&a?.version===b?.version;
+  function controls(){
+    const mismatch=Boolean(view?.pending&&view.pending.owner!==owner());
+    locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
+    flag('guest-fields',locked);flag('guest-section-fields',locked);
+    submit.disabled=mismatch||Boolean(saved);
+    discard.disabled=locked||!view;
+    add.disabled=draft.sections.length>=32;
+    signIn.hidden=root.dataset.sessionState!=='signed-out';
+    signIn.disabled=busy||unsaved;
+    signIn.textContent=view?.draft?.title?'Sign in to save':'Sign in';
+    claim.hidden=!owner()||mismatch||Boolean(saved);
+    claim.disabled=busy||unsaved||conflict||!view?.draft?.title;
+    info.textContent=mismatch?'A save is pending. Use the same verified account to retry it.':
+      saved?'This draft is now saved to your account.':
+      view?.pending?'Retry the pending save to this account. It will not create a second copy.':
+      owner()?'Save to '+(root.dataset.accountEmail||'your verified account')+'. This will not publish the invitation.':
+      root.dataset.sessionState==='unavailable'?'Account saving is unavailable here. You can still edit and preview on this device.':
+      root.dataset.sessionState==='unverified'?'Verify your email before saving to your account.':
+      'On a shared device, discard this draft when you’re done.';
+  }
+  const element=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
+  function input(caption,value,limit,onChange,multi=false){
+    const label=element('label',caption), box=element(multi?'textarea':'input');
+    box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
+    box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
+  }
+  function renderSections(){
+    list.replaceChildren();
+    draft.sections.forEach((s,i)=>{
+      const row=element('li'), visible=element('label','Show section '+(i+1)), box=element('input'), actions=element('div');
+      visible.className='studio-check';box.type='checkbox';box.checked=s.enabled;visible.prepend(box);
+      box.addEventListener('change',()=>{if(!locked){s.enabled=box.checked;save();}});
+      actions.className='studio-actions';
+      const addAction=(name,disabled,update)=>{
+        const button=element('button',name);button.type='button';button.className='studio-button';button.disabled=disabled;
+        button.setAttribute('aria-label',name+' section '+(i+1));
+        button.addEventListener('click',()=>{if(locked)return;const index=update();renderSections();save();(list.children[index]?.querySelector('input')||add).focus();});
+        actions.append(button);
+      };
+      addAction('Move up',i===0,()=>{[draft.sections[i-1],draft.sections[i]]=[draft.sections[i],draft.sections[i-1]];return i-1;});
+      addAction('Move down',i===draft.sections.length-1,()=>{[draft.sections[i+1],draft.sections[i]]=[draft.sections[i],draft.sections[i+1]];return i+1;});
+      addAction('Remove',false,()=>{draft.sections.splice(i,1);return Math.min(i,draft.sections.length-1);});
+      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true),visible,actions);list.append(row);
+    });
+    add.disabled=draft.sections.length>=32;
+  }
+  function hidePreview(){frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
+  function fill(){
+    for(const name of fields)form.elements.namedItem(name).value=draft[name];
+    renderSections();hidePreview();
+  }
+  function hydrate(){
+    if(storage){
+      try{view=read();conflict=false;unsaved=false;draft=view?.pending&&view.pending.owner!==owner()?empty():view?.draft||empty();fill();
+          note(view?.pending?'Account save pending':view?'Saved on this device':'Nothing saved yet.');}
+      catch{storage=null;unsaved=true;note('Preview only · Not saved');alert('Couldn’t read the browser draft. It has not been changed.');}
+    }else if(!view)note('Preview only · Browser storage unavailable');
+    controls();
+  }
+  function save(){
+    hidePreview();
+    if(!storage){unsaved=true;note('Preview only · Not saved');controls();return;}
+    const captured=structuredClone(draft);
+    sequence=sequence.then(async()=>{
+      try{
+        const data=clean(captured);
+        view=await tx(()=>{
+          const previous=read();
+          if(previous?.pending||!same(previous,view))fail('concurrent');
+          const next={schema:1,id:previous?.id||crypto.randomUUID(),version:(previous?.version||0)+1,draft:data,pending:null};
+          put(next);return next;
+        });
+        unsaved=false;note('Saved on this device');alert();
+      }catch(e){
+        unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
+        alert(conflict?'This draft changed in another tab. Reload before saving again.':e.message==='date_required'?'Add an event date before entering a time.':'Couldn’t save these details to the browser.');
+      }
+      controls();
+    });
+  }
+  form.addEventListener('input',e=>{const name=e.target.name;if(!locked&&fields.includes(name)){draft[name]=e.target.value;save();}});
+  add.addEventListener('click',()=>{
+    if(locked||draft.sections.length>=32)return;
+    draft.sections.push({type:'text',id:crypto.randomUUID(),enabled:true,title:'',text:''});renderSections();save();list.lastChild?.querySelector('input')?.focus();
+  });
+  form.addEventListener('submit',e=>{
+    e.preventDefault();if(submit.disabled)return;
+    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();}
+    catch{alert('Check your event details before opening the preview.');}
+  });
+  discard.addEventListener('click',async()=>{
+    if(discard.disabled||!confirm('Discard this draft from this browser?'))return;
+    await sequence;
+    try{await tx(()=>{const current=read();if(!same(current,view)||current?.pending)fail('concurrent');storage.removeItem(key);});hydrate();alert();}
+    catch{alert('The draft changed. Reload and check it before discarding.');}
+  });
+  signIn.addEventListener('click',async()=>{await sequence;if(!unsaved)root.dispatchEvent(new Event('guest-request-sign-in'));});
+  claim.addEventListener('click',async()=>{
+    if(busy||claim.disabled)return;
+    busy=true;controls();alert();
+    try{
+      await sequence;
+      const expectedOwnerId=owner();
+      if(!expectedOwnerId||unsaved||conflict||!view?.draft.title)fail('not_ready');
+      view=await tx(()=>{
+        const r=read();
+        if(!same(r,view)||(r.pending&&r.pending.owner!==expectedOwnerId))fail('account_changed');
+        if(!r.pending){r.pending={owner:expectedOwnerId,requestId:crypto.randomUUID()};put(r);}
+        return r;
+      });
+      const receiptView=view;
+      if(owner()!==expectedOwnerId)fail('account_changed');
+      note('Saving draft to your account…');
+      const r=await fetch('/api/invitations/claim-local',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+        headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({templateId:'naadu',localDraftId:receiptView.pending.requestId,expectedOwnerId,draft:receiptView.draft})});
+      if(!r.ok)fail('not_confirmed');
+      const dto=await r.json();
+      if(!validId(dto?.id)||!Number.isSafeInteger(dto.version)||dto.version<1||(dto.templateId??dto.draft?.templateId)!=='naadu')fail('not_confirmed');
+      await tx(()=>{
+        const current=read();
+        if(!same(current,receiptView)||current?.pending?.requestId!==receiptView.pending.requestId||owner()!==expectedOwnerId)fail('account_changed');
+        storage.removeItem(key);
+      });
+      view=null;draft=empty();fill();saved=dto.id;link.href='/app/?invitation='+encodeURIComponent(saved);link.hidden=false;
+      note('Saved to your account');link.focus();
+    }catch{
+      note('Account save not confirmed');
+      alert('Your draft is still on this device. If an account save started, retry with the same verified account.');
+    }finally{busy=false;controls();}
+  });
+  let last=owner();
+  root.addEventListener('guest-session',()=>{
+    if(owner()!==last){saved='';link.hidden=true;}last=owner();
+    sequence.then(()=>{if(!busy){if(!unsaved||view?.pending)hydrate();else controls();}});
+  });
+  window.addEventListener('storage',e=>{
+    if(e.key!==key||busy||!storage)return;
+    sequence.then(()=>{
+      try{const next=read();if(next?.pending)hydrate();else{conflict=unsaved=true;note('Draft changed in another tab');alert('Reload before editing or saving this draft.');controls();}}
+      catch{alert('The browser draft could not be read.');}
+    });
+  });
+  root.hidden=false;hydrate();
+}

@@ -13,6 +13,7 @@ import '../../styles/base.css';
     <title>Invitation studio | Shubhavele</title>
     <link rel="stylesheet" href="/app/studio.css" />
     <script is:inline src="/app/studio.js" type="module"></script>
+    <script>import "../../studio/guest-naadu.js";</script>
   </head>
   <body>
     <a class="skip" href="#studio-main">Skip to studio</a>
@@ -36,6 +37,38 @@ import '../../styles/base.css';
       <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+
+      <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
+        <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
+        <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
+        <p id="guest-save-status" class="studio-small" role="status">Nothing saved yet.</p>
+        <div class="guest-grid">
+          <form id="guest-form" class="studio-form">
+            <fieldset id="guest-fields" class="studio-fieldset"><legend>Invitation details</legend>
+              <label>Title for Naadu<input id="guest-title" name="title" maxlength="160" autocomplete="off" /></label>
+              <label>Names<input id="guest-celebrants" name="celebrants" maxlength="180" autocomplete="off" /></label>
+              <div class="studio-fields"><label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label></div>
+              <label>Venue<input name="venue" maxlength="260" autocomplete="off" /></label>
+              <label>Welcome message<textarea name="description" maxlength="1400" rows="3"></textarea></label>
+            </fieldset>
+            <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
+              <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
+            </fieldset>
+            <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
+          </form>
+          <div class="guest-preview-column">
+            <div id="guest-preview-empty" class="guest-preview-empty"><p class="eyebrow">Private preview</p><h3>See the guest view</h3>
+              <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
+              <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
+            </div><iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+          </div>
+        </div>
+        <div class="guest-resume">
+          <div><h3>Keep your draft</h3><p id="guest-account-note" class="studio-small">Discard this draft after using a shared computer.</p></div>
+          <div class="studio-actions"><button id="guest-sign-in" class="studio-button" type="button">Sign in to save</button><button id="guest-claim" class="studio-button studio-primary" type="button" hidden>Save draft to this account</button><a id="guest-saved-link" class="studio-button" href="/app/" hidden>Open saved draft</a></div>
+        </div>
+        <p id="guest-error" class="studio-notice studio-error" role="alert" hidden></p>
+      </section>
 
       <section id="auth" class="studio-card studio-auth" aria-labelledby="auth-heading" hidden>
         <h2 id="auth-heading" tabindex="-1">Sign in</h2>

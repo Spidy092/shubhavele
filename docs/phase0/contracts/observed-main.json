@@ -1,0 +1,1261 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "observed-main",
+    "version": "0.1.0",
+    "description": "Local review contract. No production server implied. Observed routes use minimum field descriptions only. Provider-owned payloads remain opaque."
+  },
+  "paths": {
+    "/api/auth/capabilities": {
+      "get": {
+        "operationId": "get_api_auth_capabilities",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/get-session": {
+      "get": {
+        "operationId": "get_api_auth_get_session",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/callback/google": {
+      "get": {
+        "operationId": "get_api_auth_callback_google",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "get": {
+        "operationId": "get_api_auth_verify_email",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password/{token}": {
+      "get": {
+        "operationId": "get_api_auth_reset_password_token",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/error": {
+      "get": {
+        "operationId": "get_api_auth_error",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/auth/sign-up/email": {
+      "post": {
+        "operationId": "post_api_auth_sign_up_email",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-in/email": {
+      "post": {
+        "operationId": "post_api_auth_sign_in_email",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-in/social": {
+      "post": {
+        "operationId": "post_api_auth_sign_in_social",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/link-social": {
+      "post": {
+        "operationId": "post_api_auth_link_social",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/request-password-reset": {
+      "post": {
+        "operationId": "post_api_auth_request_password_reset",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "operationId": "post_api_auth_reset_password",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "operationId": "post_api_auth_change_password",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/send-verification-email": {
+      "post": {
+        "operationId": "post_api_auth_send_verification_email",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-out": {
+      "post": {
+        "operationId": "post_api_auth_sign_out",
+        "tags": [
+          "main"
+        ],
+        "summary": "Better Auth adapter. Route and origin restrictions apply.",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/templates": {
+      "get": {
+        "operationId": "get_api_templates",
+        "tags": [
+          "main"
+        ],
+        "summary": "Template list, section types and capability flags",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/webhooks/cashfree": {
+      "post": {
+        "operationId": "post_api_webhooks_cashfree",
+        "tags": [
+          "main"
+        ],
+        "summary": "Nonproduction raw Cashfree event. Verify before parsing.",
+        "parameters": [
+          {
+            "name": "x-webhook-signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations": {
+      "get": {
+        "operationId": "get_api_invitations",
+        "tags": [
+          "main"
+        ],
+        "summary": "List up to 100 owner invitations",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_invitations",
+        "tags": [
+          "main"
+        ],
+        "summary": "Create draft",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "templateId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "templateId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}": {
+      "get": {
+        "operationId": "get_api_invitations_invitationId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Read draft",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_invitations_invitationId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Compare draft version and save",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "draft": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version",
+                  "draft"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/uploads": {
+      "post": {
+        "operationId": "post_api_invitations_invitationId_uploads",
+        "tags": [
+          "main"
+        ],
+        "summary": "Private image upload",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/uploads/{assetId}": {
+      "get": {
+        "operationId": "get_api_invitations_invitationId_uploads_assetId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Private image",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/previews": {
+      "get": {
+        "operationId": "get_api_invitations_invitationId_previews",
+        "tags": [
+          "main"
+        ],
+        "summary": "Issued grants",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_invitations_invitationId_previews",
+        "tags": [
+          "main"
+        ],
+        "summary": "Freeze and issue",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberEmails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "email"
+                    }
+                  },
+                  "idempotencyKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "memberEmails",
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/previews/{grantId}": {
+      "delete": {
+        "operationId": "delete_api_invitations_invitationId_previews_grantId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Revoke",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/orders": {
+      "post": {
+        "operationId": "post_api_invitations_invitationId_orders",
+        "tags": [
+          "main"
+        ],
+        "summary": "Sandbox checkout",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customerPhone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "customerPhone"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/publication": {
+      "get": {
+        "operationId": "get_api_invitations_invitationId_publication",
+        "tags": [
+          "main"
+        ],
+        "summary": "Publication status",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/publish": {
+      "post": {
+        "operationId": "post_api_invitations_invitationId_publish",
+        "tags": [
+          "main"
+        ],
+        "summary": "Queue publish",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idempotencyKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitationId}/unpublish": {
+      "post": {
+        "operationId": "post_api_invitations_invitationId_unpublish",
+        "tags": [
+          "main"
+        ],
+        "summary": "Queue tombstone",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idempotencyKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}": {
+      "get": {
+        "operationId": "get_api_orders_orderId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Read order",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_orders_orderId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Reconcile owner order outside production",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/preview/{invitationId}": {
+      "get": {
+        "operationId": "get_preview_invitationId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Private preview. Shared routes can return a generic unauthenticated shell.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/share-preview/{grantId}": {
+      "get": {
+        "operationId": "get_share_preview_grantId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Private preview. Shared routes can return a generic unauthenticated shell.",
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/share-preview/{grantId}/media/{assetId}": {
+      "get": {
+        "operationId": "get_share_preview_grantId_media_assetId",
+        "tags": [
+          "main"
+        ],
+        "summary": "Private preview. Shared routes can return a generic unauthenticated shell.",
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/i/{publicId}": {
+      "get": {
+        "operationId": "get_i_publicId",
+        "tags": [
+          "guest"
+        ],
+        "summary": "Read current published object only",
+        "parameters": [
+          {
+            "name": "publicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "head": {
+        "operationId": "head_i_publicId",
+        "tags": [
+          "guest"
+        ],
+        "summary": "Read current published object only",
+        "parameters": [
+          {
+            "name": "publicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Cookie",
+        "description": "Transported by browser. Do not copy cookies into documents."
+      },
+      "pass": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

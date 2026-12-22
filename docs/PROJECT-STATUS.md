@@ -1,3 +1,7 @@
+## 2026-12-22 · Phase 0 review candidate
+
+[Development map](phase0/README.md) and [local evidence and blockers](phase0/16-readiness.md). No release approval.
+
 ## 2026-12-20 · Midnight Groove, live playback and replay
 
 - The [local cover](http://localhost:4321/invitations/midnight-groove/) moves on arrival. Opening continues through viewport changes, and **Replay opening** on the ticket repeats the spin. Guests using reduced motion can choose **Play opening**. Scrolling stays locked to the cover until the guest opens or skips. The artist, running order, venue and closing star animate as guests reach them.
@@ -557,3 +561,11 @@ Woodland Birthday, Nam Mane and Little Moon have compact heroes, second-section 
 ## 2026-12-15 — Shubhavele customer invitation journey (local review)
 
 See [implementation and evidence](shubhavele-status.md). Customer drafts, private and gated shared previews, sandbox-protocol payments and independent R2-only delivery are implemented in the review patch. Local checks do not establish live provider, deployment, pricing or production acceptance. Existing demos retain their tracked source; regression checking all their public artwork requires a full clone.
+
+### 22 December 2026 — Naadu guest-first editing, private local review
+
+- `/app/?template=naadu` starts with text editing and a sandboxed on-device preview using the shared guest HTML renderer. Optional text sections can be shown, hidden, reordered, or removed. No image upload, animated-demo parity, structured ceremony editor, share grant, checkout or publishing is provided by the guest editor.
+- Local persistence uses a version and browser lock. Explicit save requires a verified account. The expected account and exact staged claim are retained for retries; an account switch does not claim the draft. The local copy is removed only after an acknowledgement. A browser without safe local persistence remains preview-only.
+- `POST /api/invitations/claim-local` is authenticated, scoped to a verified owner and idempotent by owner and local claim ID. It creates a private invitation with no payments, share grants or blob writes. Later edits are not overwritten by a replay. Deletion/tombstone semantics must be addressed if a hard-delete route is added.
+- Verified on the isolated GitHub-source snapshot: 42-page build; Astro check 0 errors/0 warnings; seven focused Chromium tests (including 320px Naadu, no guest writes, reload, account switch and uncertain save); 44 local customer tests with scripted SQLite plus real local Workerd/D1/R2, synthetic sign-in and mocked checkout. The local integrated test proves a Naadu claim replays into one record, hidden text stays private, and republish keeps the same guest link.
+- No live accounts, hosted Cashfree, public deploy, broader template parity, Firefox, WebKit, physical devices or full UX sign-off. The feature is a partial implementation, not acceptance of a whole phase.

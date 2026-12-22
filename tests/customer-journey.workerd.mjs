@@ -5,7 +5,7 @@ import {build} from 'esbuild';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {readAuthEmail} from '../workers/application/auth-email.mjs';
 
-test('integrated workerd: real password signup and auth, draft, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
+test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
  const origin='https://localhost:8788';
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   BETTER_AUTH_SECRET:'local-journey-synthetic-secret-more-than-thirty-two',AUTH_EMAIL_OUTBOX_KEY:'local-journey-outbox-secret-more-than-thirty-two',
@@ -53,8 +53,18 @@ export default {fetch(req,env,ctx){
   const verified=await readAuthEmail(bindings,outbox);
   const verify=await worker.fetch(verified.url,{redirect:'manual'});assert.ok([200,302,303].includes(verify.status),await verify.clone().text());
   const logged=await request('/api/auth/sign-in/email',{email,password});assert.equal(logged.status,200,await logged.clone().text());cookie=logged.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
-  const created=await request('/api/invitations',{templateId:'classic-ivory'});assert.equal(created.status,201);
+  const identity=(await (await request('/api/auth/get-session')).json()).user;
+  assert.equal(identity.emailVerified,true);
+  const claimInput={templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501234',expectedOwnerId:identity.id,
+   draft:{templateId:'naadu',title:'Naadu private draft fixture',celebrants:'ಮೀರಾ ಮತ್ತು ಕಿರಣ್',
+    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'}]}};
+  const created=await request('/api/invitations/claim-local',claimInput);assert.equal(created.status,201,await created.clone().text());
   let draft=await created.json();const route='/api/invitations/'+draft.id;
+  const retryClaim=await request('/api/invitations/claim-local',claimInput);assert.equal(retryClaim.status,200);
+  assert.equal((await retryClaim.json()).id,draft.id);
+  assert.equal((await (await request('/api/invitations')).json()).invitations.length,1);
+  const privatePreview=await request('/preview/'+draft.id+'/');assert.equal(privatePreview.status,200);
+  const html=await privatePreview.text();assert.match(html,/Naadu private draft fixture/);assert.doesNotMatch(html,/Private rehearsal fixture/);
   const save=async title=>{const r=await request(route,{version:draft.version,draft:{...draft.draft,title,eventDate:'2027-01-30',venue:'Synthetic Hall'}},'PUT');assert.equal(r.status,200);draft=await r.json();};
   await save('Invitation fixture before payment');
   const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
@@ -75,6 +85,7 @@ export default {fetch(req,env,ctx){
   assert.equal((await(await request(route+'/publication')).json()).url,published.url);
   const start=performance.now();const guestBody=await (await guest.fetch(origin+published.url)).text();
   assert.match(guestBody,/Second draft stays private until republished/);
+  assert.doesNotMatch(guestBody,/Private rehearsal fixture/);
   t.diagnostic('Local workerd guest response including complete body: '+(performance.now()-start).toFixed(1)+' ms wall; not deployed CPU.');
   const largest=Array.from({length:32},(_,i)=>({id:'section-'+i,type:'text',title:'H'.repeat(160),text:'&'.repeat(1500),enabled:true}));
   const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',sections:largest}},'PUT');

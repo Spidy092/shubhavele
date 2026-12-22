@@ -1,0 +1,6 @@
+id,scope,issue,closure,status
+TD01,DEV-27,Main and studio sessions disconnected,Pass real Worker identity contract and dual role tests,Open
+TD02,DEV-02,"SQL constrains credits, duration and recipients",Migrate without resetting previously spent slots,Open
+TD03,DEV-29,Full build and hosted CI not reproduced,Reproduce pinned baseline and browser evidence,Open
+TD04,DEV-06,Sandbox-only provider and schema,Isolated live cutover and recovery evidence,Open
+TD05,DEV-03,Shared renderer differs from demos,Per-design manifest and paired visual acceptance,Open

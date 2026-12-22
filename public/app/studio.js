@@ -16,6 +16,17 @@ const oauthError = params.has('error') && !resetRequested;
 const preferredTemplate = params.get('template') || params.get('templateId');
 const initialInvite = params.get('invitation') || params.get('invite');
 const returnedOrder = params.get('order_id') || params.get('orderId');
+const guestNaadu = preferredTemplate === 'naadu' && !resetRequested && !returnedOrder && !initialInvite;
+function guestSession() {
+  const panel = $('guest-workspace');
+  if (!panel) return;
+  panel.dataset.sessionState = state.user ? (state.user.emailVerified ? 'verified' : 'unverified')
+    : state.auth.google || state.auth.password ? 'signed-out' : 'unavailable';
+  panel.dataset.accountId = state.user?.id || '';
+  panel.dataset.accountEmail = state.user?.email || '';
+  panel.dispatchEvent(new Event('guest-session'));
+}
+
 for (const key of ['token', 'error', 'error_description']) params.delete(key);
 if (resetToken || oauthError || resetRequested) {
   const search = params.toString();
@@ -151,7 +162,7 @@ function setAuthMode(mode, focus = true) {
 async function authRequest(route, json) { return api('/api/auth/' + route, { method: 'POST', json }); }
 async function googleSignIn(link = false) {
   const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
-    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/',
+    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/',
     disableRedirect: true,
   });
   const url = googleUrl(result?.url);
@@ -165,7 +176,7 @@ async function authSubmit(e) {
   await busy($('auth-submit'), async () => {
     const msg = $('auth-result');
     msg.textContent = '';
-    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/';
+    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/';
     try {
       if (state.mode === 'signin') {
         await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
@@ -208,8 +219,9 @@ async function loadSession() {
   show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
   show($('sign-out'), Boolean(state.user));
-  show($('auth'), !state.user);
+  show($('auth'), !state.user && (!guestNaadu || oauthError));
   show($('workspace'), Boolean(state.user?.emailVerified));
+  guestSession();
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.dirty = false;
     show($('account'), false);
@@ -889,9 +901,9 @@ document.addEventListener('click', (event) => {
     else if (action === 'sign-out') {
       if (!(await ensureSaved())) return;
       await authRequest('sign-out', {});
-      location.assign('/app/');
+      location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
     } else if (action === 'resend-account' && state.user?.email) {
-      await authRequest('send-verification-email', { email: state.user.email, callbackURL: '/app/' });
+      await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
     } else if (action === 'open-invite' && id) await selectInvitation(id);
     else if (action === 'conflict-reload') await resolveConflict('reload');
@@ -908,6 +920,11 @@ document.addEventListener('click', (event) => {
       } catch { tell('status', 'Clipboard access is unavailable. Open the link and copy it from your address bar.'); }
     }
   });
+});
+$('guest-workspace')?.addEventListener('guest-request-sign-in', () => {
+  if (!guestNaadu || state.user || (!state.auth.password && !state.auth.google)) return;
+  show($('auth'), true);
+  setAuthMode('signin');
 });
 $('auth-form').addEventListener('submit', authSubmit);
 $('create-invite').addEventListener('submit', createInvite);
@@ -956,7 +973,8 @@ async function init() {
   state.auth = { google: capabilities?.google === true, password: capabilities?.password === true };
   if (!state.auth.google && !state.auth.password) {
     show($('studio-boot'), false);
-    tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
+    guestSession();
+    if (!guestNaadu) tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
     return;
   }
   await loadCatalogue();

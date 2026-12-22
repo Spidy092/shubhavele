@@ -1,0 +1,61 @@
+import {modes,esc,sanitize,safePhoto,artwork,missing,dateTitle} from './designs.js';
+import {createExport,bookletPages} from './exports.js';
+const MODE_KEY='stationery-mode-v1', key=m=>'stationery-document-v1:'+m;
+function fileName(s){return String(s).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,65)||'wedding'}
+async function localImage(src){
+ const im=new Image();im.src=src;await im.decode();
+ const ratio=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*ratio));c.height=Math.max(1,Math.round(im.naturalHeight*ratio));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const result=c.toDataURL('image/jpeg',.8);if(!safePhoto(result))throw Error('Please choose a smaller portrait.');return result;
+}
+export function mountInvites(root,ctx){
+ const sessionDrafts=new Map();const initial=ctx.load(MODE_KEY,'invitation');let mode=Object.hasOwn(modes,initial)?initial:'invitation',d=sanitize(ctx.load(key(mode),{}),ctx.project,mode),busy=false,alive=true,change=0;
+ const $=s=>root.querySelector(s);const note=m=>{if(!alive)return;const el=$('.inv-status');if(el)el.textContent=m;ctx.announce?.(m)};
+ function save(){let version=++change;sessionDrafts.set(mode,structuredClone(d));try{let result=ctx.save(key(mode),structuredClone(d));Promise.resolve(result).then(()=>{if(alive&&change===version) $('.inv-savemark').textContent='Draft saved'}).catch(()=>{if(alive&&change===version){$('.inv-savemark').textContent='Not saved';note('Could not save this draft. Keep the tab open and download a copy.')}})}catch(e){$('.inv-savemark').textContent='Not saved';note('Draft not saved. Keep this tab open and download a copy.')}}
+ const fld=(label,f,type,n,placeholder='')=>'<label><span>'+label+'</span><input data-field="'+f+'" type="'+type+'" maxlength="'+n+'" value="'+esc(d[f])+'" placeholder="'+esc(placeholder)+'"></label>';
+ function layout(){
+ const m=modes[mode],part=d.mode==='date'?'Postcard':d.mode==='card'?'Printed invitation':'Invitation';
+ root.innerHTML='<div class="inv-module"><header class="inv-heading"><div><p class="inv-kicker">PAPER &amp; MOTION &nbsp; / &nbsp; STUDIO EDITIONS</p><h2>Stationery desk</h2><p>Design the invitation, announce the date, or send a card to print.</p></div><span class="inv-savemark" role="status">Project draft</span></header><div class="inv-modes" role="group" aria-label="Choose a stationery product">'+Object.entries(modes).map(([id,x])=>'<button data-mode="'+id+'" aria-pressed="'+(id===mode)+'"><span>'+x.edition+'</span>'+x.title+'</button>').join('')+'</div><div class="inv-grid"><section class="inv-stage" aria-label="Card preview"><div class="inv-proofhead"><span>DESIGN PROOF &nbsp; / &nbsp; '+m.edition+'</span><span>5 × 7 IN</span></div><div class="inv-artboard" data-theme="'+mode+'"><div class="inv-art"></div></div><div class="inv-proofcaption"><div><b>'+m.name+'</b><small>'+m.line+'</small></div>'+(mode!=='card'?'<button data-act="replay">Replay motion</button>':'')+'</div><details class="inv-enclosures"><summary>Guest details &amp; print enclosures</summary><div class="inv-extra"></div></details></section><section class="inv-controls" aria-label="Edit stationery"><header><p class="inv-kicker">'+part.toUpperCase()+' &nbsp; / &nbsp; PERSONALISE</p><h3>Make it theirs.</h3></header><div class="inv-fields"><div class="inv-pair">'+fld('First name','one','text',64,'First name')+fld('Second name (optional)','two','text',64,'Second name')+'</div><div class="inv-pair">'+fld('Event date','date','date',10)+fld('Time (optional)','time','time',5)+'</div>'+fld('Venue (optional)','venue','text',110,'Venue and city')+'<label><span>Guest note (optional)</span><textarea data-field="message" rows="3" maxlength="240" placeholder="Add a welcome or a note for guests">'+esc(d.message)+'</textarea></label></div><details class="inv-opt"><summary>Portrait &amp; artwork</summary><p>The full design works without a portrait. Add a JPEG, PNG or WebP, or choose a couple-approved photo.</p><label class="inv-file"><span>Upload portrait</span><input type="file" accept="image/jpeg,image/png,image/webp" data-photo></label><div class="inv-inline"><button data-act="approved">Choose approved photo</button><button data-act="removePhoto">Remove portrait</button></div><div class="inv-approved"></div>'+(mode!=='card'?'<label class="inv-check"><input type="checkbox" data-motion '+(d.motion?'checked':'')+'> Animate the guest opening</label>':'')+'</details><details class="inv-opt inv-program"><summary>Programme <span class="inv-count"></span></summary><p>Add a ceremony, time and place to the guest invitation and PDF enclosure. The PNG stays a single card front.</p><div class="inv-rows"></div><button data-act="addEvent">+ Add ceremony</button></details><section class="inv-delivery"><h4>Export stationery</h4><div class="inv-exports"><button class="inv-main" data-out="pdf">Download PDF</button><button data-out="png">Download PNG</button>'+(mode!=='card'?'<button data-out="html">Download guest HTML</button>':'')+'</div><p>PDF: 5 × 7 in, 300 ppi, RGB, no bleed. HTML opens offline; it does not create a hosted link.</p><p class="inv-status" role="status"></p></section></section></div></div>';
+ preview();rows();
+ }
+ function rows(){const e=$('.inv-rows');e.innerHTML=d.events.map((v,i)=>'<fieldset><legend>Ceremony '+(i+1)+'</legend>'+[['title','Ceremony name',75],['when','Date and time',80],['where','Location',100]].map(([f,l,n])=>'<label><span>'+l+'</span><input data-event="'+i+'" data-part="'+f+'" value="'+esc(v[f])+'" maxlength="'+n+'"></label>').join('')+'<div class="inv-inline"><button data-act="up" data-i="'+i+'" '+(i===0?'disabled':'')+'>Move up</button><button data-act="down" data-i="'+i+'" '+(i===d.events.length-1?'disabled':'')+'>Move down</button><button data-act="removeEvent" data-i="'+i+'">Remove</button></div></fieldset>').join('');$('.inv-count').textContent=d.events.length?'· '+d.events.length:''}
+ function preview(replay=false){
+ $('.inv-art').innerHTML=artwork(d);$('.inv-art').classList.remove('moving');if(replay&&d.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){void $('.inv-art').offsetWidth;$('.inv-art').classList.add('moving')}
+ const extra=$('.inv-extra');const ev=d.events.filter(x=>x.title.trim());
+ extra.innerHTML='<b>'+esc([d.one,d.two].filter(Boolean).join(' & '))+'</b><p>'+esc([dateTitle(d.date),d.time,d.venue].filter(Boolean).join(' · '))+'</p>'+(d.message?'<p>'+esc(d.message)+'</p>':'')+ev.map(x=>'<p><strong>'+esc(x.title)+'</strong><br>'+esc([x.when,x.where].filter(Boolean).join(' · '))+'</p>').join('')+'<small>'+ (1+bookletPages(d).length)+' PDF page(s) including the card front.</small>';
+ const rm=$('[data-act=removePhoto]');if(rm)rm.disabled=!d.photo;
+ const rep=$('[data-act=replay]');if(rep)rep.disabled=!d.motion;
+ }
+ function input(e){
+ let t=e.target;if(t.matches('[data-field]')){d[t.dataset.field]=t.value;save();preview()}else if(t.matches('[data-event]')){const row=d.events[Number(t.dataset.event)];if(row){row[t.dataset.part]=t.value;save();preview()}}
+ }
+ async function changeInput(e){const t=e.target;if(t.matches('[data-motion]')){d.motion=t.checked;save();preview()}
+ if(!t.matches('[data-photo]')||!t.files?.length)return;
+ const f=t.files[0],oldMode=mode;t.value='';if(f.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){note('Choose a JPEG, PNG or WebP under 12 MB.');return}
+ const url=URL.createObjectURL(f);
+ try{const val=await localImage(url);if(alive&&oldMode===mode){d.photo=val;save();preview();note('Portrait added to this design.')}}catch{note('That image could not be opened. Try a JPEG, PNG or WebP.')}finally{URL.revokeObjectURL(url)}}
+ async function click(e){
+ let b=e.target.closest('button');if(!b||!root.contains(b))return;
+ if(b.dataset.mode){
+ mode=b.dataset.mode;d=sanitize(sessionDrafts.get(mode)??ctx.load(key(mode),{}),ctx.project,mode);try{ctx.save(MODE_KEY,mode)}catch{}layout();$('[data-mode="'+mode+'"]').focus();return;
+ }
+ const act=b.dataset.act,i=Number(b.dataset.i);
+ if(act==='addEvent'){if(d.events.length>=60){note('This document already has 60 ceremonies.');return}d.events.push({title:'',when:'',where:''});save();rows();preview();$('.inv-rows fieldset:last-child input').focus();}
+ if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();$('.inv-rows [data-event="'+j+'"]').focus();}}
+ if(act==='removeEvent'&&d.events[i]){d.events.splice(i,1);save();rows();preview();$('[data-act=addEvent]').focus()}
+ if(act==='removePhoto'){d.photo='';save();preview();note('Portrait removed.')}
+ if(act==='replay'){preview(true);if(matchMedia('(prefers-reduced-motion: reduce)').matches)note('Your device requests reduced motion. The final artwork is shown.');}
+ if(act==='approved'){
+  const hold=mode;try{const pics=await ctx.getApprovedPhotos?.()||[];if(!alive||hold!==mode)return;
+  const area=$('.inv-approved');area.replaceChildren();if(!pics.length){note('No couple-approved photos in this project yet. You can upload a portrait instead.');return}
+  const safe=pics.filter(p=>{try{if(!p?.src)return false;const u=new URL(p.src,location.href);return /^data:image\/(jpeg|png|webp);base64,/i.test(p.src)||((u.protocol==='blob:'||/^https?:$/.test(u.protocol))&&u.origin===location.origin)}catch{return false}});
+  if(!safe.length){note('Approved files have no images available in this workspace.');return}
+  for(const p of safe){const pick=document.createElement('button');pick.type='button';pick.textContent=[p.name||'Approved portrait',p.ceremony||'No ceremony',String(p.id||'').slice(-12)].filter(Boolean).join(' · ');pick.addEventListener('click',async()=>{try{const val=await localImage(p.src);if(hold===mode&&alive){d.photo=val;save();preview();area.replaceChildren();note('Approved portrait added.')}}catch{note('Could not open that photo. Upload it from your device instead.')}});area.append(pick)}
+  }catch{note('The approved list could not be opened.')}
+ }
+ if(b.dataset.out&&!busy){const issue=missing(d);if(issue){note(issue);$(d.one.trim()?'[data-field=date]':'[data-field=one]').focus();return}
+ const captured=structuredClone(d),type=b.dataset.out;busy=true;b.disabled=true;
+ try{const content=await createExport(captured,type);if(!alive)return;const u=URL.createObjectURL(content);const a=document.createElement('a');a.href=u;a.download=fileName([captured.one,captured.two].filter(Boolean).join('-'))+'-'+captured.mode+'.'+type;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);note(type.toUpperCase()+' download prepared.')}catch{note('The file could not be exported. The draft has not changed.')}finally{b.disabled=false;busy=false}}
+ }
+ layout();root.addEventListener('input',input);root.addEventListener('change',changeInput);root.addEventListener('click',click);
+ return ()=>{alive=false;root.removeEventListener('input',input);root.removeEventListener('change',changeInput);root.removeEventListener('click',click)};
+}

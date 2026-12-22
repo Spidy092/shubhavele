@@ -1,0 +1,33 @@
+// Minimal PDF 1.4 writer: one RGB JPEG per A4-landscape viewing-proof page.
+// No external font, image server, print driver, or third-party library.
+export function pdfFromJpegs(pages) {
+ if(!pages.length)throw Error('Cannot export an empty proof.');
+ const bytes=s=>new TextEncoder().encode(s),chunks=[],offsets=[0];let length=0;
+ const push=s=>{const a=typeof s==='string'?bytes(s):s;chunks.push(a);length+=a.length;};
+ const obj=(n,run)=>{offsets[n]=length;push(n+' 0 obj\n');run();push('\nendobj\n');};
+ push('%PDF-1.4\n%');push(new Uint8Array([0xf0,0xf0,0xf0,0xf0]));push('\n');
+ obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>push('<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>'));
+ pages.forEach(({width,height,jpeg},i)=>{const id=3+i*3,img=id+1,content=id+2;
+  obj(id,()=>push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /PhotoProof '+img+' 0 R >> >> /Contents '+content+' 0 R >>'));
+  obj(img,()=>{push('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');push(jpeg);push('\nendstream');});
+  const ops='q 841.89 0 0 595.28 0 0 cm /PhotoProof Do Q';obj(content,()=>push('<< /Length '+ops.length+' >>\nstream\n'+ops+'\nendstream'));
+ });
+ const xref=length;push('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(const x of offsets.slice(1))push(String(x).padStart(10,'0')+' 00000 n \n');
+ push('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');return new Blob(chunks,{type:'application/pdf'});
+}
+export async function renderPages(proof,drawBook,host) {
+ const size=[1684,1191],pages=[],staging=document.createElement('div');staging.setAttribute('aria-hidden','true');staging.style.cssText='position:fixed;left:-12000px;top:0;pointer-events:none;width:800px;';host.append(staging);
+ try{for(const [si,s] of proof.snapshot.spreads.entries()){
+  staging.innerHTML=drawBook(s);const book=staging.firstElementChild,imgs=[...book.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.decode()));
+  const r=book.getBoundingClientRect(),c=document.createElement('canvas');[c.width,c.height]=size;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+  const factor=Math.min((c.width-112)/r.width,(c.height-206)/r.height),l=(c.width-r.width*factor)/2,t=101+(c.height-206-r.height*factor)/2;
+  const fit=(text,x,y,max,font,color)=>{g.font=font;g.fillStyle=color;g.fillText(text,x,y,max);};fit(proof.snapshot.title,55,60,1180,'38px Georgia, serif','#29362e');fit('PROOF  '+String(proof.number).padStart(2,'0'),1410,55,210,'bold 23px sans-serif','#79513e');
+  g.fillStyle='#fffdf8';g.fillRect(l,t,r.width*factor,r.height*factor);
+  for(const img of imgs){const f=img.parentElement.getBoundingClientRect(),{naturalWidth:w,naturalHeight:h}=img;const scale=Math.max(f.width/w,f.height/h),sw=f.width/scale,sh=f.height/scale,pos=img.style.objectPosition.split(' ').map(x=>parseFloat(x)/100);
+   g.drawImage(img,(w-sw)*pos[0],(h-sh)*pos[1],sw,sh,l+(f.x-r.x)*factor,t+(f.y-r.y)*factor,f.width*factor,f.height*factor);}
+  g.strokeStyle='#b8b2a5';g.lineWidth=1;g.strokeRect(l,t,r.width*factor,r.height*factor);
+  fit('SPREAD '+(si+1)+' / '+proof.snapshot.spreads.length+'  ·  '+(s.title||'Untitled spread'),55,1130,1070,'bold 22px sans-serif','#3a493e');
+  fit('A4 viewing proof  /  not a print-lab master',1095,1130,534,'19px sans-serif','#47584d');const blob=await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Page export failed.')),'image/jpeg',.93));
+  pages.push({width:c.width,height:c.height,jpeg:new Uint8Array(await blob.arrayBuffer())});
+ }return pdfFromJpegs(pages);}finally{staging.remove();}
+}

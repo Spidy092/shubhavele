@@ -1,0 +1,41 @@
+database,child,fk_id,component,child_key,parent,parent_key,on_update,on_delete
+application,account,0,0,userId,user,id,NO ACTION,CASCADE
+application,entitlements,0,0,order_id,payment_orders,id,NO ACTION,NO ACTION
+application,entitlements,1,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,media,0,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,payment_captures,0,0,order_id,payment_orders,id,NO ACTION,NO ACTION
+application,payment_orders,0,0,revision_id,revisions,id,NO ACTION,NO ACTION
+application,payment_orders,1,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,preview_grants,0,0,revision_id,revisions,id,NO ACTION,NO ACTION
+application,preview_grants,1,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,publication_jobs,0,0,revision_id,revisions,id,NO ACTION,NO ACTION
+application,publication_jobs,1,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,publication_live,0,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,revisions,0,0,invitation_id,invitations,id,NO ACTION,NO ACTION
+application,session,0,0,userId,user,id,NO ACTION,CASCADE
+photography,photo_clients,0,0,studio_id,photo_studios,id,NO ACTION,NO ACTION
+photography,photo_couple_final,0,0,studio_id,photo_review_grants,studio_id,NO ACTION,NO ACTION
+photography,photo_couple_final,0,1,gallery_id,photo_review_grants,gallery_id,NO ACTION,NO ACTION
+photography,photo_couple_final,0,2,version,photo_review_grants,version,NO ACTION,NO ACTION
+photography,photo_couple_final,0,3,grant_id,photo_review_grants,id,NO ACTION,NO ACTION
+photography,photo_galleries,0,0,studio_id,photo_projects,studio_id,NO ACTION,NO ACTION
+photography,photo_galleries,0,1,project_id,photo_projects,id,NO ACTION,NO ACTION
+photography,photo_gallery_approvals,0,0,studio_id,photo_studio_memberships,studio_id,NO ACTION,NO ACTION
+photography,photo_gallery_approvals,0,1,created_by,photo_studio_memberships,subject,NO ACTION,NO ACTION
+photography,photo_gallery_approvals,1,0,studio_id,photo_gallery_revisions,studio_id,NO ACTION,NO ACTION
+photography,photo_gallery_approvals,1,1,gallery_id,photo_gallery_revisions,gallery_id,NO ACTION,NO ACTION
+photography,photo_gallery_approvals,1,2,version,photo_gallery_revisions,version,NO ACTION,NO ACTION
+photography,photo_gallery_revisions,0,0,studio_id,photo_studio_memberships,studio_id,NO ACTION,NO ACTION
+photography,photo_gallery_revisions,0,1,created_by,photo_studio_memberships,subject,NO ACTION,NO ACTION
+photography,photo_gallery_revisions,1,0,studio_id,photo_galleries,studio_id,NO ACTION,NO ACTION
+photography,photo_gallery_revisions,1,1,gallery_id,photo_galleries,id,NO ACTION,NO ACTION
+photography,photo_projects,0,0,studio_id,photo_clients,studio_id,NO ACTION,NO ACTION
+photography,photo_projects,0,1,client_id,photo_clients,id,NO ACTION,NO ACTION
+photography,photo_proofs,0,0,studio_id,photo_galleries,studio_id,NO ACTION,NO ACTION
+photography,photo_proofs,0,1,gallery_id,photo_galleries,id,NO ACTION,NO ACTION
+photography,photo_review_grants,0,0,studio_id,photo_studio_memberships,studio_id,NO ACTION,NO ACTION
+photography,photo_review_grants,0,1,created_by,photo_studio_memberships,subject,NO ACTION,NO ACTION
+photography,photo_review_grants,1,0,studio_id,photo_gallery_revisions,studio_id,NO ACTION,NO ACTION
+photography,photo_review_grants,1,1,gallery_id,photo_gallery_revisions,gallery_id,NO ACTION,NO ACTION
+photography,photo_review_grants,1,2,version,photo_gallery_revisions,version,NO ACTION,NO ACTION
+photography,photo_studio_memberships,0,0,studio_id,photo_studios,id,NO ACTION,NO ACTION

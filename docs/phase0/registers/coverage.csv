@@ -1,0 +1,59 @@
+number,area,primary_path,relative_status
+1,Product requirements,baseline/PRD-v3.md,Reference or draft
+2,Architecture,baseline/Architecture-v3.md,Reference or draft
+3,Development backlog,baseline/Backlog-v3.csv,Reference or draft
+4,Implementation gaps,baseline/171-Audit.csv,Reference or draft
+5,Development roadmap,registers/phases.csv,Reference or draft
+6,Agent instructions,01-agents.md,Reference or draft
+7,Repository index,README.md,Reference or draft
+8,Architecture decisions,04-decisions.md,Reference or draft
+9,Software requirements,tickets,Reference or draft
+10,Database design and ER,contracts/ER.md,Reference or draft
+11,Data dictionary,contracts/columns.csv,Reference or draft
+12,OpenAPI specification,06-interfaces.md,Reference or draft
+13,Roles and permissions,contracts/role-policy.csv,Reference or draft
+14,Business rule and configuration register,registers/decisions.csv,Reference or draft
+15,Journeys and workflows,07-states.md,Reference or draft
+16,Module ownership,01-agents.md,Reference or draft
+17,Environment setup,02-environment.md,Reference or draft
+18,Coding standards,01-agents.md,Reference or draft
+19,Testing and acceptance matrix,registers/scenarios.csv,Reference or draft
+20,Security and privacy,12-security.md,Reference or draft
+21,Task and handoff template,baseline/AI-Development-Guide.md,Reference or draft
+22,Branch and review strategy,01-agents.md,Reference or draft
+23,Design system,08-experience.md,Reference or draft
+24,Component specifications,08-experience.md,Reference or draft
+25,Template engine,09-creative.md,Reference or draft
+26,Motion and rendering,09-creative.md,Reference or draft
+27,Media processing,10-photography.md,Reference or draft
+28,Payments and subscriptions,11-commerce.md,Reference or draft
+29,Hosting and domains,baseline/PRD-v3.md,Reference or draft
+30,Studio workflow,08-experience.md,Reference or draft
+31,Static invitation editor,09-creative.md,Reference or draft
+32,Digital albums,09-creative.md,Reference or draft
+33,Camera compatibility,registers/cameras.csv,Blank record awaiting real evidence
+34,Desktop synchronization,10-photography.md,Reference or draft
+35,Model evaluation,registers/models.csv,Blank record awaiting real evidence
+36,Biometric privacy,12-security.md,Reference or draft
+37,Cloud costs,registers/bookings.csv,Blank record awaiting real evidence
+38,Provider integrations,registers/providers.csv,Blank record awaiting real evidence
+39,Open source license register,registers/lock-inventory.csv,"Extracted inventory, qualification pending"
+40,Event recovery,10-photography.md,Reference or draft
+41,Deployment and CI,14-operations.md,Reference or draft
+42,Backup and recovery,14-operations.md,Reference or draft
+43,Monitoring,14-operations.md,Reference or draft
+44,Incident response,14-operations.md,Reference or draft
+45,Performance evidence,registers/metrics.csv,Blank record awaiting real evidence
+46,Security verification,16-readiness.md,Partial local verification
+47,UAT checklist,registers/execution.csv,Blank record awaiting real evidence
+48,Release and rollback,14-operations.md,Reference or draft
+49,User and studio support,15-support.md,Reference or draft
+50,Environment and provider inventory,registers/binding-references.csv,"Extracted inventory, qualification pending"
+51,Progress,registers/work.csv,Reference or draft
+52,Change log,registers/changes.csv,Reference or draft
+53,Issues,registers/defects.csv,Reference or draft
+54,Technical debt,registers/debt.csv,Reference or draft
+55,Agent handoffs,registers/handoffs.csv,Blank record awaiting real evidence
+56,Requirements traceability,registers/work.csv,Reference or draft
+57,Test execution,evidence/quick.log,Partial local verification
+58,Release record,registers/release.csv,Blank record awaiting real evidence

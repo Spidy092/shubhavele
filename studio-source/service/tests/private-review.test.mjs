@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import {before,after,test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {deflateSync} from 'node:zlib';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+const base='https://photos.example.test', dig=(x)=>Buffer.from(x), place='photo-service', calls=[];
+let mf,db,bucket;
+before(async()=>{
+ const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')})));
+ mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:place,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://accounts.example.test'},serviceBindings:{IDENTITY(request){
+ assert.equal(request.url,'https://accounts.example.test/api/auth/get-session');assert.equal(request.method,'GET');assert.equal(request.headers.has('x-test-session'),false);
+ const cookie=request.headers.get('cookie')||'',who=({team:'operator-id',a:'photographer-a',b:'photographer-b',pending:'unconfirmed'})[cookie.slice(2)];
+ return Response.json(who?{user:{id:who,emailVerified:who!=='unconfirmed'},session:{userId:who,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null);
+ }},outboundService:'no-egress'},{name:'no-egress',compatibilityDate:'2026-12-01',modules:true,script:"export default {fetch(r,e){return e.SINK.fetch(r)}}",serviceBindings:{SINK(r){calls.push(r.url);return new Response('No network',{status:502})}}}]}));
+ db=await mf.getD1Database('DB',place);bucket=await mf.getR2Bucket('PROOFS',place);
+ for(const file of ['0001_photo_studio.sql','0002_private_review.sql']){const sql=await readFile(new URL('../migrations/'+file,import.meta.url),'utf8');const stmts=sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean);await db.batch(stmts.map(q=>db.prepare(q)))}
+ await db.prepare("INSERT INTO photo_team_operators VALUES('operator-id',1)").run();
+});
+after(async()=>{if(mf)await mf.dispose();assert.deepEqual(calls,[])});
+async function req(path,opt={}){const {who,token,method='GET',body,raw,ctype='image/png',status=200}=opt;
+ const res=await mf.dispatchFetch(base+path,{method,headers:{...(who?{Cookie:'s='+who}:{}),...(token?{Authorization:'Bearer '+token}:{}),...(method!=='GET'?{Origin:base}:{}),...(body===undefined?{}:{'content-type':'application/json'}),...(raw?{'content-type':ctype}:{})},body:raw??(body===undefined?undefined:JSON.stringify(body))});
+ assert.match(res.headers.get('cache-control')||'',/no-store/);const content=res.headers.get('content-type')?.includes('json')?await res.json():Buffer.from(await res.arrayBuffer());
+ assert.ok([status].flat().includes(res.status),method+' '+path+' expected '+status+' returned '+res.status+': '+JSON.stringify(content));return {content,status:res.status};
+}
+async function tree(n){
+ const ref='purchase-'+n,owner='photographer-a';await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(ref,owner).run();
+ const post=(path,body,status=201,who='a')=>req(path,{who,body,method:'POST',status}).then(r=>r.content);
+ const studio=await post('/api/team/studios',{name:'Studio '+n,purchaseReference:ref,ownerSubject:owner},201,'team');
+ const path='/api/studios/'+studio.id,c=await post(path+'/clients',{name:'Fictional couple'}),p=await post(path+'/projects',{clientId:c.id,name:n}),g=await post(path+'/galleries',{projectId:p.id,name:'Ceremonies'}),gal=path+'/galleries/'+g.id;
+ await post(gal+'/revisions',{expectedVersion:0,items:[{assetId:'A',fileName:'same.png'},{assetId:'B',fileName:'same.png'}]});
+ const grant=(role)=>post(gal+'/grants',{role,expiresInHours:24,version:1});
+ return {gal,grant,post,studio};
+}
+const hexcrc=(buf)=>{let n=0xffffffff;for(const b of buf){n^=b;for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1}return(n^0xffffffff)>>>0};
+function png(){const chunk=(str,data)=>{const h=Buffer.from(str),head=Buffer.alloc(4),check=Buffer.alloc(4);head.writeUInt32BE(data.length);check.writeUInt32BE(hexcrc(Buffer.concat([h,data])));return Buffer.concat([head,h,data,check])};const ihdr=Buffer.from([0,0,0,1,0,0,0,1,8,2,0,0,0]);return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('tEXt',Buffer.from('Caption\0Unshared location')),chunk('IDAT',deflateSync(Buffer.from([0,150,12,49]))),chunk('IEND',Buffer.alloc(0))])}
+test('unsigned, unverified and unpurchased accounts cannot provision; purchased staff records create one studio',async()=>{
+ await req('/api/session',{status:401});await req('/api/session',{who:'pending',status:401});
+ assert.equal((await req('/api/session',{who:'a'})).content.teamAdmin,false);
+ const path='/api/team/studios',body={name:'Unpurchased',ownerSubject:'photographer-a',purchaseReference:'not-recorded'};
+ await req(path,{who:'a',method:'POST',body,status:403});await req(path,{who:'team',method:'POST',body,status:409});
+ const {studio}=await tree('provision');assert.equal((await req('/api/session',{who:'a'})).content.studios.some(s=>s.id===studio.id),true);
+});
+test('private PNG upload strips metadata and stays specific to revision, gallery and authenticated reviewer',async()=>{
+ const {gal,grant}=await tree('media'),f=await grant('family');
+ await req(gal+'/proofs/A',{who:'b',method:'PUT',raw:png(),status:404});
+ await req(gal+'/proofs/not-in-gallery',{who:'a',method:'PUT',raw:png(),status:404});
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:dig('Not a PNG'),status:422});
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),ctype:'image/jpeg',status:415});
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:Buffer.alloc(4*1024*1024+1),status:413});
+ const uploaded=(await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:201})).content;assert.equal(uploaded.assetId,'A');
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:409});
+ const {content}=await req('/api/review/proofs/A',{token:f.token});assert.ok(content.subarray(0,8).equals(png().subarray(0,8)));assert.ok(!content.includes('Unshared location')&&!content.includes('tEXt'));
+ await req('/api/review/proofs/A',{status:401});const other=await tree('other-gallery-media'),otherGrant=await other.grant('family');
+ await req('/api/review/proofs/A',{token:otherGrant.token,status:404});
+ assert.equal((await req('/api/review',{token:f.token})).content.items[0].hasProof,true);
+ const privateRows=await db.prepare('SELECT token_digest FROM photo_review_grants WHERE id=?').bind(f.id).first();assert.equal(privateRows.token_digest.length,64);assert.notEqual(privateRows.token_digest,f.token);
+ const inventory=await bucket.list();assert.ok(inventory.objects.some(object=>object.key.startsWith('proofs/')));
+});
+test('family recommends, couple reviews aggregated picks and freezes the exact revision, studio sees immutable final',async()=>{
+ const {gal,grant}=await tree('family-couple'),f=await grant('family'),c=await grant('couple');
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:201});
+ const put=(token,ids,e,status)=>req('/api/review/picks',{token,method:'PUT',body:{expectedEdition:e,selectedAssetIds:ids},status});
+ await put(f.token,['B'],0,200);await put(f.token,['A'],0,409);await put(c.token,['unknown'],0,400);
+ assert.deepEqual((await req('/api/review',{token:c.token})).content.familyCounts,{B:1});
+ await req('/api/review/approve',{token:f.token,method:'POST',body:{expectedEdition:1},status:403});
+ await put(c.token,['A'],0,200);const approve=(status)=>req('/api/review/approve',{token:c.token,method:'POST',body:{expectedEdition:1},status});
+ assert.deepEqual((await approve(201)).content.approval.assetIds,['A']);assert.equal((await approve(200)).content.approval.version,1);
+ assert.deepEqual((await req(gal+'/couple-approval',{who:'a'})).content.approval.assetIds,['A']);assert.equal((await req('/api/review',{token:f.token})).content.approval,null);
+ await put(c.token,['B'],1,409);await put(f.token,[],1,409);
+});
+test('competing couple sessions yield exactly one authoritative final; double-save conflict preserves orientation',async()=>{
+ const {grant,gal}=await tree('race'),a=await grant('couple'),b=await grant('couple');
+ for(const aid of ['A','B'])await req(gal+'/proofs/'+aid,{who:'a',method:'PUT',raw:png(),status:201});
+ const pick=(t,ids,ed,status)=>req('/api/review/picks',{method:'PUT',body:{expectedEdition:ed,selectedAssetIds:ids},token:t,status});
+ const concurrent=await Promise.all([pick(a.token,['A'],0,[200,409]),pick(a.token,['B'],0,[200,409])]);assert.deepEqual(concurrent.map(x=>x.status).sort(),[200,409]);await pick(b.token,['B'],0,200);
+ const result=await Promise.all([a,b].map(v=>req('/api/review/approve',{method:'POST',token:v.token,body:{expectedEdition:1},status:[201,409]})));
+ assert.deepEqual(result.map(v=>v.status).sort(),[201,409]);
+});
+test('staff revocation, expiry and changing the gallery version stop a recipient; token cannot act as staff',async()=>{
+ const {gal,grant,post}=await tree('closure'),a=await grant('family'),b=await grant('family'),c=await grant('couple');
+ assert.ok((await req(gal+'/grants',{who:'a'})).content.grants.every(g=>!g.token&&!g.token_digest));
+ await req(gal+'/grants/'+a.id,{method:'DELETE',who:'a'});await req('/api/review',{token:a.token,status:404});
+ await db.prepare('UPDATE photo_review_grants SET expires_at=unixepoch()-1 WHERE id=?').bind(b.id).run();await req('/api/review',{token:b.token,status:404});
+ await req(gal+'/grants',{method:'POST',token:c.token,body:{role:'couple',version:1,expiresInHours:24},status:401});
+ await post(gal+'/revisions',{expectedVersion:1,items:[{assetId:'C',fileName:'new.png'}]});await req('/api/review',{token:c.token,status:404});
+});
+
+test('couple cannot approve a metadata-only image; earlier approvals remain explicitly addressable after a new revision',async()=>{const {gal,grant,post}=await tree('required-proof'),c=await grant('couple');
+ await req('/api/review/picks',{token:c.token,method:'PUT',body:{expectedEdition:0,selectedAssetIds:['A']}});
+ const doIt=status=>req('/api/review/approve',{method:'POST',token:c.token,body:{expectedEdition:1},status});await doIt(409);
+ await req(gal+'/proofs/A',{method:'PUT',who:'a',raw:png(),status:201});await doIt(201);
+ await post(gal+'/revisions',{expectedVersion:1,items:[{assetId:'C',fileName:'new.png',ceremony:'Mehendi'}]});
+ const old=await req(gal+'/couple-approval/1',{who:'a'});assert.deepEqual(old.content.approval.assetIds,['A']);assert.equal((await req(gal+'/couple-approval',{who:'a'})).content.approval,null);
+});

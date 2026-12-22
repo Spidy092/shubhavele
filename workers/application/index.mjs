@@ -48,6 +48,29 @@ async function ownInvitation(env,id,owner){
  return r;
 }
 const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
+// Scope the retry identifier to the verified account. Replays never replace saved edits.
+async function claimLocalDraft(request,env,identity){
+ if(identity.emailVerified!==true)fail(403,'verified_email_required');
+ const input=await json(request), owner=identity.id;
+ if(typeof input.expectedOwnerId!=='string'||input.expectedOwnerId!==owner)fail(409,'claim_account_changed');
+ if(input.templateId!=='naadu')fail(400,'invalid_template');
+ const localId=typeof input.localDraftId==='string'?input.localDraftId.toLowerCase():'';
+ if(localId.length!==36||!new RegExp('^'+ID+'$').test(localId))fail(400,'local_draft_id_required');
+ const draft=normalized(input.draft,'naadu',true);
+ if(assetRefs(draft).length||draft.coverImageAlt||draft.address||draft.mapUrl||
+    draft.sections.some(x=>x.type!=='text'||x.imageAlt))fail(400,'local_draft_content_not_supported');
+ if((draft.eventTime&&!draft.eventDate)||input.draft?.ceremonies?.length)fail(400,'invalid_invitation_content');
+ const key=new TextEncoder().encode(JSON.stringify(['shubhavele:claim-local:v1',owner,localId]));
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);
+ bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
+ const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+ const ts=now();
+ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(draft),ts,ts).run();
+ const row=await ownInvitation(env,id,owner);
+ if(row.template_id!=='naadu')fail(409,'claim_conflict');
+ return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
+}
 async function freeze(env,row){
  const snapshot={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:{schema:INVITATION_SCHEMA_VERSION,template:INVITATION_TEMPLATE_VERSION,renderer:INVITATION_RENDERER_VERSION}};
  // Refuse an unrenderable revision before opening checkout. Use a conservative
@@ -198,6 +221,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const draft=normalized(JSON.parse(row.draft),row.template_id,true);
   return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
  }
+ if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
  if(path==='/api/invitations'){
   if(read){const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();return asJSON({invitations:list.results.map(invitationDTO)});}
   if(method==='POST'){
