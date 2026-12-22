@@ -126,6 +126,36 @@ function setSave(message, { sectionRetry = false } = {}) {
   sections.toggleAttribute('data-section-retryable', sectionRetry);
   for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
 }
+function holdFocusedSectionActionsLayout(event) {
+  if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+  const section = document.activeElement?.closest('#section-list > [data-section]');
+  if (!section || section.contains(event.target)) return;
+  const actions = section.querySelector('.studio-actions');
+  if (!actions) return;
+  const height = actions.getBoundingClientRect().height;
+  if (!height) return;
+  const minHeight = actions.style.minHeight;
+  actions.style.minHeight = height + 'px';
+  // Keep the pointer's target in place when the focus-only feedback collapses.
+  // Do not intercept the click, touch pan, or keyboard focus.
+  let finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    actions.style.minHeight = minHeight;
+    document.removeEventListener('pointerup', release, true);
+    document.removeEventListener('pointercancel', release, true);
+    window.removeEventListener('blur', finish);
+  }
+  function release(next) {
+    if (next.pointerId !== event.pointerId) return;
+    if (next.type === 'pointercancel') finish();
+    else requestAnimationFrame(finish); // Let the browser dispatch the click first.
+  }
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  window.addEventListener('blur', finish);
+}
 function setDraftSaveFailure(message = '') {
   const notice = $('draft-save-failure'), detail = $('draft-save-failure-message');
   if (!notice || !detail) return;
@@ -1687,6 +1717,7 @@ $('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
 $('undo-section-delete')?.addEventListener('click', undoSectionDeletion);
 window.addEventListener('pagehide', () => { removedSection = null; renderSectionUndo(); });
+document.addEventListener('pointerdown', holdFocusedSectionActionsLayout, { capture: true, passive: true });
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
