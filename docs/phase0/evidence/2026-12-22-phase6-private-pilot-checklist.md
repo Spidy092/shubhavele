@@ -24,5 +24,7 @@ proofs; it is not the local controller. Do not widen its permission to reach
 files. The local disk/retry helpers check only the scoped journal and authorized
 handles; no device has been qualified.
 
+Use the [first-photo rehearsal](2026-12-22-capture-first-proof-rehearsal.md) for the numbered disposable operator drill, command list and exception readout.
+
 For this laptop test, cloud gateway, payment/spend, guest release, and biometrics are independent
 gates and stay off. All cited field scenarios remain **Not run**.
