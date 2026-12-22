@@ -115,7 +115,15 @@ function publicError(error, fallback = 'This action couldn’t be completed. Ple
   if (error.status === 400 || error.status === 422) return fallback;
   return fallback;
 }
-function setSave(message) { $('save-state').textContent = message; }
+function setSectionSaveLabel(node, message) {
+  const label = 'Draft: ' + message;
+  if (node.textContent !== label) node.textContent = label;
+  node.classList.toggle('studio-error', message === 'Not saved' || message === 'Resolve conflict');
+}
+function setSave(message) {
+  $('save-state').textContent = message;
+  for (const node of $('section-list').querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
+}
 function setDraftSaveFailure(message = '') {
   const notice = $('draft-save-failure'), detail = $('draft-save-failure-message');
   if (!notice || !detail) return;
@@ -888,6 +896,12 @@ function renderSections({ resetUndo = false } = {}) {
       row.append(duplicate);
     }
     row.append(remove);
+    // Visual feedback for long lists. The existing save status remains the only live region.
+    const saveLabel = element('span', null, 'studio-small studio-section-save-state');
+    saveLabel.dataset.sectionSaveState = '';
+    saveLabel.setAttribute('aria-hidden', 'true');
+    setSectionSaveLabel(saveLabel, $('save-state').textContent);
+    row.append(saveLabel);
     card.append(heading, titleLabel, textLabel, enabledLabel);
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
       if (sec.type === 'gallery') {
