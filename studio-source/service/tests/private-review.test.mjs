@@ -92,3 +92,40 @@ test('couple cannot approve a metadata-only image; earlier approvals remain expl
  await post(gal+'/revisions',{expectedVersion:1,items:[{assetId:'C',fileName:'new.png',ceremony:'Mehendi'}]});
  const old=await req(gal+'/couple-approval/1',{who:'a'});assert.deepEqual(old.content.approval.assetIds,['A']);assert.equal((await req(gal+'/couple-approval',{who:'a'})).content.approval,null);
 });
+
+test('verified fulfilment is subject-bound and concurrent provisioning replay cannot restore access',async()=>{
+ const reference='purchase-provisioning-replay-fixture';
+ const path='/api/team/studios';
+ const person='photographer-a';
+ const body={name:'Purchase replay fixture',ownerSubject:person,purchaseReference:reference};
+ const provision=(data=body,status=201,who='team')=>req(path,{who,method:'POST',body:data,status});
+ const count=()=>db.prepare('SELECT count(*) AS n FROM photo_studios WHERE purchase_reference=?').bind(reference).first('n');
+ await db.prepare('INSERT INTO photo_verified_purchases VALUES (?,?,0)').bind(reference,person).run();
+ await provision(body,403,'a');
+ await provision(body,409);
+ assert.equal(await count(),0,'an inactive recorded purchase must not create a studio');
+ await db.prepare('UPDATE photo_verified_purchases SET active=1 WHERE purchase_reference=?').bind(reference).run();
+ await provision({...body,ownerSubject:'photographer-b'},409);
+ assert.equal(await count(),0,'another subject cannot receive access from the recorded purchase');
+ const grants=await Promise.all([provision(body,[200,201]),provision(body,[200,201])]);
+ assert.deepEqual(grants.map(r=>r.status).sort(),[200,201]);
+ assert.deepEqual(grants[0].content,grants[1].content);
+ assert.equal(await count(),1);
+ const {id}=grants[0].content;
+ assert.deepEqual(await db.prepare('SELECT owner_subject,provisioned_by FROM photo_studios WHERE id=?').bind(id).first(),{
+  owner_subject:person,provisioned_by:'operator-id'
+ });
+ const member=()=>db.prepare('SELECT active,updated_by,updated_at FROM photo_studio_memberships WHERE studio_id=? AND subject=?').bind(id,person).first();
+ assert.equal((await member()).active,1);
+ assert.equal(await db.prepare('SELECT count(*) AS n FROM photo_studio_memberships WHERE studio_id=?').bind(id).first('n'),1);
+ assert.ok((await req('/api/session',{who:'a'})).content.studios.some(s=>s.id===id));
+ assert.ok(!(await req('/api/session',{who:'b'})).content.studios.some(s=>s.id===id));
+ await provision({...body,name:'Conflicting studio details'},409);
+ await req(path+'/'+id+'/members/'+person,{who:'team',method:'DELETE',status:204});
+ const revoked=await member();
+ assert.equal(revoked.active,0);
+ assert.deepEqual((await provision(body,200)).content,{id,name:body.name});
+ assert.deepEqual(await member(),revoked,'replaying recorded provisioning must not recreate access or change revocation audit');
+ await req('/api/studios/'+id+'/clients',{who:'a',status:404});
+ assert.equal(await count(),1);
+});
