@@ -175,7 +175,8 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
               <label>Map link <span class="studio-small">(optional HTTPS link)</span><input name="mapUrl" type="url" maxlength="2048" placeholder="https://" /></label>
               <fieldset class="studio-fieldset">
                 <legend>Cover image</legend>
-                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-upload-feedback" /></label>
+                <p class="studio-small" id="cover-upload-feedback" role="status" hidden></p>
                 <p class="studio-small" id="cover-status"></p>
                 <label>Image description<input name="coverImageAlt" maxlength="240" /></label>
                 <button class="studio-button" type="button" data-action="cover-remove" id="cover-remove" hidden>Remove cover image</button>

@@ -731,6 +731,38 @@ function renderCover() {
   show($('cover-remove'), has);
 }
 function sectionFinder(id) { return state.inv?.draft.sections.find((s) => s.id === id); }
+let imageUploadFeedback = null;
+function renderImageUploadControls() {
+  const feedback = imageUploadFeedback?.inv === state.inv ? imageUploadFeedback : null;
+  const update = (input, notice, sectionId) => {
+    if (!input || !notice) return;
+    input.disabled = state.uploading > 0;
+    const item = feedback?.sectionId === sectionId ? feedback : null;
+    show(notice, Boolean(item));
+    notice.classList.toggle('studio-error', item?.error === true);
+    const message = item?.message || '';
+    if (notice.textContent !== message) notice.textContent = message;
+  };
+  update($('cover-file'), $('cover-upload-feedback'), '');
+  for (const card of $('section-list')?.children || []) {
+    update(card.querySelector('[data-field="file"]'), card.querySelector('[data-image-upload-feedback]'), card.dataset.section);
+  }
+}
+function showImageUploadFeedback(inv, sectionId, message, error = false) {
+  if (state.inv !== inv) return;
+  imageUploadFeedback = { inv, sectionId, message, error };
+  renderImageUploadControls();
+}
+function imageUploadError(error) {
+  if (error instanceof ApiError) {
+    if (error.status === 413) return 'This image is too large. Choose a smaller file.';
+    if (error.status === 415) return 'We couldn’t read this image or its dimensions are not supported. Choose a valid JPEG, PNG or WebP, or try a smaller copy.';
+    if (error.status === 409 && error.data?.error === 'image_limit') {
+      return 'This invitation has reached its stored image limit. Removing a photo from the draft won’t make room for another upload.';
+    }
+  }
+  return publicError(error, 'Image upload didn’t finish. Choose the file again to retry.');
+}
 // Last deletion is private to this mounted draft and tab. Never store it across
 // sessions or apply it to a freshly fetched version of the invitation.
 let removedSection = null;
@@ -834,13 +866,20 @@ function renderSections({ resetUndo = false } = {}) {
       file.type = 'file';
       file.accept = 'image/jpeg,image/png,image/webp';
       file.dataset.field = 'file';
+      const feedback = element('p', null, 'studio-small');
+      feedback.id = 'section-upload-feedback-' + (index + 1);
+      feedback.dataset.imageUploadFeedback = '';
+      feedback.setAttribute('role', 'status');
+      feedback.hidden = true;
+      file.setAttribute('aria-describedby', feedback.id);
       fileLabel.append(file);
-      card.append(fileLabel);
+      card.append(fileLabel, feedback);
     }
     card.append(row);
     list.append(card);
   }
   if (!sections.length) list.append(element('li', 'No sections yet.', 'studio-small'));
+  renderImageUploadControls();
 }
 function sectionChange(event) {
   const target = event.target;
@@ -944,18 +983,21 @@ async function uploadFile(file, sectionId = '') {
   const section = sectionFinder(sectionId);
   if (sectionId && !section) return;
   if (section?.type === 'gallery' && (section.images?.length ?? 0) >= 12) {
-    tell('error', 'A gallery can contain up to 12 photos.');
+    showImageUploadFeedback(inv, sectionId, 'A gallery can contain up to 12 photos.', true);
     return;
   }
   const used = new Set([inv.draft.coverImageAssetId, ...inv.draft.sections.flatMap((s) => [s.imageAssetId, ...(s.images ?? []).map((im) => im.assetId)])].filter(Boolean));
   const replacing = sectionId ? section?.type !== 'gallery' && section?.imageAssetId : inv.draft.coverImageAssetId;
-  if (!replacing && used.size >= 48) { tell('error', 'This draft already uses the maximum number of images.'); return; }
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    tell('error', 'Choose a JPEG, PNG or WebP image.');
+  if (!replacing && used.size >= 48) {
+    showImageUploadFeedback(inv, sectionId, 'This draft already uses the maximum number of images.', true);
+    return;
+  }
+  if (!file.size || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    showImageUploadFeedback(inv, sectionId, 'Choose a nonempty JPEG, PNG or WebP image.', true);
     return;
   }
   state.uploading++;
-  tell('status', 'Uploading image…');
+  showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
     const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
       method: 'POST', body: file, headers: { 'Content-Type': file.type },
@@ -975,11 +1017,13 @@ async function uploadFile(file, sectionId = '') {
     touch();
     renderCover();
     if (sectionId) renderSections();
-    tell('status', 'Image uploaded. Saving your draft…');
+    showImageUploadFeedback(inv, sectionId, 'Image added to the draft. Check Save status for confirmation.');
   } catch (error) {
-    tell('status', '');
-    tell('error', publicError(error, 'Image upload didn’t finish. Try again with a JPEG, PNG or WebP image.'));
-  } finally { state.uploading--; }
+    showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
+  } finally {
+    state.uploading--;
+    renderImageUploadControls();
+  }
 }
 
 function linkLine(parent, label, url, subtitle = '') {
