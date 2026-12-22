@@ -1,0 +1,20 @@
+# Private local capture retry sheet
+
+This is an opt-in, read-only HTML diagnostic for a currently authorized operator. It calls the existing capture journal; the sheet generator has no filesystem, browser-server or provider interface. No photos, filenames, source paths, hashes or raw OS errors are included. Use the bytes only in an app-controlled private local surface. Do not publish or share it with guests; it is not an event handover record.
+
+```js
+import {buildPrivateRetrySheet} from './studio-source/capture/private-retry-sheet.mjs';
+
+// Only after the caller has authorized the scope and the selected completed handles.
+const sheet = await buildPrivateRetrySheet({
+  journal, scope: {workspace, project, event},
+  probes: [{ref, observation:'present', handle}],
+  page: {limit: 100, after: 0},
+});
+// The authorized local application may present sheet.html privately.
+// sheet.cursor is the current page cursor, not evidence of completion.
+```
+
+The sheet places failures first, then sources not checked and local matches. It shows the saved and measured byte counts and next action for each row. An empty page does not establish that capture is complete. It makes no network requests and contains no scripts or external resources. The operator setup still needs an approved path grant, device pairing and a qualified producer under LIVE-01/D20. Hosted routing, actual camera/file grants, upload and end-of-night handover checks are unchanged.
+
+Run `node --test studio-source/capture/tests/private-retry-sheet.test.mjs` on Linux with Node 24. The test uses only disposable capture files and the real local journal.
