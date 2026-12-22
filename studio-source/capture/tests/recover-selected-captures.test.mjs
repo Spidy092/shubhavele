@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
+import {DatabaseSync} from 'node:sqlite';
 import {mkdir,mkdtemp,open,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -29,6 +30,7 @@ async function fixture(t){
     },
     async file(path){const handle=await open(path,'r');files.push(handle);return handle;},
     journal(){const j=openLocalCaptureJournal(storage);journals.push(j);return j;},
+    closeJournal(j){j.close();journals.splice(journals.indexOf(j),1);},
   };
 }
 
@@ -131,4 +133,53 @@ test('a changed or unreadable selection does not drop healthy siblings; uncertai
   assert.equal(writes,1);
   const again=await recoverSelectedCaptures({journal,scope,budget,selection:original});
   assert.deepEqual(again.entries.map(x=>x.status),['already-recorded','recorded-local']);
+});
+
+test('LP-16 local selection pauses on a real SQLite preflight lock, then resumes unchanged after reopen',opts,async t=>{
+  const fx=await fixture(t),journal=fx.journal(),a=ref('camera-one'),b=ref('camera-two');
+  const pathOne=await fx.stage('locked-journal-source-one','first retained synthetic source');
+  const pathTwo=await fx.stage('locked-journal-source-two','second retained synthetic source');
+  const one=await fx.file(pathOne),two=await fx.file(pathTwo);
+  await journal.recordCompleted(a,one);
+  const [first]=journal.pendingReferences(scope);
+  let stats=0,reads=0;
+  const track=handle=>({
+    stat:(...args)=>{stats++;return handle.stat(...args);},
+    read:(...args)=>{reads++;return handle.read(...args);},
+  });
+  const selection=[{ref:a,handle:track(one)},{ref:b,handle:track(two)}];
+  const otherConnection=new DatabaseSync(join(fx.storage,'capture-journal-v1.sqlite3'));
+  let held=false,paused;
+  try {
+    otherConnection.exec('BEGIN EXCLUSIVE');
+    held=true;
+    paused=await recoverSelectedCaptures({journal,scope,budget,selection});
+  } finally {
+    if(held)otherConnection.exec('ROLLBACK');
+    otherConnection.close();
+  }
+  assert.equal(paused.state,'paused-local-recovery');
+  assert.equal(paused.stopReason,'journal-preflight-locked');
+  assert.deepEqual(paused.counts,{recorded:0,alreadyRecorded:0,needsReview:0,unconfirmed:0,notAttempted:2});
+  assert.deepEqual(paused.entries.map(({status,sequence})=>[status,sequence]),
+    [['not-attempted',null],['not-attempted',null]]);
+  assert.ok(paused.entries.every(x=>/reopen.*retry the same selection/i.test(x.nextAction)));
+  assert.doesNotMatch(JSON.stringify(paused),/IMG_0001|\/tmp\/|SQLITE|database is locked/i);
+  assert.equal(stats,0);
+  assert.equal(reads,0);
+  assert.deepEqual(journal.pendingReferences(scope),[first]);
+
+  await assert.rejects(recoverSelectedCaptures({journal,scope,budget:{plannedBytes:0,reserveBytes:0},selection}),
+    {code:'INVALID_LOCAL_CAPTURE_BUDGET'});
+  assert.equal(stats,0);
+  fx.closeJournal(journal);
+  const reopened=fx.journal();
+  const resumed=await recoverSelectedCaptures({journal:reopened,scope,budget,selection});
+  assert.deepEqual(resumed.entries.map(x=>x.status),['already-recorded','recorded-local']);
+  assert.equal(resumed.entries[0].sequence,first.sequence);
+  assert.deepEqual(reopened.pendingReferences(scope).map(x=>[x.device,x.status]),
+    [['camera-one','pending'],['camera-two','pending']]);
+  assert.notEqual(reopened.pendingReferences(scope)[1].sha,first.sha);
+  assert.equal(await readFile(pathOne,'utf8'),'first retained synthetic source');
+  assert.equal(await readFile(pathTwo,'utf8'),'second retained synthetic source');
 });

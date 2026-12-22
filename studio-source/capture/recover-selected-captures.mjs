@@ -24,6 +24,22 @@ const knownSourceIssues=Object.freeze({
   NOT_A_COMPLETED_NONEMPTY_FILE:['invalid-source','Select a readable, completed and nonempty file.'],
 });
 const queueHold='Preserve the selected originals. Reopen the local journal and retry this same selection; do not assume the last write failed.';
+const preflightHold='The local journal is busy. Keep the selected originals. When the other local operation finishes, reopen the journal and retry the same selection.';
+
+function preflightPause(journal,scope,budget){
+  let report;
+  try {report=journal.localDiskPreflight(scope,budget);}
+  catch(e){
+    // Native node:sqlite SQLITE_BUSY. No selected source was read or written
+    // at this stage. Other errors (including a bad budget) remain errors.
+    if(e?.code!=='ERR_SQLITE_ERROR'||e.errcode!==5)throw e;
+    return {reason:'journal-preflight-locked',nextAction:preflightHold};
+  }
+  if(report?.kind!=='local-capture-disk-preflight'||!sameScope(report.scope,scope)||
+     !['meets-requested-budget','budget-not-set','capacity-unknown','insufficient-local-space'].includes(report.status)||
+     !text(report.nextAction))fail('LOCAL_RECOVERY_PREFLIGHT_UNAVAILABLE');
+  return report.status==='meets-requested-budget'?null:{reason:report.status,nextAction:report.nextAction};
+}
 
 export async function recoverSelectedCaptures({journal,scope,selection,budget}={}){
   if(!scopeFields.every(k=>text(scope?.[k])))fail('INVALID_RECOVERY_SCOPE');
@@ -41,17 +57,10 @@ export async function recoverSelectedCaptures({journal,scope,selection,budget}={
     items.push({ref,handle:guardedHandle(item.handle)});
   }
 
-  const preflight=journal.localDiskPreflight(chosen,budget);
-  if(preflight?.kind!=='local-capture-disk-preflight'||!sameScope(preflight.scope,chosen)||
-     !['meets-requested-budget','budget-not-set','capacity-unknown','insufficient-local-space'].includes(preflight.status)||
-     !text(preflight.nextAction))fail('LOCAL_RECOVERY_PREFLIGHT_UNAVAILABLE');
+  const pause=preflightPause(journal,chosen,budget);
   const entries=[];
-  let state='selection-recorded-locally',stopReason=null,stopAction=null;
-  if(preflight.status!=='meets-requested-budget'){
-    state='paused-local-recovery';
-    stopReason=preflight.status;
-    stopAction=preflight.nextAction;
-  }
+  let state=pause?'paused-local-recovery':'selection-recorded-locally';
+  let stopReason=pause?.reason??null,stopAction=pause?.nextAction??null;
   for(const {ref,handle} of items){
     if(stopReason!==null){
       entries.push({ref,status:'not-attempted',sequence:null,nextAction:stopAction});
