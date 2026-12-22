@@ -25,10 +25,23 @@ export function mountAlbum(root,ctx={}) {
  const load=()=>ctx.load?ctx.load(storage,null):JSON.parse(localStorage.getItem('shubhavele.album.'+pid)||'null');
  const save=(next)=>ctx.save?ctx.save(storage,next):localStorage.setItem('shubhavele.album.'+pid,JSON.stringify(next));
  let state=load();if(!state||state.version!==1||!Array.isArray(state.spreads)||!state.spreads.length)state=album(project.title||'Wedding album');
- let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),srcMode='gallery',msg='',busy=false,gone=false,gen=0,fetchN=0,urls=[];
+ let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),srcMode='gallery',msg='',busy=false,reviewPending=false,gone=false,gen=0,fetchN=0,urls=[];
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
  function persist(){const val=save(clone(state));if(val?.catch)val.catch(()=>note('Could not save this album. Keep this tab open and retry.'));return val;}
+ async function saveProofReview(proof,update){
+  // Do not accept decisions into the open proof (or consume a response ID)
+  // until the exact updated version has actually been saved.
+  if(busy||reviewPending)throw Error('Another album action is still in progress. Try again in a moment.');
+  reviewPending=true;
+  try{
+   const next=clone(proof);await update(next);if(gone)return false;
+   const i=state.proofs.findIndex(p=>p.id===proof.id),candidate=clone(state);
+   candidate.proofs[i]=next;
+   try{await save(candidate);}catch{throw Error('Could not save this review. No decisions were applied. Try again.');}
+   state.proofs[i]=next;return !gone;
+  }finally{reviewPending=false;}
+ }
  async function sync(){const own=++fetchN;let p,a;try{a=await ctx.getApprovedPhotos?.();p=await ctx.listPhotos?.();}catch{if(own===fetchN&&!gone)note('Could not read project photos. Reopen the gallery and retry.');return;}
   if(gone||own!==fetchN)return;const have=Array.isArray(a)&&a.length>0;srcMode=have?'approved':ctx.listPhotos?'gallery':'sample';const raw=have?a:Array.isArray(p)?p:fixtures();photos=new Map(raw.map(pick).filter(p=>p&&p.id).map(p=>[p.id,p]));draw();}
  function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
@@ -53,6 +66,7 @@ export function mountAlbum(root,ctx={}) {
  function liveCrop(e){const name=e.target.dataset.input;if(name!=='x'&&name!=='y')return;const el=host.querySelector('.al-stage .al-frame[data-selected="yes"] img'),b=state.spreads[cur][side].boxes[which];if(el)el.style.objectPosition=(name==='x'?e.target.value:b.x)+'% '+(name==='y'?e.target.value:b.y)+'%';}
  async function handle(e){const el=e.target.closest('button[data-act]');if(!el||!host.contains(el))return;
  const act=el.dataset.act,s=state.spreads[cur],p=shown();const safe=()=>{if(!gone)draw();};
+ if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
  if(busy&&['freeze','print','portable'].includes(act))return;
  try{if(act==='edit'){tab='edit';draw();}else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
  else if(act==='prev'||act==='next')browse(cur+(act==='next'?1:-1));else if(act==='go')browse(Number(el.dataset.i));
@@ -65,12 +79,44 @@ export function mountAlbum(root,ctx={}) {
  // Append only the captured snapshot; never overwrite edits made while images decoded.
  state.proofs.push(pr);try{await persist();}catch(err){state.proofs.pop();throw err;}tab='proofs';ri=0;note('Revision '+pr.number+' frozen, including its image previews.');await getRevision(pr.id);}
  else if(act==='rprev'||act==='rnext'){ri+=act==='rnext'?1:-1;draw();}
- else if(['approve','changes','note'].includes(act)&&p){if(proofPhotos.size!==Object.keys(p.assets).length)throw Error('Restore the frozen images before reviewing.');review(p,p.snapshot.spreads[ri].id,act==='approve'?'approved':act==='changes'?'changes':'note',host.querySelector('[data-input="comment"]').value,host.querySelector('[data-input="reviewer"]').value);await persist();note('Saved for spread '+(ri+1)+' of revision '+p.number+'.');draw();}
- else if(act==='portable'&&p&&!busy){busy=true;const m=new Map();for(const [id,b] of proofBlobs){if(!b)throw Error('A frozen image is unavailable.');m.set(id,{...p.assets[id],src:await fileText(b)});}const r=await fetch(style);if(!r.ok)throw Error('Could not load proof stylesheet.');const html=portableHTML(p,s=>thumb(s,m,{ratio:FORMATS[p.snapshot.format].ratio}),await r.text());download(new Blob([html],{type:'text/html'}),'album-review-r'+p.number+'.html');note('Private offline review downloaded. It includes the images; return responses as JSON.');}
+ else if(['approve','changes','note'].includes(act)&&p){
+  if(proofPhotos.size!==Object.keys(p.assets).length)throw Error('Restore the frozen images before reviewing.');
+  const spreadIndex=ri,comment=host.querySelector('[data-input="comment"]').value,reviewer=host.querySelector('[data-input="reviewer"]').value;
+  const saved=await saveProofReview(p,next=>review(next,next.snapshot.spreads[spreadIndex].id,
+    act==='approve'?'approved':act==='changes'?'changes':'note',comment,reviewer));
+  if(saved){note('Saved for spread '+(spreadIndex+1)+' of revision '+p.number+'.');draw();}
+ }
+ else if(act==='portable'&&p&&!busy){
+  busy=true;
+  // Capture the selected revision's Blob references before FileReader can
+  // yield. Switching revisions clears the visible proof's image map.
+  const pixels=new Map(proofBlobs),ids=Object.keys(p.assets),embedded=new Map();
+  if(ids.some(id=>!pixels.get(id)))throw Error('A frozen image is unavailable.');
+  for(const id of ids)embedded.set(id,{...p.assets[id],src:await fileText(pixels.get(id))});
+  const r=await fetch(style);if(!r.ok)throw Error('Could not load proof stylesheet.');
+  const html=portableHTML(p,s=>thumb(s,embedded,{ratio:FORMATS[p.snapshot.format].ratio}),await r.text());
+  if(gone)return;
+  download(new Blob([html],{type:'text/html'}),'album-review-r'+p.number+'.html');
+  note('Private offline review downloaded. It includes the images; return responses as JSON.');
+ }
  else if(act==='import'&&p){host.querySelector('[data-import]').click();}
  else if(act==='print'&&p&&!busy){busy=true;note('Preparing frozen proof pages…');const blob=await renderPages(p,(s,frozenPhotos)=>thumb(s,frozenPhotos,{ratio:FORMATS[p.snapshot.format].ratio}),proofBlobs);if(gone)return;download(blob,'album-proof-r'+p.number+'.pdf');note('PDF proof downloaded. Open it to print.');}
  }catch(err){note(err?.message||'Album action failed.');}finally{if(act==='freeze'||act==='print'||act==='portable'){busy=false;safe();}}}
- async function change(e){try{if(e.target.matches('[data-import]')){const f=e.target.files?.[0],p=shown();if(!f||!p)return;if(f.size>256*1024)throw Error('This response exceeds the 256 KiB limit.');const response=JSON.parse(await f.text());applyOfflineReview(p,response);await persist();note('Imported offline decisions; reviewer identity is not verified.');draw();return;}setValue(e.target);}catch(err){note(err?.message||'Could not save this edit.');}}
+ async function change(e){
+  try{
+   const el=e.target;
+   if(el.matches('[data-import]')){
+    const f=el.files?.[0],p=shown();el.value='';
+    if(!f||!p)return;
+    if(f.size>256*1024)throw Error('This response exceeds the 256 KiB limit.');
+    const saved=await saveProofReview(p,async next=>applyOfflineReview(next,JSON.parse(await f.text())));
+    if(saved){note('Imported offline decisions; reviewer identity is not verified.');draw();}
+    return;
+   }
+   if(reviewPending){note('Still saving this review. Try again in a moment.');draw();return;}
+   setValue(el);
+  }catch(err){note(err?.message||'Could not save this edit.');}
+ }
  host.addEventListener('change',change);host.addEventListener('input',liveCrop);host.addEventListener('click',handle);
  document.addEventListener('studio:photos',sync);document.addEventListener('studio:approved',sync);draw();sync();
  return ()=>{gone=true;++gen;release();document.removeEventListener('studio:photos',sync);document.removeEventListener('studio:approved',sync);host.removeEventListener('change',change);host.removeEventListener('input',liveCrop);host.removeEventListener('click',handle);host.remove();};

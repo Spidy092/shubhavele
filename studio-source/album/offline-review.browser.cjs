@@ -1,0 +1,135 @@
+/* Run: CHROMIUM=/usr/bin/chromium node --test studio-source/album/offline-review.browser.cjs */
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs/promises');
+const path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url'),{test}=require('node:test'),{chromium}=require('playwright');
+
+const fixture=`
+import {album,setFrame,freezeProof} from '/album/model.mjs';
+import {saveProofPixels} from '/album/media.mjs';
+import {mountAlbum} from '/album/index.js';
+import {makeContext} from '/web/store.js';
+const project={id:'fixture-proof-reopen',title:'Original album'};
+const ctx=makeContext(project,()=>{});
+if(!ctx.load('album.v1',null)){
+ const photos=['Rose','Pine','Gold','Silver'].map((name,i)=>({id:'photo-'+i,name,src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
+   '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64"><rect width="72" height="64" fill="'+['#b43648','#126442','#b88712','#535b80'][i]+'"/></svg>')}));
+ const draft=album(project.title), spread=draft.spreads[0];
+ function capture(i,source){
+   setFrame(spread.left,0,photos[i].id);
+   setFrame(spread.right,0,photos[i+1].id);
+   return freezeProof(draft,photos,{source});
+ }
+ const first=capture(0,'approved');
+ draft.title='Newer working layout';
+ const second=capture(2,'gallery');
+ await saveProofPixels(project.id,first,photos);
+ await saveProofPixels(project.id,second,photos);
+ ctx.save('album.v1',draft);
+}
+window.revisions=ctx.load('album.v1',null).proofs.map(p=>[p.id,p.snapshot.spreads[0].id]);
+mountAlbum(document.querySelector('main'),ctx);
+`;
+const files=new Set(['/album/index.js','/album/style.css','/album/model.mjs','/album/media.mjs','/album/portable.mjs','/album/pdf.mjs','/web/store.js']);
+
+async function setup(t,width=393){
+ const server=http.createServer(async(req,res)=>{
+   if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main></main><script type="module" src="/fixture.js"></script>');}
+   if(req.url==='/fixture.js'){res.setHeader('Content-Type','text/javascript');return res.end(fixture);}
+   if(!files.has(req.url))return res.writeHead(404).end();
+   try{res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');
+     res.end(await fs.readFile(path.resolve(__dirname,'..','.'+req.url)));}
+   catch{res.writeHead(404).end();}
+ });
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>{server.close(ok);server.closeAllConnections()}));
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||chromium.executablePath(),
+   args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width,height:740}}), page=await context.newPage();
+ page.setDefaultTimeout(4500);
+ const errors=[],outgoing=[],origin='http://127.0.0.1:'+server.address().port;
+ page.on('pageerror',err=>errors.push(err.message));
+ await context.route('**/*',r=>{
+    if(r.request().url().startsWith(origin+'/')||r.request().url().startsWith('file:'))return r.continue();
+    outgoing.push(r.request().url());return r.abort();
+ });
+ await page.goto(origin+'/');
+ const ids=await page.waitForFunction(()=>window.revisions).then(h=>h.jsonValue());
+ const action=x=>page.locator('[data-act="'+x+'"]');
+ await action('proofs').click();
+ const show=async(i,alt)=>{
+  await page.locator('[data-input=revision]').selectOption(ids[i][0]);
+  await page.locator('.al-stage img[alt="'+alt+'"]').waitFor();
+ };
+ const status=()=>page.locator('.al-status').textContent();
+ return {browser,page,action,show,ids,errors,outgoing,status};
+}
+
+test('storage failure neither approves nor consumes the exact offline response; retry survives reopen',async t=>{
+ const {page,ids,action,show,status,errors,outgoing}=await setup(t);
+ await show(0,'Rose');
+ await page.evaluate(()=>{
+   const save=Storage.prototype.setItem;window.fixtureStorageBlocked=true;
+   Storage.prototype.setItem=function(key,...args){
+     if(key.endsWith(':album.v1')&&window.fixtureStorageBlocked)throw new DOMException('Fixture storage quota reached','QuotaExceededError');
+     return save.call(this,key,...args);
+   };
+ });
+ await action('approve').click();
+ await page.getByText(/Could not save this review/).waitFor();
+ await show(1,'Gold');await show(0,'Rose');
+ await page.getByText(/0\/1 spreads approved/).waitFor();
+ const [revision,spread]=ids[0],response={kind:'shubhavele.album.review.1',revision,id:'fixture-review-once',
+   reviewer:'Synthetic reviewer',spreads:[{id:spread,decision:'approved',note:'Looks right.'}]};
+ const load=()=>page.locator('[data-import]').setInputFiles({name:'fixture-review.json',mimeType:'application/json',
+   buffer:Buffer.from(JSON.stringify(response))});
+ await load();
+ await page.waitForFunction(()=>/quota reached|Could not save this review/.test(document.querySelector('.al-status').textContent));
+ assert.match(await status(),/quota reached|Could not save this review/);
+ assert.equal(await page.locator('[data-import]').inputValue(),'','choosing the same file again can trigger change');
+ await show(1,'Gold');await show(0,'Rose');
+ assert.match(await page.locator('.al-bar').first().textContent(),/0\/1 spreads approved/,
+    'failed storage did not record approval in the in-memory proof');
+ await page.evaluate(()=>{window.fixtureStorageBlocked=false});
+ await load();
+ await page.getByText(/Imported offline decisions/).waitFor();
+ await page.getByText(/1\/1 spreads approved/).waitFor();
+ await load();
+ await page.getByText(/already imported/).waitFor();
+ await page.reload();
+ await page.locator('[data-input=title]').waitFor();
+ assert.equal(await page.locator('[data-input=title]').inputValue(),'Newer working layout');
+ await action('proofs').click();await show(1,'Gold');await page.getByText(/0\/1 spreads approved/).waitFor();
+ await show(0,'Rose');await page.getByText(/1\/1 spreads approved/).waitFor();
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});
+
+test('switching proof revisions during image encoding exports the original complete couple-facing file',async t=>{
+ const {browser,page,action,show,errors,outgoing}=await setup(t,320);
+ await show(0,'Rose');
+ await page.evaluate(()=>{
+   const read=FileReader.prototype.readAsDataURL;
+   FileReader.prototype.readAsDataURL=function(...args){
+     if(!window.resumeOfflineExport){window.resumeOfflineExport=()=>read.apply(this,args);return;}
+     return read.apply(this,args);
+   };
+ });
+ const download=page.waitForEvent('download');
+ await action('portable').click();
+ await page.waitForFunction(()=>window.resumeOfflineExport);
+ await show(1,'Gold');
+ await page.evaluate(()=>window.resumeOfflineExport());
+ const file=await download;
+ assert.equal(file.suggestedFilename(),'album-review-r1.html');
+ const offline=await browser.newContext({offline:true,viewport:{width:320,height:640}});
+ const asCouple=await offline.newPage();asCouple.setDefaultTimeout(4500);
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'album-offline-fixture-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const local=path.join(dir,file.suggestedFilename());await file.saveAs(local);
+ await asCouple.goto(pathToFileURL(local).href);
+ await asCouple.locator('h1').waitFor();
+ assert.equal(await asCouple.locator('h1').textContent(),'Original album');
+ assert.deepEqual(await asCouple.locator('img').evaluateAll(imgs=>imgs.map(img=>img.alt)),['Rose','Pine']);
+ assert.ok(await asCouple.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)));
+ assert.match(await asCouple.locator('main').textContent(),/not an approval record/i);
+ assert.match(await asCouple.locator('main').textContent(),/approved photo selection/i);
+ assert.ok(await asCouple.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+});
