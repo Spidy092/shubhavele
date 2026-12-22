@@ -15,6 +15,34 @@ Read the root rules, phase guide, current git status and the exact ticket. Resol
 | ML and privacy | Proposed isolated inference adapter and model inventory | Separate approval of weights, lawful inputs and benchmark |
 | QA and operations | Tests, evidence, proposed CI, runbooks | Independent rerun from reviewed commit. No release credentials in ordinary tasks. |
 
+## Current six-agent delivery queue
+
+The sole mutable requirement tracker is [work.csv](registers/work.csv). The original
+171 IDs, baseline audit field and dependency order are fixed; the `state` field
+records formal acceptance, not whether a local change exists. `delivery_state`
+records the active queue; `local_implementation` distinguishes reviewed partial
+work, reviewed pending work and items not yet reconciled on the current review.
+Unreconciled is not a synonym for unbuilt. `evidence` points at a scoped in-repo
+result and `next_action` records the next actionable test or named missing authority.
+Do not update field outcomes in [execution.csv](registers/execution.csv) from a
+narrow local result. Keep newly discovered work out of the 171-ID denominator
+until separately traced and approved.
+
+| Agent | Primary responsibility | Immediate scope and independent fallback |
+|---|---|---|
+| 1 | Backend, authentication, database and authorization | Verify local pinned Woodland freeze without paid/public access; reconcile main, pilot and separate Studio auth/schema. If hosted identity is blocked, use defensive synthetic tenant/data checks. |
+| 2 | Customer portal, builder and templates | Hidden-by-default independent section copies; then private upload/retry UX. If a policy is open, verify guest-first draft recovery within existing permissions. |
+| 3 | Studio portal, client and creative workflow | Verify an exact machine export from the same approved Gallery rows; if release rights block delivery, check existing browser-local album/stationery workflows. |
+| 4 | Capture, media, sync and AI | Reconcile LP field evidence; test explicit completed-input restart/order recovery with synthetic files. Move to adapter validation when hardware, role or consent is missing. |
+| 5 | Payments, subscriptions, hosting and infrastructure | Same-owned-order recovery after a transient return error. Archive isolated TEST prerequisites and work local while hostname/operator/provider inputs are absent. |
+| 6 | QA, integration, performance and reliability | Map 129 field scenarios to real runnable evidence and independent review. Use authorized local Chromium/Worker and fixture scope; report unavailable browsers and field equipment, not passes. |
+
+The integration owner controls shared Worker/schema changes and the review branch.
+Agents select the next independent eligible task instead of waiting for an entire
+phase. Use verified causal evidence before fixes, and do not start real biometric
+processing, hosted traffic, billable services or the public release. Formal
+acceptance needs the exact revision, applicable gates and independent review.
+
 ## Developer and reviewer rules
 
 - First reproduce the gap. Propose the smallest reversible change. Add tests before closing the issue. Check valid, invalid, concurrent, canceled and revoked paths that apply. Do not reduce coverage or discard failures to obtain green checks.
