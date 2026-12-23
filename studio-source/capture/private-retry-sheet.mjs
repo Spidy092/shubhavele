@@ -46,26 +46,34 @@ function group(title,rows){
   return rows.length?`<section><h2>${esc(title)} (${rows.length})</h2><ol class="entries">${rows.map(item).join('')}</ol></section>`:'';
 }
 
-// Optional context from the most recent in-memory recovery call, not the
-// persisted journal page. Only project the exact known lock pause and its count.
+// An untouched selection is reported only for a known preflight stop. A write
+// with an uncertain result must not be described as untouched.
+const preflightNotes=Object.freeze({
+  'journal-preflight-locked':['The local journal was busy.','When the other local operation finishes, reopen the journal and retry the same selection if you have not already done so.'],
+  'insufficient-local-space':['The journal volume did not have enough available space for this batch.','Check available space on the approved volume before retrying the same selection.'],
+  'budget-not-set':['No space budget was supplied.','Set the planned bytes and reserve, then retry the same selection.'],
+  'capacity-unknown':['The journal volume could not be measured.','Check the approved journal directory and recheck available space before retrying the same selection.'],
+});
 function selectionPause(outcome,scope){
   if(outcome===undefined)return '';
   const wrongScope=()=>{throw Object.assign(new Error('Recovery outcome did not match this retry sheet scope'),
     {code:'LOCAL_RETRY_SHEET_RECOVERY_SCOPE'});};
   if(outcome?.kind!=='selected-local-recovery'||!sameScope(outcome.scope,scope))wrongScope();
-  if(outcome.state!=='paused-local-recovery'||outcome.stopReason!=='journal-preflight-locked')return '';
+  if(outcome.state!=='paused-local-recovery'||!Object.hasOwn(preflightNotes,outcome.stopReason))return '';
   const entries=outcome.entries;
   if(!Array.isArray(entries)||entries.length<1||entries.length>500||
     [...entries].some(entry=>!sameScope(entry?.ref,scope)))wrongScope();
   const count=entries.length;
-  if(outcome.counts?.notAttempted!==count||entries.some(entry=>entry.status!=='not-attempted'||entry.sequence!==null)){
+  if(outcome.counts?.notAttempted!==count||
+     ['recorded','alreadyRecorded','unconfirmed','needsReview'].some(key=>outcome.counts[key]!==0)||entries.some(entry=>entry.status!=='not-attempted'||entry.sequence!==null)){
     throw Object.assign(new Error('Recovery outcome did not describe untouched items'),
       {code:'LOCAL_RETRY_SHEET_RECOVERY_STATE'});
   }
+  const [reason,next]=preflightNotes[outcome.stopReason];
   return `<section class="selection-pause" aria-labelledby="selection-pause-title">
 <h2 id="selection-pause-title">Last selection paused</h2>
-<p>The local journal was busy. ${count} ${count===1?'selected file was':'selected files were'} not checked or recorded in that attempt. The saved references below are a separate check.</p>
-<p><strong>Next:</strong> Keep the selected originals. When the other local operation finishes, reopen the journal and retry the same selection if you have not already done so.</p></section>`;
+<p>${esc(reason)} ${count} ${count===1?'selected file was':'selected files were'} not checked or recorded in that attempt. The saved references below are a separate check.</p>
+<p><strong>Next:</strong> Keep the selected originals. ${esc(next)}</p></section>`;
 }
 
 /** Build an offline HTML document from exactly one local retry page. It is

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdir,mkdtemp,open,readFile,rm,writeFile} from 'node:fs/promises';
+import {appendFile,mkdir,mkdtemp,open,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {openLocalCaptureJournal} from '../local-capture-journal.mjs';
@@ -182,4 +182,26 @@ test('LP-16 local selection pauses on a real SQLite preflight lock, then resumes
   assert.notEqual(reopened.pendingReferences(scope)[1].sha,first.sha);
   assert.equal(await readFile(pathOne,'utf8'),'first retained synthetic source');
   assert.equal(await readFile(pathTwo,'utf8'),'second retained synthetic source');
+});
+
+test('LP-14 growing selected source leaves same-name sibling intact and retries only completed bytes after reopen',opts,async t=>{
+ const fx=await fixture(t);let j=fx.journal();
+ const one=await fx.stage('card-one','initial'), two=await fx.stage('card-two','other');
+ const h1=await fx.file(one), h2=await fx.file(two);
+ const a=ref('camera-growing'), b=ref('camera-ready');let appended=false;
+ const growing={stat:h1.stat.bind(h1),async read(...args){
+   const result=await h1.read(...args);
+   if(!appended){appended=true;await appendFile(one,'-final');}return result;
+ }};
+ const out=await recoverSelectedCaptures({journal:j,scope,budget,selection:[{ref:a,handle:growing},{ref:b,handle:h2}]});
+ assert.deepEqual(out.entries.map(x=>x.status),['source-changing','recorded-local']);
+ const prior=j.pendingReferences(scope);assert.equal(prior.length,1);assert.equal(prior[0].device,b.device);
+ fx.closeJournal(j);j=fx.journal();assert.deepEqual(j.pendingReferences(scope),prior);
+ const input={journal:j,scope,budget,selection:[{ref:a,handle:h1},{ref:b,handle:h2}]};
+ const resumed=await recoverSelectedCaptures(input);
+ assert.deepEqual(resumed.entries.map(x=>x.status),['recorded-local','already-recorded']);
+ assert.equal(resumed.entries[1].sequence,prior[0].sequence);
+ const receipt=await j.checkForRetry(a,h1);assert.equal(receipt.byteSize,Buffer.byteLength('initial-final'));
+ const repeated=await recoverSelectedCaptures(input);assert.equal(repeated.counts.alreadyRecorded,2);
+ assert.equal(j.pendingReferences(scope).length,2);assert.equal(await readFile(two,'utf8'),'other');
 });

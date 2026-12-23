@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {mkdtemp,open,rm,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,open,rename,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -117,4 +117,41 @@ test('private retry sheet keeps a paused selection separate from saved reference
  assert.match(current.html,/Matches local reference \(2\)/);
  assert.match(current.html,/A match is not an upload/);
  assert.doesNotMatch(current.html,/Last selection paused|not checked or recorded in that attempt/);
+});
+
+test('LP-16 private sheet explains three capacity pauses without touching the selection or duplicating a receipt', {skip:process.platform!=='linux'},async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'fixture-sheet-capacity-'));
+ const storage=join(dir,'journal'),moved=join(dir,'moved');
+ await mkdir(storage,{mode:0o700});
+ const journal=openLocalCaptureJournal(storage),src=join(dir,'private-original');
+ await writeFile(src,'fixture-original',{mode:0o600}); const original=await open(src,'r');
+ t.after(async()=>{try{await original.close();journal.close();}finally{await rm(dir,{recursive:true,force:true});}});
+ const a=ref('old'),b=ref('not-yet-recorded');
+ await journal.recordCompleted(a,original);
+ const before=journal.pendingReferences(scope);let accesses=0;
+ const handle={stat:(...args)=>{accesses++;return original.stat(...args);},read:(...args)=>{accesses++;return original.read(...args);}};
+ const selection=[{ref:a,handle},{ref:b,handle}],budget={plannedBytes:1024,reserveBytes:1024};
+ const beyond={plannedBytes:1,reserveBytes:Number(journal.localDiskPreflight(scope).volume.volumeBytes)};
+ async function check(request,reason,expected){
+  const outcome=await recoverSelectedCaptures({journal,scope,selection,budget:request});
+  assert.equal(outcome.stopReason,reason);
+  const sheet=await buildPrivateRetrySheet({journal,scope,recoveryOutcome:outcome});
+  assert.match(sheet.html,expected);
+  assert.match(sheet.html,/2 selected files were not checked or recorded/);
+  assert.doesNotMatch(sheet.html,/not-yet-recorded|private-original/);
+  assert.equal(accesses,0);
+  assert.deepEqual(journal.pendingReferences(scope),before);
+  assert.equal(sheet.cursor,before[0].sequence);
+  return outcome;
+ }
+ await check(undefined,'budget-not-set',/No space budget was supplied/);
+ const paused=await check(beyond,'insufficient-local-space',/did not have enough available space/);
+ await assert.rejects(buildPrivateRetrySheet({journal,scope,recoveryOutcome:{...paused,counts:{...paused.counts,unconfirmed:1}}}),{code:'LOCAL_RETRY_SHEET_RECOVERY_STATE'});
+ await rename(storage,moved);
+ try {await check(budget,'capacity-unknown',/could not be measured/);} finally {await rename(moved,storage);}
+ const retry=await recoverSelectedCaptures({journal,scope,selection,budget});
+ assert.deepEqual(retry.entries.map(x=>x.status),['already-recorded','recorded-local']);
+ assert.equal(retry.entries[0].sequence,before[0].sequence);
+ const sheet=await buildPrivateRetrySheet({journal,scope,recoveryOutcome:retry});
+ assert.equal(sheet.countOnPage,2);assert.doesNotMatch(sheet.html,/Last selection paused/);
 });

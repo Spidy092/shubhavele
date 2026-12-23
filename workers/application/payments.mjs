@@ -205,7 +205,8 @@ async function updateProviderOrder(DB, order, providerOrder) {
   if (status === "ACTIVE" && typeof providerOrder.payment_session_id === "string" &&
       providerOrder.payment_session_id.length > 0 && providerOrder.payment_session_id.length <= 1024) {
     await run(DB, `UPDATE payment_orders SET state='active',provider_order_id=?,payment_session_id=?
-                    WHERE id=? AND state IN ('creating','active')`, providerId, providerOrder.payment_session_id, order.id);
+                    WHERE id=? AND (state='creating' OR (state='active' AND payment_session_id IS NOT NULL))`,
+                    providerId, providerOrder.payment_session_id, order.id);
   } else if (status === "PAID") {
     // A paid order alone is not an independently verified, captured payment.
     await run(DB, `UPDATE payment_orders SET state=CASE WHEN state IN ('expired','superseded')
@@ -214,7 +215,13 @@ async function updateProviderOrder(DB, order, providerOrder) {
   } else if (status === "EXPIRED" || status === "TERMINATED") {
     await run(DB, `UPDATE payment_orders SET state='expired',provider_order_id=?,payment_session_id=NULL
                     WHERE id=? AND state IN ('creating','active','superseded')`, providerId, order.id);
-  } else if (status !== "TERMINATION_REQUESTED") {
+  } else if (status === "TERMINATION_REQUESTED") {
+    // The provider knows this order, but hasn't confirmed termination or settlement.
+    // Reserve the existing open slot without a checkout session. Once held, neither
+    // an out-of-order ACTIVE reply nor a stale provider replica may reopen checkout.
+    await run(DB, `UPDATE payment_orders SET state='active',provider_order_id=?,payment_session_id=NULL
+                    WHERE id=? AND state IN ('creating','active')`, providerId, order.id);
+  } else {
     throw problem(503, "CASHFREE_RESPONSE_INVALID");
   }
 }

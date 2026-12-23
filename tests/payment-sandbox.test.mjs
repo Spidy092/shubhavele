@@ -449,3 +449,55 @@ test("companion capture evidence, one grant and one publish intent roll back tog
   assert.equal(rows(DB, "entitlements"), 1);
   assert.equal(rows(DB, "publication_jobs"), 1);
 });
+
+
+test("slower ACTIVE resume cannot restore checkout after a termination request, even across another resume", async () => {
+  const { DB, env, gateway, options } = fixture();
+  const { orderId } = await createPaymentOrder(env, OWNER, options);
+  const input = { ...OWNER, orderId };
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  const older = resumePaymentOrder(env, input, { ...options, fetcher: async (...args) => {
+    const snapshot = await gateway.fetcher(...args);
+    started.resolve(); await release.promise; return snapshot;
+  } });
+  await started.promise;
+  const remote = gateway.orders.get(orderId);
+  remote.order_status = 'TERMINATION_REQUESTED';
+  let newer;
+  try { newer = await resumePaymentOrder(env, input, options); } finally { release.resolve(); }
+  const delayed = await older;
+  assert.equal(newer.paymentSessionId, null);
+  assert.equal(delayed.paymentSessionId, null);
+  assert.equal((await readPaymentOrder(env, input)).paymentSessionId, null);
+  remote.order_status = 'ACTIVE'; // a lagging provider replica
+  assert.equal((await resumePaymentOrder(env, input, options)).paymentSessionId, null);
+  assert.equal((await createPaymentOrder(env, OWNER, options)).paymentSessionId, null);
+  assert.equal(gateway.calls.filter(c => c.method === 'POST').length, 1);
+  assert.equal(rows(DB, 'payment_orders'), 1);
+  assert.equal(rows(DB, 'entitlements'), 0);
+  gateway.capture(orderId);
+  const result = await resumePaymentOrder(env, input, options);
+  assert.equal(result.entitled, true);
+  assert.equal(result.paymentSessionId, null);
+  assert.equal(rows(DB, 'publication_jobs'), 1);
+});
+
+test("lost creation response followed by a pending termination reserves original order without reprovisioning", async () => {
+  const { DB, env, gateway, options } = fixture();
+  gateway.throwAfterPost = true;
+  await assert.rejects(createPaymentOrder(env, OWNER, options), { status: 503 });
+  const { orderId } = await readInvitationCheckout(env, OWNER);
+  const input = { ...OWNER, orderId }, remote = gateway.orders.get(orderId);
+  remote.order_status = 'TERMINATION_REQUESTED';
+  const held = await resumePaymentOrder(env, input, options);
+  assert.equal(held.paymentSessionId, null);
+  assert.equal(held.entitled, false);
+  assert.equal(gateway.calls.filter(c => c.method === 'POST').length, 1);
+  assert.equal(rows(DB, 'payment_orders'), 1);
+  remote.order_status = 'TERMINATED';
+  const final = await resumePaymentOrder(env, input, options);
+  assert.equal(final.status, 'expired');
+  assert.equal(final.paymentSessionId, null);
+  assert.equal(rows(DB, 'payment_captures'), 0);
+  assert.equal(rows(DB, 'publication_jobs'), 0);
+});

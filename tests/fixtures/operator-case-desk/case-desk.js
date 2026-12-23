@@ -19,7 +19,7 @@ function mountOperatorCaseDesk(doc, source) {
   }
   function reset(message) {
     const current=++generation;
-    pending?.abort();pending=null;
+    pending?.controller.abort();pending=null;
     clearSummary();
     form.removeAttribute('aria-busy');status.textContent=message;
     return current;
@@ -37,15 +37,17 @@ function mountOperatorCaseDesk(doc, source) {
   }
   async function lookup(event) {
     event.preventDefault();
-    const version=reset('Enter an exact case reference to begin.');
     const ref=input.value.trim().toUpperCase();
+    if(pending?.ref===ref)return; // Keep the in-flight read and its lifetime intact.
+    const version=reset('Enter an exact case reference to begin.');
     input.removeAttribute('aria-invalid');
     if(!refPattern.test(ref)){
       input.setAttribute('aria-invalid','true');
       status.textContent='Enter a valid case reference, for example CASE-A72QL5.';return;
     }
-    pending=new AbortController();
-    const signal=pending.signal;
+    const controller=new AbortController();
+    pending={ref,controller};
+    const signal=controller.signal;
     form.setAttribute('aria-busy','true');status.textContent='Checking case access…';
     let data;
     try { data=await read(ref,{signal}); }

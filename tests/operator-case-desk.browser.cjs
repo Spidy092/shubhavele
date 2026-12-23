@@ -83,6 +83,10 @@ test('synthetic support case desk shows only scoped status and discards stale re
     await change('first');await page.evaluate(()=>{window.exercise.state.hold=true;});
     await lookup(first);await wait('Checking case access…');
     assert.equal(await info.isVisible(),false);
+    const callCount=await page.evaluate(()=>window.exercise.state.calls.length);
+    await input.press('Enter');await button.click();
+    assert.equal(await page.evaluate(()=>window.exercise.state.calls.length),callCount);
+    assert.equal(await page.evaluate(()=>window.exercise.state.pendingSignal.aborted),false);
     await change('second');
     assert.equal(await input.inputValue(),'');
     assert.equal(await page.locator('form').getAttribute('aria-busy'),null);
