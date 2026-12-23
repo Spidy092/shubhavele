@@ -1,0 +1,17 @@
+# Local support-case service · REQ-061 / REQ-113 / DEV-07
+
+This **non-shipping** SQLite service gives the existing four-field case-desk fixture an auditable read source and a separate, explicitly scoped case-status transition. It does not expose an administrative route or confer any production privilege. Run only with fictional data.
+
+Start with `node --test tests/local-operator-case-desk.test.mjs`. Node 24 built-in SQLite, no external package or network. SQL is local and is not an application or Studio migration. Existing case-desk files are unchanged.
+
+## Contract
+
+- The caller injects two **trusted**, synchronous server-side adapters: verify an opaque session and its current platform-operator MFA assurance/expiry; separately authorize the precise operator, tenant, case reference, action, reason and effective time. Missing/throwing authority, unknown case or revoked/mismatched assignment returns the same unavailable result. Ordinary Studio admin is never promoted. Do not supply these adapters from browser fields or directory membership.
+- For a read, the grant specifies an explicit subset of the existing four-field allowlist. A grant to read `status` does not implicitly grant category or other fields. When invoking the existing four-field fixture, an insufficient projection is *not* displayed. The fallback never discloses additional fields. Alerting and denied-attempt logging remain separate decisions; denied reads do not store submitted case IDs or alleged reasons.
+- For a transition, require an allowed previous/new pair, matching revision, numeric operation key and scoped reason code. State and its audit entry commit together or neither does. An authorized repeat of the exact command returns the original recorded revision even if the local case later changes; the receipt is not permission or proof of current status. Freshly revoked authority cannot see an old receipt. Reusing a command for a different update is rejected; multiple writers cannot both complete the same revision. There is no general status editor, impersonation, monetary action, account change, publication, suspension, transfer, deletion, contact or media release.
+- Only a redacted receipt (actor ID, case ID, grant ID, reason code, effective time, operation, transitions and revision where applicable) is written. There are no sessions, credentials, free-text reasons, photos, addresses, prices, funds, biometric details or unbounded payloads in this schema. No audit-browsing endpoint is included. Append-only triggers prevent accidental mutation through application statements, not a privileged administrator rewriting the database.
+- The three statuses and existing categories are the already-established fictional desk vocabulary; transition choices, field policy and role grants have **no defaults**. Tests inject a narrow hypothetical grant only. Single local SQLite transactions cannot revoke a separate remote grant at the same instant; a real rollout needs an authoritative, documented integration and replay/revocation guarantees.
+
+## Still open before any live use
+
+Named operators and verified MFA provider/session revocation; authorized case creation and routing (creative/hosting/billing/privacy), authority, effective dates and field/retention policy (D09/D10/D13); operator access to audit records; multi-tenant integration, notifications, appeals and hosted testing. No owner decision, production readiness, AT-G16 or completed requirement is inferred. Roll back the private source and dispose only the disposable fixture store.

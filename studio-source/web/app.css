@@ -26,3 +26,5 @@
  .sk-project-filter{grid-template-columns:minmax(0,1fr) auto;gap:8px 9px}
  .sk-filter-field:first-child{grid-column:1/-1}
 }
+
+.sk-brief-history,.sk-dialog .sk-fields small{overflow-wrap:anywhere}

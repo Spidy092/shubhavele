@@ -1,3 +1,4 @@
+import {encodeLayoutCard,newSpreadFromLayout,LAYOUT_CARD_MAX_BYTES} from './model.mjs';
 import {portableHTML} from './portable.mjs';
 import {applyOfflineReview,MAX_OFFLINE_RESPONSE_BYTES} from './model.mjs';
 import {renderPages} from "./pdf.mjs";
@@ -101,6 +102,30 @@ export function mountAlbum(root,ctx={}) {
   try{const next=await currentSource();if(!gone&&own===fetchN){useSource(next);draw();}}
   catch{if(own===fetchN&&!gone)note('Could not read project photos. Reopen the gallery and retry.');}
  }
+ let layoutReading=false;
+ async function addLayoutFile(f){
+  if(!f||gone)return;
+  if(layoutReading||busy||reviewPending||conflicted)throw Error('Finish or reopen the current album action before adding a layout.');
+  if(f.size>LAYOUT_CARD_MAX_BYTES)throw Error('Layout files must be 1 KiB or smaller. No spread was added.');
+  const anchor=state.spreads[cur].id,before=identity(state);
+  layoutReading=true;let locked=false;
+  try{
+   const newSpread=newSpreadFromLayout(await f.text());
+   if(gone)return;
+   if(tab!=='edit'||state.spreads[cur]?.id!==anchor||identity(state)!==before||busy||reviewPending||conflicted)
+    throw Error('The working copy changed. Reopen the intended spread and choose the layout file again.');
+   const candidate=clone(state),i=cur+1;candidate.spreads.splice(i,0,newSpread);
+   host.inert=true;locked=true;
+   await saveCurrent(candidate);
+   if(gone)return;
+   state=candidate;browse(i);
+   note('Added an empty spread. Choose this project’s photos for its frames.');
+   host.inert=false;host.querySelector('[data-input="layout"]')?.focus({preventScroll:true});
+  }catch(err){
+   if(err.code===conflictCode||/layout-only|working copy changed/.test(err.message))throw err;
+   throw Error('Could not add this layout. The open spread was not replaced. Reopen the saved album before retrying.');
+  }finally{if(locked)host.inert=false;layoutReading=false;}
+ }
  const galleryVersion=selection=>Number.isSafeInteger(selection?.revision)&&selection.revision>0?' · Gallery v'+selection.revision:'';
  const selectionKey=s=>JSON.stringify([s?.revision,s?.approvedAt]);
  function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
@@ -202,7 +227,7 @@ export function mountAlbum(root,ctx={}) {
  '<div class="al-save-conflict" data-album-conflict '+(conflicted?'':'hidden')+'><p><strong>A newer copy is saved.</strong> Your unsaved edits are still in this tab. Copy anything you need before reopening.</p>'+btn('reopen-album','Reopen saved album')+'</div>';
  if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');if(pendingText)setReviewText(pendingText);return;}
  const b=s[side].boxes[which],ratio=FORMATS[state.format].ratio;
- host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,photoLabel(p)])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p>'+photoTray()+'</div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div>';}
+ host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span></div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,photoLabel(p)])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p>'+photoTray()+'</div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div><div class="al-bar"><div><h3>Reuse a spread layout</h3><p class="al-sub">Take only the frame arrangement to another project. Photos, crop positions, captions and reviews stay here. Adding a layout creates a new empty spread after this one.</p></div><div class="al-tools">'+btn('save-layout','Download layout only')+btn('open-layout','Add spread from layout…')+'<input type="file" accept=".json,application/json" data-layout-file hidden></div></div>';}
  function proofView(p){
  const rs=p.snapshot.spreads;ri=Math.min(ri,rs.length-1);const s=rs[ri],sum=summary(p),ready=proofPhotos.size===Object.keys(p.assets).length,a=p.reviews[s.id]||[];
  const statuses=rs.map(v=>status(p,v.id)),changes=statuses.filter(v=>v==='changes').length,pending=statuses.filter(v=>v==='pending').length;
@@ -254,6 +279,11 @@ export function mountAlbum(root,ctx={}) {
  else if(act==='prev'||act==='next')browse(cur+(act==='next'?1:-1));else if(act==='go')browse(Number(el.dataset.i));
  else if(act==='frame'){side=el.dataset.side;which=Number(el.dataset.i);draw();host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});}
  else if(act==='add'){state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);}
+ else if(act==='save-layout'){
+  download(new Blob([encodeLayoutCard(s)],{type:'application/json'}),'shubhavele-spread-layout.json');
+  note('Downloaded the frame arrangement only. No project content is included.');
+ }
+ else if(act==='open-layout')host.querySelector('[data-layout-file]').click();
  else if(act==='copy'){const n=clone(s);n.id=globalThis.crypto.randomUUID();n.title=s.title?s.title+' · copy':'';state.spreads.splice(cur+1,0,n);persist();browse(cur+1);}
  else if(act==='up'||act==='down'){const to=cur+(act==='up'?-1:1);move(state.spreads,cur,to);persist();browse(to);}
  else if(act==='delete'&&state.spreads.length>1){if(window.confirm('Remove this spread from the working copy? Frozen proofs are not changed.')){state.spreads.splice(cur,1);persist();browse(Math.min(cur,state.spreads.length-1));}}
@@ -329,6 +359,9 @@ export function mountAlbum(root,ctx={}) {
  async function change(e){
   try{
    const el=e.target;
+   if(el.matches('[data-layout-file]')){
+    const f=el.files?.[0];el.value='';await addLayoutFile(f);return;
+   }
    if(el.matches('[data-import]')){
     const f=el.files?.[0],p=shown();el.value='';
     if(!f||!p)return;

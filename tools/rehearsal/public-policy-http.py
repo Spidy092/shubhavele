@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-ORIGIN = "https://shubhavele.life"
+ORIGIN = "https://live.shubhavele.life"
 LIMIT = 1024 * 1024
 PAGES = ("/", "/privacy/", "/contact/")
 

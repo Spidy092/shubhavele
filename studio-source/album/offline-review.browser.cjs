@@ -9,7 +9,7 @@ import {saveProofPixels} from '/album/media.mjs';
 import {mountAlbum} from '/album/index.js';
 import {makeContext,createProject,projects} from '/web/store.js';
 const project={id:'fixture-proof-reopen',title:'Original album'};
-if(!projects().some(p=>p.id===project.id))createProject(project);
+if(!projects().some(p=>p.id===project.id))await createProject(project);
 const ctx=makeContext(project,()=>{});
 if(!ctx.load('album.v1',null)){
  const colors=['#b43648','#126442','#b88712','#535b80'],names=${JSON.stringify(privateNames)};

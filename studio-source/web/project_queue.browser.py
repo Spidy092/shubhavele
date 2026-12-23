@@ -132,12 +132,13 @@ if __name__ == '__main__':
                 print(f'PASS {width}px actual Projects directory, local search + keyboard stage, no writes, restart and explicit open')
 
             browser, page = open_browser('empty-studio', 320)
-            page.goto(origin + '/web/#projects')
+            # Seed the pre-migration directory before opening the Worktable.
+            page.goto(origin + '/web/store.js')
             page.evaluate("""() => {
                 localStorage.setItem('shubhavele.photo.desk.v1:projects','[]');
                 localStorage.setItem('shubhavele.photo.desk.v1:clients','[]');
             }""")
-            page.reload()
+            page.goto(origin + '/web/#projects')
             expect(page.get_by_role('heading', name='No projects yet', exact=True)).to_be_visible()
             expect(page.get_by_role('searchbox', name='Search projects')).to_have_count(0)
             expect(page.get_by_role('button', name='New project', exact=True)).to_be_enabled()

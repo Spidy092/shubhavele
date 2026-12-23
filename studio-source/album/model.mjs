@@ -49,3 +49,30 @@ export function applyOfflineReview(proof,response){if(response?.kind!=='shubhave
  const result=clone(proof);for(const row of response.spreads){if(!expected.delete(row.id)||!['approved','changes'].includes(row.decision))throw Error('Invalid spread in response.');review(result,row.id,row.decision,row.note,String(response.reviewer||'Reviewer').slice(0,55)+' (offline file)');}
  proof.reviews=result.reviews;(proof.imported??=[]).push(response.id);
 }
+
+// An exchange format for this application's built-in geometry, never an album or proof snapshot.
+export const LAYOUT_CARD_MAX_BYTES=1024;
+const kind='shubhavele.album.layout.1';
+const own=(v,k)=>Object.hasOwn(v,k);
+const invalid=()=>Error('Choose a Shubhavele layout-only file (version 1). No spread was added.');
+const layout=v=>typeof v==='string'&&own(LAYOUTS,v);
+function validate(c){
+ if(!c||typeof c!=='object'||Array.isArray(c)||c.kind!==kind)throw invalid();
+ const sides=c.mode==='pages'?['left','right']:c.mode==='panorama'?['panorama']:null;
+ if(!sides||Object.keys(c).length!==2+sides.length||!['kind','mode',...sides].every(k=>own(c,k))||!sides.every(k=>layout(c[k])))throw invalid();
+ return sides;
+}
+export function encodeLayoutCard(s){
+ const c={kind,mode:s.mode};
+ if(s.mode==='pages'){c.left=s.left?.layout;c.right=s.right?.layout;}
+ else if(s.mode==='panorama')c.panorama=s.panorama?.layout;
+ validate(c);
+ return JSON.stringify(c,null,2)+'\n';
+}
+export function newSpreadFromLayout(text){
+ if(typeof text!=='string'||text.length>LAYOUT_CARD_MAX_BYTES)throw invalid();
+ let c;try{c=JSON.parse(text);}catch{throw invalid();}
+ const sides=validate(c),s=spread();s.mode=c.mode;
+ for(const side of sides)s[side].layout=c[side];
+ return s;
+}

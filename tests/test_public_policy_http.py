@@ -20,6 +20,11 @@ def inspect(overrides=None):
     return result
 
 class PublicPolicyTests(unittest.TestCase):
+    def test_the_only_release_target_is_the_final_pages_origin(self):
+        self.assertEqual(module.ORIGIN,"https://live.shubhavele.life")
+        for url in ["https://shubhavele.life/privacy/","https://studio-pilot.shubhavele.life/contact/"]:
+            with self.assertRaises(ValueError):
+                module.public_read(url)
     def test_structure_does_not_claim_approval(self):
         self.assertEqual(inspect(),{"status":"structural-check-only","defects":[]})
     def test_same_catalogue_200_reproduces_live_defect(self):

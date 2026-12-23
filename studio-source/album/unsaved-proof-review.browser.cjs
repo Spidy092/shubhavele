@@ -24,6 +24,9 @@ test('Worktable keeps unsaved review text with the exact frozen spread',{timeout
    const editor=p.getByRole('dialog');
    await editor.getByLabel('Project title',{exact:true}).fill('Fictional review album '+width);
    await editor.getByRole('button',{name:'Create project',exact:true}).click();
+   // Creation changes the route asynchronously. Reading the switcher before
+   // Project overview renders can bind these assertions to the old demo ID.
+   await p.getByRole('heading',{name:'Fictional review album '+width,exact:true}).waitFor();
    const pid=await p.getByRole('combobox',{name:'Switch project'}).inputValue();
    const archive=()=>p.evaluate(id=>localStorage.getItem('shubhavele.photo.desk.v1:p:'+id+':album.v1'),pid);
    await nav('Gallery');await p.getByLabel('Import ceremony').fill('Fictional garden');
