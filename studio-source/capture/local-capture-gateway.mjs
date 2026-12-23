@@ -1,6 +1,7 @@
 // Private local filesystem implementation of a transfer sink. No sockets, public
 // routes or guest access. Immutable completed directories contain bytes + receipt.
 import {createHash} from 'node:crypto';
+import {renameSync} from 'node:fs';
 import {mkdir,mkdtemp,open,readFile,rename,rm,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {CaptureCapacity} from './local-capacity.mjs';
@@ -19,7 +20,8 @@ async function flushDirectory(path){const d=await open(path,'r');try{await d.syn
 
 // On Linux local filesystems which provide atomic directory rename + directory fsync.
 // Root and ledger must be securely provisioned service-private, never supplied by guests.
-export async function openLocalCaptureGateway({root,file,authorize,allowance}) {
+export async function openLocalCaptureGateway({root,file,authorize,allowance,guardOriginalInstall}) {
+ if(guardOriginalInstall!==undefined && typeof guardOriginalInstall!=='function')throw TypeError('invalid original install guard');
  await mkdir(root,{recursive:true,mode:0o700});
  const observed=new Map();
  const q=new CaptureCapacity({file,authorize,allowance,verifyOutcome:(s,t)=>observed.get(name(s,t))});
@@ -39,10 +41,18 @@ export async function openLocalCaptureGateway({root,file,authorize,allowance}) {
  }
  // Both accepted data and fenced absence use the SAME exclusive immutable
  // destination. An existing directory is nonempty, so rename cannot replace it.
- async function install(tmp,dest,receipt) {
+ async function install(tmp,dest,receipt,gate) {
    const f=await open(join(tmp,'receipt.json'),'wx',0o600);
    try{await f.writeFile(JSON.stringify(receipt));await f.sync();}finally{await f.close();}
-   await flushDirectory(tmp);await rename(tmp,dest);await flushDirectory(root);
+   await flushDirectory(tmp);
+   if(!gate)await rename(tmp,dest);
+   else{
+     // Serialize the single private rename with the trusted local grant ledger.
+     let open=true,moved=false;
+     try{if(gate(()=>{if(!open||moved)throw Error('closed-commit');renameSync(tmp,dest);moved=true;})!==true||!moved)throw Error('denied');}
+     finally{open=false;}
+   }
+   await flushDirectory(root);
  }
  async function transfer(actor,scope,input,openSource) {
    const s=Object.freeze(pick(scope,scoped)), item=Object.freeze(pick(input,identity));
@@ -63,7 +73,8 @@ export async function openLocalCaptureGateway({root,file,authorize,allowance}) {
      }
      if(received!==item.bytes || hash.digest('hex')!==item.hash){integrity=true;throw Error('invalid-source');}
      await f.sync();await f.close();f=null;
-     await install(tmp,dest,{...meta,state:'stored',object:id,version:'1'});claimed=true;
+     await install(tmp,dest,{...meta,state:'stored',object:id,version:'1'},
+       guardOriginalInstall?commit=>guardOriginalInstall(actor,s,item,commit):undefined);claimed=true;
    } catch {
      try{await f?.close();}catch{}
      q.markUncertain(actor,s,reservation);
