@@ -2,11 +2,13 @@
 """Summarize formal acceptance from the Phase 0 registers; no Git counts."""
 import csv
 import json
+import re
 from collections import Counter
 from pathlib import Path
 import sys
 
-REG = Path(__file__).resolve().parents[2] / 'docs' / 'phase0' / 'registers'
+ROOT = Path(__file__).resolve().parents[2]
+REG = ROOT / 'docs' / 'phase0' / 'registers'
 
 
 def read(name, key):
@@ -16,6 +18,34 @@ def read(name, key):
     if not result or len(unique) != len(result) or '' in unique:
         raise SystemExit(f'Empty or duplicate {key} in {name}.csv')
     return unique
+
+
+
+SCENARIO_RESULTS = {'Passed', 'Failed', 'Blocked', 'Not run', 'Out of scope'}
+EXECUTED_FIELDS = ('build', 'fixture', 'actor', 'device', 'expected', 'observed', 'evidence', 'reviewer')
+
+
+def verified_scenario_counts(scenarios, execution, *, root=ROOT):
+    """Refuse to summarize an unsupported outcome or a different acceptance criterion."""
+    for scenario, row in execution.items():
+        result = row['result']
+        if result not in SCENARIO_RESULTS:
+            raise SystemExit(f'{scenario} has an unknown scenario result: {result!r}.')
+        if row['expected'] != scenarios[scenario]['expected']:
+            raise SystemExit(f'{scenario} execution criterion differs from the approved scenario.')
+        if result in {'Passed', 'Failed'}:
+            missing = [field for field in EXECUTED_FIELDS if not row[field].strip()]
+            if missing:
+                raise SystemExit(f'{scenario} {result} is missing execution evidence: {", ".join(missing)}.')
+            if not re.fullmatch(r'[0-9a-f]{40}', row['build']):
+                raise SystemExit(f'{scenario} {result} needs an exact Git revision.')
+            evidence = Path(row['evidence'])
+            resolved = (root / evidence).resolve()
+            if evidence.is_absolute() or '..' in evidence.parts or not resolved.is_relative_to(root.resolve()) or not resolved.is_file():
+                raise SystemExit(f'{scenario} {result} needs a checked-in evidence file path.')
+        elif result in {'Blocked', 'Out of scope'} and not row['observed'].strip():
+            raise SystemExit(f'{scenario} {result} has no recorded reason.')
+    return dict(Counter(row['result'] for row in execution.values()))
 
 
 def snapshot():
@@ -49,7 +79,7 @@ def snapshot():
     for metric in (full, *slices.values()):
         metric['formal_percent'] = round(100 * metric['complete'] / metric['count'], 1) if metric['count'] else None
     return dict(overall=full, phases=slices,
-                formal_scenarios=dict(Counter(e['result'] for e in execution.values())),
+                formal_scenarios=verified_scenario_counts(scenarios, execution),
                 queue=dict(Counter(r['delivery_state'] for r in work.values())))
 
 
