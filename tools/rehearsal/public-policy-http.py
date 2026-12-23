@@ -11,9 +11,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-ORIGIN = "https://live.shubhavele.life"
+ORIGIN = "https://shubhavele.life"
 LIMIT = 1024 * 1024
-PAGES = ("/", "/privacy/", "/contact/")
+PAGES = ("/", "/privacy/", "/terms/", "/contact/")
 
 class PublicHTML(HTMLParser):
     def __init__(self):
@@ -77,9 +77,10 @@ def inspect_public(read):
             base=urljoin(ORIGIN+"/",home.base or "")
             named_links=[urljoin(base,a["href"]) for a in home.links if normalized(" ".join(a["name"]))]
         except ValueError: named_links=[]
-        if ORIGIN+"/privacy/" not in named_links:
-            defects.append("/ missing-exact-privacy-link")
-    for path,label in (("/privacy/","privacy"),("/contact/","contact")):
+        for path,label in (("/privacy/","privacy"),("/terms/","terms"),("/contact/","contact")):
+            if ORIGIN+path not in named_links:
+                defects.append("/ missing-exact-"+label+"-link")
+    for path,label in (("/privacy/","privacy"),("/terms/","terms"),("/contact/","contact")):
         doc=docs.get(path)
         if not doc: continue
         headings=[normalized(" ".join(h)) for h in doc.headings]
@@ -104,7 +105,7 @@ def public_read(url):
 
 if __name__=="__main__":
     if sys.argv[1:]!=["--check-public"]:
-        print("Use --check-public for three unauthenticated reads of the final domain; no checks run by default.",file=sys.stderr)
+        print("Use --check-public for four unauthenticated reads of the final domain; no checks run by default.",file=sys.stderr)
         raise SystemExit(2)
     result=inspect_public(public_read)
     print(json.dumps(result,sort_keys=True))

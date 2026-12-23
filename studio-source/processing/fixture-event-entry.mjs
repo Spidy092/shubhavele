@@ -73,6 +73,11 @@ export function openFixtureEventEntry({file,lookupPrint,currentPrint,readAdmissi
       return {state:'private_session',session:token};
     });
   },
+  // Internal identity evidence only. Caller must separately prove a version-specific release AND variant permission.
+  deliveryContext(peer,token){
+    const r=scopeForSession(peer,token);
+    return r?{...immutableScope(r),guest:r.guest,grantId:r.grant_id,grantEpoch:r.grant_epoch,sessionHash:r.session_hash,expires:r.expires}:null;
+  },
   // Narrow adapter for the separately reviewed DEV-22 desk; no photo, search, download or biometric permissions.
   manualScope(peer,token,action){
     if(!manualActions.has(action))return null;const r=scopeForSession(peer,token);

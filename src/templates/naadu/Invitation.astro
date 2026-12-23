@@ -1,7 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
-import { GUEST_DRAFT_ENTRY_URL } from '../../studio/guest-entry.mjs';
+import { publicStudioEntry } from '../../studio/guest-entry.mjs';
+import { resolvePublicBuild } from '../../lib/public-site-target.mjs';
+const publicBuild = resolvePublicBuild(process.env);
 import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
 
@@ -657,7 +659,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
           <button type="button" data-share hidden>Share demo link</button>
-          <a href={GUEST_DRAFT_ENTRY_URL}>Customize Naadu</a>
+          <a href={publicStudioEntry(Astro.site, { customize: true, target: publicBuild.target })}>Customize Naadu</a>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>

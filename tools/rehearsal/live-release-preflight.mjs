@@ -6,7 +6,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-export const ORIGIN='https://live.shubhavele.life';
+export const ORIGIN='https://shubhavele.life';
+export const LIVE_ALIAS='https://live.shubhavele.life';
 export const MIGRATIONS=Object.freeze({
  '0001_auth.sql':'b69a7c33ee9887330fd5752b1ebf75fdb2a492b991a4d33bbb39246b6d0ddb57',
  '0002_invitations.sql':'ccb50813ebcbcccb4a9a115df61d9160256fd846b0b553156b7fff70ececc213',
@@ -22,12 +23,12 @@ const ref=v=>typeof v==='string'&&v.trim()===v&&v.length>=4&&v.length<=180&&!/[\
 const obj=(v,keys)=>v!=null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const resourceKeys=['appWorker','deliveryWorker','databaseName','draftBucket','publishedBucket','assetBucket'];
-const evidence=['ownerOriginApproval','pagesDomainActiveAndProxied','accountAndZoneInventory','newResourceReceipt','migrationReview','assetBuildReview','rollbackPlan'];
+const evidence=['ownerOriginApproval','pagesDomainActiveAndProxied','accountAndZoneInventory','newResourceReceipt','migrationReview','assetBuildReview','rollbackPlan','apexRouteCollisionReview','aliasContinuityReview'];
 const googleEvidence=['ownerGoogleEnable','domainOwnership','publicPoliciesChecked','oauthClientAndRedirect','appAuthAndLimits','approvedScopeReview'];
 export function validateRelease(m) {
  const keys=['schema','origin','stage','revision','assetDigest','accountId','zoneId','databaseId','resources','otherInventory','evidence'];
  if(!obj(m,keys))fail('unexpected-or-missing-fields');
- if(m.schema!==1||m.origin!==ORIGIN||!['locked','google-only'].includes(m.stage))fail('wrong-origin-stage-or-schema');
+ if(m.schema!==1||![ORIGIN,LIVE_ALIAS].includes(m.origin)||!['locked','google-only'].includes(m.stage)||(m.stage==='google-only'&&m.origin!==ORIGIN))fail('wrong-origin-stage-or-schema');
  if(!hex(m.revision,40)||!hex(m.assetDigest,64)||!hex(m.accountId,32)||!hex(m.zoneId,32)||m.zoneId===m.accountId||!isUUID(m.databaseId))fail('invalid-revision-digest-or-identifier');
  if(!obj(m.resources,resourceKeys)||!Object.values(m.resources).every(name)||new Set(Object.values(m.resources)).size!==6)fail('invalid-or-shared-resource-names');
  if(!obj(m.otherInventory,['databaseIds','resourceNames'])||!Array.isArray(m.otherInventory.databaseIds)||
@@ -73,20 +74,22 @@ export async function inspectBuild(repo) {
 export async function buildRelease(m,repo) {
  validateRelease(m);const b=await inspectBuild(repo);
  if(b.revision!==m.revision||b.assetDigest!==m.assetDigest)fail('approved-build-mismatch');
- if(m.stage==='google-only'&&!['privacy/index.html','contact/index.html'].every(n=>b.files.some(([f])=>f===n)))fail('missing-static-policy-files');
+ if(!(await readFile(join(b.dist,'index.html'),'utf8')).includes('rel="canonical" href="'+m.origin+'/"'))fail('selected-origin-artifact-mismatch');
+ if(m.stage==='google-only'&&!['privacy/index.html','terms/index.html','contact/index.html'].every(n=>b.files.some(([f])=>f===n)))fail('missing-static-policy-files');
+ const selected=m.origin===ORIGIN?'apex-primary':'live', hosts=[m.origin,m.origin===ORIGIN?LIVE_ALIAS:ORIGIN];
  const n=m.resources, base={compatibility_date:'2026-12-01',account_id:m.accountId,workers_dev:false,preview_urls:false};
  const app={...base,name:n.appWorker,main:join(b.root,'workers/application/index.mjs'),compatibility_flags:['nodejs_compat'],
-  routes:['/api/*','/preview/*','/share-preview/*'].map(path=>({pattern:'https://'+new URL(ORIGIN).hostname+path,zone_id:m.zoneId})),
-  vars:{APP_ENV:'production',APP_ORIGIN:ORIGIN,AUTH_PRODUCTION_APPROVED:m.stage==='google-only'?'true':'false'},
+  routes:hosts.flatMap(origin=>['/api/*','/preview/*','/share-preview/*'].map(path=>({pattern:origin+path,zone_id:m.zoneId}))),
+  vars:{APP_ENV:'production',APP_ORIGIN:m.origin,APP_PRIMARY_HOST_TARGET:selected,AUTH_PRODUCTION_APPROVED:m.stage==='google-only'?'true':'false'},
   d1_databases:[{binding:'DB',database_name:n.databaseName,database_id:m.databaseId,migrations_dir:b.migrations}],
   r2_buckets:[{binding:'DRAFTS',bucket_name:n.draftBucket},{binding:'PUBLISHED_HTML',bucket_name:n.publishedBucket},{binding:'PUBLIC_ASSETS',bucket_name:n.assetBucket}],
   triggers:{crons:[]}};
  const delivery={...base,name:n.deliveryWorker,main:join(b.root,'workers/delivery/index.mjs'),
-  routes:[{pattern:'https://'+new URL(ORIGIN).hostname+'/i/*',zone_id:m.zoneId}],
+  routes:hosts.map(origin=>({pattern:origin+'/i/*',zone_id:m.zoneId})),
   r2_buckets:[{binding:'PUBLISHED_HTML',bucket_name:n.publishedBucket}]};
- return {app,delivery,receipt:{status:'local-review-only',origin:ORIGIN,stage:m.stage,revision:b.revision,assetDigest:b.assetDigest,
+ return {app,delivery,receipt:{status:'local-review-only',origin:m.origin,alternate:hosts[1],stage:m.stage,revision:b.revision,assetDigest:b.assetDigest,
   migrationFiles:MIGRATIONS,appSecretNames:m.stage==='google-only'?['BETTER_AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET']:[],
-  googleCallback:ORIGIN+'/api/auth/callback/google',deliverySecretNames:[],frontend:'existing-pages-project',pagesBuildDirectory:b.dist,remoteStateVerified:false,
+  googleCallback:m.origin+'/api/auth/callback/google',deliverySecretNames:[],frontend:'existing-pages-project',pagesBuildDirectory:b.dist,remoteStateVerified:false,
   cashfree:'not-configured',biometrics:'no-service-or-binding',mediaHosting:'no-public-asset-origin',emailPassword:'not-configured',publicLaunchAuthorized:false}};
 }
 async function cli(args){

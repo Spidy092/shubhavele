@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "environment": "production-candidate",
+  "origin": "https://shubhavele.life",
+  "consentPrivacyUrl": "https://shubhavele.life/privacy/",
+  "brand": "Shubhavele",
+  "operator": null,
+  "operatorType": null,
+  "operatorAddress": null,
+  "supportEmail": "info@shubhavele.life",
+  "supportPhone": null,
+  "salesEmail": "sales@shubhavele.life",
+  "grievanceName": "Kushal",
+  "grievanceRole": "CMO",
+  "grievanceEmail": "kushal@shubhavele.life",
+  "grievancePhone": null,
+  "effectiveDate": null,
+  "description": null,
+  "googleDataUse": null,
+  "privacy": {
+    "collection": null,
+    "purposes": null,
+    "sharing": null,
+    "retention": null,
+    "deletion": null
+  },
+  "previewTerms": null
+}

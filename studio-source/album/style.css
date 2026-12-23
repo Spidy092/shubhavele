@@ -15,3 +15,22 @@
 
 .al-save-conflict{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px;padding:10px 12px;border:1px solid #c2a48c;border-radius:8px;background:#fff4e7;color:#533a28}
 .al-save-conflict p{flex:1 1 220px;margin:0}
+/* Inspect a spread without changing its crop, layout, source or approval. */
+.al-host .al-topline{flex-wrap:wrap;gap:6px}
+.al-host .al-topline>button{font-size:12px;min-height:36px;text-transform:none;letter-spacing:0;margin-inline-start:auto}
+.al-host .al-inspection{width:min(1060px,calc(100% - 22px));max-width:none;height:min(760px,calc(100dvh - 22px));max-height:none;margin:auto;padding:14px;overflow:hidden;border:1px solid var(--a-rule);border-radius:12px;background:var(--a-paper);color:var(--a-ink)}
+.al-host .al-inspection[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px}
+.al-inspection::backdrop{background:#19271fce}
+.al-inspection-head{display:flex;align-items:start;justify-content:space-between;gap:8px;min-width:0}
+.al-inspection-head>div{min-width:0}
+.al-inspection-head h3{margin:4px 0;font:400 22px/1.18 Georgia,serif;overflow-wrap:anywhere}
+.al-inspection-head p{margin:0}
+.al-inspection-head button{flex:0 0 auto;min-height:44px}
+.al-inspection-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--a-rule)}
+.al-inspection-toolbar button{min-height:38px}
+.al-host .al-inspection-toolbar button[aria-pressed=true]{background:var(--a-dark);color:#fff;border-color:var(--a-dark)}
+.al-inspection-toolbar p{flex-basis:100%;margin:0}
+.al-inspection-scroll{display:flex;flex-direction:column;overflow:auto;min-width:0;min-height:0;background:#dddccf;padding:10px;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.al-inspection-scroll:focus-visible{outline:2px solid var(--a-copper);outline-offset:-2px}
+.al-inspection-art{width:100%;min-width:0;flex:none;margin-block:auto;padding-bottom:12px}
+@media(max-width:400px){.al-host .al-inspection{padding:10px;gap:8px}.al-inspection-head h3{font-size:19px}.al-inspection-head .al-k{font-size:10px}.al-inspection-head p,.al-inspection-toolbar p{font-size:11px}.al-inspection-scroll{padding:5px}.al-inspection-toolbar button{min-height:44px}}

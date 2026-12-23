@@ -278,7 +278,25 @@ function woodlandStudyAvailable(url,env){
   env.WOODLAND_STORYBOOK_STUDY==='true' && url.origin===env.APP_ORIGIN &&
   ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
 }
+// A selected production customer origin is a host boundary, not CORS.
+// Check it before authentication, capability leakage, private files or writes.
+function primaryHostFence(request,env){
+ const selected=env.APP_PRIMARY_HOST_TARGET;
+ if(selected===undefined){
+  // Root cannot be enabled by merely changing APP_ORIGIN on an older config.
+  if(env.APP_ENV==='production'&&env.APP_ORIGIN==='https://shubhavele.life')return asJSON({error:'primary_origin_not_configured'},503);
+  return null; // unchanged legacy/local/live locked rollout until selected.
+ }
+ const primary=selected==='apex-primary'?'https://shubhavele.life':selected==='live'?'https://live.shubhavele.life':null;
+ if(!primary||env.APP_ENV!=='production'||env.APP_ORIGIN!==primary)return asJSON({error:'primary_origin_not_configured'},503);
+ const u=new URL(request.url);
+ if(u.origin===primary)return null;
+ const alias=selected==='apex-primary'?'https://live.shubhavele.life':'https://shubhavele.life';
+ if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
+ return asJSON({error:'not_available_on_this_host'},404);
+}
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
+ const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();

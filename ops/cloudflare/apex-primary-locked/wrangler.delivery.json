@@ -1,0 +1,24 @@
+{
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "name": "shubhavele-live-delivery",
+  "main": "../../../workers/delivery/index.mjs",
+  "r2_buckets": [
+    {
+      "binding": "PUBLISHED_HTML",
+      "bucket_name": "shubhavele-live-published-html"
+    }
+  ],
+  "account_id": "4221bce57ee90b1592e06889ad50381d",
+  "routes": [
+    {
+      "pattern": "https://shubhavele.life/i/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://live.shubhavele.life/i/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    }
+  ]
+}

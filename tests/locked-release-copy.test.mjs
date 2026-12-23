@@ -7,7 +7,7 @@ test('studio and availability describe the selected host without enabling accoun
  const {target}=resolvePublicBuild(process.env);
  const load=path=>readFile(new URL('../dist/'+path+'/index.html',import.meta.url),'utf8');
  const [app,availability]=await Promise.all([load('app'),load('product-readiness')]);
- if(target==='live'){
+ if(target==='live'||target==='apex-primary'){
    assert.match(app,/Preview mode\. Use sample details and images only/);
    assert.match(availability,/Account sign-in, shared preview links, payments and publishing are unavailable/);
    assert.match(availability,/No payment is collected and no hosted invitation link is created/);

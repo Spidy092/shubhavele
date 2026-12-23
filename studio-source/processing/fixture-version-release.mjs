@@ -47,6 +47,16 @@ export function openFixtureVersionRelease({file,authorizeStaff,readDecision,read
   approve:(actor,s,cmd)=>change(actor,s,cmd,'approve'),suppress:(actor,s,cmd)=>change(actor,s,cmd,'suppress'),
   staffState(actor,s,asset){const k=scoped(s);if(!k||!alias(asset)||!gate(()=>authorizeStaff(actor,s,'read')))return held();
    const r=current(k,asset);return r?{status:r.op==='approve'?'fixture-approved':'suppressed',generation:r.generation,version:r.version}:{status:'not-released',generation:0,version:null}},
+  // Internal evidence for a separate delivery gate, not permission and not bytes.
+  deliveryEvidence(actor,s,asset){
+    const k=scoped(s);if(!k||!alias(asset)||!gate(()=>authorizeStaff(actor,s,'read')))return held();
+    return atomic(()=>{
+      const r=current(k,asset);if(!r||r.op!=='approve')return held();
+      const v=snapshot(s,asset,r.version);
+      return v&&v.fingerprint===r.fingerprint?
+        {status:'fixture-approved',generation:r.generation,version:r.version,fingerprint:r.fingerprint}:held();
+    });
+  },
   preview(actor,s,{asset,version,variant}={}){
    const k=scoped(s);if(!k||!alias(asset)||!alias(version)||variant!=='thumbnail')return held();
    return atomic(()=>{const r=current(k,asset);

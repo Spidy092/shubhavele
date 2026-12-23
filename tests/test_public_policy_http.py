@@ -6,11 +6,11 @@ src=Path(__file__).resolve().parents[1]/"tools"/"rehearsal"/"public-policy-http.
 spec=importlib.util.spec_from_file_location("public_policy_http",src)
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-home='<h1>Fictional invite</h1><a href="/privacy/">Privacy</a>'
+home='<h1>Fictional invite</h1><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a>'
 privacy='<h1>Privacy policy</h1><p>Fixture only.</p>'
 contact='<h1>Contact us</h1>'
 def inspect(overrides=None):
-    entries={k:(200,"text/html; charset=utf-8",html.encode()) for k,html in zip(module.PAGES,[home,privacy,contact])}
+    entries={k:(200,"text/html; charset=utf-8",html.encode()) for k,html in zip(module.PAGES,[home,privacy,'<h1>Terms of use</h1>',contact])}
     entries.update(overrides or {})
     calls=[]
     def read(url):
@@ -21,8 +21,8 @@ def inspect(overrides=None):
 
 class PublicPolicyTests(unittest.TestCase):
     def test_the_only_release_target_is_the_final_pages_origin(self):
-        self.assertEqual(module.ORIGIN,"https://live.shubhavele.life")
-        for url in ["https://shubhavele.life/privacy/","https://studio-pilot.shubhavele.life/contact/"]:
+        self.assertEqual(module.ORIGIN,"https://shubhavele.life")
+        for url in ["https://live.shubhavele.life/privacy/","https://studio-pilot.shubhavele.life/contact/"]:
             with self.assertRaises(ValueError):
                 module.public_read(url)
     def test_structure_does_not_claim_approval(self):

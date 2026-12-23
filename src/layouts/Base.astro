@@ -6,6 +6,7 @@ import '@fontsource/noto-sans-kannada/kannada-400.css';
 import displayFont from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
 import italicFont from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2?url';
 import '../styles/base.css';
+import { loadApprovedPublicLegal } from '../lib/approved-public-legal.mjs';
 const {
   title,
   description,
@@ -24,6 +25,7 @@ const siteRoot = siteOrigin.href;
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).href;
 const ogImageUrl = new URL(image, siteOrigin).href;
 const isHome = Astro.url.pathname === '/';
+const approvedLegal = isHome ? loadApprovedPublicLegal(process.env) : null;
 
 const jsonLdGraph: Record<string, unknown>[] = [];
 if (isHome) {
@@ -33,8 +35,8 @@ if (isHome) {
       '@id': `${siteRoot}#organization`,
       name: 'Shubhavele',
       url: siteRoot,
-      email: 'invitation@bhaivatech.com',
-      telephone: '+91 88613 31340',
+      email: approvedLegal?.publicSupport.email ?? 'invitation@bhaivatech.com',
+      ...(approvedLegal ? (approvedLegal.publicSupport.phone ? { telephone: approvedLegal.publicSupport.phone } : {}) : { telephone: '+91 88613 31340' }),
     },
     {
       '@type': 'WebSite',
@@ -101,5 +103,6 @@ const jsonLd = {
   <body>
     <a class="skip" href="#main">{skipLabel}</a>
     <slot />
+    {approvedLegal && <aside aria-label="Approved public legal details" style="max-width:68ch;margin:2rem auto;padding:1rem;overflow-wrap:anywhere"><Fragment set:html={approvedLegal.homepageFragment} /></aside>}
   </body>
 </html>

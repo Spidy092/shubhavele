@@ -12,7 +12,7 @@ import {build} from 'esbuild';
 // Offline Chromium + real workerd with external identity/payment bindings absent.
 // No account, secrets, remote buckets, provider or live host: the logical host
 // below is used only by mf.dispatchFetch and is never requested on the network.
-const root=fileURLToPath(new URL('../',import.meta.url)),dist=resolve(root,'dist');
+const root=fileURLToPath(new URL('../',import.meta.url)),dist=resolve(process.env.SHUBHAVELE_QA_STATIC_DIST||resolve(root,'dist'));
 const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.mp3':'audio/mpeg'};
 test('locked customer entry offers a working local draft, but never offers checkout or account actions on private returns',{timeout:90000},async t=>{
  const output=await build({entryPoints:[resolve(root,'workers/application/index.mjs')],bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
@@ -27,20 +27,28 @@ test('locked customer entry offers a working local draft, but never offers check
   try{const body=await readFile(file);res.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream'});res.end(body);}catch{res.writeHead(404);res.end();}
  });host.listen(0,'127.0.0.1');await once(host,'listening');t.after(()=>{host.closeAllConnections();host.close();});
  const local='http://127.0.0.1:'+host.address().port;
- const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});t.after(()=>browser.close());
+ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--disable-dev-shm-usage']});t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:320,height:720}}),page=await context.newPage(),network=[],external=[],unexpected=[];
  await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==local){external.push(u.origin);return r.abort();}if(u.pathname.startsWith('/api/'))network.push(r.request().method()+' '+u.pathname);return r.continue();});
  page.on('pageerror',e=>unexpected.push(e.message));
  await page.goto(local+'/');assert.match(await page.locator('#how').innerText(),/Choose Customize Naadu/);
  const localEditor=page.getByRole('link',{name:'Customize Naadu',exact:true});assert.equal(await localEditor.count(),1);
- assert.equal(await localEditor.getAttribute('href'),'/app/?template=naadu');
+ const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+ const primaryMarker = (await readFile(resolve(dist,'app/index.html'),'utf8')).match(/data-primary-origin="([^"]+)"/)?.[1];
+ const finalBuild = !!primaryMarker && new URL(canonical).origin === primaryMarker;
+ const publicPrefix = finalBuild ? primaryMarker : '';
+ assert.equal(await localEditor.getAttribute('href'),publicPrefix+'/app/?template=naadu');
  await page.goto(local+'/app/');await page.locator('#studio-status').waitFor();const baseline=await page.locator('main').innerText();console.log('locked entry:',baseline.replace(/\s+/g,' '));
  if(process.env.SHV_LOCKED_UX_SCREENSHOTS)await page.screenshot({path:resolve(process.env.SHV_LOCKED_UX_SCREENSHOTS,'locked-app-320.png')});
  const start=page.getByRole('link',{name:'Try Naadu on this device',exact:true});
  assert.equal(await start.count(),1,'normal locked entry must offer the functional local editor');
  await start.click();await page.locator('#guest-title').fill('Fictional rehearsal');await page.locator('#guest-open-preview').click();await page.locator('#guest-preview').waitFor();
  assert.match(await page.frameLocator('#guest-preview').locator('body').innerText(),/Fictional rehearsal/);assert.equal(await page.locator('#auth-form').isVisible(),false);assert.equal(await page.locator('#checkout').isVisible(),false);
- await page.goto(local+'/product-readiness/');await page.getByRole('link',{name:'Open the invitation studio'}).click();await start.waitFor();
+ await page.goto(local+'/product-readiness/');const ready=page.getByRole('link',{name:'Open the invitation studio'});
+ assert.equal(await ready.getAttribute('href'),publicPrefix+'/app/');
+ // This harness exercises only its loopback app. The separate two-origin test
+ // executes the public cross-host link without contacting either real hostname.
+ await page.goto(local+'/app/');await start.waitFor();
  for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});assert.ok(await start.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>0;}),'local action fits '+width);}
  for(const q of ['?order_id=shv_01234567890123456789012345678901','?mode=reset&token=fake','?invitation=fake','?error=invalid','?token=fake','#sensitive']){
    await page.goto(local+'/app/'+q);await page.locator('#studio-status').waitFor();assert.equal(await start.isVisible(),false,'no misleading restart on sensitive return');assert.equal(await page.locator('#auth-form').isVisible(),false);assert.equal(await page.locator('#checkout').isVisible(),false);

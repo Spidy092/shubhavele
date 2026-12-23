@@ -22,10 +22,24 @@ function project(list){
  return initial;
 }
 let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false;
+const mayLeave=destination=>typeof cleanup?.mayLeave!=='function'||cleanup.mayLeave(destination);
+function openRoute(tab,scroll=true){
+ // The caller already checked the mounted component. Push once; don't
+ // trigger a second hashchange confirmation after a project selection.
+ if(location.hash!=='#'+tab)history.pushState(history.state,'','#'+tab);
+ draw();if(scroll){main.focus({preventScroll:true});window.scrollTo(0,0);}
+}
 function choose(id,tab='overview'){
- if(!projects().some(p=>p.id===id))return;
+ const next=projects().find(p=>p.id===id);if(!next)return;
+ const guarded=typeof cleanup?.mayLeave==='function';
+ if(guarded&&tabProject===id&&route===tab)return;
+ if(!mayLeave(tabProject===id?'the '+labels[tab].toLowerCase()+' desk':'the other project')){
+  pick.value=tabProject||'';return;
+ }
+ const routeChanged=location.hash!=='#'+tab;
  setActive(id);pinProject(id);
- if(location.hash==='#'+tab)draw();else location.hash=tab;
+ if(guarded)openRoute(tab,routeChanged);
+ else if(!routeChanged)draw();else location.hash=tab;
 }
 const formField=(label,name,value='',attr='',wide=false,type='text')=>'<label class="'+(wide?'wide':'')+'">'+label+'<input type="'+type+'" name="'+name+'" value="'+e(value)+'" '+attr+'></label>';
 dialog.addEventListener('close',()=>{
@@ -167,7 +181,21 @@ async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQu
  catch(err){if(ticket!==sequence)return;host.innerHTML='<section class="sk-empty"><h2>Could not open '+labels[route]+'</h2><p role="alert">'+e(err.message)+'</p><button type="button" class="sk-button">Try again</button></section>';$('button',host).onclick=draw}
 }
 pick.onchange=()=>choose(pick.value,route==='projects'||route==='clients'?'overview':route);
-window.addEventListener('hashchange',()=>{draw();main.focus({preventScroll:true});window.scrollTo(0,0)});
+// Ordinary worktable links are checked before changing browser history. For
+// direct hashes and browser Back/Forward, hashchange below is the fallback.
+document.addEventListener('click',event=>{
+ const link=event.target.closest?.('a[data-nav]'),tab=link?.dataset.nav;
+ if(!link||typeof cleanup?.mayLeave!=='function'||!Object.hasOwn(labels,tab)||tab===route||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();if(mayLeave('the '+labels[tab].toLowerCase()+' desk'))openRoute(tab);
+});
+window.addEventListener('hashchange',()=>{
+ const raw=location.hash.slice(1)||'overview',tab=Object.hasOwn(labels,raw)?raw:'overview';
+ if(tab!==route&&!mayLeave('the '+labels[tab].toLowerCase()+' desk')){
+  history.replaceState(history.state,'','#'+route);return;
+ }
+ if(tab===route&&typeof cleanup?.mayLeave==='function')return;
+ draw();main.focus({preventScroll:true});window.scrollTo(0,0);
+});
 // Refresh the existing local queue; keep the separate removed-project recovery.
 window.addEventListener('storage',ev=>{
  if(ev.key!==PROJECTS_STORAGE_KEY)return;
@@ -188,6 +216,8 @@ window.addEventListener('storage',ev=>{
   draw();return;
  }
  if(dialog.open)dialog.close();
+ const pendingReview=cleanup?.hasPendingReview?.();
  draw();main.focus({preventScroll:true});
+ if(pendingReview)announce('This project was removed. The unsaved review was not recorded.');
 });
 try{await init();draw()}catch(err){main.innerHTML='<section class="sk-empty"><h1>Storage unavailable</h1><p>The desk needs browser storage to keep projects. Allow site storage or try a new browser profile. Existing records have not been reset.</p><p role="alert">'+e(err.message)+'</p></section>'}

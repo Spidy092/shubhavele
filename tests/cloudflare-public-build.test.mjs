@@ -7,7 +7,7 @@ test('local default or explicit apex keeps the local research copy; a mere branc
  for(const c of [{},cli,{CI:'1',GITHUB_REF_NAME:'main',CF_PAGES_BRANCH:'main',CF_PAGES_URL:cloud.CF_PAGES_URL}])assert.deepEqual(resolvePublicBuild(c),{target:'apex',origin:apex,includeResearch:true});
 });
 test('only exact project plus exact main may automatically select final origin; all actual Pages branches exclude internal notes',()=>{
- for(const url of ['https://shubhavele.pages.dev','https://shubhavele.pages.dev/','https://f3ca5128.shubhavele.pages.dev','https://feature-a.shubhavele.pages.dev/'])assert.deepEqual(resolvePublicBuild({...cloud,CF_PAGES_URL:url}),{target:'live',origin:live,includeResearch:false});
+ for(const url of ['https://shubhavele.pages.dev','https://shubhavele.pages.dev/','https://f3ca5128.shubhavele.pages.dev','https://feature-a.shubhavele.pages.dev/'])assert.deepEqual(resolvePublicBuild({...cloud,CF_PAGES_URL:url}),{target:'apex-primary',origin:apex,includeResearch:false});
  for(const branch of ['review/shubhavele-foundation','Main','main-next'])assert.deepEqual(resolvePublicBuild({...cloud,CF_PAGES_BRANCH:branch}),{target:'apex',origin:apex,includeResearch:false});
 });
 test('foreign or ambiguous hostname, malformed origin, marker and branch refuse implicit selection',()=>{

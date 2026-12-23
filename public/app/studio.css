@@ -90,3 +90,9 @@
 .studio-drag-grip:active { cursor: grabbing; }
 #section-list > [data-drop-here] { outline: 2px dashed currentColor; outline-offset: -3px; }
 @media (hover: none) and (pointer: coarse) { .studio-drag-grip { display: none; } }
+
+/* Guest preview must be discoverable after a long form at any viewport width. */
+.guest-preview-controls{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem}
+.guest-preview-controls h3{margin:0;scroll-margin-top:.75rem}
+.guest-preview-controls p{margin:0}
+.guest-preview-controls h3:focus{outline:2px solid currentColor;outline-offset:3px;border-radius:.1rem}
