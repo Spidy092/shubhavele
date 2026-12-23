@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import LocalPrivacyChoices from '../components/LocalPrivacyChoices.astro';
 import BrandLogo from '../components/BrandLogo.astro';
 import { templates } from '../templates/shared/catalogue';
 import { GUEST_DRAFT_TEMPLATE_ID, GUEST_DRAFT_ENTRY_URL } from '../studio/guest-entry.mjs';
@@ -248,6 +249,7 @@ const categories = templates.filter(
         </div>
       </div>
     </footer>
+    <LocalPrivacyChoices surface="catalogue" />
   </div>
 </Base>
 <script>

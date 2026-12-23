@@ -1,0 +1,28 @@
+---
+interface Props { surface: 'catalogue' | 'customer-editor' }
+const { surface } = Astro.props;
+// Explicit local-build choice. No panel bootstrap, analytics or vendor tags in normal builds.
+const enabled = process.env.SHUBHAVELE_LOCAL_CONSENT_STUDY === '1';
+---
+{enabled && <>
+<link rel="stylesheet" href="/privacy/local-consent.css" />
+<aside data-private-cookie-choices={surface} aria-label="Cookie and privacy choices" hidden>
+  <div class="shv-privacy-strip" data-intro hidden>
+    <div><p class="shv-privacy-kicker">Your privacy</p><h2>Cookie choices</h2>
+    <p>Optional measurement is off unless you choose it. Browse and edit either way.</p></div>
+    <div class="shv-privacy-actions"><button type="button" data-do="reject">Reject optional</button><button type="button" data-do="manage">Manage choices</button><button type="button" data-do="accept">Accept both</button></div>
+  </div>
+  <button class="shv-privacy-manage" type="button" data-do="reopen" hidden>Cookie settings</button>
+  <div data-settings hidden>
+    <p class="shv-privacy-kicker">Your privacy</p><h2 tabindex="-1" data-heading>Cookie settings</h2>
+    <p>Choose separately. This local test saves only your choices in this browser. It never contacts an advertising or analytics provider.</p>
+    <label><input type="checkbox" data-purpose="analytics" /> <strong>Analytics</strong><span>Count selected catalogue and editor actions in this tab. We don’t collect anything you type or upload.</span></label>
+    <label><input type="checkbox" data-purpose="marketing" /> <strong>Marketing attribution</strong><span>On the catalogue, recognize an approved campaign or a broad source such as Instagram, Facebook or Google. We don’t save referral links or click IDs.</span></label>
+    <p>Turning a purpose off clears its local measurement. You can return here any time.</p>
+    <div class="shv-privacy-actions"><button type="button" data-do="reject">Reject optional</button><button type="button" data-do="save">Save choices</button><button type="button" data-do="cancel">Cancel</button></div>
+    <details><summary>What this test has counted in this tab</summary><p data-summary></p></details>
+  </div>
+  <p role="status" aria-live="polite" data-message></p>
+</aside>
+<script is:inline type="module" src="/privacy/local-consent-ui.mjs"></script>
+</>}
