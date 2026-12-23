@@ -1,4 +1,5 @@
-// Private renderer study. It is not registered in template-version.mjs or exposed through an app route.
+// Private renderers only: never registered as public or paid versions.
+import { chapterPlan, chapterSettings, woodlandChapterManifest } from './woodland-chapter-manifest.mjs';
 import { getInvitationAssetIds, normalizeInvitation } from '../../workers/shared/invitations.mjs';
 
 const TEMPLATE_ID = 'woodland-birthday';
@@ -69,20 +70,44 @@ export function renderWoodlandStorybookStudy(snapshot, { preview = false } = {})
   if (!versions || Object.keys(PROPOSED_WOODLAND_PINS).some(key => versions[key] !== PROPOSED_WOODLAND_PINS[key])) {
     throw new TypeError('An exact Woodland Storybook study revision is required.');
   }
-  const d = freezeWoodlandStudyDraft(snapshot);
+  return renderPages(freezeWoodlandStudyDraft(snapshot), preview, null);
+}
+
+/** Keep saved preferences separate from invitation content and exact version pins. */
+export function freezeWoodlandChapterDraft(draft, settings) {
+  const content=freezeWoodlandStudyDraft(draft);
+  chapterPlan(content);
+  return Object.freeze({...content,_versions:woodlandChapterManifest.pins,chapterSettings:chapterSettings(settings)});
+}
+
+export function renderWoodlandChapterStudy(snapshot) {
+  if (!snapshot?._versions || Object.entries(woodlandChapterManifest.pins).some(([key,n])=>snapshot._versions[key]!==n)) {
+    throw new TypeError('Expected the exact private chapter version');
+  }
+  const d=freezeWoodlandChapterDraft(snapshot,snapshot.chapterSettings);
+  return renderPages(d, true, d.chapterSettings);
+}
+
+function renderPages(d, preview, settings) {
   const date = d.eventDate && `<div><dt>Date</dt><dd><time datetime="${esc(d.eventDate)}">${esc(dateLabel.format(new Date(d.eventDate + 'T12:00:00Z')))}</time></dd></div>`;
   const time = d.eventTime && `<div><dt>Time (at the venue)</dt><dd><time datetime="${esc(d.eventTime)}">${esc(d.eventTime)}</time></dd></div>`;
   const venue = [d.venue, d.address].filter(Boolean).join('\n');
   const map = d.mapUrl && `<a class="directions" href="${esc(d.mapUrl)}" rel="noopener noreferrer" referrerpolicy="no-referrer">Get directions</a>`;
-  const chapters = d.sections.filter(chapter => chapter.enabled && (chapter.title || chapter.text)).map(chapter =>
+  const targets = settings ? chapterPlan(d) : [];
+  const contents = settings?.contents==='on' && targets.length
+    ? '<nav class="contents" aria-labelledby="chapters-label"><h2 id="chapters-label">In this storybook</h2><ol>' +
+      targets.map(c=>`<li><a href="#${esc(c.anchor)}">${esc(c.label)}</a></li>`).join('') + '</ol></nav>' : '';
+  const candidateCSS=settings ? '\n.contents{border-block-end:1px solid var(--line);padding-block:1rem}.contents h2{font-size:1.25rem}.contents ol{margin:0;padding-inline-start:1.5rem}.contents a{display:inline-flex;min-block-size:2.75rem;align-items:center;overflow-wrap:anywhere;max-inline-size:100%}.contents li{padding-inline-start:.25rem}.chapter:focus-visible{outline-offset:0}' +
+    (settings.reading==='large'?'.chapter-text{font-size:1.25rem;line-height:1.65}':'') : '';
+  const chapters = settings ? targets.map(c=>`<section class="chapter" id="${esc(c.anchor)}" aria-labelledby="heading-${esc(c.anchor)}" tabindex="-1"><h2 id="heading-${esc(c.anchor)}">${esc(c.label)}</h2>${c.text ? `<p class="chapter-text">${esc(c.text)}</p>` : ''}</section>`).join('') : d.sections.filter(chapter => chapter.enabled && (chapter.title || chapter.text)).map(chapter =>
     `<section class="chapter"><h2>${esc(chapter.title || 'A note from the host')}</h2>${chapter.text ? `<p class="chapter-text">${esc(chapter.text)}</p>` : ''}</section>`).join('');
   return `<!doctype html>
-<html lang="en" data-woodland-study="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-woodland-study="${settings ? 3 : 2}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>${esc(d.title)}</title><style>${CSS}</style></head>
+<title>${esc(d.title)}</title><style>${CSS}${candidateCSS}</style></head>
 <body><a class="skip" href="#party">Skip to party details</a><main>
-${preview ? '<p class="note">Private invitation preview</p>' : ''}
+${preview ? '<p class="note">Private invitation preview</p>' : ''}${settings ? '<p><a href="./settings/">Edit chapter settings</a></p>' : ''}
 <header class="cover" aria-label="Woodland storybook">
 <div><p class="kicker">Chapter one · In the woodland</p><h1>${esc(d.title)}</h1>
 ${d.celebrants ? `<p class="celebrants">${esc(d.celebrants)}</p>` : ''}
@@ -90,7 +115,7 @@ ${d.description ? `<p class="copy">${esc(d.description)}</p>` : ''}
 <a class="cover-action" href="#party">Turn the page to party details</a>
 <details class="leaf"><summary>Lift the leaf</summary><p>Follow the fox past the golden trees. The winding path leads to a celebration.</p></details>
 </div><figure class="plate">${PAPER_ART}</figure>
-</header>
+</header>${contents}
 <section class="chapter" id="party" tabindex="-1" aria-labelledby="party-title"><p class="kicker">Chapter two · At the clearing</p><h2 id="party-title">Party details</h2>
 ${date || time || venue ? `<dl class="details-grid">${date}${time}${venue ? `<div><dt>Venue</dt><dd class="venue">${esc(venue)}</dd></div>` : ''}</dl>` : ''}
 ${map}</section>

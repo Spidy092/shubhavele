@@ -459,6 +459,7 @@ async function loadCatalogue() {
     const all = data?.templates;
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
+    state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
@@ -561,6 +562,10 @@ function renderEditor({ focus = false } = {}) {
   ownerMapReady();
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
+  const chapterStudy = state.features.privateWoodlandChapterStudy && inv.draft.templateId === 'woodland-birthday';
+  show($('chapter-study-control'), Boolean(chapterStudy));
+  if (chapterStudy && $('chapter-study')) $('chapter-study').href = $('private-preview').href + 'woodland-storybook/chapters/settings/';
+  else $('chapter-study')?.removeAttribute('href');
   renderCover();
   renderSections({ resetUndo: true });
   renderPublication();
@@ -2048,6 +2053,7 @@ $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
 $('checkout').elements.namedItem('customerPhone').addEventListener('input', () => setCheckoutPhoneError());
 $('private-preview').addEventListener('click', openPrivatePreview);
+$('chapter-study')?.addEventListener('click', openPrivatePreview);
 $('returned-publishing-link').addEventListener('click', (event) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !hasPublishingReturn()) return;
   event.preventDefault();

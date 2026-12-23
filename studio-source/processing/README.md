@@ -29,3 +29,5 @@ migration, production protocol, privacy retention choice, or proof of
 remote index readiness. Disabled is terminal in this fixture only; re-enable
 and rescheduling of suppressed work are not evaluated. No deployment or live
 acceptance is implied.
+
+See [candidate coverage, synthetic evaluation and guest status](candidate-evaluation.md) for the private scan contract and test commands.

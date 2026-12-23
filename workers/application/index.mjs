@@ -5,6 +5,7 @@ import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
+import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
@@ -279,15 +280,15 @@ function woodlandStudyAvailable(url,env){
 }
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
- const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15}))?/?$'));
- if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]))))return missing();
+ const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
+ if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
   const quote=payments.sandboxCheckoutQuote(env);
   const issues=quote?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?quote:null;
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
    checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
  }
  safeMutation(request,env);
@@ -311,6 +312,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(identity.emailVerified!==true)return missing();
   const row=await ownInvitation(env,woodland[1],owner);
   if(row.template_id!=='woodland-birthday')return missing();
+  if(woodland[3])return handleWoodlandChapters(request,env.DRAFTS,row,woodland[3]==='chapters/settings');
   if(woodland[2]){
    const version=Number(woodland[2]);
    if(!isStudyVersion(version))return missing();
