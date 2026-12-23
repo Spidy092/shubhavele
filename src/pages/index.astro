@@ -1,13 +1,17 @@
 ---
+import { resolvePublicBuild } from '../lib/public-site-target.mjs';
+import { loadApprovedPublicLegal } from '../lib/approved-public-legal.mjs';
 import Base from '../layouts/Base.astro';
 import { includeInternalResearch } from '../lib/internal-research.mjs';
 import LocalPrivacyChoices from '../components/LocalPrivacyChoices.astro';
 import BrandLogo from '../components/BrandLogo.astro';
 import { templates } from '../templates/shared/catalogue';
-import { GUEST_DRAFT_TEMPLATE_ID, GUEST_DRAFT_ENTRY_URL } from '../studio/guest-entry.mjs';
+import { GUEST_DRAFT_TEMPLATE_ID, publicStudioEntry } from '../studio/guest-entry.mjs';
 import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '../styles/home.css';
+const publicBuild = resolvePublicBuild(process.env);
+const officialSupport = loadApprovedPublicLegal(process.env)?.publicSupport;
 const categories = templates.filter(
   (item, index, list) => list.findIndex((other) => other.category === item.category) === index,
 );
@@ -141,7 +145,7 @@ const categories = templates.filter(
                   <span class="see">Open demo</span>
                 </a>
                 {item.id === GUEST_DRAFT_TEMPLATE_ID && (
-                  <a class="invite-edit" href={GUEST_DRAFT_ENTRY_URL}>Customize Naadu</a>
+                  <a class="invite-edit" href={publicStudioEntry(Astro.site, { customize: true, target: publicBuild.target })}>Customize Naadu</a>
                 )}
               </article>
             ))}
@@ -243,8 +247,7 @@ const categories = templates.filter(
         <p>Digital invitations for life’s celebrations.</p>
         <div class="footer-links">
           <a href="/">Made with Shubhavele</a>
-          <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
-          <a href="tel:+918861331340">+91 88613 31340</a>
+          {officialSupport ? <><a href={'mailto:' + officialSupport.email}>{officialSupport.email}</a>{officialSupport.phone && <a href={'tel:' + officialSupport.phone}>{officialSupport.phone}</a>}</> : <><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a><a href="tel:+918861331340">+91 88613 31340</a></>}
           <a href="#collection">The collection</a>
           {includeInternalResearch() && <a href="/research/competitors/">Competitor research</a>}
         </div>

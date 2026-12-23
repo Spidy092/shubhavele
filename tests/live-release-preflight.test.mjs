@@ -6,10 +6,10 @@ import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
-import {validateRelease,inspectBuild,buildRelease,MIGRATIONS,ORIGIN} from '../tools/rehearsal/live-release-preflight.mjs';
+import {validateRelease,inspectBuild,buildRelease,MIGRATIONS,ORIGIN,LIVE_ALIAS} from '../tools/rehearsal/live-release-preflight.mjs';
 const cli=fileURLToPath(new URL('../tools/rehearsal/live-release-preflight.mjs',import.meta.url));
 const id=s=>createHash('sha256').update('fictional/'+s).digest('hex').slice(0,32);
-const baseRefs=['ownerOriginApproval','pagesDomainActiveAndProxied','accountAndZoneInventory','newResourceReceipt','migrationReview','assetBuildReview','rollbackPlan'];
+const baseRefs=['ownerOriginApproval','pagesDomainActiveAndProxied','accountAndZoneInventory','newResourceReceipt','migrationReview','assetBuildReview','rollbackPlan','apexRouteCollisionReview','aliasContinuityReview'];
 const googleRefs=['ownerGoogleEnable','domainOwnership','publicPoliciesChecked','oauthClientAndRedirect','appAuthAndLimits','approvedScopeReview'];
 const evidence=names=>Object.fromEntries(names.map(k=>[k,'Fictional local receipt for '+k]));
 const git=(dir,...args)=>execFileSync('git',['-C',dir,...args],{stdio:'pipe'});
@@ -22,7 +22,7 @@ export function syntheticCheckout(dir) {
  put('workers/application/index.mjs','export default {fetch(){return new Response("local fixture")}};\n');
  put('workers/delivery/index.mjs','export default {fetch(){return new Response("local delivery")}};\n');
  put('.gitignore','dist/\n');
- put('dist/index.html','<h1>Local-only homepage fixture</h1>');put('dist/app/index.html','<h1>Local-only editor fixture</h1>');
+ put('dist/index.html','<link rel="canonical" href="'+ORIGIN+'/"><h1>Local-only homepage fixture</h1>');put('dist/app/index.html','<h1>Local-only editor fixture</h1>');
  git(dir,'init','-q');git(dir,'add','.');git(dir,'-c','user.name=Local Fixture','-c','user.email=fixture@localhost','commit','-qm','Local-only synthetic release candidate');
 }
 const wrap=t=>{const d=mkdtempSync(join(tmpdir(),'shv-live-config-test-'));t.after(()=>rmSync(d,{force:true,recursive:true}));return d;};
@@ -48,8 +48,8 @@ test('actual exact four SQL files and owner-pinned source+assets; altered migrat
 });
 test('renders narrow path-only HTTPS routes preserving Pages and one independently bound delivery Worker',async t=>{
  const {dir,m}=await fixture(t);const {app,delivery,receipt}=await buildRelease(m,dir);
- assert.deepEqual(app.routes.map(x=>x.pattern),['/api/*','/preview/*','/share-preview/*'].map(x=>ORIGIN+x));
- assert.deepEqual(delivery.routes,[{pattern:ORIGIN+'/i/*',zone_id:m.zoneId}]);
+ assert.deepEqual(app.routes.map(x=>x.pattern),[ORIGIN,LIVE_ALIAS].flatMap(h=>['/api/*','/preview/*','/share-preview/*'].map(x=>h+x)));
+ assert.deepEqual(delivery.routes,[ORIGIN,LIVE_ALIAS].map(origin=>({pattern:origin+'/i/*',zone_id:m.zoneId})));
  assert.equal('assets' in app,false);assert.ok(app.routes.every(x=>!x.custom_domain));
  assert.equal(app.workers_dev,false);assert.equal(delivery.preview_urls,false);
  assert.equal(app.vars.APP_ENV,'production');assert.equal(app.vars.AUTH_PRODUCTION_APPROVED,'false');
@@ -60,7 +60,7 @@ test('renders narrow path-only HTTPS routes preserving Pages and one independent
 });
 test('rejects alternative hosts, placeholders, colliding/reused resources and injected credentials',async t=>{
  const {m}=await fixture(t);
- for(const override of [{origin:'https://shubhavele.life'},{origin:'https://stage.shubhavele.life'},{stage:'production'},
+ for(const override of [{origin:'https://foreign.example.org'},{origin:'https://stage.shubhavele.life'},{stage:'production'},
   {accountId:'a'.repeat(32)},{databaseId:'00000000-0000-0000-0000-000000000001'},
   {resources:{...m.resources,appWorker:'shubhavele-staging'}},{resources:{...m.resources,draftBucket:m.resources.assetBucket}},
   {otherInventory:{...m.otherInventory,databaseIds:[m.databaseId]}},{otherInventory:{...m.otherInventory,resourceNames:[m.resources.draftBucket]}},
@@ -71,12 +71,23 @@ test('Google-only is separately attested and requires review of both policy file
  assert.throws(()=>validateRelease(toGoogle),/evidence/);
  toGoogle.evidence=evidence([...baseRefs,...googleRefs]);
  await assert.rejects(buildRelease(toGoogle,dir),/missing-static-policy-files/);
- for(const route of ['privacy','contact']){mkdirSync(join(dir,'dist',route));writeFileSync(join(dir,'dist',route,'index.html'),'<h1>Fixture '+route+'</h1>');}
+ for(const route of ['privacy','terms','contact']){mkdirSync(join(dir,'dist',route));writeFileSync(join(dir,'dist',route,'index.html'),'<h1>Fixture '+route+'</h1>');}
  toGoogle.assetDigest=(await inspectBuild(dir)).assetDigest;
  const {app,delivery,receipt}=await buildRelease(toGoogle,dir);
  assert.equal(app.vars.AUTH_PRODUCTION_APPROVED,'true');assert.equal(receipt.googleCallback,ORIGIN+'/api/auth/callback/google');
  assert.deepEqual(receipt.appSecretNames,['BETTER_AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET']);
- assert.deepEqual(receipt.deliverySecretNames,[]);assert.equal(receipt.publicLaunchAuthorized,false);assert.deepEqual(Object.keys(app.vars).sort(),['APP_ENV','APP_ORIGIN','AUTH_PRODUCTION_APPROVED']);
+ assert.deepEqual(receipt.deliverySecretNames,[]);assert.equal(receipt.publicLaunchAuthorized,false);assert.deepEqual(Object.keys(app.vars).sort(),['APP_ENV','APP_ORIGIN','APP_PRIMARY_HOST_TARGET','AUTH_PRODUCTION_APPROVED']);
+});
+test('legacy-primary locked rollback is exact only; root receipt requires collision/continuity review',async t=>{
+ const {dir,m}=await fixture(t);
+ const wrong={...m,origin:LIVE_ALIAS};await assert.rejects(buildRelease(wrong,dir),/selected-origin-artifact-mismatch/);
+ writeFileSync(join(dir,'dist/index.html'),'<link rel="canonical" href="'+LIVE_ALIAS+'/">');
+ const legacy={...wrong,assetDigest:(await inspectBuild(dir)).assetDigest};
+ const {app,delivery}=await buildRelease(legacy,dir);
+ assert.equal(app.vars.APP_ORIGIN,LIVE_ALIAS);assert.equal(app.vars.APP_PRIMARY_HOST_TARGET,'live');assert.equal(app.vars.AUTH_PRODUCTION_APPROVED,'false');
+ assert.deepEqual(delivery.routes.map(x=>x.pattern),[LIVE_ALIAS+'/i/*',ORIGIN+'/i/*']);
+ assert.throws(()=>validateRelease({...legacy,stage:'google-only',evidence:evidence([...baseRefs,...googleRefs])}));
+ const {apexRouteCollisionReview,...missing}=m.evidence;assert.throws(()=>validateRelease({...m,evidence:missing}),/evidence/);
 });
 test('static site symlinks and hidden outputs fail instead of silently packaging them',async t=>{
  const {dir}=await fixture(t);const target=join(dir,'dist/outside');symlinkSync(join(dir,'.git/config'),target);

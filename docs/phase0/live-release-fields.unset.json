@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "origin": "https://live.shubhavele.life",
+  "origin": "https://shubhavele.life",
   "stage": "locked",
   "revision": null,
   "assetDigest": null,
@@ -26,6 +26,8 @@
     "newResourceReceipt": null,
     "migrationReview": null,
     "assetBuildReview": null,
-    "rollbackPlan": null
+    "rollbackPlan": null,
+    "apexRouteCollisionReview": null,
+    "aliasContinuityReview": null
   }
 }

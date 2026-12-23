@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 const fields=['workspace','project','event'];
 const parts=['device','function','source'];
 const clean=s=>typeof s==='string'&&s.length>0&&s.length<=256&&s.trim()===s;
+const photosPolicy=p=>!Object.hasOwn(p,'photos')||Number.isSafeInteger(p.photos)&&p.photos>=0;
 const size=n=>Number.isSafeInteger(n)&&n>0;
 const sha=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const keys=(s,a)=>a.map(k=>s?.[k]);
@@ -39,6 +40,7 @@ export class CaptureCapacity {
       COALESCE(SUM(CASE WHEN state='committed' THEN bytes END),0) used FROM intake WHERE `+scopeSQL).get(...keys(scope,fields));
     return {held:r.held,used:r.used};
   }
+  photoTotal(scope){return this.db.prepare("SELECT COUNT(*) AS n FROM intake WHERE "+scopeSQL+" AND state!='released'").get(...keys(scope,fields)).n;}
   inspect(actor,scope){if(!this.permitted(actor,scope,'inspect'))return null;return this.total(scope);}
   ticket(row){return {...keep(row.state),reservation:row.reservation};}
   reserve(actor,scope,input){
@@ -51,9 +53,9 @@ export class CaptureCapacity {
       if(row&&row.state!=='released')return this.ticket(row);
       const policy=this.allowance(scope);
       if(!policy || !same(scope,policy,fields) || !clean(policy.version) || policy.open!==true ||
-        !Number.isSafeInteger(policy.bytes) || policy.bytes<0) return keep('allowance-unavailable');
+        !Number.isSafeInteger(policy.bytes) || policy.bytes<0 || !photosPolicy(policy)) return keep('allowance-unavailable');
       const {held,used}=this.total(scope);
-      if(input.bytes>policy.bytes-used-held)return {...keep('capacity-paused'),studioNotice:'event-capacity-reached'};
+      if(input.bytes>policy.bytes-used-held || (Object.hasOwn(policy,'photos')&&this.photoTotal(scope)>=policy.photos))return {...keep('capacity-paused'),studioNotice:'event-capacity-reached'};
       const token=randomUUID();
       this.db.prepare(`INSERT INTO intake(workspace,project,event,device,function,source,hash,bytes,reservation,policyVersion,state)
         VALUES(?,?,?,?,?,?,?,?,?,?,'reserved') ON CONFLICT(workspace,project,event,device,function,source)
@@ -71,7 +73,7 @@ export class CaptureCapacity {
       if(row.state!=='reserved')return keep(row.state); // never issues a second write on an uncertain retry
       const p=this.allowance(scope), t=this.total(scope);
       if(!p||!same(p,scope,fields)||!clean(p.version)||p.open!==true||!Number.isSafeInteger(p.bytes)||
-        p.bytes<t.held+t.used)return {...keep('capacity-paused'),studioNotice:'event-capacity-unavailable'};
+        p.bytes<t.held+t.used||!photosPolicy(p)||(Object.hasOwn(p,'photos')&&this.photoTotal(scope)>p.photos))return {...keep('capacity-paused'),studioNotice:'event-capacity-unavailable'};
       this.db.prepare("UPDATE intake SET state='inflight' WHERE reservation=?").run(reservation);
       return {...keep('send-once'),reservation};
     });

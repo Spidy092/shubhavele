@@ -141,6 +141,9 @@ export function openFixtureConsentBoundReview({control,cache,authorizeSubject,re
    if(!tracked(manifest,true))return 'manual-only';
    return withEligible(manifest,'manual-only',()=>store.putManifest(previous,manifest));
   },
+  // Reuse the existing one-use, scoped fixture request/budget ledger; never allow a consent-only call around it.
+  issueProbe(stamp,session,at,policy){const m=known(stamp);return m?withEligible(m,undefined,()=>store.issueProbe(stamp,session,at,policy)):undefined},
+  consumeProbe(stamp,session,nonce,at,assessment){const m=known(stamp);return m?withEligible(m,'manual-review',()=>store.consumeProbe(stamp,session,nonce,at,assessment)):'manual-review'},
   gate(stamp){const m=known(stamp);return m?withEligible(m,null,()=>store.readCurrent(stamp)?.stamp??null):null},
   readCurrent(stamp){const m=known(stamp);return m?withEligible(m,undefined,()=>store.readCurrent(stamp)):undefined},
   commitCandidates(result){const m=known(result?.stamp);return m?withEligible(m,'manual-only',()=>store.commitCandidates(result)):'manual-only'},

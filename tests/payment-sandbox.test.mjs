@@ -501,3 +501,18 @@ test("lost creation response followed by a pending termination reserves original
   assert.equal(rows(DB, 'payment_captures'), 0);
   assert.equal(rows(DB, 'publication_jobs'), 0);
 });
+
+test("changing the configured price never reprices an existing real application order; a new invitation can use the new configured quote", async () => {
+  const {DB,gateway,env,options}=fixture();
+  try {
+    const original=await createPaymentOrder(env,OWNER,options);
+    const changed={...env,PAYMENT_PRICE_PAISA:"7321"};
+    const existing=await createPaymentOrder(changed,OWNER,options);
+    assert.equal(existing.orderId,original.orderId);assert.equal(existing.amountPaisa,4900);
+    const resumed=await resumePaymentOrder(changed,{...OWNER,orderId:original.orderId},options);
+    assert.equal(resumed.amountPaisa,4900);assert.equal(gateway.orders.size,1);
+    const fresh=await createPaymentOrder(changed,{...OWNER,invitationId:"inv-two",revisionId:"rev-two",ownerId:"owner-two"},options);
+    assert.equal(fresh.amountPaisa,7321);assert.equal(gateway.orders.size,2);
+    assert.equal(DB.sqlite.prepare("SELECT amount_paisa FROM payment_orders WHERE id=?").get(original.orderId).amount_paisa,4900);
+  }finally{DB.sqlite.close();}
+});

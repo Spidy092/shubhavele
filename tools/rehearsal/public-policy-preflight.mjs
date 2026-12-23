@@ -30,15 +30,15 @@ const requiredText=(o,k,path,errors)=>{if(!publicText(o?.[k]))errors.push(path);
 const textFields=(o,keys,prefix,errors)=>{for(const k of keys)requiredText(o,k,prefix+'.'+k,errors);};
 const block=(heading,value)=>'<section><h2>'+esc(heading)+'</h2><p>'+esc(value)+'</p></section>';
 const emailLink=v=>'<a href="mailto:'+esc(v)+'">'+esc(v)+'</a>';
-function view(brand,title,body,links) {
+function view(brand,title,body,links,canonical) {
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+
- esc(title)+' | '+esc(brand)+'</title><style>html{font:100%/1.5 system-ui,sans-serif;color:#172324;background:#fff}body{margin:auto;max-width:68ch;padding:1.25rem;overflow-wrap:anywhere}nav a{display:inline-block;padding:.4rem .15rem}a{color:#164d71}p{white-space:pre-line}</style></head><body><header><a href="/">'+esc(brand)+'</a></header><main><h1>'+esc(title)+
+ esc(title)+' | '+esc(brand)+'</title>'+(canonical?'<link rel="canonical" href="'+esc(canonical)+'">':'')+'<style>html{font:100%/1.5 system-ui,sans-serif;color:#172324;background:#fff}body{margin:auto;max-width:68ch;padding:1.25rem;overflow-wrap:anywhere}nav a{display:inline-block;padding:.4rem .15rem}a{color:#164d71}p{white-space:pre-line}</style></head><body><header><a href="/">'+esc(brand)+'</a></header><main><h1>'+esc(title)+
  '</h1>'+body+'</main><footer><nav aria-label="Policy pages">'+links.filter(([label])=>label!==title).map(([label,path])=>
  '<a href="'+path+'">'+esc(label)+'</a>').join(' · ')+'</nav></footer></body></html>';
 }
 function candidate(profile,m) {
  const errors=[];
- if(!['google','cashfree'].includes(profile))return {errors:['profile']};
+ if(!['google','google-legal','cashfree'].includes(profile))return {errors:['profile']};
  if(m?.schema!==1)errors.push('schema');
  if(m?.environment!=='production-candidate')errors.push('environment');
  for(const key of ['brand','operator','description','googleDataUse'])requiredText(m,key,key,errors);
@@ -47,6 +47,16 @@ function candidate(profile,m) {
  for(const key of ['supportEmail','grievanceEmail'])if(!emailOk(m?.[key]))errors.push(key);
  if(!date(m?.effectiveDate))errors.push('effectiveDate');
  textFields(m?.privacy,privacyFields,'privacy',errors);
+ if(profile==='google-legal'){
+   // Noncommerce terms have their own approval profile. They must not make
+   // Cashfree's purchased service terms, price or refund rules appear ready.
+   for(const k of ['operatorType','operatorAddress','grievanceName','grievanceRole','previewTerms'])requiredText(m,k,k,errors);
+   if(!emailOk(m?.salesEmail))errors.push('salesEmail');
+   // A phone number must be explicitly approved in international form, or
+   // explicitly null for this preview/auth disclosure. No legacy fallback.
+   for(const k of ['supportPhone','grievancePhone'])if(m?.[k]!==null&&
+     !(typeof m?.[k]==='string'&&/^\+[1-9][0-9]{6,14}$/.test(m[k])&&m[k].trim()===m[k]))errors.push(k);
+ }
  if(profile==='cashfree'){
    textFields(m?.commerce,['service','term','terms','refunds','cancellations'],'commerce',errors);
    if(m?.commerce?.currency!=='INR')errors.push('commerce.currency');
@@ -55,16 +65,24 @@ function candidate(profile,m) {
  }
  if(errors.length)return {errors};
  const links=[['Privacy','/privacy/'],['Contact','/contact/']];
+ if(profile==='google-legal')links.push(['Terms','/terms/']);
  if(profile==='cashfree')links.push(['Terms','/terms/'],['Refunds and cancellations','/refunds/'],['Services and pricing','/services/']);
  const pages={};
+ const canonical=path=>profile==='google-legal'?m.origin+path:undefined;
+ const operatorAddress=profile==='google-legal'?block('Business form',m.operatorType)+block('Public business address',m.operatorAddress):'';
+ const phone=v=>v?'<p>Phone: <a href="tel:'+esc(v)+'">'+esc(v)+'</a></p>':'';
+ const namedGrievance=profile==='google-legal'?'<p>Grievance contact: '+esc(m.grievanceName)+' ('+esc(m.grievanceRole)+')</p>':'';
+ const contactExtras=profile==='google-legal'?phone(m.supportPhone)+'<p>Sales: '+emailLink(m.salesEmail)+'</p>'+namedGrievance:'';
+ const grievancePhone=profile==='google-legal'?phone(m.grievancePhone):'';
  // This is a fragment for the EXISTING homepage, not a replacement homepage.
  pages['homepage-fragment.html']='<section aria-label="About '+esc(m.brand)+'"><h2>About '+esc(m.brand)+'</h2><p>'+esc(m.description)+
  '</p><p>'+esc(m.googleDataUse)+'</p><p>'+links.map(([label,path])=>'<a href="'+esc(m.origin+path)+'">'+esc(label)+'</a>').join(' · ')+'</p></section>';
- pages['privacy/index.html']=view(m.brand,'Privacy','<p>Effective '+esc(m.effectiveDate)+'</p>'+block('Operator',m.operator)+
+ pages['privacy/index.html']=view(m.brand,'Privacy','<p>Effective '+esc(m.effectiveDate)+'</p>'+block('Operator',m.operator)+operatorAddress+
  block('Google sign-in data',m.googleDataUse)+privacyFields.map(k=>block(labels[k],m.privacy[k])).join('')+
- '<p>Privacy enquiries: '+emailLink(m.grievanceEmail)+'</p>',links);
- pages['contact/index.html']=view(m.brand,'Contact',block('Operator',m.operator)+'<p>Support: '+emailLink(m.supportEmail)+
- '</p><p>Grievances: '+emailLink(m.grievanceEmail)+'</p>',links);
+ namedGrievance+'<p>Privacy enquiries: '+emailLink(m.grievanceEmail)+'</p>'+grievancePhone,links,canonical('/privacy/'));
+ pages['contact/index.html']=view(m.brand,'Contact',block('Operator',m.operator)+operatorAddress+'<p>Support: '+emailLink(m.supportEmail)+
+ '</p>'+contactExtras+'<p>Grievances: '+emailLink(m.grievanceEmail)+'</p>'+grievancePhone,links,canonical('/contact/'));
+ if(profile==='google-legal')pages['terms/index.html']=view(m.brand,'Terms','<p>Effective '+esc(m.effectiveDate)+'</p>'+block('Operator',m.operator)+block('Business form',m.operatorType)+block('Service use terms',m.previewTerms),links,canonical('/terms/'));
  if(profile==='cashfree'){
    const c=m.commerce;
    // Preserve integer paise without binary floating-point rounding.
@@ -95,8 +113,8 @@ export function renderApprovedPolicy(profile,manifest,receipt,now=new Date()) {
 }
 async function run(args) {
  const [action,profile,source,approved]=args;
- if (!['check','render'].includes(action) || !['google','cashfree'].includes(profile) ||
-     !source || args.length!==(action==='check'?3:4))throw new Error('usage: check <google|cashfree> manifest.json OR render <google|cashfree> manifest.json receipt.json');
+ if (!['check','render'].includes(action) || !['google','google-legal','cashfree'].includes(profile) ||
+     !source || args.length!==(action==='check'?3:4))throw new Error('usage: check <google|google-legal|cashfree> manifest.json OR render <google|google-legal|cashfree> manifest.json receipt.json');
  const manifest=JSON.parse(await readFile(source,'utf8'));
  if(action==='check'){const r=checkPolicy(profile,manifest); console.log(JSON.stringify(r));return r.status==='awaiting-owner-approval'?0:2;}
  const r=renderApprovedPolicy(profile,manifest,JSON.parse(await readFile(approved,'utf8')));

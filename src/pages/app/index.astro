@@ -1,11 +1,14 @@
 ---
+import { resolvePublicBuild, customerPrimaryOrigin } from '../../lib/public-site-target.mjs';
 import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
-import { GUEST_DRAFT_ENTRY_URL } from '../../studio/guest-entry.mjs';
+import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
-const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
+const publicBuild = resolvePublicBuild(process.env);
+const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
+const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
 ---
 <!doctype html>
 <html lang="en">
@@ -49,6 +52,10 @@ const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
           <a class="studio-button studio-primary" href={GUEST_DRAFT_ENTRY_URL}>Try Naadu on this device</a>
           <a class="studio-button" href="/#collection">Browse invitation demos</a>
         </div>
+        {finalHostPreview && <div id="locked-live-entry" data-primary-origin={primaryOrigin} hidden>
+          <p>Starting on the live website? Drafts saved here stay on this website and are not transferred automatically.</p>
+          <a class="studio-button" href={publicStudioEntry(Astro.site, { customize: true, target: publicBuild.target })}>Start a draft on the live website</a>
+        </div>}
       </section>
 
       <section id="returned-payment-recovery" class="studio-card" aria-labelledby="returned-payment-heading" hidden>
@@ -89,7 +96,12 @@ const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
             <div id="guest-preview-empty" class="guest-preview-empty"><p class="eyebrow">Private preview</p><h3>See the guest view</h3>
               <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
               <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
-            </div><iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+            </div>
+            <div id="guest-preview-controls" class="guest-preview-controls" hidden>
+              <div><h3 id="guest-preview-heading" tabindex="-1">Private text preview</h3><p class="studio-small">Only on this device. Your invitation is not shared or published.</p></div>
+              <button id="guest-back-to-edit" type="button" class="studio-button">Back to editing</button>
+            </div>
+            <iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
             <section id="guest-local-photos" class="studio-fieldset guest-local-photos" aria-labelledby="guest-local-photo-heading" hidden>
               <h3 id="guest-local-photo-heading">Try sample photo previews</h3>
               <p id="guest-local-photo-help" class="studio-small">Sample images only. They appear here, not in the invitation. They are not uploaded or saved, and clear when you start signing in, leave or reload.</p>

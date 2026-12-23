@@ -11,3 +11,36 @@
     text-wrap: balance;
   }
 }
+
+/* Product controls are a separate, explicitly sample-only strip and dialog.
+   The magazine cover, page turn, illustration, and scroll composition stay intact. */
+.iv-editor-bar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.65rem clamp(1rem,4vw,4rem);border-bottom:1px solid var(--line);background:#f1ece2;font:500 .82rem/1.35 'DM Sans Variable',Arial,sans-serif}
+.iv-editor-bar p{display:grid;gap:.2rem;margin:0;min-width:0}
+.iv-editor-bar p span{color:#4c5149;font-weight:400}
+.iv-editor-bar button,.iv-editor-actions button{border:1px solid var(--green);background:var(--paper);color:var(--green);font:650 .88rem/1.2 'DM Sans Variable',Arial,sans-serif;padding:.65rem .85rem;min-height:44px}
+.iv-editor-bar button{flex-shrink:0}
+.iv-editor-dialog{color:var(--ink);background:var(--paper);border:1px solid var(--green);padding:0;width:min(calc(100% - 2rem),38rem);max-height:calc(100dvh - 2rem);overflow:hidden;overscroll-behavior:contain}
+.iv-editor-dialog::backdrop{background:rgb(26 23 20 / .68)}
+.iv-editor-dialog form{display:grid;grid-template-rows:minmax(0,1fr) auto;max-height:calc(100dvh - 2rem - 2px);font:400 .95rem/1.45 'DM Sans Variable',Arial,sans-serif}
+.iv-editor-fields{overflow-y:auto;overscroll-behavior:contain;padding:clamp(1rem,4vw,2rem);min-height:0}
+.iv-editor-dialog header{margin-bottom:1.4rem}
+.iv-editor-dialog .iv-editor-kicker{color:var(--green);font-size:.68rem;font-weight:700;letter-spacing:.11em;margin:0 0 .5rem}
+.iv-editor-dialog h2{font-size:clamp(2.4rem,6vw,3.65rem);margin:0 0 .7rem}
+.iv-editor-dialog header p:last-child{color:#454940}.iv-editor-dialog header p:last-child,.iv-editor-programme>p{text-wrap:pretty}
+.iv-editor-dialog fieldset{margin:0 0 1.2rem;border:1px solid var(--line);padding:.9rem;min-width:0}
+.iv-editor-dialog legend{font-weight:700;color:var(--green);padding:0 .35rem}
+.iv-editor-dialog .iv-editor-event{margin:1rem 0 0}
+.iv-editor-dialog .iv-editor-event legend{font-size:.88rem}
+.iv-editor-dialog label{display:grid;gap:.4rem;font-size:.85rem;font-weight:650;min-width:0;margin:.45rem 0}
+.iv-editor-dialog input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:.55rem .65rem;border:1px solid #817c70;border-radius:0;background:#fffdf9;color:var(--ink);font:400 1rem/1.25 'DM Sans Variable',Arial,sans-serif}
+.iv-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.iv-editor-actions{display:flex;gap:.65rem;flex-wrap:wrap;justify-content:flex-start;background:var(--paper);padding:1rem;border-top:1px solid var(--line)}
+.iv-editor-actions button{flex:1 1 auto}
+.iv-editor-actions .iv-editor-primary{background:var(--green);color:var(--paper)}
+.iv-editor-error{border-left:3px solid #8d352a;padding:.5rem;color:#76281e;margin:1rem 0}
+.iv-sample-note{font-size:.83rem;line-height:1.4;margin-bottom:1rem;font-weight:650}
+.iv-cover-content h1 [data-iv-first],.iv-cover-content h1 [data-iv-second]{font-weight:inherit;overflow-wrap:anywhere}
+.ivory[data-iv-personalised] .iv-cover-content h1{max-width:100%;font-size:clamp(2.2rem,4.5vw,4.9rem);line-height:1.04}
+.ivory[data-iv-personalised] .iv-cover-content{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){.ivory[data-iv-personalised] .iv-cover-content h1{font-size:clamp(2rem,8vw,3rem);text-wrap:balance}.ivory[data-iv-personalised] .iv-hero{height:auto;min-height:820px}.iv-editor-dialog fieldset{padding:.65rem}}
+@media(max-width:480px){.iv-editor-grid{grid-template-columns:1fr;gap:0}.iv-editor-bar{padding:.55rem .75rem;gap:.5rem}.iv-editor-bar button{padding:.65rem .55rem;font-size:.8rem}}

@@ -21,6 +21,9 @@ if(root&&eligible)start();
 function start(){
   const form=$('guest-form'), list=$('guest-sections'), frame=$('guest-preview'), submit=$('guest-open-preview');
   const ceremonies=$('guest-ceremonies'), addCeremony=$('guest-add-ceremony');
+  const previewHeading=$('guest-preview-heading'), previewControls=$('guest-preview-controls');
+  const revealFocus=element=>{element.focus({preventScroll:true});element.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});};
+  $('guest-back-to-edit').addEventListener('click',()=>revealFocus($('guest-title')));
   const signIn=$('guest-sign-in'), claim=$('guest-claim'), discard=$('guest-discard'), add=$('guest-add-section'), link=$('guest-saved-link');
   const status=$('guest-save-status'), err=$('guest-error'), info=$('guest-account-note');
   const photoPanel=$('guest-local-photos'), photoInput=$('guest-local-photo-files'), photoList=$('guest-local-photo-list');
@@ -171,7 +174,7 @@ function start(){
     draft.ceremonies.push({id:crypto.randomUUID(),enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
     renderCeremonies();save();ceremonies.lastElementChild?.querySelector('input')?.focus();
   });
-  function hidePreview(){frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
+  function hidePreview(){previewControls.hidden=true;frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
   function fill(){
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
     renderSections();renderCeremonies();hidePreview();
@@ -216,7 +219,7 @@ function start(){
   });
   form.addEventListener('submit',e=>{
     e.preventDefault();if(submit.disabled)return;
-    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();}
+    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;previewControls.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();revealFocus(previewHeading);}
     catch{alert('Check your event details before opening the preview.');}
   });
   discard.addEventListener('click',async()=>{

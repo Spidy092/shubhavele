@@ -1,8 +1,12 @@
 ---
+import { resolvePublicBuild, customerPrimaryOrigin } from '../../lib/public-site-target.mjs';
+import { publicStudioEntry } from '../../studio/guest-entry.mjs';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
-const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
+const publicBuild = resolvePublicBuild(process.env);
+const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
+const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
 ---
 <!doctype html>
 <html lang="en">
@@ -15,12 +19,12 @@ const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
   </head>
   <body>
     <a class="skip" href="#availability-main">Skip to availability</a>
-    <header class="studio-header"><div class="studio-wrap studio-header-row"><a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a><nav aria-label="Studio" class="studio-nav"><a href="/app/">Invitation studio</a></nav></div></header>
+    <header class="studio-header"><div class="studio-wrap studio-header-row"><a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a><nav aria-label="Studio" class="studio-nav"><a href={publicStudioEntry(Astro.site, { target: publicBuild.target })}>Invitation studio</a></nav></div></header>
     <main id="availability-main" tabindex="-1" class="studio-wrap studio-main">
       <div class="studio-intro"><p class="eyebrow">Shubhavele invitation studio</p><h1>What’s available.</h1><p>{finalHostPreview ? 'This catalogue is open for browsing. Account sign-in, shared preview links, payments and publishing are unavailable. Use sample details and images only.' : 'This is a test release. Account setup, sharing and sandbox checkout may be unavailable here. Do not use real guest or payment information.'}</p></div>
       <section class="studio-card studio-availability" aria-labelledby="preview-availability"><h2 id="preview-availability">Editing and previews</h2><p>{finalHostPreview ? 'Browse the sample designs or try Naadu without an account. Its editor shows a text preview on this device, not a shared guest page.' : 'Editing and private previews are free. When shareable previews are available, you can create up to three free preview links, each expiring after one hour.'}</p></section>
       <section class="studio-card studio-availability" aria-labelledby="publish-availability"><h2 id="publish-availability">Published invitations</h2><p>{finalHostPreview ? 'No payment is collected and no hosted invitation link is created in this preview. Sharing a catalogue demo sends the original sample, not your edits.' : 'A stable, shareable invitation link requires verified payment and successful publication. This does not promise lifetime hosting. Live payments are not available in this test release.'}</p></section>
-      <p><a class="studio-button studio-primary" href="/app/">Open the invitation studio</a></p>
+      <p><a class="studio-button studio-primary" href={publicStudioEntry(Astro.site, { target: publicBuild.target })}>Open the invitation studio</a></p>
     </main>
   </body>
 </html>

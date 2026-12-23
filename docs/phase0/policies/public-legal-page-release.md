@@ -1,0 +1,50 @@
+# Public privacy, preview terms and contact pages: Google-first gate
+
+Source baseline: locked merged main `37e68e18e8921365d8e9c492d7439b6bdcef554f`, verified tree `129b5f92132833ecd420ddbae31239c04df5667a`. This adds build infrastructure for the final host; **no real legal statement or authentication approval has been granted or published by this change**. Cashfree registration, paid terms, price/service schedule, refunds, cancellation and hosting promises remain separate. The existing locked catalogue remains the default.
+
+## Private owner-input checkpoint — not published terms
+
+The owner supplied on the current request: brand SHUBHAVELE; says it is currently a proprietorship, not registered yet, with a private limited company envisaged later; public support email `info@shubhavele.life`, sales email `sales@shubhavele.life`; grievance contact Kushal, CMO, `kushal@shubhavele.life`; reports no GSTIN. These are owner statements, not independently verified legal registration, deliverability, tax position or approval to sell. Do not infer a proprietor's name from account/profile, or call this a registered company. No test email sent. The supplied address fragment is incomplete/ambiguous, so do not guess or publish a business address or PIN.
+
+The adjacent [unset input manifest](public-legal-fields.owner-input.unset.json) preserves only the known public-facing fields and explicit nulls for missing facts. It is private source material, not a ready receipt, and deliberately **fails** the preflight. Required unresolved facts: exact legal proprietor/operator full name and approved business-form wording; complete publicly usable geographic business address; public customer-care and grievance contact number choices; actual grievance handling and data-access/deletion contact; truthful app explanation/current service boundary and exact Google data use; data inventory, sharing, retention/deletion facts; approved noncommercial preview/account-use terms; effective date and exact text approval. A null phone in this draft is an unresolved choice, not approval to omit one. The preview gate accepts an explicit null phone only if included in the owner-reviewed exact manifest; assess contact requirements separately before commerce. Keep actual proofs/IDs, credential material, private tax registrations, residential details not approved for publication, and legal review notes outside the public artifact.
+
+Existing public homepage/demo marketing contact strings predate these inputs. The new gated legal pages and gated homepage contact footer and Organization metadata use approved support data only; the locked absent-gate build and existing demo marketing footer copy are otherwise unchanged. Reconcile legacy public contact links with the owner before actual legal publication. Do not reuse a legacy phone as a legal grievance number without confirmation.
+
+## Evidence and legal limits
+
+- The [Consumer Protection (E-Commerce) Rules 2020](https://consumeraffairs.gov.in/public/upload/files/E%20commerce%20rules_1732703966.pdf), Rule 4(2), addresses accessible legal identity, geographic address and contact disclosures; grievance arrangements also need review. The [2021 amendment](https://consumeraffairs.gov.in/public/upload/files/Consumer%20Protection%20%28E-Commerce%29%20%28Amendment%29%20Rules%2C%202021_1732704241.pdf) replaces the original Rule 4(1) wording. Do not infer either definite eligibility or prohibition from the owner's present business form alone. Indian counsel/merchant onboarding must verify applicability to the intended paid product, registration/tax status, disclosures and consumer obligations. No compliance certification supplied.
+- [Google homepage](https://support.google.com/cloud/answer/13807376?hl=en), [verification requirements](https://support.google.com/cloud/answer/13464321) and [OAuth policies](https://developers.google.com/identity/protocols/oauth2/policies) distinguish accurate product identity and privacy disclosures, ownership and secure client configuration. Match the public privacy link on the homepage and consent console. A rendered privacy page does not establish OAuth client registration, brand verification, permitted scopes, actual privacy compliance or domain ownership. Candidate redirect: `https://shubhavele.life/api/auth/callback/google`; do not configure/create credentials here.
+- [Cashfree website](https://www.cashfree.com/docs/payments/online/go-live/whitelist) has its own live review. No feature offers, terms of purchase, refunds or paid-service prices are seeded here.
+
+Checked official sources 2026-12-23. Existing [draft policy](draft-service-policies.md) remains a draft; data, pricing, retention, operator and provider facts must be reviewed.
+
+## Release design and private configuration
+
+The existing `tools/rehearsal/public-policy-preflight.mjs` is reused, not replaced. New `google-legal` approval profile extends the earlier Google privacy/contact renderer with an explicit operator address/business form, sales/customer care/grievance contact fields and *noncommercial* preview/use terms. The earlier `google` and `cashfree` profiles remain unchanged. A receipt from one profile never approves another. Page bytes and exact homepage fragment are included in the digest. Only named public plain-text fields reach the renderer; raw review references and unlisted fields do not.
+
+1. Keep the reviewed private manifest (exact schema as unset input) and separate receipt outside public paths. Run locally:
+
+   ```sh
+   node tools/rehearsal/public-policy-preflight.mjs check google-legal /path/to/reviewed-manifest.json
+   node tools/rehearsal/public-policy-preflight.mjs render google-legal /path/to/reviewed-manifest.json /path/to/owner-approved-receipt.json
+   ```
+
+   First confirm operator and all content with the actual owner and qualified review as applicable; the tool only determines structural readiness and SHA-256. The receipt must contain exact profile, actual decision `owner-approved`, review reference, approved date and that digest. Do not fabricate a receipt. Review the **exact** isolated render. Do not move draft output to public assets.
+
+2. Protected production Pages build context on `main` of the existing `shubhavele.pages.dev` project only: owner-confirmed final origin must exactly be `https://shubhavele.life/`. The authorized deployment coordinator can explicitly set `SHUBHAVELE_PUBLIC_LEGAL_MODE=owner-approved-main` and separately provide `SHUBHAVELE_PUBLIC_LEGAL_BUNDLE` as private JSON `{"manifest": <exact approved manifest>, "approval": <actual matching receipt>}`. Both values absent: original locked site, no legal index routes and no fragment. One missing, wrong host/branch, placeholder, unknown field, missing fact, future/effective date or digest mismatch: abort before publishing. Never provide these variables to PR/branch previews. The application does not read or expose the bundle in a browser. The approval reference and errors' input content never enter public outputs or logs. The previous live-subdomain origin or receipt is historical; it cannot authorize the root policy bytes.
+
+3. Astro injects only static `/privacy/index.html`, `/terms/index.html`, `/contact/index.html`, which serve slash-directory URLs. It does **not** inject a catch-all, HTTP auth route, commerce/refund/services route, or fake always-200 placeholder. The existing `/privacy/local-consent*.mjs/css` assets remain intact even without a policy page. Approved homepage markup is included server-side from the same renderer, with exact links; each legal page links to its siblings and home, and has its canonical final-host URL. No pricing, checkout, external scripts, forms or purchase promises are introduced. Legal links are not inserted into the marketing catalogue sitemap. The app Worker/auth, Google client and payment features stay unchanged.
+
+4. A separate `local-rehearsal` mode works only with an explicit local final-target selector and **no** Cloudflare Pages marker; it annotates mock pages/fragment as synthetic and noindex. It refuses all hosted contexts, even main. Normal protected main mode requires actual operator-supplied protected configuration, not fixture receipts. These technical conditions are not a signature-verification system for human approvals; the coordinator must establish authentic owner review and retain its exact evidence.
+
+## Executed tests, independent review and rollback boundary
+
+```sh
+node --test tests/public-policy-preflight.test.mjs tests/approved-public-legal.test.mjs
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium node --test tests/approved-public-legal.build.mjs
+npm run check
+```
+
+The first real build exposed extensionless endpoints colliding with the existing privacy asset directory; fixed by exact static `index.html` route injection. The automated build executes (i) normal simulated provider main with both gates absent (no legal pages or links, previous privacy assets intact), (ii) blocked hosted synthetic gate (no legal output), and (iii) separate local rehearsal with exact generator directory indexes. Using local intercepted Chromium with JavaScript disabled, it follows real homepage/privacy/terms/contact links at 320, 360, 390, 768 and 1440 pixels, verifies fictional support/sales/grievance contact links and no external requests. Pure tests check strict host/branch/profile, missing/expired/future/changed approval and facts, legal draft placeholders, old Cashfree/Google receipt mismatch, byte-exact approved renderer output, escaping, noncommercial separation, and no source receipt leakage. No real legal config used; no deployed host checked.
+
+Rollback is restore the previously accepted locked build with gate variables absent, or revert this additive private integration after verifying the route/build state. Do not remove other Cloudflare routes, invalidate actual customer agreements, delete data or flip auth/payment configuration. An already-published real policy change/withdrawal needs separate owner/legal review; this work only provides the disabled-by-default mechanism.

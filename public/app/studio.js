@@ -2094,6 +2094,13 @@ async function init() {
     guestSession();
     if (!guestNaadu) {
       show($('locked-local-entry'), plainStudioEntry);
+      // Preserve the old origin's local draft. Offer a deliberate new entry only,
+      // never a redirect of an existing link, order or browser-stored data.
+      const liveEntry = $('locked-live-entry');
+      if (liveEntry && plainStudioEntry) {
+        const target = new URL(liveEntry.querySelector('a').href);
+        show(liveEntry, ['https://shubhavele.life','https://live.shubhavele.life'].includes(target.origin) && target.origin===liveEntry.dataset.primaryOrigin && location.origin !== target.origin);
+      }
       const message = returnedOrder
         ? 'Payment status cannot be checked here right now. Keep your original payment link and do not start another payment.'
         : resetRequested || oauthError || initialInvite
