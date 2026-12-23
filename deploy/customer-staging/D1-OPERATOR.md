@@ -44,7 +44,11 @@ Require no pending migrations, one ordered ledger row per exact file, and all 16
 | `0003_payments.sql` | `payment_orders`, `payment_captures`, `entitlements` |
 | `0004_publication.sql` | `publication_jobs`, `publication_live` |
 
-Repeat the metadata queries, then check `PRAGMA quick_check;` returns `ok` and `PRAGMA foreign_key_check;` returns no rows. Report the verified TEST target, reviewed release SHA, pending count, ledger names and schema checks only. Keep Worker upload/promotion on hold for separate review and keep checkout, auth writes and provider traffic disabled. A healthy read-only Worker smoke test is not proof of a D1 migration.
+Repeat the metadata queries. After all four files are present, run the single read-only [index and table postflight](./d1-postflight.sql) in that same TEST database's Console. It only reads schema metadata. Require one row: `MATCH, 0, 0, 0, 0` (missing tables, missing named indexes, changed named indexes, extra named indexes). It checks all 15 explicit indexes on the 16 application tables, including the unique open-checkout guard; a correct ledger and table count alone would not detect a missing or weakened index. The check compares stored index definitions, ignoring CRLF vs LF only. `STOP` or a query error requires inspection; even a formatting difference is not permission to repair or reapply automatically. This is not a proof of all column constraints, permissions, app behavior, or the target account's identity.
+
+For an offline rehearsal against the reviewed files, run `python3 deploy/customer-staging/d1-postflight.test.py` from the checkout root. No credentials or network are used.
+
+Then check `PRAGMA quick_check;` returns `ok` and `PRAGMA foreign_key_check;` returns no rows. Report the verified TEST target, reviewed release SHA, pending count, ledger names and schema checks only. Keep Worker upload/promotion on hold for separate review and keep checkout, auth writes and provider traffic disabled. A healthy read-only Worker smoke test is not proof of a D1 migration.
 
 A failed numbered file rolls back; previously successful files stay applied. On failure or uncertain output, re-read schema and ledger before retrying. Rolling back Worker code does not roll back D1. D1 Time Travel is an in-place destructive restore, not an automatic fallback; it requires separate approval for this exact TEST database.
 
