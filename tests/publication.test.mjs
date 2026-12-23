@@ -1,3 +1,4 @@
+import { INVITATION_TEMPLATES, renderInvitationHtml } from '../workers/shared/invitations.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -424,4 +425,44 @@ test('Phase 8 disk backup restore smoke preserves active bytes and a newer denia
   assert.deepEqual(quarantine.PUBLISHED_HTML.writes, []);
   t.diagnostic('Two SQLite snapshots, two bucket inventories, and a paid invitation restored with no provider I/O.');
   t.diagnostic('Synthetic dry-run elapsed ms: ' + Math.round(performance.now() - started));
+});
+
+test('REQ-089: signed-out guest receives static invitation details, never an attendance form or Studio workflow, for each v1 template', async t => {
+  // Test the frozen guest representation, not the /invitations/:id/ catalogue demos.
+  // Auth, the final purchase and D1/R2 hosting are outside this disposable scope.
+  const templates = Object.keys(INVITATION_TEMPLATES);
+  assert.ok(templates.length > 0);
+  for (const templateId of templates) await t.test(templateId, async () => {
+    const env = envFixture();
+    try {
+      const snapshot = { templateId, title: 'Fictional family celebration', venue: 'Fictional courtyard',
+        eventDate: '2028-02-29', sections: [
+          { id: 'host-note', type: 'note', text: 'Please use the courtyard entrance.', enabled: true },
+          { id: 'held-note', type: 'note', text: 'UNPUBLISHED_PLANNING_NOTE', enabled: false }
+        ] };
+      env.DB.sqlite.prepare('UPDATE invitations SET template_id=? WHERE id=?').run(templateId, invite);
+      env.DB.sqlite.prepare('UPDATE revisions SET snapshot=? WHERE id=?').run(JSON.stringify(snapshot), 'revision-a');
+      await pay(env);
+      assert.deepEqual(await runPublicationJobs(env, { render: ({ invitationId, revisionId }) => {
+        const revision = env.DB.sqlite.prepare('SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?').get(invitationId, revisionId);
+        return renderInvitationHtml(JSON.parse(revision.snapshot));
+      } }), { done: 1 });
+      env.PUBLISHED_HTML.reads.length = 0;
+      const response = await exerciseGuest(env);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('set-cookie'), null);
+      assert.match(response.headers.get('content-security-policy'), /(?:^|; )form-action 'none'(?:;|$)/);
+      const html = await response.text();
+      assert.ok(html.includes(`data-template="${templateId}"`));
+      assert.match(html, /<h1>Fictional family celebration<\/h1>/);
+      assert.match(html, /datetime="2028-02-29"/);
+      assert.match(html, /Fictional courtyard/);
+      assert.match(html, /Please use the courtyard entrance\./);
+      assert.doesNotMatch(html, /UNPUBLISHED_PLANNING_NOTE|<\s*(?:form|input|select|textarea|script|iframe)\b/i);
+      // These patterns apply only to our authored fixture, never to free text from a host.
+      assert.doesNotMatch(html, /\bRSVP\b|confirm (?:your )?attendance|guests? attending|attending guests?|guest count|[0-9]+ confirmed guests?/i);
+      assert.doesNotMatch(html, /href="[^"]*(?:\/desk\/|\/review\/|\/api\/|\/app\/)/i);
+      assert.deepEqual(env.PUBLISHED_HTML.reads, [liveKey]);
+    } finally { env.DB.sqlite.close(); }
+  });
 });

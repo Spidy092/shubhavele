@@ -150,3 +150,76 @@ test('two live laptop processes recording a conflicting reference never replace 
   const winner=parsed[0].inserted?'bytes-of-A':'bytes-of-B';
   assert.equal(row.sha,createHash('sha256').update(winner).digest('hex'));
 });
+
+test('LP laptop restart: stopping mid-fingerprint leaves no receipt; explicit replay keeps the prior sibling and pins only complete bytes', {
+  skip:process.platform!=='linux' && 'Linux process interruption rehearsal', timeout:10000
+}, async t=>{
+  const {dir,openDb,file}=await fixture(t);
+  const data=Buffer.alloc(320_013,0x41);
+  data[0]=0x43; data[data.length-1]=0x42;
+  const original=await file('fixture-in-flight',data);
+  const healthy=await file('fixture-healthy','earlier completed synthetic bytes');
+  const first=openLocalCaptureJournal(dir);
+  let before;
+  try {
+    await first.recordCompleted(ref('earlier'),healthy);
+    before=first.pendingReferences(scope);
+  } finally { first.close(); }
+
+  // The child's first real read completes. At the next positional read it
+  // signals the parent and waits. No sleep or assumed transfer speed is used.
+  const script=`
+    import {openLocalCaptureJournal} from ${JSON.stringify(new URL('../local-capture-journal.mjs',import.meta.url).href)};
+    import {open} from 'node:fs/promises';
+    const [dir,path,encoded]=process.argv.slice(1);
+    const live=openLocalCaptureJournal(dir), file=await open(path,'r');
+    const partialHandle={
+      stat:options=>file.stat(options),
+      read:async(buffer,offset,length,position)=>{
+        if(position>0){
+          process.send({consumed:position});
+          await new Promise(resolve=>process.once('message',resolve));
+        }
+        return file.read(buffer,offset,length,position);
+      },
+    };
+    try { await live.recordCompleted(JSON.parse(encoded),partialHandle); }
+    finally { await file.close(); live.close(); }
+  `;
+  const child=spawn(process.execPath,['--input-type=module','-e',script,dir,
+    join(dir,'fixture-in-flight'),JSON.stringify(ref('interrupted'))],
+    {stdio:['ignore','ignore','inherit','ipc']});
+  const exited=new Promise((resolve,reject)=>{
+    child.once('close',(code,signal)=>resolve({code,signal}));
+    child.once('error',reject);
+  });
+  try {
+    let timer;
+    const message=await Promise.race([
+      new Promise(resolve=>child.once('message',resolve)),
+      exited.then(()=>{throw Error('Fixture ended before the mid-read checkpoint');}),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('No mid-read checkpoint')),6000);}),
+    ]).finally(()=>clearTimeout(timer));
+    assert.ok(Number.isSafeInteger(message.consumed) && message.consumed>0 && message.consumed<data.length);
+    assert.equal(child.kill('SIGKILL'),true);
+    assert.deepEqual(await exited,{code:null,signal:'SIGKILL'});
+  } finally {
+    if(child.exitCode===null && child.signalCode===null)child.kill('SIGKILL');
+    await exited;
+  }
+
+  const resumed=openDb();
+  assert.deepEqual(resumed.pendingReferences(scope),before); // No partial reference after restart.
+  await assert.rejects(resumed.checkForRetry(ref('interrupted'),original),{code:'UNKNOWN_CAPTURE_REFERENCE'});
+  const added=await resumed.recordCompleted(ref('interrupted'),original);
+  assert.equal(added.inserted,true);
+  assert.deepEqual(await resumed.recordCompleted(ref('interrupted'),original),{...added,inserted:false});
+  const [prior,restored]=resumed.pendingReferences(scope);
+  assert.deepEqual(prior,before[0]);
+  assert.equal(restored.sequence,added.sequence);
+  assert.equal(restored.sha,createHash('sha256').update(data).digest('hex'));
+  assert.equal(restored.byteSize,data.length);
+  const report=reconcileCaptureReceipts({scope,manifest:[ref('earlier'),ref('interrupted')],
+    receipts:resumed.pendingReferences(scope),inventory:[]});
+  assert.deepEqual(report.counts,{verified:0,rejected:0,excluded:0,unresolved:2});
+});

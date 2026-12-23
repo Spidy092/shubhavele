@@ -85,3 +85,8 @@
 .guest-local-photo-list li{min-width:0}
 .guest-local-photo-list img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:.4rem;background:#f5eee1}
 @media(max-width:760px){.guest-grid{grid-template-columns:minmax(0,1fr)}.guest-preview-empty{min-height:9rem}}
+
+.studio-drag-grip { display: inline-block; margin-inline-start: .6rem; padding: .15rem .45rem; vertical-align: middle; cursor: grab; user-select: none; border: 1px dashed currentColor; border-radius: .3rem; font-size: .85rem; }
+.studio-drag-grip:active { cursor: grabbing; }
+#section-list > [data-drop-here] { outline: 2px dashed currentColor; outline-offset: -3px; }
+@media (hover: none) and (pointer: coarse) { .studio-drag-grip { display: none; } }

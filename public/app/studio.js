@@ -1018,7 +1018,9 @@ function undoSectionDeletion() {
   restored?.querySelector('[data-field="title"]')?.focus();
   tell('status', 'Section restored to your draft.');
 }
+let draggedSection = null;
 function renderSections({ resetUndo = false } = {}) {
+  draggedSection = null;
   if (resetUndo) removedSection = null;
   renderSectionUndo();
   const movement = $('section-move-status');
@@ -1060,6 +1062,13 @@ function renderSections({ resetUndo = false } = {}) {
     down.disabled = index === sections.length - 1;
     up.setAttribute('aria-label', 'Move up section ' + (index + 1));
     down.setAttribute('aria-label', 'Move down section ' + (index + 1));
+    if (sections.length > 1) {
+      const grip = element('span', 'Drag to reorder', 'studio-drag-grip');
+      grip.draggable = true;
+      grip.dataset.dragSection = id;
+      grip.title = 'Drag onto another editable section to take its position, or use Move up and Move down.';
+      heading.append(grip);
+    }
     row.append(up, down);
     if (copyableSectionTypes.has(sec.type)) {
       const duplicate = sectionButton('Duplicate section', 'section-duplicate', id);
@@ -1171,6 +1180,7 @@ function changeSections(action, id, index) {
   const sec = sections[i];
   if (action === 'section-up' && i > 0) to = i - 1;
   else if (action === 'section-down' && i + 1 < sections.length) to = i + 1;
+  else if (action === 'section-drop' && Number.isInteger(index) && index >= 0 && index < sections.length && index !== i) to = index;
   else if (action === 'section-image-remove') sec.imageAssetId = '';
   else if (action === 'gallery-remove' && sec.images?.[index]) sec.images.splice(index, 1);
   else if (action === 'section-remove') {
@@ -1979,6 +1989,52 @@ window.addEventListener('pagehide', () => {
   state.conflictRetained = null; renderRetainedConflictText();
 });
 document.addEventListener('pointerdown', holdFocusedSectionActionsLayout, { capture: true, passive: true });
+{
+  const list = $('section-list');
+  const source = () => draggedSection?.inv === state.inv && list.contains(draggedSection?.grip) ? draggedSection : null;
+  const dropCard = (event) => {
+    const card = event.target instanceof Element && event.target.closest('li[data-section]');
+    return card && card.parentElement === list ? card : null;
+  };
+  const clearHover = () => list.querySelector('[data-drop-here]')?.removeAttribute('data-drop-here');
+  list.addEventListener('dragstart', event => {
+    const grip = event.target.closest?.('[data-drag-section]');
+    const card = dropCard(event);
+    if (!card || !grip || grip.dataset.dragSection !== card.dataset.section || !event.dataTransfer) return;
+    draggedSection = { inv: state.inv, grip, id: card.dataset.section };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', 'Invitation section');
+  });
+  list.addEventListener('dragover', event => {
+    const card = dropCard(event), drag = source();
+    if (!drag || !card) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    clearHover();
+    if (card.dataset.section !== drag.id) card.dataset.dropHere = '';
+  });
+  list.addEventListener('dragleave', event => {
+    if (!list.contains(event.relatedTarget instanceof Node ? event.relatedTarget : null)) clearHover();
+  });
+  list.addEventListener('drop', event => {
+    const drag = source(), card = dropCard(event);
+    if (!drag) return; // External files, links and text are not reordering events.
+    event.preventDefault();
+    clearHover();
+    draggedSection = null;
+    if (!card) return;
+    const index = state.inv.draft.sections.findIndex(section => section.id === card.dataset.section);
+    changeSections('section-drop', drag.id, index);
+  });
+  list.addEventListener('dragend', () => {
+    if (source()) {
+      const status = $('section-move-status');
+      if (status) status.textContent = 'Order unchanged. Drop onto another section in this list, or use Move up and Move down.';
+    }
+    clearHover();
+    draggedSection = null;
+  });
+}
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
