@@ -12,6 +12,8 @@ const sectionNames = {
 };
 const maxDraftSections = 32; // Existing canonical invitation section cap.
 const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery']);
+// Capture the entry before any recovery fields are stripped from the address.
+const plainStudioEntry = !location.search && !location.hash;
 const params = new URLSearchParams(location.search);
 let resetToken = params.get('token');
 let resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
@@ -2090,7 +2092,16 @@ async function init() {
   if (!state.auth.google && !state.auth.password) {
     show($('studio-boot'), false);
     guestSession();
-    if (!guestNaadu) tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
+    if (!guestNaadu) {
+      show($('locked-local-entry'), plainStudioEntry);
+      const message = returnedOrder
+        ? 'Payment status cannot be checked here right now. Keep your original payment link and do not start another payment.'
+        : resetRequested || oauthError || initialInvite
+        ? 'This account link cannot be completed while sign-in is unavailable. Keep your original link and try again later.'
+        : capabilities ? 'Account sign-in, checkout and publishing are unavailable here.'
+        : 'We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now.';
+      tell('status', message);
+    }
     return;
   }
   await loadCatalogue();

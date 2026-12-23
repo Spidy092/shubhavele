@@ -3,7 +3,9 @@ import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
+import { GUEST_DRAFT_ENTRY_URL } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
+const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
 ---
 <!doctype html>
 <html lang="en">
@@ -33,12 +35,21 @@ import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
       <div class="studio-intro">
         <p class="eyebrow">Shubhavele invitation studio</p>
         <h1>Make it yours.</h1>
-        <p>Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information.</p>
+        <p>{finalHostPreview ? 'Preview mode. Use sample details and images only. Do not upload private photos or enter payment information.' : 'Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information.'}</p>
       </div>
       <noscript><p class="studio-notice">You need JavaScript to sign in and edit invitations. Existing public invitation pages do not require this editor.</p></noscript>
       <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+
+      <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
+        <h2 id="locked-local-heading">Try an invitation without an account</h2>
+        <p>Use sample details to edit Naadu and see a text preview on this device. Nothing is shared or published.</p>
+        <div class="studio-actions">
+          <a class="studio-button studio-primary" href={GUEST_DRAFT_ENTRY_URL}>Try Naadu on this device</a>
+          <a class="studio-button" href="/#collection">Browse invitation demos</a>
+        </div>
+      </section>
 
       <section id="returned-payment-recovery" class="studio-card" aria-labelledby="returned-payment-heading" hidden>
         <h2 id="returned-payment-heading" tabindex="-1">Check your payment</h2>

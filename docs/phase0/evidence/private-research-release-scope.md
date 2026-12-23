@@ -1,0 +1,6 @@
+# Internal competitor research: release scope
+The existing workspace/review catalogue (target unset or apex) retains its research route, footer link and sitemap entry. The customer release target `live` excludes the researcher’s page from Astro routing at build time; the footer and sitemap use the identical build-time switch. This does not authenticate the apex review build or retroactively remove historical deployments. Never upload an apex build as the live customer site. Deploy only the verified live output directory, not the source tree.
+
+The home page and sitemap contain no research link in the live output. A plain, accessible top-level `404.html` prevents the documented Cloudflare Pages SPA fallback into the home page for unknown paths; a custom Worker, proxy or redirect can change how the host serves it. Source: https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering . Neither the source change nor a local check proves a live deployment.
+
+Scope: the local Photo Studio worktable, fictional client, service examples and proofs are not customer routes; the public `/app/` route is the separately labelled **invitation** editor. Product availability is distinct from the competitor research and remains unchanged. Source snapshots and competitor notes remain available to their existing reviewers.

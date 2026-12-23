@@ -18,7 +18,8 @@ const {
   preloadFont = displayFont,
 } = Astro.props;
 
-const siteOrigin = Astro.site ?? new URL('https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/');
+const siteOrigin = Astro.site;
+if (!siteOrigin) throw new Error('The public site origin was not configured');
 const siteRoot = siteOrigin.href;
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).href;
 const ogImageUrl = new URL(image, siteOrigin).href;

@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { includeInternalResearch } from '../lib/internal-research.mjs';
 import LocalPrivacyChoices from '../components/LocalPrivacyChoices.astro';
 import BrandLogo from '../components/BrandLogo.astro';
 import { templates } from '../templates/shared/catalogue';
@@ -222,7 +223,7 @@ const categories = templates.filter(
           <h2 id="process-title">An invitation<br />with your story in it.</h2>
           <ol>
             <li><strong>Find your invitation.</strong><p>Try each opening and pick the one that feels right for your occasion.</p></li>
-            <li><strong>Make it yours.</strong><p>Use any demo’s edit panel to try your names, date and venue.</p></li>
+            <li><strong>Make it yours.</strong><p>Choose Customize Naadu to try sample names, a date and venue in the local invitation editor.</p></li>
             <li><strong>See what guests see.</strong><p>Open the preview, check the schedule and try the sharing controls.</p></li>
           </ol>
         </div>
@@ -232,7 +233,7 @@ const categories = templates.filter(
         <div>
           <details><summary>Do guests need an app?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>The demos open in a browser on your phone or computer.</p></div></div></details>
           <details><summary>Can guests skip the opening?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Wedding covers start music when guests open or touch the artwork. The sound control can pause it.</p></div></div></details>
-          <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Demo edits stay in the current page. Reloading restores the fictional sample, and sharing sends the original demo link.</p></div></div></details>
+          <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Sharing a demo sends the original sample, not your edits. The separate Naadu editor can keep a draft in this browser; it does not publish it.</p></div></div></details>
         </div>
       </section>
     </main>
@@ -245,7 +246,7 @@ const categories = templates.filter(
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
           <a href="#collection">The collection</a>
-          <a href="/research/competitors/">Competitor research</a>
+          {includeInternalResearch() && <a href="/research/competitors/">Competitor research</a>}
         </div>
       </div>
     </footer>
