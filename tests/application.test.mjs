@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { createApp } from '../workers/application/index.mjs';
+import { currentTemplatePins } from '../workers/application/template-version.mjs';
 import delivery from '../workers/delivery/index.mjs';
 
 const origin='https://fixture.invalid';
@@ -21,7 +22,7 @@ const runtime=async(callback)=>{
   }
   const identities=new Map([['a',owner],['b',other],['v',viewer],['x',impostor]]);
   const app=createApp({getIdentity:async req=>identities.get(req.headers.get('cookie'))});
-  const req=(path,{user='a',method='GET',body,headers={}}={})=>app.fetch(new Request(origin+path,{method,headers:{...(user?{Cookie:user}:{}),...(method==='GET'||method==='HEAD'?{}:{Origin:origin}),...(body==null?{}:{'Content-Type':'application/json'}),...headers},body:body instanceof Uint8Array?body:body==null?undefined:JSON.stringify(body)}),env);
+  const req=(path,{user='a',method='GET',body,headers={}}={})=>app.fetch(new Request(origin+path,{method,headers:{...(user?{Cookie:user}:{}),...(method==='GET'||method==='HEAD'?{}:{Origin:origin}),...(body==null?{}:{'Content-Type':'application/json'}),...headers},body:body instanceof Uint8Array||body instanceof Blob?body:body==null?undefined:JSON.stringify(body)}),env);
   await callback({env,req,app});
  } finally{await mf.dispose();}
 };
@@ -45,6 +46,45 @@ test('D1: cross-owner draft, preview and upload isolated; stale autosave rejecte
  const replay=await submit(req,first.invitation_id,first.request_key,JSON.parse(first.recipients));
  const data=await replay.json();assert.equal(data.id,first.id);assert.equal(data.expiresAt,first.expires_at);
  const changed=await submit(req,first.invitation_id,first.request_key,['different@example.test']);assert.equal(changed.status,409);
+}));
+
+test('owner upload rejects an ordinarily mislabeled or incomplete photo without consuming a slot',()=>runtime(async({env,req})=>{
+ const row=await create(req),path='/api/invitations/'+row.id;
+ const replacement=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO41CMHAAOwAX3z2KkBAAAAAElFTkSuQmCC','base64');
+ const upload=file=>req(path+'/uploads',{method:'POST',body:file,headers:{'Content-Type':file.type}});
+ const oldResponse=await upload(new File([png],'original.png',{type:'image/png'}));
+ assert.equal(oldResponse.status,201);
+ const old=await oldResponse.json();
+ assert.equal((await update(req,row,{coverImageAssetId:old.id,coverImageAlt:'Existing fixture photo'})).status,200);
+ const saved=await (await req(path)).json();
+ const mediaRows=async()=>(await env.DB.prepare('SELECT id,mime,storage_key FROM media WHERE invitation_id=? ORDER BY id').bind(row.id).all()).results;
+ const privateKeys=async()=>(await env.DRAFTS.list({prefix:'owned/'+row.id+'/'})).objects.map(object=>object.key).sort();
+ const beforeRows=await mediaRows(),beforeKeys=await privateKeys();
+ assert.equal(beforeRows.length,1);
+ assert.equal(beforeKeys.length,1);
+ // The browser sends the file body and declared MIME, not the original name.
+ for(const file of [new File([replacement],'renamed.jpg',{type:'image/jpeg'}),
+                    new File([replacement.subarray(0,-8)],'incomplete.png',{type:'image/png'})]){
+  const rejected=await upload(file);
+  assert.equal(rejected.status,415,file.name);
+  assert.deepEqual(await rejected.json(),{error:'invalid_image'});
+  assert.deepEqual(await mediaRows(),beforeRows);
+  assert.deepEqual(await privateKeys(),beforeKeys);
+  assert.deepEqual(await (await req(path)).json(),saved);
+ }
+ const retry=await upload(new File([replacement],'complete.png',{type:'image/png'}));
+ assert.equal(retry.status,201);
+ const attached=await retry.json();
+ const ownerRead=await req(attached.url);
+ assert.equal(ownerRead.status,200);
+ assert.equal(ownerRead.headers.get('content-type'),'image/png');
+ assert.deepEqual(Buffer.from(await ownerRead.arrayBuffer()),replacement);
+ assert.deepEqual(Buffer.from(await (await req(old.url)).arrayBuffer()),Buffer.from(png));
+ assert.equal((await mediaRows()).length,2);
+ assert.equal((await privateKeys()).length,2);
+ assert.deepEqual(await (await req(path)).json(),saved,'upload alone does not select a cover');
+ assert.equal((await env.PUBLIC_ASSETS.list()).objects.length,0);
+ assert.equal((await env.PUBLISHED_HTML.list()).objects.length,0);
 }));
 
 test('D1 + R2: protected images ignore range and conditionals; idle crawler is generic; draft changes do not change a grant; removal denies resources',()=>runtime(async({env,req})=>{
@@ -110,4 +150,215 @@ test('Actual local R2 binding: an entitled draft publishes then republishes at t
  assert.equal((await req(path+'/publish',{method:'POST',body:{idempotencyKey:'publish-002'}})).status,202);
  await run();
  const fresh=await(await req(path+'/publication')).json();assert.equal(fresh.url,published.url);assert.match(await (await guest()).text(),/Second customer fixture/);
+}));
+
+test('staging checkout uses the same preflight for the catalogue and order creation',async t=>runtime(async({env,req})=>{
+ const complete={CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'unused-cashfree-fixture-id',
+  CASHFREE_CLIENT_SECRET:'unused-cashfree-fixture-secret',PAYMENT_PRICE_PAISA:'12345',
+  CASHFREE_WEBHOOK_URL:origin+'/api/webhooks/cashfree'};
+ Object.assign(env,complete);
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const path='/api/invitations/'+row.id+'/orders';
+ const providerRequests=[];
+ const realFetch=globalThis.fetch;
+ t.mock.method(globalThis,'fetch',async(input,...options)=>{
+  const url=new URL(input instanceof Request?input.url:input);
+  if(url.origin==='https://sandbox.cashfree.com'){
+   providerRequests.push(url.pathname);
+   throw new Error('No Cashfree calls are allowed in the preflight fixture');
+  }
+  return realFetch(input,...options);
+ });
+
+ const read=async ()=>{
+  const response=await req('/api/templates',{user:null});
+  assert.equal(response.status,200);
+  const body=await response.text();
+  assert.doesNotMatch(body,/unused-cashfree-fixture/);
+  const {checkoutEnabled,sandboxPrice}=JSON.parse(body);
+  return {checkoutEnabled,sandboxPrice};
+ };
+ assert.deepEqual(await read(),{checkoutEnabled:true,sandboxPrice:{amountPaisa:12345,currency:'INR'}});
+ const cases=[
+  ['price exponent',{PAYMENT_PRICE_PAISA:'1e3'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price decimal notation',{PAYMENT_PRICE_PAISA:'100.0'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price above bound',{PAYMENT_PRICE_PAISA:'100000001'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price below bound',{PAYMENT_PRICE_PAISA:'99'},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['price missing',{PAYMENT_PRICE_PAISA:undefined},503,'PAYMENT_PRICE_NOT_CONFIGURED'],
+  ['placeholder origin uses HTTP',{APP_ORIGIN:origin.replace('https:','http:')},403,'origin_not_allowed'],
+  ['return URL has a path',{APP_ORIGIN:origin+'/app'},403,'origin_not_allowed'],
+  ['return origin has a trailing slash',{APP_ORIGIN:origin+'/'},403,'origin_not_allowed'],
+  ['return origin has redundant default port',{APP_ORIGIN:origin+':443'},403,'origin_not_allowed'],
+  ['return URL has a query',{APP_ORIGIN:origin+'?x=1'},403,'origin_not_allowed'],
+  ['notify URL uses HTTP',{CASHFREE_WEBHOOK_URL:'http://notify.fixture.invalid/api/webhooks/cashfree'},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['key is missing',{CASHFREE_CLIENT_SECRET:undefined},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['key is whitespace',{CASHFREE_CLIENT_SECRET:'  '},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['gateway mode is not sandbox',{CASHFREE_MODE:'production'},503,'PAYMENTS_SANDBOX_NOT_CONFIGURED'],
+  ['app is production',{APP_ENV:'production'},503,'live_checkout_not_approved'],
+ ];
+ for(const [label,config,status,error] of cases){
+  Object.assign(env,{APP_ENV:'development',APP_ORIGIN:origin},complete,config);
+  assert.deepEqual(await read(),{checkoutEnabled:false,sandboxPrice:null},label);
+  const response=await req(path,{method:'POST',body:{customerPhone:'9000000000'}});
+  assert.equal(response.status,status,label);
+  assert.deepEqual(await response.json(),{error},label);
+ }
+ assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM revisions WHERE invitation_id=?').bind(row.id).first('n'),0);
+ assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(row.id).first('n'),0);
+ Object.assign(env,complete,{APP_ENV:'development',APP_ORIGIN:origin});
+ // Public configuration read and normal verification route do not contact the provider.
+ const unsigned=await req('/api/webhooks/cashfree',{user:null,method:'POST',body:{}});
+ assert.equal(unsigned.status,401);
+ assert.deepEqual(await unsigned.json(),{error:'CASHFREE_SIGNATURE_INVALID'});
+ assert.deepEqual(providerRequests,[]);
+ Object.assign(env,{CASHFREE_WEBHOOK_URL:undefined,PAYMENT_PRICE_PAISA:'100000000'});
+ assert.deepEqual(await read(),{checkoutEnabled:true,sandboxPrice:{amountPaisa:100000000,currency:'INR'}});
+}));
+
+test('staging storage misconfiguration stops a stale new checkout but leaves recorded order recovery available',async t=>runtime(async({env,req})=>{
+ Object.assign(env,{APP_ENV:'staging',CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'fixture-only-id',
+  CASHFREE_CLIENT_SECRET:'fixture-only-secret',PAYMENT_PRICE_PAISA:'12345'});
+ const good=await(await req('/api/templates',{user:null})).json();
+ assert.equal(good.checkoutEnabled,true);
+ assert.equal(good.paymentCheckEnabled,true);
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const orderRoute='/api/invitations/'+row.id+'/orders';
+ const requests=[],recordedId='shv_'+'7'.repeat(32),textOrderId='shv_'+'6'.repeat(32);
+ let verifyOriginal=false,verifyText=false;
+ const realFetch=globalThis.fetch;
+ t.mock.method(globalThis,'fetch',async(input,...options)=>{
+  const url=new URL(input instanceof Request?input.url:input);
+  if(url.origin==='https://sandbox.cashfree.com'){
+   requests.push(url.pathname);
+   if(verifyOriginal&&url.pathname==='/pg/orders/'+recordedId)return Response.json({
+    order_id:recordedId,cf_order_id:6001,order_status:'PAID',order_amount:123.45,order_currency:'INR',
+   });
+   if(verifyOriginal&&url.pathname==='/pg/orders/'+recordedId+'/payments')return Response.json([{
+    order_id:recordedId,cf_payment_id:6002,payment_status:'SUCCESS',is_captured:true,payment_amount:123.45,payment_currency:'INR',
+   }]);
+   if(verifyText&&url.pathname==='/pg/orders/'+textOrderId)return Response.json({
+    order_id:textOrderId,cf_order_id:7001,order_status:'ACTIVE',order_amount:123.45,order_currency:'INR',
+    payment_session_id:'private-text-fixture-session',
+   });
+   throw new Error('Synthetic probe: gateway must never be called');
+  }
+  return realFetch(input,...options);
+ });
+ const body=async()=>{
+  const data=await(await req('/api/templates',{user:null})).text();
+  assert.doesNotMatch(data,/PUBLISHED_HTML|PUBLIC_ASSETS|PUBLIC_ASSET_ORIGIN|DRAFTS|fixture-only-secret|fixture-only-id/);
+  const payload=JSON.parse(data);
+  assert.deepEqual(Object.keys(payload).sort(),['checkoutEnabled','paymentCheckEnabled','sandboxPrice','sectionTypes','sharedPreviewsEnabled','templates']);
+  return payload;
+ };
+ const diagnostics=[];
+ t.mock.method(console,'error',(...args)=>diagnostics.push(args));
+ for(const [key,value] of [['PUBLISHED_HTML',undefined],['DRAFTS',undefined],['PUBLIC_ASSETS',{}]]){
+  const original=env[key];
+  env[key]=value;
+  const offers=await body();
+  const attempted=await req(orderRoute,{method:'POST',body:{customerPhone:'9000000000'}});
+  const count=async table=>(await env.DB.prepare('SELECT COUNT(*) AS n FROM '+table+' WHERE invitation_id=?').bind(row.id).first()).n;
+  assert.deepEqual({
+   checkoutEnabled:offers.checkoutEnabled,paymentCheckEnabled:offers.paymentCheckEnabled,quote:offers.sandboxPrice,providerRequests:requests.slice(),
+   status:attempted.status,body:await attempted.json(),revisions:await count('revisions'),orders:await count('payment_orders'),
+  },{checkoutEnabled:false,paymentCheckEnabled:true,quote:null,providerRequests:[],status:503,body:{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'},revisions:0,orders:0},key);
+  assert.deepEqual(diagnostics.pop(),['checkout_storage_not_configured',{issues:[key]}]);
+  env[key]=original;
+ }
+ const db=env.DB;
+ env.DB=undefined;
+ const withoutDB=await body();
+ assert.equal(withoutDB.checkoutEnabled,false);
+ assert.equal(withoutDB.paymentCheckEnabled,false);
+ assert.equal(withoutDB.sandboxPrice,null);
+ env.DB=db;
+ // Asset routing is needed for the chosen photos, not for the general text-only offer.
+ const upload=await req('/api/invitations/'+row.id+'/uploads',{method:'POST',body:png,headers:{'Content-Type':'image/png'}});
+ assert.equal(upload.status,201);
+ const current=await(await req('/api/invitations/'+row.id)).json();
+ assert.equal((await update(req,current,{coverImageAssetId:(await upload.json()).id})).status,200);
+ const assetOrigin=env.PUBLIC_ASSET_ORIGIN;
+ for(const unconfigured of [undefined,'https://assets.fixture.invalid/wrong-path','https://assets.test.invalid']){
+  env.PUBLIC_ASSET_ORIGIN=unconfigured;
+  assert.equal((await body()).checkoutEnabled,true);
+  const denied=await req(orderRoute,{method:'POST',body:{customerPhone:'9000000000'}});
+  assert.equal(denied.status,503);
+  assert.deepEqual(await denied.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
+  assert.deepEqual(diagnostics.pop(),['checkout_storage_not_configured',{issues:['PUBLIC_ASSET_ORIGIN']}]);
+ }
+ env.PUBLIC_ASSET_ORIGIN=assetOrigin;
+ assert.deepEqual(requests,[]);
+ assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM revisions').first('n'),0);
+ assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM payment_orders').first('n'),0);
+ // A prior open synthetic record is checkable, but its session must not be handed out.
+ const seed=async(invitationId,orderId,providerRef,session)=>{
+  const saved=await(await req('/api/invitations/'+invitationId)).json();
+  const revisionId='revision-'+orderId;
+  const snapshot=JSON.stringify({...saved.draft,_versions:currentTemplatePins(saved.draft.templateId)});
+  await db.prepare('INSERT INTO revisions(id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,0)').bind(revisionId,invitationId,saved.version,snapshot).run();
+  await db.prepare("INSERT INTO payment_orders(id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at,provider_order_id,payment_session_id) VALUES (?,?,?,12345,'INR','cashfree_sandbox',?,'active',0,?,?,?)").bind(orderId,invitationId,revisionId,orderId,Date.now()+60_000,providerRef,session).run();
+  return saved;
+ };
+ const withPhoto=await seed(row.id,recordedId,'6001','private-synthetic-session');
+ const text=await create(req);
+ await update(req,text,{});
+ await seed(text.id,textOrderId,'7001','private-text-fixture-session');
+ const textRoute='/api/invitations/'+text.id+'/orders';
+ // Later text-only edits must not override the media in the photo order's immutable revision.
+ await update(req,withPhoto,{coverImageAssetId:''});
+ env.PUBLIC_ASSET_ORIGIN='https://assets.test.invalid';
+ const noPhotoSession=await req(orderRoute,{method:'POST',body:{resumeOrderId:recordedId}});
+ assert.equal(noPhotoSession.status,503);
+ assert.deepEqual(await noPhotoSession.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
+ assert.deepEqual(diagnostics.pop(),['checkout_storage_not_configured',{issues:['PUBLIC_ASSET_ORIGIN']}]);
+ const photoStatus=await(await req('/api/orders/'+recordedId)).json();
+ assert.equal(photoStatus.status,'active');
+ assert.equal(photoStatus.resumeBlocked,true);
+ assert.equal(photoStatus.paymentSessionId,null);
+ assert.deepEqual(requests,[]);
+ verifyText=true;
+ const textResume=await req(textRoute,{method:'POST',body:{resumeOrderId:textOrderId}});
+ assert.equal(textResume.status,200,await textResume.clone().text());
+ assert.equal((await textResume.json()).paymentSessionId,'private-text-fixture-session');
+ assert.deepEqual(requests,['/pg/orders/'+textOrderId]);
+ await db.prepare('UPDATE revisions SET snapshot=? WHERE id=?').bind('{}','revision-'+textOrderId).run();
+ const uncertain=await req(textRoute,{method:'POST',body:{resumeOrderId:textOrderId}});
+ assert.equal(uncertain.status,503);
+ assert.deepEqual(await uncertain.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
+ assert.deepEqual(diagnostics.pop(),['checkout_storage_not_configured',{issues:['CHECKOUT_REVISION']}]);
+ assert.equal((await(await req('/api/orders/'+textOrderId)).json()).paymentSessionId,null);
+ assert.deepEqual(requests,['/pg/orders/'+textOrderId]);
+ requests.length=0;
+ env.PUBLIC_ASSET_ORIGIN=assetOrigin;
+ env.PUBLISHED_HTML=undefined;
+ for(const path of [orderRoute,'/api/orders/'+recordedId]){
+  const response=await req(path);
+  assert.equal(response.status,200);
+  const dto=await response.json(), summary=dto.order??dto;
+  assert.equal(summary.orderId,recordedId);
+  assert.equal(summary.status,'active');
+  assert.equal(summary.entitled,false);
+  assert.equal(summary.resumeBlocked,true);
+  assert.ok(!summary.paymentSessionId);
+ }
+ const resume=await req(orderRoute,{method:'POST',body:{resumeOrderId:recordedId}});
+ assert.equal(resume.status,503);
+ assert.deepEqual(await resume.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
+ assert.deepEqual(requests,[]);
+ verifyOriginal=true;
+ const checked=await req('/api/orders/'+recordedId,{method:'POST',body:{}});
+ assert.equal(checked.status,200,await checked.clone().text());
+ const paid=await checked.json();
+ assert.equal(paid.orderId,recordedId);
+ assert.equal(paid.status,'paid');
+ assert.equal(paid.entitled,true);
+ assert.equal(paid.paymentSessionId,null);
+ const alreadyPaid=await req(orderRoute,{method:'POST',body:{resumeOrderId:recordedId}});
+ assert.equal(alreadyPaid.status,200);
+ assert.equal((await alreadyPaid.json()).paymentSessionId,null);
+ assert.deepEqual(requests,['/pg/orders/'+recordedId,'/pg/orders/'+recordedId+'/payments']);
+ assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(row.id).first('n'),1);
 }));

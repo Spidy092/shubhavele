@@ -27,7 +27,7 @@ const bindings = {
   GOOGLE_CLIENT_SECRET: 'fictional-google-secret-NOT-A-LIVE-ACCOUNT',
   TEST_JWKS: JSON.stringify({ keys: [jwk] }),
 };
-let mf, db;
+let mf, db, authBundle;
 const measurements = [];
 before(async () => {
   const bund = await build({stdin: {
@@ -52,6 +52,7 @@ before(async () => {
     conditions:['workerd','worker','module'], external:['node:*','cloudflare:*'],
     nodePaths:dependencyDir ? [resolve(dependencyDir,'node_modules')] : [],
   });
+  authBundle = bund.outputFiles[0].text;
   mf = new Miniflare({ telemetry: { enabled:false }, workers: [{ config: {
     name: 'auth-integration', compatibilityFlags:['nodejs_compat'], compatibilityDate:'2026-12-10',
     manifest: { mainModule:'auth.mjs', modules:{ 'auth.mjs':{type:'esm', contents:bund.outputFiles[0].text} } },
@@ -294,4 +295,101 @@ test('expired reset tokens cannot change a password and expired mail never reach
   const sender = async () => { sends++; return new Response('{}'); };
   assert.equal(await processAuthEmail(env,row.id,{fetcher:sender,now:row.expires_at+1}),'not_claimed');
   assert.equal(sends,0);
+});
+
+test('bad emailed verification links lead to dedicated same-origin recovery, not the Google sign-in error', async () => {
+  const address='fixture-verification-recovery@example.invalid';
+  const signedUp=await api('sign-up/email',{name:'Email link fixture',email:address,password:oldPassword,callbackURL:'/app/?template=naadu'});
+  assert.equal(signedUp.response.status,200);
+  const mail=await latestEmail('verify',address);
+  const original=new URL(mail.data.url);
+  assert.equal(original.origin,origin);
+  const invalid=new URL(original);
+  invalid.searchParams.set('token','invalid-verification-fixture');
+  const offOrigin=new URL(invalid);
+  offOrigin.searchParams.set('callbackURL','https://elsewhere.invalid/app/');
+  const rejected=await mf.dispatchFetch(offOrigin,{redirect:'manual'});
+  assert.equal(rejected.status,400);
+  assert.equal(rejected.headers.get('location'),null);
+  const queued=async()=>db.prepare('SELECT count(*) AS n FROM auth_email_outbox').first('n');
+  const before=await queued();
+  const failed=await mf.dispatchFetch(invalid,{redirect:'manual'});
+  const recovery=new URL(failed.headers.get('location')??'/',origin);
+  assert.equal(recovery.href,origin+'/api/auth/verification-help');
+  assert.equal(failed.status,303);
+  assert.match(failed.headers.get('cache-control')??'',/no-store/);
+  assert.equal(failed.headers.get('referrer-policy'),'no-referrer');
+  const guide=await mf.dispatchFetch(recovery);
+  assert.equal(guide.status,200);
+  assert.match(guide.headers.get('cache-control')??'',/no-store/);
+  assert.match(guide.headers.get('content-security-policy')??'',/default-src 'none'/);
+  const html=await guide.text();
+  assert.match(html,/Email verification link unavailable/);
+  assert.match(html,/Resend verification/);
+  assert.match(html,/href="\/app\//);
+  assert.doesNotMatch(html,/Google|fixture-verification-recovery|invalid-verification-fixture/);
+  assert.equal(await queued(),before,'Opening the help page must not send or queue mail.');
+  assert.notEqual((await api('sign-in/email',{email:address,password:oldPassword})).response.status,200);
+  const verified=await mf.dispatchFetch(original,{redirect:'manual'});
+  assert.ok([302,303].includes(verified.status));
+  const returnTo=new URL(verified.headers.get('location'),origin);
+  assert.equal(returnTo.origin,origin);
+  assert.equal(returnTo.pathname,'/app/');
+  assert.equal(returnTo.searchParams.get('template'),'naadu');
+  assert.equal(returnTo.searchParams.has('error'),false);
+  const login=await api('sign-in/email',{email:address,password:oldPassword});
+  assert.equal(login.response.status,200);
+  assert.equal(login.body.user.emailVerified,true);
+});
+
+test('production-origin Google contract: signed callback, minimal permissions, isolated app origin', async () => {
+  // All requests dispatch to local Workerd. The hostname only supplies the request
+  // origin. The bundle's fixture intercepts token/JWKS requests; no Google account.
+  const web = 'https://live.shubhavele.life';
+  const cleanBindings = {
+    APP_ENV:'production', APP_ORIGIN:web, AUTH_PRODUCTION_APPROVED:'true',
+    BETTER_AUTH_SECRET:bindings.BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID:bindings.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET:bindings.GOOGLE_CLIENT_SECRET, TEST_JWKS:bindings.TEST_JWKS,
+  };
+  const local = new Miniflare({ telemetry:{enabled:false}, workers:[{config:{
+    name:'google-production-origin-contract',compatibilityFlags:['nodejs_compat'],compatibilityDate:'2026-12-10',
+    manifest:{mainModule:'auth.mjs', modules:{'auth.mjs':{type:'esm',contents:authBundle}}},
+    env:{DB:{type:'d1',id:'google-production-origin-fixture'},
+      ...Object.fromEntries(Object.entries(cleanBindings).map(([k,value])=>[k,{type:'text',value}]))},
+  }}] });
+  const ip='192.0.2.27';
+  const start = (body,originHeader=web) => local.dispatchFetch(web+'/api/auth/sign-in/social',{
+    method:'POST',redirect:'manual',headers:{origin:originHeader,'content-type':'application/json','cf-connecting-ip':ip},
+    body:JSON.stringify({provider:'google',callbackURL:'/app/',disableRedirect:true,...body}),
+  });
+  try {
+    const db = await local.getD1Database('DB');
+    const sql = await readFile(resolve(root,'workers/application/migrations/0001_auth.sql'),'utf8');
+    for (const stmt of sql.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean)) await db.prepare(stmt).run();
+    const caps=await local.dispatchFetch(web+'/api/auth/capabilities');
+    assert.deepEqual(await caps.json(),{google:true,password:false});
+    const alias='https://shubhavele.life';
+    assert.deepEqual(await (await local.dispatchFetch(alias+'/api/auth/capabilities')).json(),{google:false,password:false});
+    assert.equal((await start({},alias)).status,403);
+    assert.equal((await start({callbackURL:alias+'/app/'})).status,400);
+    assert.equal((await start({scopes:['email']})).status,400);
+    const begin=await start({});
+    assert.equal(begin.status,200);
+    const authorize = new URL((await begin.json()).url);
+    assert.equal(authorize.origin+authorize.pathname,'https://accounts.google.com/o/oauth2/v2/auth');
+    assert.equal(authorize.searchParams.get('client_id'),bindings.GOOGLE_CLIENT_ID);
+    assert.deepEqual(authorize.searchParams.get('scope').split(/\s+/).sort(),['email','openid','profile']);
+    assert.notEqual(authorize.searchParams.get('include_granted_scopes'),'true');
+    assert.notEqual(authorize.searchParams.get('access_type'),'offline');
+    assert.equal(authorize.searchParams.get('redirect_uri'),web+'/api/auth/callback/google');
+    assert.equal(authorize.searchParams.get('response_type'),'code');
+    assert.ok(authorize.searchParams.get('state'));
+    const callback=new URL(authorize.searchParams.get('redirect_uri'));
+    callback.searchParams.set('state',authorize.searchParams.get('state'));
+    callback.searchParams.set('code',googleJwt({sub:'live-origin-fictional', email:'live-origin@example.invalid'},authorize.searchParams.get('nonce')));
+    const finish=await local.dispatchFetch(callback,{redirect:'manual',headers:{cookie:cookieFrom(begin),'cf-connecting-ip':ip}});
+    assert.equal(new URL(finish.headers.get('location'),web).href,web+'/app/');
+    const session=await local.dispatchFetch(web+'/api/auth/get-session',{headers:{cookie:cookieFrom(finish)}});
+    assert.equal((await session.json())?.user?.email,'live-origin@example.invalid');
+  } finally { await local.dispose(); }
 });

@@ -117,6 +117,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
         <div class="lm-stage-actions">
           <button type="button" class="lm-text-action lm-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <a class="lm-text-action" href="#details-title" data-skip>Go to event details</a>
         </div>
 
       </section>
@@ -508,6 +509,8 @@ const metaDescription = getTemplateMetaDescription(template);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const openingArt = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
+    const openingButton = root.querySelector<HTMLButtonElement>('[data-open]');
+    const detailsLink = root.querySelector<HTMLAnchorElement>('[data-skip]');
     const replayBtn = root.querySelector<HTMLButtonElement>('[data-replay]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-lm-music-fab]');
 
@@ -519,6 +522,8 @@ const metaDescription = getTemplateMetaDescription(template);
           const nextAlt = opened ? scene.dataset.revealAlt : scene.dataset.coverAlt;
           if (nextAlt) openingArt.alt = nextAlt;
         }
+        // The timed cloud lift retires the opening button, but not the guest's place.
+        if (opened && document.activeElement === openingButton) detailsLink?.focus({ preventScroll: true });
         if (replayBtn) replayBtn.hidden = !opened;
       };
 

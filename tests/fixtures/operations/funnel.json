@@ -1,0 +1,190 @@
+{
+  "format": "shv-synthetic-metrics-v1",
+  "subjects": [
+    {
+      "channel": "direct",
+      "kind": "account",
+      "handles": [
+        1
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "account",
+      "handles": [
+        2
+      ]
+    },
+    {
+      "channel": "direct",
+      "kind": "invitation",
+      "handles": [
+        3
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "invitation",
+      "handles": [
+        4,
+        40
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "approval",
+      "handles": [
+        5,
+        50
+      ]
+    },
+    {
+      "channel": "direct",
+      "kind": "order",
+      "handles": [
+        6
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "order",
+      "handles": [
+        7,
+        70
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "site",
+      "handles": [
+        8,
+        80
+      ]
+    },
+    {
+      "channel": "direct",
+      "kind": "site",
+      "handles": [
+        9
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "upload",
+      "handles": [
+        10
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "search",
+      "handles": [
+        11
+      ]
+    },
+    {
+      "channel": "studio",
+      "kind": "dispute",
+      "handles": [
+        12
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "handle": 1,
+      "revision": 1,
+      "code": "signup"
+    },
+    {
+      "handle": 2,
+      "revision": 1,
+      "code": "activation"
+    },
+    {
+      "handle": 3,
+      "revision": 1,
+      "code": "created"
+    },
+    {
+      "handle": 4,
+      "revision": 1,
+      "code": "created"
+    },
+    {
+      "handle": 40,
+      "revision": 2,
+      "code": "created"
+    },
+    {
+      "handle": 5,
+      "revision": 1,
+      "code": "revisions_requested"
+    },
+    {
+      "handle": 50,
+      "revision": 2,
+      "code": "approved"
+    },
+    {
+      "handle": 6,
+      "revision": 1,
+      "code": "checkout_failed"
+    },
+    {
+      "handle": 6,
+      "revision": 2,
+      "code": "payment_confirmed"
+    },
+    {
+      "handle": 7,
+      "revision": 1,
+      "code": "payment_confirmed"
+    },
+    {
+      "handle": 70,
+      "revision": 1,
+      "code": "payment_confirmed"
+    },
+    {
+      "handle": 80,
+      "revision": 3,
+      "code": "expired"
+    },
+    {
+      "handle": 8,
+      "revision": 1,
+      "code": "publish_failed"
+    },
+    {
+      "handle": 8,
+      "revision": 2,
+      "code": "published"
+    },
+    {
+      "handle": 9,
+      "revision": 1,
+      "code": "published"
+    },
+    {
+      "handle": 9,
+      "revision": 2,
+      "code": "publish_failed"
+    },
+    {
+      "handle": 10,
+      "revision": 1,
+      "code": "upload_failed"
+    },
+    {
+      "handle": 11,
+      "revision": 1,
+      "code": "no_results"
+    },
+    {
+      "handle": 12,
+      "revision": 1,
+      "code": "disputed"
+    }
+  ]
+}

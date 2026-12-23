@@ -188,6 +188,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <button type="button" class="sig-text-action sig-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
           <button type="button" class="sig-text-action" data-replay hidden>Back to cover</button>
           <button type="button" class="sig-text-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
+          <a href="#details-title" class="sig-text-action" data-sig-direct-details data-skip>Go to event details</a>
         </div>
       </section>
       <section class="sig-section round-save" aria-labelledby="round-save-title">
@@ -598,6 +599,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
     const cover = root.querySelector<HTMLElement>('[data-sig-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-sig-cover-open]');
+    const directDetails = root.querySelector<HTMLAnchorElement>('[data-sig-direct-details]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-sig-music-fab]');
     const audio = root.querySelector<HTMLAudioElement>('[data-audio]');
     const burstCanvas = root.querySelector<HTMLCanvasElement>('[data-sig-burst]');
@@ -675,21 +677,17 @@ const metaDescription = getTemplateMetaDescription(template);
         if (musicFab) musicFab.hidden = false;
 
         const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
-        if (instant) {
-          cover.classList.add('sig-cover--open', 'sig-cover--gone');
+        const finishCover = () => {
+          // Retire focus with the cover, but don't interrupt a guest who already moved elsewhere.
+          const activeInCover = cover.contains(document.activeElement);
+          cover.classList.add('sig-cover--gone');
           cover.classList.remove('sig-cover--playing');
           cover.hidden = true;
-          if (!initial && document.activeElement === coverOpenBtn) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
-        } else {
-          cover.classList.add('sig-cover--open');
-          hideCoverTimer = window.setTimeout(() => {
-            cover.classList.add('sig-cover--gone');
-            cover.classList.remove('sig-cover--playing');
-            cover.hidden = true;
-          }, 280);
-        }
+          if (activeInCover) directDetails?.focus({ preventScroll: true });
+        };
+        cover.classList.add('sig-cover--open');
+        if (instant) finishCover();
+        else hideCoverTimer = window.setTimeout(finishCover, 280);
       } else {
         cover.hidden = false;
         cover.classList.remove('sig-cover--open', 'sig-cover--gone', 'sig-cover--playing');

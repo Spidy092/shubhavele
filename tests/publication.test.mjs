@@ -1,3 +1,4 @@
+import { INVITATION_TEMPLATES, renderInvitationHtml } from '../workers/shared/invitations.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -6,6 +7,7 @@ import { createHash } from 'node:crypto';
 import {
   getPublicationStatus, initialPublicationStatement, queuePublication, queueUnpublication,
   reconcileRestoredPublication, runPublicationJobs,
+  retryPublication,
 } from '../workers/application/publication.mjs';
 import delivery from '../workers/delivery/index.mjs';
 
@@ -296,4 +298,171 @@ test('unknown/corrupt storage fails-closed and corrupt generation is not replace
   const response = await exerciseGuest(env);
   assert.equal(response.status, 503);
   assert.doesNotMatch(await response.text(), /diagnostics/);
+});
+
+test('targeted paid retry honors owner, backoff and exact generation without a new order', async () => {
+  const env=envFixture();await pay(env);
+  const fail=()=>{throw new Error('Synthetic render failure');};
+  const good=({revisionId})=>base.replace('Fictional invitation</h1>',revisionId+'</h1>');
+  const retry=generation=>retryPublication(env,{ownerId,invitationId:invite,generation,render:good});
+  const due=g=>env.DB.sqlite.prepare('UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=? AND generation=?').run(invite,g);
+  assert.deepEqual(await runPublicationJobs(env,{render:fail}),{retry:1});
+  assert.equal((await status(env)).pending.work_state,'retry');
+  await assert.rejects(retryPublication(env,{ownerId:'other-owner',invitationId:invite,generation:1,render:good}),{status:404});
+  await assert.rejects(retry(0),{status:400});
+  assert.deepEqual(await retry(1),{});
+  due(1);assert.deepEqual(await retry(1),{done:1});
+  const before=await status(env);assert.equal(before.liveGeneration,1);
+  assert.match(await (await exerciseGuest(env)).text(),/revision-a/);
+  await publish(env);assert.deepEqual(await runPublicationJobs(env,{render:fail}),{retry:1});
+  const failed=await status(env);assert.equal(failed.publicPath,before.publicPath);assert.equal(failed.pending.generation,2);
+  assert.deepEqual(await retry(1),{});assert.match(await (await exerciseGuest(env)).text(),/revision-a/);
+  due(2);assert.deepEqual(await retry(2),{done:1});assert.deepEqual(await retry(2),{});
+  const after=await status(env);assert.equal(after.publicPath,before.publicPath);assert.equal(after.liveGeneration,2);
+  assert.match(await (await exerciseGuest(env)).text(),/revision-b/);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM publication_jobs').get().n,2);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM entitlements').get().n,1);
+});
+
+// Phase 8 dry run: actual backup bytes and a cold restore, with local stand-ins
+// only. Uses the current publication/D1/R2 contracts; never calls a provider.
+test('Phase 8 disk backup restore smoke preserves active bytes and a newer denial', async t => {
+  const { backup } = await import('node:sqlite');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const started = performance.now();
+  const scratch = fs.mkdtempSync(join(tmpdir(), 'shubhavele-restore-fixture-'));
+  const opened = [];
+  t.after(() => {
+    for (const db of opened) db.close();
+    fs.rmSync(scratch, { recursive: true });
+  });
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const inventory = (bucket, name) => {
+    const file = join(scratch, name + '.json');
+    const payload = Buffer.from(JSON.stringify([...bucket.rows.entries()]), 'utf8');
+    fs.writeFileSync(file, payload, { flag: 'wx' });
+    return { file, digest: digest(payload) };
+  };
+  const recoverBucket = ({ file, digest: expected }) => {
+    const payload = fs.readFileSync(file);
+    assert.equal(digest(payload), expected);
+    const bucket = new R2Harness();
+    bucket.rows = new Map(JSON.parse(payload.toString('utf8')));
+    return bucket;
+  };
+  const restoreDB = (backupPath, expectedHash, name) => {
+    const restoredFile = join(scratch, name + '.sqlite');
+    fs.copyFileSync(backupPath, restoredFile, fs.constants.COPYFILE_EXCL);
+    assert.equal(digest(fs.readFileSync(restoredFile)), expectedHash);
+    const db = new D1Harness();
+    db.sqlite.close();
+    db.sqlite = new DatabaseSync(restoredFile);
+    opened.push(db.sqlite);
+    assert.deepEqual(db.sqlite.prepare('PRAGMA quick_check').all().map(row => row.quick_check), ['ok']);
+    return db;
+  };
+
+  const source = envFixture();
+  opened.push(source.DB.sqlite);
+  await pay(source);
+  const earlierD1 = join(scratch, 'paid-job-before-publish.sqlite');
+  await backup(source.DB.sqlite, earlierD1);
+  const earlierD1Hash = digest(fs.readFileSync(earlierD1));
+
+  assert.deepEqual(await runPublicationJobs(source, { render }), { done: 1 });
+  const active = await exerciseGuest(source);
+  assert.equal(active.status, 200);
+  const approvedBytes = Buffer.from(await active.arrayBuffer());
+  const activeTag = active.headers.get('etag');
+  assert.ok(activeTag);
+  const earlierR2 = inventory(source.PUBLISHED_HTML, 'live-generation-one');
+  const isolatedActive = await exerciseGuest({ PUBLISHED_HTML: recoverBucket(earlierR2) });
+  assert.equal(isolatedActive.status, 200);
+  assert.equal(isolatedActive.headers.get('etag'), activeTag);
+  assert.equal(digest(Buffer.from(await isolatedActive.arrayBuffer())), digest(approvedBytes));
+
+  await unpublish(source);
+  assert.deepEqual(await runPublicationJobs(source, { render }), { done: 1 });
+  const laterD1 = join(scratch, 'after-unpublish.sqlite');
+  await backup(source.DB.sqlite, laterD1);
+  const laterD1Hash = digest(fs.readFileSync(laterD1));
+  const laterR2 = inventory(source.PUBLISHED_HTML, 'tombstone-generation-two');
+
+  // Recover an older queued/paid DB with the separately retained newer denial.
+  const restored = {
+    DB: restoreDB(earlierD1, earlierD1Hash, 'restore-old-with-new-denial'),
+    PUBLISHED_HTML: recoverBucket(laterR2),
+  };
+  assert.notEqual(restored.DB.sqlite, source.DB.sqlite);
+  assert.notEqual(restored.PUBLISHED_HTML.rows, source.PUBLISHED_HTML.rows);
+  assert.deepEqual(
+    await reconcileRestoredPublication(restored, { invitationId: invite, publicId }),
+    { generation: 2, kind: 'tombstone' },
+  );
+  assert.deepEqual(await runPublicationJobs(restored, { render }), { superseded: 1 });
+  assert.deepEqual(restored.PUBLISHED_HTML.writes, []);
+  assert.equal(restored.DB.sqlite.prepare('SELECT order_id FROM entitlements WHERE invitation_id = ?').get(invite).order_id, 'p-order');
+  assert.equal((await status(restored)).state, 'unpublished');
+  for (const options of [
+    {},
+    { method: 'HEAD' },
+    { headers: { 'if-none-match': activeTag, range: 'bytes=0-31' } },
+  ]) {
+    const result = await exerciseGuest(restored, options);
+    assert.equal(result.status, 404);
+    assert.match(result.headers.get('cache-control'), /no-store/);
+  }
+
+  // Reversed recovery order is correctly held. Do not route delivery traffic
+  // to this stale bucket: the delivery Worker deliberately has no DB binding.
+  const quarantine = {
+    DB: restoreDB(laterD1, laterD1Hash, 'restore-new-with-old-live'),
+    PUBLISHED_HTML: recoverBucket(earlierR2),
+  };
+  await assert.rejects(reconcileRestoredPublication(quarantine, { invitationId: invite, publicId }),
+    { code: 'restored-live-object-needs-operator-review' });
+  assert.deepEqual(quarantine.PUBLISHED_HTML.writes, []);
+  t.diagnostic('Two SQLite snapshots, two bucket inventories, and a paid invitation restored with no provider I/O.');
+  t.diagnostic('Synthetic dry-run elapsed ms: ' + Math.round(performance.now() - started));
+});
+
+test('REQ-089: signed-out guest receives static invitation details, never an attendance form or Studio workflow, for each v1 template', async t => {
+  // Test the frozen guest representation, not the /invitations/:id/ catalogue demos.
+  // Auth, the final purchase and D1/R2 hosting are outside this disposable scope.
+  const templates = Object.keys(INVITATION_TEMPLATES);
+  assert.ok(templates.length > 0);
+  for (const templateId of templates) await t.test(templateId, async () => {
+    const env = envFixture();
+    try {
+      const snapshot = { templateId, title: 'Fictional family celebration', venue: 'Fictional courtyard',
+        eventDate: '2028-02-29', sections: [
+          { id: 'host-note', type: 'note', text: 'Please use the courtyard entrance.', enabled: true },
+          { id: 'held-note', type: 'note', text: 'UNPUBLISHED_PLANNING_NOTE', enabled: false }
+        ] };
+      env.DB.sqlite.prepare('UPDATE invitations SET template_id=? WHERE id=?').run(templateId, invite);
+      env.DB.sqlite.prepare('UPDATE revisions SET snapshot=? WHERE id=?').run(JSON.stringify(snapshot), 'revision-a');
+      await pay(env);
+      assert.deepEqual(await runPublicationJobs(env, { render: ({ invitationId, revisionId }) => {
+        const revision = env.DB.sqlite.prepare('SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?').get(invitationId, revisionId);
+        return renderInvitationHtml(JSON.parse(revision.snapshot));
+      } }), { done: 1 });
+      env.PUBLISHED_HTML.reads.length = 0;
+      const response = await exerciseGuest(env);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('set-cookie'), null);
+      assert.match(response.headers.get('content-security-policy'), /(?:^|; )form-action 'none'(?:;|$)/);
+      const html = await response.text();
+      assert.ok(html.includes(`data-template="${templateId}"`));
+      assert.match(html, /<h1>Fictional family celebration<\/h1>/);
+      assert.match(html, /datetime="2028-02-29"/);
+      assert.match(html, /Fictional courtyard/);
+      assert.match(html, /Please use the courtyard entrance\./);
+      assert.doesNotMatch(html, /UNPUBLISHED_PLANNING_NOTE|<\s*(?:form|input|select|textarea|script|iframe)\b/i);
+      // These patterns apply only to our authored fixture, never to free text from a host.
+      assert.doesNotMatch(html, /\bRSVP\b|confirm (?:your )?attendance|guests? attending|attending guests?|guest count|[0-9]+ confirmed guests?/i);
+      assert.doesNotMatch(html, /href="[^"]*(?:\/desk\/|\/review\/|\/api\/|\/app\/)/i);
+      assert.deepEqual(env.PUBLISHED_HTML.reads, [liveKey]);
+    } finally { env.DB.sqlite.close(); }
+  });
 });

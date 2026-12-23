@@ -1,3 +1,5 @@
+> Historical record. Use the [Phase 0 engineering map](phase0/README.md) for the v3 scope, current source boundary and pending decisions.
+
 # Execution plan
 
 1. Baseline the repository and toolchain. Record reachable competitor offers, direct demos, prices and independent anecdotes. Capture controlled browser evidence using public routes.

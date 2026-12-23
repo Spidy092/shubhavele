@@ -16,3 +16,7 @@
 - Preserve working routes, inputs and event data. Use Astryx only when a separately approved React product surface benefits from it. Use [the isolated component guide](research/skills/astryx-component-reference.md) for that work.
 - Carry composition, imagery, hierarchy and mobile layout into the independent review. Explain intentional visual exceptions from the brief. Passing a build or an automated design scan alone does not establish visual quality.
 - Match screenshots to the approved reference at 1440px, 768px, 390px and 360px. Keep external reference screenshots and recordings outside public assets. Preserve the founder’s approved raster logo and use the supplied symbol only for compact placement.
+
+## Phase 0 development
+
+Read [the current engineering map](docs/phase0/README.md) and the assigned ticket before work. Preserve the local-only, visual and evidence rules above. Run the quick lane with `bash scripts/ph0/run.sh` and the applicable full checks. Keep studio-source isolated from web publication. A proposed contract does not grant production authority.

@@ -1,0 +1,12 @@
+# Phase 9 · Protected proof reads: local switch and rollback
+
+This is a narrow rehearsal for [LIVE-14](../tickets/LIVE-14.md) and [DEV-30](../tickets/DEV-30.md) (LP-59). It supplements the public invitation read-switch test; it does not replace it. Source: review commit `53b348867c38df04427ca0f64f38c8b576fc5d7f`. Cloudflare and R2 remain primary under D08. No AWS selection, project migration, account, hosted traffic or paid test is implied.
+
+**Rehearsed:** the exact private Studio Worker serves three disposable proof objects from two local Workerd R2 buckets, using one authoritative D1 store populated with synthetic grants and a minimal test schema, not actual migration SQL. Shadow reads check hashes, counts, private cache policy and owner/cross-studio/recipient/anonymous/expired outcomes. Failed candidate parity leaves reads on the primary. A pass revoked while reading from the alternate still receives no proof when reads return to the primary; the current D1 grants are never replaced. Approved recipients in the other studio and authorized staff continue to read their own proofs. This does not exercise CDN caching, real identity, real permission migration, concurrent writes, or a different provider.
+
+**Before any provider trial (no-go until reviewed):**
+1. Agree which data, region, spending limit, responsible operator and rollback window are approved. Keep the existing service authoritative. Use synthetic data first; do not put personal, payment or biometric data into any trial by default.
+2. Shadow-read before accepting traffic. Counts, exact bytes, publication/tombstone generations, private metadata, authorization/denial and deletion/revocation state must match for the approved resource set. A single scope leak, missing or changed object, unexpected stale grant, or inability to prove parity means stop without switching.
+3. Prove writes, final delta, scoped job replay and a reversible way to return reads before proceeding. Rollback changes routing to a currently eligible, verified backend; it must not restore old grants, rights or deleted content. Hold the affected route if neither side is verified safe. Recheck allowed and denied requests after rollback and preserve redacted evidence.
+
+Run the isolated rehearsal from the repo root with the pinned Miniflare dependency: `node --test studio-source/service/tests/private-proof-portability.test.mjs`. Actual provider credentials, load/SLA targets, write fencing, live cache invalidation and rollback timeframe need separate qualification before any release.

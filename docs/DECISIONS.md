@@ -1,3 +1,5 @@
+> Historical record. Use the [Phase 0 engineering map](phase0/README.md) for the v3 scope, current source boundary and pending decisions.
+
 # Decisions
 
 | Decision | Rationale |

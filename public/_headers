@@ -1,0 +1,9 @@
+# Marketing entries: origin only on subrequests; never propagate campaign queries.
+/
+  Referrer-Policy: strict-origin
+
+/save-the-date/*
+  Referrer-Policy: strict-origin
+
+/invitations/*
+  Referrer-Policy: strict-origin

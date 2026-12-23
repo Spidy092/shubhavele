@@ -3,6 +3,7 @@ const KEY = /^[a-zA-Z0-9_:-]{8,128}$/;
 const encoder = new TextEncoder();
 const MAX_HTML_BYTES = 512 * 1024; // Technical hold point, not a commercial allowance.
 const LEASE_MS = 90_000;
+export const PUBLICATION_MEDIA_UNAVAILABLE = 'publication-media-unavailable';
 const operation = (env, sql, ...params) => env.DB.prepare(sql).bind(...params);
 const date = () => Date.now();
 
@@ -216,14 +217,49 @@ export function initialPublicationStatement(env, { invitationId, revisionId, ord
     `purchase:${orderId}`, expirationOf(expiresAt), now, now, orderId, revisionId, invitationId);
 }
 
-async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt, idempotencyKey }, kind) {
+async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt, idempotencyKey, correction, protectInitialPurchase = false }, kind) {
   if (!KEY.test(idempotencyKey || '')) throw new PublicationError('invalid-idempotency-key', 400);
   if (kind === 'live' && !revisionId) throw new PublicationError('revision-not-found', 404);
   const invitation = await ownerInvitation(env, ownerId, invitationId);
-  await reconcileRestoredPublication(env, { invitationId, publicId: invitation.public_id });
-  const requestKey = `owner:${idempotencyKey}`;
+  const live = await reconcileRestoredPublication(env, { invitationId, publicId: invitation.public_id });
+  if (correction && (kind !== 'live' || !Number.isSafeInteger(correction.generation) || correction.generation < 1 ||
+      !Number.isSafeInteger(correction.version) || correction.version < 1)) {
+    throw new PublicationError('invalid-publication-correction', 400);
+  }
+  const requestKey = correction ? `correction:${correction.generation}:${idempotencyKey}` : `owner:${idempotencyKey}`;
   const now = date();
   const expiration = kind === 'live' ? expirationOf(expiresAt) : null;
+  const hasFailedMedia = `EXISTS (
+    SELECT 1 FROM publication_jobs failed
+    WHERE failed.invitation_id=i.id AND failed.generation=(SELECT MAX(generation) FROM publication_jobs WHERE invitation_id=i.id)
+      AND failed.kind='live' AND failed.work_state='retry' AND failed.last_error=?)
+    AND NOT EXISTS (SELECT 1 FROM publication_live WHERE invitation_id=i.id)`;
+  // The customer API may not replace a paid, never-published candidate merely
+  // by sending a normal publish request while its current generation is unresolved.
+  const protect = kind === 'live' && protectInitialPurchase;
+  const hasInitialPending = `EXISTS (
+    SELECT 1 FROM publication_jobs pending
+    WHERE pending.invitation_id=i.id AND pending.generation=(SELECT MAX(generation) FROM publication_jobs WHERE invitation_id=i.id)
+      AND pending.kind='live' AND pending.work_state IN ('queued','running','retry'))
+    AND NOT EXISTS (SELECT 1 FROM publication_live WHERE invitation_id=i.id)`;
+  const extra = correction ? `AND i.draft_version=? AND ${hasFailedMedia}
+    AND EXISTS (
+      SELECT 1 FROM publication_jobs failed
+      JOIN revisions old ON old.id=failed.revision_id AND old.invitation_id=i.id
+      JOIN revisions chosen ON chosen.id=? AND chosen.invitation_id=i.id
+      JOIN entitlements e ON e.invitation_id=i.id
+      JOIN payment_orders paid ON paid.id=e.order_id AND paid.invitation_id=i.id AND paid.state='paid'
+      JOIN revisions purchased ON purchased.id=paid.revision_id AND purchased.invitation_id=i.id
+      WHERE failed.invitation_id=i.id AND failed.generation=?
+        AND failed.generation=(SELECT MAX(generation) FROM publication_jobs WHERE invitation_id=i.id)
+        AND (failed.expires_at IS NULL OR failed.expires_at>?)
+        AND chosen.draft_version=i.draft_version AND chosen.draft_version>old.draft_version
+        AND json_extract(chosen.snapshot,'$.templateId')=i.template_id
+        AND json_extract(purchased.snapshot,'$.templateId')=i.template_id
+        AND json_extract(chosen.snapshot,'$._versions')=json_extract(purchased.snapshot,'$._versions')
+    )` : protect ? `AND NOT (${hasInitialPending})` : '';
+  const extraParams = correction
+    ? [correction.version, PUBLICATION_MEDIA_UNAVAILABLE, revisionId, correction.generation, now] : [];
   // One SQL write is atomic; conditional SELECT prevents zero-row guard bypasses.
   // Inherited cutoff means republish cannot accidentally extend hosting.
   await operation(env, `
@@ -245,12 +281,19 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
           EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id = i.id) AND
           EXISTS (SELECT 1 FROM revisions r WHERE r.invitation_id = i.id AND r.id = ?))
       END)
+      ${extra}
     ON CONFLICT(invitation_id, request_key) DO NOTHING`,
-    requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId).run();
+    requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId, ...extraParams).run();
   const queued = await operation(env, `
     SELECT generation, kind, revision_id FROM publication_jobs
     WHERE invitation_id = ? AND request_key = ?`, invitationId, requestKey).first();
-  if (!queued) throw new PublicationError('publication-not-authorized', 403);
+  if (!queued) {
+    if (correction || (protect && !live && await operation(env, `
+      SELECT 1 FROM invitations i WHERE i.id=? AND (${hasInitialPending})`, invitationId).first())) {
+      throw new PublicationError('publication-correction-changed');
+    }
+    throw new PublicationError('publication-not-authorized', 403);
+  }
   if (queued.kind !== kind || queued.revision_id !== revisionId) {
     throw new PublicationError('idempotency-conflict');
   }
@@ -264,18 +307,23 @@ export async function getPublicationStatus(env, { ownerId, invitationId }) {
   const [object, latest] = await Promise.all([
     env.PUBLISHED_HTML.head(liveKey(invitation.public_id)),
     operation(env, `
-      SELECT generation, kind, work_state, attempts, last_error, next_attempt_at
-      FROM publication_jobs WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`, invitationId).first(),
+      SELECT generation, kind, work_state, attempts, last_error, next_attempt_at, expires_at,
+        EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=j.invitation_id) AS was_observed
+      FROM publication_jobs j WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`, invitationId).first(),
   ]);
   const live = readIdentity(object, invitation.public_id);
   const visible = live?.kind === 'live' && (live.expiresAt === null || live.expiresAt > date());
+  const { expires_at: expiry, was_observed: wasObserved, ...summary } = latest ?? {};
+  const pending = latest?.generation > (live?.generation ?? 0)
+    && !['done', 'superseded'].includes(latest.work_state) ? summary : null;
+  const replaceable = !live && !wasObserved && pending?.kind === 'live' && pending.work_state === 'retry'
+    && pending.last_error === PUBLICATION_MEDIA_UNAVAILABLE && (expiry === null || expiry > date());
   return {
     state: visible ? 'live' : live?.kind === 'tombstone' ? 'unpublished' : live ? 'expired' : 'not-published',
     publicId: visible ? invitation.public_id : null,
     publicPath: visible ? `/i/${invitation.public_id}/` : null,
     liveGeneration: live?.generation ?? 0,
-    pending: latest?.generation > (live?.generation ?? 0)
-      && !['done', 'superseded'].includes(latest.work_state) ? latest : null,
+    pending: replaceable ? { ...pending, replaceable: true } : pending,
   };
 }
 
@@ -287,7 +335,18 @@ function toTarget(row) {
   };
 }
 
-async function claim(env, token, now) {
+async function claim(env, token, now, onlyRetry) {
+  if (onlyRetry) {
+    return operation(env, `
+      UPDATE publication_jobs AS j SET work_state='running', attempts=attempts+1, lease_id=?, lease_until=?
+      WHERE j.invitation_id=? AND j.generation=? AND j.kind='live'
+        AND j.work_state='retry' AND j.next_attempt_at<=?
+        AND (j.expires_at IS NULL OR j.expires_at>?)
+        AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=j.invitation_id)
+        AND NOT EXISTS (SELECT 1 FROM publication_jobs n WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
+      RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts`,
+      token, now + LEASE_MS, onlyRetry.invitationId, onlyRetry.generation, now, now).first();
+  }
   // Claim at most one due generation. No read/modify/write race; condition is rechecked inside UPDATE.
   return operation(env, `
     UPDATE publication_jobs SET
@@ -364,13 +423,18 @@ async function processJob(env, row, leaseId, render) {
   return outcome.outcome;
 }
 
-export async function runPublicationJobs(env, { render, limit = 1 } = {}) {
+export async function retryPublication(env, { ownerId, invitationId, generation, render }) {
+  if (!Number.isSafeInteger(generation) || generation < 1) throw new PublicationError('invalid-publication-generation', 400);
+  await ownerInvitation(env, ownerId, invitationId);
+  return runPublicationJobs(env, {render, onlyRetry:{invitationId,generation}});
+}
+export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } = {}) {
   if (typeof render !== 'function') throw new TypeError('A trusted publication renderer is required');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new TypeError('Invalid job limit');
   const counts = {};
   for (let i = 0; i < limit; i++) {
     const leaseId = crypto.randomUUID();
-    const row = await claim(env, leaseId, date());
+    const row = await claim(env, leaseId, date(), onlyRetry);
     if (!row) break;
     try {
       const outcome = await processJob(env, row, leaseId, render);

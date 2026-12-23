@@ -1,8 +1,13 @@
-import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES, INVITATION_SCHEMA_VERSION, INVITATION_RENDERER_VERSION, INVITATION_TEMPLATE_VERSION } from '../shared/invitations.mjs';
+import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
+import { currentTemplatePins } from './template-version.mjs';
+import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
+import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
+import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
+import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
-import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs } from './publication.mjs';
+import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -48,13 +53,45 @@ async function ownInvitation(env,id,owner){
  return r;
 }
 const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
-async function freeze(env,row){
- const snapshot={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:{schema:INVITATION_SCHEMA_VERSION,template:INVITATION_TEMPLATE_VERSION,renderer:INVITATION_RENDERER_VERSION}};
+// Scope the retry identifier to the verified account. Replays never replace saved edits.
+async function claimLocalDraft(request,env,identity){
+ if(identity.emailVerified!==true)fail(403,'verified_email_required');
+ const input=await json(request), owner=identity.id;
+ if(typeof input.expectedOwnerId!=='string'||input.expectedOwnerId!==owner)fail(409,'claim_account_changed');
+ if(input.templateId!=='naadu')fail(400,'invalid_template');
+ const localId=typeof input.localDraftId==='string'?input.localDraftId.toLowerCase():'';
+ if(localId.length!==36||!new RegExp('^'+ID+'$').test(localId))fail(400,'local_draft_id_required');
+ const draft=normalized(input.draft,'naadu',true);
+ if(assetRefs(draft).length||draft.coverImageAlt||draft.address||draft.mapUrl||
+    draft.sections.some(x=>x.type!=='text'||x.imageAlt))fail(400,'local_draft_content_not_supported');
+ if(draft.eventTime&&!draft.eventDate)fail(400,'invalid_invitation_content');
+ const key=new TextEncoder().encode(JSON.stringify(['shubhavele:claim-local:v1',owner,localId]));
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);
+ bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
+ const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+ const ts=now();
+ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(draft),ts,ts).run();
+ const row=await ownInvitation(env,id,owner);
+ if(row.template_id!=='naadu')fail(409,'claim_conflict');
+ return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
+}
+async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
+ const draft=normalized(JSON.parse(row.draft),row.template_id,true);
+ const pins=currentTemplatePins(draft.templateId);
+ if(!pins)fail(409,'revision_requires_compatible_renderer');
+ const snapshot={...draft,_versions:pins};
  // Refuse an unrenderable revision before opening checkout. Use a conservative
  // per-asset URL placeholder to leave room for the final retained asset URLs.
  const estimate=renderInvitationHtml(snapshot,{mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
  if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
  await assertOwnedMedia(env,row.id,snapshot);
+ if(checkout){
+  const issues=checkoutMediaIssues(env,snapshot);
+  if(issues.length)blockUnconfiguredCheckout(issues);
+  await assertCheckoutVisibleMedia(env,row.id,snapshot);
+ }
+ if(checkVisibleMedia)for(const asset of assetRefs(snapshot,true))await publicationMedia(env,row.id,asset,true);
  await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
  return stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
 }
@@ -127,38 +164,108 @@ async function storeMedia(env,request,row){
  if(write.meta.changes!==1){await env.DRAFTS.delete(key);fail(409,'image_limit');}
  return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:image.width,height:image.height};
 }
-async function publishedRender(env,{invitationId,revisionId}){
- const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
- if(!revision)fail(409,'paid_revision_required');
- const draft=JSON.parse(revision.snapshot), known=new Map();
- if(draft._versions?.schema!==INVITATION_SCHEMA_VERSION||draft._versions?.renderer!==INVITATION_RENDERER_VERSION||draft._versions?.template!==INVITATION_TEMPLATE_VERSION)fail(409,'revision_requires_compatible_renderer');
- for(const asset of assetRefs(draft,true)){
-  const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
-  if(!m)fail(409,'media_unavailable');
+function publicAssetOrigin(env){
+ try{
   const base=new URL(env.PUBLIC_ASSET_ORIGIN);
-  if(base.protocol!=='https:'||base.origin.length>200||base.pathname!=='/'||base.search||base.hash||base.username||base.password)fail(503,'public_asset_origin_missing');
+  if(base.protocol==='https:'&&base.origin.length<=200&&base.pathname==='/'&&
+     !base.search&&!base.hash&&!base.username&&!base.password)return base;
+ }catch{}
+ return null;
+}
+const checkoutStorageMethods={
+ DB:['prepare','batch'],
+ DRAFTS:['head','get','put','delete'],
+ PUBLISHED_HTML:['head','get','put'],
+ PUBLIC_ASSETS:['head','put'],
+};
+function checkoutStorageIssues(env){
+ // Check binding types only. Do not call storage or the provider from preflight.
+ return Object.entries(checkoutStorageMethods)
+  .filter(([binding,methods])=>!methods.every(method=>typeof env[binding]?.[method]==='function'))
+  .map(([binding])=>binding);
+}
+function checkoutMediaIssues(env,snapshot){
+ if(!assetRefs(snapshot,true).length)return [];
+ const base=publicAssetOrigin(env);
+ return !base||(env.APP_ENV==='staging'&&base.origin==='https://assets.test.invalid')?['PUBLIC_ASSET_ORIGIN']:[];
+}
+async function assertCheckoutVisibleMedia(env,invitationId,snapshot){
+ const ids=assetRefs(snapshot,true);
+ if(!ids.length)return;
+ const {results}=await stmt(env,`SELECT storage_key,bytes,sha256 FROM media
+   WHERE invitation_id=? AND id IN (SELECT value FROM json_each(?))`,invitationId,JSON.stringify(ids)).all();
+ if(results.length!==ids.length)fail(409,'CHECKOUT_MEDIA_UNAVAILABLE');
+ // The paid preview uses these exact private bytes. Before creating a new
+ // order, check only its visible assets; do not copy or publish anything.
+ for(let i=0;i<results.length;i+=4){
+  const readable=await Promise.all(results.slice(i,i+4).map(async media=>{
+   const source=await env.DRAFTS.head(media.storage_key);
+   return source?.size===media.bytes&&source.customMetadata?.sha256===media.sha256;
+  }));
+  if(readable.some(value=>!value))fail(409,'CHECKOUT_MEDIA_UNAVAILABLE');
+ }
+}
+function blockUnconfiguredCheckout(issues){
+ // Keep diagnostics to fixed names. Never output credentials, binding IDs or origins.
+ console.error('checkout_storage_not_configured',{issues});
+ fail(503,'CHECKOUT_STORAGE_NOT_CONFIGURED');
+}
+function canHandOffPaymentSession(order){
+ return !order.entitled&&['creating','active','paid_pending'].includes(order.status);
+}
+async function recordedCheckoutIssues(env,order){
+ const issues=checkoutStorageIssues(env);
+ if(issues.length||!canHandOffPaymentSession(order))return issues;
+ const revision=await stmt(env,`SELECT r.snapshot,i.template_id FROM revisions r JOIN invitations i ON i.id=r.invitation_id
+   WHERE r.id=? AND r.invitation_id=?`,order.revisionId,order.invitationId).first();
+ if(!revision)return ['CHECKOUT_REVISION'];
+ try{
+  const draft=checkedRevisionDraft(revision.snapshot,revision.template_id);
+  return checkoutMediaIssues(env,draft);
+ }catch{return ['CHECKOUT_REVISION'];}
+}
+async function orderForStatus(env,order){
+ if(!order||!canHandOffPaymentSession(order)||!(await recordedCheckoutIssues(env,order)).length)return order;
+ return {...order,...(Object.hasOwn(order,'paymentSessionId')?{paymentSessionId:null}:{}),resumeBlocked:true};
+}
+async function publicationMedia(env,invitationId,asset,preflight=false){
+  const m=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',invitationId,asset).first();
+  if(!m)throw new PublicationError(PUBLICATION_MEDIA_UNAVAILABLE);
+  const base=publicAssetOrigin(env);
+  if(!base)fail(503,'public_asset_origin_missing');
   const key='customers/'+invitationId+'/'+m.sha256+'.'+m.storage_key.split('.').at(-1);
   const existing=await env.PUBLIC_ASSETS.head(key);
   if(existing){if(existing.customMetadata?.sha256!==m.sha256||existing.size!==m.bytes)fail(409,'immutable_asset_conflict');}
   else{
-   const source=await env.DRAFTS.get(m.storage_key);
-   if(!source||source.size!==m.bytes||source.customMetadata?.sha256!==m.sha256)fail(409,'media_unavailable');
+   const source=preflight?await env.DRAFTS.head(m.storage_key):await env.DRAFTS.get(m.storage_key);
+   if(!source||source.size!==m.bytes||source.customMetadata?.sha256!==m.sha256){
+    await source?.body?.cancel().catch(()=>{});
+    throw new PublicationError(PUBLICATION_MEDIA_UNAVAILABLE);
+   }
+   if(preflight)return;
    const result=await env.PUBLIC_ASSETS.put(key,source.body,{onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:m.mime,cacheControl:'public, max-age=31536000, immutable'},customMetadata:{sha256:m.sha256}});
    if(!result){const winner=await env.PUBLIC_ASSETS.head(key);if(winner?.customMetadata?.sha256!==m.sha256||winner?.size!==m.bytes)fail(409,'immutable_asset_conflict');}
   }
-  known.set(asset,new URL(key,base).href);
- }
+  return new URL(key,base).href;
+}
+async function publishedRender(env,{invitationId,revisionId}){
+ const draft=await readPinnedPaidDraft(env,{invitationId,revisionId}), known=new Map();
+ for(const asset of assetRefs(draft,true))known.set(asset,await publicationMedia(env,invitationId,asset));
  return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
 }
 async function reconcileOwnedPayment(env,owner,orderId){
  // Apply the cooldown after verifying order ownership; a different owner cannot block this order.
  await payments.readPaymentOrder(env,{ownerId:owner,orderId});
- const t=now(), window=30_000;
+ const t=now(), window=payments.PAYMENT_CHECK_INTERVAL_MS;
+ // Resume and scheduled maintenance also check the provider. Reserve a public
+ // retry slot only when the original unpaid order is due for an actual recheck.
  const op=await stmt(env,`
-  INSERT INTO reconciliation_cooldowns (order_id,available_at) VALUES (?,?)
+  INSERT INTO reconciliation_cooldowns (order_id,available_at)
+  SELECT o.id,? FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+  WHERE o.id=? AND i.owner_id=? AND (o.state='paid' OR o.last_checked_at<=?)
   ON CONFLICT(order_id) DO UPDATE SET available_at=excluded.available_at
   WHERE reconciliation_cooldowns.available_at<=?
- `,orderId,t+window,t).run();
+ `,t+window,orderId,owner,t-window,t).run();
  if(!op.meta.changes)fail(429,'payment_check_cooldown');
  return payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
 }
@@ -166,14 +273,23 @@ const genericPreview='<!doctype html><html lang="en"><meta charset="utf-8"><meta
 function safeMutation(req,env){
  if(!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.get('origin')!==env.APP_ORIGIN)fail(403,'origin_not_allowed');
 }
+function woodlandStudyAvailable(url,env){
+ return env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
+  env.WOODLAND_STORYBOOK_STUDY==='true' && url.origin===env.APP_ORIGIN &&
+  ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+}
 async function handler(request,env,resolveIdentity=getIdentity,ctx){
- const {pathname:path}=new URL(request.url), method=request.method, read=method==='GET'||method==='HEAD';
+ const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
+ const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
+ if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
- if(path==='/api/webhooks/cashfree'&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
+ if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
-  const amountPaisa=Number(env.PAYMENT_PRICE_PAISA);
-  const checkoutEnabled=env.APP_ENV!=='production'&&env.CASHFREE_MODE==='sandbox'&&!!env.CASHFREE_CLIENT_ID&&!!env.CASHFREE_CLIENT_SECRET&&Number.isSafeInteger(amountPaisa)&&amountPaisa>=100;
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,sharedPreviewsEnabled:!!sharedPolicy(env),checkoutEnabled,sandboxPrice:checkoutEnabled?{amountPaisa,currency:'INR'}:null});
+  const quote=payments.sandboxCheckoutQuote(env);
+  const issues=quote?checkoutStorageIssues(env):[];
+  const sandboxPrice=quote&&!issues.length?quote:null;
+  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+   checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
@@ -192,12 +308,55 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  }
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
- const p=path.match(new RegExp('^/preview/('+ID+')/?$'));
+ if(woodland){
+  if(identity.emailVerified!==true)return missing();
+  const row=await ownInvitation(env,woodland[1],owner);
+  if(row.template_id!=='woodland-birthday')return missing();
+  if(woodland[3])return handleWoodlandChapters(request,env.DRAFTS,row,woodland[3]==='chapters/settings');
+  if(woodland[2]){
+   const version=Number(woodland[2]);
+   if(!isStudyVersion(version))return missing();
+   const frozen=await renderFrozenWoodlandSnapshot(env.DRAFTS,row,version);
+   return frozen===null?missing():html(frozen,request);
+  }
+  if(method==='POST'){
+   const input=await json(request);
+   if(Object.keys(input).length!==1||!isStudyVersion(input.version))fail(400,'woodland_study_version_required');
+   const {created,receipt}=await savePrivateWoodlandSnapshot(env.DRAFTS,row,input.version);
+   return Response.json(receipt,{status:created?201:200,headers});
+  }
+  return html(renderPrivateWoodlandSnapshot(privateWoodlandSnapshot(row)),request);
+ }
+ const p=path.match(new RegExp('^/preview/('+ID+')(?:/checkout/(shv_[a-f0-9]{32}))?/?$'));
  if(p&&read){
   const row=await ownInvitation(env,p[1],owner);
-  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
-  return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+  let draft;
+  if(p[2]){
+   if(identity.emailVerified!==true)return missing();
+   const order=await payments.readPaymentOrder(env,{orderId:p[2],ownerId:owner});
+   if(order.invitationId!==row.id)return missing();
+   const revision=await stmt(env,'SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?',row.id,order.revisionId).first();
+   if(!revision)return missing();
+   draft=checkedRevisionDraft(revision.snapshot,row.template_id);
+  }else draft=normalized(JSON.parse(row.draft),row.template_id,true);
+  const draftPreview={mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true};
+  // Checkout previews stay pinned to their order snapshot; sharing/publication never use comparison options.
+  if(p[2])return html(renderInvitationHtml(draft,draftPreview),request);
+  const query=new URL(request.url).searchParams;
+  if(query.has('correction')){
+   if(identity.emailVerified!==true||query.size!==1||!/^\d+$/.test(query.get('correction')??''))return missing();
+   if(query.get('correction')!==String(row.draft_version))return html('<!doctype html><html lang="en"><title>Draft changed</title><p>The saved invitation changed. Return to the editor and review the current version before publishing.</p></html>',request,409);
+   return html(renderInvitationHtml(draft,draftPreview),request);
+  }
+  if(identity.emailVerified!==true){
+   if(query.has('compare'))return missing();
+   return html(renderInvitationHtml(draft,draftPreview),request);
+  }
+  const layout=privateLayoutComparison({draft,id:row.id,version:row.draft_version,query});
+  if(layout.unsupported)return missing();
+  return html(renderInvitationHtml(layout.draft,{...draftPreview,ownerComparison:layout.notice}),request,layout.status??200);
  }
+ if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
  if(path==='/api/invitations'){
   if(read){const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();return asJSON({invitations:list.results.map(invitationDTO)});}
   if(method==='POST'){
@@ -208,8 +367,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   }
  }
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
- if(ord&&read)return asJSON(await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]}));
- if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await reconcileOwnedPayment(env,owner,ord[1]));
+ if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
+ if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
  const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication)(?:/('+ID+'))?)?/?$'));
  if(!m)return missing();
  const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
@@ -219,9 +378,13 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
   const draft=normalized(input.draft,row.template_id);
   await assertOwnedMedia(env,row.id,draft);
-  const res=await stmt(env,'UPDATE invitations SET draft=?, draft_version=draft_version+1,updated_at=? WHERE id=? AND owner_id=? AND draft_version=?',JSON.stringify(draft),now(),row.id,owner,input.version).run();
+  // Acknowledge this write's row atomically, not a later save from another owner session.
+  const saved=await stmt(env,`UPDATE invitations SET draft=?,draft_version=draft_version+1,updated_at=?
+   WHERE id=? AND owner_id=? AND draft_version=?
+   RETURNING id,template_id,draft_version,draft,updated_at`,JSON.stringify(draft),now(),row.id,owner,input.version).first();
+  if(saved)return asJSON(invitationDTO(saved));
   const current=invitationDTO(await ownInvitation(env,row.id,owner));
-  return res.meta.changes===1?asJSON(current):asJSON({error:'version_conflict',...current},409);
+  return asJSON({error:'version_conflict',...current},409);
  }
  if(action==='uploads'&&method==='POST'&&!child)return asJSON(await storeMedia(env,request,row),201);
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
@@ -234,21 +397,45 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
  }
- if(action==='orders'&&method==='POST'){
+ if(action==='orders'&&!child&&read)return asJSON({order:await orderForStatus(env,await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id}))});
+ if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
-  const {customerPhone}=await json(request);
-  const revision=await freeze(env,row);
+  const {customerPhone,resumeOrderId}=await json(request);
+  if(resumeOrderId!==undefined){
+   const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
+   if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
+   if(!canHandOffPaymentSession(order)){
+    return asJSON({...order,paymentSessionId:null,paymentMode:'sandbox'});
+   }
+   const issues=await recordedCheckoutIssues(env,order);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
+  }
+  payments.assertSandboxCheckoutConfigured(env);
+  const issues=checkoutStorageIssues(env);
+  if(issues.length)blockUnconfiguredCheckout(issues);
+  const revision=await freeze(env,row,{checkout:true});
   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }
- if(action==='publication'&&read){
+ if(action==='publication'&&!child&&(read||method==='POST')){
+  if(method==='POST'){
+   const {generation}=await json(request);
+   await retryPublication(env,{ownerId:owner,invitationId:row.id,generation,render:args=>publishedRender(env,args)});
+  }
   const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
-  const paid=await stmt(env,'SELECT invitation_id FROM entitlements WHERE invitation_id=?',row.id).first();
-  return asJSON({...p,entitled:!!paid,url:p.publicPath??null});
+  const paid=await stmt(env,'SELECT order_id FROM entitlements WHERE invitation_id=?',row.id).first();
+  return asJSON({...p,entitled:!!paid,url:p.publicPath??null,...(p.pending?.replaceable&&paid?{checkoutOrderId:paid.order_id}:{})});
  }
  if(['publish','unpublish'].includes(action)&&method==='POST'){
-  const idempotencyKey=token((await json(request)).idempotencyKey);
+  const {idempotencyKey:key,replacesFailedGeneration,draftVersion}=await json(request);
+  const idempotencyKey=token(key);
   const params={env,ownerId:owner,invitationId:row.id,idempotencyKey};
-  return asJSON(action==='publish'?await queuePublication({...params,revisionId:(await freeze(env,row)).id}):await queueUnpublication(params),202);
+  if(action==='unpublish')return asJSON(await queueUnpublication(params),202);
+  const correction=replacesFailedGeneration===undefined&&draftVersion===undefined?undefined:{generation:replacesFailedGeneration,version:draftVersion};
+  if(correction&&(!Number.isSafeInteger(correction.generation)||correction.generation<1||
+     !Number.isSafeInteger(correction.version)||correction.version<1))fail(400,'invalid-publication-correction');
+  if(correction&&correction.version!==row.draft_version)fail(409,'publication-correction-changed');
+  return asJSON(await queuePublication({...params,revisionId:(await freeze(env,row,{checkVisibleMedia:!!correction})).id,correction,protectInitialPurchase:true}),202);
  }
  return missing();
 }
@@ -259,7 +446,14 @@ export const createApp=(adapter={})=>({
  },
  async scheduled(_event,env,ctx){
   const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
-  ctx.waitUntil(Promise.allSettled(tasks).then(results=>{for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});}));
+  ctx.waitUntil(Promise.allSettled(tasks).then(results=>{
+   const payment=results[0];
+   // A fulfilled cron can still contain individual payment failures. Never log order/provider details.
+   if(payment.status==='fulfilled'&&payment.value?.errors>0){
+    console.error('payment_reconciliation_incomplete',{checked:payment.value.checked,failed:payment.value.errors});
+   }
+   for(const [i,r] of results.entries())if(r.status==='rejected')console.error('maintenance_error',{task:i,type:r.reason?.name});
+  }));
  }
 });
 export default createApp();

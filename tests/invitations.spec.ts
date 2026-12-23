@@ -38,6 +38,7 @@ for (const route of routes) {
       await page.getByRole('button', {name:route.action}).press('Enter');
       await expect(page.getByRole('heading', {name:'The morning dial'})).toBeFocused();
     } else {
+      if (route.slug === 'naadu') await page.getByRole('button', { name: route.action }).press('Enter');
       await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
       await page.getByRole('button', { name: 'View event details' }).press('Enter');
       await expect(page.getByRole('heading', { name: 'You’re invited.' })).toBeFocused();
@@ -176,9 +177,10 @@ test('axe checks WCAG A and AA rules on home and the four open demo states', asy
   await page.goto('/');
   await settleReveals();
   expect((await scan()).violations.map(item => item.id)).toEqual([]);
-  for (const { slug } of routes) {
+  for (const { slug, action } of routes) {
     await page.goto('/invitations/' + slug + '/');
-    // Openings auto-play; wait for the scene before settling reveals.
+    if (slug === 'naadu') await page.getByRole('button', { name: action }).press('Enter');
+    // Wait for the scene before settling reveals.
     await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 20000 });
     await page.getByText('Try your own details').click();
     await settleReveals();

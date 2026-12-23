@@ -1,0 +1,25 @@
+action,anonymous,customer,operator,studio_owner,designer,photographer,finance,reviewer,approver,guest,device,job,mandatory_condition
+Read public released invitation,conditional,conditional,conditional,conditional,conditional,conditional,conditional,conditional,conditional,conditional,conditional,conditional,"Live current URL within term, protection policy satisfied"
+Claim anonymous draft,deny,conditional,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,"Verified session, nonce unused or same claimed owner"
+Provision studio,deny,deny,conditional,deny,deny,deny,deny,deny,deny,deny,deny,deny,"Operator audit and policy verified, scoped purchase when required"
+Assign staff,deny,deny,conditional,conditional,deny,deny,deny,deny,deny,deny,deny,deny,Operator approval or explicit narrower delegation within studio
+Edit invitation,deny,conditional,deny,conditional,conditional,deny,deny,deny,deny,deny,deny,deny,Own personal site or explicit active assignment and current base version
+Submit brief,deny,deny,deny,deny,deny,deny,deny,conditional,conditional,deny,deny,deny,"Explicit intake grant for candidate fields, no full editor"
+View approval proof,deny,conditional,deny,conditional,conditional,deny,deny,conditional,conditional,deny,deny,deny,"Authorized project, exact immutable revision and unexpired link"
+Approve candidate,deny,conditional,deny,deny,deny,deny,deny,deny,conditional,deny,deny,deny,Own personal confirmation or designated approver for exact digest
+See platform charges,deny,conditional,deny,conditional,deny,deny,conditional,deny,deny,deny,deny,deny,Actual payer or delegated account finance for the order
+Create checkout,deny,conditional,deny,conditional,deny,deny,conditional,deny,deny,deny,deny,deny,"Quote owner and valid offer, no client wholesale access"
+Publish or revoke,deny,conditional,deny,conditional,deny,deny,deny,deny,deny,deny,deny,deny,"Explicit publisher grant, exact candidate and separate entitlement. Revocation does not need a payment"
+Modify commercial policy,deny,deny,conditional,deny,deny,deny,deny,deny,deny,deny,deny,deny,MFA and recorded authority. No silent retroactive term change
+Approve spend or switch to paid mode,deny,deny,deny,conditional,deny,deny,conditional,deny,deny,deny,deny,deny,Specific approved budget. Additional platform spend requires platform authorization
+Pair camera,deny,deny,deny,conditional,deny,conditional,deny,deny,deny,deny,deny,deny,Assigned event and enrollment authority
+Upload to staging,deny,deny,deny,deny,deny,conditional,deny,deny,deny,deny,conditional,deny,"Active session, event and function, reservation and approved type"
+Process asset,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,conditional,"Valid scoped lease, current generation, permitted purpose"
+Release photo,deny,deny,deny,conditional,deny,conditional,deny,deny,deny,deny,deny,deny,Explicit release role and subject clearance. No release based on similarity
+View private variant,deny,deny,deny,deny,deny,deny,deny,conditional,conditional,conditional,deny,deny,Matching grant for specific approved asset and current variant
+Search event,deny,deny,deny,deny,deny,deny,deny,deny,deny,conditional,deny,deny,"Independent authorization, consent and active event. No global query"
+Export approved album,deny,deny,deny,conditional,conditional,deny,deny,deny,conditional,deny,deny,deny,"Exact valid proof, licensed originals and explicit download rights"
+Transfer custody,deny,conditional,conditional,conditional,deny,deny,deny,deny,deny,deny,deny,deny,"Source authority, verified destination acceptance, scoped manifest and audit"
+Operate dispute case,deny,deny,conditional,deny,deny,deny,deny,deny,deny,deny,deny,deny,"Case-specific purpose and minimal scope, no ambient media access"
+Suppress media,deny,deny,conditional,conditional,deny,deny,deny,deny,deny,deny,deny,deny,Verified scope or emergency safety hold. Audit action
+Delete expired material,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,conditional,"Approved schedule, dependency and hold check, deletion receipt"

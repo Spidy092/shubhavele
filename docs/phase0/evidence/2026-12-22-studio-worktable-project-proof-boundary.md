@@ -1,0 +1,9 @@
+# Studio Worktable: local client project and exact proof boundary
+
+Verified against [review f3ba679](https://github.com/Spidy092/shubhavele/commit/f3ba6793a27c3438a027ad86f87961c53c6f2fd3). This is new local browser evidence for portions of [REQ-078](../tickets/REQ-078.md), [REQ-097](../tickets/REQ-097.md) and [REQ-099](../tickets/REQ-099.md), not new authority, a hosted test, or complete acceptance. The earlier Workerd isolation fixture and one-project revision journey test different boundaries.
+
+The actual Worktable creates two fictional client projects, imports two different images named `same-frame.png`, and approves one proof in each Gallery. Both projects issue Album Proof 1. Their Gallery manifests retain distinct original hashes; each offline package contains only its own frozen pixel record, verified against its project/revision keys and checked against the synthetic source. The local photographer's original filename is not in the portable HTML.
+
+The 320px offline reader creates two legitimate responses with the same filename, `album-review-r1.json`. In the 390px Worktable, importing the other project's file produces the exact wrong-revision warning and leaves both saved archives and the currently open PDF byte-identical. Importing each response into its own project succeeds. After a full browser restart, the change note and approval remain in their respective projects. No external requests or uncaught browser errors were observed.
+
+Run the synthetic fixture with `CHROMIUM=/path/to/chromium node --test studio-source/album/worktable-project-boundary.browser.cjs`. It passed in one local Chromium run. This test does not verify the recipient's identity, grant roles, approve a commercial Studio workflow, prove hosted project/tenant isolation, or change expiration, revocation, retention or release. All three work register rows remain Acceptance open.

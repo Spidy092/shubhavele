@@ -1,0 +1,2 @@
+id,date,head,affected_ids,contract_change,migration,rollback,reviewer
+PH0-local,2026-12-22,e1bb23b7 base,DEV-27 DEV-28 DEV-29,Local review pack and offline tests,No persistent data changes,Remove review worktree,Unassigned

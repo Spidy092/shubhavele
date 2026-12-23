@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Photo Studio · Shubhavele design review</title>
+<style>
+:root{--paper:#f7f3eb;--linen:#fffcf6;--ink:#271d27;--muted:#655860;--stage:#251725;--plum:#692a42;--plum-deep:#542136;--copper:#efad61;--line:#dcd0c3;--cream:#f1e2d3;--green:#315349;--green-lt:#e3ede3;--rose-lt:#f3e4e8;--focus:#83521b;--sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding:1rem}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans)}
+button,select{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.skip{position:absolute;left:1rem;top:1rem;z-index:10;padding:.65rem 1rem;background:var(--linen);transform:translateY(-200%)}
+.skip:focus{transform:none}
+.eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+.small{font-size:.85rem;color:var(--muted)}
+.numerals{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mast{background:var(--stage);color:var(--paper)}
+.mast-inner{max-width:1540px;margin:auto;display:flex;gap:18px;align-items:center;justify-content:space-between;padding:18px clamp(16px,3vw,42px)}
+.wordmark{display:flex;align-items:center;gap:12px}
+.mark{display:grid;place-items:center;width:37px;height:43px;border:1px solid var(--copper);border-radius:19px 19px 1px 1px;flex:none}
+.mark svg{width:19px;height:19px;stroke:var(--copper);fill:none}
+.brand{display:block;font:1.3rem/1.12 var(--serif);letter-spacing:-.02em}
+.product{font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;color:#e0cbd1}
+.review{font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--copper);text-align:right}
+.role-strip{background:#ece1d5;border-bottom:1px solid #d9c8b9}
+.role-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:9px clamp(16px,3vw,42px);max-width:1540px;margin:auto}
+.roles{display:flex;flex-wrap:wrap;gap:5px}
+.roles button{border:1px solid transparent;border-radius:4px;background:none;padding:5px 11px;min-height:44px;font-size:.88rem;color:var(--ink);font-weight:650}
+.roles button[aria-pressed="true"]{color:var(--plum-deep);background:var(--linen);border-color:#bb9c9d}
+.roles button:hover{border-color:#bb9c9d}
+.notice{max-width:72ch;color:#584a50;font-size:.79rem}
+.shell{max-width:1540px;margin:auto;display:grid;grid-template-columns:215px minmax(0,1fr);min-height:calc(100vh - 140px)}
+.sidebar{background:#f1e9df;border-right:1px solid var(--line);padding:25px 19px 24px clamp(16px,2.3vw,32px)}
+.sidebar .eyebrow{color:var(--plum);margin-bottom:9px}
+.project-link{display:block;text-decoration:none;padding:11px 12px;border-left:2px solid var(--plum);background:#e8d9d3;margin-bottom:26px;font-weight:750;line-height:1.4}
+.project-link small{display:block;color:var(--muted);font-weight:550}
+.side-link{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.25em;margin-top:2px;font-size:.87rem}
+.sidebar .side-note{border-top:1px solid var(--line);padding-top:18px;margin-top:16px;max-width:20ch}
+.content{padding:26px clamp(16px,3.9vw,54px) 40px;min-width:0}
+body:not([data-view=studio]) .shell{display:block;max-width:930px}
+body:not([data-view=studio]) .sidebar{display:none}
+body:not([data-view=studio]) .content{padding-top:27px}
+.breadcrumb{font-size:.78rem;color:var(--muted);margin-bottom:11px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(125px,31%);min-height:220px;background:var(--stage);color:var(--paper);isolation:isolate;overflow:hidden}
+.hero-copy{padding:clamp(22px,3.5vw,48px);align-self:center}
+.hero .eyebrow{color:var(--copper);margin-bottom:13px}
+h1{font:clamp(2.35rem,5.1vw,5.1rem)/.98 var(--serif);letter-spacing:-.05em}
+.hero .details{margin-top:15px;color:#eadce2;font-size:.91rem}
+.hero-art{position:relative;overflow:hidden;min-height:174px}
+.hero-art svg{position:absolute;width:100%;height:100%;object-fit:cover}
+.phase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;padding:0;margin:0;background:var(--linen);border:1px solid var(--line);border-top:none}
+.phase li{padding:14px 15px;position:relative;display:flex;align-items:center;gap:9px;font-size:.82rem;line-height:1.22;font-weight:700}
+.phase li+li{border-left:1px solid var(--line)}
+.phase span:first-child{display:grid;place-items:center;width:24px;height:24px;flex:none;background:#ece5dd;color:var(--muted);border-radius:50%;font-size:.72rem}
+.phase li[aria-current="step"]{color:var(--plum-deep);background:#f2e5e7;box-shadow:inset 0 3px var(--plum)}
+.phase li[aria-current="step"] span:first-child{background:var(--plum);color:#fff}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.47fr);gap:24px;margin-top:29px}
+body:not([data-view=studio]) .workspace{grid-template-columns:minmax(0,1fr)}
+.review-main,.summary{min-width:0}
+.gallery-head{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.gallery-head h2,.summary h2{font:clamp(1.6rem,2.6vw,2.25rem)/1.1 var(--serif);letter-spacing:-.03em}
+.gallery-head .eyebrow{color:var(--plum);margin-bottom:4px}
+.role-help{margin-bottom:15px;max-width:57ch}
+.quick-review{display:none}
+.control{border:1px solid #a99493;border-radius:4px;min-height:44px;padding:6px 11px;color:var(--ink);background:var(--linen);max-width:100%}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.frame{background:var(--linen);border:1px solid var(--line);min-width:0;display:flex;flex-direction:column}
+.art{aspect-ratio:4/3;overflow:hidden;background:#d9b89d}
+.art svg{display:block;width:100%;height:100%}
+.frame-copy{padding:10px 10px 8px;flex:1}
+.frame-title{font-size:.9rem;font-weight:750}
+.frame-meta{font-size:.735rem;color:var(--muted);overflow-wrap:anywhere}
+.pick{min-height:44px;display:flex;align-items:center;gap:7px;font-size:.79rem;line-height:1.25;font-weight:760;background:#fffaf3;color:var(--plum-deep);border:1px solid var(--line);border-bottom:none;border-left:none;border-right:none;text-align:left;padding:6px 10px;width:100%}
+.pick svg{flex:none;width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none}
+.pick[aria-pressed="true"]{background:var(--rose-lt);color:var(--plum-deep);border-top-color:#c8a7b1}
+.pick[aria-pressed="true"] svg{fill:currentColor}
+.pick:not(:disabled):hover{background:#f1e4dc}
+.pick:disabled{color:var(--muted)}
+.summary{border-top:3px solid var(--plum);padding:17px;background:var(--linen);border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);align-self:start;scroll-margin-top:12px}
+.summary .eyebrow{color:var(--plum)}
+.summary h2{margin:6px 0 8px}
+.status{display:inline-block;background:var(--rose-lt);color:var(--plum-deep);margin-bottom:7px;padding:3px 8px;font-size:.77rem;font-weight:800}
+.status[data-locked=true]{background:var(--green-lt);color:var(--green)}
+.stats{display:grid;margin:14px 0;gap:6px}
+.stats div{display:flex;justify-content:space-between;gap:10px;padding-top:7px;border-top:1px solid var(--line);font-size:.81rem}
+.stats dt,.stats dd{margin:0}
+.stats dd{font-weight:800;white-space:nowrap}
+.primary,.secondary{width:100%;min-height:44px;padding:8px 11px;line-height:1.25;border-radius:4px;font-size:.86rem;font-weight:750}
+.primary{background:var(--plum-deep);color:#fff;border:1px solid var(--plum-deep)}
+.primary:hover:not(:disabled){background:#732c49}
+.primary:disabled{opacity:.53}
+.secondary{background:var(--linen);border:1px solid #b99ca5;color:var(--plum-deep)}
+.secondary:hover{background:var(--rose-lt)}
+.summary .secondary{margin-top:7px}
+.quiet{border:none;background:none;color:var(--plum-deep);text-decoration:underline;text-underline-offset:.25em;min-height:44px;font-size:.8rem;padding:0 3px}
+.activity{margin-top:23px;border-top:1px solid var(--line);padding-top:13px}
+.activity h3{font-size:.82rem}
+.activity p{margin-top:4px}
+.handoff{margin-top:16px;border:1px solid var(--line);background:var(--linen);padding:14px;scroll-margin-top:18px}
+.handoff h3{font:1.36rem/1.2 var(--serif);margin-bottom:5px}
+.file-list{list-style:none;margin:10px 0 0;padding:0}
+.file-list li{border-top:1px solid var(--line);padding:7px 0}
+.file-list code{color:var(--plum-deep);font-size:.77rem;overflow-wrap:anywhere}
+.foot{border-top:1px solid var(--line);margin-top:30px;padding-top:13px}
+dialog{width:min(460px,calc(100% - 30px));padding:22px;border:1px solid var(--line);background:var(--linen);color:var(--ink)}
+dialog::backdrop{background:#211723bb}
+dialog h2{font:1.8rem/1.2 var(--serif);margin-bottom:9px}
+dialog p{margin-bottom:12px}
+dialog .secondary{margin-top:8px}
+#toast{min-height:1.3em;font-size:.78rem;font-weight:700;color:var(--green);margin-top:9px}
+@media(max-width:1120px){.shell{grid-template-columns:170px minmax(0,1fr)}.workspace{grid-template-columns:minmax(0,1fr) minmax(195px,.58fr);gap:15px}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.shell{display:block}.sidebar{display:none}.workspace{gap:15px}.content{padding-inline:18px}}
+@media(max-width:610px){.mast-inner{padding:11px 16px}.mark{width:30px;height:35px}.brand{font-size:1.15rem}.review{font-size:.66rem}.role-inner{display:block;padding:6px 12px}.role-inner .notice{margin:1px 4px 6px}.roles{gap:2px}.roles button{padding-inline:8px;font-size:.82rem}.content,body:not([data-view=studio]) .content{padding:14px 13px 25px}.hero{grid-template-columns:minmax(0,1fr) minmax(78px,29%);min-height:156px}.hero-copy{padding:17px 13px 19px}.hero .eyebrow{margin-bottom:8px;font-size:.63rem}h1{font-size:clamp(2.3rem,10vw,3rem);line-height:.92;max-width:7ch}.hero .details{font-size:.73rem;margin-top:9px}.hero-art{min-height:156px}.breadcrumb{margin-bottom:6px;font-size:.72rem}.phase li{font-size:.68rem;padding:9px 5px;gap:5px}.phase span:first-child{width:19px;height:19px;font-size:.61rem}.workspace{grid-template-columns:1fr;margin-top:18px}.summary{margin-top:0}.gallery-head{gap:8px}.gallery-head h2{font-size:1.55rem}.gallery-head .eyebrow{font-size:.62rem}.role-help{font-size:.81rem;margin-bottom:10px}.gallery{gap:8px}.activity{margin-top:15px}.frame-copy{padding:7px 8px}.foot{margin-top:18px}}
+</style>
+<style>
+@media(max-width:610px){
+ .hero .eyebrow{font-size:.58rem;letter-spacing:.11em}
+ body:not([data-view=studio]) .quick-review{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:0 9px;background:#efe1e5;color:var(--plum-deep);font-size:.8rem;font-weight:750}
+ .quick-review a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.2em}
+}
+</style>
+</head>
+<body data-view="studio">
+<a href="#main" class="skip">Skip to photo proofing</a>
+<header class="mast">
+ <div class="mast-inner">
+  <div class="wordmark"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17v-5a6 6 0 0 1 12 0v5M9 17v-5a3 3 0 0 1 6 0v5M12 3v3"/></svg></span><div><strong class="brand">Shubhavele</strong><span class="product">Photo Studio</span></div></div>
+  <span class="review">Design review<br>Fictional project</span>
+ </div>
+</header>
+<section class="role-strip" aria-label="Prototype roles"><div class="role-inner">
+ <div class="roles" role="group" aria-label="Choose a demo role">
+  <button type="button" data-role="studio" aria-pressed="true">Studio desk</button>
+  <button type="button" data-role="family" aria-pressed="false">Family</button>
+  <button type="button" data-role="couple" aria-pressed="false">Couple</button>
+ </div>
+ <p class="notice">Demo roles, not sign-in. Changes reset on reload. No photos or data are sent.</p>
+</div></section>
+<div class="shell">
+ <aside class="sidebar" aria-label="Sample workspace">
+  <p class="eyebrow">Studio workspace</p>
+  <a class="project-link" href="#main">Meera &amp; Nikhil<small>Photo proof · PS–018</small></a>
+  <a class="side-link" href="#gallery-heading">Photo proofs</a><br>
+  <a class="side-link" href="#summary">Review &amp; handoff</a>
+  <p class="side-note small">Sample project. In the proposed flow, the Shubhavele team provisions studio access after purchase. No public sign-up.</p>
+ </aside>
+ <main id="main" class="content" tabindex="-1">
+  <p class="breadcrumb">Photo Studio / Project PS–018</p>
+  <section class="hero" aria-labelledby="project-title">
+   <div class="hero-copy">
+    <p class="eyebrow">Wedding proofs · Round <span id="hero-round">01</span></p>
+    <h1 id="project-title">Meera &amp; Nikhil</h1>
+    <p class="details"><time datetime="2027-01-14">14 January 2027</time> · Mysuru · Fictional</p>
+   </div>
+   <div class="hero-art" aria-hidden="true">
+    <svg viewBox="34 0 266 240" preserveAspectRatio="xMidYMid slice"><rect width="300" height="240" fill="#4d2b3e"/><path d="M0 190q59-51 124-25t176 1v74H0" fill="#351f31"/><circle cx="167" cy="87" r="53" fill="#efad61"/><circle cx="167" cy="87" r="64" fill="none" stroke="#f8c787" stroke-opacity=".4"/><path d="M90 207V99a77 77 0 0 1 154 0v108m-143 0V99a66 66 0 0 1 132 0v108m-119 0V99a53 53 0 0 1 106 0v108" fill="none" stroke="#efd4ad" stroke-opacity=".85"/><path d="M101 206h132M78 216h176M68 223h195" fill="none" stroke="#c58a83" stroke-opacity=".65"/><path d="M137 206l8-34 11-12-1-9a8 8 0 1 1 9 0l1 10 8 12-4 33zm40 0l-3-29 11-15 1-10a8 8 0 1 1 10 1v10l10 11 9 32z" fill="#382030"/><path d="M18 208c18-37 27-80 21-108m-4 55c-13-19-22-20-34-24m38 10c3-15 13-22 22-23m-25 57c-7-11-15-15-25-15m260 52c-15-29-23-65-20-94m2 26c8-12 18-14 28-16m-26 34c7-6 15-9 24-9" fill="none" stroke="#c89482" stroke-width="2"/></svg>
+   </div>
+  </section>
+  <ol class="phase" aria-label="Album workflow">
+   <li id="family-step"><span>1</span><span>Family suggestions</span></li>
+   <li id="couple-step" aria-current="step"><span>2</span><span>Couple approval</span></li>
+   <li id="studio-step"><span>3</span><span>File handoff</span></li>
+  </ol>
+  <div class="workspace">
+   <section class="review-main" aria-labelledby="gallery-heading">
+    <header class="gallery-head">
+     <div><p class="eyebrow" id="gallery-kicker">Private photo review</p><h2 id="gallery-heading">Proof gallery</h2></div>
+     <label class="small">Ceremony <select id="filter" class="control"><option value="all">All ceremonies</option><option>Haldi</option><option>Wedding</option><option>Reception</option></select></label>
+    </header>
+    <p class="small role-help" id="role-help">Follow the couple’s album choices without moving or renaming your source photos.</p>
+    <div class="quick-review"><span id="quick-count"></span><a href="#summary">Review selection</a></div>
+    <div class="gallery" id="gallery"></div>
+    <noscript><p class="small">This sample covers Haldi, Wedding and Reception. Enable JavaScript to try the design controls. There is no backend.</p></noscript>
+    <section class="handoff" id="handoff" aria-labelledby="handoff-title" hidden>
+     <h3 id="handoff-title" tabindex="-1">Approved file handoff</h3>
+     <label class="small">Approval <select id="versions" class="control"></select></label>
+     <p class="small" id="file-caption"></p>
+     <ul class="file-list" id="file-list"></ul>
+     <button type="button" class="quiet" id="export">Download sample CSV</button>
+    </section>
+   </section>
+   <aside class="summary" id="summary" aria-labelledby="summary-title" tabindex="-1">
+    <p class="eyebrow">Proof receipt</p>
+    <h2 id="summary-title">Album selection</h2>
+    <p class="status" id="round-status" data-locked="false">Round 01 · In review</p>
+    <p class="small" id="summary-help">Only the couple can approve the album list. Family suggestions never change the approval.</p>
+    <dl class="stats numerals">
+     <div><dt>Family suggestions</dt><dd id="suggestion-count">2</dd></div>
+     <div><dt>Photos in album</dt><dd id="selected-count">2 / 4</dd></div>
+     <div><dt>Locked versions</dt><dd id="locked-count">0</dd></div>
+    </dl>
+    <button class="primary" type="button" id="main-action">Open couple view</button>
+    <button class="secondary" type="button" id="other-action">Start another round</button>
+    <section class="activity" aria-labelledby="activity-heading">
+     <h3 id="activity-heading">Private by design</h3>
+     <p class="small">This proof and its file list are separate from any public invitation. These illustrations are not customer photos.</p>
+    </section>
+    <p id="toast" role="status" aria-live="polite"></p>
+   </aside>
+  </div>
+  <p class="foot small">Offline clickable design comp · Original illustrated placeholders and system fonts · No account, charge, file upload or backend.</p>
+ </main>
+</div>
+<dialog id="approval" aria-labelledby="approval-title">
+ <form method="dialog">
+  <h2 id="approval-title">Lock this album selection?</h2>
+  <p id="approval-copy"></p>
+  <p class="small">Edits after approval require a new round. This copy of the file list stays unchanged.</p>
+  <button class="primary" id="confirm" value="approve" autofocus>Approve and lock</button>
+  <button class="secondary" value="cancel">Keep reviewing</button>
+ </form>
+</dialog>
+<script>
+'use strict';
+// All fixtures, paths and choices are fictional and live only in memory.
+const frames = [
+ {id:'H01',ritual:'Haldi',title:'Morning hands',file:'01-haldi/DSC_1142.JPG',tones:['#d8a252','#f1d68f','#76623b','#55342e'],motif:0},
+ {id:'H02',ritual:'Haldi',title:'Marigold courtyard',file:'01-haldi/DSC_1170.JPG',tones:['#cf8148','#f4c16b','#87483a','#634235'],motif:1},
+ {id:'W01',ritual:'Wedding',title:'Under the arch',file:'02-wedding/DSC_1142.JPG',tones:['#a65455','#f1c084','#633444','#432734'],motif:1},
+ {id:'W02',ritual:'Wedding',title:'A quiet moment',file:'02-wedding/DSC_1196.JPG',tones:['#ba7660','#edbf9c','#7d3f4f','#4c2c35'],motif:0},
+ {id:'R01',ritual:'Reception',title:'First lanterns',file:'03-reception/DSC_1274.JPG',tones:['#534263','#dba46b','#393149','#211e33'],motif:2},
+ {id:'R02',ritual:'Reception',title:'Family portrait',file:'03-reception/DSC_1304.JPG',tones:['#796078','#e0a382','#503850','#2b233d'],motif:2},
+];
+const max = 4;
+const state = {role:'studio',round:1,suggestions:new Set(['H02','R01']),picks:new Set(['H01','W01']),locked:new Map()};
+const $ = id => document.getElementById(id);
+const roleButtons = [...document.querySelectorAll('[data-role]')];
+const pad = n => String(n).padStart(2,'0');
+const locked = () => state.locked.has(state.round);
+const getFrame = id => frames.find(photo => photo.id === id);
+const heart = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 4 13C-1 8 6 2 12 8c6-6 13 0 8 5z"/></svg>';
+
+function artwork(photo) {
+ const [sky,sun,land,shade]=photo.tones;
+ const human='<path d="M75 100l6-18 8-8v-5a5 5 0 1 1 7 0v6l6 7-2 18zm29 0-2-18 6-9v-5a5 5 0 1 1 6 0v6l7 7 6 19z"/>';
+ const scene = [
+   '<path d="M20 96q46-27 72 0m-55 5q28-18 49 1m99 7q-27-13-58-3" fill="none" stroke="#fff3c5" stroke-opacity=".68"/><path d="M22 108q20-32 1-43m0 17q7-11 16-13m-13 22q-5-10-13-14m157 33q-19-40 3-53m-8 21 16-6m-14 15-13-12" fill="none" stroke="#ffe7af" stroke-opacity=".67" stroke-width="1.4"/>',
+   '<path d="M54 100V46a46 46 0 0 1 92 0v54m-83 0V46a37 37 0 0 1 74 0v54" fill="none" stroke="#ffe5b1" stroke-opacity=".65" stroke-width="2"/><path d="M32 106c9-27 17-37 22-54m102 57q-10-32-16-43" fill="none" stroke="#ffe7af" stroke-opacity=".5"/>',
+   '<path d="M0 21q100 40 200 0" fill="none" stroke="#f1c28d" stroke-opacity=".7"/><path d="M37 34v10m45-2v17m41-15v10m44-22v17" stroke="#f1c28d" stroke-opacity=".8"/><g fill="#ffd492"><circle cx="37" cy="46" r="3"/><circle cx="82" cy="59" r="2.5"/><circle cx="123" cy="54" r="3"/><circle cx="167" cy="49" r="2.5"/></g>'
+ ][photo.motif];
+ return '<svg viewBox="0 0 200 150" role="img" aria-label="Fictional illustration: '+photo.title+'"><rect width="200" height="150" fill="'+sky+'"/><circle cx="'+(photo.motif===0?125:100)+'" cy="55" r="40" fill="'+sun+'"/><path d="M0 96q45-24 94 0t106-8v62H0" fill="'+land+'"/><path d="M0 130q80-27 200-12v32H0" fill="'+shade+'" opacity=".55"/>'+scene+'<g fill="'+shade+'">'+human+'</g><path d="M48 115h103m-125 9h144" stroke="#f8e0bc" stroke-opacity=".54" stroke-width="1"/></svg>';
+}
+function setToast(message){ $('toast').textContent=message; }
+function updateCard(card, photo) {
+ const button=card.querySelector('.pick'); const selected=state.picks.has(photo.id); const suggested=state.suggestions.has(photo.id);
+ const use = state.role==='family'?suggested:selected;
+ button.setAttribute('aria-pressed',String(use));
+ button.disabled=locked()||state.role==='studio';
+ button.innerHTML=heart+(state.role==='family' ? (use?'Suggested':'Suggest') : state.role==='couple' && !locked() ? (use?'In album':'Add to album') : use?'In album':'Not selected');
+ button.setAttribute('aria-label',button.textContent+': '+photo.title);
+ const labels = [photo.ritual,photo.id];
+ if(suggested && state.role!=='family') labels.push('Family suggestion');
+ card.querySelector('.frame-meta').textContent=labels.join(' · ');
+}
+function drawGallery() {
+ const filter=$('filter').value;
+ for(const photo of frames) {
+  const card=document.getElementById('card-'+photo.id);
+  card.hidden=filter!=='all'&&filter!==photo.ritual;
+  updateCard(card,photo);
+ }
+}
+function go(role) {
+ state.role=role; $('handoff').hidden=true; setToast(''); redraw();
+}
+function redraw() {
+ document.body.dataset.view=state.role;
+ roleButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.role===state.role)));
+ const roleCopy={
+  studio:'Follow the couple’s album choices without moving or renaming your source photos.',
+  family:'Tap Suggest on the moments you love. The couple makes the final choice; your suggestions never approve the album.',
+  couple:'Review your family’s suggestions and choose up to four photos. Only you can lock this round.'
+ };
+ $('role-help').textContent=roleCopy[state.role];
+ $('hero-round').textContent=pad(state.round);
+ $('round-status').textContent='Round '+pad(state.round)+(locked()?' · Approved':' · In review');
+ $('round-status').dataset.locked=String(locked());
+ ['family','couple','studio'].forEach(role => $(role+'-step').removeAttribute('aria-current'));
+ const step=locked()?'studio':state.role==='family'?'family':'couple';
+ $(step+'-step').setAttribute('aria-current','step');
+ $('suggestion-count').textContent=state.suggestions.size;
+ $('selected-count').textContent=state.picks.size+' / '+max;
+ $('quick-count').textContent=state.role==='family'?state.suggestions.size+' suggested':state.picks.size+' of '+max+' in album';
+ $('locked-count').textContent=state.locked.size;
+ $('main-action').disabled=false;
+ $('other-action').hidden=true;
+ if (state.role==='studio') {
+  $('summary-help').textContent=locked()?'The current approval is fixed. Download the exact list of source paths for editing.':'Only the couple can approve the album list. Family suggestions never change the approval.';
+  $('main-action').textContent=state.locked.size?'View approved files':'Open couple view';
+  $('other-action').hidden=!locked();
+ } else if (state.role==='family') {
+  $('summary-help').textContent=locked()?'This round has closed. No more suggestions can be added.':'Suggestions are visible to the couple as they choose the album.';
+  $('main-action').textContent='Back to studio desk';
+ } else {
+  $('summary-help').textContent=locked()?'This approval is locked. The studio can download its fixed file list.':'Approval freezes the photo list for this round.';
+  $('main-action').textContent=locked()?'Back to studio desk':'Review and approve';
+  $('main-action').disabled=!locked()&&!state.picks.size;
+ }
+ drawGallery();
+}
+function toggle(photo) {
+ if(locked()||state.role==='studio') return;
+ const picks=state.role==='family'?state.suggestions:state.picks;
+ if(picks.has(photo.id)) {picks.delete(photo.id);setToast('Removed: '+photo.title+'.');}
+ else if (state.role==='couple'&&picks.size>=max) {setToast('Album limit reached. Remove a photo before adding another.');return;}
+ else {picks.add(photo.id);setToast((state.role==='family'?'Suggested: ':'Added to album: ')+photo.title+'.');}
+ redraw();
+}
+function drawFiles() {
+ const version=Number($('versions').value);
+ const list=state.locked.get(version);
+ if (!list) return;
+ $('file-caption').textContent=list.length+' approved source '+(list.length===1?'file':'files')+' · Round '+pad(version)+' · Full relative paths disambiguate matching camera names.';
+ $('file-list').replaceChildren(...list.map(id=>{
+  const photo=getFrame(id), item=document.createElement('li'), code=document.createElement('code');
+  code.textContent=photo.file; item.append(code); return item;
+ }));
+}
+function openFiles() {
+ $('versions').replaceChildren(...[...state.locked.keys()].reverse().map(n=>new Option('Round '+pad(n),n)));
+ drawFiles(); $('handoff').hidden=false; $('handoff-title').focus();
+}
+function openReview() {
+ $('approval-copy').textContent='Approve '+state.picks.size+' '+(state.picks.size===1?'photo':'photos')+' for album proof round '+pad(state.round)+'.';
+ $('approval').returnValue='cancel';
+ $('approval').showModal();
+}
+for (const photo of frames) {
+ const card=document.createElement('article');
+ card.className='frame';card.id='card-'+photo.id;
+ card.innerHTML='<div class="art">'+artwork(photo)+'</div><div class="frame-copy"><h3 class="frame-title">'+photo.title+'</h3><p class="frame-meta"></p></div><button class="pick" type="button"></button>';
+ card.querySelector('button').addEventListener('click',()=>toggle(photo));
+ $('gallery').append(card);
+}
+roleButtons.forEach(button=>button.addEventListener('click',()=>go(button.dataset.role)));
+$('filter').addEventListener('change',drawGallery);
+$('main-action').addEventListener('click',()=>{
+ if (state.role==='studio' && state.locked.size) openFiles();
+ else if(state.role==='studio') {go('couple');roleButtons[2].focus();}
+ else if(state.role==='couple' && !locked()) openReview();
+ else {go('studio');roleButtons[0].focus();}
+});
+$('other-action').addEventListener('click',()=>{
+ if (!locked()||state.role!=='studio') return;
+ state.round++; state.suggestions.clear(); $('handoff').hidden=true;
+ redraw(); $('main-action').focus();
+ setToast('Round '+pad(state.round)+' opened. Older approvals stay locked.');
+});
+$('approval').addEventListener('close',()=>{
+ if ($('approval').returnValue==='approve' && state.role==='couple' && !locked() && state.picks.size) {
+  state.locked.set(state.round,Object.freeze([...state.picks]));
+  setToast('Round '+pad(state.round)+' locked in this demo.');
+  redraw();
+ }
+});
+$('versions').addEventListener('change',drawFiles);
+$('export').addEventListener('click',()=>{
+ const round=Number($('versions').value);
+ const data=state.locked.get(round);
+ if (!data||state.role!=='studio') return;
+ const csv='round,photo_id,ceremony,relative_source_path\r\n'+data.map(id=>{
+  const photo=getFrame(id);return [pad(round),photo.id,photo.ritual,photo.file].join(',');
+ }).join('\r\n')+'\r\n';
+ const href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ const link=document.createElement('a');link.href=href;link.download='sample-approved-photos-round-'+pad(round)+'.csv';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+ setToast('Downloaded a fictional file list, not original images.');
+});
+redraw();
+</script>
+</body>
+</html>

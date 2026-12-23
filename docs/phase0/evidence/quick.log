@@ -1,0 +1,85 @@
+171 requirements and tickets, dependency order, 129 scenarios, 23 decisions OK
+application 16 tables, synthetic constraints and SQLite dump restore OK
+photography 12 tables, synthetic constraints and SQLite dump restore OK
+observed-main.json 37 operations, structural check OK
+observed-studio.json 26 operations, structural check OK
+proposed-vnext.json 15 operations, structural check OK
+Pinned source hashes OK
+✔ independent layouts, clamps focus and excludes hidden boxes from a proof (4.555511ms)
+✔ proof requires each visible frame available; matches IDs, not duplicate filenames (0.898093ms)
+✔ reorder and captions remain private after freeze, no duplicate proof (0.64403ms)
+✔ approval and changes tied to exact spread + specific revision (0.89572ms)
+✔ portable review import checks bound revision, is atomic, rejects replay (0.94909ms)
+✔ Family suggests without changing couple picks or approvals (8.572462ms)
+✔ Historic approved rows immutable; latest approval idempotent by selected set; duplicate filenames stable (4.077411ms)
+✔ Missing proofs cannot silently approve partial selections (0.407594ms)
+✔ Escapes CSV syntax and spreadsheet-active cells (0.526323ms)
+✔ Filter composes group and independent picks (0.429998ms)
+✔ Original filename spacing accepted, paths excluded; ceremony bounds (0.362766ms)
+✔ Optional exact target gates approval without limiting family suggestions and a changed note freezes a new version (3.591098ms)
+✔ freezes the exact project and revision in asset order, preserving same-name originals (5.918784ms)
+✔ rejects unknown, duplicate selected, and duplicate input revision IDs (0.55084ms)
+✔ keeps unusual IDs and original paths as opaque exact strings (0.79704ms)
+✔ rejects malformed and missing revision metadata instead of importing partial records (0.44449ms)
+✔ compares exact revisions by IDs and flags changed metadata without changing membership (0.740174ms)
+✔ accepts an empty selection without losing its identity in the snapshot (0.248063ms)
+✔ quotes embedded separators and protects every field from spreadsheet formula interpretation (1.116572ms)
+✔ escapes embedded invisible Unicode but preserves it in exact round trips (0.547575ms)
+✔ treats each handoff metadata field as a material change for a selected stable ID (0.351109ms)
+✔ customer registry covers every catalogue theme and none of the separate demo-only routes (31.912305ms)
+✔ invalid template IDs, changes to pinned IDs, dates, times, maps, and section types fail closed (1.34126ms)
+✔ only explicit customer data appears, with untrusted text and attributes escaped (0.818653ms)
+✔ disabled sections are retained in a draft and remain absent from rendered content and guest media IDs (0.695588ms)
+✔ built-ins, custom text and image sections render; unsupported media paths are omitted (1.863046ms)
+✔ limits and the private-only untitled renderer option (0.390678ms)
+✔ the record sleeve accepts only the draft cover and links to readable details (0.662638ms)
+✔ amount parser performs exact paise conversion and refuses precision loss (2.055787ms)
+✔ missing credentials and non-sandbox config fail closed without remote calls (7.355529ms)
+✔ order uses one checkout, configured INR price and authorized immutable revision (9.296912ms)
+✔ provider timeout after create recovers by Cashfree idempotency and keeps one row (6.16842ms)
+✔ signature rejects JSON changed after signing; valid non-success does not grant (33.248317ms)
+✔ signed event still requires independently captured matching money (8.22565ms)
+✔ success batch has one capture, entitlement and durable publication, even on repeated webhook (11.283615ms)
+✔ a failure at publication batch write rolls back the capture, state and entitlement; retry repairs (6.398958ms)
+✔ scheduled and manual reconciliation can recover missed webhook (4.723645ms)
+✔ new checkout after confirmed expiry; late earlier capture cannot replace entitlement (10.179362ms)
+✔ concurrent checkout and duplicate webhook delivery still create exactly one durable job (8.780364ms)
+✔ webhook body is bounded before provider or database work (5.087092ms)
+✔ paid snapshot is served via a single live R2 read; private fields, auth and app DB are absent (34.438771ms)
+✔ republish preserves the URL and changes the ETag even for visually identical content (11.646212ms)
+✔ owner, paid entitlement, revision scope, and idempotency are checked at queue time (10.667472ms)
+✔ payment auto-job is tied to the exact entitled order and matching frozen revision (2.587387ms)
+✔ an already-eligible stale publisher cannot overwrite a newer publish (10.523464ms)
+✔ an already-eligible stale publisher cannot overwrite a unpublish (8.125028ms)
+✔ a successful R2 promotion with failed D1 recovers without a second render/write (3.37934ms)
+✔ a successful R2 promotion with failed R2 response recovers without a second render/write (4.401669ms)
+✔ an older D1 backup reconciles a newer tombstone without resurrecting the invitation (9.879385ms)
+✔ expiry invalidates conditional, HEAD and Range requests without an app lookup (4.033285ms)
+✔ republishing after older D1 restore retains the current paid expiration (9.215851ms)
+✔ unknown/corrupt storage fails-closed and corrupt generation is not replaced (5.977768ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 406.117793
+✔ reject missing cookie (4.814802ms)
+✔ reject unverified (2.3769ms)
+✔ reject wrong (1.140538ms)
+✔ reject expired (1.603756ms)
+✔ binding required (0.263287ms)
+✔ personal user lacks memberships (1.813992ms)
+✔ same actor sees only linked studio (0.796509ms)
+✔ client isolation across two studios (3.061471ms)
+✔ revoked user denied (0.614435ms)
+✔ membership is not operator access (1.318361ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 127.254691

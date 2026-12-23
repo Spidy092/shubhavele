@@ -1,3 +1,5 @@
+> Historical record. Use the [Phase 0 engineering map](phase0/README.md) for the v3 scope, current source boundary and pending decisions.
+
 # Architecture
 
 One Astro application renders the collection and invitation routes at build time. Zod validates stable IDs, version, event category, theme configuration, asset references, language coverage, feature flags, schedule and optional venue/gallery. Duplicate IDs fail the build. Each catalogue template groups its demo data, Astro layout, styles, and any dedicated opening code in one folder under `src/templates/`. The route resolves the layout by ID. Templates share guest interaction code. HTML contains the complete logistics and text remains readable without scripts.

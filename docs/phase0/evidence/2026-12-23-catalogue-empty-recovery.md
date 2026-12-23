@@ -1,0 +1,5 @@
+# REQ-001 local defensive catalogue recovery
+
+Existing reviewed categories all had cards at the tested baseline `8650d52`. This is not a reported live empty-catalogue incident. With a controlled fixture removing the existing Birthday card while leaving the filter intact, the former UI showed only a visually hidden count. The revised view says no designs match and provides Show all designs. Keyboard activation restores All, its focus and the existing card links. A fixture with all cards removed shows an availability message without an ineffective reset.
+
+Independent integration: 42-page build plus 3/3 focused local Chromium cases, including 320px and 390px keyboard, zero overflow in the scoped checks. The agent’s full local run was 7/7 including catalogue/sitemap/calendar regressions; all 29 existing card articles were byte-identical in its ordinary baseline and candidate builds. No catalogue metadata, eligibility, template data, editor, rights, customer invitation or deployment was changed. REQ-001 and AT-A01 remain open for the final named D18 design manifest, approved facets, and per-design equivalence.

@@ -5,9 +5,10 @@ const CASHFREE = "https://sandbox.cashfree.com/pg";
 const API_VERSION = "2025-01-01";
 const PROVIDER = "cashfree_sandbox";
 const INR = "INR";
+export const CASHFREE_WEBHOOK_PATH = "/api/webhooks/cashfree";
 const ORDER_DURATION_MS = 30 * 60 * 1000;
 const LATE_RECONCILE_MS = 14 * 24 * 60 * 60 * 1000;
-const CHECK_INTERVAL_MS = 30 * 1000;
+export const PAYMENT_CHECK_INTERVAL_MS = 30 * 1000;
 const LATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 64 * 1024;
 const encoder = new TextEncoder();
@@ -32,7 +33,8 @@ const first = (DB, sql, ...params) => bind(DB, sql, ...params).first();
 const run = (DB, sql, ...params) => bind(DB, sql, ...params).run();
 
 function gatewayConfig(env) {
-  if (!env.CASHFREE_CLIENT_ID || !env.CASHFREE_CLIENT_SECRET ||
+  if (typeof env.CASHFREE_CLIENT_ID !== "string" || !env.CASHFREE_CLIENT_ID.trim() ||
+      typeof env.CASHFREE_CLIENT_SECRET !== "string" || !env.CASHFREE_CLIENT_SECRET.trim() ||
       env.CASHFREE_MODE !== "sandbox") {
     throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
   }
@@ -53,6 +55,7 @@ function secureUrl(value) {
 }
 
 function createConfig(env) {
+  if (env.APP_ENV === "production") throw problem(503, "live_checkout_not_approved");
   gatewayConfig(env);
   if (!/^\d+$/.test(String(env.PAYMENT_PRICE_PAISA ?? ""))) {
     throw problem(503, "PAYMENT_PRICE_NOT_CONFIGURED");
@@ -62,10 +65,19 @@ function createConfig(env) {
     throw problem(503, "PAYMENT_PRICE_NOT_CONFIGURED");
   }
   const app = secureUrl(env.APP_ORIGIN);
-  if (app.pathname !== "/" || app.search) throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
+  // The mutation gate compares the browser's canonical Origin header verbatim.
+  if (app.origin !== env.APP_ORIGIN) throw problem(503, "PAYMENTS_SANDBOX_NOT_CONFIGURED");
   const notify = env.CASHFREE_WEBHOOK_URL ? secureUrl(env.CASHFREE_WEBHOOK_URL).href : null;
   return { price, app, notify };
 }
+
+// Safe to expose as a readiness hint: this checks settings, not provider connectivity.
+export function sandboxCheckoutQuote(env) {
+  try { return { amountPaisa: createConfig(env).price, currency: INR }; }
+  catch (error) { if (error instanceof PaymentError) return null; throw error; }
+}
+
+export function assertSandboxCheckoutConfigured(env) { createConfig(env); }
 
 // Convert documented two-decimal INR values exactly; reject rounding or ambiguous syntax.
 export function cashfreeAmountToPaise(amount) {
@@ -170,6 +182,22 @@ export async function readPaymentOrder(env, { orderId, ownerId }) {
   return orderResult(order, await first(DB, entitlementSql, order.invitation_id));
 }
 
+// Read-only recovery: do not expose provider sessions or depend on publication storage.
+export async function readInvitationCheckout(env, { invitationId, ownerId }) {
+  if (![invitationId, ownerId].every(validKey)) throw problem(404, "INVITATION_NOT_FOUND");
+  const DB = store(env);
+  const order = await first(DB, `SELECT o.*, e.order_id AS entitlement_order_id
+    FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+    LEFT JOIN entitlements e ON e.invitation_id=i.id
+    WHERE i.id=? AND i.owner_id=?
+    ORDER BY CASE WHEN o.id=e.order_id THEN 0
+                  WHEN o.state IN ('creating','active','paid_pending') THEN 1 ELSE 2 END,
+             o.created_at DESC, o.id DESC LIMIT 1`, invitationId, ownerId);
+  if (!order) return null;
+  const { paymentSessionId, ...summary } = orderResult(order, { order_id: order.entitlement_order_id });
+  return summary;
+}
+
 async function updateProviderOrder(DB, order, providerOrder) {
   if (!matchingOrder(order, providerOrder)) throw problem(503, "CASHFREE_ORDER_MISMATCH");
   const providerId = String(providerOrder.cf_order_id);
@@ -177,7 +205,8 @@ async function updateProviderOrder(DB, order, providerOrder) {
   if (status === "ACTIVE" && typeof providerOrder.payment_session_id === "string" &&
       providerOrder.payment_session_id.length > 0 && providerOrder.payment_session_id.length <= 1024) {
     await run(DB, `UPDATE payment_orders SET state='active',provider_order_id=?,payment_session_id=?
-                    WHERE id=? AND state IN ('creating','active')`, providerId, providerOrder.payment_session_id, order.id);
+                    WHERE id=? AND (state='creating' OR (state='active' AND payment_session_id IS NOT NULL))`,
+                    providerId, providerOrder.payment_session_id, order.id);
   } else if (status === "PAID") {
     // A paid order alone is not an independently verified, captured payment.
     await run(DB, `UPDATE payment_orders SET state=CASE WHEN state IN ('expired','superseded')
@@ -186,7 +215,13 @@ async function updateProviderOrder(DB, order, providerOrder) {
   } else if (status === "EXPIRED" || status === "TERMINATED") {
     await run(DB, `UPDATE payment_orders SET state='expired',provider_order_id=?,payment_session_id=NULL
                     WHERE id=? AND state IN ('creating','active','superseded')`, providerId, order.id);
-  } else if (status !== "TERMINATION_REQUESTED") {
+  } else if (status === "TERMINATION_REQUESTED") {
+    // The provider knows this order, but hasn't confirmed termination or settlement.
+    // Reserve the existing open slot without a checkout session. Once held, neither
+    // an out-of-order ACTIVE reply nor a stale provider replica may reopen checkout.
+    await run(DB, `UPDATE payment_orders SET state='active',provider_order_id=?,payment_session_id=NULL
+                    WHERE id=? AND state IN ('creating','active')`, providerId, order.id);
+  } else {
     throw problem(503, "CASHFREE_RESPONSE_INVALID");
   }
 }
@@ -232,6 +267,30 @@ export async function createPaymentOrder(env, input, options = {}) {
     return orderResult(order, await first(DB, entitlementSql, invitationId));
   }
 
+  return provisionPaymentOrder(env, order, config, phone, options);
+}
+
+// Explicitly resume an immutable existing order. Never allocate a replacement here.
+export async function resumePaymentOrder(env, { invitationId, ownerId, orderId, customerPhone }, options = {}) {
+  if (!validOrderId(orderId) || ![invitationId, ownerId].every(validKey)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  const DB = store(env);
+  let order = await first(DB, ownedOrderSql, orderId, ownerId);
+  if (order?.invitation_id !== invitationId) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  let entitled = await first(DB, entitlementSql, invitationId);
+  if (entitled || !["creating", "active", "paid_pending"].includes(order.state)) return orderResult(order, entitled);
+  const config = createConfig(env);
+  const now = requestClock(options);
+  // Never hand back a payment session until the sandbox provider has checked the existing order.
+  await reconcileOrder(env, order, options);
+  order = await first(DB, orderByIdSql, orderId);
+  entitled = await first(DB, entitlementSql, invitationId);
+  if (!entitled && order.expires_at <= now && order.state === "active") return orderResult({ ...order, payment_session_id: null }, entitled);
+  if (entitled || order.state !== "creating" || order.expires_at <= now) return orderResult(order, entitled);
+  return provisionPaymentOrder(env, order, config, normalizePhone(customerPhone), options);
+}
+
+async function provisionPaymentOrder(env, order, config, phone, options) {
+  const DB = store(env);
   // Use a pseudonymous per-order customer ID; store no contact details in D1.
   const orderMeta = { return_url: new URL("/app/", config.app).href + "?order_id={order_id}" };
   if (config.notify) orderMeta.notify_url = config.notify;
@@ -253,20 +312,19 @@ export async function createPaymentOrder(env, input, options = {}) {
     if (!external) throw problem(503, "CASHFREE_ORDER_PENDING");
   }
   await updateProviderOrder(DB, order, external);
-  return orderResult(await first(DB, orderByIdSql, order.id), await first(DB, entitlementSql, invitationId));
+  return orderResult(await first(DB, orderByIdSql, order.id), await first(DB, entitlementSql, order.invitation_id));
 }
 
-async function verifyAndGrant(env, order, externalOrder, payment, now) {
+async function verifyAndGrant(env, order, externalOrder, payment, now, discovered = []) {
   if (!matchingOrder(order, externalOrder) || externalOrder.order_status !== "PAID" ||
       !matchingCapture(order, payment)) {
     throw problem(503, "CASHFREE_PAYMENT_NOT_CONFIRMED");
   }
   const DB = store(env);
   const p = String(payment.cf_payment_id);
-  // The batch is indivisible: a durable captured payment, permanent entitlement,
-  // and publication job commit together. A distinct later capture is recorded
-  // for review but cannot replace the original entitlement or publish a revision.
-  await DB.batch([
+  // Only this first verified capture controls settlement. Any companions from the
+  // same provider list go into the same transaction as evidence, not grants.
+  const effects = [
     bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
               VALUES (?,?,?,?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
       p, order.id, order.amount_paisa, order.currency, now),
@@ -284,7 +342,19 @@ async function verifyAndGrant(env, order, externalOrder, payment, now) {
               AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=payment_orders.invitation_id)`,
       order.invitation_id, order.id),
     initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now }),
-  ]);
+  ];
+  const companions = new Set();
+  for (const candidate of discovered) if (matchingCapture(order, candidate)) companions.add(String(candidate.cf_payment_id));
+  companions.delete(p);
+  if (companions.size) {
+    // Never adopt a secondary ID as a substitute if the primary belongs to another order.
+    effects.push(bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
+      SELECT candidate.value,?,?,?,? FROM json_each(?) candidate
+      WHERE EXISTS (SELECT 1 FROM payment_captures c WHERE c.provider_payment_id=? AND c.order_id=?)
+      ON CONFLICT(provider_payment_id) DO NOTHING`,
+    order.id, order.amount_paisa, order.currency, now, JSON.stringify([...companions]), p, order.id));
+  }
+  await DB.batch(effects);
   const capture = await first(DB, "SELECT order_id FROM payment_captures WHERE provider_payment_id=?", p);
   if (capture?.order_id !== order.id) throw problem(409, "CASHFREE_PAYMENT_REFERENCE_CONFLICT");
 }
@@ -312,14 +382,18 @@ async function reconcileOrder(env, order, options = {}) {
   if (!Array.isArray(payments)) throw problem(503, "CASHFREE_RESPONSE_INVALID");
   const captured = payments.find(payment => matchingCapture(order, payment));
   if (!captured) throw problem(503, "CASHFREE_PAYMENT_NOT_CONFIRMED");
-  await verifyAndGrant(env, order, remote, captured, now);
+  await verifyAndGrant(env, order, remote, captured, now, payments);
 }
 
 export async function reconcilePaymentOrder(env, { orderId, ownerId }, options = {}) {
   if (!validOrderId(orderId) || !validKey(ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   const order = await first(store(env), ownedOrderSql, orderId, ownerId);
   if (!order) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
-  if (order.state !== "paid" && requestClock(options) - order.last_checked_at >= CHECK_INTERVAL_MS) {
+  if (order.state !== "paid") {
+    // Another check can refresh this row even after the customer's request reserved its retry slot.
+    // Do not report a stale snapshot as the result of a new provider check.
+    if (requestClock(options) - order.last_checked_at < PAYMENT_CHECK_INTERVAL_MS)
+      throw problem(429, "payment_check_cooldown");
     await reconcileOrder(env, order, options);
   }
   return readPaymentOrder(env, { orderId, ownerId });
@@ -336,7 +410,7 @@ export async function reconcilePendingPayments(env, options = {}) {
     (state IN ('creating','active','paid_pending') AND last_checked_at<=?) OR
     (state IN ('expired','superseded') AND created_at>? AND last_checked_at<=?)
     ORDER BY CASE WHEN state IN ('expired','superseded') THEN 1 ELSE 0 END,
-             last_checked_at,created_at LIMIT ?`, now - CHECK_INTERVAL_MS,
+             last_checked_at,created_at LIMIT ?`, now - PAYMENT_CHECK_INTERVAL_MS,
   now - LATE_RECONCILE_MS, now - LATE_CHECK_INTERVAL_MS,
   Math.max(1, Math.min(20, Number.isSafeInteger(limit) ? limit : 8))).all();
   let checked = 0;

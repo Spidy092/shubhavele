@@ -1,0 +1,7 @@
+# Album PDF viewing-proof layout preflight
+
+DEV-14 local browser export, reviewed application/product files verified through `9eff2dc6cd73294c859212f46eb847b1fb815490`. Before: a 320px Chromium run with the album stylesheet blocked could decode the photos, downloaded a PDF, and announced success although the book was not laid out as a grid. The generated document was not a reliable view of the frozen arrangement.
+
+The exporter now checks the laid-out book grid, selected aspect ratio, and measured frame bounds before producing a document. It explains that the album should be reloaded when the layout cannot be measured and does not trigger a download. In the same browser, restoring the stylesheet and reloading produced a valid two-page A4 viewing proof. No changes to proof approvals, data storage, or hosted routes.
+
+Verification: `CHROMIUM=/tmp/chromium node studio-source/album/pdf-revision.browser.cjs` passed both the original exact-revision race case and the new stylesheet failure/retry. `node --test studio-source/album/model.test.mjs` passed 5/5; `CHROMIUM=/tmp/chromium node studio-source/album/browser.test.cjs` passed at 320/393/1280px; full `CHROMIUM=/tmp/chromium node --test studio-source/album/worktable-journey.browser.cjs` passed its five stages and maintained the byte-identical PDF across restart. No external requests in the PDF preflight harness or full worktable run. Synthetic media only. **This is not print-lab or physical-device acceptance.**

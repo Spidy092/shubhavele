@@ -1,0 +1,55 @@
+{
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "name": "shubhavele-live-application",
+  "main": "../../../workers/application/index.mjs",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "APP_ENV": "production",
+    "APP_ORIGIN": "https://live.shubhavele.life",
+    "AUTH_PRODUCTION_APPROVED": "false"
+  },
+  "triggers": {
+    "crons": []
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shubhavele-live-app",
+      "database_id": "ad976426-111d-4870-bcd4-a92a21528b76",
+      "migrations_dir": "../../../workers/application/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DRAFTS",
+      "bucket_name": "shubhavele-live-drafts"
+    },
+    {
+      "binding": "PUBLISHED_HTML",
+      "bucket_name": "shubhavele-live-published-html"
+    },
+    {
+      "binding": "PUBLIC_ASSETS",
+      "bucket_name": "shubhavele-live-assets"
+    }
+  ],
+  "account_id": "4221bce57ee90b1592e06889ad50381d",
+  "routes": [
+    {
+      "pattern": "https://live.shubhavele.life/api/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://live.shubhavele.life/preview/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://live.shubhavele.life/share-preview/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    }
+  ]
+}

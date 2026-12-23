@@ -185,12 +185,17 @@ html:not(.js) .ea-cover {
   transition: opacity 0.25s ease 0s, transform 0.35s cubic-bezier(0.23, 1, 0.32, 1) 0s, visibility 0s linear 0.25s;
 }
 
-.ea-cover--parting .ea-cover-inner,
+.ea-cover--parting .ea-cover-inner:not(:focus-within),
 .ea-cover--open .ea-cover-inner {
   opacity: 0;
   visibility: hidden;
   transform: scale(1.04);
   pointer-events: none;
+}
+
+/* Keep the focused cover controls legible while the panels part behind them. */
+.ea-cover--parting:focus-within:not(.ea-cover--open) .ea-cover-inner {
+  background: var(--ea-deep);
 }
 
 .ea-cover--open {
@@ -2221,7 +2226,7 @@ html:not(.js) .ea-rsvp-seal-btn {
 .ea-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .5rem; }
 .ea-hero-names, .ea-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
 .ea-hero .ea-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
-.ea-hero:has([data-scene].opened) [data-open], .ea-hero [data-replay], .ea-hero [data-flip], .ea-hero [data-ea-spin] { display: none; }
+.ea-hero [data-replay], .ea-hero [data-flip], .ea-hero [data-ea-spin] { display: none; }
 .ea-scene-back { backface-visibility: hidden; visibility: hidden; }
 .ea-scene.flipped .ea-scene-back { visibility: visible; }
 .round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }

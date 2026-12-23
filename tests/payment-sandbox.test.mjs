@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHmac } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  cashfreeAmountToPaise, createPaymentOrder, receivePaymentWebhook, readPaymentOrder,
+  cashfreeAmountToPaise, createPaymentOrder, receivePaymentWebhook, readPaymentOrder, readInvitationCheckout, resumePaymentOrder,
   reconcilePaymentOrder, reconcilePendingPayments, verifyCashfreeSignature,
 } from "../workers/application/payments.mjs";
 
@@ -115,14 +115,14 @@ function fixture() {
   const gateway = testGateway();
   const env = { DB, CASHFREE_CLIENT_ID: "fictional-id", CASHFREE_CLIENT_SECRET: SECRET,
     CASHFREE_MODE: "sandbox", PAYMENT_PRICE_PAISA: "4900", APP_ORIGIN: "https://shubhavele.example",
-    CASHFREE_WEBHOOK_URL: "https://shubhavele.example/api/payment/webhook" };
+    CASHFREE_WEBHOOK_URL: "https://shubhavele.example/api/webhooks/cashfree" };
   const options = { now: () => T, fetcher: gateway.fetcher };
   return { DB, gateway, env, options };
 }
 
 function signedText(body, timestamp = String(T), signature = null) {
   const value = signature ?? createHmac("sha256",SECRET).update(timestamp + body).digest("base64");
-  return new Request("https://shubhavele.example/api/payment/webhook", {
+  return new Request("https://shubhavele.example/api/webhooks/cashfree", {
     method:"POST", headers:{"x-webhook-timestamp":timestamp,"x-webhook-signature":value,
       "content-type":"application/json"}, body,
   });
@@ -148,6 +148,7 @@ test("missing credentials and non-sandbox config fail closed without remote call
   const { DB, gateway, env, options } = fixture();
   await assert.rejects(createPaymentOrder({ ...env, CASHFREE_CLIENT_SECRET: "" }, OWNER, options), {status:503});
   await assert.rejects(createPaymentOrder({ ...env, CASHFREE_MODE: "production" }, OWNER, options), {status:503});
+  await assert.rejects(createPaymentOrder({ ...env, APP_ENV: "production" }, OWNER, options), {status:503,code:"live_checkout_not_approved"});
   await assert.rejects(createPaymentOrder({ ...env, APP_ORIGIN: "http://unsafe.example" }, OWNER, options), {status:503});
   await assert.rejects(createPaymentOrder({ ...env, PAYMENT_PRICE_PAISA: "0" }, OWNER, options), {status:503});
   assert.deepEqual(await reconcilePendingPayments({ ...env, CASHFREE_CLIENT_SECRET:"" },options),
@@ -173,6 +174,7 @@ test("order uses one checkout, configured INR price and authorized immutable rev
   assert.equal(body.order_currency,"INR");
   assert.equal(body.customer_details.customer_phone,"9876543210");
   assert.equal(body.order_meta.return_url,"https://shubhavele.example/app/?order_id={order_id}");
+  assert.equal(body.order_meta.notify_url,"https://shubhavele.example/api/webhooks/cashfree");
   assert.ok(gateway.calls[0].headers["x-idempotency-key"]);
   await assert.rejects(createPaymentOrder(env,{...OWNER, revisionId:"rev-new"},options), {status:409});
   await assert.rejects(readPaymentOrder(env,{orderId:order.orderId,ownerId:"owner-two"}),{status:404});
@@ -311,4 +313,191 @@ test("webhook body is bounded before provider or database work", async () => {
     {status:400,code:"CASHFREE_WEBHOOK_JSON_INVALID"});
   assert.equal(gateway.calls.length,0);
   assert.equal(rows(DB,"entitlements"),0);
+});
+
+test("masked owner checkout can recover ambiguous paid order without a replacement", async () => {
+  const {DB,gateway,env,options}=fixture();
+  gateway.throwAfterPost=true;
+  await assert.rejects(createPaymentOrder(env,OWNER,options),{status:503});
+  const calls=gateway.calls.length;
+  const known=await readInvitationCheckout(env,OWNER);
+  assert.equal(known.status,'creating');assert.equal(known.revisionId,'rev-one');assert.equal(Object.hasOwn(known,'paymentSessionId'),false);
+  assert.equal(await readInvitationCheckout(env,{...OWNER,ownerId:'owner-two'}),null);
+  assert.equal(gateway.calls.length,calls);
+  await assert.rejects(resumePaymentOrder(env,{...OWNER,invitationId:'inv-two',orderId:known.orderId},options),{status:404});
+  gateway.capture(known.orderId);
+  const status=await resumePaymentOrder(env,{...OWNER,orderId:known.orderId,revisionId:'rev-new'},options);
+  assert.equal(status.entitled,true);assert.equal(status.revisionId,'rev-one');assert.equal(status.paymentSessionId,null);
+  assert.equal(rows(DB,'entitlements'),1);assert.equal(rows(DB,'publication_jobs'),1);assert.equal(rows(DB,'payment_orders'),1);
+  assert.equal(DB.sqlite.prepare('SELECT revision_id FROM publication_jobs').get().revision_id,'rev-one');
+  assert.equal(gateway.calls.filter(c=>c.method==='POST').length,1);
+});
+test("explicit resume does not reprice a confirmed expired order",async ()=>{
+  const {DB,gateway,env,options}=fixture();
+  const o=await createPaymentOrder(env,OWNER,options);
+  gateway.orders.get(o.orderId).order_status='EXPIRED';
+  const expired=await resumePaymentOrder(env,{...OWNER,orderId:o.orderId},options);
+  assert.equal(expired.status,'expired');assert.equal(expired.paymentSessionId,null);
+  assert.equal(rows(DB,'payment_orders'),1);
+  assert.equal(gateway.calls.filter(c=>c.method==='POST').length,1);
+});
+
+test("a recent resume is not reported as a fresh manual provider check", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId: order.orderId, ownerId: OWNER.ownerId };
+  const resume = await resumePaymentOrder(env, { ...OWNER, ...input }, options);
+  assert.equal(resume.orderId, order.orderId);
+  assert.equal(resume.revisionId, order.revisionId);
+  gateway.capture(order.orderId);
+  const calls = gateway.calls.length;
+  await assert.rejects(reconcilePaymentOrder(env, input, { ...options, now: () => T + 29_999 }),
+    { status: 429, code: "payment_check_cooldown" });
+  assert.equal(gateway.calls.length, calls);
+  assert.equal(rows(DB, "entitlements"), 0);
+  const paid = await reconcilePaymentOrder(env, input, { ...options, now: () => T + 30_000 });
+  assert.equal(paid.orderId, order.orderId);
+  assert.equal(paid.revisionId, order.revisionId);
+  assert.equal(paid.status, "paid");
+  assert.equal(gateway.calls.length, calls + 2);
+  assert.equal(rows(DB, "entitlements"), 1);
+});
+
+test("one reconciliation retains every distinct matching capture while granting and publishing once", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId: order.orderId, ownerId: OWNER.ownerId };
+  // Deliberately put an unmatched row first and numerically sort the first valid ID later.
+  // The existing first matching provider list entry, not a new sorting rule, remains primary.
+  gateway.capture(order.orderId, "884000008", { payment_amount: 48.99 });
+  gateway.capture(order.orderId, "884000005");
+  gateway.capture(order.orderId, "884000002");
+  gateway.capture(order.orderId, 884000005);
+  gateway.capture(order.orderId, "884000006", { payment_currency: "USD" });
+  gateway.capture(order.orderId, "884000007", { order_id: "different-fixture-order" });
+  gateway.capture(order.orderId, "884000009", { is_captured: false });
+  const before = gateway.calls.length;
+  const paid = await reconcilePaymentOrder(env, input, options);
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.entitlementOrderId, order.orderId);
+  assert.equal(paid.revisionId, OWNER.revisionId);
+  assert.deepEqual(gateway.calls.slice(before).map(({method,path})=>[method,path]), [
+    ["GET", "/pg/orders/" + order.orderId], ["GET", "/pg/orders/" + order.orderId + "/payments"],
+  ]);
+  const evidence = () => DB.sqlite.prepare(
+    "SELECT provider_payment_id,order_id,amount_paisa,currency FROM payment_captures ORDER BY rowid"
+  ).all().map(row => ({...row}));
+  const expected = ["884000005","884000002"].map(provider_payment_id=>({
+    provider_payment_id, order_id:order.orderId, amount_paisa:4900, currency:"INR",
+  }));
+  assert.deepEqual(evidence(), expected);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.deepEqual({...DB.sqlite.prepare("SELECT generation,revision_id,work_state FROM publication_jobs").get()},
+    {generation:1,revision_id:OWNER.revisionId,work_state:"queued"});
+
+  const atSettlement = gateway.calls.length;
+  assert.equal((await reconcilePaymentOrder(env, input, options)).status, "paid");
+  assert.deepEqual(await reconcilePendingPayments(env, options), {checked:0,errors:0,configured:true});
+  for (const id of ["884000005","884000002"]) {
+    assert.deepEqual(await receivePaymentWebhook(env, signedText(success(order.orderId,id)), options),
+      {received:true,duplicate:true});
+  }
+  assert.equal(gateway.calls.length, atSettlement);
+  assert.deepEqual(evidence(), expected);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+});
+
+test("a reused primary payment reference never lets another capture settle a different order", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const other = await createPaymentOrder(env, {
+    ...OWNER, invitationId:"inv-two", revisionId:"rev-two", ownerId:"owner-two",
+  }, options);
+  const reference = "884000003";
+  gateway.capture(other.orderId, reference);
+  await receivePaymentWebhook(env, signedText(success(other.orderId,reference)), options);
+
+  const current = await createPaymentOrder(env, OWNER, options);
+  gateway.capture(current.orderId, reference);
+  gateway.capture(current.orderId, "884000004");
+  await assert.rejects(reconcilePaymentOrder(env, { orderId:current.orderId, ownerId:OWNER.ownerId }, options),
+    {status:409, code:"CASHFREE_PAYMENT_REFERENCE_CONFLICT"});
+  assert.deepEqual({...DB.sqlite.prepare("SELECT provider_payment_id,order_id FROM payment_captures").get()},
+    {provider_payment_id:reference, order_id:other.orderId});
+  assert.equal(rows(DB, "payment_captures"), 1);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+  assert.equal((await readPaymentOrder(env,{orderId:current.orderId,ownerId:OWNER.ownerId})).entitled, false);
+});
+
+test("companion capture evidence, one grant and one publish intent roll back together", async () => {
+  const { DB, gateway, env, options } = fixture();
+  const order = await createPaymentOrder(env, OWNER, options);
+  const input = { orderId:order.orderId, ownerId:OWNER.ownerId };
+  gateway.capture(order.orderId, "884000010");
+  gateway.capture(order.orderId, "884000011");
+  DB.failAt=5;
+  await assert.rejects(reconcilePaymentOrder(env, input, options), /atomic write failure/);
+  assert.equal(rows(DB, "payment_captures"), 0);
+  assert.equal(rows(DB, "entitlements"), 0);
+  assert.equal(rows(DB, "publication_jobs"), 0);
+  assert.equal((await readPaymentOrder(env,input)).status,"paid_pending");
+  DB.failAt=null;
+  const paid = await reconcilePaymentOrder(env, input, { ...options, now:() => T+30_000 });
+  assert.equal(paid.entitlementOrderId,order.orderId);
+  assert.equal(rows(DB, "payment_captures"), 2);
+  assert.equal(rows(DB, "entitlements"), 1);
+  assert.equal(rows(DB, "publication_jobs"), 1);
+});
+
+
+test("slower ACTIVE resume cannot restore checkout after a termination request, even across another resume", async () => {
+  const { DB, env, gateway, options } = fixture();
+  const { orderId } = await createPaymentOrder(env, OWNER, options);
+  const input = { ...OWNER, orderId };
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  const older = resumePaymentOrder(env, input, { ...options, fetcher: async (...args) => {
+    const snapshot = await gateway.fetcher(...args);
+    started.resolve(); await release.promise; return snapshot;
+  } });
+  await started.promise;
+  const remote = gateway.orders.get(orderId);
+  remote.order_status = 'TERMINATION_REQUESTED';
+  let newer;
+  try { newer = await resumePaymentOrder(env, input, options); } finally { release.resolve(); }
+  const delayed = await older;
+  assert.equal(newer.paymentSessionId, null);
+  assert.equal(delayed.paymentSessionId, null);
+  assert.equal((await readPaymentOrder(env, input)).paymentSessionId, null);
+  remote.order_status = 'ACTIVE'; // a lagging provider replica
+  assert.equal((await resumePaymentOrder(env, input, options)).paymentSessionId, null);
+  assert.equal((await createPaymentOrder(env, OWNER, options)).paymentSessionId, null);
+  assert.equal(gateway.calls.filter(c => c.method === 'POST').length, 1);
+  assert.equal(rows(DB, 'payment_orders'), 1);
+  assert.equal(rows(DB, 'entitlements'), 0);
+  gateway.capture(orderId);
+  const result = await resumePaymentOrder(env, input, options);
+  assert.equal(result.entitled, true);
+  assert.equal(result.paymentSessionId, null);
+  assert.equal(rows(DB, 'publication_jobs'), 1);
+});
+
+test("lost creation response followed by a pending termination reserves original order without reprovisioning", async () => {
+  const { DB, env, gateway, options } = fixture();
+  gateway.throwAfterPost = true;
+  await assert.rejects(createPaymentOrder(env, OWNER, options), { status: 503 });
+  const { orderId } = await readInvitationCheckout(env, OWNER);
+  const input = { ...OWNER, orderId }, remote = gateway.orders.get(orderId);
+  remote.order_status = 'TERMINATION_REQUESTED';
+  const held = await resumePaymentOrder(env, input, options);
+  assert.equal(held.paymentSessionId, null);
+  assert.equal(held.entitled, false);
+  assert.equal(gateway.calls.filter(c => c.method === 'POST').length, 1);
+  assert.equal(rows(DB, 'payment_orders'), 1);
+  remote.order_status = 'TERMINATED';
+  const final = await resumePaymentOrder(env, input, options);
+  assert.equal(final.status, 'expired');
+  assert.equal(final.paymentSessionId, null);
+  assert.equal(rows(DB, 'payment_captures'), 0);
+  assert.equal(rows(DB, 'publication_jobs'), 0);
 });

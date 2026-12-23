@@ -10,6 +10,7 @@ const includeDailyScan = process.env.PW_INCLUDE_DAILY_SCAN === '1';
 const baseURL = 'http://127.0.0.1:4322';
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.?(c|m)[jt]s?(x)',
   testIgnore: includeDailyScan ? [] : ['**/daily-responsive-scan.spec.ts'],
   workers: 2,
   reporter: 'list',

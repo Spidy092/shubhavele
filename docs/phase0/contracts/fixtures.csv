@@ -1,0 +1,10 @@
+actor,workspace,project,allowed,denial
+personal-a,personal-a,invite-a,edit own draft,studio-a private asset
+owner-a,studio-a,pr-1,granted publish after gates,studio-b read
+designer-a,studio-a,pr-1,edit assigned draft,issue refund
+photographer-b,studio-b,pr-2,paired intake,pr-1 upload
+family-a,studio-a,pr-1,suggest,lock couple final
+approver-a,studio-a,pr-1,approve revision 1,approve revision 2 with old pass
+guest-a,studio-a,pr-1,released asset only,raw originals
+expired-device,studio-a,pr-1,none,new intake
+operator,platform,case-a,scoped case,ambient client read

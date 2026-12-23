@@ -85,6 +85,7 @@ const metaDescription = getTemplateMetaDescription(template);
     <div
       class="ci-cover"
       data-ci-cover
+      id="classic-ivory-cover"
       role="dialog"
       aria-modal="true"
       aria-label="Broadsheet wedding invitation cover"
@@ -140,7 +141,7 @@ const metaDescription = getTemplateMetaDescription(template);
           </header>
 
           <p class="round-eyebrow">The wedding edition</p>
-          <h1 id="invite-title" class="ci-hero-title" data-event-title>{template.title}</h1>
+          <h1 id="invite-title" tabindex="-1" class="ci-hero-title" data-event-title>{template.title}</h1>
           <p class="ci-hero-sub">{template.subtitle}</p>
 
           <div class="ci-hero-actions">
@@ -157,7 +158,6 @@ const metaDescription = getTemplateMetaDescription(template);
             >
               See the reception
             </button>
-            <button type="button" class="ci-link-quiet" data-replay hidden>Back to cover</button>
             <audio data-audio data-music-autoplay="once" src="/audio/studio-chimes.wav" preload="none" loop></audio>
           </div>
           <p role="status" class="ci-status" data-status></p>
@@ -172,7 +172,7 @@ const metaDescription = getTemplateMetaDescription(template);
             data-ci-folio-stage
             tabindex="0"
             role="group"
-            aria-label="Broadsheet front page. Drag the lower corner to peel it back and read the evening reception details beneath, or use the See the reception button."
+            aria-label="Broadsheet front page. Drag the lower corner or press Right Arrow to reveal reception details. Press Left Arrow to return to the front page."
           >
             <div class="ci-folio-book" data-ci-folio-book>
               <div class="ci-folio-spine-shadow" data-ci-spine-shadow aria-hidden="true"></div>
@@ -565,6 +565,7 @@ const metaDescription = getTemplateMetaDescription(template);
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
+          <button type="button" data-replay data-static-cover-replay aria-controls="classic-ivory-cover" hidden>Replay opening</button>
           <button type="button" data-share hidden>Share demo link</button>
           <a href="/#collection">Browse more invitations</a>
         </div>
@@ -601,6 +602,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
     const cover = root.querySelector<HTMLElement>('[data-ci-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ci-cover-open]');
@@ -632,18 +634,16 @@ const metaDescription = getTemplateMetaDescription(template);
 
         if (instant) {
           cover.classList.add('ci-cover--open', 'ci-cover--gone');
+          const restoreFocus = !initial && cover.contains(document.activeElement);
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
+          if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
         } else {
           cover.classList.add('ci-cover--open');
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ci-cover--gone');
+            const restoreFocus = cover.contains(document.activeElement);
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
+            if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
           }, 960);
         }
       } else {
@@ -652,7 +652,9 @@ const metaDescription = getTemplateMetaDescription(template);
         cover.classList.remove('ci-cover--open', 'ci-cover--gone');
         document.body.classList.add('ci-locked');
         if (musicFab) musicFab.hidden = true;
-        if (!initial && mainEl.contains(document.activeElement)) {
+        if (!initial) {
+          // A footer replay returns to the cover, not the hidden footer button.
+          window.scrollTo({ top: 0, behavior: 'instant' });
           coverOpenBtn?.focus({ preventScroll: true });
         }
       }

@@ -408,6 +408,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;
+  min-height: 44px;
   padding: 0.85rem 1.6rem;
   border: 3px solid var(--na-deep);
   border-radius: 12px;
@@ -544,7 +545,7 @@
 /* While punching, hold the gold ticket briefly before settling into the pill. */
 .na-punched.na-punching .na-ticket {
   background: var(--na-marigold);
-  color: transparent;
+  color: var(--na-deep);
   border-radius: 12px;
   padding: 0.8rem 1.4rem;
   transition: transform 0.35s ease, background-color 0.35s ease 0.55s, color 0.12s ease, padding 0.35s ease 0.55s, border-radius 0.35s ease 0.55s;
@@ -568,18 +569,18 @@
   display: none;
 }
 
-.na-scroll-pill {
+.na-scroll-pill,
+.na-opening-replay {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0.55rem 1.3rem;
-  border-radius: 999px;
-  background: var(--na-deep);
-  color: var(--na-cream-2);
+  padding-inline: .8rem;
+  color: var(--na-deep);
   font-size: 0.9rem;
   font-weight: 700;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .na-greeting {
@@ -2319,17 +2320,18 @@ html.js .na-hero-names.na-rv { opacity: 1; transform: none; transition: none; }
 .na-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .na-hero-names { width: min(65vw, 23rem); max-width: none; }
 .na-hero .na-scene { width: min(48vw, 12rem); margin: .75rem auto; }
-.na-hero:has(.na-scene.opened) [data-open] { display: none; }
+.na-punched .na-scroll-pill { display: none; }
 .na-rsvp-ticket { max-width: 32rem; margin: 1rem auto; }
 .na-rsvp-ticket summary { cursor: pointer; font-weight: 700; }
 .na-rsvp-row { display: grid; gap: .35rem; margin: 1rem 0; }
 .na-rsvp-ticket fieldset { margin: 1rem 0; }
 
-.na-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; }
- .na-hero .na-scroll-pill { display: none; }
+.na-stage-actions { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-top: .5rem; gap: .25rem; }
 
 /* Give the two full names and train illustration separate space. */
 @media (max-width: 480px) {
+  /* Reserve the top corners for the fixed music control on narrow phones. */
+  .na-hero .na-kicker { max-inline-size: 12rem; }
   .na-hero-names {
     width: min(100%, 24rem);
     font-size: clamp(2.3rem, 9.8vw, 3.15rem);

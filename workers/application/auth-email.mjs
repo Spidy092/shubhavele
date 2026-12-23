@@ -35,7 +35,31 @@ export async function readAuthEmail(env, row) {
   return JSON.parse(dec.decode(clear));
 }
 
-async function send(env, row, fetcher) {
+// RFC 9110 §10.2.3: Retry-After is either whole seconds or an HTTP date.
+// No provider delay may revive an expiring link. Cap before writing to D1.
+function retryAfterAt(value, receivedAt, expiresAt) {
+  if (!value) return 0;
+  const header = value.trim();
+  if (/^\d+$/.test(header)) return Math.min(expiresAt, receivedAt + Number(header) * 1000);
+  const imf = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+  const old = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(header);
+  const ctime = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/;
+  let at;
+  if (old) {
+    // An obsolete two-digit year can be up to 50 years ahead of receipt.
+    const horizon = new Date(receivedAt);
+    horizon.setUTCFullYear(horizon.getUTCFullYear() + 50);
+    let year = Math.floor(horizon.getUTCFullYear() / 100) * 100 + Number(old[3]);
+    const parse = year => Date.parse(old[1] + ' ' + old[2] + ' ' + year + ' ' + old[4] + ' GMT');
+    at = parse(year);
+    if (at > horizon.getTime()) at = parse(year - 100);
+  } else if (imf.test(header)) at = Date.parse(header);
+  else if (ctime.test(header)) at = Date.parse(header + ' GMT');
+  else return 0;
+  return Number.isFinite(at) ? Math.min(expiresAt, at) : 0;
+}
+
+async function send(env, row, fetcher, testNow) {
   const { url, email } = await readAuthEmail(env, row);
   const action = row.purpose === 'reset' ? 'Reset your password' : 'Verify your email';
   try {
@@ -59,11 +83,10 @@ async function send(env, row, fetcher) {
     // Provider response bodies are not logged or persisted; they can contain PII.
     await resp.body?.cancel().catch(() => {});
     if (resp.ok) return { status: 'sent' };
-    const retryAfter = Number(resp.headers.get('retry-after') ?? 0);
     return {
       status: code === 429 || code === 408 || code === 409 || code >= 500 ? 'queued' : 'dead',
       reason: code === 429 ? 'provider_quota_or_limit' : 'provider_http_' + code,
-      delay: Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : 0,
+      retryAt: retryAfterAt(resp.headers.get('retry-after'), testNow ?? Date.now(), row.expires_at),
     };
   } catch {
     return { status: 'queued', reason: 'provider_unreachable' };
@@ -85,9 +108,9 @@ export async function processAuthEmail(env, id, options = {}) {
   let outcome;
   try {
     if (Date.now() >= claimed.expires_at - 10_000 && options.now === undefined) outcome = {status:'dead', reason:'expired'};
-    else outcome = await send(env, claimed, options.fetcher || fetch);
+    else outcome = await send(env, claimed, options.fetcher || fetch, options.now);
   } catch { outcome = {status:'dead', reason:'payload_unavailable'}; }
-  const next = now + Math.max(RETRIES[claimed.attempts - 1] ?? 0, outcome.delay ?? 0);
+  const next = Math.max(now + (RETRIES[claimed.attempts - 1] ?? 0), outcome.retryAt ?? 0);
   const retry = outcome.status === 'queued' && claimed.attempts <= RETRIES.length && next < claimed.expires_at - 10_000;
   await env.DB.prepare(`
     UPDATE auth_email_outbox SET state=?,next_attempt_at=?,lease_until=NULL,error_code=?,

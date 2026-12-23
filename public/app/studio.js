@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
+const saveConflictCue = $('conflict-cue');
 const clone = (data) => JSON.parse(JSON.stringify(data));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 const formFields = ['title', 'celebrants', 'description', 'eventDate', 'eventTime', 'venue', 'address', 'mapUrl', 'coverImageAlt'];
@@ -9,13 +10,30 @@ const sectionNames = {
   schedule: 'Schedule', story: 'Our story', 'dress-code': 'Dress code', travel: 'Travel and directions',
   gallery: 'Photo gallery', note: 'A note to guests',
 };
+const maxDraftSections = 32; // Existing canonical invitation section cap.
+const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery']);
+// Capture the entry before any recovery fields are stripped from the address.
+const plainStudioEntry = !location.search && !location.hash;
 const params = new URLSearchParams(location.search);
-const resetToken = params.get('token');
-const resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
+let resetToken = params.get('token');
+let resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
 const oauthError = params.has('error') && !resetRequested;
 const preferredTemplate = params.get('template') || params.get('templateId');
 const initialInvite = params.get('invitation') || params.get('invite');
 const returnedOrder = params.get('order_id') || params.get('orderId');
+const recognizedReturnedOrder = /^shv_[a-f0-9]{32}$/.test(returnedOrder ?? '') ? returnedOrder : null;
+const orderContinuation = recognizedReturnedOrder ? '?order_id=' + recognizedReturnedOrder : '';
+const guestNaadu = preferredTemplate === 'naadu' && !resetRequested && !returnedOrder && !initialInvite;
+function guestSession() {
+  const panel = $('guest-workspace');
+  if (!panel) return;
+  panel.dataset.sessionState = state.user ? (state.user.emailVerified ? 'verified' : 'unverified')
+    : state.auth.google || state.auth.password ? 'signed-out' : 'unavailable';
+  panel.dataset.accountId = state.user?.id || '';
+  panel.dataset.accountEmail = state.user?.email || '';
+  panel.dispatchEvent(new Event('guest-session'));
+}
+
 for (const key of ['token', 'error', 'error_description']) params.delete(key);
 if (resetToken || oauthError || resetRequested) {
   const search = params.toString();
@@ -23,9 +41,13 @@ if (resetToken || oauthError || resetRequested) {
 }
 const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
-  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, sandboxPrice: null },
+  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
-  uploading: 0, previews: [], publication: null, order: null, previewKey: null, publishKey: null,
+  uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
+  paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
+  returnedPaymentPhase: null,
+  conflictRetained: null,
+  correctionReview: null,
 };
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
 const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
@@ -91,15 +113,63 @@ function publicError(error, fallback = 'This action couldn’t be completed. Ple
   if (code === 'member_limit') return 'The member limit has been reached. Remove an address and try again.';
   if (code === 'owner_is_already_authorized') return 'Your own email already has access. Remove it from the recipient list.';
   if (code === 'invalid_recipients') return 'Check the recipient addresses and try again.';
+  if (['publication-media-unavailable', 'invalid_media_reference'].includes(code)) return 'A photo in the selected version is unavailable. Replace or remove it, then review the saved draft again. You do not need to pay again.';
+  if (code === 'publication-correction-changed') return 'The saved draft or publishing status changed. Refresh the editor and review the current version before publishing. You do not need to pay again.';
   if (/verified|verification/i.test(code)) return 'Verify your email before continuing.';
   if (error.status === 400 || error.status === 422) return fallback;
   return fallback;
 }
-function setSave(message) { $('save-state').textContent = message; }
-function busy(target, job) {
+function setSectionSaveLabel(node, message) {
+  const label = 'Draft: ' + message;
+  if (node.textContent !== label) node.textContent = label;
+  node.classList.toggle('studio-error', message === 'Not saved' || message === 'Resolve conflict');
+}
+function setSave(message, { sectionRetry = false } = {}) {
+  $('save-state').textContent = message;
+  const sections = $('section-list');
+  sections.toggleAttribute('data-section-retryable', sectionRetry);
+  for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
+}
+function holdFocusedSectionActionsLayout(event) {
+  if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+  const section = document.activeElement?.closest('#section-list > [data-section]');
+  if (!section || section.contains(event.target)) return;
+  const actions = section.querySelector('.studio-actions');
+  if (!actions) return;
+  const height = actions.getBoundingClientRect().height;
+  if (!height) return;
+  const minHeight = actions.style.minHeight;
+  actions.style.minHeight = height + 'px';
+  // Keep the pointer's target in place when the focus-only feedback collapses.
+  // Do not intercept the click, touch pan, or keyboard focus.
+  let finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    actions.style.minHeight = minHeight;
+    document.removeEventListener('pointerup', release, true);
+    document.removeEventListener('pointercancel', release, true);
+    window.removeEventListener('blur', finish);
+  }
+  function release(next) {
+    if (next.pointerId !== event.pointerId) return;
+    if (next.type === 'pointercancel') finish();
+    else requestAnimationFrame(finish); // Let the browser dispatch the click first.
+  }
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  window.addEventListener('blur', finish);
+}
+function setDraftSaveFailure(message = '') {
+  const notice = $('draft-save-failure'), detail = $('draft-save-failure-message');
+  if (!notice || !detail) return;
+  show(notice, Boolean(message));
+  detail.textContent = message;
+}
+function busy(target, job, { clearGlobalNotices = true } = {}) {
   if (target?.disabled) return;
   if (target) target.disabled = true;
-  clearNotices();
+  if (clearGlobalNotices) clearNotices();
   return Promise.resolve().then(job).catch((error) => tell('error', publicError(error))).finally(() => {
     if (target?.isConnected) target.disabled = false;
   });
@@ -151,7 +221,7 @@ function setAuthMode(mode, focus = true) {
 async function authRequest(route, json) { return api('/api/auth/' + route, { method: 'POST', json }); }
 async function googleSignIn(link = false) {
   const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
-    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/',
+    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/',
     disableRedirect: true,
   });
   const url = googleUrl(result?.url);
@@ -165,7 +235,7 @@ async function authSubmit(e) {
   await busy($('auth-submit'), async () => {
     const msg = $('auth-result');
     msg.textContent = '';
-    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/';
+    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/';
     try {
       if (state.mode === 'signin') {
         await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
@@ -175,13 +245,18 @@ async function authSubmit(e) {
         msg.textContent = 'Check your inbox for a verification link before continuing.';
         form.elements.namedItem('password').value = '';
       } else if (state.mode === 'forgot') {
-        await authRequest('request-password-reset', { email: data.email, redirectTo: '/app/?mode=reset' });
+        // The mail returns to this app only. Carry a recognized reference, not other URL input.
+        const redirect = '/app/?mode=reset' + (recognizedReturnedOrder ? '&order_id=' + recognizedReturnedOrder : '');
+        await authRequest('request-password-reset', { email: data.email, redirectTo: redirect });
         msg.textContent = 'If this address can receive a reset link, check your inbox.';
       } else if (state.mode === 'verify') {
         await authRequest('send-verification-email', { email: data.email, callbackURL: cb });
         msg.textContent = 'If verification mail can be sent to this address, check your inbox.';
       } else if (state.mode === 'reset' && resetToken) {
         await authRequest('reset-password', { token: resetToken, newPassword: data.password });
+        resetToken = null;
+        resetRequested = false;
+        history.replaceState(null, '', '/app/' + orderContinuation);
         setAuthMode('signin');
         msg.textContent = 'Password updated. Sign in with your new password.';
       }
@@ -198,20 +273,128 @@ function accountPanel(visible) {
   if (visible) $('account').focus();
   else $('show-account').focus();
 }
+let publishingReturn = null;
+const hasPublishingReturn = () => publishingReturn && publishingReturn.inv === state.inv
+  && publishingReturn.user === state.user && orderId(state.order) === returnedOrder && serverPaid(state.order);
+function renderReturnedPublishingShortcut() {
+  const visible = Boolean(hasPublishingReturn());
+  const summary = $('returned-publishing-summary');
+  const link = $('returned-publishing-link');
+  const title = plain(state.inv?.draft.title).trim();
+  $('returned-publishing-note').textContent = visible
+    ? (title ? 'For “' + title + '”. ' : '') + 'Go to publishing to see what happens next.'
+    : '';
+  show(summary, visible);
+  show(link, visible);
+}
+function showReturnedPaymentPhase(phase, focus = false) {
+  state.returnedPaymentPhase = phase;
+  const panel = $('returned-payment-recovery');
+  if (panel) {
+    show(panel, Boolean(phase));
+    panel.setAttribute('aria-busy', String(phase === 'checking'));
+    $('returned-payment-note').textContent = phase === 'checking'
+      ? 'Checking the payment you returned from…'
+      : 'That payment couldn’t be checked yet. Check it again before starting another checkout.';
+    const retry = $('retry-returned-payment');
+    show(retry, phase === 'retry');
+    // The button is disabled by the shared busy handler while its request runs.
+    if (phase === 'retry' && focus) {
+      if (retry.disabled) $('returned-payment-heading').focus();
+      else retry.focus();
+    }
+  }
+  if (state.inv) renderPublication();
+}
+async function checkReturnedPayment({ requested = false } = {}) {
+  const signedInUser = state.user;
+  if (!signedInUser?.emailVerified || !returnedOrder || state.returnedPaymentPhase === 'checking') return;
+  if (!recognizedReturnedOrder) {
+    tell('error', 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
+    return;
+  }
+  const startingSelection = state.choosing;
+  let expectedSelection = startingSelection;
+  const sameSelection = () => state.choosing === expectedSelection;
+  let opened = false;
+  let focusMoved = false;
+  const spontaneousFocus = (event) => {
+    if (!$('returned-payment-recovery').contains(event.target)) focusMoved = true;
+  };
+  document.addEventListener('focusin', spontaneousFocus);
+  showReturnedPaymentPhase('checking');
+  try {
+    const order = unwrap(await api(orderPath(returnedOrder)), 'order');
+    if (state.user !== signedInUser) return;
+    if (!sameSelection()) {
+      showReturnedPaymentPhase('retry');
+      return;
+    }
+    const invite = orderInviteId(order);
+    if (orderId(order) !== returnedOrder || !invite) throw new ApiError(502, {});
+    // The order endpoint verifies ownership, including invitations not in the recent list.
+    const opening = selectInvitation(invite, { order, focusEditor: false });
+    expectedSelection = state.choosing;
+    await opening;
+    if (state.user !== signedInUser) return;
+    if (state.inv?.id !== invite || state.order !== order) {
+      showReturnedPaymentPhase('retry');
+      return;
+    }
+    opened = true;
+    showReturnedPaymentPhase(null);
+    if (!serverPaid(order) && state.features.paymentCheckEnabled) await refreshOrder(true);
+    if (!sameSelection() || state.user !== signedInUser || state.inv?.id !== invite
+        || orderId(state.order) !== returnedOrder || !serverPaid(state.order)) return;
+    publishingReturn = { inv: state.inv, user: signedInUser };
+    renderReturnedPublishingShortcut();
+    if (!focusMoved) $('returned-publishing-heading').focus();
+  } catch (error) {
+    if (state.user !== signedInUser) return;
+    if (opened) {
+      if (sameSelection()) tell('error', publicError(error, 'This payment couldn’t be checked.'));
+      return;
+    }
+    const transient = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status);
+    if (transient) {
+      showReturnedPaymentPhase('retry', sameSelection() && (!state.inv || requested));
+    } else {
+      showReturnedPaymentPhase(null);
+      if (sameSelection()) {
+        tell('error', error.status === 401 ? publicError(error) : 'This payment link couldn’t be opened. Check the link and the account you used at checkout.');
+      }
+    }
+  } finally {
+    document.removeEventListener('focusin', spontaneousFocus);
+  }
+}
 async function loadSession() {
+  const priorOwner = state.user?.id;
   let result;
   try { result = await api('/api/auth/get-session'); }
   catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
   state.user = result?.user?.id ? result.user : null;
+  if (state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
+    state.saveConflict = null;
+    state.conflictRetained = null;
+    renderSaveConflict();
+    renderRetainedConflictText();
+  }
+  state.returnedPaymentPhase = null;
+  publishingReturn = null;
+  renderReturnedPublishingShortcut();
+  show($('returned-payment-recovery'), false);
   show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
   show($('sign-out'), Boolean(state.user));
-  show($('auth'), !state.user);
+  show($('auth'), !state.user && (!guestNaadu || oauthError));
   show($('workspace'), Boolean(state.user?.emailVerified));
+  guestSession();
   if (!state.user) {
-    state.inv = null; state.invites = []; state.order = null; state.publication = null; state.dirty = false;
+    state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
+    state.paymentCheckNeedsRetry = false;
     show($('account'), false);
     show($('editor'), false);
     setAuthMode(resetRequested ? 'reset' : 'signin', false);
@@ -231,22 +414,27 @@ async function loadSession() {
   try { await loadInvites(); }
   catch (e) { tell('error', publicError(e, 'Your invitations couldn’t be loaded.')); }
   if (returnedOrder) {
+    await checkReturnedPayment();
+  } else if (initialInvite) {
+    // The recent list is bounded. The existing detail endpoint verifies ownership.
+    const signedInUser = state.user;
+    const nextSelection = state.choosing + 1;
     try {
-      const order = unwrap(await api(orderPath(returnedOrder)), 'order');
-      const invite = orderInviteId(order);
-      if (invite && state.invites.some((item) => valueId(item) === invite)) {
-        await selectInvitation(invite, { order });
-        if (!serverPaid(order) && state.features.checkoutEnabled) await refreshOrder(true);
-      } else showPaymentState(order, false);
-    } catch (e) { tell('error', publicError(e, 'This payment couldn’t be checked.')); }
-  } else if (initialInvite && state.invites.some((item) => valueId(item) === initialInvite)) {
-    await selectInvitation(initialInvite);
+      await selectInvitation(initialInvite);
+    } catch {
+      // Missing and other-account links are indistinguishable. A stale read must
+      // not put an error on a different invitation or signed-in account.
+      if (state.user === signedInUser && state.choosing === nextSelection) {
+        tell('error', 'This invitation couldn’t be opened. Check the link or choose one from your list.');
+      }
+    }
   }
 }
 function unwrap(data, key) { return data?.[key] ?? data; }
 function cloneDraft(data) {
   const draft = clone(data || {});
   draft.sections = Array.isArray(draft.sections) ? draft.sections : [];
+  if(draft.templateId==='naadu') draft.ceremonies=Array.isArray(draft.ceremonies)?draft.ceremonies:[];
   return draft;
 }
 function renderTemplateSelect() {
@@ -273,11 +461,12 @@ async function loadCatalogue() {
     const all = data?.templates;
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
+    state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
-    const price = data?.sandboxPrice;
-    state.features.sandboxPrice = price?.currency === 'INR' && Number.isSafeInteger(price.amountPaisa) && price.amountPaisa > 0
-      ? { currency: price.currency, amountPaisa: price.amountPaisa } : null;
+    state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
+    state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
+      ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
   } catch (error) {
     state.templates = [];
   }
@@ -310,7 +499,7 @@ function renderInvites() {
     list.append(li);
   }
 }
-async function selectInvitation(id, { order = null, force = false } = {}) {
+async function selectInvitation(id, { order = null, force = false, focusEditor = !force } = {}) {
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
   if (!force && state.inv?.id === id && !order) return;
   const pick = ++state.choosing;
@@ -320,16 +509,27 @@ async function selectInvitation(id, { order = null, force = false } = {}) {
   if (pick !== state.choosing) return;
   if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
   state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
+  publishingReturn = null;
+  renderReturnedPublishingShortcut();
+  setCheckoutPhoneError();
   state.dirty = false;
   state.saveConflict = null;
+  state.conflictRetained = null;
   state.previewKey = null;
   state.publishKey = null;
   state.previews = [];
   state.publication = null;
+  state.publicationUncertain = false;
   state.order = order;
+  state.orderChecked = Boolean(order);
+  // A return URL is not payment confirmation. Hold checkout before the first editor render.
+  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.paymentCheckEnabled);
+  // Keep a draft outside the recent list reachable after its details are verified.
+  if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
   renderInvites();
-  renderEditor({ focus: !force });
-  await Promise.all([refreshPreviews(false), refreshPublication(false)]);
+  renderEditor({ focus: focusEditor });
+  // Do not replace an explicit provider return order with the invitation's latest-order summary.
+  await Promise.all([refreshPreviews(false), refreshPublication(false), order ? undefined : refreshCheckout(false)]);
 }
 async function createInvite(event) {
   event.preventDefault();
@@ -346,26 +546,45 @@ async function createInvite(event) {
   });
 }
 function renderEditor({ focus = false } = {}) {
+  setDraftSaveFailure();
+  setPrivatePreviewFeedback();
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
+  renderOwnerCeremonies();
   if (!inv) return;
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
-  $('chosen-template').textContent = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  const housewarming = t?.category === 'housewarming';
+  const occasion = housewarming ? 'Housewarming' : t?.category === 'baby-shower' ? 'Baby shower' : '';
+  $('chosen-template').textContent = occasion ? name + ' · ' + occasion : name;
+  const celebrationsLabel = $('draft-celebrants-label');
+  if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
+  ownerMapReady();
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
+  const chapterStudy = state.features.privateWoodlandChapterStudy && inv.draft.templateId === 'woodland-birthday';
+  show($('chapter-study-control'), Boolean(chapterStudy));
+  if (chapterStudy && $('chapter-study')) $('chapter-study').href = $('private-preview').href + 'woodland-storybook/chapters/settings/';
+  else $('chapter-study')?.removeAttribute('href');
   renderCover();
-  renderSections();
+  renderSections({ resetUndo: true });
   renderPublication();
   renderPreviews();
-  show($('conflict'), Boolean(state.saveConflict));
+  renderSaveConflict();
+  renderRetainedConflictText();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) $('editor-title').focus();
 }
 function touch() {
   if (!state.inv) return;
+  if (state.correctionReview) {
+    state.correctionReview = null;
+    renderPublicationCorrection();
+  }
   state.dirty = true;
+  if (boundSaveConflict()) renderSaveConflict();
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
   clearTimeout(state.timer);
   if (!state.saveConflict) state.timer = setTimeout(() => { void flushDraft(); }, 650);
@@ -379,9 +598,12 @@ async function flushDraft() {
     return ok && (!state.dirty || await flushDraft());
   }
   if (!state.dirty) return true;
-  const inv = state.inv;
+  if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
+  const inv = state.inv, owner = state.user?.id;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
+  const retry = $('draft-save-retry');
+  if (retry) retry.disabled = true;
   setSave('Saving…');
   const job = (async () => {
     try {
@@ -394,25 +616,40 @@ async function flushDraft() {
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
       const listRecord = state.invites.find((x) => valueId(x) === inv.id);
       if (listRecord && listRecord.title !== sent.title) { listRecord.title = sent.title; renderInvites(); }
+      setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
       return true;
     } catch (error) {
-      if (state.inv !== inv) return false;
+      if (state.inv !== inv || state.user?.id !== owner) return false;
       if (error instanceof ApiError && error.status === 409 && error.data?.error === 'version_conflict') {
-        state.saveConflict = { version: Number(error.data.version), draft: error.data.draft };
-        show($('conflict'));
+        const sameDraft = error.data.id === inv.id;
+        state.saveConflict = { inv, owner, field: conflictFieldAt(document.activeElement),
+          version: sameDraft || error.data.id == null ? Number(error.data.version) : NaN,
+          draft: sameDraft && error.data.draft?.templateId === inv.draft.templateId ? error.data.draft : null };
+        setDraftSaveFailure();
+        renderSaveConflict({ placeCue: true });
         setSave('Resolve conflict');
       } else {
-        setSave('Not saved');
-        tell('error', publicError(error, 'Changes couldn’t be saved. Check the invitation fields and try Save changes.'));
+        const status = error instanceof ApiError ? error.status : 0;
+        // Only transient failures can be retried here; validation, access and rate limits need a different action.
+        setSave('Not saved', { sectionRetry: status === 0 || status === 408 || (status >= 500 && status <= 599) });
+        const message = status === 400 || status === 422
+          ? 'Changes couldn’t be saved. Check the invitation fields and try again.'
+          : [401, 403, 429].includes(status) ? publicError(error) : 'Changes couldn’t be saved. Try again.';
+        setDraftSaveFailure(message + ' Your edits are still in this tab.');
       }
       return false;
     }
   })();
   state.flight = job;
   try { return await job; }
-  finally { if (state.flight === job) state.flight = null; }
+  finally {
+    if (state.flight === job) {
+      state.flight = null;
+      if (retry) retry.disabled = false;
+    }
+  }
 }
 async function ensureSaved() {
   if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
@@ -421,39 +658,165 @@ async function ensureSaved() {
   }
   return !state.saveConflict;
 }
+function optionalMapLinkValid(raw) {
+  // Mirror the canonical map address contract before autosave; the Worker stays authoritative.
+  if (raw.length > 2048 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)) return false;
+  const value = raw.trim();
+  if (!value) return true;
+  if (/[\s\\]/u.test(value) || !/^https:\/\//i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 2048;
+  } catch { return false; }
+}
+function ownerMapReady({ focus = false } = {}) {
+  const input = $('draft-form')?.elements.namedItem('mapUrl'), notice = $('map-link-error');
+  const valid = optionalMapLinkValid(plain(state.inv?.draft.mapUrl));
+  if (notice) {
+    const message = valid ? '' : 'Enter a valid HTTPS map link without a username or password. Paste the full link, or leave it blank.';
+    show(notice, !valid);
+    if (notice.textContent !== message) notice.textContent = message;
+  }
+  if (input) {
+    if (valid) input.removeAttribute('aria-invalid');
+    else {
+      input.setAttribute('aria-invalid', 'true');
+      if (focus) input.focus();
+    }
+  }
+  return valid;
+}
 function formChange(event) {
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name)) return;
   const next = input.value;
   if (state.inv.draft[input.name] === next) return;
   state.inv.draft[input.name] = next;
+  if (input.name === 'mapUrl') ownerMapReady();
   touch();
 }
+
+function boundSaveConflict() {
+  const item = state.saveConflict;
+  return item && item.inv === state.inv && state.user?.emailVerified === true && item.owner === state.user.id ? item : null;
+}
+function conflictFieldAt(control) {
+  if (!(control instanceof HTMLElement)) return '';
+  const row = control.closest('[data-section], [data-ceremony]');
+  if (row?.dataset.section) return 'section:' + row.dataset.section + ':' + control.dataset.field;
+  if (row?.dataset.ceremony) return 'ceremony:' + row.dataset.ceremony + ':' + control.dataset.field;
+  return control.getAttribute('name') || '';
+}
+function conflictTextChoices(item) {
+  if (!item?.draft) return [];
+  const options = [], mine = item.inv.draft, saved = item.draft;
+  const add = (key, label, a, b) => {
+    if (plain(a) !== plain(b)) options.push({ key, label, mine: plain(a), saved: plain(b) });
+  };
+  for (const [key, label] of [['title','Invitation title'], ['celebrants','Names'], ['description','Invitation message'],
+    ['venue','Venue'], ['address','Address']]) add(key, label, mine[key], saved[key]);
+  for (const [group, kind, label, fields] of [
+    ['sections','section','Section',[['title','title'],['text','text']]],
+    ['ceremonies','ceremony','Ceremony',[['title','name'],['venue','venue']]],
+  ]) {
+    const former = new Map((Array.isArray(saved[group]) ? saved[group] : []).map(row => [row.id, row]));
+    for (const [i, row] of (mine[group] || []).entries()) {
+      const other = former.get(row.id);
+      if (!other) continue; // Do not compare against a different or deleted row.
+      for (const [key, name] of fields) add(kind + ':' + row.id + ':' + key, label + ' ' + (i + 1) + ' ' + name, row[key], other[key]);
+    }
+  }
+  return options;
+}
+function selectedConflictText(item = boundSaveConflict()) {
+  return conflictTextChoices(item).find(row => row.key === $('conflict-field')?.value);
+}
+function renderConflictText() {
+  const mine = $('conflict-my-text'), saved = $('conflict-saved-text'), keep = $('conflict-keep-text');
+  if (!mine || !saved || !keep) return;
+  const choice = selectedConflictText();
+  mine.value = choice?.mine || '';
+  saved.value = choice?.saved || '';
+  keep.disabled = !choice?.mine;
+  if (keep.disabled) keep.checked = false;
+}
+function placeSaveConflictCue(focused) {
+  if (!saveConflictCue || !(focused instanceof HTMLElement) || !focused.matches('input,textarea,select,button[type="submit"]') ||
+    !focused.closest('#draft-form, #section-list, #owner-ceremony-list')) return;
+  (focused.closest('label') || focused).after(saveConflictCue);
+  show(saveConflictCue);
+}
+function renderSaveConflict({ placeCue = false } = {}) {
+  const item = boundSaveConflict(), field = $('conflict-field'), keep = $('conflict-keep-text');
+  show($('conflict'), Boolean(item));
+  // Older cached editor markup can still use its explicit reload and overwrite controls.
+  if (!field || !keep || !saveConflictCue) return;
+  const choices = conflictTextChoices(item), selection = field.value;
+  field.replaceChildren(...choices.map(choice => new Option(choice.label, choice.key)));
+  const chosen = choices.find(row => row.key === selection) || choices.find(row => row.key === item?.field) || choices[0];
+  if (chosen) field.value = chosen.key;
+  if (!chosen || field.value !== selection) keep.checked = false;
+  show($('conflict-comparison'), Boolean(chosen));
+  show($('conflict-no-text'), Boolean(item && !chosen));
+  renderConflictText();
+  if (placeCue && item) {
+    placeSaveConflictCue(document.activeElement);
+  } else if (!item) {
+    show(saveConflictCue, false);
+    $('conflict-cue-home')?.append(saveConflictCue);
+  }
+}
+function renderRetainedConflictText() {
+  const retained = state.conflictRetained;
+  const item = retained?.inv === state.inv && state.user?.emailVerified === true && retained.owner === state.user.id ? retained : null;
+  const label = $('conflict-retained-label'), text = $('conflict-retained-text');
+  if (!label || !text) return;
+  label.textContent = item?.label || '';
+  text.value = item?.mine || '';
+  show($('conflict-retained'), Boolean(item));
+}
+
 async function resolveConflict(action) {
   const inv = state.inv;
-  const conflict = state.saveConflict;
+  const conflict = boundSaveConflict();
   if (!inv || !conflict) return;
   if (action === 'overwrite') {
     if (!Number.isInteger(conflict.version)) {
       tell('error', 'The saved version couldn’t be read. Use saved version to reload.');
       return;
     }
-    if (!window.confirm('Replace the newer saved draft with the edits from this tab?')) return;
+    if (!window.confirm('Replace the newer saved draft with the edits from this tab? This replaces the whole invitation, including other changes.')) return;
     inv.version = conflict.version;
     state.saveConflict = null;
-    show($('conflict'), false);
+    renderSaveConflict();
     state.dirty = true;
     await ensureSaved();
   } else {
-    if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?')) return;
-    const remote = unwrap(await api(invitePath(inv.id)), 'invitation');
-    if (state.inv !== inv) return;
+    if (state.uploading) { tell('status', 'Wait for the image upload to finish before using the saved version.'); return; }
+    const kept = $('conflict-keep-text')?.checked ? selectedConflictText(conflict) : null;
+    const warning = kept?.mine ? ' Only the selected text will be kept in this tab for copying.' : '';
+    if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?' + warning)) return;
+    const confirmedDraft = JSON.stringify(inv.draft);
+    const isCurrent = () => state.inv === inv && boundSaveConflict() === conflict;
+    let remote;
+    try { remote = unwrap(await api(invitePath(inv.id)), 'invitation'); }
+    catch (error) { if (!isCurrent()) return; throw error; }
+    // A slow read can no longer act on this draft after another choice or more edits.
+    if (!isCurrent()) return;
+    if (state.uploading || JSON.stringify(inv.draft) !== confirmedDraft) {
+      tell('error', state.uploading
+        ? 'An image upload is still in progress. Your edits are still here. Wait for the upload and choose again.'
+        : 'You made more changes while the saved draft was loading. Your edits are still here. Choose again when ready.');
+      return;
+    }
     if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
     state.dirty = false;
     state.saveConflict = null;
+    if (kept?.mine) state.conflictRetained = { inv, owner: conflict.owner, label: kept.label, mine: kept.mine };
     renderEditor();
+    (kept?.mine ? $('conflict-retained-heading') : $('editor-title')).focus();
   }
 }
 
@@ -475,24 +838,216 @@ function labeledInput(labelText, value, { multiline = false, field = '', type = 
   label.append(input);
   return [label, input];
 }
+function ownerCeremonies() {
+  return state.inv?.draft.templateId === 'naadu' ? state.inv.draft.ceremonies : null;
+}
+function ownerCeremonyIssue(ceremony) {
+  const zone=plain(ceremony.timeZone).trim();
+  if(ceremony.time&&!ceremony.date)return ['date','Choose a date before saving this time.'];
+  if(ceremony.time&&!zone)return ['timeZone','Choose a time zone for this time, such as Asia/Kolkata or UTC.'];
+  if(zone){
+    // Match the canonical ceremony contract; freeform abbreviations and offsets are not named zones.
+    const invalid=['timeZone','Enter a named time zone, such as Asia/Kolkata or UTC.'];
+    if(!/^(?:UTC|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/.test(zone))return invalid;
+    try{new Intl.DateTimeFormat('en',{timeZone:zone});}catch{return invalid;}
+  }
+  return null;
+}
+function ownerCeremonyReady({focus=false}={}) {
+  const box=$('owner-ceremony-error');
+  const items=ownerCeremonies()||[];
+  const rows=$('owner-ceremony-list')?.children;
+  let firstInvalid=null, invalid=false;
+  for(const [index,ceremony] of items.entries()){
+    const issue=ownerCeremonyIssue(ceremony),row=rows?.[index];
+    if(issue)invalid=true;
+    const notice=row?.querySelector('[data-ceremony-issue]');
+    if(!notice)continue;
+    const message=issue?.[1]||'';
+    if(notice.textContent!==message)notice.textContent=message;
+    show(notice,Boolean(issue));
+    for(const field of ['date','timeZone']){
+      const input=row.querySelector('[data-field="'+field+'"]');
+      if(!input)continue;
+      if(issue?.[0]===field){
+        input.setAttribute('aria-invalid','true');
+        input.setAttribute('aria-describedby',notice.id);
+        firstInvalid??=input;
+      }else{
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+      }
+    }
+  }
+  if(box){
+    const message=invalid?'Check the messages in your ceremony list before saving.':'';
+    if(box.textContent!==message)box.textContent=message;
+    show(box,invalid);
+  }
+  // Autosave may report a problem but should not interrupt typing elsewhere.
+  if(focus)firstInvalid?.focus();
+  return !invalid;
+}
+function renderOwnerCeremonies(focusId) {
+  const panel=$('owner-ceremony-panel'),list=$('owner-ceremony-list'),add=$('owner-add-ceremony');
+  if(!panel||!list||!add)return;
+  const movement=$('owner-ceremony-move-status');
+  if(movement)movement.textContent='';
+  const items=ownerCeremonies();
+  show(panel,Boolean(items));list.replaceChildren();
+  if(!items){ownerCeremonyReady();return;}
+  const limit=Number(panel.dataset.limit);
+  add.disabled=!Number.isSafeInteger(limit)||limit<1||items.length>=limit;
+  for(const [index,entry] of items.entries()){
+    const n=index+1,row=element('li');row.dataset.ceremony=entry.id;
+    const field=(label,key,type='text',limit=160)=>labeledInput('Ceremony '+n+' '+label,entry[key],{field:key,type,limit})[0];
+    const zone=field('time zone','timeZone','text',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
+    const toggle=element('label',null,'studio-check'), check=element('input');
+    check.type='checkbox';check.checked=entry.enabled===true;check.dataset.field='enabled';
+    toggle.append(check,document.createTextNode('Show ceremony '+n));
+    const actions=element('div',null,'studio-actions');
+    const btn=(label,action,disabled=false)=>{
+      const b=element('button',label,'studio-button');b.type='button';b.dataset.ceremonyAction=action;b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);actions.append(b);
+    };
+    btn('Move up','up',index===0);btn('Move down','down',index===items.length-1);btn('Remove','remove');
+    const issue=element('p',null,'studio-notice studio-error');
+    issue.id='owner-ceremony-issue-'+n;issue.dataset.ceremonyIssue='';issue.hidden=true;
+    row.append(field('name','title'),field('date','date','date'),zone,field('time','time','time'),field('venue','venue','text',260),toggle,issue,actions);
+    list.append(row);
+  }
+  if(!items.length)list.append(element('li','No ceremonies yet.','studio-small'));
+  ownerCeremonyReady();
+  if(focusId!==undefined)([...list.children].find(li=>li.dataset.ceremony===focusId)?.querySelector('[data-field="title"]')||add).focus();
+}
+function ownerCeremonyChange(event) {
+  const input=event.target, row=input.closest('[data-ceremony]'), field=input.dataset.field;
+  const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
+  if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
+  const value=field==='enabled'?input.checked:input.value;
+  if(entry[field]!==value){entry[field]=value;ownerCeremonyReady();touch();}
+}
+function ownerCeremonyAction(event) {
+  const button=event.target.closest('button[data-ceremony-action]'), items=ownerCeremonies();
+  if(!button||button.disabled||!items)return;
+  const id=button.closest('[data-ceremony]')?.dataset.ceremony, index=items.findIndex(x=>x.id===id);
+  if(index<0)return;
+  const action=button.dataset.ceremonyAction;
+  let focus=id;
+  if(action==='remove'){
+    if(!window.confirm('Remove this ceremony from your draft?'))return;
+    items.splice(index,1);focus=items[Math.min(index,items.length-1)]?.id||'';
+  }else if(action==='up'||action==='down'){
+    const next=index+(action==='up'?-1:1);
+    if(next<0||next>=items.length)return;
+    [items[index],items[next]]=[items[next],items[index]];
+    touch();renderOwnerCeremonies();
+    const row=[...$('owner-ceremony-list').children].find(li=>li.dataset.ceremony===id);
+    const primary=row?.querySelector('[data-ceremony-action="'+action+'"]');
+    const alternate=row?.querySelector('[data-ceremony-action="'+(action==='up'?'down':'up')+'"]');
+    (primary&&!primary.disabled?primary:alternate)?.focus();
+    const movement=$('owner-ceremony-move-status');
+    if(movement)movement.textContent='Ceremony moved to position '+(next+1)+' of '+items.length+'.';
+    return;
+  }else return;
+  touch();renderOwnerCeremonies(focus);
+}
+function addOwnerCeremony() {
+  const items=ownerCeremonies(), limit=Number($('owner-ceremony-panel').dataset.limit);
+  if(!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit)return;
+  const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
+  touch();renderOwnerCeremonies(id);
+}
 function renderCover() {
   const has = Boolean(state.inv?.draft.coverImageAssetId);
   $('cover-status').textContent = has ? 'Cover image attached.' : 'No cover image attached.';
   show($('cover-remove'), has);
 }
 function sectionFinder(id) { return state.inv?.draft.sections.find((s) => s.id === id); }
-function renderSections() {
+let imageUploadFeedback = null;
+function renderImageUploadControls() {
+  const feedback = imageUploadFeedback?.inv === state.inv ? imageUploadFeedback : null;
+  const update = (input, notice, sectionId) => {
+    if (!input || !notice) return;
+    input.disabled = state.uploading > 0;
+    const item = feedback?.sectionId === sectionId ? feedback : null;
+    show(notice, Boolean(item));
+    notice.classList.toggle('studio-error', item?.error === true);
+    const message = item?.message || '';
+    if (notice.textContent !== message) notice.textContent = message;
+  };
+  update($('cover-file'), $('cover-upload-feedback'), '');
+  for (const card of $('section-list')?.children || []) {
+    update(card.querySelector('[data-field="file"]'), card.querySelector('[data-image-upload-feedback]'), card.dataset.section);
+  }
+}
+function showImageUploadFeedback(inv, sectionId, message, error = false) {
+  if (state.inv !== inv) return;
+  imageUploadFeedback = { inv, sectionId, message, error };
+  renderImageUploadControls();
+}
+function imageUploadError(error) {
+  if (error instanceof ApiError) {
+    if (error.status === 413) return 'This image is too large. Choose a smaller file.';
+    if (error.status === 415) return 'We couldn’t read this image or its dimensions are not supported. Choose a valid JPEG, PNG or WebP, or try a smaller copy.';
+    if (error.status === 409 && error.data?.error === 'image_limit') {
+      return 'This invitation has reached its stored image limit. Removing a photo from the draft won’t make room for another upload.';
+    }
+  }
+  return publicError(error, 'Image upload didn’t finish. Choose the file again to retry.');
+}
+// Last deletion is private to this mounted draft and tab. Never store it across
+// sessions or apply it to a freshly fetched version of the invitation.
+let removedSection = null;
+function currentSectionUndo() {
+  return removedSection && removedSection.inv === state.inv && state.user?.emailVerified === true &&
+    removedSection.owner === state.user.id ? removedSection : null;
+}
+function renderSectionUndo() {
+  const entry = currentSectionUndo(), status = $('section-undo-status');
+  if (status) status.textContent = entry ? 'Section deleted. You can undo it in this tab before leaving this invitation.' : '';
+  show($('section-undo'), Boolean(entry));
+}
+function undoSectionDeletion() {
+  const entry = currentSectionUndo();
+  if (!entry) return;
+  if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
+  const { section, beforeId, afterId, index } = entry;
+  const sections = state.inv.draft.sections;
+  if (sections.length >= maxDraftSections) { tell('error', 'There is no room to restore this section. An invitation can have up to 32 sections.'); return; }
+  if (sections.some(s => s.id === section.id)) { removedSection = null; renderSectionUndo(); return; }
+  const before = sections.findIndex(s => s.id === beforeId), after = sections.findIndex(s => s.id === afterId);
+  // Reinsert near surviving neighbors without reverting later edits or moves.
+  const position = after >= 0 && before < after ? after : before >= 0 && after < 0 ? before + 1 : Math.min(index, sections.length);
+  sections.splice(position, 0, section);
+  removedSection = null;
+  touch(); renderSections();
+  const restored = [...$('section-list').children].find(li => li.dataset.section === section.id);
+  restored?.querySelector('[data-field="title"]')?.focus();
+  tell('status', 'Section restored to your draft.');
+}
+let draggedSection = null;
+function renderSections({ resetUndo = false } = {}) {
+  draggedSection = null;
+  if (resetUndo) removedSection = null;
+  renderSectionUndo();
+  const movement = $('section-move-status');
+  if (movement) movement.textContent = '';
   const list = $('section-list');
   list.replaceChildren();
+  const sections = state.inv?.draft.sections || [];
+  const atLimit = sections.length >= maxDraftSections;
+  show($('section-copy-limit'), atLimit && sections.some(sec => copyableSectionTypes.has(sec.type)));
   if (!state.inv) return;
-  const sections = state.inv.draft.sections;
   for (const [index, sec] of sections.entries()) {
     const id = sec.id;
     const card = element('li');
     card.dataset.section = id;
     const heading = element('p');
     heading.append(element('strong', sectionNames[sec.type] || 'Section'));
-    if (sec.enabled === false) heading.append(document.createTextNode(' · hidden'));
+    const visibility = element('span', ' · hidden');
+    visibility.dataset.sectionVisibility = '';
+    show(visibility, sec.enabled === false);
+    heading.append(visibility);
     const [titleLabel, title] = labeledInput('Section title', sec.title, { field: 'title' });
     const [textLabel, input] = labeledInput('Section text', sec.text, { multiline: true, field: 'text', limit: 1500 });
     title.setAttribute('aria-label', 'Section ' + (index + 1) + ' title');
@@ -504,12 +1059,42 @@ function renderSections() {
     enabled.dataset.field = 'enabled';
     enabledLabel.append(enabled, document.createTextNode('Show this section'));
     const row = element('div', null, 'studio-actions');
+    row.tabIndex = -1;
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Section ' + (index + 1) + ' actions');
     const up = sectionButton('Move up', 'section-up', id);
     const down = sectionButton('Move down', 'section-down', id);
-    const remove = sectionButton('Remove', 'section-remove', id);
+    const remove = sectionButton('Delete section', 'section-remove', id);
     up.disabled = index === 0;
     down.disabled = index === sections.length - 1;
-    row.append(up, down, remove);
+    up.setAttribute('aria-label', 'Move up section ' + (index + 1));
+    down.setAttribute('aria-label', 'Move down section ' + (index + 1));
+    if (sections.length > 1) {
+      const grip = element('span', 'Drag to reorder', 'studio-drag-grip');
+      grip.draggable = true;
+      grip.dataset.dragSection = id;
+      grip.title = 'Drag onto another editable section to take its position, or use Move up and Move down.';
+      heading.append(grip);
+    }
+    row.append(up, down);
+    if (copyableSectionTypes.has(sec.type)) {
+      const duplicate = sectionButton('Duplicate section', 'section-duplicate', id);
+      duplicate.setAttribute('aria-label', 'Duplicate section ' + (index + 1));
+      duplicate.disabled = atLimit;
+      if (atLimit) duplicate.setAttribute('aria-describedby', 'section-copy-limit');
+      row.append(duplicate);
+    }
+    row.append(remove);
+    // Visual feedback for long lists. The existing save status remains the only live region.
+    const saveLabel = element('span', null, 'studio-small studio-section-save-state');
+    saveLabel.dataset.sectionSaveState = '';
+    saveLabel.setAttribute('aria-hidden', 'true');
+    setSectionSaveLabel(saveLabel, $('save-state').textContent);
+    const retry = element('button', 'Retry saving', 'studio-button studio-section-save-retry');
+    retry.type = 'submit';
+    retry.setAttribute('form', 'draft-form');
+    retry.dataset.sectionSaveRetry = '';
+    row.append(saveLabel, retry);
     card.append(heading, titleLabel, textLabel, enabledLabel);
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
       if (sec.type === 'gallery') {
@@ -535,13 +1120,20 @@ function renderSections() {
       file.type = 'file';
       file.accept = 'image/jpeg,image/png,image/webp';
       file.dataset.field = 'file';
+      const feedback = element('p', null, 'studio-small');
+      feedback.id = 'section-upload-feedback-' + (index + 1);
+      feedback.dataset.imageUploadFeedback = '';
+      feedback.setAttribute('role', 'status');
+      feedback.hidden = true;
+      file.setAttribute('aria-describedby', feedback.id);
       fileLabel.append(file);
-      card.append(fileLabel);
+      card.append(fileLabel, feedback);
     }
     card.append(row);
     list.append(card);
   }
   if (!sections.length) list.append(element('li', 'No sections yet.', 'studio-small'));
+  renderImageUploadControls();
 }
 function sectionChange(event) {
   const target = event.target;
@@ -554,6 +1146,7 @@ function sectionChange(event) {
     touch();
   } else if (field === 'enabled' && Boolean(sec.enabled !== false) !== target.checked) {
     sec.enabled = target.checked;
+    show(target.closest('[data-section]')?.querySelector('[data-section-visibility]'), !sec.enabled);
     touch();
   } else if (field === 'gallery-alt') {
     const i = Number(target.dataset.index);
@@ -564,19 +1157,44 @@ function sectionChange(event) {
     void uploadFile(file, id);
   }
 }
+function duplicateDraftSection(sections, index) {
+  const source = sections[index];
+  if (!source || !copyableSectionTypes.has(source.type)) return;
+  if (sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (state.uploading) { tell('status', 'Wait for the image upload to finish before duplicating a section.'); return; }
+  let id;
+  do { id = uid(); } while (sections.some(section => section.id === id));
+  // Copy canonical content only. Photo objects and captions are independent;
+  // existing asset IDs still refer to media already owned by this same draft.
+  const copy = { id, type: source.type, enabled: false, title: source.title, text: source.text,
+    imageAssetId: source.imageAssetId, imageAlt: source.imageAlt,
+    images: (source.images || []).map(({ assetId, alt }) => ({ assetId, alt })) };
+  sections.splice(index + 1, 0, copy);
+  touch();
+  renderSections();
+  const card = [...$('section-list').children].find(li => li.dataset.section === id);
+  card?.querySelector('[data-field="title"]')?.focus();
+  const status = $('section-move-status');
+  if (status) status.textContent = 'Section duplicated at position ' + (index + 2) + '. The copy is hidden.';
+}
 function changeSections(action, id, index) {
   const sections = state.inv?.draft.sections;
   if (!sections) return;
   const i = sections.findIndex((s) => s.id === id);
   if (i < 0) return;
+  if (action === 'section-duplicate') { duplicateDraftSection(sections, i); return; }
   let to = i;
   const sec = sections[i];
   if (action === 'section-up' && i > 0) to = i - 1;
   else if (action === 'section-down' && i + 1 < sections.length) to = i + 1;
+  else if (action === 'section-drop' && Number.isInteger(index) && index >= 0 && index < sections.length && index !== i) to = index;
   else if (action === 'section-image-remove') sec.imageAssetId = '';
   else if (action === 'gallery-remove' && sec.images?.[index]) sec.images.splice(index, 1);
   else if (action === 'section-remove') {
-    if (!window.confirm('Remove this section from your draft?')) return;
+    if (state.uploading) { tell('status', 'Wait for the image upload to finish before deleting a section.'); return; }
+    if (!window.confirm('Delete this section from the draft? To keep it without showing it, uncheck Show this section instead.')) return;
+    removedSection = { inv: state.inv, owner: state.user?.id, section: clone(sec), index: i,
+      beforeId: sections[i - 1]?.id, afterId: sections[i + 1]?.id };
     sections.splice(i, 1);
     to = -1;
   } else {
@@ -585,7 +1203,21 @@ function changeSections(action, id, index) {
   if (to >= 0 && to !== i) sections.splice(to, 0, ...sections.splice(i, 1));
   touch();
   renderSections();
+  if (to === -1 && currentSectionUndo() && $('undo-section-delete')) {
+    $('undo-section-delete').focus();
+    return;
+  }
   const card = [...$('section-list').children].find((li) => li.dataset.section === id);
+  if (card && to >= 0 && to !== i) {
+    // The row just moved and was re-rendered. Keep the user's keyboard action on
+    // that same section; if it reached the end, focus its remaining valid action.
+    const up = card.querySelector('[data-action="section-up"]'), down = card.querySelector('[data-action="section-down"]');
+    const moved = to < i ? up : down, alternate = to < i ? down : up;
+    (moved && !moved.disabled ? moved : alternate)?.focus();
+    const status = $('section-move-status');
+    if (status) status.textContent = 'Section moved to position ' + (to + 1) + ' of ' + sections.length + '.';
+    return;
+  }
   (card?.querySelector('[data-field="title"]') || $('add-section').elements.namedItem('type')).focus();
 }
 function addSection(event) {
@@ -593,7 +1225,7 @@ function addSection(event) {
   if (!state.inv) return;
   const type = plain(getForm(event.currentTarget).type);
   if (!sectionNames[type]) return;
-  if (state.inv.draft.sections.length >= 32) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (state.inv.draft.sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
   const id = uid();
   state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
   touch();
@@ -606,18 +1238,21 @@ async function uploadFile(file, sectionId = '') {
   const section = sectionFinder(sectionId);
   if (sectionId && !section) return;
   if (section?.type === 'gallery' && (section.images?.length ?? 0) >= 12) {
-    tell('error', 'A gallery can contain up to 12 photos.');
+    showImageUploadFeedback(inv, sectionId, 'A gallery can contain up to 12 photos.', true);
     return;
   }
   const used = new Set([inv.draft.coverImageAssetId, ...inv.draft.sections.flatMap((s) => [s.imageAssetId, ...(s.images ?? []).map((im) => im.assetId)])].filter(Boolean));
   const replacing = sectionId ? section?.type !== 'gallery' && section?.imageAssetId : inv.draft.coverImageAssetId;
-  if (!replacing && used.size >= 48) { tell('error', 'This draft already uses the maximum number of images.'); return; }
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    tell('error', 'Choose a JPEG, PNG or WebP image.');
+  if (!replacing && used.size >= 48) {
+    showImageUploadFeedback(inv, sectionId, 'This draft already uses the maximum number of images.', true);
+    return;
+  }
+  if (!file.size || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    showImageUploadFeedback(inv, sectionId, 'Choose a nonempty JPEG, PNG or WebP image.', true);
     return;
   }
   state.uploading++;
-  tell('status', 'Uploading image…');
+  showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
     const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
       method: 'POST', body: file, headers: { 'Content-Type': file.type },
@@ -626,6 +1261,12 @@ async function uploadFile(file, sectionId = '') {
     if (!id) throw new ApiError(502, {});
     const liveSection = sectionId ? sectionFinder(sectionId) : null;
     if (state.inv !== inv || (sectionId && !liveSection)) return;
+    // An explicit removal while the replacement was uploading is a newer edit.
+    // Do not attach the late response or initiate another upload, save or deletion.
+    if (replacing && replacing !== (liveSection ? liveSection.imageAssetId : inv.draft.coverImageAssetId)) {
+      showImageUploadFeedback(inv, sectionId, 'Replacement not attached. You changed the image while it was uploading.');
+      return;
+    }
     if (liveSection?.type === 'gallery') {
       liveSection.images ||= [];
       liveSection.images.push({ assetId: id, alt: '' });
@@ -637,17 +1278,18 @@ async function uploadFile(file, sectionId = '') {
     touch();
     renderCover();
     if (sectionId) renderSections();
-    tell('status', 'Image uploaded. Saving your draft…');
+    showImageUploadFeedback(inv, sectionId, 'Image added to the draft. Check Save status for confirmation.');
   } catch (error) {
-    tell('status', '');
-    tell('error', publicError(error, 'Image upload didn’t finish. Try again with a JPEG, PNG or WebP image.'));
-  } finally { state.uploading--; }
+    showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
+  } finally {
+    state.uploading--;
+    renderImageUploadControls();
+  }
 }
 
-function linkLine(parent, label, url, subtitle = '') {
+function linkLine(parent, label, url, subtitle = '', li = element('li')) {
   const href = safeLocalUrl(url);
   if (!href) return;
-  const li = element('li');
   const a = element('a', label);
   a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
   const b = element('button', 'Copy link', 'studio-button');
@@ -660,21 +1302,58 @@ function formatTime(date) {
   const d = new Date(date);
   return Number.isFinite(d.valueOf()) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '';
 }
-function renderPreviews() {
+const previewWithdrawals = new WeakMap();
+const previewGrantId = (value) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(plain(value));
+const previewRevoked = (p) => Boolean(p.revokedAt || p.revoked);
+const previewExpired = (p) => new Date(p.expiresAt || p.expires_at).valueOf() <= Date.now();
+function previewWithdrawalState(inv) {
+  if (!previewWithdrawals.has(inv)) previewWithdrawals.set(inv, new Map());
+  return previewWithdrawals.get(inv);
+}
+function renderPreviews({ focusId, focusAction } = {}) {
   show($('share-disabled'), !state.features.sharedPreviewsEnabled);
   show($('share-preview'), state.features.sharedPreviewsEnabled && Boolean(state.inv));
   const list = $('preview-list');
-  list.replaceChildren();
-  if (!state.inv) return;
-  for (const p of state.previews) {
-    const expiresAt = p.expiresAt || p.expires_at;
-    const date = formatTime(expiresAt);
-    if (p.revokedAt || p.revoked || (date && new Date(expiresAt).valueOf() <= Date.now())) {
-      list.append(element('li', p.revokedAt || p.revoked ? 'Preview no longer available.' : 'Preview expired.', 'studio-small'));
+  const previousFocus = document.activeElement;
+  const focusedRow = previousFocus?.closest('#preview-list li[data-preview-id]');
+  focusId ||= focusedRow?.dataset.previewId;
+  focusAction ||= focusedRow?.contains(previousFocus) ? previousFocus.dataset.action : '';
+  const withdrawals = previewWithdrawals.get(state.inv);
+  const fragment = document.createDocumentFragment();
+  let focusTarget;
+  if (state.inv && state.features.sharedPreviewsEnabled) for (const p of state.previews) {
+    const date = formatTime(p.expiresAt || p.expires_at);
+    const withdrawn = previewRevoked(p);
+    const row = element('li');
+    if (previewGrantId(p.id)) row.dataset.previewId = p.id;
+    if (withdrawn || previewExpired(p)) {
+      row.className = 'studio-small';
+      row.textContent = withdrawn ? 'Preview withdrawn.' : 'Preview expired.';
+      if (withdrawn) row.tabIndex = -1;
+      fragment.append(row);
     } else {
-      linkLine(list, 'Open shareable preview', p.url, date ? 'Expires ' + date : '');
+      if (!safeLocalUrl(p.url)) continue;
+      linkLine(fragment, 'Open shareable preview', p.url, date ? 'Expires ' + date : '', row);
+      if (state.user?.emailVerified === true && row.dataset.previewId) {
+        const control = element('button', 'Withdraw link', 'studio-button');
+        control.type = 'button'; control.dataset.action = 'withdraw-preview'; control.dataset.id = p.id;
+        const message = withdrawals?.get(p.id);
+        if (message?.pending) control.setAttribute('aria-disabled', 'true');
+        if (message) {
+          const details = element('span', message.text, message.pending ? 'studio-small' : 'studio-small studio-error');
+          details.id = 'preview-withdraw-' + p.id;
+          details.setAttribute('role', 'status');
+          control.setAttribute('aria-describedby', details.id);
+          row.append(control, details);
+        } else row.append(control);
+      }
+    }
+    if (row.dataset.previewId && row.dataset.previewId === focusId) {
+      focusTarget = withdrawn ? row : focusAction ? row.querySelector('[data-action="' + focusAction + '"]') : row.querySelector('a');
     }
   }
+  list.replaceChildren(fragment);
+  focusTarget?.focus({ preventScroll: true });
 }
 async function refreshPreviews(reportError = true) {
   const inv = state.inv;
@@ -682,11 +1361,58 @@ async function refreshPreviews(reportError = true) {
   try {
     const data = await api(invitePath(inv.id) + '/previews');
     if (state.inv !== inv) return;
-    state.previews = Array.isArray(data) ? data : (data?.previews || []);
+    const current = state.previews;
+    const incoming = Array.isArray(data) ? data : (data?.previews || []);
+    // A list read begun before a confirmed withdrawal may return an old row.
+    // Withdrawal is irreversible for one grant; never put its controls back.
+    state.previews = incoming.map(p => {
+      const revoked = current.find(earlier => earlier.id === p.id && previewRevoked(earlier));
+      return revoked && !previewRevoked(p) ? revoked : p;
+    });
     renderPreviews();
   } catch (error) {
-    if (reportError) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
+    if (reportError && state.inv === inv) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
   }
+}
+async function withdrawPreview(trigger) {
+  const inv = state.inv, user = state.user, id = trigger.dataset.id;
+  if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || !previewGrantId(id)) return;
+  const grant = state.previews.find(p => p.id === id);
+  const withdrawals = previewWithdrawalState(inv);
+  if (!grant || previewRevoked(grant) || previewExpired(grant) || withdrawals.get(id)?.pending) return;
+  const expires = formatTime(grant.expiresAt || grant.expires_at);
+  const context = expires ? ' (expires ' + expires + ')' : '';
+  if (!window.confirm('Withdraw this preview link? This stops future access through this link' + context
+    + '. Other links and copies already saved are not affected.')) return;
+  const row = trigger.closest('li');
+  const preserveFocus = () => row?.contains(document.activeElement) || document.activeElement?.closest('#preview-list li')?.dataset.previewId === id;
+  const sameOwner = () => state.user === user && state.inv === inv && state.features.sharedPreviewsEnabled;
+  const repaint = () => renderPreviews(preserveFocus() ? { focusId: id, focusAction: 'withdraw-preview' } : {});
+  withdrawals.set(id, { pending: true, text: 'Withdrawing link…' });
+  repaint();
+  const path = invitePath(inv.id) + '/previews';
+  let confirmed = false;
+  let revokedAt;
+  try {
+    const result = await api(path + '/' + encodeURIComponent(id), { method: 'DELETE' });
+    confirmed = result?.revoked === true;
+  } catch { /* The request may have committed before the response was lost. */ }
+  if (!confirmed && sameOwner()) {
+    try {
+      const data = await api(path);
+      const matched = Array.isArray(data?.previews) ? data.previews.find(p => p?.id === id) : null;
+      revokedAt = matched?.revokedAt;
+      confirmed = Number.isSafeInteger(revokedAt) && revokedAt > 0;
+    } catch { /* Keep withdrawal explicitly unconfirmed. */ }
+  }
+  if (!sameOwner()) { withdrawals.delete(id); return; }
+  if (confirmed) {
+    withdrawals.delete(id);
+    state.previews = state.previews.map(p => p.id === id ? { ...p, ...(revokedAt ? { revokedAt } : { revoked: true }) } : p);
+  } else {
+    withdrawals.set(id, { pending: false, text: 'Couldn’t confirm withdrawal. Choose Withdraw link to try again.' });
+  }
+  repaint();
 }
 async function sharePreview(event) {
   event.preventDefault();
@@ -715,20 +1441,74 @@ async function sharePreview(event) {
 
 function orderInviteId(order) { return plain(order?.invitationId ?? order?.invitation_id ?? order?.invitation?.id); }
 function orderId(order) { return plain(order?.orderId ?? order?.order_id ?? order?.id); }
+// Existing orders carry their own server-frozen quote, independent of today's catalogue.
+function sandboxQuote(value) {
+  return value?.currency === 'INR' && Number.isSafeInteger(value.amountPaisa) && value.amountPaisa > 0
+    ? { currency: value.currency, amountPaisa: value.amountPaisa } : null;
+}
+function checkoutStatus(order) { return plain(order?.status || order?.orderStatus || order?.order_status).toLowerCase(); }
+function resumableCheckout(order) {
+  return !order?.resumeBlocked && ['creating', 'active'].includes(checkoutStatus(order)) && Boolean(orderId(order));
+}
 function serverPaid(order) {
   if (!order) return false;
-  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
+  const status = checkoutStatus(order);
   return order.entitled === true || order.paid === true || order.paymentVerified === true || ['paid', 'verified_paid'].includes(status);
 }
 function showPaymentState(order, scoped = true) {
   const notice = $('payment-status');
   if (!order) { show(notice, false); return; }
-  const status = plain(order.status || order.orderStatus || order.order_status).toLowerCase();
-  const text = serverPaid(order) ? 'Payment confirmed.' : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
-    ? 'Payment hasn’t been confirmed. You can start a new checkout if it is available.' : 'Payment isn’t confirmed yet. Check its status before publishing.';
+  const status = checkoutStatus(order);
+  const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
+    : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
+    : order.resumeBlocked ? 'Checkout for this order is unavailable. You can still check its payment status.'
+    : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
+    : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
+      ? 'This checkout ended without a confirmed payment. Check an expected payment before starting another checkout.'
+      : 'Payment is still being checked. Do not start another checkout.';
   if (!scoped) { tell('status', text); return; }
   notice.textContent = text;
   show(notice);
+}
+function retryablePublication(p) {
+  return p?.pending?.kind === 'live' && p.pending.work_state === 'retry' && Number.isSafeInteger(p.pending.generation);
+}
+function canReviewCorrection() {
+  const p = state.publication;
+  return Boolean(state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+    && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
+}
+function renderPublicationCorrection() {
+  const trigger = $('review-publication-correction');
+  if (!trigger) return;
+  const eligible = canReviewCorrection();
+  const review = state.correctionReview;
+  const p = state.publication;
+  const open = eligible && review?.inv === state.inv && review?.version === state.inv?.version
+    && review?.generation === p?.pending?.generation;
+  show(trigger, eligible);
+  trigger.setAttribute('aria-expanded', String(open));
+  show($('publication-correction'), open);
+  if (!open) {
+    state.correctionReview = null;
+    return;
+  }
+  const preview = '/preview/' + encodeURIComponent(review.inv.id) + '/';
+  $('purchased-correction-preview').href = preview + 'checkout/' + p.checkoutOrderId + '/';
+  $('saved-correction-preview').href = preview + '?correction=' + review.version;
+}
+async function reviewPublicationCorrection() {
+  if (!canReviewCorrection() || !invitationTitlePresent()) return;
+  const inv = state.inv, generation = state.publication.pending.generation;
+  if (!(await ensureSaved()) || inv !== state.inv || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
+  const version = inv.version;
+  const saved = unwrap(await api(invitePath(inv.id)), 'invitation');
+  if (inv !== state.inv || inv.version !== version || state.dirty || state.flight
+    || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
+  if (saved?.id !== inv.id || Number(saved.version) !== version) throw new ApiError(409, { error: 'publication-correction-changed' });
+  state.correctionReview = { inv, generation, version };
+  renderPublicationCorrection();
+  $('publication-correction-title').focus();
 }
 function renderPublication() {
   const inv = state.inv;
@@ -741,23 +1521,66 @@ function renderPublication() {
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
   show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
-  show($('checkout'), Boolean(inv) && state.features.checkoutEnabled && !paid);
-  const price = state.features.sandboxPrice;
+  const resume = matches && resumableCheckout(state.order);
+  const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
+  const checkoutForm = $('checkout');
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !state.returnedPaymentPhase
+    && !paid && !state.paymentCheckNeedsRetry);
+  checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
+  const phone = checkoutForm.elements.namedItem('customerPhone');
+  const askPhone = !resume || checkoutStatus(state.order) === 'creating';
+  show(phone.closest('label'), askPhone);
+  phone.required = askPhone;
+  phone.disabled = !askPhone;
+  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
   $('sandbox-price').textContent = price
-    ? 'Sandbox test only: ' + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
-    : '';
-  show($('refresh-payment'), Boolean(matches && orderId(state.order) && !paid));
-  show($('publish'), Boolean(inv) && paid);
-  $('publish').textContent = live ? 'Republish saved changes' : 'Publish invitation';
-  const pending = Boolean(p?.pending);
+    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
+    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
+  const pending = p?.pending;
+  const retry = retryablePublication(p);
+  show($('publish'), Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
+  $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
-  status.textContent = pending ? (live ? 'Your new version is being published. The current link remains available.' : 'Your invitation is being published. Check the status to get the link.')
+  status.textContent = state.publicationUncertain
+    ? 'The current publishing status is not confirmed. Check it again before sharing or retrying.'
+    : canReviewCorrection()
+    ? 'Payment is confirmed. A photo in the purchased version is unavailable. After replacing or removing it, review a corrected version. Nothing has been published.'
+    : retry
+    ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.')
+    : pending?.kind === 'tombstone' ? 'Your request to take the invitation offline is pending.'
+    : pending ? (live ? 'Your new version is being published. The current link still shows the last published version.' : 'Your invitation is being published. Check the status to get the link.')
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
-    : p?.state === 'unpublished' ? 'Your invitation is not public.' : '';
+    : p?.state === 'unpublished' ? 'Your invitation is not public.'
+    : p?.entitled && !live ? 'Payment is confirmed. You do not need to pay again.' : '';
   show(status, Boolean(status.textContent));
-  show($('refresh-publication'), Boolean(inv) && (paid || pending));
-  if (live) linkLine(list, 'Open permanent invitation', publishedURL);
+  show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
+  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
+  const checkoutOrder = matches ? orderId(state.order) : '';
+  if (/^shv_[a-f0-9]{32}$/.test(checkoutOrder)) {
+    const path = '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
+    const item = element('li'), link = element('a', 'Preview checkout version (private)');
+    link.href = path; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    item.append(link, element('span', 'The version saved for this checkout, not your latest draft.', 'studio-small'));
+    list.append(item);
+  }
   showPaymentState(matches ? state.order : null);
+  renderPublicationCorrection();
+}
+function acceptPublicationStatus(data) {
+  const latest = unwrap(data, 'publication');
+  if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
+  state.publication = latest;
+  state.publicationUncertain = false;
+  renderPublication();
+  return latest;
+}
+function holdUnconfirmedPublication() {
+  const focus = document.activeElement;
+  state.publicationUncertain = true;
+  renderPublication();
+  if (focus === $('publish') || focus === document.body) $('refresh-publication').focus();
+  tell('error', 'The publishing status couldn’t be confirmed. Check publishing status before sharing or retrying. No extra payment is needed.');
 }
 async function refreshPublication(reportError = true) {
   const inv = state.inv;
@@ -765,11 +1588,30 @@ async function refreshPublication(reportError = true) {
   try {
     const data = await api(invitePath(inv.id) + '/publication');
     if (state.inv !== inv) return;
-    state.publication = unwrap(data, 'publication');
-    if (!state.order && data?.order && orderInviteId(data.order) === inv.id) state.order = data.order;
-    renderPublication();
+    return acceptPublicationStatus(data);
   } catch (error) {
-    if (reportError && !(error instanceof ApiError && error.status === 404)) tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
+    if (!reportError || state.inv !== inv) return;
+    if (state.publicationUncertain && ![401, 403].includes(error?.status)) {
+      tell('error', 'Publishing status is still unavailable. Check again before sharing or retrying.');
+    } else if (!(error instanceof ApiError && error.status === 404)) {
+      tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
+    }
+  }
+}
+async function refreshCheckout(reportError = true) {
+  const inv = state.inv, before = state.order;
+  if (!inv) return;
+  try {
+    const data = await api(invitePath(inv.id) + '/orders');
+    if (state.inv !== inv || state.order !== before) return;
+    if (!(data && Object.hasOwn(data, 'order'))
+        || (data.order !== null && (!orderId(data.order) || orderInviteId(data.order) !== inv.id))) throw new ApiError(502, {});
+    state.order = data.order;
+    state.orderChecked = true;
+    renderPublication();
+    return true;
+  } catch (error) {
+    if (reportError && state.inv === inv) tell('error', 'Checkout status couldn’t be checked. Please try checking again before starting payment.');
   }
 }
 let cashfreeLoader;
@@ -791,15 +1633,60 @@ function loadCashfree() {
   }).catch((e) => { cashfreeLoader = null; throw e; });
   return cashfreeLoader;
 }
+function setCheckoutPhoneError(message = '') {
+  const phone = $('checkout').elements.namedItem('customerPhone');
+  const notice = $('checkout-phone-error');
+  if (message) phone.setAttribute('aria-invalid', 'true');
+  else phone.removeAttribute('aria-invalid');
+  notice.textContent = message;
+  show(notice, Boolean(message));
+}
 async function checkout(event) {
   event.preventDefault();
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    if (!inv || !state.features.checkoutEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
+    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
+        || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
+    const resume = resumableCheckout(prior);
+    if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
+        || !invitationTitlePresent() || !(await ensureSaved()))) return;
+    if (state.inv !== inv) return;
+    const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
+    if (!displayedQuote) { tell('error', 'The checkout amount is unavailable. Check payment status before paying.'); return; }
+    const phone = form.elements.namedItem('customerPhone');
+    const enteredPhone = phone.value;
     const customerPhone = plain(getForm(form).customerPhone).trim();
-    if (!customerPhone) return;
-    const data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: { customerPhone } });
+    if ((!resume || checkoutStatus(prior) === 'creating') && !customerPhone) return;
+    setCheckoutPhoneError();
+    let data;
+    try {
+      data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
+        customerPhone, ...(resume ? { resumeOrderId: orderId(prior) } : {}),
+      } });
+    } catch (error) {
+      if (state.inv !== inv) return;
+      const recoveryFocus = document.activeElement;
+      state.orderChecked = false;
+      renderPublication();
+      const readbackConfirmed = await refreshCheckout(false);
+      if (state.inv !== inv) return;
+      const confirmedNoOrder = !prior && !resume && readbackConfirmed && state.order === null;
+      if (confirmedNoOrder && error instanceof ApiError && error.status === 400 && error.data.error === 'CUSTOMER_PHONE_INVALID') {
+        if (phone.value !== enteredPhone || form.hidden || phone.disabled) return;
+        setCheckoutPhoneError('Enter a 10-digit phone number. You can include +91.');
+        const active = document.activeElement;
+        if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
+        return;
+      }
+      const canFixPhoto = confirmedNoOrder
+        && error instanceof ApiError && error.status === 409 && error.data.error === 'CHECKOUT_MEDIA_UNAVAILABLE';
+      tell('error', canFixPhoto
+        ? 'A photo in this saved invitation isn’t available. Replace or remove it, save your changes, then try checkout again.'
+        : 'Checkout hasn’t been confirmed. Check the existing payment before trying again.');
+      return;
+    }
     const order = unwrap(data, 'order');
     if (state.inv !== inv) return;
     if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
@@ -809,7 +1696,16 @@ async function checkout(event) {
     const mode = order?.paymentMode ?? data?.paymentMode;
     const paymentSessionId = plain(order?.paymentSessionId || order?.payment_session_id || data?.paymentSessionId);
     if (mode !== 'sandbox' || !paymentSessionId) {
-      tell('error', 'Checkout isn’t available in this environment.');
+      tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+      return;
+    }
+    // The catalogue may change between displaying the form and creating the order.
+    // Never open the payment provider against an amount the owner hasn't reviewed.
+    const actualQuote = sandboxQuote(order);
+    if (!actualQuote || actualQuote.amountPaisa !== displayedQuote.amountPaisa || actualQuote.currency !== displayedQuote.currency) {
+      tell('status', actualQuote
+        ? 'The checkout amount changed. Review the saved amount, then resume this checkout if you agree.'
+        : 'The checkout amount could not be confirmed. Check payment status before paying.');
       return;
     }
     const launch = await loadCashfree();
@@ -818,32 +1714,130 @@ async function checkout(event) {
     else if (orderId(state.order)) await refreshOrder();
   });
 }
+function showUnconfirmedPayment(error) {
+  tell('error', error?.status === 429
+    ? 'Payment is still being checked. Wait a moment, then check this order again before paying.'
+    : 'Payment status couldn’t be confirmed. Check this order again before paying.');
+}
 async function refreshOrder(reconcile = false) {
   const before = state.order;
   const inv = state.inv;
-  if (!before || !inv || !orderId(before)) return;
-  const shouldReconcile = reconcile && state.features.checkoutEnabled && !serverPaid(before);
-  const order = unwrap(await api(orderPath(orderId(before)), shouldReconcile ? { method: 'POST', json: {} } : undefined), 'order');
-  if (state.inv !== inv || state.order !== before) return;
-  if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
-  state.order = { ...order, invitationId: inv.id };
+  if (!inv) return;
+  if (!before || !orderId(before)) return refreshCheckout();
+  const id = orderId(before);
+  const path = orderPath(id);
+  const read = async (options) => {
+    const result = unwrap(await api(path, options), 'order');
+    if (orderId(result) !== id || orderInviteId(result) !== inv.id) throw new ApiError(502, {});
+    return result;
+  };
+  const stillSelected = () => state.inv === inv && state.order === before;
+  const shouldReconcile = reconcile && state.features.paymentCheckEnabled && !serverPaid(before);
+  let order, verificationIssue;
+  try {
+    order = await read(shouldReconcile ? { method: 'POST', json: {} } : undefined);
+  } catch (error) {
+    if (!stillSelected()) return;
+    if (!shouldReconcile || (error instanceof ApiError && error.status < 500 && ![408, 429].includes(error.status))) throw error;
+    verificationIssue = error;
+    // The check can fail or be rate-limited even after another attempt recorded the payment.
+    // Read the same order without asking the provider again or opening checkout.
+    try { order = await read(); }
+    catch (readError) {
+      if (!stillSelected()) return;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      if ([401, 403, 404].includes(readError?.status)) throw readError;
+      showUnconfirmedPayment(verificationIssue);
+      return;
+    }
+  }
+  if (!stillSelected()) return;
+  state.order = order;
+  state.paymentCheckNeedsRetry = Boolean(verificationIssue) && !serverPaid(order);
   renderPublication();
-  await refreshPublication();
+  if (state.paymentCheckNeedsRetry) showUnconfirmedPayment(verificationIssue);
+  else await refreshPublication();
 }
-async function publishInvitation() {
+async function publishInvitation(correction) {
   const inv = state.inv;
-  if (!inv || !invitationTitlePresent() || !(await ensureSaved())) return;
-  const signature = inv.id + ':' + inv.version;
+  if (!inv || state.publicationUncertain) return;
+  if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
+    || !canReviewCorrection() || correction.generation !== state.publication.pending.generation)) return;
+  if (!correction && retryablePublication(state.publication)) {
+    const generation = state.publication.pending.generation;
+    const priorLink = safeLocalUrl(state.publication.url);
+    let latest;
+    try {
+      const data = await api(invitePath(inv.id) + '/publication', { method: 'POST', json: { generation } });
+      if (state.inv !== inv) return;
+      latest = acceptPublicationStatus(data);
+    } catch {
+      // The response can be lost after the existing generation is promoted. Never enqueue another write here.
+      if (state.inv !== inv) return;
+      latest = await refreshPublication(false);
+    }
+    if (state.inv !== inv) return;
+    const currentLink = latest?.state === 'live' && safeLocalUrl(latest.url);
+    if (!latest) {
+      holdUnconfirmedPublication();
+    } else if (currentLink && latest.liveGeneration === generation) {
+      tell('status', priorLink === currentLink ? 'The new version is published at the same link.' : 'Your invitation is published. The permanent link is ready.');
+    } else if (currentLink && latest.liveGeneration > generation) {
+      tell('status', 'A later version is already published at this link. This retry did not confirm the version you selected.');
+    } else {
+      tell('status', 'The requested version isn’t live yet. Check publishing status before sharing the update.');
+    }
+    return;
+  }
+  if (!correction && (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved()))) return;
+  const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
-  const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: { idempotencyKey: state.publishKey.key } });
+  const payload = { idempotencyKey: state.publishKey.key, ...(correction ? {
+    replacesFailedGeneration: correction.generation, draftVersion: correction.version,
+  } : {}) };
+  let result, unconfirmed = false;
+  try {
+    const data = await api(invitePath(inv.id) + '/publish', { method: 'POST', json: payload });
+    if (state.inv !== inv) return;
+    result = unwrap(data, 'publication');
+    state.publishKey = null;
+    if (correction) {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('refresh-publication').focus();
+    }
+  } catch (error) {
+    if (state.inv !== inv) return;
+    if (correction && error instanceof ApiError && error.status === 409) {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('refresh-publication').focus();
+      const refreshed = await refreshPublication(false);
+      if (state.inv !== inv) return;
+      if (refreshed) tell('error', publicError(error, 'The corrected draft could not be published. Review the current saved draft and its publishing status.'));
+      else holdUnconfirmedPublication();
+      return;
+    }
+    if (error instanceof ApiError && error.status < 500 && error.status !== 408) throw error;
+    // A timeout can lose the response after the generation is already queued.
+    // Keep the same key and check status; never submit another request here.
+    unconfirmed = true;
+  }
+  const latest = await refreshPublication(false);
   if (state.inv !== inv) return;
-  const result = unwrap(data, 'publication');
-  if (result?.url) state.publication = result;
-  state.publishKey = null;
-  renderPublication();
-  await refreshPublication();
-  if (safeLocalUrl(state.publication?.url)) tell('status', 'Your permanent invitation link is ready.');
-  else tell('status', 'Publishing was requested. Check the invitation status before sharing.');
+  if (!latest) {
+    holdUnconfirmedPublication();
+  } else if (unconfirmed) {
+    tell('status', 'This publish request couldn’t be confirmed. Review the current status before sharing or retrying.');
+  } else if (correction && Number.isSafeInteger(result?.generation) && latest.liveGeneration > result.generation && safeLocalUrl(latest.url)) {
+    tell('status', 'A later version is already published at this link. The corrected version you selected was not confirmed.');
+  } else if (Number.isSafeInteger(result?.generation) && (correction ? latest.liveGeneration === result.generation
+    : latest.liveGeneration >= result.generation) && safeLocalUrl(latest.url)) {
+    tell('status', 'Your permanent invitation link is ready.');
+  } else {
+    tell('status', 'Publishing was requested. Check publishing status before sharing the update.');
+  }
 }
 function invitationTitlePresent() {
   if (plain(state.inv?.draft.title).trim()) return true;
@@ -851,18 +1845,58 @@ function invitationTitlePresent() {
   $('draft-form').elements.namedItem('title').focus();
   return false;
 }
+function setPrivatePreviewFeedback(message = '') {
+  const feedback = $('private-preview-feedback');
+  feedback.textContent = message;
+  show(feedback, Boolean(message));
+  if (!message) return;
+  const link = $('private-preview');
+  const box = link.getBoundingClientRect();
+  // Bring the adjacent note into view only if the activating link is still in view and focused.
+  if (document.activeElement === link && box.bottom > 0 && box.top < innerHeight) {
+    $('private-preview-controls').scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }
+}
+function privatePreviewSaveFailure() {
+  if (state.uploading) return 'Preview didn’t open. Wait for the image upload to finish before trying again.';
+  if (state.saveConflict) return 'Preview didn’t open. Resolve the draft’s save conflict before trying again.';
+  if ($('section-list').hasAttribute('data-section-retryable')) {
+    return 'Preview didn’t open. Your edits are still in this tab. Choose Open private preview to try again.';
+  }
+  return 'Preview didn’t open. Check the draft’s save message before trying again.';
+}
 async function openPrivatePreview(event) {
-  if (!state.inv || !invitationTitlePresent()) { event.preventDefault(); return; }
+  const link = event.currentTarget;
+  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
+  const inv = state.inv;
+  setPrivatePreviewFeedback();
+  if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
   if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
   event.preventDefault();
-  const next = event.currentTarget.href;
-  const pending = window.open('about:blank', '_blank');
-  if (pending) pending.opener = null;
-  if (await ensureSaved()) {
-    if (pending && !pending.closed) pending.location.replace(next);
-    else location.assign(next);
-  } else {
-    pending?.close();
+  const next = link.href;
+  const selection = state.choosing;
+  link.setAttribute('aria-busy', 'true');
+  setPrivatePreviewFeedback('Saving your changes before opening the preview…');
+  try {
+    const pending = window.open('about:blank', '_blank');
+    if (pending) pending.opener = null;
+    const saved = await ensureSaved();
+    // A dismissed tab or a change of invitation cancels this preview attempt.
+    if (state.inv !== inv || state.choosing !== selection || pending?.closed) {
+      pending?.close();
+      setPrivatePreviewFeedback();
+      return;
+    }
+    if (!saved) {
+      pending?.close();
+      setPrivatePreviewFeedback(privatePreviewSaveFailure());
+      return;
+    }
+    setPrivatePreviewFeedback();
+    if (!pending) location.assign(next); // Popup blocked: keep the same-tab fallback.
+    else pending.location.replace(next);
+  } finally {
+    link.removeAttribute('aria-busy');
   }
 }
 document.addEventListener('click', (event) => {
@@ -878,6 +1912,17 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (action === 'account') { accountPanel(true); return; }
+  if (action === 'conflict-review') {
+    if (boundSaveConflict()) $('conflict-title').focus();
+    return;
+  }
+  if (action === 'conflict-clear-retained') {
+    state.conflictRetained = null;
+    renderRetainedConflictText();
+    $('editor-title').focus();
+    return;
+  }
+  if (action === 'withdraw-preview') { void withdrawPreview(b); return; }
   if (action === 'close-account') { accountPanel(false); return; }
   if (action === 'cover-remove' && state.inv) {
     state.inv.draft.coverImageAssetId = '';
@@ -889,16 +1934,25 @@ document.addEventListener('click', (event) => {
     else if (action === 'sign-out') {
       if (!(await ensureSaved())) return;
       await authRequest('sign-out', {});
-      location.assign('/app/');
+      location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
     } else if (action === 'resend-account' && state.user?.email) {
-      await authRequest('send-verification-email', { email: state.user.email, callbackURL: '/app/' });
+      await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
     } else if (action === 'open-invite' && id) await selectInvitation(id);
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
     else if (action === 'refresh-payment') await refreshOrder(true);
+    else if (action === 'retry-returned-payment' && state.returnedPaymentPhase === 'retry') await checkReturnedPayment({ requested: true });
     else if (action === 'refresh-publication') await refreshPublication();
     else if (action === 'publish') await publishInvitation();
+    else if (action === 'review-publication-correction') await reviewPublicationCorrection();
+    else if (action === 'confirm-publication-correction') {
+      if (state.correctionReview) await publishInvitation(state.correctionReview);
+    } else if (action === 'cancel-publication-correction') {
+      state.correctionReview = null;
+      renderPublicationCorrection();
+      $('review-publication-correction').focus();
+    }
     else if (action === 'copy') {
       const url = safeLocalUrl(b.dataset.url);
       try {
@@ -909,25 +1963,106 @@ document.addEventListener('click', (event) => {
     }
   });
 });
+$('guest-workspace')?.addEventListener('guest-request-sign-in', () => {
+  if (!guestNaadu || state.user || (!state.auth.password && !state.auth.google)) return;
+  show($('auth'), true);
+  setAuthMode('signin');
+});
 $('auth-form').addEventListener('submit', authSubmit);
 $('create-invite').addEventListener('submit', createInvite);
 $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  void busy(event.submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved);
+  const submitter = event.submitter;
+  const sectionRetry = submitter?.hasAttribute('data-section-save-retry');
+  if (sectionRetry) {
+    if (!$('section-list').hasAttribute('data-section-retryable') || !state.dirty || state.flight || state.saveConflict || state.uploading) return;
+    submitter.closest('[role="group"]')?.focus({ preventScroll: true });
+  }
+  if (!ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
+  const retry = submitter?.id === 'draft-save-retry';
+  if (retry) $('save-state').focus();
+  void busy(submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
 });
 $('cover-file').addEventListener('change', (event) => {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (file) void uploadFile(file);
 });
+$('owner-add-ceremony')?.addEventListener('click',addOwnerCeremony);
+$('owner-ceremony-list')?.addEventListener('input',ownerCeremonyChange);
+$('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
+$('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
+$('undo-section-delete')?.addEventListener('click', undoSectionDeletion);
+$('conflict-field')?.addEventListener('change', () => { $('conflict-keep-text').checked = false; renderConflictText(); });
+document.addEventListener('focusin', (event) => { if (boundSaveConflict()) placeSaveConflictCue(event.target); });
+window.addEventListener('pagehide', () => {
+  removedSection = null; renderSectionUndo();
+  state.conflictRetained = null; renderRetainedConflictText();
+});
+document.addEventListener('pointerdown', holdFocusedSectionActionsLayout, { capture: true, passive: true });
+{
+  const list = $('section-list');
+  const source = () => draggedSection?.inv === state.inv && list.contains(draggedSection?.grip) ? draggedSection : null;
+  const dropCard = (event) => {
+    const card = event.target instanceof Element && event.target.closest('li[data-section]');
+    return card && card.parentElement === list ? card : null;
+  };
+  const clearHover = () => list.querySelector('[data-drop-here]')?.removeAttribute('data-drop-here');
+  list.addEventListener('dragstart', event => {
+    const grip = event.target.closest?.('[data-drag-section]');
+    const card = dropCard(event);
+    if (!card || !grip || grip.dataset.dragSection !== card.dataset.section || !event.dataTransfer) return;
+    draggedSection = { inv: state.inv, grip, id: card.dataset.section };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', 'Invitation section');
+  });
+  list.addEventListener('dragover', event => {
+    const card = dropCard(event), drag = source();
+    if (!drag || !card) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    clearHover();
+    if (card.dataset.section !== drag.id) card.dataset.dropHere = '';
+  });
+  list.addEventListener('dragleave', event => {
+    if (!list.contains(event.relatedTarget instanceof Node ? event.relatedTarget : null)) clearHover();
+  });
+  list.addEventListener('drop', event => {
+    const drag = source(), card = dropCard(event);
+    if (!drag) return; // External files, links and text are not reordering events.
+    event.preventDefault();
+    clearHover();
+    draggedSection = null;
+    if (!card) return;
+    const index = state.inv.draft.sections.findIndex(section => section.id === card.dataset.section);
+    changeSections('section-drop', drag.id, index);
+  });
+  list.addEventListener('dragend', () => {
+    if (source()) {
+      const status = $('section-move-status');
+      if (status) status.textContent = 'Order unchanged. Drop onto another section in this list, or use Move up and Move down.';
+    }
+    clearHover();
+    draggedSection = null;
+  });
+}
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
 $('add-section').addEventListener('submit', addSection);
 $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
+$('checkout').elements.namedItem('customerPhone').addEventListener('input', () => setCheckoutPhoneError());
 $('private-preview').addEventListener('click', openPrivatePreview);
+$('chapter-study')?.addEventListener('click', openPrivatePreview);
+$('returned-publishing-link').addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !hasPublishingReturn()) return;
+  event.preventDefault();
+  const target = ['publish', 'review-publication-correction', 'refresh-publication']
+    .map(id => $(id)).find(button => !button.hidden && !button.disabled) || $('publishing-heading');
+  target.focus();
+});
 $('password-change').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -956,7 +2091,17 @@ async function init() {
   state.auth = { google: capabilities?.google === true, password: capabilities?.password === true };
   if (!state.auth.google && !state.auth.password) {
     show($('studio-boot'), false);
-    tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
+    guestSession();
+    if (!guestNaadu) {
+      show($('locked-local-entry'), plainStudioEntry);
+      const message = returnedOrder
+        ? 'Payment status cannot be checked here right now. Keep your original payment link and do not start another payment.'
+        : resetRequested || oauthError || initialInvite
+        ? 'This account link cannot be completed while sign-in is unavailable. Keep your original link and try again later.'
+        : capabilities ? 'Account sign-in, checkout and publishing are unavailable here.'
+        : 'We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now.';
+      tell('status', message);
+    }
     return;
   }
   await loadCatalogue();

@@ -1,0 +1,1170 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "proposed-vnext",
+    "version": "0.1.0",
+    "description": "Local review contract. No production server implied. Observed routes use minimum field descriptions only. Provider-owned payloads remain opaque."
+  },
+  "paths": {
+    "/vnext/drafts/claim": {
+      "post": {
+        "operationId": "post_vnext_drafts_claim",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "claim local draft",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "invitationId version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invitationId": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "invitationId",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "draft": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "draft"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/studios/{studioId}/activations": {
+      "post": {
+        "operationId": "post_vnext_studios_studioId_activations",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "create one-use invitation",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "activationId expiresAt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activationId": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "activationId",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  },
+                  "purchaseReference": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject",
+                  "purchaseReference"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/workspaces/{workspaceId}/bookings": {
+      "post": {
+        "operationId": "post_vnext_workspaces_workspaceId_bookings",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "check conflicts",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "bookingId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookingId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bookingId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string"
+                  },
+                  "startAt": {
+                    "type": "string"
+                  },
+                  "endAt": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "projectId",
+                  "startAt",
+                  "endAt",
+                  "timezone"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/projects/{projectId}/proofs": {
+      "post": {
+        "operationId": "post_vnext_projects_projectId_proofs",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "freeze candidate",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "proofId digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "proofId": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "proofId",
+                    "digest"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revisionId": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "revisionId",
+                  "digest"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/proofs/{proofId}/decisions": {
+      "post": {
+        "operationId": "post_vnext_proofs_proofId_decisions",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "review exact proof",
+        "parameters": [
+          {
+            "name": "proofId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "decisionId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decisionId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "decisionId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "digest": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "digest",
+                  "decision"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/events/{eventId}/devices": {
+      "post": {
+        "operationId": "post_vnext_events_eventId_devices",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "pair scoped device",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "pairingId expiresAt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pairingId": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "pairingId",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "functionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "functionId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/events/{eventId}/uploads": {
+      "post": {
+        "operationId": "post_vnext_events_eventId_uploads",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "reserve capacity",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "uploadId expiresAt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadId": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uploadId",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deviceId": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "checksum": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "deviceId",
+                  "bytes",
+                  "checksum"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/uploads/{uploadId}/complete": {
+      "post": {
+        "operationId": "post_vnext_uploads_uploadId_complete",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "verify staged bytes",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "assetId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "assetId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "assetId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checksum": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "checksum"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/events/{eventId}/mode": {
+      "patch": {
+        "operationId": "patch_vnext_events_eventId_mode",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "require authorized fallback",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "generation status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "generation": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "generation",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "generation": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "mode": {
+                    "enum": [
+                      "local",
+                      "hybrid",
+                      "cloud",
+                      "disabled"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "generation",
+                  "mode",
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/events/{eventId}/reconciliation": {
+      "get": {
+        "operationId": "get_vnext_events_eventId_reconciliation",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "compare source receipts",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/vnext/g/{code}/sessions": {
+      "post": {
+        "operationId": "post_vnext_g_code_sessions",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "verify independent grant",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "2XX": {
+            "description": "sessionId expiresAt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "grantProof": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "grantProof"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/sessions/{sessionId}/searches": {
+      "post": {
+        "operationId": "post_vnext_sessions_sessionId_searches",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "permitted query",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "searchId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "searchId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "searchId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "consentRef": {
+                    "type": "string"
+                  },
+                  "queryRef": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "consentRef",
+                  "queryRef"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/media/{assetId}/{variant}": {
+      "get": {
+        "operationId": "get_vnext_media_assetId_variant",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "recheck release and rights",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Permitted binary only",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/vnext/events/{eventId}/reports": {
+      "post": {
+        "operationId": "post_vnext_events_eventId_reports",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "suppress disputed content",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "reportId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reportId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reportId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "assetId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "assetId",
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vnext/sites/{siteId}/renewals": {
+      "post": {
+        "operationId": "post_vnext_sites_siteId_renewals",
+        "tags": [
+          "proposal"
+        ],
+        "summary": "quote pinned rights",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "orderId status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "orderId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "offerId": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "offerId",
+                  "expectedVersion"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Cookie",
+        "description": "Transported by browser. Do not copy cookies into documents."
+      },
+      "pass": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

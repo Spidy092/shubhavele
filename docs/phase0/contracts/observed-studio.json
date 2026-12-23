@@ -1,0 +1,1189 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "observed-studio",
+    "version": "0.1.0",
+    "description": "Local review contract. No production server implied. Observed routes use minimum field descriptions only. Provider-owned payloads remain opaque."
+  },
+  "paths": {
+    "/api/session": {
+      "get": {
+        "operationId": "get_api_session",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Resolve bound identity",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/team/studios": {
+      "post": {
+        "operationId": "post_api_team_studios",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Operator provisions verified purchase",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "purchaseReference": {
+                    "type": "string"
+                  },
+                  "ownerSubject": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "purchaseReference",
+                  "ownerSubject"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/studios/{studioId}/members": {
+      "post": {
+        "operationId": "post_api_team_studios_studioId_members",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Add member",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/studios/{studioId}/members/{subject}": {
+      "delete": {
+        "operationId": "delete_api_team_studios_studioId_members_subject",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Revoke member",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/clients": {
+      "get": {
+        "operationId": "get_api_studios_studioId_clients",
+        "tags": [
+          "archive"
+        ],
+        "summary": "List clients",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_studios_studioId_clients",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Create scoped record",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/projects": {
+      "get": {
+        "operationId": "get_api_studios_studioId_projects",
+        "tags": [
+          "archive"
+        ],
+        "summary": "List projects",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_studios_studioId_projects",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Create scoped record",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "clientId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "clientId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries",
+        "tags": [
+          "archive"
+        ],
+        "summary": "List galleries",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_studios_studioId_galleries",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Create scoped record",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "projectId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/revisions": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_revisions",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_studios_studioId_galleries_galleryId_revisions",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery operation",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "items"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/revisions/{version}": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_revisions_version",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/proofs/{assetId}": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_proofs_assetId",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_studios_studioId_galleries_galleryId_proofs_assetId",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Private PNG proof",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/grants": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_grants",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_studios_studioId_galleries_galleryId_grants",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery operation",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "family",
+                      "couple"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expiresInHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168
+                  }
+                },
+                "required": [
+                  "role",
+                  "version",
+                  "expiresInHours"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/couple-approval": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_couple_approval",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/couple-approval/{version}": {
+      "get": {
+        "operationId": "get_api_studios_studioId_galleries_galleryId_couple_approval_version",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery read",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/approvals": {
+      "post": {
+        "operationId": "post_api_studios_studioId_galleries_galleryId_approvals",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Staff gallery operation",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "selectedAssetIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "version",
+                  "selectedAssetIds"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studios/{studioId}/galleries/{galleryId}/grants/{grantId}": {
+      "delete": {
+        "operationId": "delete_api_studios_studioId_galleries_galleryId_grants_grantId",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Revoke grant",
+        "parameters": [
+          {
+            "name": "studioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "galleryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/review": {
+      "get": {
+        "operationId": "get_api_review",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Scoped recipient operation",
+        "parameters": [],
+        "security": [
+          {
+            "pass": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/review/proofs/{assetId}": {
+      "get": {
+        "operationId": "get_api_review_proofs_assetId",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Scoped recipient operation",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "pass": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        }
+      }
+    },
+    "/api/review/picks": {
+      "put": {
+        "operationId": "put_api_review_picks",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Scoped recipient operation",
+        "parameters": [],
+        "security": [
+          {
+            "pass": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedEdition": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "selectedAssetIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "expectedEdition",
+                  "selectedAssetIds"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/review/approve": {
+      "post": {
+        "operationId": "post_api_review_approve",
+        "tags": [
+          "archive"
+        ],
+        "summary": "Scoped recipient operation",
+        "parameters": [],
+        "security": [
+          {
+            "pass": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. See the source adapter for response fields and headers."
+          },
+          "default": {
+            "description": "Failure. Handle denial, missing object, validation, conflict, rate and dependency errors without exposing unrelated scope."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedEdition": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "expectedEdition"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Cookie",
+        "description": "Transported by browser. Do not copy cookies into documents."
+      },
+      "pass": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

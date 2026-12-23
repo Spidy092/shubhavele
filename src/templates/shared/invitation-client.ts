@@ -1188,7 +1188,8 @@ export function wireInvitation(root: HTMLElement) {
     scene?.classList.toggle('skipped', event.detail === 0);
     button?.focus({ preventScroll: true });
     setSceneOpen(false);
-    startAutoplay();
+    // A reader explicitly replaying a static cover needs time to read it.
+    if (!(preference.matches && replay.hasAttribute('data-static-cover-replay'))) startAutoplay();
   });
   skipLink?.addEventListener('click', (event) => {
     event.preventDefault();

@@ -16,9 +16,12 @@ test('little-moon cloud-lift opening, distinctive sections, and heading order', 
   await expect(scene).toHaveClass(/opened/, { timeout: 20000 });
   await expect(openingArt).not.toHaveAttribute('alt', coverAlt);
 
-  await page.getByRole('button', { name: 'Back to cover' }).click();
-  await expect(scene).not.toHaveClass(/opened/);
-  await expect(openingArt).toHaveAttribute('alt', coverAlt);
+  // The compact hero no longer offers the former replay affordance.
+  await page.getByRole('link', { name: 'Go to event details' }).press('Enter');
+  await expect(page.locator('#details-title')).toBeFocused();
+  await expect(page.locator('#details-title')).toBeInViewport();
+  await expect(scene).toHaveClass(/opened/);
+  await expect(openingArt).not.toHaveAttribute('alt', coverAlt);
 
   await expect(page.locator('.lm-star-tile')).toHaveCount(4);
   await expect(page.locator('.lm-milestone')).toHaveCount(3);

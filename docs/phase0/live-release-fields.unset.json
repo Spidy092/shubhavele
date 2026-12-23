@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "origin": "https://live.shubhavele.life",
+  "stage": "locked",
+  "revision": null,
+  "assetDigest": null,
+  "accountId": null,
+  "zoneId": null,
+  "databaseId": null,
+  "resources": {
+    "appWorker": null,
+    "deliveryWorker": null,
+    "databaseName": null,
+    "draftBucket": null,
+    "publishedBucket": null,
+    "assetBucket": null
+  },
+  "otherInventory": {
+    "databaseIds": null,
+    "resourceNames": null
+  },
+  "evidence": {
+    "ownerOriginApproval": null,
+    "pagesDomainActiveAndProxied": null,
+    "accountAndZoneInventory": null,
+    "newResourceReceipt": null,
+    "migrationReview": null,
+    "assetBuildReview": null,
+    "rollbackPlan": null
+  }
+}

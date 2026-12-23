@@ -44,7 +44,7 @@ export function routeFor(url, method) {
   const path = url.pathname.slice('/api/auth/'.length);
   if (!url.pathname.startsWith('/api/auth/')) return null;
   if (method === 'GET' && /^reset-password\/[a-zA-Z0-9]{1,128}$/.test(path)) return 'reset-password/token';
-  if (method === 'GET' && ['callback/google','verify-email','get-session','error'].includes(path)) return path;
+  if (method === 'GET' && ['callback/google','verify-email','verification-help','get-session','error'].includes(path)) return path;
   if (method === 'POST' && Object.hasOwn(AUTH_LIMITS, path) && !['callback/google','verify-email','reset-password/token'].includes(path)) return path;
   return null;
 }

@@ -164,7 +164,7 @@ const metaDescription = getTemplateMetaDescription(template);
       <!-- 3. Hero -->
       <section class="ea-hero" aria-labelledby="invite-title">
         <p class="ea-kicker ea-rv" data-scroll-reveal>With the blessings of our families</p>
-        <h1 id="invite-title" class="ea-hero-names ea-script ea-rv ea-d1" data-scroll-reveal data-event-title>{template.title}</h1>
+        <h1 id="invite-title" tabindex="-1" class="ea-hero-names ea-script ea-rv ea-d1" data-scroll-reveal data-event-title>{template.title}</h1>
         <p class="round-subtitle">{template.subtitle}</p>
         <figure id="opening-scene" class="ea-scene ea-rv ea-zoom" data-scroll-reveal data-scene={opening.type} style={`--sequence:${opening.duration}ms`}>
           <span class="ea-frame" aria-hidden="true"></span>
@@ -186,6 +186,7 @@ const metaDescription = getTemplateMetaDescription(template);
         </figure>
         <div class="ea-stage-actions">
           <button type="button" class="ea-text-action ea-open-link" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+          <noscript><a href="#details-title" class="ea-text-action">View event details</a></noscript>
           <button type="button" class="ea-text-action ea-opening-replay" data-replay hidden>Back to cover</button>
           <button type="button" class="ea-text-action ea-opening-flip" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
         </div>
@@ -657,6 +658,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const cover = root.querySelector<HTMLElement>('[data-ea-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ea-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-ea-music-fab]');
@@ -735,22 +737,19 @@ const metaDescription = getTemplateMetaDescription(template);
         document.body.classList.remove('ea-locked');
         if (musicFab) musicFab.hidden = false;
 
-        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
-        if (instant) {
-          cover.classList.add('ea-cover--open', 'ea-cover--gone');
+        const restoreFocus = !initial && cover.contains(document.activeElement);
+        const finishOpening = () => {
+          const active = document.activeElement;
+          const handOffFocus = restoreFocus && (cover.contains(active) || active === document.body);
+          cover.classList.add('ea-cover--gone');
           cover.classList.remove('ea-cover--playing', 'ea-cover--parting');
           cover.hidden = true;
-          if (!initial && document.activeElement === coverOpenBtn) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
-        } else {
-          cover.classList.add('ea-cover--open');
-          hideCoverTimer = window.setTimeout(() => {
-            cover.classList.add('ea-cover--gone');
-            cover.classList.remove('ea-cover--playing', 'ea-cover--parting');
-            cover.hidden = true;
-          }, 260);
-        }
+          if (handOffFocus) invitationTitle?.focus({ preventScroll: true });
+        };
+        const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
+        cover.classList.add('ea-cover--open');
+        if (instant) finishOpening();
+        else hideCoverTimer = window.setTimeout(finishOpening, 260);
       } else {
         cover.hidden = false;
         cover.classList.remove('ea-cover--open', 'ea-cover--gone', 'ea-cover--playing', 'ea-cover--parting');

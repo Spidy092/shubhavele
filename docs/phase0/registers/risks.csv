@@ -1,0 +1,10 @@
+id,owner,affected_ids,risk,trigger,mitigation,status
+R01,Platform,DEV-27,Owner pilot logic leaks into customer route,Pilot restriction observed on main branch,Separate patches and negative tests,Open
+R02,Privacy,LIVE-07,Uncleared indexing,Unknown permissions,Disable processing and retain manual route,Open
+R03,Capture,LIVE-02,Frames missing in outage,Manifest delta,Preserve card and reimport,Open
+R04,Commerce,REQ-044,Duplicate entitlement,Webhook retry,Unique effects and independent capture check,Open
+R05,Ops,DEV-29,Shared quotas interrupt invitations,Rising errors,Throttle optional intake and reserve delivery,Open
+R06,Product,REQ-090,Wrong renderer at publication,Version mismatch,Hold publish and preserve old version,Open
+R07,Studio,REQ-099,Stale approval,Changed digest,Invalidate approval and request review,Open
+R08,Agent lead,DEV-28,Unreviewed model license,Missing provenance,Block distribution,Open
+R09,Release lead,REQ-064,Restore reopens deleted assets,Revocation lag,Isolated restore and tombstone replay,Open

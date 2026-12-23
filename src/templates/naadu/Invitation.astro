@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
+import { GUEST_DRAFT_ENTRY_URL } from '../../studio/guest-entry.mjs';
 import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
 
@@ -96,7 +97,7 @@ const metaDescription = getTemplateMetaDescription(template);
 ---
 <Base title={`${template.name} · Shubhavele demo`} description={metaDescription} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-autoplay-ms="4000">
+  <div class="na" data-invitation data-wedding data-date={date} data-duration={opening.duration} data-scroll-progress>
     <canvas class="na-petals-canvas" data-na-petals-canvas aria-hidden="true"></canvas>
 
     <!-- Reusable storybook train (inline SVG symbol) -->
@@ -171,7 +172,7 @@ const metaDescription = getTemplateMetaDescription(template);
               <span>23 JAN</span>
             </span>
           </div>
-          <a href="#street" class="na-scroll-pill">Scroll down</a>
+          <a href="#details-title" class="na-scroll-pill" data-skip>Skip to wedding details</a>
           <button type="button" class="na-text-action na-opening-replay" data-replay hidden>Back to the ticket</button>
         </div>
         <div class="na-train-track na-train-track--hero" data-na-train-track aria-hidden="true">
@@ -656,6 +657,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
           <button type="button" data-share hidden>Share demo link</button>
+          <a href={GUEST_DRAFT_ENTRY_URL}>Customize Naadu</a>
           <a href="/#collection">Browse more invitations</a>
         </div>
       </div>
@@ -720,7 +722,7 @@ const metaDescription = getTemplateMetaDescription(template);
       const syncPunch = () => {
         const opened = scene.classList.contains('opened');
         root.classList.toggle('na-punched', opened);
-        if (opened && !wasOpened && !reducedMotion.matches) {
+        if (opened && !wasOpened && !reducedMotion.matches && !scene.classList.contains('skipped')) {
           window.clearTimeout(punchTimer);
           root.classList.add('na-punching');
           ticketStage?.classList.add('na-punching');

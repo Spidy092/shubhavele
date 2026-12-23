@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="robots" content="noindex, nofollow">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+ <title>Support case desk | Shubhavele exercise</title>
+ <style>
+ :root{color-scheme:light;--ink:#221b19;--paper:#f6f2eb;--quiet:#55463e;--line:#ad9b8f;--accent:#6c243a}
+ *{box-sizing:border-box}body{margin:0;font:1rem/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink);overflow-wrap:anywhere}
+ main{max-width:43rem;margin:auto;padding:clamp(1rem,4vw,2.5rem)}header{border-top:.4rem solid var(--accent);padding:1.1rem 0}
+ header p,.help,dt{color:var(--quiet)}h1{font:600 clamp(2rem,8vw,3rem)/1.04 Georgia,serif;margin:.35rem 0}
+ .label{font-weight:750;font-size:.82rem;letter-spacing:.06em;text-transform:uppercase}
+ form,section{padding:1rem;background:#fff;border:1px solid var(--line);margin:.75rem 0}
+ form label{display:block;font-weight:650;margin:.3rem 0}.entry{display:flex;flex-wrap:wrap;gap:.5rem}input,button{min-height:44px;font:inherit}
+ input{min-width:0;flex:1 1 15rem;padding:.5rem .65rem;border:1px solid var(--quiet);border-radius:.2rem}
+ button{padding:.45rem 1rem;background:var(--accent);color:#fff;border:2px solid var(--accent);border-radius:.2rem;cursor:pointer;font-weight:650}
+ input:focus-visible,button:focus-visible{outline:3px solid #1d6082;outline-offset:3px}
+ #status{min-height:1.5em;font-weight:650;color:var(--ink)}h2{font:600 1.3rem Georgia,serif;margin:.15rem 0 .5rem}
+ dl{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));margin:0}
+ dl div{border-top:1px solid var(--line);padding-top:.45rem}dt{font-size:.9rem}dd{font-weight:650;margin:0}
+ [hidden]{display:none!important}
+ </style>
+</head>
+<body>
+ <main>
+  <header>
+   <p class="label">Shubhavele · synthetic exercise</p>
+   <h1>Support case desk</h1>
+   <p>Read-only exercise. This page cannot access or change real records.</p>
+  </header>
+  <form id="case-lookup" autocomplete="off" novalidate>
+   <label for="case-ref">Case reference</label>
+   <div class="entry">
+    <input id="case-ref" aria-describedby="case-help" autocomplete="off" spellcheck="false" maxlength="15" disabled>
+    <button id="case-submit" type="submit" disabled>Find case</button>
+   </div>
+   <p class="help" id="case-help">Use an exact case reference instead of a client name or public invitation URL.</p>
+  </form>
+  <noscript>This local exercise needs JavaScript. No case information is loaded.</noscript>
+  <p role="status" id="status" aria-live="polite" aria-atomic="true">Enter an exact case reference to begin.</p>
+  <section id="case-result" aria-labelledby="case-title" hidden>
+   <h2 id="case-title">Case summary</h2>
+   <dl>
+    <div><dt>Case reference</dt><dd data-field="reference"></dd></div>
+    <div><dt>Category</dt><dd data-field="category"></dd></div>
+    <div><dt>Status</dt><dd data-field="status"></dd></div>
+    <div><dt>Last updated</dt><dd data-field="updatedAt"></dd></div>
+   </dl>
+  </section>
+ </main>
+</body>
+</html>

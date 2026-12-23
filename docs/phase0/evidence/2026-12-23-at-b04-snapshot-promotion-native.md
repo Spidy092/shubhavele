@@ -1,0 +1,11 @@
+# AT-B04: whole historical revision across snapshot and promotion failure
+
+Review [`86625b6467e1ecf4f6ceb419f7b15f87c41f6a81`](https://github.com/Spidy092/shubhavele/commit/86625b6467e1ecf4f6ceb419f7b15f87c41f6a81), exact scenario register `579ca5ef5996383cb68366d122431dc483f1fc2a`. Exercise: “Publish revision A, continue editing draft B, and trigger failures during snapshot generation/promotion.” Expected: “Guests see a complete previously published revision or the complete newly promoted revision, never mixed content. Edits made after the selected purchase/publish revision are not exposed until deliberately published, and published history records the exact revision.”
+
+One verified fictional owner used the exact app and ordinary save, checkout, publication and retry APIs. Disposable Workerd/D1/R2 and a separate signed-out delivery Worker established live A after one in-memory synthetic payment. Saving B did not change A; one explicit publish selected B, and a later private save C did not change the selection. A fixture-controlled failure reached B's immutable history/artifact R2 write (snapshot persistence) once and left no B artifact. A second failure reached B's conditional live R2 write once, after the complete B artifact was retained. Each returned a pending retry and left A's entire guest bytes and ETag unchanged. The next same-generation retry served the whole retained B artifact with a new ETag at the original URL. A/B raw histories matched their exact D1 revision and full canonical guest render; C still existed only as the private draft. No new checkout, capture, entitlement or provider work occurred during publication, no public requests went outside the fixture, and no new release constraints were inferred.
+
+```sh
+TMPDIR="$PWD/tmp" node --test --test-concurrency=1 --test-timeout=120000 tests/at-b04-publication-snapshot-promotion.workerd.test.mjs
+```
+
+**1 passed, 0 skipped** (6.91 s Node test runner; 20 relevant reviewed preimages). Tests the two storage-side boundaries named in this local scenario, not hosted TEST, a render-code crash, simultaneous different publishers, Studio approvals or transfer, physical devices, launch or requirement-level acceptance. Evidence only; the execution register is unchanged pending independent review.

@@ -1,7 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
+import { includeInternalResearch } from '../lib/internal-research.mjs';
+import LocalPrivacyChoices from '../components/LocalPrivacyChoices.astro';
 import BrandLogo from '../components/BrandLogo.astro';
 import { templates } from '../templates/shared/catalogue';
+import { GUEST_DRAFT_TEMPLATE_ID, GUEST_DRAFT_ENTRY_URL } from '../studio/guest-entry.mjs';
 import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '../styles/home.css';
@@ -137,8 +140,15 @@ const categories = templates.filter(
                   <h3>{item.name}</h3>
                   <span class="see">Open demo</span>
                 </a>
+                {item.id === GUEST_DRAFT_TEMPLATE_ID && (
+                  <a class="invite-edit" href={GUEST_DRAFT_ENTRY_URL}>Customize Naadu</a>
+                )}
               </article>
             ))}
+          </div>
+          <div class="catalogue-empty" data-catalogue-empty hidden={templates.length > 0}>
+            <p data-catalogue-empty-message>No designs are available here right now.</p>
+            <button type="button" data-catalogue-reset hidden>Show all designs</button>
           </div>
           <p class="sr" aria-live="polite" data-filter-result></p>
         </div>
@@ -213,7 +223,7 @@ const categories = templates.filter(
           <h2 id="process-title">An invitation<br />with your story in it.</h2>
           <ol>
             <li><strong>Find your invitation.</strong><p>Try each opening and pick the one that feels right for your occasion.</p></li>
-            <li><strong>Make it yours.</strong><p>Use any demo’s edit panel to try your names, date and venue.</p></li>
+            <li><strong>Make it yours.</strong><p>Choose Customize Naadu to try sample names, a date and venue in the local invitation editor.</p></li>
             <li><strong>See what guests see.</strong><p>Open the preview, check the schedule and try the sharing controls.</p></li>
           </ol>
         </div>
@@ -223,7 +233,7 @@ const categories = templates.filter(
         <div>
           <details><summary>Do guests need an app?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>The demos open in a browser on your phone or computer.</p></div></div></details>
           <details><summary>Can guests skip the opening?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Wedding covers start music when guests open or touch the artwork. The sound control can pause it.</p></div></div></details>
-          <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Demo edits stay in the current page. Reloading restores the fictional sample, and sharing sends the original demo link.</p></div></div></details>
+          <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Sharing a demo sends the original sample, not your edits. The separate Naadu editor can keep a draft in this browser; it does not publish it.</p></div></div></details>
         </div>
       </section>
     </main>
@@ -236,10 +246,11 @@ const categories = templates.filter(
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
           <a href="#collection">The collection</a>
-          <a href="/research/competitors/">Competitor research</a>
+          {includeInternalResearch() && <a href="/research/competitors/">Competitor research</a>}
         </div>
       </div>
     </footer>
+    <LocalPrivacyChoices surface="catalogue" />
   </div>
 </Base>
 <script>
@@ -248,14 +259,32 @@ const categories = templates.filter(
   const filtersWrap = document.querySelector<HTMLElement>('[data-filters-wrap]');
   const filters = document.querySelector<HTMLElement>('.filters');
   const result = document.querySelector('[data-filter-result]');
-  const grid = document.querySelector('.invite-grid');
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-category]')];
+  const grid = document.querySelector<HTMLElement>('.invite-grid');
+  const cards = [...(grid?.querySelectorAll<HTMLElement>(':scope > article[data-category]') ?? [])];
+  const empty = document.querySelector<HTMLElement>('[data-catalogue-empty]');
+  const emptyMessage = document.querySelector('[data-catalogue-empty-message]');
+  const reset = document.querySelector<HTMLButtonElement>('[data-catalogue-reset]');
+  const all = filters?.querySelector<HTMLButtonElement>('[data-filter="all"]');
+  const noDesigns = 'No designs are available here right now.';
   function applyFilter(filter: string) {
-    if (grid instanceof HTMLElement) grid.dataset.filter = filter;
+    if (grid) grid.dataset.filter = filter;
     filters?.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
-    cards.forEach(card => { card.hidden = filter !== 'all' && card.dataset.category !== filter; });
-    if (result) result.textContent = `${cards.filter(card => !card.hidden).length} shown`;
+    let shown = 0;
+    cards.forEach(card => {
+      card.hidden = filter !== 'all' && card.dataset.category !== filter;
+      if (!card.hidden) shown++;
+    });
+    const canReset = shown === 0 && filter !== 'all' && cards.length > 0;
+    const message = canReset ? 'No designs match this occasion.' : noDesigns;
+    if (empty) empty.hidden = shown > 0;
+    if (emptyMessage) emptyMessage.textContent = message;
+    if (reset) reset.hidden = !canReset;
+    if (result) result.textContent = shown ? `${shown} shown` : message;
   }
+  reset?.addEventListener('click', () => {
+    applyFilter('all');
+    all?.focus();
+  });
   if (filters) {
     if (filtersWrap) filtersWrap.hidden = false;
     filters.hidden = false;

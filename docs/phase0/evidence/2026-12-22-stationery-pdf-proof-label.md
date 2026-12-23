@@ -1,0 +1,9 @@
+# Stationery draft PDF: disclose the print and approval boundary
+
+DEV-11 / REQ-077. Built on the exact JPG change, present in the reviewed Stationery tree at `dfa7f0c4b193430ac08c1777d2fb09ac102963ac`. The previous PDF downloaded as a plain edition file and had an empty title and subject when inspected outside Studio. Chromium reproduced that gap with an actual PDF before changing the product.
+
+The local UI now says “Download PDF proof” and explicitly states that print approval and rights are not verified in Studio. The document uses a `-proof.pdf` filename and embeds a generic “Shubhavele stationery draft proof” title and a print warning in its subject. PDF viewers may show the title; no watermark, metadata enforcement or print lock is claimed. This leaves the actual 5×7 in artwork and enclosures unchanged. JPG, PNG and HTML retain their existing behavior.
+
+Verification: `node --check studio-source/invites/index.js` and `node --check studio-source/invites/exports.js` passed. `CHROME_BIN=/tmp/chromium python3 studio-source/invites/qa_invites.py --out <scratch directory>` passed 11 checks: actual download filename, PyMuPDF metadata and page geometry, card-front JPG/PNG dimensions, all existing offline/desktop/mobile cases, no external calls or uncaught browser errors. Independently rasterized both pages of the same synthetic before/after PDF to byte-identical pixels. No customer records or files used.
+
+This does not satisfy approved release or lab eligibility. D18 needs the exact edition/font/art/photo-use rights and printer profile, bleed/safe margins, colour and a physical sample sign-off; D13 needs the designated approver and how later edits invalidate approval; D10 needs who may receive retained media. REQ-077's priced offers/support and separate expiring Studio QR remain open (D04/D09 and project access). No checkout, hosted path, print order, or grant changed.

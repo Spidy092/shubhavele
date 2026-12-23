@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { readAuthEmail } from '../workers/application/auth-email.mjs';
+import {chromium} from 'playwright';
+import path from 'node:path';
+
+const origin = 'https://localhost:8788';
+const root = fileURLToPath(new URL('..', import.meta.url));
+const wrapper = `import app from './workers/application/index.mjs';
+import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
+const fixture=checkoutFixture(app);
+export default {async fetch(req,env,ctx){
+  if(new URL(req.url).pathname === '/__fixture/pay-owned-local-order' && req.method === 'POST'){
+    const {session}=await req.json();
+    return fixture.fetch(new Request(env.TEST_GATEWAY_ORIGIN+'/__fixture/pay',{method:'POST',headers:{origin:env.TEST_GATEWAY_ORIGIN},body:new URLSearchParams({session})}),env,ctx);
+  }
+  return fixture.fetch(req,env,ctx);
+}};`;
+
+// Build the editor first. All external requests are denied. The browser reaches
+// the actual App API through a local Worker stub; static resources come from dist.
+test('hidden duplicated text and galleries survive real editor saves without leaking before republish', {timeout: 120_000}, async t => {
+  const bindings = {
+    APP_ORIGIN: origin, APP_ENV: 'development', AUTH_LOCAL_DEV: 'true', AUTH_EMAIL_MODE: 'capture',
+    BETTER_AUTH_SECRET: randomBytes(36).toString('hex'), AUTH_EMAIL_OUTBOX_KEY: randomBytes(36).toString('hex'),
+    CASHFREE_MODE: 'sandbox', CASHFREE_CLIENT_ID: 'local-checkout-fixture',
+    CASHFREE_CLIENT_SECRET: 'local-checkout-fixture-secret', PAYMENT_PRICE_PAISA: '12345',
+    MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8',
+    PUBLIC_ASSET_ORIGIN:'https://assets.example.test', TEST_GATEWAY_ORIGIN: 'https://gateway.fixture.invalid',
+  };
+  const { outputFiles } = await build({
+    stdin: { contents: wrapper, resolveDir: root }, bundle: true, write: false, platform: 'browser',
+    format: 'esm', conditions: ['workerd', 'worker', 'module'], external: ['node:*', 'cloudflare:*'],
+  });
+  const outbound = [];
+  const runtime = new Miniflare(convertV4MiniflareOptions({ workers: [
+    {
+      name: 'app-fixture', compatibilityDate: '2026-12-10', compatibilityFlags: ['nodejs_compat'],
+      modules: [{ type: 'ESModule', path: 'application.mjs', contents: outputFiles[0].text }],
+      bindings, d1Databases: ['DB'], r2Buckets: { DRAFTS: 'owned', PUBLISHED_HTML: 'live', PUBLIC_ASSETS: 'assets' },
+      outboundService: 'no-egress',
+    },
+    {
+      name: 'guest-fixture', compatibilityDate: '2026-12-10',
+      modules: [{ type: 'ESModule', path: 'delivery.mjs',
+        contents: await readFile(new URL('../workers/delivery/index.mjs', import.meta.url), 'utf8') }],
+      r2Buckets: { PUBLISHED_HTML: 'live' }, outboundService: 'no-egress',
+    },
+    {
+      name: 'no-egress', compatibilityDate: '2026-12-10', modules: true,
+      script: 'export default { fetch(request, env) { return env.RECORD.fetch(request); } }',
+      serviceBindings: { RECORD(request) {
+        outbound.push(new URL(request.url).hostname);
+        return new Response(null, { status: 502 });
+      } },
+    },
+  ] }));
+  t.after(async () => { await runtime.dispose(); assert.deepEqual(outbound, []); });
+  const appWorker = await runtime.getWorker('app-fixture');
+  const guestWorker = await runtime.getWorker('guest-fixture');
+  const db = await runtime.getD1Database('DB', 'app-fixture');
+  for (const name of ['0001_auth.sql', '0002_invitations.sql', '0003_payments.sql', '0004_publication.sql']) {
+    const sql = await readFile(new URL('../workers/application/migrations/' + name, import.meta.url), 'utf8');
+    const statements = sql.replace(/^\s*--.*$/gm, '').split(';').map(line => line.trim()).filter(Boolean);
+    await db.batch(statements.map(statement => db.prepare(statement)));
+  }
+  const post = (url, data, cookie) => appWorker.fetch(new URL(url,origin), {
+    method:'POST',redirect:'manual', headers:{origin,'content-type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(data)
+  });
+  const json = async (resp, code) => {assert.equal(resp.status,code,await resp.clone().text());return resp.json();};
+  const email='local-duplicate@example.invalid',password='Fictional-'+randomBytes(20).toString('hex');
+  await json(await post('/api/auth/sign-up/email',{name:'Fictional Owner',email,password}),200);
+  const mail=await readAuthEmail(bindings,await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify'").first());
+  assert.equal(mail.email,email);
+  const verified=await appWorker.fetch(mail.url,{redirect:'manual'});
+  assert.ok([302,303].includes(verified.status));await verified.body?.cancel();
+  const signed=await post('/api/auth/sign-in/email',{email,password});
+  const cookie=signed.headers.getSetCookie().find(h=>h.startsWith('__Secure-better-auth.session_token=')).split(';')[0];
+  await json(signed,200);
+  const blank=await json(await post('/api/invitations',{templateId:'classic-ivory'},cookie),201);
+  const api='/api/invitations/'+blank.id;
+  const readDraft=async()=>(await json(await appWorker.fetch(origin+api,{headers:{cookie}}),200)).draft;
+  const uploaded=await json(await appWorker.fetch(origin+api+'/uploads',{
+    method:'POST',headers:{origin,cookie,'content-type':'image/png'},
+    body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC','base64')
+  }),201);
+  const first=[{id:'opening-note',type:'text',enabled:true,title:'Original greeting',text:'Welcome original guests'},
+    {id:'family-gallery',type:'gallery',enabled:true,title:'Family gallery',images:[{assetId:uploaded.id,alt:'Original guest caption'}]}];
+  const saved=await json(await appWorker.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
+    body:JSON.stringify({version:blank.version,draft:{...blank.draft,title:'Fictional ceremony',sections:first}})}),200);
+  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?
+    {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});t.after(()=>browser.close());
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();
+  const pageErrors=[],outside=[];page.on('pageerror',e=>pageErrors.push(e.message));
+  await ctx.route('**/*',async route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.origin!==origin){outside.push(u.origin);return route.abort();}
+    if(u.pathname.startsWith('/api/')||u.pathname.startsWith('/preview/')){
+      const h={'cookie':cookie,origin};const type=req.headers()['content-type'];if(type)h['content-type']=type;
+      const response=await appWorker.fetch(req.url(),{method:req.method(),headers:h,body:req.postDataBuffer()||undefined,redirect:'manual'});
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    }
+    const p=path.join(root,'dist',u.pathname==='/app/'?'app/index.html':u.pathname);
+    if(!p.startsWith(path.join(root,'dist')+path.sep))return route.abort();
+    return route.fulfill({path:p});
+  });
+  await page.goto(origin+'/app/?invitation='+blank.id);
+  const sections=page.locator('#section-list > [data-section]');
+  const card=id=>sections.locator('xpath=self::*[@data-section="'+id+'"]');
+  await card('opening-note').getByRole('button',{name:/^Duplicate section/}).press('Enter');
+  await card('family-gallery').getByRole('button',{name:/^Duplicate section/}).click();
+  const ids=await sections.evaluateAll(ns=>ns.map(n=>n.dataset.section));
+  assert.equal(new Set(ids).size,4);assert.equal(ids[0],'opening-note');assert.equal(ids[2],'family-gallery');
+  const [copy,gallery]=[ids[1],ids[3]];
+  for(const id of [copy,gallery])assert.equal(await card(id).getByLabel('Show this section').isChecked(),false);
+  await card(copy).locator('[data-field="title"]').fill('Family-only message');
+  await card(copy).locator('[data-field="text"]').fill('Private text of our working copy');
+  await card(gallery).locator('[data-field="title"]').fill('Private family album');
+  await card(gallery).getByLabel('Photo 1 description').fill('Private family photo caption');
+  const save=async()=>{await page.getByRole('button',{name:'Save changes',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#save-state')?.textContent==='Saved');};
+  await save();
+  const draft=await readDraft();
+  assert.deepEqual(draft.sections.map(x=>x.id),ids);
+  for(const [index,orig] of [[0,0],[2,1]])assert.deepEqual(draft.sections[index],saved.draft.sections[orig]);
+  assert.equal(draft.sections[1].enabled,false);assert.equal(draft.sections[3].enabled,false);
+  assert.equal(draft.sections[3].images[0].assetId,uploaded.id);
+  assert.equal(draft.sections[3].images[0].alt,'Private family photo caption');
+  await page.reload();await card(copy).getByLabel('Show this section').waitFor();
+  const priv=async()=>(await appWorker.fetch(origin+'/preview/'+blank.id+'/',{headers:{cookie}})).text();
+  const hidden=html=>{for(const term of [copy,gallery,'Private text of our working copy','Private family album','Private family photo caption'])assert.equal(html.includes(term),false,term);
+    assert.ok(html.includes('Original guest caption'));assert.ok(html.includes('Welcome original guests'));};
+  hidden(await priv());
+  const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
+  const payment=await post('/__fixture/pay-owned-local-order',{session:order.paymentSessionId});
+  assert.equal(payment.status,303,await payment.clone().text());await payment.body?.cancel();
+  assert.equal((await json(await post('/api/orders/'+order.orderId,{},cookie),200)).entitled,true);
+  const promote=async()=>json(await post('/__fixture/run-publication',{}),200);
+  await promote();
+  const publication=await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200);
+  const link=publication.publicPath;assert.ok(link?.startsWith('/i/'));
+  const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);return {html:await r.text(),etag:r.headers.get('etag')};};
+  const publicA=await guest();hidden(publicA.html);
+  const anchors=html=>page.evaluate(markup=>{
+    const doc=new DOMParser().parseFromString(markup,'text/html');
+    const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);
+    const links=[...doc.querySelectorAll('a[href^="#"]')].map(el=>el.getAttribute('href').slice(1)).filter(Boolean);
+    return {ids,links};
+  },html);
+  const A=await anchors(publicA.html);
+  for(const id of [copy,gallery]){assert.ok(!A.ids.includes('section-'+id));assert.ok(!A.links.includes('section-'+id));}
+  // A template need not currently generate a section menu. Existing fragment
+  // targets must resolve; absence of broken links is not REQ-019 acceptance.
+  for(const target of A.links)assert.ok(A.ids.includes(target),target);
+  for(const id of [copy,gallery])await card(id).getByLabel('Show this section').check();
+  await save();
+  const privateB=await priv();assert.ok(privateB.includes('Private family photo caption'));
+  assert.deepEqual(await guest(),publicA,'saving does not publish');
+  await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates'},cookie),202);
+  await promote();
+  const publicB=await guest();assert.notEqual(publicB.etag,publicA.etag);
+  const B=await anchors(publicB.html);
+  for(const id of ids)assert.ok(B.ids.includes('section-'+id),id);
+  for(const target of B.links)assert.ok(B.ids.includes(target),target);
+  t.diagnostic('Visible-section anchors linked by the served guest page: '+B.links.filter(target=>ids.some(id=>target==='section-'+id)).length+'/'+ids.length);
+  assert.ok(publicB.html.includes('Private text of our working copy'));assert.ok(publicB.html.includes('Private family photo caption'));
+  assert.deepEqual(pageErrors,[]);assert.deepEqual(outside,[]);
+});

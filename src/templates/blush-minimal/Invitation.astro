@@ -130,6 +130,7 @@ const bloomPetals = [
     <div
       class="bm-cover"
       data-bm-cover
+      id="blush-bloom-cover"
       data-cover-bloom="0"
       role="dialog"
       aria-modal="true"
@@ -267,7 +268,7 @@ const bloomPetals = [
       <section class="bm-hero bm-wrap" aria-labelledby="invite-title">
         <div class="bm-hero-copy">
           <p class="bm-hero-eyebrow">Together with their families, with love</p>
-          <h1 id="invite-title" class="bm-hero-title" data-event-title><span>{firstName}</span><span class="bm-hero-amp">&amp;</span><span>{secondName}</span></h1>
+          <h1 id="invite-title" tabindex="-1" class="bm-hero-title" data-event-title><span>{firstName}</span><span class="bm-hero-amp">{' & '}</span><span>{secondName}</span></h1>
           <p class="bm-hero-sub">Invite you to share in their wedding celebration by the sea.</p>
         </div>
 
@@ -330,7 +331,7 @@ const bloomPetals = [
         <p class="bm-countdown-text" data-countdown hidden></p>
         <div class="bm-hero-actions">
           <button type="button" class="bm-btn bm-btn--primary" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
-          <button type="button" class="bm-link-quiet" data-replay hidden>Replay bloom</button>
+          <button type="button" class="bm-link-quiet" data-replay data-static-cover-replay aria-controls="blush-bloom-cover" hidden>Replay bloom</button>
           <a class="bm-link-quiet" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
         </div>
         <audio data-audio data-music-autoplay="once" src="/audio/bollywood-romance.mp3" preload="metadata" loop></audio>
@@ -654,7 +655,7 @@ const bloomPetals = [
     wireInvitation(root);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const mainEl = root.querySelector<HTMLElement>('#main');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
     const cover = root.querySelector<HTMLElement>('[data-bm-cover]');
@@ -670,9 +671,10 @@ const bloomPetals = [
     const applyCoverState = (opened: boolean, initial = false) => {
       window.clearTimeout(hideCoverTimer);
       hideCoverTimer = undefined;
-      if (!cover || !mainEl) return;
+      if (!cover) return;
 
       if (opened) {
+        const restoreFocus = !initial && cover.contains(document.activeElement);
         document.body.classList.remove('bm-locked');
         if (musicFab) musicFab.hidden = false;
 
@@ -689,16 +691,14 @@ const bloomPetals = [
         if (instant) {
           cover.classList.add('bm-cover--open', 'bm-cover--gone');
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
+          if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
         } else {
           cover.classList.add('bm-cover--open');
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('bm-cover--gone');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
-              heroOpenBtn?.focus({ preventScroll: true });
+            if (restoreFocus && (cover.contains(document.activeElement) || document.activeElement === document.body)) {
+              invitationTitle?.focus({ preventScroll: true });
             }
           }, 940);
         }
@@ -708,7 +708,8 @@ const bloomPetals = [
         cover.classList.remove('bm-cover--open', 'bm-cover--gone');
         document.body.classList.add('bm-locked');
         if (musicFab) musicFab.hidden = true;
-        if (!initial && mainEl.contains(document.activeElement)) {
+        if (!initial) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
           coverOpenBtn?.focus({ preventScroll: true });
         }
       }

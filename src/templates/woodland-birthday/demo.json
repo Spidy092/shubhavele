@@ -1,6 +1,7 @@
 {
   "id": "woodland-birthday",
   "version": 1,
+  "calendar": true,
   "category": "birthday",
   "name": "Woodland Birthday",
   "occasion": "Birthday",

@@ -1,0 +1,7 @@
+# Album portable proof privacy: exclude internal photo filenames
+
+REQ-059/DEV-14, checked on review revision `11430136caa8dcb139bf4b3d045d274a8213e24d`. A fictional email-like filename saved through the real local gallery store appeared verbatim in the downloaded offline file's image alt attributes. Gallery filenames can contain client references; a couple does not need those internal labels when reviewing layout.
+
+The portable export now sends only frozen image previews and position labels for visible frames (e.g. “Photo 1 on the left page”). The staff preview still uses its existing filenames. The spread IDs needed to match a returned response, visible copy/captions, and the offline review purpose are unchanged. The file is still transferable and not revocable, and the named reviewer is not authenticated. This is not a promise to remove identifying information that is intentionally visible in the album content or photos.
+
+Verification: `node --test studio-source/album/model.test.mjs` 5/5; `CHROMIUM=/tmp/chromium node --test studio-source/album/offline-review.browser.cjs` 2/2 including the failed baseline privacy assertion, exact JPEG colour checks against the originally selected revision, the offline recipient context at 320px and no outbound requests; `CHROMIUM=/tmp/chromium node studio-source/album/browser.test.cjs` and `CHROMIUM=/tmp/chromium node studio-source/album/pdf-revision.browser.cjs` passed. No deployment, external egress, real client data, hosted access controls or physical phone used for this slice.

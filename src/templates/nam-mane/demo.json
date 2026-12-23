@@ -1,6 +1,7 @@
 {
   "id": "nam-mane",
   "version": 1,
+  "calendar": true,
   "category": "housewarming",
   "name": "Nam Mane",
   "occasion": "Housewarming",

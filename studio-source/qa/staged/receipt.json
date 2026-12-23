@@ -1,0 +1,257 @@
+{
+  "generated": "2026-12-20T14:17:19.867Z",
+  "environment": "Playwright Chromium on loopback. Synthetic data. No production auth, provider, client, or lab printer.",
+  "checks": [
+    {
+      "check": "Browser engine",
+      "result": "143.0.7499.0"
+    },
+    {
+      "check": "New synthetic project created by UI from a clean browser profile",
+      "result": "Cloudburst Wedding QA"
+    },
+    {
+      "check": "Imported 80 generated PNGs in three ceremonies from the browser, no real photos",
+      "result": 80
+    },
+    {
+      "check": "Contact sheet paginates 28-event collection (24 then 4)",
+      "result": true
+    },
+    {
+      "check": "Family suggestions and eight couple choices survive reload; couple replaced one without losing the others",
+      "result": {
+        "family": 2,
+        "approved": 8,
+        "replaced": "Archana_02.png"
+      }
+    },
+    {
+      "check": "Approved v1 CSV maps exact original fingerprints, opaque IDs, punctuation, three different files named SHARED_FRAME.png, rejects excluded family-only proof",
+      "result": {
+        "rows": 8,
+        "sha256": "7c185a186cbfc2e0e92f063920990a248eb53a1494df6ec14a5e50e02394c8fd",
+        "duplicateBasename": 3
+      }
+    },
+    {
+      "check": "Frozen handoff remains byte-identical after a later change to couple working picks",
+      "result": "7c185a186cbfc2e0e92f063920990a248eb53a1494df6ec14a5e50e02394c8fd"
+    },
+    {
+      "check": "Phone contact sheet layout",
+      "result": {
+        "client": 390,
+        "scroll": 390,
+        "offenders": []
+      }
+    },
+    {
+      "check": "Album source exactly equals eight frozen proof IDs, not the seven later working picks",
+      "result": 8
+    },
+    {
+      "check": "Two independent spreads retain separate construction, crops/photos and captions",
+      "result": {
+        "one": "two separate pages",
+        "two": "panoramic diptych"
+      }
+    },
+    {
+      "check": "Two spreads approved independently on an immutable revision",
+      "result": true
+    },
+    {
+      "check": "Album phone layout",
+      "result": {
+        "client": 390,
+        "scroll": 390,
+        "offenders": []
+      }
+    },
+    {
+      "check": "Actual immutable two-spread PDF downloaded, opened with Poppler, confirmed A4 landscape pages and embedded pixel images",
+      "result": {
+        "bytes": 231719,
+        "sha256": "77f9c4289b6f38d3a8de5fde33de7c660f8022b16cfa4e920557f3a39e366af7"
+      }
+    },
+    {
+      "check": "Stored album proof and both approval decisions survive reload",
+      "result": true
+    },
+    {
+      "check": "Printable card PNG and PDF are real files: 1500×2100 PNG, 5×7-inch PDF, different name changes card bytes",
+      "result": {
+        "sha256": "19b116dd13b32047549f4374651430c9cc9c8410bd2bdb3818b10054f6e1541c",
+        "pdf": "ec971b35bc866dbc7cc4c046653e49e54a3c04f17fb66adda754bd5dc8aaa1aa",
+        "readNameFromPixels": "ANIKA"
+      }
+    },
+    {
+      "check": "Animated guest HTML opens offline with persisted personal details, event, exact approved portrait, keyboard reveal and reduced motion",
+      "result": "60e27b51c754e37553b6fc92f9930ec5706cbc2d890e291d1981dd466a18e665"
+    },
+    {
+      "check": "Separate Save-the-Date downloads an independently personalized letter",
+      "result": "42539db3f951092e49214df8e98aec6f88877ca4e87885801df7ca89ec7868e5"
+    },
+    {
+      "check": "Card, invite and save-the-date drafts isolated by product and persisted across reload",
+      "result": true
+    },
+    {
+      "check": "Phone stationery layout",
+      "result": {
+        "client": 390,
+        "scroll": 390,
+        "offenders": []
+      }
+    },
+    {
+      "check": "Project separation: second project has no imported proofs, approvals, filled album or stationery overrides; first handoff survives switching",
+      "result": true
+    },
+    {
+      "check": "Viewport 320 Overview",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 320 Gallery",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 320 Album",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 320 Invitations",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 320 Projects",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 320 Clients",
+      "result": {
+        "client": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "check": "Viewport 390 Overview",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 390 Gallery",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 390 Album",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 390 Invitations",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 390 Projects",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 390 Clients",
+      "result": {
+        "client": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "check": "Viewport 1440 Overview",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Viewport 1440 Gallery",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Viewport 1440 Album",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Viewport 1440 Invitations",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Viewport 1440 Projects",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Viewport 1440 Clients",
+      "result": {
+        "client": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "check": "Desktop keyboard Enter to gallery and Space to role preview",
+      "result": true
+    },
+    {
+      "check": "No unexpected network requests or uncaught page errors",
+      "result": {
+        "offOriginBlocked": 0,
+        "uncaught": 0
+      }
+    }
+  ],
+  "failures": [],
+  "issues": [],
+  "network": [],
+  "uncaught": []
+}

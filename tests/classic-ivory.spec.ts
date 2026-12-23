@@ -155,7 +155,7 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
   await expect(page.locator('[data-ci-cover]')).toBeHidden();
 
-  // Masthead nameplate monogram + countdown visible in first viewport with ZERO scrolling at 390px
+  // Masthead monogram visible in the first viewport; Round A puts the countdown in Save the Date.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const heroMono = page.locator('[data-ci-hero-monogram]');
   await expect(heroMono).toBeVisible();
@@ -165,15 +165,15 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   expect(heroMonoBox!.y).toBeGreaterThanOrEqual(0);
   expect(heroMonoBox!.y + heroMonoBox!.height).toBeLessThanOrEqual(844);
 
-  const cdBox = await page.locator('.ci-countdown').boundingBox();
-  expect(cdBox).not.toBeNull();
-  expect(cdBox!.y).toBeGreaterThan(heroMonoBox!.y);
-  const sec1 = await page.locator('[data-cd-secs]').textContent();
-  await page.waitForTimeout(1250);
-  const sec2 = await page.locator('[data-cd-secs]').textContent();
-  expect(sec1).toMatch(/^\d{2}$/);
-  expect(sec2).toMatch(/^\d{2}$/);
-  expect(sec2).not.toBe(sec1);
+  const saveTheDate = page.getByRole('region', { name: 'Save the date', exact: true });
+  const timer = saveTheDate.getByRole('timer', { name: 'Countdown to the wedding' });
+  await timer.scrollIntoViewIfNeeded();
+  await expect(timer).toBeInViewport();
+  const seconds = timer.locator('[data-cd-secs]');
+  await expect(seconds).toHaveText(/^\d{2}$/);
+  const sec1 = await seconds.textContent();
+  await expect.poll(() => seconds.textContent()).not.toBe(sec1);
+  await expect(seconds).toHaveText(/^\d{2}$/);
 
   // Desktop: Drag corner peel & book-flip (1:1 track, spring back, full peel to Reception, mid-turn interrupt)
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -181,13 +181,22 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   await page.waitForTimeout(300);
 
   const stage = page.locator('[data-ci-folio-stage]');
+  const book = page.locator('[data-ci-folio-book]');
   const leaf = page.locator('[data-ci-leaf]');
   const under = page.locator('[data-ci-under]');
   const stageBox = (await stage.boundingBox())!;
+  const bookBox = (await book.boundingBox())!;
+
+  // Use the visible book, not the figure's caption, as the pointer hit target.
+  const startX = bookBox.x + bookBox.width * 0.82;
+  const startY = bookBox.y + bookBox.height * 0.78;
+  const hitVisibleBook = () => book.evaluate((el, { x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && el.contains(hit);
+  }, { x: startX, y: startY });
+  await expect.poll(hitVisibleBook).toBe(true);
 
   // 25% drag peeks ~-45deg, then springs back to 0 on release
-  const startX = stageBox.x + stageBox.width * 0.82;
-  const startY = stageBox.y + stageBox.height * 0.78;
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   // Slow peek drag: pause between steps so the release velocity stays
@@ -205,36 +214,43 @@ test('390px masthead monogram + ticking countdown, drag corner peel, scroll turn
   const springBackAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(Math.abs(springBackAngle)).toBeLessThan(3);
 
-  // Button / full turn reveals Reception beneath
-  const flipBtn = page.locator('[data-flip]');
-  await expect(flipBtn).toHaveText('See the reception');
-  await flipBtn.click();
+  // The visible folio uses arrow keys; Round A hides the legacy hero flip button.
+  await expect(stage).toHaveAccessibleName(/Right Arrow/);
+  await stage.press('ArrowRight');
   await page.waitForTimeout(950);
   const openAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(openAngle).toBeLessThan(-170);
   await expect(under).toHaveAttribute('aria-hidden', 'false');
   await expect(under).toContainText('Reception');
   await expect(under).toContainText('The Harbour View Hall, Kochi');
-  await expect(flipBtn).toHaveText('See the front page');
+  await expect(book).toHaveAttribute('data-book-open', 'true');
 
-  // Turn back and verify mid-turn interruption + keyboard ArrowRight/ArrowLeft
-  await flipBtn.click();
-  await page.waitForTimeout(220);
-  // Grab mid-flight and drag back toward open (-180) with no jump
+  // Freeze JS time only while coordinating native input across the live turn.
+  // Otherwise Playwright round trips can finish the 500ms turn before mousedown.
+  const turnClock = new Date();
+  await page.clock.install({ time: turnClock });
+  await page.clock.pauseAt(new Date(turnClock.getTime() + 10000));
+  await stage.press('ArrowLeft');
+  await page.clock.runFor(220);
+  // Grab mid-flight and drag back toward open (-180) with no jump.
   const midAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(midAngle).toBeLessThan(-10);
   expect(midAngle).toBeGreaterThan(-175);
+  await expect.poll(hitVisibleBook).toBe(true);
   await page.mouse.move(startX, startY);
   await page.mouse.down();
+  await expect(stage).toHaveAttribute('data-dragging', 'true');
+  expect(Number(await leaf.getAttribute('data-leaf-angle'))).toBe(midAngle);
   await page.mouse.move(startX - stageBox.width * 0.4, startY, { steps: 6 });
   const grabbedAngle = Number(await leaf.getAttribute('data-leaf-angle'));
   expect(grabbedAngle).toBeLessThan(midAngle);
   await page.mouse.up();
+  await page.clock.resume();
   await page.waitForTimeout(650);
 
   // Ensure front page state is restored before keyboard test
   if (Number(await leaf.getAttribute('data-leaf-angle')) <= -90) {
-    await flipBtn.click();
+    await stage.press('ArrowLeft');
     await page.waitForTimeout(650);
   }
   expect(Math.abs(Number(await leaf.getAttribute('data-leaf-angle')))).toBeLessThan(3);
@@ -288,9 +304,18 @@ test('canonical dates, single programme, branding, music FAB, wishes, overflow a
   await expect(page.locator('[data-scene]')).toHaveClass(/opened/, { timeout: 15000 });
 
   // Canonical line & single programme
-  await expect(page.locator('[data-event-date]')).toContainText('Sunday, 25 April 2027');
-  await expect(page.locator('[data-event-date]')).toContainText('11:00 AM IST');
-  await expect(page.locator('.ci-hero [data-event-venue]')).toContainText("St. Mary's Church, Kochi");
+  const saveTheDate = page.getByRole('region', { name: 'Save the date', exact: true });
+  await saveTheDate.locator('summary', { hasText: 'Reveal the date' }).click();
+  const eventDate = saveTheDate.locator('[data-event-date]');
+  await expect(eventDate).toBeVisible();
+  await expect(eventDate).toContainText('Sunday, 25 April 2027');
+  await expect(eventDate).toContainText('11:00 AM IST');
+  const venue = "St. Mary's Church, Kochi";
+  await expect(saveTheDate.locator('[data-event-venue]')).toBeVisible();
+  await expect(saveTheDate.locator('[data-event-venue]')).toContainText(venue);
+  const venueGuide = page.getByRole('region', { name: 'Venue and Guest Guide', exact: true });
+  await expect(venueGuide.locator('[data-event-venue]')).toBeVisible();
+  await expect(venueGuide.locator('[data-event-venue]')).toContainText(venue);
 
   const programme = page.locator('#programme');
   await expect(programme.locator('.ci-programme-row')).toHaveCount(2);
@@ -413,11 +438,18 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(kbPage.locator('[data-ci-cover]')).toBeHidden();
-  await expect(kbPage.locator('[data-open]')).toBeFocused();
+  await expect(kbPage.getByRole('heading', { level: 1 })).toBeFocused();
 
   // Replay restores cover
-  await kbPage.locator('[data-replay]').click();
+  const replay = kbPage.getByRole('button', { name: 'Replay opening' });
+  await expect(replay).toBeVisible();
+  await expect(replay).toHaveAttribute('aria-controls', 'classic-ivory-cover');
+  await replay.focus();
+  await kbPage.keyboard.press('Enter');
   await expect(kbPage.locator('[data-ci-cover]')).toBeVisible();
+  await expect(kbPage.locator('[data-ci-cover-open]')).toBeFocused();
+  await kbPage.keyboard.press('Enter');
+  await expect(kbPage.getByRole('heading', { level: 1 })).toBeFocused();
   await kbCtx.close();
 
   // Reduced motion opens immediately with instant reception flip
@@ -426,7 +458,12 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await rmPage.goto(URL);
   await expect(rmPage.locator('[data-scene]')).toHaveClass(/opened/);
   await expect(rmPage.locator('[data-ci-cover]')).toBeHidden();
-  await rmPage.locator('[data-flip]').click();
+  await rmPage.getByRole('button', { name: 'Replay opening' }).click();
+  await expect(rmPage.locator('[data-ci-cover]')).toBeVisible();
+  await expect(rmPage.locator('[data-ci-cover-open]')).toBeFocused();
+  await rmPage.keyboard.press('Enter');
+  await expect(rmPage.locator('[data-ci-cover]')).toBeHidden();
+  await rmPage.getByRole('group', { name: /^Broadsheet front page/ }).press('ArrowRight');
   await expect(rmPage.locator('[data-ci-under]')).toHaveAttribute('aria-hidden', 'false');
   await rmCtx.close();
 
@@ -438,4 +475,21 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await expect(noJsPage.getByRole('heading', { name: 'Sunday Programme' })).toBeVisible();
   await expect(noJsPage.getByRole('link', { name: 'Get directions' })).toBeVisible();
   await noJsCtx.close();
+});
+test('Classic Ivory keyboard cover hands focus to the visible invitation heading', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: {width: 390, height: 844} });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(URL, {waitUntil: 'domcontentloaded'});
+    const cover = page.locator('[data-ci-cover-open]');
+    await cover.focus();
+    await expect(cover).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-ci-cover]')).toBeHidden();
+    const title = page.getByRole('heading', {level: 1, name: 'Sarah Thomas & David Mathew'});
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+  } finally {
+    await ctx.close();
+  }
 });

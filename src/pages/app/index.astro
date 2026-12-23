@@ -1,7 +1,11 @@
 ---
+import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
+import { GUEST_DRAFT_ENTRY_URL } from '../../studio/guest-entry.mjs';
+import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
+const finalHostPreview = Astro.site?.origin === 'https://live.shubhavele.life';
 ---
 <!doctype html>
 <html lang="en">
@@ -13,6 +17,7 @@ import '../../styles/base.css';
     <title>Invitation studio | Shubhavele</title>
     <link rel="stylesheet" href="/app/studio.css" />
     <script is:inline src="/app/studio.js" type="module"></script>
+    <script>import "../../studio/guest-naadu.js";</script>
   </head>
   <body>
     <a class="skip" href="#studio-main">Skip to studio</a>
@@ -30,12 +35,79 @@ import '../../styles/base.css';
       <div class="studio-intro">
         <p class="eyebrow">Shubhavele invitation studio</p>
         <h1>Make it yours.</h1>
-        <p>Test version. Do not enter real guest details, upload private photos, or use real payment information.</p>
+        <p>{finalHostPreview ? 'Preview mode. Use sample details and images only. Do not upload private photos or enter payment information.' : 'Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information.'}</p>
       </div>
       <noscript><p class="studio-notice">You need JavaScript to sign in and edit invitations. Existing public invitation pages do not require this editor.</p></noscript>
       <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+
+      <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
+        <h2 id="locked-local-heading">Try an invitation without an account</h2>
+        <p>Use sample details to edit Naadu and see a text preview on this device. Nothing is shared or published.</p>
+        <div class="studio-actions">
+          <a class="studio-button studio-primary" href={GUEST_DRAFT_ENTRY_URL}>Try Naadu on this device</a>
+          <a class="studio-button" href="/#collection">Browse invitation demos</a>
+        </div>
+      </section>
+
+      <section id="returned-payment-recovery" class="studio-card" aria-labelledby="returned-payment-heading" hidden>
+        <h2 id="returned-payment-heading" tabindex="-1">Check your payment</h2>
+        <p id="returned-payment-note" role="status"></p>
+        <button id="retry-returned-payment" type="button" class="studio-button studio-primary" data-action="retry-returned-payment" hidden>Check this payment again</button>
+      </section>
+
+      <section id="returned-publishing-summary" class="studio-card" aria-labelledby="returned-publishing-heading" hidden>
+        <h2 id="returned-publishing-heading" tabindex="-1">Payment confirmed</h2>
+        <p id="returned-publishing-note" role="status"></p>
+        <p class="studio-actions"><a id="returned-publishing-link" class="studio-button" href="#publishing-heading" hidden>Go to publishing status</a></p>
+      </section>
+
+      <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
+        <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
+        <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
+        <p id="guest-save-status" class="studio-small" role="status">Nothing saved yet.</p>
+        <div class="guest-grid">
+          <form id="guest-form" class="studio-form">
+            <fieldset id="guest-fields" class="studio-fieldset"><legend>Invitation details</legend>
+              <label>Title for Naadu<input id="guest-title" name="title" maxlength="160" autocomplete="off" /></label>
+              <label>Names<input id="guest-celebrants" name="celebrants" maxlength="180" autocomplete="off" /></label>
+              <div class="studio-fields"><label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label></div>
+              <label>Venue<input name="venue" maxlength="260" autocomplete="off" /></label>
+              <label>Welcome message<textarea name="description" maxlength="1400" rows="3"></textarea></label>
+            </fieldset>
+            <fieldset id="guest-ceremony-fields" class="studio-fieldset"><legend>Ceremonies</legend>
+              <p class="studio-small">Add each ceremony separately. Hidden or unnamed entries stay in your draft and don’t appear to guests.</p>
+              <ol id="guest-ceremonies" class="studio-section-list"></ol><button id="guest-add-ceremony" class="studio-button" type="button">Add a ceremony</button>
+            </fieldset>
+            <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
+              <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
+            </fieldset>
+            <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
+          </form>
+          <div class="guest-preview-column">
+            <div id="guest-preview-empty" class="guest-preview-empty"><p class="eyebrow">Private preview</p><h3>See the guest view</h3>
+              <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
+              <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
+            </div><iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+            <section id="guest-local-photos" class="studio-fieldset guest-local-photos" aria-labelledby="guest-local-photo-heading" hidden>
+              <h3 id="guest-local-photo-heading">Try sample photo previews</h3>
+              <p id="guest-local-photo-help" class="studio-small">Sample images only. They appear here, not in the invitation. They are not uploaded or saved, and clear when you start signing in, leave or reload.</p>
+              <label for="guest-local-photo-files">Choose sample photos</label>
+              <input id="guest-local-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="guest-local-photo-help guest-local-photo-limits" />
+              <p id="guest-local-photo-limits" class="studio-small">Up to 4 still JPEG, PNG or WebP images. 8 MB each, 20 MB total.</p>
+              <ul id="guest-local-photo-list" class="guest-local-photo-list" aria-label="Local sample photos"></ul>
+              <div class="studio-actions"><button id="guest-discard-photos" class="studio-button" type="button" disabled>Discard sample photos</button></div>
+              <p id="guest-local-photo-status" class="studio-small" role="status"></p>
+            </section>
+          </div>
+        </div>
+        <div class="guest-resume">
+          <div><h3>Keep your draft</h3><p id="guest-account-note" class="studio-small">Discard this draft after using a shared computer.</p></div>
+          <div class="studio-actions"><button id="guest-sign-in" class="studio-button" type="button">Sign in to save</button><button id="guest-claim" class="studio-button studio-primary" type="button" hidden>Save draft to this account</button><a id="guest-saved-link" class="studio-button" href="/app/" hidden>Open saved draft</a></div>
+        </div>
+        <p id="guest-error" class="studio-notice studio-error" role="alert" hidden></p>
+      </section>
 
       <section id="auth" class="studio-card studio-auth" aria-labelledby="auth-heading" hidden>
         <h2 id="auth-heading" tabindex="-1">Sign in</h2>
@@ -93,19 +165,42 @@ import '../../styles/base.css';
           <section class="studio-card">
             <div class="studio-row studio-editor-heading">
               <div><p class="eyebrow" id="chosen-template">Your design</p><h2 id="editor-title" tabindex="-1">Edit invitation</h2></div>
-              <p id="save-state" class="studio-small studio-save-state" role="status">Saved</p>
+              <p id="save-state" class="studio-small studio-save-state" role="status" tabindex="-1">Saved</p>
             </div>
-            <div id="conflict" class="studio-notice studio-error" hidden>
-              <strong>Another tab saved a newer version.</strong>
-              <p>Your edits are still here. Reload the saved version or choose to save your edits over it.</p>
+            <div id="draft-save-failure" class="studio-notice studio-error" hidden>
+              <p id="draft-save-failure-message" role="alert"></p>
+              <button id="draft-save-retry" class="studio-button" type="submit" form="draft-form" aria-describedby="draft-save-failure-message">Retry saving</button>
+            </div>
+            <div id="conflict-cue-home">
+              <p id="conflict-cue" hidden><button type="button" class="studio-button" data-action="conflict-review" aria-controls="conflict">Review save conflict</button></p>
+            </div>
+            <div id="conflict" class="studio-notice studio-error" aria-labelledby="conflict-title" hidden>
+              <h3 id="conflict-title" tabindex="-1">Another tab saved a newer version.</h3>
+              <p>Your edits are still here. Use the saved draft or replace it with the entire draft from this tab.</p>
+              <p id="conflict-no-text" class="studio-small" hidden>No matching text fields differ. Dates, photos, section order and other settings may still differ.</p>
+              <div id="conflict-comparison" hidden>
+                <div class="studio-form">
+                  <label>Compare text from<select id="conflict-field"></select></label>
+                  <label>Your text in this tab<textarea id="conflict-my-text" rows="3" readonly></textarea></label>
+                  <label>Saved text when the conflict was detected<textarea id="conflict-saved-text" rows="3" readonly></textarea></label>
+                </div>
+                <p><label><input type="checkbox" id="conflict-keep-text" /> Keep this text in this tab when using the saved version</label></p>
+                <p class="studio-small">Only this text is kept for manual reuse. Nothing is merged or saved automatically.</p>
+              </div>
               <div class="studio-actions">
                 <button type="button" class="studio-button" data-action="conflict-reload">Use saved version</button>
                 <button type="button" class="studio-button" data-action="conflict-overwrite">Save my edits over it</button>
               </div>
             </div>
+            <div id="conflict-retained" class="studio-notice" hidden>
+              <h3 id="conflict-retained-heading" tabindex="-1">Text kept from your edits</h3>
+              <p class="studio-small">Copy it back into the field you want to change. This text is not saved and clears when you leave this invitation.</p>
+              <div class="studio-form"><label><span id="conflict-retained-label"></span><textarea id="conflict-retained-text" rows="3" readonly></textarea></label></div>
+              <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
+            </div>
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
-              <label>Who are we celebrating?<input name="celebrants" maxlength="180" /></label>
+              <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
               <label>Your invitation message<textarea name="description" maxlength="1400" rows="4"></textarea></label>
               <div class="studio-fields">
                 <label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label>
@@ -114,10 +209,12 @@ import '../../styles/base.css';
                 <label>Venue<input name="venue" maxlength="260" /></label>
                 <label>Address<input name="address" maxlength="720" /></label>
               </div>
-              <label>Map link <span class="studio-small">(optional HTTPS link)</span><input name="mapUrl" type="url" maxlength="2048" placeholder="https://" /></label>
+              <label>Map link <span class="studio-small">(optional HTTPS link)</span><input name="mapUrl" type="url" maxlength="2048" placeholder="https://" aria-describedby="map-link-error" /></label>
+              <p id="map-link-error" class="studio-small studio-error" role="status" hidden></p>
               <fieldset class="studio-fieldset">
                 <legend>Cover image</legend>
-                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-upload-feedback" /></label>
+                <p class="studio-small" id="cover-upload-feedback" role="status" hidden></p>
                 <p class="studio-small" id="cover-status"></p>
                 <label>Image description<input name="coverImageAlt" maxlength="240" /></label>
                 <button class="studio-button" type="button" data-action="cover-remove" id="cover-remove" hidden>Remove cover image</button>
@@ -125,9 +222,23 @@ import '../../styles/base.css';
               <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
             </form>
           </section>
+          <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
+            <h2 id="owner-ceremony-title">Ceremonies</h2>
+            <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>
+            <p class="studio-notice studio-error" id="owner-ceremony-error" role="alert" hidden></p>
+            <p id="owner-ceremony-move-status" class="studio-small" role="status" aria-atomic="true"></p>
+            <ol id="owner-ceremony-list" class="studio-section-list"></ol>
+            <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
+          </section>
           <section class="studio-card" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
-            <p class="studio-small">Add ready-made sections or build your own. Move or hide sections to adjust your invitation.</p>
+            <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.</p>
+            <div id="section-undo" class="studio-notice" hidden>
+              <p id="section-undo-status" role="status"></p>
+              <button id="undo-section-delete" class="studio-button" type="button" aria-describedby="section-undo-status">Undo section deletion</button>
+            </div>
+            <p id="section-move-status" class="studio-small" role="status" aria-atomic="true"></p>
+            <p id="section-copy-limit" class="studio-small" hidden>This draft has 32 sections. Delete a section to make room for a copy.</p>
             <ol id="section-list" class="studio-section-list"></ol>
             <form class="studio-form studio-add-section" id="add-section">
               <label>Section type<select name="type"></select></label>
@@ -140,7 +251,11 @@ import '../../styles/base.css';
               <div>
                 <h3>Private preview</h3>
                 <p>Open a preview for yourself. Editing and private previews are free.</p>
-                <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer">Open private preview</a></p>
+                <div id="private-preview-controls">
+                  <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
+                  <p class="studio-actions" id="chapter-study-control" hidden><a id="chapter-study" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Try private storybook chapter settings</a></p>
+                  <p id="private-preview-feedback" class="studio-small" hidden></p>
+                </div>
               </div>
               <div>
                 <h3>Shareable previews</h3>
@@ -154,20 +269,34 @@ import '../../styles/base.css';
                 <ul class="studio-link-list" id="preview-list"></ul>
               </div>
               <div>
-                <h3>Permanent link</h3>
+                <h3 id="publishing-heading" tabindex="-1">Permanent link</h3>
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
                 <form id="checkout" class="studio-form" hidden>
                   <p id="sandbox-price" class="studio-small"></p>
-                  <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" required /></label>
+                  <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
+                  <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>
                   <button class="studio-button studio-primary" type="submit">Continue to checkout</button>
                 </form>
                 <p id="payment-status" role="status" class="studio-small" hidden></p>
                 <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" hidden>Check payment status</button>
                 <div class="studio-actions">
                   <button class="studio-button studio-primary" type="button" data-action="publish" id="publish" hidden>Publish invitation</button>
+                  <button class="studio-button" type="button" data-action="review-publication-correction" id="review-publication-correction" aria-controls="publication-correction" aria-expanded="false" hidden>Review a corrected version</button>
                 </div>
                 <p id="publication-status" role="status" class="studio-small" hidden></p>
+                <section class="studio-form" id="publication-correction" aria-labelledby="publication-correction-title" hidden>
+                  <h3 id="publication-correction-title" tabindex="-1">Choose what guests will see</h3>
+                  <p class="studio-small">The purchased version stays on record. Only the saved revision you confirm here will be requested for publishing. There is no extra payment.</p>
+                  <div class="studio-actions">
+                    <a id="purchased-correction-preview" class="studio-button" target="_blank" rel="noopener noreferrer">Preview purchased version (private)</a>
+                    <a id="saved-correction-preview" class="studio-button" target="_blank" rel="noopener noreferrer">Preview corrected version (private)</a>
+                  </div>
+                  <div class="studio-actions">
+                    <button class="studio-button studio-primary" type="button" data-action="confirm-publication-correction" id="confirm-publication-correction">Publish this corrected version</button>
+                    <button class="studio-button" type="button" data-action="cancel-publication-correction">Keep purchased version</button>
+                  </div>
+                </section>
                 <button class="studio-button" type="button" data-action="refresh-publication" id="refresh-publication" hidden>Check publishing status</button>
                 <ul class="studio-link-list" id="publication-link"></ul>
               </div>
@@ -181,5 +310,6 @@ import '../../styles/base.css';
       </div>
     </main>
     <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p><a href="/product-readiness/">Availability</a></footer>
+    <LocalPrivacyChoices surface="customer-editor" />
   </body>
 </html>

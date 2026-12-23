@@ -1,0 +1,9 @@
+# Private proof preview retry and known-unavailable selections
+
+This is a non-biometric, private review UX guard motivated by the [Phase 0 UI contract](../08-experience.md) for inaccessible results and graceful media failure. It does not implement [DEV-23](../tickets/DEV-23.md), live guest release, or a Phase 7 field test.
+
+At review base `632b6bb3a3b9e12c5186a48ddbcbb06262d78c79`, the local Chromium/Workerd test saved a valid proof choice, then made that one **disposable** proof unreadable. The recipient saw “Preview unavailable” but could still click Approve. Now the page blocks new picks and finalization when the current tab knows a selected preview is missing or unreadable; a previous selection is retained and can be removed. It describes metadata without proof separately from a failed fetch. Before calling a received preview ready, the browser loads its PNG pixels.
+
+“Retry unavailable previews” reuses the current in-memory private pass and the exact existing proof URLs. It neither uploads, searches, matches nor releases anything. The immutable selection, existing D1 grants, authorization, endpoint behavior and provider configuration are unchanged. A preview that has not yet loaded is not evidence of storage integrity, and this UX check is not a server-side availability or consent guarantee. Actual event releases, consent and provider validation remain behind D10/D21 and their dependent tickets.
+
+Rehearsed on local D1/R2 with generated non-person images: `CHROME_BINARY=<installed Chromium> node studio-source/review/worker-browser.cjs`. The test confirms a known missing proof cannot become a new pick, an unavailable saved preview remains selected while approval is disabled, and retrying restored bytes does not itself approve or change the selection. No real accounts, biometrics, camera files, or deployment.
