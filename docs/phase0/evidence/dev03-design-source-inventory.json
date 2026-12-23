@@ -1,0 +1,61 @@
+{
+  "purpose": "Observed design identifiers only. This is neither a launch allowlist nor an asset-rights or visual-parity approval.",
+  "observedSource": {
+    "review": "a2a3c6ef37cb80141d24a19d947158d12f2afe34",
+    "main": "e1bb23b7f11f8e6ebd0803291b37359ab754399b",
+    "ownerPilot": "c78fd242f0d398d1e8183fe7975ae03530cbfaf7"
+  },
+  "pilotCatalogue": {
+    "wedding": [
+      "bengaluru-in-bloom",
+      "blush-minimal",
+      "chandni-mahal-3d",
+      "cinematic-night",
+      "classic-ivory",
+      "deepa-muhurtham",
+      "deepotsav",
+      "emerald-arch",
+      "ivory-editorial",
+      "kalyanam",
+      "kankotri",
+      "lotus-lights",
+      "mallige-morning",
+      "marigold-courtyard",
+      "mysuru-royal",
+      "naadu",
+      "panna",
+      "peacock-hall-3d",
+      "petal-post",
+      "rajdwar",
+      "royal-nikah-emerald",
+      "sealed-in-gold",
+      "silk-and-kolam",
+      "temple-doors",
+      "thiruvathira"
+    ],
+    "baby-shower": [
+      "little-moon"
+    ],
+    "housewarming": [
+      "nam-mane"
+    ],
+    "birthday": [
+      "woodland-birthday"
+    ]
+  },
+  "additionalReviewCatalogue": {
+    "new-year": [
+      "midnight-groove"
+    ]
+  },
+  "standaloneSaveTheDates": [
+    "rose-post",
+    "first-flame",
+    "monsoon-plume",
+    "blossom-passage",
+    "wingbeat",
+    "silver-tide",
+    "golden-coordinates"
+  ],
+  "bespokeDemo": "vikram-kavya"
+}

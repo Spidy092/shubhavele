@@ -1254,6 +1254,12 @@ async function uploadFile(file, sectionId = '') {
     if (!id) throw new ApiError(502, {});
     const liveSection = sectionId ? sectionFinder(sectionId) : null;
     if (state.inv !== inv || (sectionId && !liveSection)) return;
+    // An explicit removal while the replacement was uploading is a newer edit.
+    // Do not attach the late response or initiate another upload, save or deletion.
+    if (replacing && replacing !== (liveSection ? liveSection.imageAssetId : inv.draft.coverImageAssetId)) {
+      showImageUploadFeedback(inv, sectionId, 'Replacement not attached. You changed the image while it was uploading.');
+      return;
+    }
     if (liveSection?.type === 'gallery') {
       liveSection.images ||= [];
       liveSection.images.push({ assetId: id, alt: '' });
