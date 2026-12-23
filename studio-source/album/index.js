@@ -147,6 +147,28 @@ export function mountAlbum(root,ctx={}) {
   if(tab!=='edit'||!e.target.closest('.al-stage'))return;
   e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=dropFrame(e)?'copy':'none';
  }
+ function sameSourceForPhoto(latest,id){
+  return latest.mode===srcMode&&selectionKey(latest.selection)===selectionKey(photoSelection)&&
+   latest.photos.size===photos.size&&[...photos.keys()].every(k=>latest.photos.has(k))&&
+   latest.photos.get(id)?.src===photos.get(id)?.src;
+ }
+ async function placeFromPicker(el,id,s,leaf,i){
+  // The dropdown is a view of an earlier read. Validate nonempty placements
+  // against the same project source as a drag, preserving the frame on failure.
+  const job=++dragEpoch,box=s[leaf].boxes[i],before=JSON.stringify(box);
+  clearDrag();el.value=box.id||'';
+  const current=()=>!gone&&job===dragEpoch&&!busy&&!reviewPending&&!conflicted&&
+   tab==='edit'&&s===state.spreads[cur]&&side===leaf&&which===i&&JSON.stringify(s[leaf].boxes[i])===before;
+  if(!current()||!photos.has(id))return;
+  try{
+   const latest=await currentSource();if(!current())return;
+   const refocus=el===document.activeElement;
+   if(!sameSourceForPhoto(latest,id)){
+    ++fetchN;useSource(latest);note('The gallery selection changed. Choose a current photo before placing it.');draw();
+   }else{setFrame(s[leaf],i,id);changed();}
+   if(refocus)host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});
+  }catch{if(current())note('Could not check the project photos. Open the gallery and try again.');}
+ }
  async function dropPhoto(e){
   if(tab!=='edit'||!e.target.closest('.al-stage'))return;
   e.preventDefault();
@@ -156,9 +178,7 @@ export function mountAlbum(root,ctx={}) {
   const current=()=>!gone&&job.epoch===dragEpoch&&!busy&&!reviewPending&&!conflicted&&JSON.stringify(s[leaf].boxes[i])===snapshot;
   try{
    const latest=await currentSource();if(!current())return;
-   const identical=latest.mode===srcMode&&selectionKey(latest.selection)===selectionKey(photoSelection)&&
-    latest.photos.size===photos.size&&[...photos.keys()].every(id=>latest.photos.has(id))&&latest.photos.get(job.id)?.src===photos.get(job.id)?.src;
-   if(!identical){++fetchN;useSource(latest);note('The gallery selection changed. Choose a current photo before placing it.');draw();return;}
+   if(!sameSourceForPhoto(latest,job.id)){++fetchN;useSource(latest);note('The gallery selection changed. Choose a current photo before placing it.');draw();return;}
    side=leaf;which=i;setFrame(s[side],which,job.id);
    note('Photo placed in the working copy.');changed();
   }catch{if(current())note('Could not check the project photos. Open the gallery and try again.');}
@@ -208,7 +228,7 @@ export function mountAlbum(root,ctx={}) {
   ri=next;draw();host.querySelector('[data-input="reviewspread"]')?.focus({preventScroll:true});return;
  }
  if(name==='side'){side=v;which=0;draw();return;}if(name==='frame'){which=Number(v);draw();return;}
- if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){setFrame(p,which,v);}else if(name==='x'||name==='y'){
+ if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){if(v&&ctx.getAlbumSource){void placeFromPicker(el,v,s,side,which);return;}setFrame(p,which,v);}else if(name==='x'||name==='y'){
   // Native range inputs fire change after each arrow key. Replacing one
   // here would drop its focus and stop repeated keyboard adjustments.
   const box=p.boxes[which];box[name]=Number(v);paintCrop(el);

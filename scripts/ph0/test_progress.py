@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from progress import verified_scenario_counts
+from progress import check_completed_dependencies, verified_scenario_counts
 
 
 class ScenarioEvidenceTest(unittest.TestCase):
@@ -72,6 +72,38 @@ class ScenarioEvidenceTest(unittest.TestCase):
     def test_not_run_remains_unexecuted(self):
         self.row.update(result='Not run', evidence='', observed='', build='')
         self.assertEqual(self.counts(), {'Not run': 1})
+
+
+class RequirementDependenciesTest(unittest.TestCase):
+    def row(self, order, deps='', state='Completed and verified'):
+        return dict(order=str(order), predecessors=deps, delivery_state=state)
+
+    def test_all_recorded_predecessors_must_be_complete(self):
+        for state in ('Blocked', 'Ready', 'In progress', 'Awaiting owner decision'):
+            work = {'REQ-025': self.row(1, state=state), 'REQ-091': self.row(2, 'REQ-025')}
+            with self.subTest(state=state), self.assertRaisesRegex(SystemExit, 'REQ-091.*REQ-025'):
+                check_completed_dependencies(work)
+        work['REQ-025'] = self.row(1)
+        check_completed_dependencies(work)
+
+    def test_incomplete_child_may_progress_independently(self):
+        work = {'REQ-025': self.row(1, state='Blocked'),
+                'REQ-091': self.row(2, 'REQ-025', 'In progress')}
+        check_completed_dependencies(work)
+
+    def test_multiple_parents_and_transitive_chain(self):
+        work = {'A': self.row(1), 'B': self.row(2, state='Testing'),
+                'C': self.row(3, 'A;B'), 'D': self.row(4, 'C')}
+        with self.assertRaisesRegex(SystemExit, 'C.*B.*Testing'):
+            check_completed_dependencies(work)
+        work['B'] = self.row(2)
+        check_completed_dependencies(work)
+
+    def test_unknown_or_cyclic_parent_cannot_qualify(self):
+        for dep in ('unknown', 'last', 'first'):
+            work = {'first': self.row(1, dep), 'last': self.row(2, 'first')}
+            with self.subTest(dep=dep), self.assertRaisesRegex(SystemExit, 'acceptance predecessor'):
+                check_completed_dependencies(work)
 
 
 if __name__ == '__main__':

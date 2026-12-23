@@ -238,6 +238,13 @@ test('studio worktable preserves the exact two-spread review and export across a
 
   // A formerly permitted source becomes unavailable through an ordinary
   // local Gallery v3 approval made in another tab, not a forged app call.
+  // Keep a second, genuine Album picker open while a different tab updates
+  // the couple-approved Gallery revision. The previous selection must not
+  // change the saved draft from a keyboard/touch picker either.
+  const stalePickerTab=await context.newPage();
+  await stalePickerTab.setViewportSize({width:390,height:820});
+  await stalePickerTab.goto(origin+'/web/#album');
+  await wait(stalePickerTab,/Couple-approved selection · Gallery v2/);
   const nextGallery=await context.newPage();nextGallery.on('pageerror',e=>errors.push(e.message));
   await nextGallery.goto(origin+'/web/#gallery');
   await nextGallery.getByRole('button',{name:'Couple',exact:true}).click();
@@ -246,6 +253,17 @@ test('studio worktable preserves the exact two-spread review and export across a
   await nextGallery.getByRole('button',{name:'Approve 2 proofs',exact:true}).click();
   await wait(nextGallery,/Approved revision 3/);await nextGallery.close();
   const beforeStale=await archive();
+  const staleField=input(stalePickerTab,'photo');
+  await staleField.focus();
+  await staleField.selectOption(selected[0]);
+  await stalePickerTab.waitForFunction(previous=>
+    document.querySelector('.al-status')?.textContent.includes('gallery selection changed')||
+    Object.entries(localStorage).find(([key])=>key.endsWith(':album.v1'))?.[1]!==previous,beforeStale);
+  assert.equal((await archive())===beforeStale,true,'stale picker must not write any album state');
+  await wait(stalePickerTab,/Couple-approved selection · Gallery v3/);
+  assert.equal(await staleField.locator('option').evaluateAll((els,id)=>els.some(e=>e.value===id),selected[0]),false);
+  assert.equal(await staleField.evaluate(el=>el===document.activeElement),true);
+  await stalePickerTab.close();
   await dragIntoFrame(chip(selected[0]));
   await wait(page,/The gallery selection changed. Choose a current photo/);
   await wait(page,/Couple-approved selection · Gallery v3/);

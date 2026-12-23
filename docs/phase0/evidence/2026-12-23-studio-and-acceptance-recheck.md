@@ -1,0 +1,6 @@
+# 23 December 2026 · Studio and acceptance tracker
+
+Base `8d8e61efeb1e3475a378314c3d0ea82e67f26df6`.
+
+- DEV-13: before the change, the current Album picker accepted a cached photo after another tab withdrew its Gallery approval. A new regression reproduced the write. Correction checks current approvals for ordinary pointer and keyboard selection, updates the choices and preserves focus. `CHROMIUM=/tmp/chromium node --test --test-concurrency=1 studio-source/album/worktable-journey.browser.cjs studio-source/album/worktable-project-boundary.browser.cjs`: 2/2 passed; independently repeated with zero skips. Two synthetic projects with same filename, separate proof hashes, wrong reply rejected, prior archive/PDF unchanged, correct replies persisted across restart. No actual hosted tenant, physical mobile, print or full requirement acceptance.
+- Tracker: `python3 -B -m unittest discover -s scripts/ph0 -p test_progress.py -v` 11/11 independently repeated. A synthetic REQ-091 acceptance was originally counted while predecessor REQ-025 was blocked. Now it fails closed; partial independent work remains allowed. `python3 -B scripts/ph0/progress.py` retained 0 accepted, 105 partial, 66 pending; 8 local scenario passes, 121 not run. No acceptance state changed.

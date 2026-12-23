@@ -48,6 +48,22 @@ def verified_scenario_counts(scenarios, execution, *, root=ROOT):
     return dict(Counter(row['result'] for row in execution.values()))
 
 
+
+def check_completed_dependencies(work):
+    """Formal acceptance requires every registered predecessor, not just a local test."""
+    for req, row in work.items():
+        if row['delivery_state'] != 'Completed and verified':
+            continue
+        for dep in filter(None, (s.strip() for s in row['predecessors'].split(';'))):
+            parent = work.get(dep)
+            if parent is None:
+                raise SystemExit(f'{req} names unknown acceptance predecessor {dep}.')
+            if int(parent['order']) >= int(row['order']):
+                raise SystemExit(f'{req} names out-of-order acceptance predecessor {dep}.')
+            if parent['delivery_state'] != 'Completed and verified':
+                raise SystemExit(f'{req} cannot be accepted while predecessor {dep} is {parent["delivery_state"]}.')
+
+
 def snapshot():
     phases = read('phases', 'phase')
     work = read('work', 'id')
@@ -57,6 +73,7 @@ def snapshot():
         raise SystemExit('Original work or scenario identifiers differ from the expected scope.')
     if any(r['acceptance_phase'] not in phases for r in work.values()):
         raise SystemExit('A backlog row names an unknown acceptance phase.')
+    check_completed_dependencies(work)
     slices = {
         p: dict(label=phase['objective'], count=0, complete=0, partial=0, pending=0, unreconciled=0)
         for p, phase in phases.items()
