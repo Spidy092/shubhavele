@@ -40,6 +40,8 @@ run_case 'Workerd/D1 approval, isolation, pin and layout boundaries' node --test
   tests/studio-album-layout.workerd.test.mjs
 run_case 'Team issue and owner activation through private exact-file receipt' \
   env CHROME_BINARY="$chrome" node studio-source/service/tests/staff-browser.cjs
+run_case 'Offline fictional direct/Studio funnel counts and denial cases' \
+  node --test tests/funnel-report.test.mjs
 pdf_args=()
 if [[ -n ${SHUBHAVELE_QA_PDF_DIR:-} ]]; then pdf_args+=("$SHUBHAVELE_QA_PDF_DIR"); fi
 run_case 'Local exact-revision album PDF during a concurrent UI change' \

@@ -13,6 +13,7 @@ own fixture identity and store.
 | Real local verification/session gate before purchased studio activation | `node --test tests/studio-auth-boundary.workerd.test.mjs`; Better Auth with local email fixture, not actual provider mail. |
 | Actual team/owner desk, link issuance and private couple approval → exact-file receipt | `staff-browser.cjs` via `phase8-local.sh`; same-origin local fixture, no live provider. |
 | Separate invitation/photo approvals and workspaces; approved selection pin and immutable layout | Four focused Workerd/D1 tests via `phase8-local.sh`; album pin/layout use opt-in fixture schemas. |
+| Anonymous **fictional** operation receipts, retries, transfers and active/expired hosting | `node --test tests/funnel-report.test.mjs` exercises the explicitly enabled offline CLI; not event collection. [Contract and residual requirements](../../docs/phase0/evidence/offline-funnel-rehearsal.md). |
 | Correct PDF after two-page export starts and UI changes revision | `pdf-revision.browser.cjs` via `phase8-local.sh`; local browser only, not a print-lab sample. |
 
 Run just complementary cases with `bash scripts/ph0/phase8-local.sh`;

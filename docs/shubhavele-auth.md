@@ -110,3 +110,11 @@ verified 15 December 2026.
    standard flow. The account is not merged or recreated.
 4. After D1 restore, invalidate restored sessions and reset tokens before reopening
    App routes; never clear orders or customer identity rows along with sessions.
+
+### Live Google web-client contract (configuration, not a deployment)
+
+For the owner's named app origin, register an OAuth **Web application** with the exact redirect URI `https://live.shubhavele.life/api/auth/callback/google` (no final slash). Configure `APP_ORIGIN=https://live.shubhavele.life`; it is also the only trusted app origin for this instance. If the Google client setup asks for a JavaScript origin, use `https://live.shubhavele.life` rather than a URL with a path. Root, www, customer delivery and pilot URLs are not aliases for this callback. This is the server-side hosted code flow, not Google One Tap. Keep the client secret in the app Worker's secret store, not in Pages or source.
+
+Shubhavele asks for `openid email profile` only and does not request cumulative grants or offline access. The synthetic regression dispatches the production hostname to an in-process Worker with a disposable D1 database and locally signed fictional Google identity. It does not call the live site or Google's services. Actual credentials, console registration, consent settings, DNS/routing, hosted callback and a real owner sign-in still require verification. Never enable Cashfree as part of enabling Google sign-in.
+
+Sources verified 2026-12-23: [Better Auth Google provider](https://better-auth.com/docs/authentication/google), [Google web-server flow and incremental authorization](https://developers.google.com/identity/protocols/oauth2/web-server), [Google OpenID Connect scopes](https://developers.google.com/identity/openid-connect/openid-connect).

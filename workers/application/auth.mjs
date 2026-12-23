@@ -93,6 +93,10 @@ function createAuth(env, cfg, workerContext) {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
+        // Authentication needs identity only, not incremental access to Google APIs.
+        disableDefaultScope: true,
+        scope: ['openid', 'email', 'profile'],
+        includeGrantedScopes: false,
         disableImplicitSignUp: false,
         mapProfileToUser: profile => ({ emailVerified: isAuthoritativeGoogleEmail(profile), image: null }),
       },

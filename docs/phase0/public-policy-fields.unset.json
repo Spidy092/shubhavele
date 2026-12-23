@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "environment": null,
+  "origin": null,
+  "consentPrivacyUrl": null,
+  "brand": null,
+  "operator": null,
+  "supportEmail": null,
+  "grievanceEmail": null,
+  "effectiveDate": null,
+  "description": null,
+  "googleDataUse": null,
+  "privacy": {
+    "collection": null,
+    "purposes": null,
+    "sharing": null,
+    "retention": null,
+    "deletion": null
+  },
+  "commerce": {
+    "service": null,
+    "currency": null,
+    "pricePaise": null,
+    "term": null,
+    "terms": null,
+    "refunds": null,
+    "cancellations": null
+  }
+}
