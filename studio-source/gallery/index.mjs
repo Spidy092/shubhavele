@@ -52,7 +52,11 @@ export function mountGallery(root,ctx){
  async function finalize(){
    if(role!=='couple'||busy)return;const s=state();if(!s.couple.length){notice('Select a photo first.');return}
    let before;try{before=makeApproval(s,photos).snapshot}catch(e){notice(e.message);return}const rows=before.rows;
-   const content=E('div',{class:'pg-confirm'},[panelText('Approve these exact proofs for the studio. Future changes create a new revision; they do not replace this handoff.'),E('ol',{},rows.map(r=>E('li',{text:(r.ceremony||'Unsorted')+' / '+r.name+' · '+short(r.id)})))]);
+   const items=rows.map(r=>E('li',{},[
+     E('span',{text:(r.ceremony||'Unsorted')+' / '+r.name+' · '+short(r.id)}),
+     r.note?panelText('Retouching note: '+r.note):null
+   ]));
+   const content=E('div',{class:'pg-confirm'},[panelText('Review the proofs and any retouching notes below. Future changes create a new revision; they do not replace this handoff.'),E('ol',{},items)]);
    const ok=btn('Approve '+count(rows.length,'proof'),async()=>{if(busy)return;busy=true;ok.disabled=true;let saved=null;
      try{
        await localLock(lock,async()=>{

@@ -1,5 +1,6 @@
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
-import { currentTemplatePins, compatibleRevisionPins } from './template-version.mjs';
+import { currentTemplatePins } from './template-version.mjs';
+import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
@@ -162,11 +163,6 @@ async function storeMedia(env,request,row){
  if(write.meta.changes!==1){await env.DRAFTS.delete(key);fail(409,'image_limit');}
  return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:image.width,height:image.height};
 }
-function checkedRevisionDraft(snapshot){
- const draft=JSON.parse(snapshot);
- if(!compatibleRevisionPins(draft))fail(409,'revision_requires_compatible_renderer');
- return draft;
-}
 function publicAssetOrigin(env){
  try{
   const base=new URL(env.PUBLIC_ASSET_ORIGIN);
@@ -223,8 +219,8 @@ async function recordedCheckoutIssues(env,order){
    WHERE r.id=? AND r.invitation_id=?`,order.revisionId,order.invitationId).first();
  if(!revision)return ['CHECKOUT_REVISION'];
  try{
-  const draft=checkedRevisionDraft(revision.snapshot);
-  return draft.templateId===revision.template_id?checkoutMediaIssues(env,draft):['CHECKOUT_REVISION'];
+  const draft=checkedRevisionDraft(revision.snapshot,revision.template_id);
+  return checkoutMediaIssues(env,draft);
  }catch{return ['CHECKOUT_REVISION'];}
 }
 async function orderForStatus(env,order){
@@ -252,9 +248,7 @@ async function publicationMedia(env,invitationId,asset,preflight=false){
   return new URL(key,base).href;
 }
 async function publishedRender(env,{invitationId,revisionId}){
- const revision=await stmt(env,'SELECT r.snapshot FROM revisions r JOIN entitlements e ON e.invitation_id=r.invitation_id WHERE r.id=? AND r.invitation_id=?',revisionId,invitationId).first();
- if(!revision)fail(409,'paid_revision_required');
- const draft=checkedRevisionDraft(revision.snapshot), known=new Map();
+ const draft=await readPinnedPaidDraft(env,{invitationId,revisionId}), known=new Map();
  for(const asset of assetRefs(draft,true))known.set(asset,await publicationMedia(env,invitationId,asset));
  return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
 }
@@ -341,8 +335,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    if(order.invitationId!==row.id)return missing();
    const revision=await stmt(env,'SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?',row.id,order.revisionId).first();
    if(!revision)return missing();
-   draft=checkedRevisionDraft(revision.snapshot);
-   if(draft.templateId!==row.template_id)fail(409,'revision_requires_compatible_renderer');
+   draft=checkedRevisionDraft(revision.snapshot,row.template_id);
   }else draft=normalized(JSON.parse(row.draft),row.template_id,true);
   const draftPreview={mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true};
   // Checkout previews stay pinned to their order snapshot; sharing/publication never use comparison options.

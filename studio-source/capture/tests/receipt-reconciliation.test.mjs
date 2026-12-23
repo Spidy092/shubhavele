@@ -110,3 +110,20 @@ test('LP-22/24: contradictory current receipts are not resolved by arrival order
  assert.equal(r.counts.verified,0);
  assert.deepEqual(reconcile({scope,manifest:[a],receipts:[...receipts].reverse(),inventory:[x]}),r);
 });
+
+test('LP-01/02/18: even matching bytes and object version from a different scope cannot confirm a local receipt',()=>{
+ const item=source('camera-a','frame-42'), saved=object('original-42','same fixture bytes');
+ const local={scope,manifest:[item],receipts:[verified(item,saved)]};
+ const correct=reconcile({...local,inventory:[saved]});
+ assert.equal(correct.counts.verified,1);
+ // The same object ID, version, byte count, and checksum can appear in a
+ // separate event inventory. Never credit this source or silently drop a
+ // mixed-inventory row merely because the correct row also exists.
+ for(const field of ['workspace','project','event']){
+  const other={...saved,[field]:'other-synthetic-scope'};
+  for(const inventory of [[other],[saved,other],[other,saved]]){
+   assert.throws(()=>reconcile({...local,inventory}),{code:'CAPTURE_EVIDENCE_SCOPE_MISMATCH'});
+  }
+ }
+ assert.deepEqual(reconcile({...local,inventory:[saved]}),correct);
+});
