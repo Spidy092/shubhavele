@@ -1,9 +1,10 @@
 import {test} from 'node:test';
+import {resolvePublicBuild} from '../src/lib/public-site-target.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 // Run after a build with the same explicit target selector. No hosted credentials or services.
 test('studio and availability describe the selected host without enabling account, checkout or publishing',async()=>{
- const target=process.env.SHUBHAVELE_PAGES_SITE_TARGET;assert.ok([undefined,'apex','live'].includes(target));
+ const {target}=resolvePublicBuild(process.env);
  const load=path=>readFile(new URL('../dist/'+path+'/index.html',import.meta.url),'utf8');
  const [app,availability]=await Promise.all([load('app'),load('product-readiness')]);
  if(target==='live'){

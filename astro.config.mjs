@@ -1,16 +1,17 @@
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
-import { includeInternalResearch } from './src/lib/internal-research.mjs';
-import { publicSiteOrigin } from './src/lib/public-site-target.mjs';
+import { resolvePublicBuild } from './src/lib/public-site-target.mjs';
+
+const release = resolvePublicBuild(process.env);
 
 export default defineConfig({
-  site: publicSiteOrigin(process.env.SHUBHAVELE_PAGES_SITE_TARGET),
+  site: release.origin,
   output: 'static',
   integrations: [{
     name: 'shubhavele-release-pages',
     hooks: {
       'astro:config:setup'({ injectRoute }) {
-        const internal = includeInternalResearch();
+        const internal = release.includeResearch;
         injectRoute({
           pattern: internal ? '/research/competitors' : '/404.html',
           entrypoint: fileURLToPath(new URL(internal
