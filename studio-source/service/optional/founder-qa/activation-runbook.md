@@ -35,3 +35,37 @@ Activate only the reviewed source and settings in the Studio Worker: `STUDIO_FOU
 * If identity, lease, migrations, unauthorized-denial, quota/permissions or hosted checks disagree, leave lane closed. A passing local browser test does not prove a hosted login or deployment.
 
 Official references checked December 24, 2026: [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 CLI and Wrangler commands](https://developers.cloudflare.com/d1/cli-commands/), [Worker rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/). No special jurisdiction, billable region, or guaranteed zero-overage claim is implied.
+
+## Reviewed private config builder
+
+The separately versioned `ops/cloudflare/studio-production/founder-release-config.mjs` generates only the optional binding and fail-closed enablement variables from the exact reviewed baseline. It does not create a database, contact Cloudflare, or enroll a user. It rejects any change to the reviewed Studio manifest, inconsistent inventories, a preexisting founder database, a full free-plan inventory, and any creation other than the single new dedicated database. It validates existing D1 names/IDs against the checked-in customer, staging and Studio manifests. No account subject or runtime identifier for the founder database is committed.
+
+After all authorization and independent release checks, in the pinned checkout use the repo's Wrangler 4.173.1, with a properly authorized operator session:
+
+```sh
+umask 077
+C0=ops/cloudflare/studio-production/wrangler.json
+# Save inventories in a restricted, non-repository directory.
+wrangler d1 list --json --config "$C0" > "$PRIVATE_OPS/before.json"
+# Recheck current Free plan, headroom, the correct account, and name absence.
+# This single new resource is the only allowed creation; stop on a permission denial.
+wrangler d1 create shubhavele-founder-qa --location apac --config "$C0" --update-config=false
+wrangler d1 list --json --config "$C0" > "$PRIVATE_OPS/after.json"
+node ops/cloudflare/studio-production/founder-release-config.mjs "$PWD" "$PRIVATE_OPS/before.json" "$PRIVATE_OPS/after.json" off
+C=ops/cloudflare/studio-production/.founder-off.wrangler.local.json
+wrangler d1 migrations list FOUNDER_STUDIO_DB --config "$C" --remote
+# Only when the two migration names and UUID have independently matched:
+wrangler d1 migrations apply FOUNDER_STUDIO_DB --config "$C" --remote
+wrangler d1 migrations list FOUNDER_STUDIO_DB --config "$C" --remote
+wrangler deploy --dry-run --config "$C"
+# After checking prior deployment and routes, then only with explicit live release approval:
+wrangler deploy --config "$C"
+```
+
+The unused founder database remains inert with the flag disabled. Verify health of the customer application and Studio, and unauthenticated denial on the founder path before considering phase 2. The founder-specific readiness check is the two read-only views, absence of any purchase table, zero grant rows before issue, and zero FK errors. Asia-Pacific is only a location hint for an isolated fictional test dataset, not a data residency commitment.
+
+Once the **specific existing apex account** and the current verified subject are independently confirmed, and the release operator approves phase 2, record the separately approved owner-only limits and retention according to section 1; its 24-hour / 40-edit / 100-write / 16,384-byte example remains a proposal, never automatic authorization. Without the approved limits and retention, leave the grant unissued. Issue the typed grant exactly once using D1's documented bound-parameter API and the decision reference. Generate the `on` configuration using the same restricted before/after inventories (retain both; do not create another database on retry) and the independently held private environment variable `SHUBHAVELE_VERIFIED_OWNER_SUBJECT`; never print or commit this value. The builder cannot itself verify an account or approve a grant. Its 0600 local output is ignored by Git and must never be added to a release commit. Dry-run and deploy the `.founder-on.wrangler.local.json` only under the approved live scope.
+
+For owner testing, first sign in at **https://shubhavele.life/app/** and visit **https://shubhavele.life/desk/founder-qa/**. The ordinary paid Studio dashboard at `/desk/home/` does not inherit this limited grant.
+
+The current deployment version and underlying route snapshot must be retained in restrictive operations evidence. If setup is the first Studio deployment, the fallback is removal of only freshly introduced Studio-specific routing. Never delete data or change another Worker to undo founder exposure. Test the config generator with `node --test ops/cloudflare/studio-production/founder-release-config.test.mjs` before operational use.
