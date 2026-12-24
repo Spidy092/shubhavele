@@ -171,7 +171,7 @@ function browser(){
  function hidePass(){$('out').value='';$('outlabel').hidden=true;$('open-private-review').hidden=true;$('open-private-review').removeAttribute('href');}
  function clearImportIssues(){$('import-issues').replaceChildren();$('import-feedback').hidden=true;}
  function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files','folder'])$(id).value='';clearImportIssues();}
- function clearReview(){clearProofs();$('jump-import').hidden=true;if($('album-entry')){$('album-entry').hidden=true;$('album-entry').removeAttribute('href');}detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
+ function clearReview(){clearProofs();$('jump-import').hidden=true;if($('album-entry')){$('album-entry').hidden=true;$('album-entry').removeAttribute('href');$('album-entry-status').hidden=true;$('album-entry-status').textContent='';}detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
   $('studio-context-details').open=true;$('studio-context-current').textContent='Choose where to work';$('gallery-create').open=true;
   if($('proof-usage-status'))$('proof-usage-status').textContent='';
@@ -214,10 +214,16 @@ function browser(){
    $('summary').textContent=detail.currentVersion?'Revision '+detail.currentVersion+' · '+detail.latestRevision.items.length+' photos':'No photos yet';
    $('csv').disabled=$('export').disabled=!approved;
    const album=$('album-entry');
-   if(album?.tagName==='A'&&approved?.version===next.currentVersion&&approved?.assetIds?.length
-     &&(!session?.evaluation||await api('/desk/album-capabilities').then(x=>x.albumEditor===true).catch(()=>false))&&url===gal()&&detail===next&&approved===approval.approval){
-     album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
-     album.hidden=false;
+   if(album?.tagName==='A'){
+     const hint=$('album-entry-status');
+     if(approved?.version===next.currentVersion&&approved?.assetIds?.length){
+       const ready=await api('/desk/album-capabilities').then(x=>x.albumEditor===true).catch(()=>false);
+       if(url!==gal()||detail!==next||approved!==approval.approval)return;
+       if(ready){
+         album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
+         album.hidden=false;
+       }else{hint.textContent='The album editor is unavailable right now. Refresh review status to check again.';hint.hidden=false;}
+     }else{hint.textContent='Approve the current photo selection before opening the album editor.';hint.hidden=false;}
    }
    for(const note of approved?.notes||[]){
      const row=document.createElement('p');
@@ -298,12 +304,14 @@ function browser(){
   (added?' Earlier revision passes no longer open.':''))});
  $('issue').onclick=async()=>{
   const out=await act(async()=>{
+   if(session?.evaluation&&session.evaluation.privateReview!==true)throw Error('Private evaluation review is unavailable.');
    if(!detail?.currentVersion)throw Error('Import photos first.');
    const g=await api(gal()+'/grants',{method:'POST',body:{version:detail.currentVersion,role:$('role').value,expiresInHours:Number($('hours').value)}});
    await refresh();
    const url=new URL(g.reviewPath,location.origin);
    if(url.origin!==location.origin||url.username||url.password||url.pathname!=='/review/')throw Error('Unexpected review link.');
    if(session?.evaluation?.guestAccess===false){
+    url.searchParams.set('evaluation','1');
     const link=$('open-private-review');link.href=url.href;link.hidden=false;
     say('Private evaluation review ready. Open it while signed in.');return link;
    }
@@ -362,9 +370,12 @@ function browser(){
   const trial=session.evaluation;
   for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial;
   const privateReview=trial?.guestAccess===false;
+  const reviewReady=!trial||privateReview&&trial.privateReview===true;
   $('evaluation-notice').hidden=!trial;
   if(trial)$('evaluation-notice').textContent='Evaluation access: '+trial.maxPhotos+' proof photos, '+(trial.maxBytes/1e9)+' GB; expires '+new Date(trial.expiresAt*1000).toLocaleString()+'. Use sample files only.';
-  $('review-restriction').hidden=!privateReview;
+  $('review-restriction').hidden=!trial;
+  $('review-restriction').textContent=reviewReady?'Evaluation review links work only while signed in to this account. Do not send links to clients.':'Private evaluation review is not available right now. You can still import and organise proof photos.';
+  $('issue').disabled=!reviewReady;$('issue').hidden=!reviewReady;
   $('issue').textContent=privateReview?'Create private evaluation review':'Create review pass';
   options('studio',session.studios,scope?.studio,!!scope);
   $('workspace').hidden=false;
@@ -400,7 +411,7 @@ export function deskPage(request,path,enabled=false,albumEnabled=false,events=fa
    +(costing?'<li data-commercial-module><a href="/desk/costing/">Event costing</a></li>':'');
  const quotaBox=quota?'<div><button class="studio-secondary" id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></div>':'';
  const shell=html.replace('<!--studio-extra-nav-->',extra).replace('<!--studio-quota-->',quotaBox);
- const page=albumEnabled?shell.replace('Download approved file list</button>','Download approved file list</button><a id="album-entry" class="studio-primary" hidden>Design album from approved originals</a>'):shell;
+ const page=albumEnabled?shell.replace('Download approved file list</button>','Download approved file list</button><a id="album-entry" class="studio-primary" hidden>Design album from approved originals</a><p id="album-entry-status" role="status" class="studio-hint" hidden></p>'):shell;
  if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css+productCSS]}[path];if(!pair)return null;
 return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
 

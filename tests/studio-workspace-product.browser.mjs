@@ -25,7 +25,8 @@ async function fixture(t) {
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[
  {name:'route',modules:true,script:"export default {fetch(req,env){return new URL(req.url).pathname.startsWith('/api/auth/')?env.AUTH.fetch(req):env.STUDIO.fetch(req)}}",compatibilityDate:'2026-12-10',serviceBindings:{AUTH:'identity',STUDIO:'studio'}},
  {name:'identity',modules:true,script:auth.outputFiles[0].text,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{APP_ENV:'production',APP_ORIGIN:origin,AUTH_PRODUCTION_APPROVED:'true',BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),RESEND_API_KEY:'synthetic-no-external-mail',AUTH_FROM:'synthetic@example.invalid'},outboundService:'denied'},
- {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled'},serviceBindings:{IDENTITY:'identity'},outboundService:'denied'},
+ {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_ALBUM_EDITOR:'enabled'},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
+ {name:'album-assets',modules:true,script:"export default{fetch(){return new Response('<title>Fixture album asset</title>',{headers:{'content-type':'text/html'}})}}",compatibilityDate:'2026-12-10'},
  {name:'denied',modules:true,script:'export default{fetch(req,env){return env.RECORD.fetch(req)}}',compatibilityDate:'2026-12-10',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}}
  ]}));
 
@@ -45,7 +46,7 @@ async function fixture(t) {
  await studioDb.prepare("INSERT INTO photo_clients VALUES('fictional-client','ordinary-fixture','Ananya & Vikram (fictional)','test')").run();
  await studioDb.prepare("INSERT INTO photo_projects(id,studio_id,client_id,name,created_at) VALUES('fictional-project','ordinary-fixture','fictional-client','Wedding weekend (fictional)','test')").run();
  await studioDb.prepare("INSERT INTO photo_galleries(id,studio_id,project_id,name,created_at) VALUES('fictional-gallery','ordinary-fixture','fictional-project','Ceremony (fictional)','test')").run();
- const requests=[],errors=[],external=[];
+ const requests=[],errors=[],external=[],reviewRequests=[];let albumCapabilityOverride=null;
  const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||undefined});
  async function newPage(trial=false){
   const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -58,9 +59,13 @@ async function fixture(t) {
     if(found&&existsSync(found))return route.fulfill({status:200,body:readFileSync(found),contentType:types[extname(found)]||'application/octet-stream'});
     return route.fulfill({status:404,body:''});
    }
-   if(!/^\/(?:api|desk|activate)\//.test(url.pathname))return route.fulfill({status:404,body:''});
-   requests.push([req.method(),url.pathname]);const post=req.postDataBuffer();
-   const response=await mf.dispatchFetch(url,{method:req.method(),headers:await req.allHeaders(),redirect:'manual',...(post?{body:post}:{})});
+   if(!/^\/(?:api|desk|activate|review)\//.test(url.pathname))return route.fulfill({status:404,body:''});
+   requests.push([req.method(),url.pathname]);const post=req.postDataBuffer(),headers=await req.allHeaders();
+   if(url.pathname.startsWith('/api/review'))reviewRequests.push({path:url.pathname,query:url.search,cookie:!!headers.cookie,bearer:!!headers.authorization});
+   if(url.pathname==='/desk/album-capabilities'&&albumCapabilityOverride!==null){
+    return route.fulfill({status:albumCapabilityOverride===503?503:200,contentType:'application/json',body:JSON.stringify({albumEditor:false,albumReview:false})});
+   }
+   const response=await mf.dispatchFetch(url,{method:req.method(),headers,redirect:'manual',...(post?{body:post}:{})});
    const h=Object.fromEntries(response.headers);
    // On this local synthetic sign-in, preserve the literal secure session cookie.
    const cookie=response.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token='));
@@ -70,7 +75,7 @@ async function fixture(t) {
    // independent evaluation entitlement implementation is reviewed separately.
    // Identity, normal Studio mutation and proof serving remain native Workers.
    if(trial&&response.ok&&url.pathname==='/api/session'){
-     const session=JSON.parse(raw);session.evaluation={offerVersion:'owner-evaluation-v1',maxBytes:1000000000,maxPhotos:100,expiresAt:Math.floor(Date.now()/1000)+3600,guestAccess:false,publicEvents:false};
+     const session=JSON.parse(raw);session.evaluation={offerVersion:'owner-evaluation-v1',maxBytes:1000000000,maxPhotos:100,expiresAt:Math.floor(Date.now()/1000)+3600,guestAccess:false,publicEvents:false,privateReview:trial!=='closed'};
      return route.fulfill({status:response.status,headers:h,body:JSON.stringify(session)});
    }
    if(trial&&response.ok&&url.pathname==='/api/studios/ordinary-fixture/galleries'&&url.search==='?usage'){
@@ -81,7 +86,7 @@ async function fixture(t) {
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));return page;
  }
  t.after(async()=>{await browser.close();await mf.dispose();assert.deepEqual(egress,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[])});
- return {mf,authDb,studioDb,newPage,requests};
+ return {mf,authDb,studioDb,newPage,requests,reviewRequests,albumUnavailable(value){albumCapabilityOverride=value}};
 }
 
 async function login(page,subject=owner){
@@ -127,6 +132,20 @@ test('normal Studio workspace: authentic native session, real project, real proo
  await page.waitForFunction(()=>document.querySelectorAll('#proof-grid img').length===3&&[...document.querySelectorAll('#proof-grid img')].every(i=>i.naturalWidth===600));
  assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_proofs').first()).n,3);
  assert.match(await page.locator('#summary').textContent(),/Revision 3.*3 photos/);assert.equal(await page.locator('#proof-grid figcaption').count(),3);await capture(page,'desk');
+ // The ordinary signed-in staff browser opens the bearer-only paid recipient
+ // review; its API must still omit the existing account session cookie.
+ await page.locator('#role').selectOption('couple');await page.getByRole('button',{name:'Create review pass'}).click();
+ await page.locator('#outlabel').waitFor();const paidReview=await page.locator('#out').inputValue();
+ await page.goto(paidReview);await page.waitForFunction(()=>document.querySelectorAll('#grid img').length===3);
+ const pick=page.locator('#grid .proof').first();await pick.click();await page.waitForFunction(()=>document.querySelector('#grid .proof').getAttribute('aria-pressed')==='true');
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Approve final list'}).click();await page.getByText('Approved. Your studio can now see this exact selection.').waitFor();
+ assert.ok(x.reviewRequests.length>=4);assert.ok(x.reviewRequests.every(r=>r.query===''&&!r.cookie&&r.bearer));
+ const chosen=new URL('/desk/?studio=ordinary-fixture&client=fictional-client&project=fictional-project&gallery=fictional-gallery',origin);
+ await page.goto(chosen.href);const album=page.getByRole('link',{name:'Design album from approved originals'});await album.waitFor();
+ assert.match(await album.getAttribute('href'),/revision=3/);
+ x.albumUnavailable(false);await page.getByRole('button',{name:'Refresh review status'}).click();await page.getByText('The album editor is unavailable right now.',{exact:false}).waitFor();assert.equal(await album.isVisible(),false);assert.equal(await page.locator('#album-entry').getAttribute('href'),null);
+ x.albumUnavailable(503);await page.getByRole('button',{name:'Refresh review status'}).click();await page.waitForFunction(()=>!document.getElementById('workspace').inert);assert.equal(await album.isVisible(),false);
+ x.albumUnavailable(null);await page.getByRole('button',{name:'Refresh review status'}).click();await album.waitFor();
  // A second unrelated verified account cannot open a normal project or list.
  const unauthorized=await x.newPage();await login(unauthorized,'synthetic-unrelated-account');
  await unauthorized.getByText('Your account has no active Studio workspace.',{exact:false}).waitFor();
@@ -151,10 +170,22 @@ test('evaluation UI contract displays exact photo and byte limits and retains pr
  const sample=await page.evaluate(()=>{const cv=document.createElement('canvas');cv.width=120;cv.height=80;const c=cv.getContext('2d');c.fillStyle='#416b56';c.fillRect(0,0,120,80);return cv.toDataURL('image/png').split(',')[1]});
  await page.locator('#files').setInputFiles({name:'evaluation-synthetic.png',mimeType:'image/png',buffer:Buffer.from(sample,'base64')});
  await page.getByRole('button',{name:'Import proofs'}).click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('1 proof ready'));
- await page.getByRole('button',{name:'Create private evaluation review'}).click();
+ await page.locator('#role').selectOption('couple');await page.getByRole('button',{name:'Create private evaluation review'}).click();
  const link=page.getByRole('link',{name:'Open private evaluation review'});await link.waitFor();
- assert.match(await link.getAttribute('href'),/^https:\/\/shubhavele\.life\/review\/#review=ps1_/);
+ assert.match(await link.getAttribute('href'),/^https:\/\/shubhavele\.life\/review\/\?evaluation=1#review=ps1_/);
  assert.equal(await page.locator('#outlabel').isVisible(),false);
  await capture(page,'evaluation-desk');
+ await link.click();await page.waitForFunction(()=>document.querySelectorAll('#grid img').length===1);
+ assert.equal(new URL(page.url()).search,'?evaluation=1');assert.equal(new URL(page.url()).hash,'');
+ await page.locator('#grid .proof').first().click();await page.waitForFunction(()=>document.querySelector('#grid .proof').getAttribute('aria-pressed')==='true');
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Approve final list'}).click();await page.getByText('Approved. Your studio can now see this exact selection.').waitFor();
+ assert.ok(x.reviewRequests.length>=4);assert.ok(x.reviewRequests.every(r=>r.query==='?evaluation=1'&&r.cookie&&r.bearer));
+ await page.getByRole('button',{name:'Close private review'}).click();await page.waitForURL(origin+'/desk/');
+ const closed=await x.newPage('closed');await login(closed);await closed.waitForURL(origin+'/desk/home/');
+ await closed.getByRole('link',{name:'Open project Wedding weekend (fictional)'}).click();
+ await closed.getByText('Private evaluation review is not available right now.',{exact:false}).waitFor();
+ assert.equal(await closed.locator('#issue').isVisible(),false);assert.equal(await closed.locator('#issue').isDisabled(),true);
+ // The fixture-only DTO test runs real normal worker APIs, not a real evaluation
+ // grant or the independently reviewed owner-only marker server guard.
  // This UI contract adapter does not exercise or enable the separately implemented entitlement.
 });
