@@ -338,6 +338,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    const input=read?null:await json(request);
    await commerce.authorize(request,env,identity,read?'read':input.action);
    if(path.endsWith('/dashboard'))return commerce.dashboard();
+   if(read && url.searchParams.has('view'))return asJSON(await commerce.records(env.DB,url.searchParams));
    return asJSON(read?await commerce.overview(env.DB):await commerce.apply(env.DB,owner,input));
   }
  }

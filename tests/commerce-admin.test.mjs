@@ -64,6 +64,9 @@ test('DEV-07: scoped access, concurrent edits, pinned subscriptions, expiry and 
   assert.equal((await mutate('support','subscribe',5,grant)).status,409);
   const next=await (await mutate('support','subscribe',5,{...grant,reference:'test-next'})).json();
   assert.equal(next.terms.from,first.terms.until);
+  assert.equal((await subscription(DB,'customer',first.terms.until-1)).periodEndsAt,first.terms.until);
+  assert.equal((await subscription(DB,'customer',first.terms.until)).from,next.terms.from);
+  assert.equal((await subscription(DB,'customer',next.terms.until)).state,'expired');
   assert.deepEqual(await counts(),{review:0,subscriptions:1,expiredSites:0});
   assert.equal((await mutate('author','retire',6)).status,200);
   assert.equal((await checkoutEnvironment(env)).PAYMENT_PRICE_PAISA,undefined);
@@ -100,7 +103,7 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
       if(url.origin!==origin)return route.abort();
       if(['/app/studio.css','/app/commerce.js'].includes(url.pathname))return route.fulfill({path:'public'+url.pathname});
       if(!url.pathname.startsWith(path))return route.abort();
-      const response=await call(actor,req.postDataJSON(),url.pathname);
+      const response=await call(actor,req.postDataJSON(),url.pathname+url.search);
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     });
     const page=await context.newPage();
@@ -138,6 +141,10 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
     .bind('renew','support','Fixture summary','site:fixture-site','test-ui-renewal',
       JSON.stringify({until:Date.UTC(2027,0,15)}),Date.now()).run();
   const support=await open('support');
+  await support.locator('#view').selectOption('subscriptions');
+  await expect(support.locator('#records')).toContainText('customer · active');
+  await support.getByRole('button',{name:'Prepare subscribe'}).click();
+  await expect(support.locator('[name=offer]')).toHaveValue(draft.target);
   const action=support.locator('[name=action]');
   const target=support.locator('[name=target]');
   for (const operation of ['subscribe','cancel','suspend','restore']) {
@@ -168,4 +175,40 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
     assert.ok(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await author.screenshot({path:'/tmp/commerce-'+width+'.png',fullPage:true});
   }
+});
+
+test('DEV-07: current records survive audit window rollover and enforce operator scope',async t=>{
+  const {DB,call}=await fixture(t);
+  const list=(query,actor='support')=>call(actor,null,path+'?view='+query);
+  assert.equal((await list('offers','customer')).status,403);
+  for(const query of ['invalid','hosting&page=-1','offers&page=1.5'])
+    assert.equal((await list(query)).status,400);
+  await DB.batch(Array.from({length:52},(_,i)=>DB.prepare(
+    "INSERT INTO commerce_events VALUES (?,'subscribe','support','fixture',?,NULL,?,?)")
+    .bind(i+1,'account:user_'+i,JSON.stringify({until:i?Date.now()+86400000+i:1}),i)));
+  const pages=await Promise.all([0,1,2].map(async page=>(await list('subscriptions&page='+page)).json()));
+  assert.deepEqual(pages.map(p=>p.more),[true,true,false]);
+  assert.equal(new Set(pages.flatMap(p=>p.records.map(r=>r.target))).size,52);
+  assert.deepEqual((await (await list('subscriptions&q=user_0')).json()).records,
+    [{target:'user_0',deadline:1,status:'expired'}]);
+  assert.deepEqual((await (await list('hosting')).json()).records,[]);
+});
+
+test('REQ-060: design review counts frozen versions and flags missing and incompatible revisions',async t=>{
+  const {DB,call}=await fixture(t);
+  for(let n=1;n<=4;n++){
+    const id='invite'+n;
+    await DB.prepare("INSERT INTO invitations VALUES (?,'owner',?,'other','{}',1,0,0)").bind(id,id).run();
+    if(n!==4) await DB.prepare('INSERT INTO revisions VALUES (?,?,1,?,0)').bind(id,id,
+      JSON.stringify({templateId:'naadu',privateText:'secret',_versions:{schema:1,template:1,renderer:n===3?9:1}})).run();
+    await DB.prepare("INSERT INTO publication_live VALUES (?,?,1,?,'live',?,0)").bind(id,id,id,n===1?1:Date.now()+86400000).run();
+  }
+  const url=path+'?view=designs';
+  assert.equal((await call('customer',null,url)).status,403);
+  const {records}=await (await call('reviewer',null,url)).json();
+  assert.equal(records.length,3);
+  assert.equal(records.filter(row=>row.status==='Review required').length,2);
+  assert.deepEqual(records.find(row=>row.status==='Pinned'),
+    {target:'naadu',template:1,schema:1,renderer:1,sites:2,expired:1,status:'Pinned'});
+  assert.ok(!JSON.stringify(records).includes('secret'));
 });

@@ -1,3 +1,4 @@
+import {compatibleRevisionPins} from './template-version.mjs';
 // Development-only operator workflow. Payment and publication remain authoritative.
 const day = 86400000;
 const reject = (status,code) => { throw Object.assign(new Error(code), {status,code}); };
@@ -40,6 +41,51 @@ export async function authorize(request,env,user,action) {
     !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt<=Date.now()) deny();
 }
 
+// Return only current records. The audit window is intentionally independent.
+export async function records(db,params,now=Date.now()) {
+  const view=params.get('view'), page=params.get('page')??'0', q=params.get('q')??'';
+  valid(['offers','subscriptions','hosting','designs'].includes(view) &&
+    /^(0|[1-9][0-9]{0,5})$/.test(page) && q.length<=128);
+  const source=view==='designs' ?
+    `SELECT COALESCE(json_extract(r.snapshot,'$.templateId'),'Unknown') target,
+      json_extract(r.snapshot,'$._versions.template') template,
+      json_extract(r.snapshot,'$._versions.schema') schema,
+      json_extract(r.snapshot,'$._versions.renderer') renderer,
+      COUNT(*) sites, COUNT(*) FILTER (WHERE l.expires_at<=?1) expired
+      FROM publication_live l LEFT JOIN revisions r
+        ON r.id=l.revision_id AND r.invitation_id=l.invitation_id
+      WHERE l.kind='live' GROUP BY 1,2,3,4` :
+    view==='hosting' ?
+    `SELECT invitation_id target, generation, expires_at deadline,
+      CASE WHEN expires_at<=?1 THEN 'expired' ELSE 'live' END status
+      FROM publication_live WHERE kind='live' AND expires_at IS NOT NULL` :
+    view==='subscriptions' ?
+    `SELECT substr(target,9) target, json_extract(terms,'$.until') deadline,
+      CASE WHEN action='cancel' THEN 'cancelled'
+        WHEN json_extract(terms,'$.until')<=?1 THEN 'expired'
+        WHEN action='suspend' THEN 'suspended' ELSE 'active' END status
+      FROM commerce_events WHERE seq IN
+        (SELECT MAX(seq) FROM commerce_events WHERE target GLOB 'account:*' GROUP BY target)` :
+    `SELECT target,terms,CASE WHEN action='activate' AND seq<>(SELECT MAX(seq)
+      FROM commerce_events WHERE action IN ('activate','retire')) THEN 'superseded'
+      ELSE action END status, created_at deadline
+      FROM commerce_events WHERE created_at<=?1 AND seq IN
+        (SELECT MAX(seq) FROM commerce_events WHERE target GLOB 'test-*' GROUP BY target)`;
+  const order=view==='designs' ? 'target,template,schema,renderer' : view==='offers' ? "status='submit' DESC,deadline DESC" :
+    "status IN ('expired','cancelled'),deadline";
+  const [head,rows]=await db.batch([
+    db.prepare('SELECT COALESCE(MAX(seq),0) AS sequence FROM commerce_events'),
+    db.prepare(`SELECT * FROM (${source}) WHERE instr(target,?2)>0
+      ORDER BY ${order},target LIMIT 21 OFFSET ?3`).bind(now,q,Number(page)*20)
+  ]);
+  if(view==='designs') {
+    for (const row of rows.results) {
+      row.status=compatibleRevisionPins({templateId:row.target,_versions:row})?'Pinned':'Review required';
+    }
+  }
+  return {sequence:head.results[0].sequence,records:rows.results.slice(0,20),more:rows.results.length>20};
+}
+
 export async function overview(db) {
   const now=Date.now();
   const [active,events,counts]=await db.batch([
@@ -68,7 +114,8 @@ export async function subscription(db,id,now=Date.now()) {
       AND json_extract(terms,'$.from')<=? AND json_extract(terms,'$.until')>? ORDER BY seq DESC LIMIT 1`)
       .bind('account:'+id,now,now).first();
     if(!current) return {state:'scheduled',...terms};
-    return {...JSON.parse(current.terms),until:terms.until,state};
+    const period=JSON.parse(current.terms);
+    return {...period,periodEndsAt:period.until,until:terms.until,state};
   }
   return {...terms,state};
 }
@@ -177,6 +224,14 @@ button{cursor:pointer}
 <p>Fictional accounts only. Changes do not charge customers.</p>
 <section class="studio-card"><h2>Current offer</h2><p id="current"></p>
 <p id="counts"></p><button class="studio-button" id="refresh">Refresh records</button></section>
+<section class="studio-card"><h2>Current records</h2>
+<form class="studio-form" id="search">
+<label>View<select id="view"><option value="offers">Offers · review first</option>
+<option value="subscriptions">Subscriptions</option><option value="hosting">Hosting</option><option value="designs">Published design versions</option></select></label>
+<label>Filter by ID<input id="query" maxlength="128"></label>
+<button class="studio-button">Search</button></form>
+<p id="result" role="status"></p><ul id="records"></ul>
+<button id="prev" disabled>Previous</button> <button id="next" disabled>Next</button></section>
 <section class="studio-card"><h2>Record a change</h2>
 <form id="command" class="studio-form">
 <label>Action<select name="action">

@@ -279,11 +279,18 @@ function accountPanel(visible) {
     void api('/api/subscription').then(data => {
       if (request !== subscriptionRequest || state.user !== user) return;
       const label = data.state === 'active' ? 'Active until ' + new Date(data.until).toUTCString()
-        : data.state === 'suspended' ? 'Suspended' : data.state === 'scheduled' ? 'Scheduled'
-        : data.state === 'expired' ? 'Expired' : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
-      status.textContent = 'TEST subscription · ' + label + '. Invitation hosting is separate.';
+        : data.state === 'suspended' ? 'Suspended · term ends ' + new Date(data.until).toUTCString()
+        : data.state === 'scheduled' ? 'Scheduled for ' + new Date(data.from).toUTCString()
+        : data.state === 'expired' ? 'Expired on ' + new Date(data.until).toUTCString() : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
+      const extension = data.periodEndsAt < data.until
+        ? ' Current period ends ' + new Date(data.periodEndsAt).toUTCString() + '. An extension is recorded.' : '';
+      status.textContent = 'TEST subscription · ' + label + '.' + extension + ' Invitation hosting is separate.';
       show(status, true);
-    }).catch(() => {});
+    }).catch(() => {
+      if (request !== subscriptionRequest || state.user !== user) return;
+      status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
+      show(status, true);
+    });
   }
   show($('account'), visible);
   if (visible) $('account').focus();

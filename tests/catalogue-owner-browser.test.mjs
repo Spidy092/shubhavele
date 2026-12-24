@@ -1,4 +1,4 @@
-import {apply as changeCommerce,overview} from '../workers/application/commerce.mjs';
+import {apply as changeCommerce,overview,records} from '../workers/application/commerce.mjs';
 import deliveryWorker from '../workers/delivery/index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -508,12 +508,15 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   const readGuest=()=>deliveryWorker.fetch(new Request(f.origin+guestPath),{PUBLISHED_HTML:f.publishedBucket});
   const clock=t.mock.method(Date,'now',()=>cutoff-1);
   assert.equal((await overview(f.db)).counts.expiredSites,0);
+  const hosting=async()=> (await records(f.db,new URLSearchParams({view:'hosting',q:f.id}))).records[0];
+  assert.equal((await hosting()).status,'live');
   const beforeExpiry=await readGuest();
   assert.equal(beforeExpiry.status,200);
   await beforeExpiry.body.cancel();
   clock.mock.mockImplementation(()=>cutoff);
   assert.equal((await readGuest()).status,404);
   assert.equal((await overview(f.db)).counts.expiredSites,1);
+  assert.equal((await hosting()).status,'expired');
   clock.mock.restore();
   const extended=await changeCommerce(f.db,'operator',renewal,cutoff);
   assert.equal(extended.terms.until,cutoff+14*86400000);
@@ -524,6 +527,8 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   assert.equal((await f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'})).status,200);
   const restoredClock=t.mock.method(Date,'now',()=>cutoff+1);
   assert.equal((await overview(f.db)).counts.expiredSites,0);
+  assert.equal((await hosting()).deadline,extended.terms.until);
+  assert.equal((await hosting()).status,'live');
   const restored=await readGuest();
   assert.equal(restored.status,200);
   assert.ok((await restored.text()).includes(revised));
