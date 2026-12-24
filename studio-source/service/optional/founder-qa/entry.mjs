@@ -9,11 +9,14 @@ const stateSql=`SELECT a.id,a.max_edits,a.expires_at,a.max_workspace_actions,a.m
  coalesce((SELECT max(revision) FROM founder_qa_layout_edits e WHERE e.grant_id=a.id),0) AS revision,
  coalesce((SELECT layout FROM founder_qa_layout_edits e WHERE e.grant_id=a.id ORDER BY revision DESC LIMIT 1),'mat') AS layout
  FROM founder_qa_active a WHERE a.owner_subject=?`;
-async function boundedForm(request) {
+const oversize=Symbol('oversize');
+async function boundedForm(request,grantLimit) {
+  const limit=Math.min(192,grantLimit);
   if((request.headers.get('content-type')||'').split(';')[0]!=='application/x-www-form-urlencoded')return null;
-  if(Number(request.headers.get('content-length'))>192||!request.body)return null;
+  if(Number(request.headers.get('content-length'))>limit)return oversize;
+  if(!request.body)return null;
   const reader=request.body.getReader(), chunks=[];let size=0;
-  try {for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>192){await reader.cancel();return null;}chunks.push(value);}}
+  try {for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();return oversize;}chunks.push(value);}}
   finally {reader.releaseLock();}
   const fields=new URLSearchParams(await new Blob(chunks).text());
   if(fields.size!==3||!/^[0-9a-f]{32}$/.test(fields.get('grant')||'')||!Object.hasOwn(LAYOUTS,fields.get('layout'))||!/^([0-9]|[1-9][0-9]{1,8})$/.test(fields.get('version')||''))return null;
@@ -53,7 +56,7 @@ export async function founderRequest(req,env,sessionFromBinding) {
     if(u.pathname.startsWith(path+'workspace/'))return await workspaceAPI(req,db,row,ident,reply);
     if(u.pathname!==path)return reply(404);
     if(req.method==='GET')return reply(200,screen(row),{'content-type':'text/html; charset=utf-8','referrer-policy':'same-origin'});
-    const form=await boundedForm(req);if(!form)return reply(400,'Invalid layout or page version.');
+    const form=await boundedForm(req,row.max_payload_bytes);if(form===oversize)return reply(413,'Layout request exceeds the grant limit.');if(!form)return reply(400,'Invalid layout or page version.');
     if(form.grant!==row.id)return reply(409,'This testing grant changed. Open the page again.');
     const r=await db.prepare(`INSERT INTO founder_qa_layout_edits(grant_id,revision,actor,layout)
     SELECT a.id,?,a.owner_subject,? FROM founder_qa_active a WHERE a.id=? AND a.owner_subject=? AND ? < a.max_edits

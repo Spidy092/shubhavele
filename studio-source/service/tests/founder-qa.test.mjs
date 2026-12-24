@@ -70,3 +70,8 @@ test('storage failure during a delegated workspace request is a private retryabl
  const r=await founderRequest(new Request(O+P+'workspace/'+A+'/clients'),{AUTH_ORIGIN:O,STUDIO_ENV:'production',STUDIO_FOUNDER_QA:'enabled',STUDIO_FOUNDER_SUBJECT:'owner-id',FOUNDER_STUDIO_DB:fake},async()=>({subject:'owner-id'}));
  assert.equal(r.status,503);assert.match(r.headers.get('cache-control'),/no-store/);assert.doesNotMatch(await r.text(),/fixture storage/);
 });
+test('album forms obey the grant byte limit even when the global 192-byte cap would allow them',async t=>{
+  const x=await setup(t);await x.grant(A,2,-5,1000,5,12);
+  const r=await x.post(A,0,'diptych');assert.equal(r.status,413);assert.equal((await x.db.prepare('SELECT COUNT(*) AS n FROM founder_qa_layout_edits').first()).n,0);
+  assert.equal((await x.req()).status,200);
+});
