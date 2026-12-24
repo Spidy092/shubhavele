@@ -256,11 +256,14 @@ test(
     });
     const page = await ctx.newPage();
     page.setDefaultTimeout(8000);
+    const enterCredentials = async (tab, email) => {
+      await tab.getByLabel("Email", { exact: true }).fill(email);
+      await tab.getByLabel("Password", { exact: true }).fill(password);
+      await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+    };
     const signIn = async (email) => {
       await page.goto(origin + "/desk/sign-in/");
-      await page.getByLabel("Email", { exact: true }).fill(email);
-      await page.getByLabel("Password", { exact: true }).fill(password);
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await enterCredentials(page, email);
     };
     await signIn(pending.email);
     await page.getByText(/Sign-in failed/).waitFor();
@@ -278,9 +281,22 @@ test(
     );
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByLabel("Email", { exact: true }).waitFor();
-    await signIn(owner.email);
-    await page.getByText(/no active Studio workspace/).waitFor();
     await page.goto(origin + activationPath);
+    await page.getByRole("button", { name: "Activate my studio" }).click();
+    await page
+      .getByText(
+        /Sign in with your verified studio owner account in another tab/,
+      )
+      .waitFor();
+    assert.equal(new URL(page.url()).hash, "");
+    const [signInTab] = await Promise.all([
+      ctx.waitForEvent("page"),
+      page.getByRole("link", { name: "Sign in in a new tab" }).click(),
+    ]);
+    signInTab.setDefaultTimeout(8000);
+    await enterCredentials(signInTab, owner.email);
+    await signInTab.getByText(/no active Studio workspace/).waitFor();
+    await signInTab.close();
     await page.getByRole("button", { name: "Activate my studio" }).click();
     await page.getByText(/Your Photo Studio is active/).waitFor();
     const privateProof = png(7);

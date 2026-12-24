@@ -25,3 +25,7 @@ ea6a25d limits the private event owner view to a selected guest request and 12 p
 4d88904 adds the optional owner-only event estimate worksheet. Local Chromium passed the expanded operations journey. The worksheet uses explicit synthetic rates and creates no subscription, invoice or commitment.
 
 462f75d exercises restore and replay of later Studio revocations. All five SQLite regressions passed, and the reopened fixture retained the delivery record with private access closed. The Phase 0 lane passed 11 Python and 106 Node checks. The final root check covered 535 files with zero errors and warnings, and the build produced 42 pages.
+
+## Studio TEST rollout handoff
+
+Agent 4 owns the shared branch and Cloudflare rollout. 2168f36 is the verified Studio TEST implementation SHA. a37eeef adds the private event request notice. The supported Studio routes are documented in the [handoff to Agent 4](integration-requests.md). Local Workerd and Chromium verified shared sign-in and activation, separate D1 stores, private R2 upload, suspension and restore. Hosted hostname, operator policy, binding identifiers and named TEST account remain for Agent 4 and Agent 1 to confirm.
