@@ -1,0 +1,69 @@
+---
+const { frame } = Astro.props as {frame:'workshop'|'drying'|'kiln'};
+const f='pc-'+frame,ref=(id:string)=>'url(#'+f+'-'+id+')',use=(id:string)=>'#'+f+'-'+id;
+const clay=['#ac5d3c','#bd764a','#895138','#d18a52','#b46a43','#73442f'];
+const shelves=[{x:40,y:225,count:4},{x:39,y:310,count:5},{x:37,y:396,count:3},{x:626,y:225,count:4},{x:626,y:310,count:5},{x:632,y:396,count:3}];
+const vessel=(i:number)=>i%3===0?'jar':i%3===1?'bowl':'vase';
+const foliage=Array.from({length:17},(_,i)=>({x: 18+i*9,y:15+i*6+Math.sin(i*1.6)*15,r:10+(i%4)*3,a:(i%2===0?-35:45)+i*4}));
+---
+<svg class={'pc-art pc-'+frame} width="860" height="600" viewBox="0 0 860 600" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id={f+'-plaster'} x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ae6a46"/><stop offset=".54" stop-color="#744d37"/><stop offset="1" stop-color="#4a3a2e"/></linearGradient>
+  <linearGradient id={f+'-room'} x1="0" y1="0" x2="1" y2="1"><stop stop-color="#254a40"/><stop offset=".52" stop-color="#63523a"/><stop offset="1" stop-color="#3a3026"/></linearGradient>
+  <linearGradient id={f+'-terracotta'} x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d89660"/><stop offset=".42" stop-color="#b2603e"/><stop offset="1" stop-color="#663923"/></linearGradient>
+  <linearGradient id={f+'-sun'} x1="0" y1="0" x2=".35" y2="1"><stop stop-color="#f9c986" stop-opacity=".7"/><stop offset="1" stop-color="#e7b779" stop-opacity="0"/></linearGradient>
+  <radialGradient id={f+'-fire'}><stop stop-color="#fff2b4"/><stop offset=".27" stop-color="#e6a34e"/><stop offset=".68" stop-color="#a8492d"/><stop offset="1" stop-color="#46281e"/></radialGradient>
+  <pattern id={f+'-grain'} width="35" height="31" patternUnits="userSpaceOnUse"><path d="M2 6l5-2M18 4l7 3M29 15l4-1M9 21l10 4M1 29l4-2" stroke="#f3d6aa" stroke-width=".7" opacity=".15"/><path d="M3 16l6 1M16 13l4-2M23 28l5-3" stroke="#30291e" stroke-width=".8" opacity=".16"/></pattern>
+  <pattern id={f+'-tiles'} width="62" height="31" patternUnits="userSpaceOnUse"><path d="M0 0h62M0 31h62M31 0v31" stroke="#4e3930" stroke-width="1.3" opacity=".45"/><path d="M3 4h55" stroke="#d0a470" opacity=".24"/></pattern>
+  <symbol id={f+'-jar'} viewBox="0 0 80 100"><ellipse cx="40" cy="91" rx="35" ry="6" fill="#34271e" opacity=".35"/><path d="M27 15v14C14 35 8 52 12 69q4 18 19 21h18q16-4 20-21 4-24-16-40V15Z" fill="currentColor" stroke="#764529" stroke-width="1.2"/><path d="M16 55q24 12 48 0M17 64q23 10 46 0" fill="none" stroke="#e9b675" stroke-width="2.2" opacity=".85"/><path d="M22 42q-13 22 2 37M59 43q9 20 1 34" fill="none" stroke="#f0c78b" stroke-opacity=".32" stroke-width="2"/><ellipse cx="40" cy="15" rx="15" ry="4.5" fill="#c28455"/><ellipse cx="40" cy="15" rx="11" ry="2.8" fill="#51402c"/></symbol>
+  <symbol id={f+'-vase'} viewBox="0 0 70 100"><ellipse cx="35" cy="91" rx="26" ry="6" fill="#34271e" opacity=".4"/><path d="M24 10q7 19 0 28C4 44 3 66 14 82q7 10 21 10t21-10c10-15 10-38-10-44q-7-11 0-28Z" fill="currentColor" stroke="#75442d"/><path d="M11 61q24-12 48 0M15 68q7-10 13 0 7-10 14 0 7-10 13 0M18 77h34" fill="none" stroke="#f0c88e" stroke-width="2" opacity=".9"/><ellipse cx="35" cy="10" rx="12" ry="3.8" fill="#ca8d5e"/><ellipse cx="35" cy="10" rx="8" ry="2.1" fill="#483b2b"/></symbol>
+  <symbol id={f+'-bowl'} viewBox="0 0 100 55"><ellipse cx="50" cy="49" rx="40" ry="5" fill="#34271e" opacity=".4"/><path d="M8 17q8 29 42 32 35-3 42-32Z" fill="currentColor" stroke="#795039"/><ellipse cx="50" cy="17" rx="42" ry="11" fill="#d69a68"/><ellipse cx="50" cy="17" rx="35" ry="7" fill="#66452f"/><path d="M20 34q31 11 60 0M29 41q21 6 42 0" stroke="#e1a875" stroke-width="1.5" fill="none"/></symbol>
+ </defs>
+ {frame==='workshop'&&<>
+ <rect width="860" height="600" fill={ref('room')}/>
+ <path d="M0 0H860V422H0Z" fill={ref('room')}/><path d="M0 408H860V600H0Z" fill="#896745"/><path d="M0 408H860V600H0Z" fill={ref('tiles')}/><path d="M0 410H860" stroke="#392f24" stroke-width="5"/>
+ <rect x="510" y="64" width="139" height="119" rx="3" fill="#503c2a" stroke="#956440" stroke-width="12"/><rect x="518" y="72" width="123" height="101" fill="#f5ce83"/><path d="M559 72v101M600 72v101M518 119h123" stroke="#79583b" stroke-width="5"/>
+ <path d="M518 174H643L782 420H273Z" fill={ref('sun')} opacity=".77"/><path d="M539 174l-72 246M579 174l42 246M618 174l118 246" stroke="#facd87" stroke-width="9" opacity=".12"/>
+ <path d="M276 102q99-34 202-12M301 376q76 19 170 2" stroke="#b98852" opacity=".18" fill="none" stroke-width="3"/>
+ {shelves.map((s,i)=><g><rect x={s.x-8} y={s.y-11} width="202" height="13" rx="2" fill="#583a29"/><rect x={s.x-4} y={s.y-11} width="197" height="4" fill="#b47d4e"/>{Array.from({length:s.count},(_,j)=>{const typ=vessel(i+j),w=typ==='bowl'?60:50,h=typ==='bowl'?34:66;return <use href={use(typ)} x={s.x+j*(190/s.count)-3} y={s.y-h-10} width={w} height={h} style={'color:'+clay[(i+j*2)%clay.length]}/>;})}</g>)}
+ <path d="M36 145v260M224 145v260M626 145v260M814 145v260" stroke="#513c29" stroke-width="13"/>
+ <path d="M0 600V183Q0 0 200 0H660q200 0 200 183V600H818V183Q818 45 663 45H197Q42 45 42 183V600Z" fill={ref('plaster')}/>
+ <path d="M28 600V178Q28 25 200 25H660q172 0 172 153V600" fill="none" stroke="#c78d59" stroke-width="4" opacity=".67"/>
+ <path d="M0 475q430-28 860 0v125H0Z" fill="#a26440"/><path d="M0 482q430-26 860 0" stroke="#d49a64" stroke-width="8"/>
+ <ellipse cx="430" cy="477" rx="192" ry="60" fill="#68412d"/><ellipse cx="430" cy="464" rx="179" ry="52" fill="#ce9764"/><ellipse cx="430" cy="462" rx="151" ry="40" fill="#a96940" stroke="#e5b57d" stroke-width="3"/>
+ <g transform="translate(430 462) scale(1 .256)"><g class="pc-wheel-ring"><circle cx="0" cy="0" r="121" fill="none" stroke="#f1c38a" stroke-opacity=".6" stroke-width="3"/>{Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return <circle cx={Math.cos(a)*106} cy={Math.sin(a)*106} r={i%3===0?9:5} fill={i%3===0?"#f2d7ab":"#c78b54"} opacity=".85"/>})}</g></g>
+ <g class="pc-clay-lumps" fill="#bd8055"><path d="M345 460q-8-10 2-19 17-9 39-2 15 4 13 17-8 9-26 10Z"/><path d="M477 460q-12-13 0-22 18-9 40-1 11 7 7 18-10 13-33 10Z"/></g>
+ <g class="pc-shaped-vessels"><use href={use('jar')} x="332" y="335" width="101" height="129" style="color:#ba7750"/><use href={use('vase')} x="464" y="326" width="100" height="138" style="color:#d08b58"/></g>
+ <path d="M0 503q213 6 391-8M515 548q145 3 345-11" stroke="#e2a16a" opacity=".33" stroke-width="4" fill="none"/>
+ <path d="M0 0H860V600H0Z" fill={ref('grain')} pointer-events="none"/>
+ <g>{foliage.map((l)=><ellipse cx={l.x} cy={l.y} rx={l.r} ry={l.r*.45} transform={'rotate('+l.a+' '+l.x+' '+l.y+')'} fill={['#2d4e37','#71814a','#a49a55'][Math.round(l.x)%3]}/>)}</g>
+ </>}
+ {frame==='drying'&&<>
+ <rect width="860" height="600" fill="#e7d0a4"/>
+ <circle cx="632" cy="106" r="57" fill="#f5e5b0"/>
+ <path d="M0 160L430 35 860 160V213L430 88 0 213Z" fill="#79604a"/><path d="M0 170L430 49 860 170M0 190L430 69 860 190" fill="none" stroke="#bd8054" stroke-width="15"/>
+ <path d="M0 215H860V475H0Z" fill="#b59065"/><path d="M0 215H860V475H0Z" fill={ref('grain')}/>
+ <path d="M41 460V180M818 460V180" stroke="#73513a" stroke-width="24"/><path d="M41 460V180M818 460V180" stroke="#dcac78" stroke-width="7"/>
+ <path d="M0 475H860V600H0Z" fill="#86654a"/><path d="M0 480H860V600H0Z" fill={ref('tiles')}/>
+ <path d="M80 262h700" stroke="#76553a" stroke-width="3"/><path d="M95 262q140 23 275 0m80 0q130 25 285 0" fill="none" stroke="#71543b" stroke-width="2"/>
+ <path d="M130 262q35 7 68 1v98q-35-10-68 0Z" fill="#c36e4d"/><path d="M243 267q44 5 86-2v110q-43-10-86 1Z" fill="#e8d8b0"/><path d="M518 268q39 9 76-1v85q-40-6-76 3Z" fill="#506d59"/><path d="M627 266q43 4 82-3v99q-42-4-82 1Z" fill="#cc9b65"/>
+ <path d="M136 347h55M252 361h70M525 339h61M635 348h66" stroke="#f0c58c" stroke-width="4"/>
+ <path d="M116 447h628l31 34H88Z" fill="#ab8053"/><rect x="88" y="481" width="688" height="25" fill="#68442f"/><path d="M134 506v64M725 506v64" stroke="#60432f" stroke-width="17"/>
+ <g class="pc-drying-vessels">
+ <use href={use('bowl')} x="117" y="403" width="116" height="64" style="color:#ad6946"/><use href={use('jar')} x="212" y="322" width="110" height="142" style="color:#a96a44"/><use href={use('vase')} x="340" y="286" width="110" height="182" style="color:#b87a50"/><use href={use('jar')} x="447" y="303" width="116" height="166" style="color:#bf8254"/><use href={use('bowl')} x="557" y="400" width="142" height="75" style="color:#a66e49"/>
+ </g>
+ <path d="M7 0H860V600H0Z" fill={ref('grain')}/>
+ </>}
+ {frame==='kiln'&&<>
+ <rect width="860" height="600" fill="#2f332c"/><path d="M0 390H860V600H0Z" fill="#584634"/><path d="M0 390H860V600H0Z" fill={ref('tiles')}/>
+ <path d="M180 500V250Q180 100 430 72Q680 100 680 250V500Z" fill={ref('terracotta')} stroke="#673b2a" stroke-width="7"/>
+ <path d="M210 500V250Q210 125 430 101Q650 125 650 250V500" fill="none" stroke="#cb9160" stroke-width="7"/>
+ <path d="M234 500V252Q234 148 430 131Q626 148 626 252V500Z" fill="#3c2c22"/><path class="pc-kiln-glow" d="M249 500V260Q249 160 430 146Q611 160 611 260V500Z" fill={ref('fire')}/>
+ {Array.from({length:8},(_,i)=><path d={'M'+(192+i*16)+' '+(250-i*12)+'h40M'+(573-i*16)+' '+(250-i*12)+'h40'} stroke="#814b34" stroke-width="2.5" opacity=".65"/>)}
+ <path d="M250 438H610" stroke="#8d4c2d" stroke-width="12"/><use class="pc-fired-vessel" href={use('jar')} x="321" y="298" width="115" height="143" style="color:#b45532"/><use class="pc-fired-vessel" href={use('vase')} x="435" y="288" width="112" height="155" style="color:#d68a4b"/>
+ <g class="pc-kiln-door pc-door-left"><path d="M234 500V252Q234 148 430 131V500Z" fill="#513b2e" stroke="#bb8c63" stroke-width="4"/><path d="M265 258V477M290 219V477M315 196V477M340 178V477M365 166V477M390 157V477M415 151V477" stroke="#7c5d44" stroke-width="4"/><path d="M250 342H424M250 430H424" stroke="#9c7953" stroke-width="8"/><circle cx="403" cy="369" r="12" fill="#b6985d"/></g>
+ <g class="pc-kiln-door pc-door-right"><path d="M626 500V252Q626 148 430 131V500Z" fill="#513b2e" stroke="#bb8c63" stroke-width="4"/><path d="M595 258V477M570 219V477M545 196V477M520 178V477M495 166V477M470 157V477M445 151V477" stroke="#7c5d44" stroke-width="4"/><path d="M610 342H436M610 430H436" stroke="#9c7953" stroke-width="8"/><circle cx="457" cy="369" r="12" fill="#b6985d"/></g>
+ <use href={use('jar')} x="38" y="394" width="112" height="145" style="color:#8e5c40"/><use href={use('bowl')} x="700" y="467" width="120" height="66" style="color:#905e40"/>
+ <path d="M0 0H860V600H0Z" fill={ref('grain')}/>
+ </>}
+</svg>

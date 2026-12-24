@@ -1,0 +1,13 @@
+{
+ "id":"potters-courtyard","version":1,"category":"wedding","theme":"wedding","name":"The Potter’s Courtyard","occasion":"Wedding",
+ "title":"Meera & Arjun","subtitle":"Two lives, shaped slowly together.","date":"2027-02-20T10:30:00+05:30","city":"Bengaluru, Karnataka","venue":"The Clay Courtyard · fictional venue",
+ "description":"A fictional story of making something beautiful together. Turn the wheel, visit the sunlit pottery studio, and open the kiln before joining the celebrations.",
+ "scene":"Two vessels, one story","art":{"src":"/art/potters-courtyard.webp","alt":"An original illustrated pottery workshop in warm earth and forest pigments."},
+ "story":{"title":"Good things take their time.","body":"One afternoon, Meera and Arjun made their first clay bowls together. Neither was perfectly round. They kept them anyway. Every year since, they have made room for one more small thing to remember. This wedding is another chapter, and they would love you to be a part of it.","art":{"src":"/art/potters-courtyard.webp","alt":"Illustration of two handmade vessels drying in a sunlit courtyard."}},
+ "families":{"groom":"The families of Arjun","bride":"The families of Meera"},
+ "languages":["en","kn"],
+ "features":{"music":false,"share":false,"countdown":false},
+ "opening":{"type":"threshold","label":"Turn the wheel","hint":"Two simple pieces of clay find their shape.","duration":1050},
+ "events":[{"date":"2027-02-19","time":"16:00","label":"Mehendi evening","venue":"The Clay Courtyard · fictional venue"},{"date":"2027-02-20","time":"10:30","label":"Wedding ceremony","venue":"The Clay Courtyard · fictional venue"},{"date":"2027-02-20","time":"19:00","label":"Reception","venue":"The Clay Courtyard · fictional venue"}],
+ "schedule":[]
+}

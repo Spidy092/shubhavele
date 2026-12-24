@@ -1,0 +1,17 @@
+{
+  "id": "potters-courtyard",
+  "revision": 1,
+  "status": "private-candidate",
+  "registerPublicly": false,
+  "paidEntitlement": false,
+  "provenance": "All rendered scene artwork is original authored SVG; fictional sample content; no music, competitor assets or generated raster included. Local thumbnail from actual Chromium render.",
+  "reservedPublicArtPath": "/art/potters-courtyard.webp",
+  "actualPrivatePoster": "art/catalogue-poster.webp",
+  "artifactSha256": {
+    "candidate.json": "387bab1f2e300237ca0d6976470264a1cdbb762a720e2b970722fe13c8a1d3e6",
+    "Invitation.astro": "9372e0a017900782026a095b8860ea98ddf91f2234ea6b097d6cea6a26a15545",
+    "PotteryScene.astro": "25ed8f71ec4ae06a0e1f678dbb8d19e0af924d06636b98810b5e627c92684925",
+    "styles.css": "340997541752b3fa9957f054fc3d9c4591c984e2ed25c922c97c5c6d4458927b",
+    "art/catalogue-poster.webp": "3275d1c0f3918b26e629163078047c7fd2ee9124a6e87d7752cd644631370d06"
+  }
+}
