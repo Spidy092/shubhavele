@@ -73,3 +73,27 @@
   - `A3-DEF-003-studio-0006-photo-paused.patch` + `A3-DEF-004-studio-0010-update-trigger.patch` (proven in temp copy: `validate_migrations.py` **39/40**, `sql_adversarial_deep.py` **15/17**)
   - `A3-DEF-006-007-commerce-js.patch` (proven BEFORE/AFTER in real Chrome 158)
 - **Narrowed `A3-ENV-002`**: standalone `<input multiple webkitdirectory>` with identical 2-subdir `=SUM(1,2).png` succeeds immediately in Chrome 158 + Playwright 1.65.1, isolating the timeout to the Desk page interaction inside `worker-browser.cjs`.
+
+## Wave 3 Complete Testing Checkpoint (`372c082` → current)
+
+- **Branch sync:** Agent 2 pushed **`906feeb`** (`Fix Studio audit findings and document isolation and tracker reconciliation`). Merged cleanly with Agent 1 `89a72b3` at disposable integration commit **`daa9c59de28fa09b43a2189f87b269d82c4fd319`** (tree `963669b0e04d4a74b3ef523072a2a52a2f8d9481`, 0 conflicts).
+- **Environment upgraded (Priority 2):** Installed exact CI-pinned **Node `v24.24.0`** (via `/opt/nvm`), **`tesseract 5.3.4`**, and **`poppler-utils` (`pdfinfo`/`pdftoppm`)**; used Playwright's preinstalled **`/opt/ms-playwright`** (`chromium-1255`, `firefox-1572`, `webkit-2388`).
+- **6 defects independently retested & CLOSED (Priority 1):**
+  - `A3-DEF-001` (`studio-source/qa/albums.cjs`) — `qa/run.cjs` passed **100%** with Poppler + Tesseract on Node `24.24.0` + `chromium-1255`.
+  - `A3-DEF-003` (`proposed/0006_studio_operations.sql`) — `validate_migrations.py` `39/40` & `sql_adversarial_deep.py` **`17/17`**.
+  - `A3-DEF-004` (`proposed/0010_directory.sql`) — `photo_card_scope_fixed` rejects cross-tenant `UPDATE`.
+  - `A3-DEF-005` (`restore_sqlite.py` / `restore-sqlite.md`) — `test_migration_integrity.py` **`3/3` OK**.
+  - `A3-DEF-011` (`proposed/0009_album_delivery.sql`) — `BEFORE DELETE`/`BEFORE UPDATE` audit triggers enforced (`17/17`).
+  - `A3-ENV-001` — Node `24.24.0`, `tesseract`, `poppler-utils` installed & verified green.
+- **21/21 workerd acceptance suites passed on Node `24.24.0`** (99.2s, 0 fail, 0 skip) including `AT-B04`, `AT-B06`, `AT-C03`, checkout photo preflight, account recovery, exact save ack, alias ledger, media replacement, last photo slot concurrency, paid cover restore, queue progress, last preview credit exact-ms expiry, sibling revocation, staging auth gates, studio album layout/pin, required-title v1 snapshot, and Woodland frozen revisions.
+- **20/20 Studio journeys mapped** (`docs/agents/agent-3/studio-journeys-audit.csv`): `studio-source/service npm test` **`94/94`**, `operations.browser.cjs` + `guest.browser.cjs` + `qa/private-operations.browser.cjs` **`4/4`**, `qa/run.cjs` **100% pass**.
+- **37 vs 36 designs reconciled + 333 screenshots** (`docs/agents/agent-3/template-reconciliation-37.csv`): `36` baseline (`28` pilot + `7` Save the Dates + `1` `vikram-kavya`) + `1` `midnight-groove` (`e1bb23b`) = **`37`** (`29` editable/publishable with `s1/t1/r1` pins, `8` standalone/demo without pins). **333/333 viewport checks (`320..1920px`), 0 overflow > 1px**.
+- **Deep A11y + Slow-4G + Cross-Browser:**
+  - `0` missing focus rings (71 Tab stops); `0` axe `color-contrast` violations.
+  - `A3-DEF-015` (P3): `/` overflows `7px` at 200% root text scale (other 5 routes `0px`).
+  - Slow 4G LCP: `mallige-morning` `5,496ms`, `woodland-birthday` `5,532ms` (`audioKB=0`).
+  - `A3-DEF-014` (P2, WebKit `2388`): `CROSS_BROWSER=1` `8/9` passed — `[webkit] tests/guest-naadu.spec.ts:49` timed out waiting for `#guest-local-photo-list img` count `2` (remained `0`).
+- **Hosted TEST (`shubhavele-customer-staging.bhaivatech.workers.dev`):**
+  - Correction to `A3-DEF-002`: `x-robots-tag: noindex, nofollow` **IS** set on all tested routes. Open: `/robots.txt` leaks `.instabox.tech` sitemap, `/research/competitors/` serves HTTP 200, and **`A3-DEF-013`** (`/nonexistent-qa-check/` returns HTTP 200 soft 404).
+- **Customer reliability suite** (`qa/agent-3/customer/customer_reliability.test.mjs`): **`3/3` passed**.
+- **Exact `A3-ENV-002` repro:** HTTP + `<label><input type="file" webkitdirectory multiple></label>` hangs `setInputFiles(dir)` in both Chrome 158 & Chromium 159 (`about:blank` succeeds).

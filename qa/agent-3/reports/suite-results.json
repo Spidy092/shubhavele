@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-24T09:35:00Z",
-  "integration_commit": "7b6bff227544ef0bfa7923f33b109f602a1f3d04",
-  "integration_tree": "21724f74132e898d4b682a80ce7ec89c96f399ae",
+  "integration_commit": "daa9c59de28fa09b43a2189f87b269d82c4fd319",
+  "integration_tree": "963669b0e04d4a74b3ef523072a2a52a2f8d9481",
   "runs": [
     {
       "suite": "scripts/ph0/run.sh (registers, Python, 96 Node, 10 identity)",
@@ -209,6 +209,78 @@
       "failed": 3,
       "environment": "local SQLite 3.50.6",
       "notes": "Confirmed A3-DEF-003 (rev 1->3 stuck paused) and A3-DEF-011 (0009 missing BEFORE DELETE triggers). Patched temp copy: 15/17."
+    },
+    {
+      "suite": "21 workerd acceptance suites (AT-B04/B06/C03, recovery, concurrency, pins)",
+      "status": "pass",
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "environment": "daa9c59, Node 24.24.0, Miniflare/workerd",
+      "notes": "99.2s, 0 skipped. Includes AT-B04, AT-B06, AT-C03, checkout preflight, alias ledger, media replacement, last preview credit exact-ms expiry."
+    },
+    {
+      "suite": "studio-source/qa/run.cjs (RETEST after A2 906feeb + Tesseract + Poppler)",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "environment": "daa9c59, Node 24.24.0, chromium-1255, tesseract 5.3.4, poppler-utils",
+      "notes": "100% PASS! Closes A3-DEF-001 and A3-ENV-001."
+    },
+    {
+      "suite": "studio-source/service npm test + ops/guest/private-ops (RETEST on Node 24)",
+      "status": "pass",
+      "total": 98,
+      "passed": 98,
+      "failed": 0,
+      "environment": "daa9c59, Node 24.24.0, chromium-1255",
+      "notes": "94/94 service + 4/4 browser passed, 0 skipped."
+    },
+    {
+      "suite": "studio-source/service/tests/test_migration_integrity.py + sql_adversarial_deep.py",
+      "status": "pass",
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "environment": "daa9c59, Python 3.12 + SQLite 3.50.6",
+      "notes": "3/3 + 17/17 PASS. Closes A3-DEF-003, A3-DEF-004, A3-DEF-005, A3-DEF-011."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/visual/all37_9vp_audit.mjs (37 designs x 9 widths)",
+      "status": "pass",
+      "total": 333,
+      "passed": 333,
+      "failed": 0,
+      "environment": "daa9c59, chromium-1255 (320..1920px)",
+      "notes": "333 screenshots outside public/; 0 overflow > 1px. 36 baseline + midnight-groove."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/accessibility/deep_a11y_lowbw.mjs",
+      "status": "partial",
+      "total": 6,
+      "passed": 5,
+      "failed": 1,
+      "environment": "daa9c59, chromium-1255, 390x844 + Slow 4G",
+      "notes": "0 focus-ring issues, 0 contrast flags, audioKB=0. Flagged A3-DEF-015 (/ 7px overflow at 200% text scale) and Slow-4G LCP > 4s on mallige-morning/woodland-birthday."
+    },
+    {
+      "suite": "CROSS_BROWSER=1 npm test (guest-naadu + branding across Chromium/Firefox/WebKit)",
+      "status": "partial",
+      "total": 9,
+      "passed": 8,
+      "failed": 1,
+      "environment": "daa9c59, Node 24.24.0, chromium-1255/firefox-1572/webkit-2388",
+      "notes": "A3-DEF-014: [webkit] guest-naadu.spec.ts:49 timed out (0 vs 2 blob images in #guest-local-photo-list)."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/customer/customer_reliability.test.mjs",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "environment": "daa9c59, chromium-1255",
+      "notes": "Kannada + XSS probe safe, disabled localStorage tolerated, offline transition safe."
     }
   ]
 }

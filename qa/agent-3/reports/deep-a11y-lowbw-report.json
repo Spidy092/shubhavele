@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-24T09:49:04.174Z",
+  "browser": "159.0.8154.6",
+  "a11y_and_audio": [
+    {
+      "route": "/",
+      "keyboard_stops": 12,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 7,
+      "audio_elements": [],
+      "js_heap_mb": 0.95,
+      "contrast_violations": []
+    },
+    {
+      "route": "/app/",
+      "keyboard_stops": 11,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 0,
+      "audio_elements": [],
+      "js_heap_mb": 8.45,
+      "contrast_violations": []
+    },
+    {
+      "route": "/invitations/naadu/",
+      "keyboard_stops": 12,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 0,
+      "audio_elements": [
+        {
+          "src": "/audio/studio-chimes.wav",
+          "preload": "none",
+          "autoplay": false
+        }
+      ],
+      "js_heap_mb": 11.56,
+      "contrast_violations": []
+    },
+    {
+      "route": "/invitations/mallige-morning/",
+      "keyboard_stops": 12,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 0,
+      "audio_elements": [
+        {
+          "src": "/audio/studio-chimes.wav",
+          "preload": "none",
+          "autoplay": false
+        }
+      ],
+      "js_heap_mb": 9.62,
+      "contrast_violations": []
+    },
+    {
+      "route": "/invitations/woodland-birthday/",
+      "keyboard_stops": 12,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 0,
+      "audio_elements": [
+        {
+          "src": "/audio/studio-chimes.wav",
+          "preload": "none",
+          "autoplay": false
+        }
+      ],
+      "js_heap_mb": 16.41,
+      "contrast_violations": []
+    },
+    {
+      "route": "/invitations/chandni-mahal-3d/",
+      "keyboard_stops": 12,
+      "stops_without_visible_ring": 0,
+      "zoom_200_overflow_px": 0,
+      "audio_elements": [
+        {
+          "src": "/audio/studio-chimes.wav",
+          "preload": "none",
+          "autoplay": false
+        }
+      ],
+      "js_heap_mb": 14.94,
+      "contrast_violations": []
+    }
+  ],
+  "low_bandwidth_slow4g": [
+    {
+      "route": "/",
+      "wallMs": 3029,
+      "fcpMs": 1172,
+      "lcpMs": 1172,
+      "cls": 0.0168,
+      "imgKB": 289.5,
+      "audioKB": 0
+    },
+    {
+      "route": "/app/",
+      "wallMs": 2143,
+      "fcpMs": 508,
+      "lcpMs": 508,
+      "cls": 0.096,
+      "imgKB": 87.4,
+      "audioKB": 0
+    },
+    {
+      "route": "/invitations/mallige-morning/",
+      "wallMs": 6480,
+      "fcpMs": 5496,
+      "lcpMs": 5496,
+      "cls": 0.0108,
+      "imgKB": 260.3,
+      "audioKB": 0
+    },
+    {
+      "route": "/invitations/woodland-birthday/",
+      "wallMs": 6573,
+      "fcpMs": 5532,
+      "lcpMs": 5532,
+      "cls": 0.0002,
+      "imgKB": 345,
+      "audioKB": 0
+    }
+  ]
+}

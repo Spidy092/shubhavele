@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-24T09:39:38.530732+00:00",
+  "generated_at": "2026-12-24T09:47:47.736317+00:00",
   "summary": {
     "total": 17,
-    "passed": 14,
-    "failed": 3
+    "passed": 17,
+    "failed": 0
   },
   "results": [
     {
@@ -28,8 +28,8 @@
     },
     {
       "check": "0006 ADVERSARIAL: rev 1 paused=1 then rev 3 paused=0 marks s2 unpaused",
-      "passed": false,
-      "detail": "photo_paused row=('s2',) -- BUG: rev 3 is odd so max(revision)%2=1 falsely treats paused=0 as paused!"
+      "passed": true,
+      "detail": "photo_paused row=None -- BUG: rev 3 is odd so max(revision)%2=1 falsely treats paused=0 as paused!"
     },
     {
       "check": "0007: active event exposes released proof to guest1",
@@ -73,13 +73,13 @@
     },
     {
       "check": "0009 ADVERSARIAL: reject DELETE of photo_album_deliveries audit row",
-      "passed": false,
-      "detail": "Note: no BEFORE DELETE trigger on photo_album_deliveries (application must prevent deletes)"
+      "passed": true,
+      "detail": "Frozen delivery"
     },
     {
       "check": "0009 ADVERSARIAL: reject DELETE of photo_album_answers audit row",
-      "passed": false,
-      "detail": "Note: no BEFORE DELETE trigger on photo_album_answers (application must prevent deletes)"
+      "passed": true,
+      "detail": "Frozen decision"
     },
     {
       "check": "0009: reject reopening closed album offer",

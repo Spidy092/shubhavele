@@ -1,0 +1,19 @@
+{
+  "verified_at": "2026-12-24T09:47:00Z",
+  "origin": "https://shubhavele-customer-staging.bhaivatech.workers.dev",
+  "method": "read-only GET/HEAD only; no mutations, no load testing",
+  "findings": [
+    { "path": "/", "status": 200, "bytes": 61221, "x_robots_tag": "noindex, nofollow", "cors": "*", "cache_control": "no-store" },
+    { "path": "/robots.txt", "status": 200, "bytes": 99, "x_robots_tag": "noindex, nofollow", "issue": "Allow: / with leaked Sitemap: https://4325-agrda7wchqfdodrxm2r744fow4.instabox.tech/sitemap.xml" },
+    { "path": "/sitemap.xml", "status": 200, "bytes": 3298, "x_robots_tag": "noindex, nofollow", "note": "Lists https://shubhavele.life/ URLs" },
+    { "path": "/app/", "status": 200, "bytes": 22208, "x_robots_tag": "noindex, nofollow", "cache_control": "no-store" },
+    { "path": "/product-readiness/", "status": 200, "bytes": 6355, "x_robots_tag": "noindex, nofollow" },
+    { "path": "/research/competitors/", "status": 200, "bytes": 68169, "x_robots_tag": "noindex, nofollow", "issue": "Internal research page exposed publicly on staging (HTTP 200, CORS *)" },
+    { "path": "/api/session", "status": 503, "bytes": 38, "body": "{\"error\":\"test_feature_not_connected\"}", "note": "Fail-closed, no secret disclosure" },
+    { "path": "/api/admin/commerce", "status": 503, "bytes": 38, "body": "{\"error\":\"test_feature_not_connected\"}", "note": "Fail-closed, no secret disclosure" },
+    { "path": "/save-the-date/", "status": 200, "bytes": 15357, "x_robots_tag": "noindex, nofollow" },
+    { "path": "/invitations/naadu/", "status": 200, "bytes": 42905, "x_robots_tag": "noindex, nofollow" },
+    { "path": "/invitations/mallige-morning/", "status": 200, "bytes": 34749, "x_robots_tag": "noindex, nofollow" },
+    { "path": "/nonexistent-qa-check/", "status": 200, "bytes": 61221, "x_robots_tag": "noindex, nofollow", "issue": "Soft 404: returns HTTP 200 homepage instead of HTTP 404" }
+  ]
+}
