@@ -393,7 +393,7 @@ function browser(){
   const deep=initial.getAll('studio').length===1?{studio:initial.get('studio'),client:initial.get('client')||'',project:initial.get('project')||'',gallery:initial.get('gallery')||''}:null;
   const scope=previous?.subject===session.subject?previous:(previous?null:deep);
   const trial=session.evaluation;
-  for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial;
+  for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial&&({operations:trial.bookings!==true,directory:trial.directory!==true,events:true,costing:true}[item.dataset.commercialModule]!==false);
   const privateReview=trial?.guestAccess===false;
   const reviewReady=!trial||privateReview&&trial.privateReview===true;
   $('evaluation-notice').hidden=!trial;
@@ -428,22 +428,28 @@ function browser(){
  });
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false){
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false,bookingsOnly=false,directoryOnly=false){
  const extra = (studioAuth?'<li><a href="/desk/sign-in/">Studio account</a></li>':'')
-   +(enabled?'<li data-commercial-module><a href="/desk/operations/">Studio access & calendar</a></li>':'')
-   +(directory?'<li data-commercial-module><a href="/desk/directory/">Studio directory</a></li>':'')
-   +(events?'<li data-commercial-module><a href="/desk/events/">Guest releases</a></li>':'')
-   +(costing?'<li data-commercial-module><a href="/desk/costing/">Event costing</a></li>':'');
+   +(enabled?'<li data-commercial-module="operations"><a href="/desk/operations/"'+(bookingsOnly?' aria-label="Bookings &amp; calendar"':'')+'>'+(bookingsOnly?'Bookings':'Studio access &amp; calendar')+'</a></li>':'')
+   +(directory?'<li data-commercial-module="directory"><a href="/desk/directory/"'+(directoryOnly?' aria-label="Studio directory"':'')+'>'+(directoryOnly?'Directory':'Studio directory')+'</a></li>':'')
+   +(events?'<li data-commercial-module="events"><a href="/desk/events/">Guest releases</a></li>':'')
+   +(costing?'<li data-commercial-module="costing"><a href="/desk/costing/">Event costing</a></li>':'');
  const quotaBox=quota?'<div><button class="studio-secondary" id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></div>':'';
  const shell=html.replace('<!--studio-extra-nav-->',extra).replace('<!--studio-quota-->',quotaBox);
  const page=albumEnabled?shell.replace('Download approved file list</button>','Download approved file list</button><a id="album-entry" class="studio-primary" hidden>Design album from approved originals</a><p id="album-entry-status" role="status" class="studio-hint" hidden></p>'):shell;
  if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css+productCSS]}[path];if(!pair)return null;
-return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
+ const contents=bookingsOnly&&path==='/desk/operations/'?pair[1]
+  .replace('Studio access &amp; calendar','Bookings &amp; calendar')
+  .replace('class="studio-product studio-office"','class="studio-product studio-office" data-mode="evaluation-bookings"')
+  .replace('href="/desk/operations/">Bookings &amp; access','href="/desk/operations/" aria-label="Bookings &amp; calendar">Bookings')
+  .replace('Bookings &amp; Studio access','Bookings &amp; calendar')
+  .replace('Schedule ceremonies, assign project access and manage bookings.','Schedule ceremonies for your private evaluation workspace. Use sample client and project details; only your account can schedule here.'):pair[1];
+return new Response(contents,{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
 
 function studioOffice() {
   const $ = (id) => document.getElementById(id),
     root = $("office"),
-    status = $("message");
+    status = $("message"),personal=document.body.dataset.mode==="evaluation-bookings";
   let studio = "",
     session,
     busy = false,
@@ -473,7 +479,7 @@ function studioOffice() {
       headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(session && url!=="session"?{"x-studio-context":encodeURIComponent(session.subject)}:{}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const data = res.status === 204 ? {} : await res.json();
+    const data = res.status === 204 ? {} : await res.json().catch(()=>({}));
     if (generation !== epoch) throw Error("Access changed");
     if (!res.ok) {
       if (res.status===404&&allowMissing)return null;
@@ -702,11 +708,18 @@ function studioOffice() {
     if(!mayLeaveBooking())return "Unsaved booking kept.";
     bookingDirty=()=>false;
     const previous=session?{subject:session.subject,studio}:null;
-    root.replaceChildren();$("office-sign-in").hidden=true;$("office-operator-link").hidden=true;
+    root.replaceChildren();$("office-sign-in").hidden=true;$("office-operator-link").hidden=true;document.getElementById("office-directory-link")?.parentElement.remove();
     session = await api("session");
+    if(personal&&(session.evaluation?.bookings!==true||session.teamAdmin!==false||session.studios?.length!==1)){
+      root.replaceChildren();throw Error("Evaluation booking access is unavailable. Return to your Studio account or refresh access.");
+    }
+    if(personal&&session.evaluation.directory===true){
+      const nav=document.querySelector(".studio-rail nav ul");if(!document.getElementById("office-directory-link")){const li=node("li",""),link=node("a","Directory");link.setAttribute("aria-label","Studio directory");link.id="office-directory-link";link.href="/desk/directory/";li.append(link);nav.append(li);}
+    }
     root.innerHTML =
       '<div id="workspace" hidden></div><div id="issue"></div><div class="row office-access-grid"><article id="team" hidden></article><article id="controls" hidden></article><article id="requests" hidden></article><article id="assigned" hidden></article></div>';
-    if (session.teamAdmin) {
+    if(personal){/* Exact active owner scope; do not call operator, access intake or assignments. */}
+    else if (session.teamAdmin) {
       $("office-operator-link").hidden=false;
       $("team").hidden = $("controls").hidden = false;
       await operator();
@@ -714,7 +727,7 @@ function studioOffice() {
       $("requests").hidden = false;
       await intake();
     }
-    const assigned = await api("assignments");
+    const assigned = personal?[]:await api("assignments");
     if (assigned.length) {
       const box = $("assigned");
       box.hidden = false;
@@ -756,7 +769,9 @@ function studioOffice() {
       api(base + "clients"),
       api(base + "projects"),
     ]);
-    const staff = await api(grants,undefined,"GET",true);
+    // Evaluation session is server-verified owner-only and singleton.
+    // The existing booking API rechecks its time-aware membership per read/write.
+    const staff = personal?{members:[{subject:session.subject}]}:await api(grants,undefined,"GET",true);
     if (!staff || staff.access==="staff") {
       area.append(node("p", "Open Gallery delivery for your Studio work."));
       return;
@@ -775,6 +790,7 @@ function studioOffice() {
     <label>Booking status<select id="booking-state"><option value="">All statuses</option><option value="enquiry">Enquiry</option><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="delivered">Delivered</option></select></label>
     <button class="studio-secondary">Search bookings</button></form><div id="agenda" aria-label="Bookings"></div>
     <button id="more" class="studio-secondary" hidden type="button">More ceremonies</button></article><article id="editor" aria-label="Booking editor"></article></div>`;
+    if(personal)$("crew").remove();
     const select = (id, rows) =>
       $(id).replaceChildren(...rows.map((x) => new Option(x.name, x.id)));
     const client = $("client"),
@@ -786,7 +802,8 @@ function studioOffice() {
       area.dataset.hasProjects=String(projects.length>0);$("new").disabled=!projects.length;
     }
     function people() {
-      $("people").replaceChildren();contextSummary();
+      contextSummary();if(personal)return;
+      $("people").replaceChildren();
       const rows=staff.assignments.filter(x=>x.projectId===project.value);
       if(!rows.length)$("people").append(node("p",project.value?"No project invitations yet.":"Choose a project before inviting an account."));
       for (const a of rows) {
@@ -819,7 +836,7 @@ function studioOffice() {
       $("rename").hidden = !client.value;
       $("rename").elements.name.value = clients.find(x=>x.id===client.value)?.name||"";
       $("newproject").querySelector("button").disabled = !client.value;
-      $("invite").querySelector("button").disabled = !project.value;
+      if(!personal)$("invite").querySelector("button").disabled = !project.value;
       contextSummary();
     }
     function submit(id, fn) {
@@ -858,7 +875,7 @@ function studioOffice() {
       if(!bookingDirty())edit();
       return "Project saved.";
     });
-    submit("invite", async (body) => {
+    if(!personal)submit("invite", async (body) => {
       await api(grants, { ...body, projectId: project.value });
       staff.assignments = (await api(grants)).assignments;
       people();
@@ -868,7 +885,7 @@ function studioOffice() {
     select("client", clients);
     pick();
     client.onchange = pick;
-    project.onchange = () => {people();$("invite").reset();};
+    project.onchange = () => {people();if(!personal)$("invite").reset();};
     const month = $("month"),
       agenda = $("agenda"),
       editor = $("editor");
@@ -1152,6 +1169,7 @@ const officePages={
  '/desk/operations.js':['application/javascript','('+studioOffice.toString()+')();'],
  '/desk/operations.css':['text/css',`
 .studio-office .studio-ops-planning{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.studio-office[data-mode="evaluation-bookings"] .office-context-layout{grid-template-columns:minmax(0,1fr)}
 .studio-office .office-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr);align-items:start;gap:14px}
 .studio-office .studio-ops-planning[data-has-projects=true] .office-calendar-layout{order:-1}
 .studio-office .office-layout>article,.studio-office .office-access-grid>article{background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px;padding:18px;min-width:0;align-self:start}

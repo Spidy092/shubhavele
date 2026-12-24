@@ -172,14 +172,14 @@ async function api({
   return json(saved);
 }
 
-function page(path) {
+function page(path,evaluation=false) {
   const script = path === "/desk/directory/app.js";
   if (!script && path !== "/desk/directory/") return;
   const markup = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
-    <body class="studio-product studio-directory"><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
-    <aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a href="/desk/directory/" aria-current="page">Studio directory</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside>
+    <body class="studio-product studio-directory" data-evaluation-directory="${evaluation?"true":"false"}"><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
+    <aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a href="/desk/directory/" aria-current="page" ${evaluation?'aria-label="Studio directory"':""}>${evaluation?"Directory":"Studio directory"}</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside>
     <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Studio directory</h1><p>Manage your projects, client details and Studio business profile.</p></div><button id="directory-retry" class="studio-secondary" type="button">Refresh access</button></header>
     <p id="directory-status" role="status" class="studio-notice" aria-live="polite">Checking access…</p><p id="directory-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p>
     <div id="directory"></div></main></div>
@@ -202,7 +202,7 @@ function client() {
   const root = document.querySelector("#directory"),
     status = document.querySelector("#directory-status"),
     retry=document.querySelector("#directory-retry"),
-    signin=document.querySelector("#directory-sign-in");
+    signin=document.querySelector("#directory-sign-in"),evaluation=document.body.dataset.evaluationDirectory==="true";
   const stages = ["Planning", "In progress", "Awaiting approval", "Delivered"];
   let actor, epoch=0, busy=false, lastWorkspace=null, dirtyCheck=()=>false;
   function element(parent, tag, value) {
@@ -214,6 +214,7 @@ function client() {
   async function request(path, body) {
     const response = await fetch(path, {
       method: body ? "PUT" : "GET",
+      credentials:"same-origin",
       redirect: "error",
       cache: "no-store",
       headers: {
@@ -271,15 +272,20 @@ function client() {
   async function start() {
     if(!keepWork())return;
     const ticket = ++epoch;
-    root.replaceChildren();signin.hidden=true;dirtyCheck=()=>false;
+    root.replaceChildren();signin.hidden=true;dirtyCheck=()=>false;document.getElementById("directory-bookings-link")?.parentElement.remove();
     busy=false;actor = null;
     await act(async () => {
       const session = await request("/api/session");
       if (ticket !== epoch) return;
       actor = encodeURIComponent(session.subject);
-      const studios = await request("/api/directory");
+      if(evaluation&&(session.evaluation?.directory!==true||session.teamAdmin!==false||session.studios?.length!==1))return "Evaluation directory access is unavailable. Return to your Studio account or refresh access.";
+      if(evaluation&&session.evaluation.bookings===true&&!document.getElementById("directory-bookings-link")){
+        const item=element(document.querySelector(".studio-rail nav ul"),"li"),link=element(item,"a","Bookings");link.setAttribute("aria-label","Bookings & calendar");link.id="directory-bookings-link";link.href="/desk/operations/";
+      }
+      const studios = await request(evaluation?"/api/directory/":"/api/directory");
       if (ticket !== epoch) return;
       if (!studios.length) return "An active Studio owner account is required.";
+      if(evaluation)element(root,"p","Private evaluation workspace. Use sample business and client details.").className="studio-hint";
       const controls=element(root,"div");controls.className="studio-workspace-bar directory-filters";
       const studio = input(controls, "Workspace", "select");studio.parentElement.className="directory-workspace";
       if(studios.length>1)studio.add(new Option("Choose a workspace",""));

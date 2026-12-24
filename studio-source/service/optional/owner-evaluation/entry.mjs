@@ -40,9 +40,27 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
      if(!scoped)return error(404);
    }
    // No self-service purchase, team or public event publishing in owner pilot.
-   if(/^\/api\/(?:team|studio-requests|studio-activation|events)(?:\/|$)/.test(url.pathname))return error(404);
+   if(/^\/api\/(?:team|studio-requests|studio-activation|events|assignments|costing)(?:\/|$)/.test(url.pathname))return error(404);
    const createReview=request.method==='POST'&&/^\/api\/studios\/[^/]+\/galleries\/[^/]+\/grants$/.test(url.pathname);
    if(createReview&&!reviewEnabled)return error(404);
+   // Opt-in normal owner-only operations. Keep the existing gallery/album
+   // workspace available if an optional migration is not ready.
+   const directoryEnabled=env.STUDIO_EVALUATION_DIRECTORY_ONLY==='enabled';
+   const bookingsEnabled=env.STUDIO_EVALUATION_BOOKINGS==='enabled';
+   const directoryPath=/^\/(?:desk\/directory|api\/directory)(?:\/|$)/.test(url.pathname);
+   const bookingsPath=/^\/desk\/operations(?:\.|\/|$)/.test(url.pathname)||/^\/api\/studios\/[^/]+\/bookings(?:\/|$)/.test(url.pathname);
+   const renamePath=request.method==='PUT'&&/^\/api\/studios\/[^/]+\/clients\/[^/]+$/.test(url.pathname);
+   const bookingSchema={photo_booking_history:'table',photo_current_bookings:'view',photo_calendar:'index',photo_booking_keep:'trigger',photo_booking_frozen:'trigger'};
+   const directorySchema={photo_directory_cards:'table',photo_card_target:'trigger',photo_card_scope_fixed:'trigger'};
+   const expectedSchema={...(directoryEnabled?directorySchema:{}),...(bookingsEnabled?bookingSchema:{})},keys=Object.keys(expectedSchema);
+   const records=keys.length?(await db.prepare("SELECT name,type,sql FROM sqlite_schema WHERE name IN ("+keys.map(()=>'?').join(',')+")").bind(...keys).all()).results:[];
+   const ready=expected=>Array.isArray(records)&&Object.entries(expected).every(([name,type])=>records.some(r=>r.name===name&&r.type===type))&&
+     (!expected.photo_current_bookings||/FROM photo_booking_history/.test(records.find(r=>r.name==='photo_current_bookings')?.sql||''));
+   const directory=directoryEnabled&&ready(directorySchema),bookings=bookingsEnabled&&ready(bookingSchema);
+   if(directoryPath&&!directory)return error(directoryEnabled?503:404);
+   if((bookingsPath||renamePath)&&!bookings)return error(bookingsEnabled?503:404);
+   if((directoryPath||bookingsPath||renamePath)&&url.pathname.startsWith('/api/')&&request.headers.get('x-studio-context')!==encodeURIComponent(owner))return error(403);
+   if(url.pathname==='/desk/health'&&((directoryEnabled&&!directory)||(bookingsEnabled&&!bookings)))return error(503);
    const shared=env.STUDIO_EVALUATION_SHARED_ALBUM_QUOTA==='enabled';
    if(shared){
      // This is an evaluation-only feature switch. Verify its own migration
@@ -77,13 +95,24 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
      const internal=new URL(url);internal.pathname='/api/review';
      downstream=new Request(internal,{method:'GET',headers:request.headers,redirect:'manual'});
    }
+   // Canonical slash route is required on Cloudflare for the newly attached
+   // directory route; the ordinary paid no-slash API contract is unchanged.
+   if(directoryPath&&url.pathname==='/api/directory/'){
+     if(request.method!=='GET'||url.search)return error(404);
+     const internal=new URL(url);internal.pathname='/api/directory';
+     downstream=new Request(internal,{method:'GET',headers:request.headers,redirect:'manual'});
+   }
+   if(directoryPath&&url.pathname==='/api/directory')return error(404);
    const result=await studio.fetch(downstream,{...env,DB:db,PROOFS:proofs,ALBUM_FILES:undefined,
+     STUDIO_DIRECTORY:directory?'enabled':'disabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:directory?'enabled':'disabled',
+     STUDIO_BOOKINGS:bookings?'enabled':'disabled',STUDIO_EVALUATION_BOOKINGS_SCOPE:bookings?'enabled':'disabled',
+     STUDIO_OPERATIONS:'disabled',STUDIO_REQUESTS:'disabled',STUDIO_COSTING:'disabled',
      STUDIO_ALBUM_PILOT:'disabled',STUDIO_SHARED_ALBUM_QUOTA:shared?'enabled':'disabled',STUDIO_HOSTED_ALBUM_LAYOUT:hostedLayout?'enabled':'disabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_GUEST_PILOT:'disabled'});
    if(!await active())return error(403);
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/session'){
      const data=await result.json();
      if(data.subject!==owner||data.teamAdmin!==false||!Array.isArray(data.studios)||data.studios.length!==1||data.studios[0].id!==grant.studio_id)return error(503);
-     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false,privateReview:reviewEnabled}}, {status:200,headers:result.headers});
+     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false,privateReview:reviewEnabled,...(directory?{directory:true}:{}),...(bookings?{bookings:true}:{})}}, {status:200,headers:result.headers});
    }
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/studios/'+grant.studio_id+'/galleries'&&url.searchParams.has('usage')){
      const data=await result.json();

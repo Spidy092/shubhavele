@@ -637,16 +637,18 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         const costing=env?.STUDIO_COSTING==="enabled" && costingPilot;
         if(costing && request.method==="GET"){const page=costing.page(url.pathname);if(page)return page;}
         const directory=env?.STUDIO_DIRECTORY==="enabled" && directoryPilot;
-        if(directory && request.method==="GET"){const page=directory.page(url.pathname);if(page)return page;}
+        if(directory && request.method==="GET"){const page=directory.page(url.pathname,env.STUDIO_EVALUATION_DIRECTORY_SCOPE==='enabled');if(page)return page;}
         const albums=env?.STUDIO_ALBUM_PILOT==="enabled" && albumPilot;
         if(albums && request.method==="GET"){const page=albums.page(url.pathname);if(page)return page;}
         const events = env?.STUDIO_GUEST_PILOT==="enabled" && guestPilot;
         if(events && request.method==="GET"){const page=events.page(url.pathname);if(page)return page;}
         const studioAuth = !!signInPage && env?.STUDIO_AUTH_UI==='enabled' && url.origin===env.AUTH_ORIGIN && !!env?.IDENTITY?.fetch;
-        const officeEnabled = env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled';
-        const signIn = signInPage?.(request,url.pathname,studioAuth,{operations:officeEnabled,directory:!!directory,events:!!events,costing:!!costing});
+        const bookingsOnly=env?.STUDIO_EVALUATION_BOOKINGS_SCOPE==='enabled'&&env.STUDIO_BOOKINGS==='enabled';
+        const directoryOnly=env?.STUDIO_EVALUATION_DIRECTORY_SCOPE==='enabled'&&!!directory;
+        const officeEnabled = bookingsOnly || (env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled');
+        const signIn = signInPage?.(request,url.pathname,studioAuth,{operations:officeEnabled,bookingsOnly,directoryOnly,directory:!!directory,events:!!events,costing:!!costing});
         if(signIn)return signIn;
-        const recipientPage=activationPage(request,url.pathname,studioAuth)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,officeEnabled,!!env?.ALBUM_UI?.fetch,!!events,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing,studioAuth); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname,studioAuth)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,officeEnabled,!!env?.ALBUM_UI?.fetch,!!events,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing,studioAuth,bookingsOnly,directoryOnly); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -714,7 +716,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if (parts[1] !== 'studios' || !Object.hasOwn(collections, parts[3])) notFound();
         const [, , studioId, kind, galleryId, galleryAction, oldVersion] = parts;
         await requireMembership(db, studioId, actor);
-        if(env.STUDIO_OPERATIONS==='enabled' && kind==='clients' && parts.length===5 && method==='PUT')
+        if((env.STUDIO_OPERATIONS==='enabled'||bookingsOnly) && kind==='clients' && parts.length===5 && method==='PUT')
           return await renameClient(db,studioId,actor,galleryId,request);
         const review = await studioReview(request,env,parts,actor,reviewHelpers);
         if(review)return review;
