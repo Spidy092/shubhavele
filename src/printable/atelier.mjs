@@ -25,7 +25,7 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
  // Sequence is catalogue → live design → details & output on all viewports.
  $('.pa-work').before($('.pa-collection'));
  if(brandUrl){const url=new URL(brandUrl,location.href);if(url.origin===location.origin){const brand=document.createElement('img');brand.src=url.href;brand.alt='Shubhavele';brand.className='pa-brand';$('.pa-header>div').prepend(brand);}}
- const setStatus=(s,t)=>{$(s).textContent=t;};
+ const setStatus=(s,t)=>{if(alive){const element=$(s);if(element)element.textContent=t;}};
  if(privateClient){
   $('.pa-app').classList.add('pa-private');$('.pa-header p').textContent='Choose an illustrated card, make it yours, and save a private preview.';
   $('.pa-badge').textContent='Private preview · checkout unavailable';
@@ -69,10 +69,11 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
     // a confirmed save into a failed write or lead to a duplicate claim.
     try{
      if(!await checkAccount({list:false})||ownerId!==originalOwner){setStatus('#pa-save-state','Save confirmed for the previous account. Recheck the current account before continuing.');return;}
-    }catch{resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Current account could not be verified; sign in again to recover it.');return;}
+    }catch{if(!alive)return;resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Current account could not be verified; sign in again to recover it.');return;}
     activeId=row.id;accountVersion=row.version;
     try{await refreshAccountList();if(!alive)return;}
     catch(e){
+     if(!alive)return;
      if(e.status===401||e.message==='account_changed'||(e.message==='printable_evaluation_not_granted'||e.message==='printable_evaluation_expired')){resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Account session changed; sign in again to recover the saved card.');return;}
      setStatus('#pa-save-state','Account draft saved · version '+row.version+'. Saved card list unavailable; use Check account to refresh.'+(beforeVersion===renderVersion?'':' Current edits are not saved.'));return;
     }

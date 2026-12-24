@@ -108,13 +108,28 @@ test('actual normal Shubhavele app and private printable account route share nat
  const crossDeadline=await context.request.put(origin+'/api/printable/drafts/'+draft,{headers:{origin},data:{expectedOwnerId:owner,version:1,content:{...savedRow.content,draft:{...savedRow.content.draft,one:'Never saved after expiry'}}}});
  assert.equal(fired,true,'actual D1 insert was not reached');assert.equal(crossDeadline.status(),403);assert.equal((await DB.prepare('SELECT count(*) n FROM printable_private_versions').first()).n,1);
  env.DB=DB;env.PRINTABLE_REVIEW_EXPIRES_MS=String(Date.now()+300000);await restore();
- // A second genuine verified account remains ineligible for this bounded
- // owner evaluation; switching to it clears the previous private card.
- await context.clearCookies();const otherLogin=await context.request.post(origin+'/api/auth/sign-in/email',{headers:{origin},data:{email:otherEmail,password}});assert.equal(otherLogin.status(),200,await otherLogin.text());
+ // Same verified owner, held refresh: hide private DOM immediately, retain
+ // pending text only in memory and reveal after exact same owner proof.
+ await page.getByLabel('First name',{exact:true}).fill('Private pending owner edit');
+ let heldSame,releaseSame,deliveredSame;const heldSameP=new Promise(r=>heldSame=r),sameGate=new Promise(r=>releaseSame=r),deliveredSameP=new Promise(r=>deliveredSame=r);
+ let sameIntercepted=false;const delaySame=async route=>{if(sameIntercepted)return route.continue();sameIntercepted=true;const response=await route.fetch();heldSame();await sameGate;await route.fulfill({response});deliveredSame();};
+ await page.route('**/api/printable/capabilities',delaySame);
+ await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));if(!document.querySelector('#normal-printable').hidden||!document.querySelector('#normal-printable').inert)throw Error('private card not synchronously masked');});
+ await heldSameP;assert.equal(await page.locator('#normal-printable').isVisible(),false);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));releaseSame();await deliveredSameP;assert.equal(await page.locator('#normal-printable').isVisible(),false);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await page.locator('#normal-printable').waitFor();assert.equal(await page.getByLabel('First name',{exact:true}).inputValue(),'Private pending owner edit');await page.unroute('**/api/printable/capabilities',delaySame);
+ // Connectivity uncertainty does not expose private content, erase the pending
+ // same-owner card, or claim a loss. Explicit recheck recovers only same owner.
+ const abortRefresh=route=>route.abort();await page.route('**/api/printable/capabilities',abortRefresh);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('button',{name:'Recheck printable access'}).waitFor();assert.equal(await page.locator('#normal-printable').isVisible(),false);await page.unroute('**/api/printable/capabilities',abortRefresh);await page.getByRole('button',{name:'Recheck printable access'}).click();await page.locator('#normal-printable').waitFor();assert.equal(await page.getByLabel('First name',{exact:true}).inputValue(),'Private pending owner edit');
+ // Hold a genuinely successful old owner A capability response. Switch the
+ // real account in another normal application tab before allowing it back.
+ let heldOld,releaseOld;const heldOldP=new Promise(r=>heldOld=r),oldGate=new Promise(r=>releaseOld=r);let firstOld=true;
+ const holdOld=async route=>{if(!firstOld)return route.continue();firstOld=false;const response=await route.fetch();assert.equal((await response.json()).ownerId,owner);heldOld();await oldGate;await route.fulfill({response}).catch(()=>{});};
+ await page.route('**/api/printable/capabilities',holdOld);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await heldOldP;assert.equal(await page.locator('#normal-printable').isVisible(),false);
+ const otherTab=await context.newPage();await context.clearCookies();await otherTab.goto(origin+'/app/');await otherTab.locator('#auth-form [name=email]').fill(otherEmail);await otherTab.locator('#auth-form [name=password]').fill(password);await otherTab.locator('#auth-submit').click();await otherTab.locator('#sign-out').waitFor({state:'visible'});
  const forbidden=await context.request.get(origin+'/api/printable/capabilities');assert.equal(forbidden.status(),403);assert.equal((await forbidden.json()).error,'printable_evaluation_not_granted');
  assert.equal((await context.request.get(origin+'/api/printable/drafts')).status(),403);assert.equal((await context.request.get(origin+'/api/printable/drafts/'+draft)).status(),403);
- await page.getByRole('button',{name:'Check account'}).click();await page.getByText('This account does not have printable evaluation access. The previous account card is closed.').waitFor();
- assert.equal(await page.getByLabel('First name',{exact:true}).inputValue(),'Ananya');assert.equal(await page.locator('#pa-account-list option').count(),1);assert.equal(await page.getByRole('button',{name:'Save to account'}).isDisabled(),true);
+ await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByText('Printable account preview is unavailable here.').waitFor();assert.equal(await page.locator('.pa-app').count(),0);
+ releaseOld();await page.unroute('**/api/printable/capabilities',holdOld);assert.equal(await page.locator('.pa-app').count(),0);assert.doesNotMatch(await page.locator('body').textContent(),/Private pending owner edit/);await otherTab.close();
+ 
  assert.equal((await DB.prepare('SELECT count(*) n FROM printable_private_versions').first()).n,1);
 
 });
