@@ -2,7 +2,7 @@ import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
-import { currentTemplatePins } from './template-version.mjs';
+import { currentTemplatePins, navigationPinsForNewInvitation } from './template-version.mjs';
 import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
@@ -60,6 +60,16 @@ async function ownInvitation(env,id,owner){
  return r;
 }
 const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
+// Select at authoritative creation, not at a mutable later preview. V1 records
+// remain byte-identical; new source-capable pins persist in the draft JSON.
+function createdDraft(env,draft,at){
+ const pins=navigationPinsForNewInvitation(draft.templateId,env.INVITATION_NAVIGATION_RELEASE,at,at);
+ return pins?.renderer!==currentTemplatePins(draft.templateId)?.renderer ? {...draft,_versions:pins} : draft;
+}
+function retainedDraftPins(row){
+ const old=JSON.parse(row.draft);
+ return Object.hasOwn(old,'_versions') ? checkedRevisionDraft(row.draft,row.template_id)._versions : null;
+}
 // Scope the retry identifier to the verified account. Replays never replace saved edits.
 async function claimLocalDraft(request,env,identity){
  if(identity.emailVerified!==true)fail(403,'verified_email_required');
@@ -78,14 +88,25 @@ async function claimLocalDraft(request,env,identity){
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
  const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
  const ts=now();
- const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(draft),ts,ts).run();
+ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(createdDraft(env,draft,ts)),ts,ts).run();
  const row=await ownInvitation(env,id,owner);
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
 }
+// A frozen invitation retains its first pins forever, even after the new
+// source-capable renderer is released or disabled. Never upgrade a paid or
+// previously previewed invitation merely because a newer renderer exists.
+async function invitationPins(env,row){
+ const first=await stmt(env,'SELECT snapshot FROM revisions WHERE invitation_id=? ORDER BY draft_version ASC LIMIT 1',row.id).first();
+ const saved=retainedDraftPins(row);
+ if(!first)return saved??currentTemplatePins(row.template_id);
+ const pins=checkedRevisionDraft(first.snapshot,row.template_id)._versions;
+ if(saved&&['schema','template','renderer'].some(k=>saved[k]!==pins[k]))fail(409,'revision_requires_compatible_renderer');
+ return pins;
+}
 async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
- const pins=currentTemplatePins(draft.templateId);
+ const pins=await invitationPins(env,row);
  if(!pins)fail(409,'revision_requires_compatible_renderer');
  const snapshot={...draft,_versions:pins};
  // Refuse an unrenderable revision before opening checkout. Use a conservative
@@ -99,8 +120,15 @@ async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
   await assertCheckoutVisibleMedia(env,row.id,snapshot);
  }
  if(checkVisibleMedia)for(const asset of assetRefs(snapshot,true))await publicationMedia(env,row.id,asset,true);
- await stmt(env,'INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,?,?,?)',uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now()).run();
- return stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
+ // The database write itself rejects a conflicting pin if a concurrent
+ // freeze (including a deployment boundary) won selection on another version.
+ await stmt(env,`INSERT OR IGNORE INTO revisions (id,invitation_id,draft_version,snapshot,created_at) SELECT ?,?,?,?,?
+  WHERE NOT EXISTS(SELECT 1 FROM revisions WHERE invitation_id=? AND (json_extract(snapshot,'$._versions.schema') IS NOT ? OR json_extract(snapshot,'$._versions.template') IS NOT ? OR json_extract(snapshot,'$._versions.renderer') IS NOT ?))`,uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now(),row.id,pins.schema,pins.template,pins.renderer).run();
+ const frozen=await stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
+ if(!frozen)fail(409,'revision_requires_compatible_renderer');
+ const actual=checkedRevisionDraft(frozen.snapshot,row.template_id)._versions;
+ if(['schema','template','renderer'].some(k=>actual[k]!==pins[k]))fail(409,'revision_requires_compatible_renderer');
+ return frozen;
 }
 function token(x){if(!/^[A-Za-z0-9_-]{8,100}$/.test(x??'')||typeof x!=='string')fail(400,'idempotency_key_required');return x;}
 function recipientEmails(raw,owner,policy){
@@ -386,7 +414,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    const revision=await stmt(env,'SELECT snapshot FROM revisions WHERE invitation_id=? AND id=?',row.id,order.revisionId).first();
    if(!revision)return missing();
    draft=checkedRevisionDraft(revision.snapshot,row.template_id);
-  }else draft=normalized(JSON.parse(row.draft),row.template_id,true);
+  }else draft={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:await invitationPins(env,row)};
   const draftPreview={mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true};
   // Checkout previews stay pinned to their order snapshot; sharing/publication never use comparison options.
   if(p[2])return html(renderInvitationHtml(draft,draftPreview),request);
@@ -402,7 +430,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   }
   const layout=privateLayoutComparison({draft,id:row.id,version:row.draft_version,query});
   if(layout.unsupported)return missing();
-  return html(renderInvitationHtml(layout.draft,{...draftPreview,ownerComparison:layout.notice}),request,layout.status??200);
+  const comparisonDraft=layout.draft.templateId===row.template_id ? layout.draft : {...layout.draft,_versions:undefined};
+  return html(renderInvitationHtml(comparisonDraft,{...draftPreview,ownerComparison:layout.notice}),request,layout.status??200);
  }
  if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
  if(path==='/api/invitations'){
@@ -410,7 +439,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
    const id=uuid(), time=now();
-   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(emptyInvitation(templateId)),time,time).run();
+   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time).run();
    return asJSON(invitationDTO(await ownInvitation(env,id,owner)),201);
   }
  }
@@ -425,6 +454,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const input=await json(request);
   if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
   const draft=normalized(input.draft,row.template_id);
+  const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
   await assertOwnedMedia(env,row.id,draft);
   // Acknowledge this write's row atomically, not a later save from another owner session.
   const saved=await stmt(env,`UPDATE invitations SET draft=?,draft_version=draft_version+1,updated_at=?

@@ -24,7 +24,7 @@ export default {async fetch(req,env,ctx){
 
 // Build the editor first. All external requests are denied. The browser reaches
 // the actual App API through a local Worker stub; static resources come from dist.
-test('hidden duplicated text and galleries survive real editor saves without leaking before republish', {timeout: 120_000}, async t => {
+for(const navigation of [false,true])test('hidden duplicated text and galleries survive real editor saves without leaking before republish ('+(navigation?'explicit navigation v4':'legacy v1')+')', {timeout: 120_000}, async t => {
   const bindings = {
     APP_ORIGIN: origin, APP_ENV: 'development', AUTH_LOCAL_DEV: 'true', AUTH_EMAIL_MODE: 'capture',
     BETTER_AUTH_SECRET: randomBytes(36).toString('hex'), AUTH_EMAIL_OUTBOX_KEY: randomBytes(36).toString('hex'),
@@ -32,6 +32,7 @@ test('hidden duplicated text and galleries survive real editor saves without lea
     CASHFREE_CLIENT_SECRET: 'local-checkout-fixture-secret', PAYMENT_PRICE_PAISA: '12345',
     MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8',
     PUBLIC_ASSET_ORIGIN:'https://assets.example.test', TEST_GATEWAY_ORIGIN: 'https://gateway.fixture.invalid',
+    ...(navigation?{INVITATION_NAVIGATION_RELEASE:JSON.stringify({version:4,approvalRef:'fixture-reviewed',effectiveAt:1,templates:['classic-ivory']})}:{}) ,
   };
   const { outputFiles } = await build({
     stdin: { contents: wrapper, resolveDir: root }, bundle: true, write: false, platform: 'browser',
@@ -153,9 +154,8 @@ test('hidden duplicated text and galleries survive real editor saves without lea
     return {ids,links};
   },html);
   const A=await anchors(publicA.html);
-  for(const id of [copy,gallery]){assert.ok(!A.ids.includes('section-'+id));assert.ok(!A.links.includes('section-'+id));}
-  // A template need not currently generate a section menu. Existing fragment
-  // targets must resolve; absence of broken links is not REQ-019 acceptance.
+  for(const id of [copy,gallery]){assert.ok(!A.ids.includes('section-'+id));assert.ok(!A.links.includes('section-'+id));assert.ok(!A.links.includes('guest-section-'+id));assert.ok(!A.ids.includes('guest-section-'+id));}
+  // Legacy remains exactly pinned; only a separately selected v4 new invitation includes navigation.
   for(const target of A.links)assert.ok(A.ids.includes(target),target);
   for(const id of [copy,gallery])await card(id).getByLabel('Show this section').check();
   await save();
@@ -167,7 +167,10 @@ test('hidden duplicated text and galleries survive real editor saves without lea
   const B=await anchors(publicB.html);
   for(const id of ids)assert.ok(B.ids.includes('section-'+id),id);
   for(const target of B.links)assert.ok(B.ids.includes(target),target);
-  t.diagnostic('Visible-section anchors linked by the served guest page: '+B.links.filter(target=>ids.some(id=>target==='section-'+id)).length+'/'+ids.length);
+  const linked=B.links.filter(target=>ids.some(id=>target==='guest-section-'+id));
+  assert.equal(linked.length,navigation?ids.length:0);
+  if(navigation)for(const id of ids)assert.ok(B.ids.includes('guest-section-'+id),id);
+  t.diagnostic('Visible-section anchors linked by the served guest page: '+linked.length+'/'+ids.length);
   assert.ok(publicB.html.includes('Private text of our working copy'));assert.ok(publicB.html.includes('Private family photo caption'));
   assert.deepEqual(pageErrors,[]);assert.deepEqual(outside,[]);
 });

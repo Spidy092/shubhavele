@@ -7,3 +7,4 @@ python3 scripts/ph0/progress.py >/dev/null
 node --test tests/{customer-invitations,payment-sandbox,publication}.test.mjs studio-source/{album/model,gallery/model,service/tests/selection-handoff}.test.mjs
 node --test scripts/ph0/identity.test.mjs
 node --test studio-source/processing/tests/processor-qualification.test.mjs
+node --test tests/navigation-renderer-v4.test.mjs

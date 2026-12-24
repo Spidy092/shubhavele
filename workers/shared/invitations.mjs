@@ -17,6 +17,10 @@ const SECTION_TITLE = Object.freeze({
 export const INVITATION_SCHEMA_VERSION = 1;
 export const INVITATION_RENDERER_VERSION = 1;
 export const INVITATION_TEMPLATE_VERSION = 1;
+// Version 4 is a source-only, separately releasable navigation renderer.
+// 2/3 remain reserved for the earlier private Woodland studies.
+export const NAVIGATION_TEMPLATE_VERSION = 4;
+export const NAVIGATION_RENDERER_VERSION = 4;
 const MAX_SECTIONS = 32;
 export const MAX_CEREMONIES = 32;
 const MAX_SECTION_IMAGES = 12;
@@ -267,7 +271,7 @@ function expiryText(value) {
   return ` · expires <time datetime="${escape(iso)}">${escape(label)}</time>`;
 }
 
-function renderCeremonies(ceremonies = []) {
+function renderCeremonies(ceremonies = [], navigation = null) {
   const visible = ceremonies.filter(c => c.enabled && c.title);
   if (!visible.length) return "";
   const rows = visible.map(({id,title,date,time,timeZone,venue}) => {
@@ -276,10 +280,11 @@ function renderCeremonies(ceremonies = []) {
     const when = date ? '<p class="ceremony-when"><time datetime="' + escape(dateTime) + '">' + escape(label) + '</time>' + (time ? ' <span>(' + escape(timeZone) + ')</span>' : '') + '</p>' : '';
     return '<li id="ceremony-entry-' + escape(id) + '"><h3>' + escape(title) + '</h3>' + when + para(venue) + '</li>';
   });
-  return '<section class="section section-ceremonies" aria-labelledby="ceremony-programme"><div class="section-content"><h2 id="ceremony-programme">Ceremonies</h2><ol class="schedule ceremony-list">' + rows.join("") + '</ol></div></section>';
+  if (navigation) navigation.push({ id: "guest-ceremonies", label: "Ceremonies" });
+  return '<section' + (navigation ? ' id="guest-ceremonies" tabindex="-1"' : '') + ' class="section section-ceremonies" aria-labelledby="ceremony-programme"><div class="section-content"><h2 id="ceremony-programme">Ceremonies</h2><ol class="schedule ceremony-list">' + rows.join("") + '</ol></div></section>';
 }
 
-function renderSection(section, mediaUrl) {
+function renderSection(section, mediaUrl, navigation = null) {
   if (!section.enabled) return "";
   const title = section.title || SECTION_TITLE[section.type] || "";
   const photos = section.imageAssetId ? [{ assetId: section.imageAssetId, alt: section.imageAlt }] : [];
@@ -300,9 +305,40 @@ function renderSection(section, mediaUrl) {
   }
   const heading = title ? `<h2 id="section-${escape(section.id)}">${escape(title)}</h2>` : "";
   const images = frames.length ? `<div class="photos${frames.length === 1 ? " single" : ""}">${frames.join("")}</div>` : "";
-  return `<section class="section section-${escape(section.type)}"${title ? ` aria-labelledby="section-${escape(section.id)}"` : ""}>
+  const anchor = navigation ? "guest-section-" + section.id : "";
+  if (navigation) navigation.push({ id: anchor, label: title || ({ text: "Note", image: "Photo", "text-image": "Story" }[section.type] || "Details") });
+  return `<section${anchor ? ` id="${escape(anchor)}" tabindex="-1"` : ""} class="section section-${escape(section.type)}"${title ? ` aria-labelledby="section-${escape(section.id)}"` : ""}>
     <div class="section-content">${heading}${body}</div>${images}</section>`;
 }
+
+// All entries are collected only by the same code that emits a reachable section.
+// The ID namespace is validated independently; unresolved/duplicate internal
+// targets fail closed before any preview or publication bytes are returned.
+function guestNavigation(entries, renderedTargets) {
+  if (!entries.length) return "";
+  const ids = new Set(); const totals = new Map(); const seq = new Map();
+  for (const {id,label} of entries) {
+    if (!/^(?:programme|guest-details|guest-ceremonies|guest-section-[A-Za-z0-9_-]{1,80})$/.test(id) || ids.has(id) || !label) throw new TypeError("Unresolved invitation navigation target");
+    const marker='id="'+id+'"';
+    if (renderedTargets.split(marker).length !== 2) throw new TypeError("Unresolved invitation navigation target");
+    ids.add(id); totals.set(label,(totals.get(label)||0)+1);
+  }
+  return '<nav class="guest-nav" aria-label="Invitation sections"><p class="guest-nav-title">Explore the invitation</p><ul>' + entries.map(({id,label}) => {
+    const n=(seq.get(label)||0)+1;seq.set(label,n);
+    return '<li><a href="#'+escape(id)+'">'+escape(label)+(totals.get(label)>1?' ('+n+')':'')+'</a></li>';
+  }).join("") + '</ul></nav>';
+}
+const NAVIGATION_CSS = String.raw`
+.guest-nav{margin-block:1rem;padding:clamp(.8rem,2vw,1.25rem);background:var(--paper);color:var(--ink);border-block:1px solid var(--trim);min-width:0}
+.guest-nav-title{font-family:var(--display);font-size:1.05rem;margin:0 0 .45rem;text-align:center}
+.guest-nav ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .65rem;min-width:0}
+.guest-nav li{min-width:0;max-width:100%;display:flex}
+.guest-nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;max-width:100%;padding:.45rem .8rem;font-size:.9rem;line-height:1.35;text-align:center;overflow-wrap:anywhere;white-space:normal;text-decoration:underline;text-underline-offset:.2em;border:1px solid currentColor;border-radius:.25rem}
+.guest-nav a:focus-visible,.wrapper [tabindex="-1"]:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.wrapper section[id^="guest-"],.wrapper #programme{scroll-margin-block-start:1rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.guest-nav *{transition:none;animation:none}}
+@media print{.guest-nav{display:none}}
+`;
 
 const CSS = String.raw`
 :root{font-family:system-ui,"Noto Sans Kannada",sans-serif;color:var(--ink);background:var(--ground);font-synthesis:none;line-height:1.6;--display:Georgia,"Noto Sans Kannada","Times New Roman",serif}
@@ -429,6 +465,9 @@ function ownerCompareNotice(view){
 export function renderInvitationHtml(snapshot, options = {}) {
   const data = normalizeInvitation(snapshot, { requireTitle: options.requireTitle !== false });
   const theme = INVITATION_TEMPLATES[data.templateId];
+  const newRenderer = snapshot?._versions?.renderer === NAVIGATION_RENDERER_VERSION;
+  if (newRenderer && (snapshot._versions.schema !== INVITATION_SCHEMA_VERSION || snapshot._versions.template !== NAVIGATION_TEMPLATE_VERSION)) throw new TypeError("Invalid navigation renderer pins");
+  const navigation = newRenderer ? [] : null;
   const { mediaUrl, preview = false, expiresAt } = options;
   const title = data.title || "Untitled invitation";
   const colors = `--ground:${theme.ground};--paper:${theme.paper};--ink:${theme.ink};--trim:${theme.trim}`;
@@ -440,10 +479,13 @@ export function renderInvitationHtml(snapshot, options = {}) {
   ].filter(Boolean);
   const directions = data.mapUrl ? `<a class="directions" rel="noopener noreferrer" referrerpolicy="no-referrer" href="${escape(data.mapUrl)}">Get directions</a>` : "";
   const record = theme.layout === "record";
-  const renderDetails = details.length || directions ? `<section${record ? ' id="programme" tabindex="-1"' : ""} class="details" aria-labelledby="event-details"><h2 id="event-details">Event details</h2>${details.length ? `<dl class="detail-grid">${details.join("")}</dl>` : ""}${directions}</section>` : "";
+  const renderDetails = details.length || directions ? `<section${record ? ' id="programme" tabindex="-1"' : navigation ? ' id="guest-details" tabindex="-1"' : ""} class="details" aria-labelledby="event-details"><h2 id="event-details">Event details</h2>${details.length ? `<dl class="detail-grid">${details.join("")}</dl>` : ""}${directions}</section>` : "";
+  if (navigation && renderDetails) navigation.push({ id: record ? "programme" : "guest-details", label: "Event details" });
+  const ceremonyMarkup = renderCeremonies(data.ceremonies, navigation);
   const notice = preview ? `<p class="notice">Invitation preview${expiryText(expiresAt)}</p>` : "";
   const comparison = preview ? ownerCompareNotice(options.ownerComparison) : "";
-  const sections = data.sections.map((section) => renderSection(section, mediaUrl)).join("");
+  const sections = data.sections.map((section) => renderSection(section, mediaUrl, navigation)).join("");
+  const contents = navigation ? guestNavigation(navigation, renderDetails + ceremonyMarkup + sections) : "";
   return `<!doctype html>
 <html lang="en" style="${colors}" data-template="${escape(theme.id)}" data-layout="${escape(theme.layout)}">
 <head>
@@ -453,7 +495,7 @@ export function renderInvitationHtml(snapshot, options = {}) {
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escape(title)}</title>
-<style>${CSS}${record ? RECORD_CSS : ""}${comparison ? OWNER_COMPARE_CSS : ""}</style>
+<style>${CSS}${record ? RECORD_CSS : ""}${comparison ? OWNER_COMPARE_CSS : ""}${contents ? NAVIGATION_CSS : ""}</style>
 </head>
 <body>
 <a class="skip" href="#invitation">Skip to invitation</a>
@@ -470,8 +512,8 @@ ${notice}${comparison}
   </div>
   ${record ? `<figure class="cover"><div class="jacket">${coverImage || ornament(theme)}</div></figure>` : coverImage ? `<figure class="cover">${coverImage}</figure>` : ""}
 </header>
-${renderDetails}
-${renderCeremonies(data.ceremonies)}
+${contents ? contents + "\n" : ""}${renderDetails}
+${ceremonyMarkup}
 ${sections}
 </main>
 </body>
