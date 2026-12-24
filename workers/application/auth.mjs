@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter, hasNativeOperatorProof } from './operator-native-assurance.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
 import { AUTH_MAIL_TTL, drainAuthEmail, enqueueAuthEmail, processAuthEmail } from './auth-email.mjs';
 
@@ -59,6 +60,7 @@ function createAuth(env, cfg, workerContext) {
     baseURL: cfg.origin,
     basePath: '/api/auth',
     trustedOrigins: [cfg.origin],
+    plugins: nativeEnabled(env,cfg)?[nativePlugin()]:[],
     database: env.DB,
     // All exposed mutating library routes and scoped direct calls are limited here
     // before Better Auth. No ephemeral in-memory rate limiter runs alongside D1.
@@ -170,7 +172,7 @@ async function copyAuthResponse(response) {
     if (value && typeof value === 'object') {
       // Better Auth's API may include a session token in JSON as well as the
       // cookie. This browser surface only relies on HttpOnly cookies.
-      for (const key of ['token','accessToken','refreshToken','idToken']) delete value[key];
+      for (const key of ['token','accessToken','refreshToken','idToken','backupCodes']) delete value[key];
       if (value.session && typeof value.session === 'object') {
         for (const key of ['token','ipAddress','userAgent']) delete value.session[key];
       }
@@ -194,6 +196,15 @@ export async function getIdentity(request, env) {
   return { id, email, emailVerified: emailVerified === true, membershipEmailVerified: emailVerified === true, name };
 }
 
+// Server-only lookup for the future private operator authorization adapter. No HTTP route, role or grant.
+export async function resolveNativeOperatorAssurance(request, env) {
+  const cfg=settings(env);
+  if(!nativeEnabled(env,cfg)||new URL(request.url).origin!==cfg.origin)return null;
+  const session=await sessionFor(createAuth(env,cfg),request);
+  if(!await hasNativeOperatorProof(env,cfg,session))return null;
+  return {subject:session.user.id,sessionId:session.session.id};
+}
+
 function allowedRedirect(value, origin) {
   try {
     const url = new URL(value, origin);
@@ -209,10 +220,26 @@ export async function handleAuth(request, env, workerContext) {
     return json(200, { google: Boolean(cfg?.google && url.origin === cfg.origin),
       password: Boolean(cfg?.password && url.origin === cfg.origin) });
   }
+  if(request.method==='GET'&&url.pathname==='/api/auth/operator-capabilities'){
+    // Hide this owner-only surface uniformly whenever unavailable, unauthenticated or unprovisioned.
+    if(!nativeEnabled(env,cfg)||url.origin!==cfg.origin)return json(404,{error:'Not found.'});
+    try{
+      const session=await sessionFor(createAuth(env,cfg),request);
+      if(session?.user?.emailVerified!==true||session.user.id!==env.OPERATOR_TOTP_OWNER_ID)return json(404,{error:'Not found.'});
+      const row=await env.DB.prepare(`SELECT o.enrollment_digest IS NOT NULL AND o.enrollment_expires_ms>? AS key_live,
+        t.id IS NOT NULL AND t.verified=0 AS pending, COALESCE(t.verified=1,0) AS factor_verified,
+        COALESCE(t.verified=1 AND u.twoFactorEnabled=1,0) AS enrolled
+        FROM operator_native_subject o JOIN user u ON u.id=o.user_id LEFT JOIN twoFactor t ON t.userId=u.id
+        WHERE o.user_id=? AND o.active=1 AND u.emailVerified=1`).bind(Date.now(),session.user.id).first();
+      if(!row)return json(404,{error:'Not found.'});
+      return json(200,{canEnroll:row.key_live===1&&row.factor_verified!==1,enrollmentPending:row.pending===1,
+        enrolled:row.enrolled===1,hasFreshAssurance:await hasNativeOperatorProof(env,cfg,session)});
+    }catch{return json(503,{error:'Operator verification is temporarily unavailable.'});}
+  }
   if (!cfg) return json(503, { error: 'Sign-in is not configured or enabled on this environment.' });
   if (url.origin !== cfg.origin) return json(403, { error: 'Invalid request host.' });
   const route = routeFor(url, request.method);
-  if (!route) return json(404, { error: 'Not found.' });
+  if (!route || (route.startsWith('two-factor/') && !nativeEnabled(env,cfg))) return json(404, { error: 'Not found.' });
   if (route === 'error') return Response.redirect(cfg.origin + '/app/?error=auth', 303);
   if (route === 'verification-help') return verificationHelp();
   if (oauthRoutes.has(route) && !cfg.google) return json(503, { error: 'Google sign-in is not configured.' });
@@ -259,12 +286,16 @@ export async function handleAuth(request, env, workerContext) {
         if (!addr.allowed) return json(429, { error:'Too many authentication requests.' }, { 'retry-after': String(addr.retryAfter) });
       }
     }
+    const proofContext=await nativeBefore({route,input,request,auth,env,cfg});
+    if(proofContext.response)return proofContext.response;
+    input=proofContext.input??input;
     if (request.method === 'POST') {
       const headers = new Headers(request.headers);
       headers.delete('content-length');
       supplied = new Request(request.url, { method:'POST', headers, body: JSON.stringify(input) });
     }
-    const response=await auth.handler(supplied);
+    const upstream=await auth.handler(supplied);
+    const response=await nativeAfter({route,response:upstream,auth,env,input,ctx:proofContext});
     if(route==='verify-email' && changedVerificationError(response,url,cfg.origin)){
       return new Response(null,{status:303,headers:secureHeaders(new Headers({location:cfg.origin+VERIFICATION_HELP}))});
     }
@@ -279,5 +310,8 @@ export async function runAuthMaintenance(env) {
   const cfg = settings(env);
   if (!cfg) return;
   await pruneAuthLimits(env.DB);
+  if(nativeEnabled(env,cfg)) {
+    for(const table of ['operator_native_proof','operator_native_challenge','operator_native_code_use'])await env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE expires_ms<=? LIMIT 100)').bind(Date.now()).run();
+  }
   if (cfg.password) await drainAuthEmail(env);
 }
