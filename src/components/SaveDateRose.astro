@@ -7,8 +7,8 @@ const { thumbnail = false } = Astro.props;
   <>
   <div class="svt-sky-title">
     <span>Save the date</span>
-    <strong>{saveDateExample.first} <i>&amp;</i> {saveDateExample.second}</strong>
-    <span>{saveDateExample.dateLabel}</span>
+    <strong data-svt-art-names>{saveDateExample.first} <i>&amp;</i> {saveDateExample.second}</strong>
+    <span data-svt-art-date>{saveDateExample.dateLabel}</span>
     <svg viewBox="0 0 260 94" aria-hidden="true" focusable="false">
       <path class="svt-spark-trail" pathLength="1" d="M12 51C43 15 104 4 153 15c37 7 79 26 92 56" fill="none" stroke="#fff3c2" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1" />
       <g class="svt-spark-points" fill="#fff0b5">

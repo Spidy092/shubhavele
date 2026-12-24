@@ -1,0 +1,34 @@
+---
+import { saveDateExample as example } from '../lib/save-dates';
+---
+<div class="svt-personalize" data-svt-personalize hidden>
+  <div class="svt-personalize-tools">
+    <button class="svt-secondary svt-edit-open" type="button" data-svt-edit-open>Personalise sample</button>
+    <button class="svt-reset" type="button" data-svt-reset hidden>Reset sample</button>
+  </div>
+  <p class="svt-edit-status" data-svt-edit-status role="status">Try your details · only in this tab</p>
+</div>
+<dialog class="svt-edit-dialog" data-svt-edit-dialog aria-labelledby="svt-edit-title">
+  <form method="dialog" autocomplete="off" novalidate data-svt-edit-form>
+    <div class="svt-edit-heading">
+      <p class="svt-eyebrow">Private sample preview</p>
+      <h2 id="svt-edit-title">Make it yours</h2>
+      <p id="svt-edit-help">Only this tab changes. Your entry is not saved or sent anywhere, and these sample designs cannot yet be purchased, shared or published here.</p>
+    </div>
+    <div class="svt-edit-fields">
+      <label for="svt-first">First person's name</label>
+      <input id="svt-first" name="first" value={example.first} required maxlength="64" autocomplete="off" spellcheck="false" />
+      <label for="svt-second">Second person's name</label>
+      <input id="svt-second" name="second" value={example.second} required maxlength="64" autocomplete="off" spellcheck="false" />
+      <label for="svt-date">Wedding date</label>
+      <input id="svt-date" name="date" type="date" value={example.date} required autocomplete="off" />
+      <label for="svt-city">City or location (optional)</label>
+      <input id="svt-city" name="city" maxlength="80" autocomplete="off" spellcheck="false" />
+      <p class="svt-edit-error" data-svt-edit-error role="alert" hidden></p>
+    </div>
+    <div class="svt-edit-actions">
+      <button class="svt-secondary" type="button" data-svt-edit-cancel>Cancel</button>
+      <button class="svt-primary" type="submit">Update preview</button>
+    </div>
+  </form>
+</dialog>
