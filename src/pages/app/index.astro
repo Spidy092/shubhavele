@@ -46,6 +46,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
 
       <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
+        {process.env.CF_PAGES_BRANCH === 'integration/customer-studio-qa-20261224' && <p>Customer sign-in needs the account service. Studio and Super Admin access are not connected to this preview. You can still edit a sample invitation below.</p>}
         <h2 id="locked-local-heading">Try an invitation without an account</h2>
         <p>Use sample details to edit Naadu and see a text preview on this device. Nothing is shared or published.</p>
         <div class="studio-actions">

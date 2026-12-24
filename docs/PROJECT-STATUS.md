@@ -1,3 +1,7 @@
+## 24 December 2026 · Integration preview navigation
+
+The previous Pages preview served the catalogue and Naadu guest editor. The account capabilities path returned the catalogue 404. Added homepage links to the established account and anonymous editor routes. No auth changes. Verify the customer Worker, Studio identity binding and operator access separately before claiming hosted login. Keep the private preview separate from production.
+
 ## Customer commerce and hosting
 
 [Local verification at 25ba631](phase0/evidence/customer-journey-checkpoint.md) covers reviewed pricing, account subscription controls, retired checkout recovery and hosting expiry and renewal. Hosted access, commercial approvals and production activation remain open.

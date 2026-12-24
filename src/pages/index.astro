@@ -49,11 +49,15 @@ const categories = templates.filter(
             <a href="#collection">Collection</a>
             <a href="/save-the-date/">Save the Date</a>
             <a href="#how">How it works</a>
+            <a class="account-entry" href={publicStudioEntry(Astro.site, { target: publicBuild.target })}>Sign in</a>
           </nav>
         </header>
         <div class="hero-copy wrap">
           <h1 id="hero-title">Every celebration<br />starts with an invitation.</h1>
-          <a class="hero-action" href="#collection">Explore invitations</a>
+          <div class="hero-options">
+            <a class="hero-action" href="#collection">Explore invitations</a>
+            <a class="hero-action editor-entry" href={publicStudioEntry(Astro.site, { customize: true, target: publicBuild.target })}>Try Naadu editor</a>
+          </div>
         </div>
       </section>
       <section class="showcase" aria-labelledby="showcase-title" data-showcase>
