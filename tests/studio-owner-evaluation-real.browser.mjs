@@ -27,7 +27,7 @@ async function fixture(t) {
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[
  {name:'route',modules:true,script:"export default {fetch(req,env){return new URL(req.url).pathname.startsWith('/api/auth/')?env.AUTH.fetch(req):env.STUDIO.fetch(req)}}",compatibilityDate:'2026-12-10',serviceBindings:{AUTH:'identity',STUDIO:'studio'}},
  {name:'identity',modules:true,script:auth.outputFiles[0].text,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{APP_ENV:'production',APP_ORIGIN:origin,AUTH_PRODUCTION_APPROVED:'true',BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),RESEND_API_KEY:'synthetic-no-external-mail',AUTH_FROM:'synthetic@example.invalid'},outboundService:'denied'},
- {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled'},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
+ {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled'},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
  {name:'album-assets',modules:true,script:'const files='+JSON.stringify(assetMap)+';export default{fetch(req){const f=files[new URL(req.url).pathname];return f?new Response(f[0],{headers:{"content-type":f[1]}}):new Response(null,{status:404})}}',compatibilityDate:'2026-12-10',outboundService:'denied'},
  {name:'denied',modules:true,script:'export default{fetch(req,env){return env.RECORD.fetch(req)}}',compatibilityDate:'2026-12-10',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}}
  ]}));
@@ -35,7 +35,7 @@ async function fixture(t) {
  const authDb=await mf.getD1Database('DB','identity'),studioDb=await mf.getD1Database('EVALUATION_STUDIO_DB','studio'),paidDb=await mf.getD1Database('DB','studio');
  await migrate(authDb,['workers/application/migrations/0001_auth.sql']);
  const normal=['studio-source/service/migrations/0001_photo_studio.sql','studio-source/service/migrations/0002_private_review.sql','studio-source/service/migrations/0003_owner_activation.sql','studio-source/service/proposed/0011_proof_allowance.sql','ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'];
- await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql']);
+ await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql','studio-source/service/optional/hosted-album-layout/0017_hosted_album_layout.sql']);
  for(const id of [owner,other]){
   await authDb.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,id+'@example.invalid','Synthetic account',Date.now(),Date.now()).run();
   await authDb.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(randomUUID(),id,'credential',id,await hashPassword(password),Date.now(),Date.now()).run();
@@ -136,24 +136,36 @@ test('true owner evaluation: real native password session, fresh client/project/
  await page.goto(origin+'/desk/home/');await page.getByRole('link',{name:'Open project Synthetic project'}).click();
  const galleryId=(await x.studioDb.prepare('SELECT id FROM photo_galleries').first()).id;
  await page.waitForFunction(()=>!document.getElementById('studio-tools').hidden);await page.locator('#gallery').selectOption(galleryId);
- const albumLink=page.locator('#album-entry');await albumLink.waitFor();await albumLink.click();
+ const albumLink=page.locator('#album-entry');await albumLink.waitFor();const albumURL=new URL(await albumLink.getAttribute('href'),origin).href;await albumLink.click();
  await page.getByText(/approved. Match each original/).waitFor();
  const approved=(await x.studioDb.prepare('SELECT picks_json FROM photo_couple_final').first()).picks_json;
  const ids=JSON.parse(approved);const {createHash}=await import('node:crypto');const selected=inputs.filter(x=>ids.includes('sha256:'+createHash('sha256').update(x.buffer).digest('hex')));assert.equal(selected.length,1);
  await page.locator('form input[type=file]').setInputFiles(selected);await page.getByRole('button',{name:'Match originals & open editor'}).click();
- await page.getByText('Originals matched. Drafts and frozen proofs stay on this device.').waitFor();
+ await page.getByText('Originals matched. Studio layout will save to your account.',{exact:false}).waitFor();
+ async function waitHead(check){for(let i=0;i<120;i++){const row=await x.studioDb.prepare('SELECT revision,layout_json FROM photo_hosted_album_layouts ORDER BY revision DESC LIMIT 1').first();if(row){const data=JSON.parse(row.layout_json);if(check(data))return {revision:row.revision,data};}await new Promise(r=>setTimeout(r,60))}throw Error('Hosted layout did not save: '+await page.locator('#notice').textContent())}
  await page.getByRole('button',{name:'+ Add spread'}).click();
- await page.getByRole('button',{name:'Open spread 2'}).waitFor();
+ await page.getByRole('button',{name:'Open spread 2'}).waitFor();await waitHead(d=>d.spreads.length===2);
  for(const spread of [1,2]){
   await page.getByRole('button',{name:'Open spread '+spread}).click();
   const sides=await page.locator('[data-input=side] option').evaluateAll(opts=>opts.map(o=>o.value));
   for(const side of sides){
    await page.locator('[data-input=side]').selectOption(side);
    const frames=await page.locator('[data-input=frame] option').evaluateAll(opts=>opts.map(o=>o.value));
-   for(const frame of frames){await page.locator('[data-input=frame]').selectOption(frame);await page.locator('[data-input=photo]').selectOption(ids[0]);await page.waitForTimeout(150);}
+   for(const frame of frames){await page.locator('[data-input=frame]').selectOption(frame);await page.locator('[data-input=photo]').selectOption(ids[0]);await waitHead(d=>d.spreads[spread-1]?.[side]?.boxes?.[Number(frame)]?.id===ids[0]);}
   }
  }
  await page.waitForFunction(()=>[...document.querySelectorAll('.al-stage img')].some(i=>i.naturalWidth>0));
+ const persisted=await waitHead(d=>d.spreads.length===2&&d.spreads.every(s=>Object.values(s).filter(p=>p?.boxes).every(p=>p.boxes.every(b=>b.id===ids[0]))));
+ assert.equal(await x.paidDb.prepare("SELECT name FROM sqlite_schema WHERE name='photo_hosted_album_layouts'").first(),null);
+ const second=await x.newPage();await login(second);await second.waitForURL(origin+'/desk/home/');
+ await second.goto(albumURL);await second.getByText(/approved. Match each original/).waitFor();
+ await second.locator('form input[type=file]').setInputFiles(selected);await second.getByRole('button',{name:'Match originals & open editor'}).click();
+ await second.getByRole('button',{name:'Open spread 2'}).waitFor();
+ await second.getByRole('button',{name:'Open spread 2'}).click();
+ await second.locator('[data-input=side]').selectOption('left');
+ assert.equal(await second.locator('[data-input=photo]').inputValue(),ids[0]);
+ assert.equal((await x.studioDb.prepare('SELECT max(revision) AS rev FROM photo_hosted_album_layouts').first()).rev,persisted.revision);
+ await second.close();
  await capture(page,'real-eval-album');
  await page.getByRole('button',{name:'Make proof'}).click();
  try{await page.getByRole('button',{name:'Proofs (1)'}).waitFor({timeout:10000})}catch(e){throw Error('Album freeze: '+await page.locator('.al-status').textContent(),{cause:e})}
