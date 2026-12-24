@@ -682,10 +682,9 @@ const metaDescription = getTemplateMetaDescription(template);
     </div>
 
     <!-- Lightbox dialog -->
-    <div
+    <dialog
       class="na-lightbox"
       data-na-lightbox
-      role="dialog"
       aria-modal="true"
       aria-label="Enlarged photograph"
       hidden
@@ -695,8 +694,8 @@ const metaDescription = getTemplateMetaDescription(template);
       <img data-na-lb-img src={art.src} alt="" />
       <button class="na-lightbox-next" data-na-lb-next type="button" aria-label="Next photo">›</button>
       <p class="na-lightbox-caption" data-na-lb-caption></p>
-      <p class="na-lightbox-count" data-na-lb-count></p>
-    </div>
+      <p class="na-lightbox-count" data-na-lb-count aria-live="polite" aria-atomic="true"></p>
+    </dialog>
   </div>
 </Base>
 
@@ -1142,7 +1141,7 @@ const metaDescription = getTemplateMetaDescription(template);
 
     /* ---------- Gallery lightbox (prev / next / counter) ---------- */
     const triggers = [...root.querySelectorAll<HTMLElement>('[data-na-gallery-item]')];
-    const lightbox = root.querySelector<HTMLElement>('[data-na-lightbox]');
+    const lightbox = root.querySelector<HTMLDialogElement>('[data-na-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-na-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-na-lb-caption]');
     const lbCount = root.querySelector<HTMLElement>('[data-na-lb-count]');
@@ -1151,6 +1150,7 @@ const metaDescription = getTemplateMetaDescription(template);
     const lbNext = root.querySelector<HTMLButtonElement>('[data-na-lb-next]');
     let currentPhoto = 0;
     let lastTrigger: HTMLElement | null = null;
+    let previousScrollOverflow: string | null = null;
 
     const showPhoto = (index: number) => {
       const item = triggers[index];
@@ -1163,19 +1163,38 @@ const metaDescription = getTemplateMetaDescription(template);
       if (lbCount) lbCount.textContent = `${index + 1} / ${triggers.length}`;
     };
 
-    const openLightbox = (trigger: HTMLElement) => {
+    const restoreLightbox = () => {
       if (!lightbox) return;
+      lightbox.hidden = true;
+      if (previousScrollOverflow !== null) {
+        document.documentElement.style.overflow = previousScrollOverflow;
+        previousScrollOverflow = null;
+      }
+      lastTrigger?.focus({ preventScroll: true });
+      lastTrigger = null;
+    };
+
+    const openLightbox = (trigger: HTMLElement) => {
+      if (!lightbox || lightbox.open || typeof lightbox.showModal !== 'function') return;
       lastTrigger = trigger;
       showPhoto(Number(trigger.dataset.index ?? 0));
       lightbox.hidden = false;
-      lbClose?.focus({ preventScroll: true });
+      try {
+        // The native modal top layer keeps every background control inert, not
+        // merely visually covered. Preserve pre-existing scroll styles.
+        lightbox.showModal();
+        previousScrollOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        lbClose?.focus({ preventScroll: true });
+      } catch {
+        restoreLightbox();
+      }
     };
 
     const closeLightbox = () => {
-      if (!lightbox || lightbox.hidden) return;
-      lightbox.hidden = true;
-      lastTrigger?.focus({ preventScroll: true });
-      lastTrigger = null;
+      if (!lightbox?.open) return;
+      lightbox.close();
+      restoreLightbox();
     };
 
     triggers.forEach((trigger) => {
@@ -1187,11 +1206,30 @@ const metaDescription = getTemplateMetaDescription(template);
     lightbox?.addEventListener('click', (event) => {
       if (event.target === lightbox) closeLightbox();
     });
-    document.addEventListener('keydown', (event) => {
-      if (!lightbox || lightbox.hidden) return;
-      if (event.key === 'Escape') closeLightbox();
-      if (event.key === 'ArrowLeft') showPhoto((currentPhoto - 1 + triggers.length) % triggers.length);
-      if (event.key === 'ArrowRight') showPhoto((currentPhoto + 1) % triggers.length);
+    lightbox?.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeLightbox();
+    });
+    lightbox?.addEventListener('close', () => {
+      // The native close event can arrive asynchronously, after another open.
+      if (!lightbox.open) restoreLightbox();
+    });
+    lightbox?.addEventListener('keydown', (event) => {
+      if (!lightbox.open) return;
+      if (event.key === 'Tab') {
+        const actions = [lbClose, lbPrev, lbNext].filter((button): button is HTMLButtonElement => Boolean(button && !button.disabled && !button.hidden));
+        if (!actions.length) return;
+        const active = actions.indexOf(document.activeElement as HTMLButtonElement);
+        const first = actions[0], last = actions[actions.length - 1];
+        if ((event.shiftKey && active <= 0) || (!event.shiftKey && (active < 0 || active === actions.length - 1))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus({ preventScroll: true });
+        }
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        showPhoto((currentPhoto + (event.key === 'ArrowLeft' ? -1 : 1) + triggers.length) % triggers.length);
+      }
     });
 
     /* ---------- Bell cord (1000ms pull animation, then tap-reveal toggle) ---------- */

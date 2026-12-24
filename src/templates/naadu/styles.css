@@ -1951,6 +1951,14 @@ html.js .na-bus-arrived .na-bus-board {
   position: fixed;
   inset: 0;
   z-index: 50;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1960,8 +1968,18 @@ html.js .na-bus-arrived .na-bus-board {
   background: rgba(10, 10, 10, 0.94);
 }
 
-.na-lightbox[hidden] {
+.na-lightbox[hidden],
+.na-lightbox:not([open]) {
   display: none;
+}
+
+.na-lightbox::backdrop {
+  background: transparent;
+}
+
+.na-lightbox button:focus-visible {
+  outline: 3px solid var(--na-cream-2);
+  outline-offset: 3px;
 }
 
 .na-lightbox img {
