@@ -1,0 +1,15 @@
+/* Native app-side Save-the-Date entry; ordinary invitation layout remains unchanged. */
+#save-date-account .save-date-template-grid{list-style:none;padding:0;margin:14px 0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#save-date-account .save-date-template-grid li{min-width:0}
+#save-date-account .save-date-design{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%;border:1px solid #b69da2;border-radius:8px;padding:7px;color:#583240;background:#fffaf1;text-decoration:none}
+#save-date-account .save-date-design:focus-visible{outline:3px solid #733e50;outline-offset:3px}
+#save-date-account .save-date-design img{display:block;width:100%;height:124px;object-fit:cover;object-position:center 46%;border-radius:4px;background:#e6d8d0}
+#save-date-account .save-date-design span{min-height:38px;display:flex;align-items:center;font-size:.84rem;font-weight:700;line-height:1.32;overflow-wrap:anywhere}
+#save-date-account .save-date-saved-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+#save-date-account .save-date-saved-list li{display:block}
+#save-date-account .save-date-saved-list a{display:block;min-height:44px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:left;width:100%}
+#save-date-account .save-date-saved-list p{margin:4px 0 0}
+#save-date-account h3{margin-top:8px}
+@media(max-width:390px){#save-date-account .save-date-design img{height:116px}}
+@media(min-width:900px){#save-date-account .save-date-design img{height:94px}}
+
