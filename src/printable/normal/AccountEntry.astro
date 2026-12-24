@@ -1,0 +1,24 @@
+---
+import display from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
+import ui from '@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?url';
+import kannada from '@fontsource/noto-sans-kannada/files/noto-sans-kannada-kannada-400-normal.woff2?url';
+import '../../styles/base.css';
+import '../atelier.css';
+import {PRINTABLE_SIGN_IN_PATH} from '../normal-entry-contract.mjs';
+---
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><meta name="referrer" content="no-referrer"/><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"/><title>Printable invitations | Shubhavele account</title><link rel="icon" href="/brand/favicon.ico" sizes="any"/><link rel="stylesheet" href="/app/studio.css"/></head>
+<body>
+<a class="printable-account-skip" href="#printable-entry">Skip to printable invitation</a>
+<header class="studio-header"><div class="studio-wrap studio-header-row"><a class="studio-wordmark" href="/app/" target="_blank" rel="noopener noreferrer" aria-label="Shubhavele account (opens in a new tab)"><img src="/brand/brand-symbol.webp" alt="" width="28" height="28"/>Shubhavele</a><nav aria-label="Account"><a href={PRINTABLE_SIGN_IN_PATH} target="_blank" rel="noopener noreferrer">Your account <span class="sr-only">(opens in a new tab)</span></a></nav></div></header>
+<section class="studio-wrap" id="printable-entry" tabindex="-1"><p id="printable-entry-notice" role="status">Checking private printable preview availability…</p></section>
+<div id="normal-printable" data-font-display={display} data-font-ui={ui} data-font-kannada={kannada} hidden></div>
+<noscript><p>Printable card editing requires JavaScript. No public invitation, payment or download is available from this account route.</p></noscript>
+<script>
+ import {mountPrintableAccountEntry} from '../normal-entry.mjs';
+ const root=document.getElementById('normal-printable'),notice=document.getElementById('printable-entry-notice');
+ if(root&&notice)void mountPrintableAccountEntry({root,notice,fontUrls:[root.dataset.fontDisplay,root.dataset.fontUi,root.dataset.fontKannada]});
+</script>
+<style is:global>html{background:#f5f0e7}body{margin:0}#printable-entry-notice{padding:.8rem 0;font-size:.86rem;color:#35543f}.studio-header nav a{font-weight:600;color:inherit}.studio-header nav a:focus-visible{outline:2px solid currentColor;outline-offset:3px}.printable-account-skip{position:absolute;inset:1rem auto auto 1rem;z-index:100;transform:translateY(-250%);background:#fff8e8;padding:.6rem;color:#314e38}.printable-account-skip:focus{transform:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
+</body></html>
