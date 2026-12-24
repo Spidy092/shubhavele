@@ -21,7 +21,7 @@ test('same-app-D1 pricing drafts with actual proof and scopes, immutable history
  for(const filename of ['migrations/0001_auth.sql','optional-migrations/operator-native-totp/0001.sql','optional-migrations/native-pricing/0001.sql'])await ddl(DB,'workers/application/'+filename);
  const now=Date.now()-2000;
  await DB.prepare("INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt,twoFactorEnabled) VALUES(?,'Fixture','owner@example.test',1,?,?,1)").bind(owner,now,now).run();
- await DB.prepare("INSERT INTO session(id,expiresAt,token,createdAt,updatedAt,userId) VALUES('fixture-session',?,'fixture-cookie',?,?,?)").bind(now+300000,now,now,owner).run();
+ await DB.prepare("INSERT INTO session(id,expiresAt,token,createdAt,updatedAt,userId) VALUES('fixture-session',?,'fixture-cookie',?,?,?)").bind(new Date(now+300000).toISOString(),now,now,owner).run();
  await DB.prepare("INSERT INTO operator_native_subject(user_id,active) VALUES(?,1)").bind(owner).run();
  await DB.prepare("INSERT INTO twoFactor(id,secret,backupCodes,userId,verified) VALUES('fixture-factor','fixture-secret','[]',?,1)").bind(owner).run();
  const proof={subject:owner,sessionId:'fixture-session',issuedAt:Date.now()-1000,expiresAt:Date.now()+60_000};
@@ -85,16 +85,18 @@ test('same-app-D1 pricing drafts with actual proof and scopes, immutable history
  });
  await t.test('same statement rechecks session expiry, subject epoch, verified factor and receipt clocks',async()=>{
    const rows=await count('operator_native_price_versions'),audit=await count('operator_native_pricing_audit');
-   await DB.prepare("UPDATE session SET expiresAt=? WHERE id='fixture-session'").bind(Date.now()-100).run();
+   await DB.prepare("UPDATE session SET expiresAt=? WHERE id='fixture-session'").bind(new Date(Date.now()-100).toISOString()).run();
    assert.equal((await call(revise({expectedRevision:3}))).status,403);assert.equal((await call()).status,403);
-   await DB.prepare("UPDATE session SET expiresAt=? WHERE id='fixture-session'").bind(Date.now()+60000).run();
+   await DB.prepare("UPDATE session SET expiresAt='not-a-timestamp' WHERE id='fixture-session'").run();assert.equal((await call()).status,403);
+   await DB.prepare("UPDATE session SET expiresAt=? WHERE id='fixture-session'").bind(Date.now()+60000).run();assert.equal((await call()).status,200);
+   await DB.prepare("UPDATE session SET expiresAt=? WHERE id='fixture-session'").bind(new Date(Date.now()+60000).toISOString()).run();
    assert.equal((await call({}, {},{issuedAt:proof.issuedAt+1})).status,403);
    await DB.prepare("UPDATE operator_native_subject SET epoch=epoch+1 WHERE user_id=?").bind(owner).run();
    assert.equal((await call(revise({expectedRevision:3}))).status,403);
    await DB.prepare("UPDATE operator_native_proof SET epoch=2 WHERE session_id='fixture-session'").run(); // synthetic only
    await DB.prepare("UPDATE twoFactor SET verified=0 WHERE userId=?").bind(owner).run();
    assert.equal((await call(revise({expectedRevision:3}))).status,403);
-   assert.equal(await count('operator_native_price_versions'),rows);assert.equal(await count('operator_native_pricing_audit'),audit);
+   assert.equal(await count('operator_native_price_versions'),rows);assert.equal(await count('operator_native_pricing_audit'),audit+1);
    await DB.prepare("UPDATE twoFactor SET verified=1 WHERE userId=?").bind(owner).run();
    await DB.prepare("UPDATE operator_native_proof SET epoch=(SELECT epoch FROM operator_native_subject WHERE user_id=?) WHERE session_id='fixture-session'").bind(owner).run(); // synthetic only
  });

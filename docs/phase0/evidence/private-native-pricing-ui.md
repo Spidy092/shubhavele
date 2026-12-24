@@ -19,3 +19,5 @@ if (priceResponse) return priceResponse;
 ## Local result
 
 Combined 15 tests passed, including database race regression and responsive browser at 320, 360, 390, 768, 1440, exact keyboard save/history and loading state. In CDP fixture transport, same-origin Fetch Metadata is explicitly modeled because route interception omits that browser metadata; separate request tests cover cross-site, sibling, absent and prefetch before any privileged work. No external requests or page errors. Chromium default from Playwright; local run used SHUBHAVELE_TEST_CHROMIUM=/tmp/chromium. Synthetic browser/receipt fixtures, not hosted or real owner enrollment. Independent re-review required.
+
+Actual Better Auth D1 stores TEXT ISO session timestamps. Native pricing authority now parses them by SQLite unixepoch(...,'subsec') rather than an integer-only check. The dedicated `tests/operator-pricing-native-auth.workerd.test.mjs` passed with the production resolver and the actual library password/TOTP path in disposable D1, including successful pricing UI revision and sign-out denial. The 15 combined pricing/browser tests also rerun green; no hosted acceptance.

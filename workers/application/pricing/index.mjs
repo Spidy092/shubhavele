@@ -16,7 +16,7 @@ const grant=`SELECT 1 FROM operator_native_proof p JOIN operator_native_subject 
  AND u.emailVerified=1 AND u.twoFactorEnabled=1 AND t.verified=1
  AND p.issued_ms<=CAST(unixepoch('subsec')*1000 AS INTEGER)
  AND p.expires_ms>CAST(unixepoch('subsec')*1000 AS INTEGER)
- AND typeof(s.expiresAt)='integer' AND s.expiresAt>CAST(unixepoch('subsec')*1000 AS INTEGER)
+ AND (CASE typeof(s.expiresAt) WHEN 'integer' THEN s.expiresAt WHEN 'text' THEN CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) ELSE NULL END)>CAST(unixepoch('subsec')*1000 AS INTEGER)
  AND g.granted_at<=p.issued_ms AND g.revoked_at IS NULL`;
 const baseKeys=['action'];
 const vcols='offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,reason,recorded_at';
