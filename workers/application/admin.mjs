@@ -50,7 +50,9 @@ button{min-height:44px;padding:.5rem 1rem;border-radius:6px;border:1px solid var
 button.secondary{background:#fff;color:var(--ink);border-color:var(--line)}
 .alert{border-left:4px solid var(--accent);background:#fdf0ed;padding:.7rem .9rem;margin:0 0 1rem;border-radius:4px}
 .table-wrap{overflow-x:auto;max-width:100%}
-table{width:100%;border-collapse:collapse;font-size:.92rem}
+.table-hint{display:none;font-size:.9rem;color:var(--muted);margin:.2rem 0 .6rem}
+@media(max-width:730px){.table-hint{display:block}}
+table{width:100%;min-width:42rem;border-collapse:collapse;font-size:.92rem}
 th,td{text-align:left;padding:.55rem .6rem;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 th{font-weight:600;color:var(--muted)}
 a:focus-visible,button:focus-visible,input:focus-visible,.table-wrap:focus-visible{outline:3px solid var(--accent);outline-offset:3px}`;
@@ -257,7 +259,8 @@ function renderCustomersHtml({ page, q, customers }) {
     <button type="submit">Search</button>
   </form>
 </section>
-<section class="table-wrap" aria-label="Customers" tabindex="0">
+<p class="table-hint" id="customers-scroll">Scroll the table to see all columns.</p>
+<section class="table-wrap" aria-label="Customers" aria-describedby="customers-scroll" tabindex="0">
   <table><thead><tr><th scope="col">Email</th><th scope="col">User ID</th><th scope="col">Status</th><th scope="col">Invitations</th><th scope="col">Created</th></tr></thead><tbody>${tableRows}</tbody></table>
 </section>
 <nav>${prev}${next}</nav>`,
@@ -284,7 +287,8 @@ function renderAuditHtml(events) {
     `<nav><a href="/admin/">← Super Admin</a><a href="/api/super-admin/audit">JSON</a></nav>
 <h1>Operator audit log</h1>
 <p class="meta">Immutable append-only history (latest 100 entries). Protected against modification and deletion by SQL triggers.</p>
-<section class="table-wrap" aria-label="Audit events" tabindex="0">
+<p class="table-hint" id="audit-scroll">Scroll the table to see all columns.</p>
+<section class="table-wrap" aria-label="Audit events" aria-describedby="audit-scroll" tabindex="0">
   <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Actor</th><th scope="col">Target</th><th scope="col">Action</th><th scope="col">Reason</th></tr></thead><tbody>${tableRows}</tbody></table>
 </section>`,
   );
