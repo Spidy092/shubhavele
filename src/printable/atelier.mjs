@@ -39,14 +39,19 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
  }
  function resetAccountDraft(){renderVersion++;intent++;photoDirty=false;state.draft=sample();state.designId=DESIGNS[0].id;state.bleed=0;state.safeMm=5;activeId=null;accountVersion=0;localDraftId=crypto.randomUUID();lastSvg='';fill();redraw();}
  function syncAccount(){if(!privateClient)return;for(const b of all('[data-account]'))b.disabled=accountBusy||(b.dataset.account!=='check'&&!ownerId);}
- async function checkAccount(){
+ function clearAccountList(){const select=$('#pa-account-list');select.replaceChildren(new Option('Choose a saved card',''));return select;}
+ async function checkAccount({list=true}={}){
   const cap=await privateClient.capabilities();if(!alive)return false;
   if(cap.privateDrafts!==true||cap.exportAvailable!==false)throw Error('Private printable capability unavailable.');
-  if(ownerId!==null&&ownerId!==cap.ownerId){resetAccountDraft();}
+  if(ownerId!==null&&ownerId!==cap.ownerId){resetAccountDraft();clearAccountList();}
   ownerId=cap.ownerId;
-  const select=$('#pa-account-list');select.replaceChildren(new Option('Choose a saved card',''));
-  if(ownerId){const result=await privateClient.list();if(!alive)return false;if(result.ownerId!==ownerId)throw Error("account_changed");const {drafts}=result;for(const row of drafts){validatePrintable({pins:row.pins,content:row.content});select.add(new Option((row.content.draft.one||'Card')+' · '+designById(row.content.designId).name+' · v'+row.version,row.id));}if(activeId)select.value=activeId;}
+  if(list)await refreshAccountList();
   syncAccount();return Boolean(ownerId);
+ }
+ async function refreshAccountList(){
+  const select=clearAccountList();
+  if(ownerId){const expected=ownerId,result=await privateClient.list();if(!alive)return false;if(result.ownerId!==expected||ownerId!==expected)throw Error('account_changed');for(const row of result.drafts){validatePrintable({pins:row.pins,content:row.content});select.add(new Option((row.content.draft.one||'Card')+' · '+designById(row.content.designId).name+' · v'+row.version,row.id));}if(activeId)select.value=activeId;}
+  return true;
  }
  async function accountAction(kind){
   if(accountBusy)return;accountBusy=true;syncAccount();
@@ -59,12 +64,24 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
     if(state.draft.photo){setStatus('#pa-save-state','Account portrait storage is not available. Remove the portrait before saving to the account.');return;}
     const content=canonicalPrintable(structuredClone(state)),payload={expectedOwnerId:ownerId,content};
     const row=activeId?await privateClient.update(activeId,{...payload,version:accountVersion}):await privateClient.claim({...payload,localDraftId});
-    if(!alive)return;if(row.ownerId!==ownerId)throw Error("account_changed");validatePrintable({pins:row.pins,content:row.content});activeId=row.id;accountVersion=row.version;
-    await checkAccount();if(!alive)return;setStatus('#pa-save-state',beforeVersion===renderVersion?'Account draft saved · version '+row.version+'.':'Saved earlier version '+row.version+'; current edits are not saved.');
+    if(!alive)return;if(row.ownerId!==originalOwner)throw Error("account_changed");validatePrintable({pins:row.pins,content:row.content});
+    // The write response is authoritative. A failed secondary read cannot turn
+    // a confirmed save into a failed write or lead to a duplicate claim.
+    try{
+     if(!await checkAccount({list:false})||ownerId!==originalOwner){setStatus('#pa-save-state','Save confirmed for the previous account. Recheck the current account before continuing.');return;}
+    }catch{resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Current account could not be verified; sign in again to recover it.');return;}
+    activeId=row.id;accountVersion=row.version;
+    try{await refreshAccountList();if(!alive)return;}
+    catch(e){
+     if(e.status===401||e.message==='account_changed'){resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Account session changed; sign in again to recover the saved card.');return;}
+     setStatus('#pa-save-state','Account draft saved · version '+row.version+'. Saved card list unavailable; use Check account to refresh.'+(beforeVersion===renderVersion?'':' Current edits are not saved.'));return;
+    }
+    setStatus('#pa-save-state',beforeVersion===renderVersion?'Account draft saved · version '+row.version+'.':'Saved earlier version '+row.version+'; current edits are not saved.');
    }else if(kind==='restore'){
     const id=restoreId;if(!id)return;
     if(!confirm('Replace this tab’s working card with the selected saved account draft?'))return;
-    const row=await privateClient.get(id);if(!alive)return;if(row.ownerId!==ownerId)throw Error("account_changed");const saved=validatePrintable({pins:row.pins,content:row.content});
+    const row=await privateClient.get(id);if(!alive)return;if(row.ownerId!==originalOwner)throw Error("account_changed");const saved=validatePrintable({pins:row.pins,content:row.content});
+    if(!await checkAccount({list:false})||ownerId!==originalOwner){setStatus('#pa-save-state','Account changed during recovery. No previous account card was opened.');return;}
     if(beforeVersion!==renderVersion){setStatus('#pa-save-state','Current card changed during recovery. Try restoring again.');return;}
     renderVersion++;intent++;photoDirty=false;state.designId=saved.content.designId;state.draft=saved.content.draft;state.bleed=saved.content.bleed;state.safeMm=saved.content.safeMm;activeId=row.id;accountVersion=row.version;lastSvg='';fill();redraw();setStatus('#pa-save-state','Recovered account version '+row.version+'.');
    }
@@ -120,11 +137,11 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
  }
  async function onChange(e){
   if(e.target.id!=='pa-photo'||!e.target.files?.length)return;
-  const file=e.target.files[0],mine=++intent;e.target.value='';photoDirty=true;valid=false;refreshControls();setStatus('#pa-photo-status','Preparing portrait on this device…');
+  const file=e.target.files[0],mine=++intent;e.target.value='';photoDirty=true;valid=false;changed();refreshControls();setStatus('#pa-photo-status','Preparing portrait on this device…');
   try{
    const portrait=await preparePortrait(file);if(!alive||mine!==intent)return;
    state.draft.photo=portrait;state.draft.focusX=50;state.draft.focusY=50;state.draft.zoom=100;fill();changed();setStatus('#pa-photo-status','Portrait added. Adjust focus or zoom if necessary.');
-  }catch(e){if(alive&&mine===intent)setStatus('#pa-photo-status',e.message);}
+  }catch(e){if(alive&&mine===intent)setStatus('#pa-photo-status',e.message+' Previous artwork unchanged'+(state.draft.photo?'; the prior portrait is still selected.':'; no portrait was added.'));}
   finally{if(alive&&mine===intent){photoDirty=false;redraw();}}
  }
  async function action(e){
@@ -147,12 +164,12 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
   if(b.dataset.export&&!busy&&valid&&!photoDirty){
    const type=b.dataset.export;
    if(type==='pdf'&&!$('#pa-proof-confirm').checked)return;
-   const snapshot=structuredClone(state),version=renderVersion;
+   const snapshot=structuredClone(state),version=renderVersion,photoIntent=intent;
    busy=true;refreshControls();setStatus('#pa-download-state','Preparing exact '+type.toUpperCase()+' from current card…');
    try{
     const out=await exportCard({...snapshot,type,fontCss:fonts,measure});
     if(!alive)return;
-    if(version!==renderVersion||type==='pdf'&&!$('#pa-proof-confirm').checked){setStatus('#pa-download-state','The card changed during export. Review the current design and try again.');return;}
+    if(version!==renderVersion||photoIntent!==intent||photoDirty||type==='pdf'&&!$('#pa-proof-confirm').checked){setStatus('#pa-download-state','The card changed during export. Review the current design and try again.');return;}
     download(out.blob,fileName(snapshot.draft,snapshot.designId,type));
     setStatus('#pa-download-state',type==='pdf'?'RGB draft proof prepared. Confirm physical dimensions, bleed and rights with your printer.':type.toUpperCase()+' sharing copy prepared.');
    }catch(e){if(alive)setStatus('#pa-download-state',e.message);}
