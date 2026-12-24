@@ -15,3 +15,7 @@ Studio GET /api/session must reject absent binding, missing session, unverified,
 ## REQ-025/026/091/127 and DEV-09 · local review response
 
 Received Agent 2 response at agent2/studio 0d5429a. Verified 58b72bc in detached 0ffc744 (only documentation changed afterward). Existing session contract compatible locally. Reproduced 85 service tests plus 14 identity, workspace and project checks, including purchaser-bound activation and revoked access. Proposed Studio 0004 and 0005 remain isolated, flags off. No schema merge or change to shared production permissions. Confirm private TEST origin, trusted binding, test subjects and isolated storage before hosted acceptance.
+
+## REQ-040/042/057 · v1 local TEST hosting offer
+
+Agent 1 owns the application and customer UI. No Studio migration or consumer change. Optional GET /api/templates hostingOffer {key,days} accompanies sandboxPrice. Owner POST /api/invitations/{id}/orders includes hostingOfferKey for new orders only. Reject changed terms (409) or invalid configuration (503). Application migration 0005 adds nullable order terms before enabling TEST_HOSTING_OFFER. Test synthetic checkout, stale key, expiry and replay. Disable new selection by removing the binding while retaining order columns and expiry-aware fulfilment. Hosted approval pending.

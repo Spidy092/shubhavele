@@ -464,6 +464,11 @@ async function loadCatalogue() {
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
+    state.features.hostingOffer = data?.hostingOffer;
+    if (data?.hostingOffer) {
+      const plan = $('hosting-plan');
+      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + ' days from payment confirmation', data.hostingOffer.key));
+    }
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
       ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
@@ -1553,6 +1558,10 @@ function renderPublication() {
   show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !state.returnedPaymentPhase
     && !paid && !state.paymentCheckNeedsRetry);
   checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
+  const selectPlan = Boolean(!resume && state.features.hostingOffer);
+  show($('hosting-choice'), selectPlan);
+  $('hosting-plan').disabled = !selectPlan;
+  $('hosting-plan').required = selectPlan;
   const phone = checkoutForm.elements.namedItem('customerPhone');
   const askPhone = !resume || checkoutStatus(state.order) === 'creating';
   show(phone.closest('label'), askPhone);
@@ -1689,7 +1698,8 @@ async function checkout(event) {
     let data;
     try {
       data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
-        customerPhone, ...(resume ? { resumeOrderId: orderId(prior) } : {}),
+        customerPhone, ...(!resume && state.features.hostingOffer ? {hostingOfferKey:$('hosting-plan').value} : {}),
+        ...(resume ? { resumeOrderId: orderId(prior) } : {}),
       } });
     } catch (error) {
       if (state.inv !== inv) return;

@@ -287,6 +287,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
                 <form id="checkout" class="studio-form" hidden>
+                  <label id="hosting-choice" hidden>TEST hosting plan<select id="hosting-plan" disabled></select></label>
                   <p id="sandbox-price" class="studio-small"></p>
                   <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
                   <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>

@@ -65,6 +65,8 @@ application,payment_orders,created_at,INTEGER,1,,0
 application,payment_orders,expires_at,INTEGER,1,,0
 application,payment_orders,last_checked_at,INTEGER,1,0,0
 application,payment_orders,paid_at,INTEGER,0,,0
+application,payment_orders,hosting_offer,TEXT,0,,0
+application,payment_orders,hosting_days,INTEGER,0,,0
 application,preview_grants,id,TEXT,0,,1
 application,preview_grants,owner_id,TEXT,1,,0
 application,preview_grants,invitation_id,TEXT,1,,0

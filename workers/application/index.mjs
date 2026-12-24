@@ -1,3 +1,4 @@
+import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
 import { currentTemplatePins } from './template-version.mjs';
 import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
@@ -307,7 +308,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const issues=quote?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?quote:null;
   return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
-   checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
+   ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
@@ -418,7 +419,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(action==='orders'&&!child&&read)return asJSON({order:await orderForStatus(env,await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id}))});
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
-  const {customerPhone,resumeOrderId}=await json(request);
+  const {customerPhone,resumeOrderId,hostingOfferKey}=await json(request);
   if(resumeOrderId!==undefined){
    const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
    if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
@@ -429,11 +430,13 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    if(issues.length)blockUnconfiguredCheckout(issues);
    return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
   }
+  const offer=hostingOffer(env,payments.sandboxCheckoutQuote(env));
+  if(offer?.key!==hostingOfferKey)fail(409,'hosting_offer_changed');
   payments.assertSandboxCheckoutConfigured(env);
   const issues=checkoutStorageIssues(env);
   if(issues.length)blockUnconfiguredCheckout(issues);
   const revision=await freeze(env,row,{checkout:true});
-  return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
+  return asJSON({...await payments.createPaymentOrder(env,{hostingOfferKey,invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }
  if(action==='publication'&&!child&&(read||method==='POST')){
   if(method==='POST'){

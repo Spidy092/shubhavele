@@ -52,6 +52,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false) {
     ...(mediaJourney ? {
       MAX_UPLOAD_BYTES: '1048576', MAX_IMAGE_DIMENSION: '2048', MAX_IMAGES_PER_INVITATION: '8',
       PUBLIC_ASSET_ORIGIN: origin,
+      TEST_HOSTING_OFFER: JSON.stringify({version:'test-garden-v1',days:14}),
       SHARED_PREVIEW_POLICY: JSON.stringify({scope:'preview',recipientVerification:'verified-email',
         ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false}),
     } : {}),
@@ -363,6 +364,13 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   const route = '/api/invitations/' + f.id;
   const checkout = f.page.locator('#checkout');
   await expect(checkout.getByText('Sandbox test only: ₹123.45. No real charge.')).toBeVisible();
+  const plan = checkout.getByLabel('TEST hosting plan');
+  assert.equal(await plan.evaluate(el=>el.checkValidity()),false);
+  await plan.selectOption({label:'14 days from payment confirmation'});
+  const stale = await f.context.request.post(f.origin+route+'/orders',{
+    headers:{Origin:f.origin},data:{customerPhone:'9000000000',hostingOfferKey:'test-old'}});
+  assert.equal(stale.status(),409);
+  assert.equal((await f.db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
   await checkout.getByLabel('Customer phone').fill('9000000000');
   const creation = f.page.waitForResponse(response => response.url() === f.origin + route + '/orders' && response.request().method() === 'POST');
   await checkout.getByRole('button', { name: 'Continue to checkout' }).click();
@@ -471,7 +479,12 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   assert.deepEqual(await guestContext.cookies(f.origin), []);
   assert.deepEqual(await (await f.worker.fetch(f.origin + '/__fixture/evidence')).json(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
   assert.equal(f.sdkLoads(), 1);
-  assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 1);
+  assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 2); // stale + valid
+  const terms=await f.db.prepare('SELECT hosting_days,paid_at FROM payment_orders WHERE id=?').bind(order.orderId).first();
+  assert.equal(terms.hosting_days,14);
+  const jobs=await f.db.prepare("SELECT expires_at FROM publication_jobs WHERE invitation_id=? AND kind='live'").bind(f.id).all();
+  assert.ok(jobs.results.length>=2);
+  for(const job of jobs.results)assert.equal(job.expires_at,terms.paid_at+14*86400000);
   assert.equal(f.backendWrites.filter(name => name === '/api/orders/' + order.orderId).length, 1);
   assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
   assert.equal((await f.db.prepare('SELECT count(*) AS n FROM entitlements WHERE order_id=?').bind(order.orderId).first()).n, 1);
