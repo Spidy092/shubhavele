@@ -3,7 +3,12 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {SAVE_DATE_ASSETS,assetKey,digestHex} from '../workers/application/save-date/renderer-v1.mjs';
 import {SAVE_DATE_V1_PINS} from '../src/lib/save-date-draft-contract.mjs';
-const fontPackages=['@fontsource-variable/cormorant-garamond','@fontsource-variable/dm-sans','@fontsource/noto-sans-kannada'];
+const fontLicenses=Object.freeze({
+ '@fontsource-variable/cormorant-garamond':'732f37009943e7f4378cf37113c9bcc4716af002a8583511aa91ed5d37683e73',
+ '@fontsource-variable/dm-sans':'6fbd040a29c2037a765dfb9f2561e9965b5c95c6dcb5dce516089d63d5f17af7',
+ '@fontsource/noto-sans-kannada':'9c599f3447330d7339871ffeb177d9f4c87a5bf4ead932b8705ae055990adf96'
+});
+const fontPackages=Object.keys(fontLicenses);
 function inside(root,relative){const target=path.resolve(root,relative);if(!target.startsWith(root+path.sep))throw new Error('Asset path escapes reviewed source');return target}
 export async function verifyRetainedPack(dist,licenseRoot){
  const directory=await fs.realpath(dist),licensesDir=await fs.realpath(licenseRoot),assets=[],licenses=[];
@@ -12,7 +17,7 @@ export async function verifyRetainedPack(dist,licenseRoot){
   const bytes=await fs.readFile(file);if(bytes.byteLength!==info.bytes||await digestHex(bytes)!==sha||sha!==info.sha256)throw new Error('Retained asset mismatch: '+info.source);
   assets.push({key:assetKey(sha),sha256:sha,mime:info.mime,bytes:bytes.byteLength,sourcePath:info.source,data:bytes})
  }
- for(const name of fontPackages){const metadata=JSON.parse(await fs.readFile(inside(licensesDir,name+'/package.json'),'utf8'));if(metadata.name!==name||metadata.license!=='OFL-1.1'||metadata.version!=='5.3.0')throw new Error('Font licence/version requires re-review: '+name);const data=await fs.readFile(inside(licensesDir,name+'/LICENSE'));if(!data.toString('utf8').includes('SIL OPEN FONT LICENSE'))throw new Error('Expected complete licence text: '+name);licenses.push({package:name,version:metadata.version,licence:metadata.license,filename:name.replace(/^@/,'').replace('/','-')+'-OFL.txt',sha256:await digestHex(data),data})}
+ for(const name of fontPackages){const metadata=JSON.parse(await fs.readFile(inside(licensesDir,name+'/package.json'),'utf8'));if(metadata.name!==name||metadata.license!=='OFL-1.1'||metadata.version!=='5.3.0')throw new Error('Font licence/version requires re-review: '+name);const data=await fs.readFile(inside(licensesDir,name+'/LICENSE'));const sha=await digestHex(data);if(sha!==fontLicenses[name])throw new Error('Complete reviewed font licence hash mismatch: '+name);licenses.push({package:name,version:metadata.version,licence:metadata.license,filename:name.replace(/^@/,'').replace('/','-')+'-OFL.txt',sha256:sha,data})}
  const manifest={kind:'shubhavele-save-date-retained-assets',pins:SAVE_DATE_V1_PINS,assets:assets.map(({data,...a})=>a),licenses:licenses.map(({data,...l})=>l)};
  return {manifest,assets,licenses}
 }

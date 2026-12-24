@@ -25,3 +25,7 @@ Actual author native test **2/2 passed, 0 skips/failures, 0.33s**: exact determi
 
 Actual deployment still requires explicit owner evaluation authorization, the approved exact manifest and real verified account, optional private D1 schema, current Cloudflare environment/permission and storage/quota check, independently approved retained assets/rights, native release verification and controlled owner-only activation. The source pack is ready for those authorized operations but does not perform or imply them. Public customer use, sharing, payment/entitlement and publishing remain separate.
 
+
+## Independent integrity review correction
+
+Independent review verified the original actual licence texts but reproduced a synthetic truncated file containing just the OFL title. The pack verifier now pins each complete reviewed existing licence SHA-256 (exact three values in the unchanged manifest), not just an OFL label or metadata. Added negative fixtures with identical package metadata/version and either title-only content or a one-byte-modified complete licence. Both are rejected before the destination is created. Final author native **3/3 passed, 0 skips, 0.51s** and corrected dry-run manifest is byte-identical to the original exact package manifest (same SHA-256 914b334648511e3d597576e348d023d2e572e891c5e3fd1c56a0bc48ec3e31aa). Original prepared pack bytes unchanged; no live upload or rights activation.
