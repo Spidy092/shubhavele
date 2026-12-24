@@ -55,8 +55,8 @@ test('native dashboard faithfully presents actual authorized aggregate records w
  const open=(b,path='/admin/',overrides={},opts={})=>app.fetch(new Request(ORIGIN+path,{...opts,headers:{...b.headers(),accept:'text/html',...opts.headers}}),{...adminEnv,...overrides});
  const login=(b,who)=>b.auth('sign-in/email',{email:who+'@example.test',password:pw});
  assert.equal((await open(empty)).status,401);
- assert.equal((await login(other,visitor)).status,200);const denied=await open(other);assert.equal(denied.status,403);assert.doesNotMatch(await denied.text(),/Customer accounts|1235567/);
- assert.equal((await login(owner,actor)).status,200);const before=await open(owner);assert.equal(before.status,403);assert.doesNotMatch(await before.text(),/Customer accounts|1235567/);
+ assert.equal((await login(other,visitor)).status,200);const denied=await open(other);assert.equal(denied.status,403);assert.doesNotMatch(await denied.text(),/Application accounts|1235567/);
+ assert.equal((await login(owner,actor)).status,200);const before=await open(owner);assert.equal(before.status,403);assert.doesNotMatch(await before.text(),/Application accounts|1235567/);
  await opDb.prepare("INSERT INTO operator_subjects(subject,role,active,mfa_enrolled_at,enrolled_by,created_at) VALUES(?,'super_admin',1,?,'fixture',?)").bind(actor,Date.now(),Date.now()).run();
  await opDb.prepare("INSERT INTO operator_native_dashboard_scopes(subject,granted_by,granted_at) VALUES(?,'fixture',?)").bind(actor,Date.now()).run();
  const en=await owner.auth('two-factor/enable',{password:pw,enrollmentKey:key});assert.equal(en.status,200);
@@ -65,19 +65,19 @@ test('native dashboard faithfully presents actual authorized aggregate records w
  await owner.auth('sign-out',{});owner.jar.clear();assert.equal((await login(owner,actor)).data.twoFactorRedirect,true);
  assert.equal((await owner.auth('two-factor/verify-totp',{code:await otp.totp(),trustDevice:false})).status,200);
  operatorEnv.OPERATOR_NATIVE_DASHBOARD_ENABLED='false';
- const noScope=await open(owner);assert.equal(noScope.status,403);assert.doesNotMatch(await noScope.text(),/Customer accounts|1235567/);
+ const noScope=await open(owner);assert.equal(noScope.status,403);assert.doesNotMatch(await noScope.text(),/Application accounts|1235567/);
  operatorEnv.OPERATOR_NATIVE_DASHBOARD_ENABLED='true';
  const answer=await open(owner,'/api/super-admin/summary');assert.equal(answer.status,200);assert.deepEqual(await answer.json(),expected);
  const doc=await open(owner);assert.equal(doc.status,200);const html=await doc.text();
  const head=await open(owner,'/admin/',{}, {method:'HEAD'});assert.equal(head.status,200);
  const screenshotDir=process.env.SHUBHAVELE_ADMIN_DASHBOARD_SCREENSHOTS;
  {
-  assert.match(html,/Operational overview/);assert.match(html,/Read-only owner summary/);const disabledTools=await open(owner,'/admin/',{OPERATOR_PRICING_UI_ENABLED:'false',NATIVE_SUPPORT_CASE_ENABLED:'false',NATIVE_TEMPLATE_REVIEW_ENABLED:'false'});assert.equal(disabledTools.status,200);const disabledHtml=await disabledTools.text();assert.match(disabledHtml,/No additional operator tool is available/);assert.doesNotMatch(disabledHtml,/href="\/admin\/(pricing|support|template-reviews|tools)\//);assert.doesNotMatch(html,new RegExp(actor+'|'+visitor+'|private-key|fixture-ref'));
+  assert.match(html,/Operational overview/);assert.match(html,/Read-only owner summary/);assert.match(html,/Application accounts/);assert.match(html,/Saved invitations/);assert.match(html,/Publication jobs in retry/);assert.doesNotMatch(html,/Customer accounts|Invitations created|Publication retries queued/);const disabledTools=await open(owner,'/admin/',{OPERATOR_PRICING_UI_ENABLED:'false',NATIVE_SUPPORT_CASE_ENABLED:'false',NATIVE_TEMPLATE_REVIEW_ENABLED:'false'});assert.equal(disabledTools.status,200);const disabledHtml=await disabledTools.text();assert.match(disabledHtml,/No additional operator tool is available/);assert.doesNotMatch(disabledHtml,/href="\/admin\/(pricing|support|template-reviews|tools)\//);assert.doesNotMatch(html,new RegExp(actor+'|'+visitor+'|private-key|fixture-ref'));
   assert.equal(await head.text(),'');assert.match(doc.headers.get('cache-control'),/no-store/);assert.match(doc.headers.get('content-security-policy'),/default-src 'none'/);
   const unavailable=await renderNativeAdminDashboard({customers:0,verifiedCustomers:NaN,privateMediaBytes:null,invitations:-1},{scopedTools:[{href:'https://example.test/private'}]}).text();
   assert.match(unavailable,/data-metric="customers">0</);assert.match(unavailable,/data-metric="verifiedCustomers" class="unavailable">Unavailable</);assert.match(unavailable,/data-metric="privateMediaBytes" class="unavailable">Unavailable</);assert.doesNotMatch(unavailable,/https:\/\/example.test\/private/);
   const failDb=new Proxy(DB,{get(target,k){if(k==='prepare')return sql=>{if(sql.includes('AS customers')&&sql.includes('AS privateMediaBytes'))throw Error('synthetic DB outage');return target.prepare(sql);};const value=Reflect.get(target,k);return typeof value==='function'?value.bind(target):value;}});
-  const failed=await open(owner,'/admin/',{DB:failDb});assert.equal(failed.status,503);const failureHtml=await failed.text();assert.match(failureHtml,/Try again/);assert.doesNotMatch(failureHtml,/Customer accounts|1235567/);
+  const failed=await open(owner,'/admin/',{DB:failDb});assert.equal(failed.status,503);const failureHtml=await failed.text();assert.match(failureHtml,/Try again/);assert.doesNotMatch(failureHtml,/Application accounts|1235567/);
  }
  if(!process.env.SHUBHAVELE_TEST_CHROMIUM){t.diagnostic('Browser not executed: no local executable supplied.');return}
  const browser=await chromium.launch({executablePath:process.env.SHUBHAVELE_TEST_CHROMIUM,headless:true,args:['--no-sandbox']});t.after(()=>browser.close());
@@ -105,5 +105,5 @@ test('native dashboard faithfully presents actual authorized aggregate records w
  }
  assert.equal(nonLocal,0);
  await opDb.prepare('UPDATE operator_native_dashboard_scopes SET revoked_at=? WHERE subject=?').bind(Date.now(),actor).run();
- const revoked=await open(owner);assert.equal(revoked.status,403);assert.doesNotMatch(await revoked.text(),/Customer accounts|1235567/);
+ const revoked=await open(owner);assert.equal(revoked.status,403);assert.doesNotMatch(await revoked.text(),/Application accounts|1235567/);
 });
