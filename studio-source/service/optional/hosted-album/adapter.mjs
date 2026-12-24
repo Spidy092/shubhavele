@@ -1,5 +1,6 @@
 // Normal Studio production adapter. Existing albumPilot handles recipient access and decisions.
 import {albumPilot} from '../../album-pilot.mjs';
+import {hostedAlbumLayoutReady,currentHostedLayoutLink,hostedLayoutLinkStatement} from '../hosted-album-layout/entry.mjs';
 const maxBytes=16*1024*1024;
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const requiredNames=['photo_album_offers','photo_album_answers','photo_album_deliveries','photo_album_history','photo_album_current',
@@ -62,6 +63,12 @@ async function quotaPut(args){
  if(minutes>1440||recipient===actor||request.headers.get('content-type')!=='application/pdf')reject(400,'Check recipient, lifetime and proof format');
  const params=[gallery,rev,actor];
  if(!await first(db,`SELECT 1 ${source}`,...params))notFound();
+ let layout=null;
+ if(env.STUDIO_HOSTED_ALBUM_LAYOUT==='enabled'){
+   if(!await hostedAlbumLayoutReady(env))reject(503,'Album layout unavailable');
+   layout=await currentHostedLayoutLink(db,actor,gallery,rev,Number(request.headers.get('x-layout-revision')),request.headers.get('x-layout-sha256'));
+   if(!layout)reject(409,'Open the current complete saved layout before sharing.');
+ }
  const bytes=await boundedPdf(request,reject),digest=await sha(bytes);
  if(request.headers.get('x-digest')!==digest)reject(400,'Proof bytes changed');
  const offer=crypto.randomUUID(),key=crypto.randomUUID();
@@ -90,10 +97,15 @@ async function quotaPut(args){
  }catch{await releaseVerifiedAbsent(env,db,key);reject(503,'Proof upload unavailable');}
  let result;
  try{
-   result=await db.prepare(`INSERT INTO photo_album_offers(id,studio_id,gallery_id,version,edition,owner,recipient,storage_key,digest,until)
+   const insertion=db.prepare(`INSERT INTO photo_album_offers(id,studio_id,gallery_id,version,edition,owner,recipient,storage_key,digest,until)
     SELECT ?,f.studio_id,f.gallery_id,f.version,?,m.subject,?,?,?,unixepoch()+? ${source}
     AND ?=coalesce((SELECT max(edition) FROM photo_album_offers WHERE gallery_id=f.gallery_id AND studio_id=f.studio_id),0)`)
-    .bind(offer,expected+1,recipient,key,digest,minutes*60,...params,expected).run();
+    .bind(offer,expected+1,recipient,key,digest,minutes*60,...params,expected);
+   if(layout){
+     const [written,linked]=await db.batch([insertion,hostedLayoutLinkStatement(db,layout,offer,digest)]);
+     if(Boolean(written.meta?.changes)!==Boolean(linked.meta?.changes))reject(503,'Proof confirmation unavailable');
+     result=written;
+   }else result=await insertion.run();
  }catch{
    // Do not discard possibly committed bytes on a lost D1 acknowledgement. If committed, return no
    // fabricated success. The staff history can reconcile the exact immutable digest on refresh.
@@ -109,7 +121,19 @@ export const hostedAlbumPilot={
    if(args.env.STUDIO_ENV==='production'){
       if(!await hostedAlbumReady(args.env))args.notFound();
       if(args.request.method==='PUT'&&args.parts.length===3)return quotaPut(args);
+      if(args.request.method==='POST'&&['decide','deliver'].includes(args.parts[3])&&await args.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='photo_hosted_album_offer_links' AND type='table'").first()){
+        const link=await args.db.prepare(`SELECT l.revision=(SELECT MAX(q.revision) FROM photo_hosted_album_layouts q WHERE q.studio_id=l.studio_id AND q.gallery_id=l.gallery_id AND q.source_version=l.source_version) AS isCurrent
+          FROM photo_hosted_album_offer_links p JOIN photo_hosted_album_layouts l ON l.studio_id=p.studio_id AND l.gallery_id=p.gallery_id AND l.source_version=p.source_version AND l.revision=p.revision
+          JOIN photo_album_current o ON o.id=p.offer_id WHERE o.id=? AND (o.owner=? OR o.recipient=?)`).bind(args.parts[2],args.actor,args.actor).first();
+        if(link?.isCurrent===0)args.reject(409,'The saved album changed. Review the new version.');
+      }
    }
-   return albumPilot.api(args);
+   const response=await albumPilot.api(args);
+   if(args.env.STUDIO_ENV==='production'&&args.request.method==='GET'&&args.parts.length===2&&response.ok&&
+      await args.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='photo_hosted_album_offer_links' AND type='table'").first()){
+     const rows=await response.json();
+     return args.json(await Promise.all(rows.map(async row=>({...row,layoutLinked:Boolean(await args.db.prepare("SELECT 1 FROM photo_hosted_album_offer_links WHERE offer_id=?").bind(row.id).first())}))));
+   }
+   return response;
  }
 };

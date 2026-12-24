@@ -243,7 +243,7 @@ function page(path) {
   return new Response(
     js
       ? "(" + recipient.toString() + ")()"
-      : `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Album review</title><link rel="stylesheet" href="/desk/style.css"><style>section{overflow-wrap:anywhere}textarea{width:100%;box-sizing:border-box}button{margin:5px;white-space:normal}</style><main><header><small>SHUBHAVELE · PRIVATE REVIEW</small><h1>Album review</h1></header><p role="status">Checking access…</p><div id="albums"></div><button id="reload">Refresh albums</button></main><script src="/albums/app.js"></script></html>`,
+      : `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Album review</title><link rel="stylesheet" href="/desk/style.css"><style>body{background:#f7f3eb;color:#233f37}main{max-width:820px;margin:auto;padding:clamp(16px,4vw,40px)}header h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:.2rem 0 .8rem;line-height:1.1}.album-proof{background:#fffdf7;border:1px solid #d8d0c2;border-radius:14px;padding:clamp(14px,3vw,24px);margin:1rem 0;overflow-wrap:anywhere}.album-proof h2{margin:.15rem 0 .5rem}.album-proof h3{margin:1.4rem 0 .35rem}.album-proof p{line-height:1.5;margin:.55rem 0}.album-proof button,main>button{min-height:44px;white-space:normal;max-width:100%;margin:.3rem .3rem .3rem 0}.album-proof label{display:block;margin:.65rem 0;font-weight:600}.album-proof textarea,.album-proof select{width:100%;min-height:44px;box-sizing:border-box;padding:.55rem;border:1px solid #a39e92;border-radius:6px;font:inherit;background:#fff}.album-fingerprint{font-size:.83rem;color:#59645d;margin:.5rem 0}.album-fingerprint summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.album-fingerprint code{overflow-wrap:anywhere}.album-review-spread{border:1px solid #ddd4c7;border-radius:10px;background:#f9f6ef;padding:14px;margin:1rem 0}.album-review-spread h4{margin:.1rem 0 .4rem;font-size:1.2rem}.album-review-spread ul{padding-left:1.2rem;font-size:.9rem}.album-review-spread .state{display:inline-block;font-size:.83rem;font-weight:700;border-radius:100px;background:#e7ede3;padding:.3rem .6rem}.album-proof button.secondary{color:#294c3e;background:#fff;border:1px solid #97a398}.album-proof button:focus-visible,.album-proof textarea:focus-visible,.album-proof select:focus-visible,summary:focus-visible{outline:3px solid #a96b2f;outline-offset:2px}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}</style><main><header><small>SHUBHAVELE · PRIVATE REVIEW</small><h1>Album review</h1></header><p role="status">Checking access…</p><div id="albums"></div><button id="reload">Refresh albums</button></main><script src="/albums/app.js"></script></html>`,
     {
       headers: {
         "content-type": js ? "text/javascript" : "text/html; charset=utf-8",
@@ -260,6 +260,7 @@ function recipient() {
     status = document.querySelector("[role=status]");
   let actor,
     busy = false;
+  const viewedProofs=new Set();
   async function fetchAlbum(path, body) {
     const r = await fetch("/api/albums" + path, {
       method: body ? "POST" : "GET",
@@ -301,7 +302,7 @@ function recipient() {
       ? "Review the exact PDF before deciding. Saved files cannot be recalled."
       : "No active proofs.";
     for (const row of rows) {
-      const box = document.createElement("section");
+      const box = document.createElement("section");box.className="album-proof";
       root.append(box);
       function add(tag, text) {
         const n = document.createElement(tag);
@@ -322,9 +323,17 @@ function recipient() {
           " · " +
           new Date(row.created * 1000).toLocaleString(),
       );
-      add("p", "SHA-256 · " + row.digest);
+      const fingerprint=document.createElement("details"),fLabel=document.createElement("summary"),fCode=document.createElement("code");
+      fingerprint.className="album-fingerprint";fLabel.textContent="Exact proof fingerprint";fCode.textContent=row.digest;fingerprint.append(fLabel,fCode);box.append(fingerprint);
       add("p", "Access ends " + new Date(row.until * 1000).toLocaleString());
-      const decisions = [];
+      const decisions = [], spreadControls=[];
+      let readyForFinal=!row.layoutLinked, linkedLayout=null;
+      const proofKey=row.id+":"+row.digest;
+      const updateControls=()=>{
+        const viewed=viewedProofs.has(proofKey);
+        for(const b of spreadControls)b.disabled=!viewed;
+        for(const b of decisions)b.disabled=!viewed||(b.dataset.requiresSpreads==="yes"&&!readyForFinal);
+      };
       function download(action) {
         return async () => {
           const bytes = await (
@@ -342,7 +351,7 @@ function recipient() {
           );
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-          decisions.forEach((b) => (b.disabled = false));
+          viewedProofs.add(proofKey);updateControls();
         };
       }
       button("Download review PDF", download("proof"));
@@ -355,6 +364,48 @@ function recipient() {
         );
         add("p", row.feedback);
         continue;
+      }
+      if(row.layoutLinked){
+        try{linkedLayout=await (await fetchAlbum("/"+row.id+"/layout-review")).json();}
+        catch{add("p","This layout version is no longer open for review. Ask the Studio for the current album proof.");continue;}
+        if(!linkedLayout.isCurrent){add("p","This proof is no longer current.");continue;}
+        add("h3","Review each spread");
+        add("p","Download the exact PDF above first. PDF page numbers correspond to spreads. Frame notes are pinned to this proof version.");
+        const events=linkedLayout.events;
+        const verdict=s=>[...events].reverse().find(e=>e.spreadId===s.id&&e.decision!=="note")?.decision||"pending";
+        readyForFinal=linkedLayout.layout.spreads.every(s=>verdict(s)==="approved");
+        for(const [i,s] of linkedLayout.layout.spreads.entries()){
+          const card=document.createElement("section");card.className="album-review-spread";box.append(card);
+          const heading=document.createElement("h4");heading.textContent="Spread "+(i+1)+(s.title?" · "+s.title:"");card.append(heading);
+          const state=document.createElement("p");state.className="state";state.textContent="Status: "+verdict(s);card.append(state);
+          const notes=document.createElement("ul");card.append(notes);
+          for(const event of events.filter(e=>e.spreadId===s.id)){
+            const item=document.createElement("li");
+            item.textContent=(event.side?event.side+" frame "+(event.frameIndex+1)+": ":"")+event.decision+(event.note?" · "+event.note:"");notes.append(item);
+          }
+          const targets=[{side:null,frameIndex:null,assetId:null,label:"Whole spread"}];
+          for(const side of ["left","right","panorama"])for(const [index,frame] of (s[side]?.boxes||[]).entries())
+            targets.push({side,frameIndex:index,assetId:frame.id,label:side+" frame "+(index+1)});
+          const targetLabel=document.createElement("label"),target=document.createElement("select");
+          targetLabel.textContent="Comment location ";targetLabel.append(target);card.append(targetLabel);
+          targets.forEach((x,j)=>{const opt=document.createElement("option");opt.value=String(j);opt.textContent=x.label;target.append(opt)});
+          const nlabel=document.createElement("label"),note=document.createElement("textarea");nlabel.textContent="Spread "+(i+1)+" feedback";
+          note.maxLength=500;nlabel.append(note);card.append(nlabel);
+          let pending=null;
+          const submit=(decision)=>async()=>{
+            const choice=decision==="note"?targets[Number(target.value)]:targets[0];
+            const desired={spreadId:s.id,side:choice.side,frameIndex:choice.frameIndex,assetId:choice.assetId,decision,note:note.value.trim(),
+              layoutSha256:linkedLayout.layoutSha256,pdfSha256:linkedLayout.pdfSha256};
+            if(decision!=="approved"&&!desired.note){status.textContent="Add a note before requesting a change.";return;}
+            const key=JSON.stringify(desired);
+            if(!pending||pending.key!==key)pending={key,requestId:crypto.randomUUID()};
+            try{await fetchAlbum("/"+row.id+"/layout-review",{requestId:pending.requestId,...desired});await list();}
+            catch(e){status.textContent="Could not confirm the review. Your note remains here. Check access and retry.";}
+          };
+          for(const [d,l] of [["note","Add comment"],["approved","Approve spread"],["changes","Request spread changes"]]){
+            const b=document.createElement("button");b.type="button";b.textContent=l;if(d!=="note")b.className="secondary";b.onclick=()=>run(submit(d));card.append(b);spreadControls.push(b);
+          }
+        }
       }
       const label = add("label", "Page numbers and corrections"),
         input = document.createElement("textarea");
@@ -410,8 +461,10 @@ function recipient() {
           await list();
         });
         b.disabled = true;
+        if(decision==="approved"&&row.layoutLinked)b.dataset.requiresSpreads="yes";
         decisions.push(b);
       }
+      updateControls();
     }
   }
   document.querySelector("#reload").onclick = () => run(list);
