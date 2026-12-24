@@ -15,8 +15,8 @@ These results use synthetic local fixtures only. No hosted TEST run or physical 
 | 9 | Selection | Review browser exercised family suggestions, separate couple selection, finalization and a losing approver session. |
 | 10 | Album handoff | Review browser exported JSON and CSV, escaped a formula-like filename, rejected the wrong original and accepted the matching bytes. |
 | 11 | Design | Review browser placed approved images and froze a proof. Offline worktable exercised drag and two spreads. |
-| 12 | Corrections | Separate offline browser returned changes and approval. Restart, stale revision, failed import and replay covered. Shared online review still open. |
-| 13 | Delivery | Browser produced PDF and HTML files and retained identical approved PDF bytes after restart. No hosted recipient delivery verified. |
+| 12 | Corrections | Separate offline browser returned changes and approval. Restart, stale revision, failed import and replay covered. In a separate local Workerd journey the signed-in client requested a repeated spread. The owner duplicated it and shared a new PDF. Old access and wrong digest were denied. |
+| 13 | Delivery | Browser produced PDF and HTML files and retained identical approved PDF bytes after restart. Client approval enabled explicit owner delivery. Client downloaded the revised bytes and lost access after revocation. Hosted delivery remains open. |
 | 14 | Suspension | Operations browser suspended during a client save and restored workspace access with individually revoked staff still denied. |
 | 15 | Unauthorized | Missing session denied. Private review pass denied after revocation. |
 | 16 | Two Studios | Operations browser used two Studio owner sessions with identically named clients. Foreign read, wrong parent, cross-owner rename and stale edit failed. Original project remained intact. |

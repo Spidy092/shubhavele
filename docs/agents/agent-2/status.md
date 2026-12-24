@@ -9,3 +9,5 @@ Read the [canonical queue](../../../studio-source/agent-2/queue.csv) for deliver
 ## Browser evidence through 485917d
 
 See [20 journey results](../../../studio-source/agent-2/journeys.md). Reconcile 943b0bd and 485917d for nested selection exports, 5107ebb for manual guest requests, f9f4471 for intake recovery and activation replacement, and 8771b26 for owner rename and tenant isolation. Local service tests passed 92/92. No changes to acceptance counts or hosted status.
+
+Through 9bab639 the isolated service passed 93/93, zero skipped. See the [handover](../../../studio-source/agent-2/HANDOVER.md) for 1145228 private notes, 9d3b761 missing proof checks and 9bab639 client correction, approval and exact PDF delivery. Local implementation advanced. All three DEV rows remain open.

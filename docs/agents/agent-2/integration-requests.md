@@ -19,3 +19,7 @@ Local policy examples at eafc34f have no shared side effects. Agent 1 remains th
 ## Guest delivery and review
 
 5107ebb is local only. Keep STUDIO_GUEST_PILOT absent. Review proposed 0007 separately from the shared database. The account must be verified through the existing identity service. Please confirm the signed-in guest return path, event lifetime, abuse limits, expiry, deletion and independent Studio owner authorization policy before hosted testing. QR links identify events only. No camera, biometric consent or publication is implied. Existing private review passes remain a distinct authority. The current 20-journey evidence is linked from [status](status.md).
+
+## DEV-10, DEV-12 and DEV-13
+
+The local private rehearsal through 9bab639 uses proposed 0008 and 0009. Keep STUDIO_REVIEW_NOTES, STUDIO_ALBUM_PILOT and ALBUM_FILES absent outside the disposable fixture. Please confirm the authoritative project-to-client account relationship, authorized reviewers, approval withdrawal policy, expiry, licensed PDF delivery and retention before hosted integration. Manual recipient selection and the synthetic PDF envelope do not meet production controls.
