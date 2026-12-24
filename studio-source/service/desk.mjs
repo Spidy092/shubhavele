@@ -470,7 +470,7 @@ function studioOffice() {
       return;
     }
     area.innerHTML = `<div class="row"><article><h2>Clients & projects</h2><form id="newclient"><label>New client<input name="name" required maxlength="160"></label><button>Add client</button></form>
-   <label>Client<select id="client"></select></label><form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button>Add project</button></form>
+   <label>Client<select id="client"></select></label><form id="rename"><label>Client display name<input name="name" required maxlength="160"></label><button>Rename client</button></form><form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button>Add project</button></form>
    <label>Project<select id="project"></select></label></article>
    <article id="crew"><h2>Project team</h2><p>Invite a verified account to view this project. Invitations expire after 24 hours.</p>
    <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
@@ -512,6 +512,8 @@ function studioOffice() {
         projects.filter((p) => p.clientId === client.value),
       );
       people();
+      $("rename").hidden = !client.value;
+      $("rename").elements.name.value = clients.find(x=>x.id===client.value)?.name||"";
       $("newproject").querySelector("button").disabled = !client.value;
       $("invite").querySelector("button").disabled = !project.value;
     }
@@ -529,6 +531,14 @@ function studioOffice() {
       pick();
       $("newclient").reset();
       return "Client saved.";
+    });
+    submit("rename", async (body) => {
+      const row=clients.find(x=>x.id===client.value);
+      const result=await api(base+"clients/"+encodeURIComponent(row.id),{name:body.name,previous:row.name},"PUT");
+      row.name=result.name;
+      client.selectedOptions[0].textContent=row.name;
+      $("rename").elements.name.value=row.name;
+      return "Client name updated.";
     });
     submit("newproject", async (body) => {
       const p = await api(base + "projects", {

@@ -341,6 +341,72 @@ test(
           .first("n"),
         0,
       );
+      // An independent purchased tenant with the same client label.
+      const secondOwner = "studio-two-owner";
+      await db.batch([
+        db
+          .prepare(
+            "INSERT INTO photo_verified_purchases VALUES('order-two',?,1)",
+          )
+          .bind(secondOwner),
+        db
+          .prepare(
+            "INSERT INTO photo_studios VALUES('second','Second studio','order-two',?,'team','now')",
+          )
+          .bind(secondOwner),
+        db.prepare(
+          "UPDATE photo_owner_activations SET generation=1,issued_by='team',issued_at=1,expires_at=86401,used_at=2 WHERE studio_id='second'",
+        ),
+      ]);
+      const second = await visit(secondOwner);
+      await second.getByLabel("New client").fill("Family");
+      await click(second, "Add client");
+      await wait(second, "Client saved");
+      const client = await second.locator("#client").inputValue();
+      const rename = (page, sid) =>
+        page.evaluate(
+          async (url) =>
+            (
+              await fetch(url, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: "Crossed", previous: "Family" }),
+              })
+            ).status,
+          "/api/studios/" + sid + "/clients/" + client,
+        );
+      assert.equal(
+        await request(second, "/api/studios/" + studio + "/clients"),
+        404,
+      );
+      assert.equal(
+        await request(applicant, "/api/studios/second/projects"),
+        404,
+      );
+      assert.equal(await rename(applicant, "second"), 404);
+      assert.equal(await rename(applicant, studio), 404);
+      await second.getByLabel("Client display name").fill("New household");
+      await click(second, "Rename client");
+      await wait(second, "Client name updated");
+      assert.equal(await rename(second, "second"), 409);
+      await second.reload();
+      await second
+        .locator("#client option:checked")
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await second.locator("#client option:checked").textContent(),
+        "New household",
+      );
+      await applicant.reload();
+      await applicant.getByLabel("Client display name").waitFor();
+      assert.equal(
+        await applicant.getByLabel("Client display name").inputValue(),
+        "Family",
+      );
+      assert.equal(
+        await applicant.locator("#project option:checked").textContent(),
+        "Wedding",
+      );
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

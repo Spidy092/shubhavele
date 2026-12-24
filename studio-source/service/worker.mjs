@@ -451,6 +451,21 @@ async function listCollection(db, studioId, actor, kind) {
   return json({ [kind]: rows });
 }
 
+async function renameClient(db,studioId,actor,id,request){
+  const body=await jsonBody(request);
+  const label=name(body.name,'client name');
+  const previous=name(body.previous,'original name');
+  const owner=`EXISTS(SELECT 1 FROM photo_studios s JOIN photo_studio_memberships m
+    ON m.studio_id=s.id AND m.subject=s.owner_subject
+    WHERE s.id=photo_clients.studio_id AND m.active=1 AND m.subject=?)`;
+  const row=await first(db,`UPDATE photo_clients SET name=?
+    WHERE studio_id=? AND id=? AND name=? AND ${owner} RETURNING id,name`,
+    label,studioId,id,previous,actor);
+  if(row)return json(row);
+  if(!await first(db,`SELECT 1 FROM photo_clients WHERE studio_id=? AND id=? AND ${owner}`,studioId,id,actor))notFound();
+  reject(409,'Client changed. Refresh before editing again.');
+}
+
 async function createCollection(db, studioId, actor, kind, request) {
   const { table, relation, foreignKey, parent } = collections[kind];
   const body = await jsonBody(request);
@@ -654,6 +669,8 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if (parts[1] !== 'studios' || !Object.hasOwn(collections, parts[3])) notFound();
         const [, , studioId, kind, galleryId, galleryAction, oldVersion] = parts;
         await requireMembership(db, studioId, actor);
+        if(env.STUDIO_OPERATIONS==='enabled' && kind==='clients' && parts.length===5 && method==='PUT')
+          return await renameClient(db,studioId,actor,galleryId,request);
         const review = await studioReview(request,env,parts,actor,reviewHelpers);
         if(review)return review;
         if (parts.length === 4) {
