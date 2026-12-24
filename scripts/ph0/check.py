@@ -17,7 +17,7 @@ assert set(order.values())==set(range(1,172))
 # Delivery and formal acceptance are independent. The immutable baseline has no live-queue columns.
 if 'delivery_state' in W[0]:
  delivery={'Unreconciled','Ready','In progress','Awaiting integration','Awaiting review','Testing',
-           'Failed verification','Blocked','Awaiting owner decision','Completed and verified'}
+           'Failed verification','Blocked','Awaiting owner decision','Explicitly deferred','Completed and verified'}
  implementation={'Unreconciled','Pending','Partial','Verified'}
  for row in W:
   assert row['delivery_state'] in delivery and row['local_implementation'] in implementation,row['id']
