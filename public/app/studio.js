@@ -25,6 +25,13 @@ const returnedOrder = params.get('order_id') || params.get('orderId');
 const recognizedReturnedOrder = /^shv_[a-f0-9]{32}$/.test(returnedOrder ?? '') ? returnedOrder : null;
 const orderContinuation = recognizedReturnedOrder ? '?order_id=' + recognizedReturnedOrder : '';
 const guestNaadu = preferredTemplate === 'naadu' && !resetRequested && !returnedOrder && !initialInvite;
+// Allow exactly one named internal continuation. Never accept a supplied URL or bypass the Studio gate.
+const founderEntry = params.getAll('entry').length === 1 && params.get('entry') === 'founder-qa'
+  && !preferredTemplate && !returnedOrder && !initialInvite;
+const studioEntry = params.getAll('entry').length === 1 && params.get('entry') === 'studio'
+  && !preferredTemplate && !returnedOrder && !initialInvite;
+const studioContinuation = founderEntry ? '?entry=founder-qa' : studioEntry ? '?entry=studio' : '';
+
 function guestSession() {
   const panel = $('guest-workspace');
   if (!panel) return;
@@ -227,7 +234,7 @@ async function authRequest(route, json) { return api('/api/auth/' + route, { met
 async function googleSignIn(link = false) {
   if (authInFlight || state.mode === 'totp') return;
   const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
-    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/',
+    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/' + (!link ? studioContinuation : ''),
     disableRedirect: true,
   });
   const url = googleUrl(result?.url);
@@ -244,7 +251,7 @@ async function authSubmit(e) {
   try { await busy($('auth-submit'), async () => {
     const msg = $('auth-result');
     msg.textContent = '';
-    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/';
+    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/' + studioContinuation;
     try {
       if (mode === 'signin') {
         const result = await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
@@ -266,7 +273,7 @@ async function authSubmit(e) {
         form.elements.namedItem('password').value = '';
       } else if (state.mode === 'forgot') {
         // The mail returns to this app only. Carry a recognized reference, not other URL input.
-        const redirect = '/app/?mode=reset' + (recognizedReturnedOrder ? '&order_id=' + recognizedReturnedOrder : '');
+        const redirect = '/app/?mode=reset' + (recognizedReturnedOrder ? '&order_id=' + recognizedReturnedOrder : studioContinuation.replace('?', '&'));
         await authRequest('request-password-reset', { email: data.email, redirectTo: redirect });
         msg.textContent = 'If this address can receive a reset link, check your inbox.';
       } else if (state.mode === 'verify') {
@@ -276,7 +283,7 @@ async function authSubmit(e) {
         await authRequest('reset-password', { token: resetToken, newPassword: data.password });
         resetToken = null;
         resetRequested = false;
-        history.replaceState(null, '', '/app/' + orderContinuation);
+        history.replaceState(null, '', '/app/' + (orderContinuation || studioContinuation));
         setAuthMode('signin');
         msg.textContent = 'Password updated. Sign in with your new password.';
       }
@@ -501,6 +508,12 @@ async function loadSession() {
   if (!state.user.emailVerified) {
     accountPanel(true);
     tell('error', 'Verify your email to create or edit invitations.');
+    return;
+  }
+  // The founder Worker independently checks verified identity, immutable subject and live lease.
+  // This navigation does not grant privileges, and has no dependence on operator MFA capability.
+  if (founderEntry || studioEntry) {
+    location.replace(founderEntry ? '/desk/founder-qa/' : '/desk/home/');
     return;
   }
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
@@ -2297,7 +2310,7 @@ async function init() {
     }
     return;
   }
-  await loadCatalogue();
+  if (!founderEntry && !studioEntry) await loadCatalogue();
   await loadSession();
 }
 void init().catch((error) => {

@@ -10,6 +10,25 @@ const stateSql=`SELECT a.id,a.max_edits,a.expires_at,a.max_workspace_actions,a.m
  coalesce((SELECT layout FROM founder_qa_layout_edits e WHERE e.grant_id=a.id ORDER BY revision DESC LIMIT 1),'mat') AS layout
  FROM founder_qa_active a WHERE a.owner_subject=?`;
 const oversize=Symbol('oversize');
+function accountHelp(status) {
+ const signIn=status===401;
+ const title=signIn?'Sign in to your Studio':'Workspace unavailable';
+ // Fixed same-origin entry, never copy URL/query or identify the enrolled account.
+ const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>${title} · Shubhavele</title><style>
+ *{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#f7f4eb;color:#28251f;font:1rem/1.6 system-ui}
+ main{max-width:34rem;padding:clamp(1.35rem,5vw,3rem);margin:clamp(1.5rem,12vh,5rem) auto}
+ h1{font:normal clamp(2rem,7vw,3rem)/1.12 Georgia,serif;margin:.45rem 0 1rem}small{font-weight:700;letter-spacing:.09em}
+ a{color:#254d3b}a.primary{min-height:48px;display:flex;align-items:center;justify-content:center;background:#254d3b;color:#fff;text-decoration:none;font-weight:650;border-radius:7px;padding:.75rem 1rem}
+ a:focus-visible{outline:3px solid #8b531f;outline-offset:4px}nav{display:grid;gap:.75rem;margin:1.5rem 0}
+ p{overflow-wrap:anywhere}</style></head><body><main><small>SHUBHAVELE · PHOTOGRAPHY STUDIO</small><h1>${title}</h1>
+ <p>${signIn?'Your current session is missing, expired or not verified. Sign in with your existing verified Shubhavele account to continue.':'This testing workspace is not available to your current account or the access period has ended.'}</p>
+ <nav aria-label="Studio account actions">${signIn?'<a class="primary" href="/app/?entry=founder-qa">Sign in and return to Studio</a>':''}
+ <a href="/app/">${signIn?'Already signed in? Check your account':'Check or switch your account'}</a>
+ <a href="/desk/founder-qa/">Try Studio access again</a></nav>
+ <p>This is a private test workspace. Do not enter real client or payment data.</p></main></body></html>`;
+ return reply(status,html,{'content-type':'text/html; charset=utf-8'});
+}
 async function boundedForm(request,grantLimit) {
   const limit=Math.min(192,grantLimit);
   if((request.headers.get('content-type')||'').split(';')[0]!=='application/x-www-form-urlencoded')return null;
@@ -45,13 +64,13 @@ export async function founderRequest(req,env,sessionFromBinding) {
   if(req.method==='POST'&&(req.headers.get('origin')!==origin||req.headers.get('sec-fetch-site')==='cross-site'))return reply(403);
   try {
     const ident=await sessionFromBinding(req,env);
-    if(!ident)return reply(401,'Sign in at shubhavele.life/app/ with your verified account, then return here.');
-    if(ident.subject!==env.STUDIO_FOUNDER_SUBJECT)return reply(404);
+    if(!ident)return u.pathname===path&&req.method==='GET'?accountHelp(401):reply(401,'Sign in with a verified account.');
+    if(ident.subject!==env.STUDIO_FOUNDER_SUBJECT)return u.pathname===path&&req.method==='GET'?accountHelp(404):reply(404);
     const db=env.FOUNDER_STUDIO_DB;if(!db)return reply(503,'Founder QA storage is not configured.');
     const marker=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='view' AND name='photo_studio_memberships') OR name='photo_verified_purchases'").first();
     const mode=await db.prepare("SELECT type FROM sqlite_schema WHERE name='photo_studios'").first();
     if(marker?.n!==1||mode?.type!=='view')return reply(503,'Founder QA storage is not isolated.');
-    const row=await db.prepare(stateSql).bind(ident.subject).first();if(!row)return reply(404);
+    const row=await db.prepare(stateSql).bind(ident.subject).first();if(!row)return u.pathname===path&&req.method==='GET'?accountHelp(404):reply(404);
     if(u.pathname===path+'workspace.js'&&req.method==='GET')return reply(200,workspaceScript,{'content-type':'text/javascript; charset=utf-8'});
     if(u.pathname.startsWith(path+'workspace/'))return await workspaceAPI(req,db,row,ident,reply);
     if(u.pathname!==path)return reply(404);
