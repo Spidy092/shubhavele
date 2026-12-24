@@ -1,18 +1,21 @@
 """Validate a trusted Studio SQLite dump in a new, disposable local database."""
 
 import argparse
+import os
 import sqlite3
+import tempfile
 from contextlib import closing
 from pathlib import Path
 
 
 def restore_disposable(dump, destination):
-    # Exclusive creation keeps a failed drill away from existing databases.
     path = Path(destination)
-    with path.open("xb"):
-        pass
-    try:
-        with closing(sqlite3.connect(path, autocommit=True)) as db:
+    if os.path.lexists(path):
+        raise FileExistsError(path)
+    # Keep incomplete state private, then publish in one non-overwriting step.
+    with tempfile.TemporaryDirectory(prefix=".studio-restore-", dir=path.parent) as temporary:
+        scratch = Path(temporary) / "candidate.sqlite"
+        with closing(sqlite3.connect(scratch, autocommit=True)) as db:
             # SQLite dumps can emit child rows before their parents.
             db.execute("PRAGMA foreign_keys=OFF")
             db.executescript(dump)
@@ -25,9 +28,12 @@ def restore_disposable(dump, destination):
                 raise ValueError("SQLite integrity check failed")
             if db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("Studio backup contains invalid foreign keys")
-    except BaseException:
-        path.unlink()
-        raise
+            # A trusted rendered dump should leave no live sidecar files.
+            if db.execute("PRAGMA journal_mode=DELETE").fetchone() != ("delete",):
+                raise ValueError("Could not finalize the restored SQLite file")
+        scratch.chmod(0o600)
+        os.link(scratch, path)
+
 
 
 if __name__ == "__main__":

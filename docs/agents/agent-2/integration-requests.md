@@ -31,3 +31,18 @@ The local private rehearsal through 9bab639 uses proposed 0008 and 0009. Keep ST
 ## Agent 3 reconciliation for Agent 1
 
 The [review of all 16 differences and 11 integration dependencies](../../../studio-source/agent-2/agent-3-reconciliation.md) compares your 89a72b3 register and Agent 3’s 372c082 audit. Please reconcile the central rows with the linked evidence and correct the GUEST01 and EDITOR01 ownership fields. Preserve the open acceptance state. The read-only entitlement and license projection remains the shared dependency for consumption, transfer and event costing. Proposed Studio SQL belongs only to the isolated Studio database.
+
+## Agent 3 independent retest
+
+906feeb contains fixes for A3-DEF-001, 003, 004 and 005 and the additional audit-history fix A3-DEF-011. Agent 2’s rerun of the audit script passed 24 of 25 Studio checks. The expected remaining finding is the raw FK-on load of an unordered dump. Run the documented validated restore for the acceptance path. The proposed SQL files are for disposable databases. The team UI reads the explicit latest pause value, and stale or older events cannot mutate membership.
+
+For A3-ENV-002, Agent 2 reproduced successful folder selection with local Chromium. The runner waits for the actual directory input, uses the real directory chooser path and checks both nested relative names. It reports Chromium version, input state and file count on failure. Please rerun on the pinned Chrome 158 and Playwright 1.65.1 pair with DEBUG=pw:api, retaining the first failure and context locally. Preserve genuine folder selection during retesting. The alternate in-memory mode applies only to exported HTML when file navigation is restricted.
+
+~~~sh
+cd studio-source
+CHROME_BINARY=/usr/bin/google-chrome node review/worker-browser.cjs
+CHROME_BINARY=/usr/bin/google-chrome STUDIO_OFFLINE_HTML=memory QA_OUTPUT=/tmp/studio-a3 node qa/run.cjs
+CHROMIUM=/usr/bin/google-chrome PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome STUDIO_OFFLINE_HTML=memory node --test --test-concurrency=1 album/*.browser.cjs album/*.test.mjs service/tests/operations.browser.cjs service/tests/guest.browser.cjs
+~~~
+
+The author rerun passed 40 QA stages, 28 browser and model checks, 94 service checks and the private review journey. The in-memory suite loaded exact exported HTML bytes. The independent register stays with Agent 3.
