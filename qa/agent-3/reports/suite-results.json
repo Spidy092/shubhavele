@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-24T09:35:00Z",
-  "integration_commit": "daa9c59de28fa09b43a2189f87b269d82c4fd319",
-  "integration_tree": "963669b0e04d4a74b3ef523072a2a52a2f8d9481",
+  "integration_commit": "0077e83eb4755e32501297bab9a292a3c6fe0c0a",
+  "integration_tree": "92948f1ee5bb423a554c126e7b81c31fda11e471",
   "runs": [
     {
       "suite": "scripts/ph0/run.sh (registers, Python, 96 Node, 10 identity)",
@@ -281,6 +281,42 @@
       "failed": 0,
       "environment": "daa9c59, chromium-1255",
       "notes": "Kannada + XSS probe safe, disabled localStorage tolerated, offline transition safe."
+    },
+    {
+      "suite": "deploy/customer-staging (gateway, assets, pilot) + public-site-target",
+      "status": "pass",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "environment": "0077e83, Node 24.24.0, workerd",
+      "notes": "Real 404s, no research/sitemap, Access gate, provider/price fail-closed verified locally."
+    },
+    {
+      "suite": "commerce-admin + hosting-offer (RETEST on 0077e83)",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "environment": "0077e83, Node 24.24.0, chromium-1255",
+      "notes": "Closes A3-DEF-006 & A3-DEF-007."
+    },
+    {
+      "suite": "mallige/woodland/template-initial-audio Playwright (RETEST on 0077e83)",
+      "status": "pass",
+      "total": 11,
+      "passed": 11,
+      "failed": 0,
+      "environment": "0077e83, Node 24.24.0, chromium-1255",
+      "notes": "Closes A3-DEF-009 (Mallige CLS 0 / LCP 1344ms; Woodland CLS 0.0012 / LCP 2236ms), A3-DEF-010 (6/6 zero audio), A3-DEF-012 (touch targets)."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/hosted/hosted_browser_audit.mjs (3 live URLs)",
+      "status": "fail",
+      "total": 3,
+      "passed": 0,
+      "failed": 3,
+      "environment": "live hosted, chromium-1255 (1440 & 390px)",
+      "notes": "A3-DEF-016 (P0): Pages /app/, /desk/*, /api/* return 404 HTML; staging Worker returns google:false,password:false & 503 test_feature_not_connected."
     }
   ]
 }

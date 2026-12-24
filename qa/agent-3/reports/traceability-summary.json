@@ -2,8 +2,9 @@
   "generated_at": "2026-12-24T09:53:37.875838+00:00",
   "refs": {
     "main": "2466b28ea6c16e9d833b86e7b0bbd6a697c120f1",
-    "agent1_development_customer_platform": "89a72b3961b6e0966cda55e6024aa6ffaa279bf8",
-    "agent2_studio": "906feeb447a2e5fa027b2c7dac9194509f184b96"
+    "agent1_development_customer_platform": "cc12d8a63444600c0304a3fece9fb9cecce6d3d6",
+    "agent2_studio": "d1bbf5fc7958abb23ce573d41b09bd3827880dc4",
+    "integration_customer_studio_qa": "0077e83eb4755e32501297bab9a292a3c6fe0c0a"
   },
   "totals": {
     "requirements_expected": 171,
@@ -22,14 +23,16 @@
   },
   "a1_work_counts": {
     "local_implementation": {
-      "Partial": 146,
-      "Pending": 25
+      "Partial": 152,
+      "Pending": 19
     },
     "delivery_state": {
-      "Blocked": 58,
-      "In progress": 20,
-      "Awaiting owner decision": 70,
-      "Ready": 23
+      "Blocked": 55,
+      "In progress": 23,
+      "Awaiting owner decision": 60,
+      "Awaiting integration": 11,
+      "Ready": 20,
+      "Explicitly deferred": 2
     },
     "state": {
       "Acceptance open": 171
@@ -52,135 +55,7 @@
     }
   },
   "integrity_issues": [],
-  "a1_a2_status_drift_count": 16,
-  "a1_a2_status_drift": [
-    {
-      "id": "DEV-08",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "DEV-09",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Blocked",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "DEV-10",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Ready",
-      "a2_delivery": "In progress"
-    },
-    {
-      "id": "DEV-12",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Ready",
-      "a2_delivery": "In progress"
-    },
-    {
-      "id": "DEV-13",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Ready",
-      "a2_delivery": "In progress"
-    },
-    {
-      "id": "DEV-25",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-092",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-093",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-103",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-108",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-109",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-112",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-119",
-      "a1_impl": "Pending",
-      "a2_impl": "Partial",
-      "a1_delivery": "Blocked",
-      "a2_delivery": "Awaiting integration"
-    },
-    {
-      "id": "REQ-122",
-      "a1_impl": "Pending",
-      "a2_impl": "Pending",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Explicitly deferred"
-    },
-    {
-      "id": "REQ-125",
-      "a1_impl": "Pending",
-      "a2_impl": "Pending",
-      "a1_delivery": "Awaiting owner decision",
-      "a2_delivery": "Explicitly deferred"
-    },
-    {
-      "id": "REQ-127",
-      "a1_impl": "Partial",
-      "a2_impl": "Partial",
-      "a1_delivery": "Blocked",
-      "a2_delivery": "Awaiting integration"
-    }
-  ],
-  "defect_owner_drift": [
-    {
-      "defect_id": "GUEST01",
-      "defect_owner": "Agent 2",
-      "affected_ids": "REQ-084;AT-E07",
-      "current_requirement_owners": "Agent 1",
-      "status": "Pending implementation"
-    },
-    {
-      "defect_id": "EDITOR01",
-      "defect_owner": "Agent 2",
-      "affected_ids": "DEV-05;REQ-017;AT-A06",
-      "current_requirement_owners": "Agent 1",
-      "status": "Fixed; exact local Chromium and native retest passed"
-    }
-  ]
+  "a1_a2_status_drift_count": 0,
+  "a1_a2_status_drift": [],
+  "defect_owner_drift": []
 }
