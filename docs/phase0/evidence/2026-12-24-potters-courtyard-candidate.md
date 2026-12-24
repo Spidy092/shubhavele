@@ -38,3 +38,7 @@ The test uses an isolated Astro build using actual shared schema and details, no
 ## Integration remaining
 
 Independent reviewer and owner comp approval/asset registry, then actual normal catalogue, editor dynamic optional controls and immutable renderer/publication version, validated uploaded media/permissions/retention, real published customer guest route with disabled/hidden content and accessibility, device tests, release checklist and accepted commercial/rights/hosting/payment terms. Manifest keeps registerPublicly false and paidEntitlement false. No guest link, real data, actual payment or deployment.
+
+### Independent review microcopy follow-up
+
+Review-only source GO was received, not public design approval. Corrected static kiln text so a no-script guest who already sees finished vessels is not instructed to open a disabled control. Reduced-motion mode now honestly offers “Read the wheel story” / “Hide the wheel story” and displays the finished artwork immediately, with no animation or misleading taking-shape status; changes in the user's media preference are respected. Full exact suite rerun 1/1 passed, zero skipped/failed, 18.80 s including Astro check/build and native Chromium. Source version fingerprint updated, actual story/mobile evidence recaptured; no commercial registry/public changes.

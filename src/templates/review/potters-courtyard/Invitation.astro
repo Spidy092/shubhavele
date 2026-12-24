@@ -33,7 +33,7 @@ const eventTime=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit'
   <div class="pc-story-copy"><p class="pc-kicker"><span>02 /</span> SUN AND SHADE</p><h2 id="pc-story-title">{template.story.title}</h2><p>{template.story.body}</p>{template.families&&<p class="pc-family-line">With the love of <span>{template.families.bride}</span><span>{template.families.groom}</span></p>}</div>
  </section>}
  <section class="pc-firing pc-chapter" aria-labelledby="pc-firing-title">
-  <div class="pc-firing-copy"><p class="pc-kicker"><span>{firingChapter} /</span> FROM EARTH TO FIRE</p><h2 id="pc-firing-title">A date to remember.</h2><p>The clay had changed in the heat. So had we, a little. Open the kiln to see the two finished pieces together.</p><button type="button" class="pc-primary pc-kiln-button" data-kiln aria-controls="pc-kiln-stage" aria-pressed="false" hidden>Open the kiln <span aria-hidden="true">→</span></button><p class="pc-hint" data-kiln-status role="status"></p></div>
+  <div class="pc-firing-copy"><p class="pc-kicker"><span>{firingChapter} /</span> FROM EARTH TO FIRE</p><h2 id="pc-firing-title">A date to remember.</h2><p>The clay had changed in the heat. So had we, a little. Two finished pieces stood side by side, warm from the kiln.</p><button type="button" class="pc-primary pc-kiln-button" data-kiln aria-controls="pc-kiln-stage" aria-pressed="false" hidden>Open the kiln <span aria-hidden="true">→</span></button><p class="pc-hint" data-kiln-status role="status"></p></div>
   <figure class="pc-kiln-art" id="pc-kiln-stage" data-kiln-stage data-scene-reveal><PotteryScene frame="kiln"/><figcaption><span>FIG. 03</span> Warmth shared together</figcaption></figure>
   <div class="pc-firing-date-block"><div class="pc-date-seal" aria-hidden="true"><strong>{dayNum}</strong><span>{month}</span></div><time class="pc-firing-date" datetime={template.date}>{formatDate(template.date)}</time></div>
  </section>
@@ -50,12 +50,21 @@ const eventTime=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit'
   const wheel=root.querySelector<HTMLButtonElement>('[data-wheel]'),stage=root.querySelector<HTMLElement>('[data-wheel-stage]'),wheelStatus=root.querySelector<HTMLElement>('[data-wheel-status]');
   const kiln=root.querySelector<HTMLButtonElement>('[data-kiln]'),kilnStage=root.querySelector<HTMLElement>('[data-kiln-stage]'),kilnStatus=root.querySelector<HTMLElement>('[data-kiln-status]');
   if(wheel&&stage&&wheelStatus){
-   wheel.hidden=false;const openingLabel=wheel.firstChild!.textContent??'Turn the wheel ';let opened=false,finish=0;
+   wheel.hidden=false;const openingLabel=wheel.firstChild!.textContent??'Turn the wheel ', reduced=matchMedia('(prefers-reduced-motion: reduce)');let opened=false,finish=0;
+   const labelAndStatus=(instant=false)=>{
+    const quiet=reduced.matches;
+    wheel.firstChild!.textContent=quiet?(opened?'Hide the wheel story ':'Read the wheel story '):(opened?'Reset the wheel ':openingLabel);
+    if(quiet)wheelStatus.textContent=opened?'Two vessels, one story. Scroll down to continue.':'The finished vessels are already shown. Read their story or continue.';
+    else if(instant)wheelStatus.textContent=opened?'Two vessels, one story. Scroll down to continue.':'Ready to turn the wheel again.';
+   };
+   if(reduced.matches)labelAndStatus();
+   reduced.addEventListener('change',()=>{window.clearTimeout(finish);labelAndStatus(true);});
    wheel.addEventListener('click',()=>{
     opened=!opened;window.clearTimeout(finish);stage.classList.toggle('pc-opened',opened);
-    wheel.setAttribute('aria-pressed',String(opened));wheel.firstChild!.textContent=opened?'Reset the wheel ':openingLabel;
+    wheel.setAttribute('aria-pressed',String(opened));labelAndStatus();
+    if(reduced.matches)return;
     wheelStatus.textContent=opened?'Two vessels are taking shape.':'Ready to turn the wheel again.';
-    if(opened){finish=window.setTimeout(()=>{if(opened)wheelStatus.textContent='Two vessels, one story. Scroll down to continue.';},matchMedia('(prefers-reduced-motion: reduce)').matches?0:1050);}
+    if(opened){finish=window.setTimeout(()=>{if(opened)wheelStatus.textContent='Two vessels, one story. Scroll down to continue.';},1050);}
    });
   }
   if(kiln&&kilnStage&&kilnStatus){
