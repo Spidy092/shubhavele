@@ -255,16 +255,17 @@ async function operations(db, actor, request, parts, team) {
   if (team) {
     if (parts.length !== 3) notFound();
     if (get) return json(await all(db, `SELECT s.id,s.name,s.owner_subject AS owner,
-      COALESCE((SELECT MAX(revision) FROM photo_workspace_events e WHERE e.studio_id=s.id),0) AS revision
+      COALESCE((SELECT MAX(revision) FROM photo_workspace_events e WHERE e.studio_id=s.id),0) AS revision,
+      EXISTS(SELECT 1 FROM photo_paused p WHERE p.studio_id=s.id) AS paused
       FROM photo_studios s JOIN photo_owner_activations a ON a.studio_id=s.id
       WHERE a.used_at IS NOT NULL AND a.revoked_at IS NULL ORDER BY s.name,s.id`));
     const current = version(body.revision,true);
     const result = await first(db,`INSERT INTO photo_workspace_events(studio_id,revision,paused,actor)
-      SELECT s.id,?,?,? FROM photo_studios s JOIN photo_owner_activations a ON s.id=a.studio_id
+      SELECT s.id,?,NOT EXISTS(SELECT 1 FROM photo_paused p WHERE p.studio_id=s.id),? FROM photo_studios s JOIN photo_owner_activations a ON s.id=a.studio_id
       WHERE s.id=? AND a.used_at IS NOT NULL AND a.revoked_at IS NULL
       AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)
       AND COALESCE((SELECT MAX(revision) FROM photo_workspace_events WHERE studio_id=s.id),0)=?
-      RETURNING revision`,current+1,(current+1)%2,actor,name(body.studioId,'studio'),actor,current);
+      RETURNING revision,paused`,current+1,actor,name(body.studioId,'studio'),actor,current);
     if (!result) reject(409,'Refresh workspace status');
     return json(result);
   }

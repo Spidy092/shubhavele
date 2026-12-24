@@ -96,7 +96,17 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
      await fs.mkdir(path.join(source,folder));
      await fs.writeFile(path.join(source,folder,'=SUM(1,2).png'),png(id));
    }
-   await desk.locator('#folder').setInputFiles(source);
+   const folderInput=desk.locator('#folder');
+   await folderInput.waitFor({state:'visible'});
+   try {
+     await folderInput.setInputFiles(source);
+   } catch(error) {
+     const state=await folderInput.evaluate(input=>({
+       directory:input.webkitdirectory, disabled:input.disabled,
+       inert:!!input.closest('[inert]'), fileCount:input.files.length
+     }),undefined,{timeout:1000}).catch(()=>null);
+     throw new Error('Folder selection failed in Chromium '+browser.version()+': '+JSON.stringify(state),{cause:error});
+   }
    const relative=await desk.locator('#folder').evaluate(el=>Array.from(el.files,f=>f.webkitRelativePath));
    assert.equal(relative.length,2);
    for(const name of relative){
@@ -247,6 +257,9 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  await desk.getByText(/Proof 2 .*access ended/).waitFor();
  await byButton(album,'Download approved album').click();
  await album.getByText(/Access or decision changed/).waitFor();
+ await assert.rejects(db.prepare('DELETE FROM photo_album_deliveries WHERE id=?').bind(two.id).run(),/Frozen delivery/);
+ await assert.rejects(db.prepare('UPDATE photo_album_deliveries SET recorded=0 WHERE id=?').bind(two.id).run(),/Frozen delivery/);
+ await assert.rejects(db.prepare('DELETE FROM photo_album_answers WHERE id=?').bind(one.id).run(),/Frozen decision/);
  await customer.close();
  console.log('PASS frozen PDF corrections, second version approval, explicit delivery and revocation.');
  await own.clearCookies();

@@ -375,6 +375,14 @@ test(
         204,
       );
       assert.equal(await grant(), 409);
+      await db
+        .prepare(
+          "INSERT INTO photo_workspace_events(studio_id,revision,paused,actor) VALUES(?,2,1,?)",
+        )
+        .bind(studio, subject)
+        .run();
+      await op.reload();
+      await wait(op, "Restore workspace");
       await click(op, "Restore workspace");
       await wait(op, "Suspend workspace");
       assert.equal(

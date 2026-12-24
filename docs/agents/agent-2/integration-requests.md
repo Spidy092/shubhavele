@@ -27,3 +27,7 @@ The local private rehearsal through 9bab639 uses proposed 0008 and 0009. Keep ST
 ## Booking recovery and directory
 
 8186a4d updates the isolated booking desk. 8bd54d3 adds private owner metadata in proposed Studio 0010. Directory archive changes discovery within the organizer and preserves existing bookings and access. Before hosted integration, confirm the profile fields and retention rules, the project-to-site relationship, and the approved Studio roles allowed to manage client records.
+
+## Agent 3 reconciliation for Agent 1
+
+The [review of all 16 differences and 11 integration dependencies](../../../studio-source/agent-2/agent-3-reconciliation.md) compares your 89a72b3 register and Agent 3’s 372c082 audit. Please reconcile the central rows with the linked evidence and correct the GUEST01 and EDITOR01 ownership fields. Preserve the open acceptance state. The read-only entitlement and license projection remains the shared dependency for consumption, transfer and event costing. Proposed Studio SQL belongs only to the isolated Studio database.

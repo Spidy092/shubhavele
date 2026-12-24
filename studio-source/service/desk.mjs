@@ -393,7 +393,7 @@ function studioOffice() {
     const controls = $("controls");
     controls.replaceChildren(node("h2", "Workspace access"));
     for (const s of spaces) {
-      const paused = s.revision % 2;
+      const paused = s.paused === 1;
       controls.append(node("p", s.name + " · " + s.owner));
       button(
         controls,

@@ -35,3 +35,9 @@ CREATE VIEW photo_album_current AS SELECT o.* FROM photo_album_history o
  WHERE closed=0 AND until>unixepoch()
  AND edition=(SELECT max(edition) FROM photo_album_offers WHERE gallery_id=o.gallery_id AND studio_id=o.studio_id)
  AND version=(SELECT max(version) FROM photo_gallery_revisions WHERE gallery_id=o.gallery_id AND studio_id=o.studio_id);
+CREATE TRIGGER photo_album_answers_keep BEFORE DELETE ON photo_album_answers
+BEGIN SELECT RAISE(ABORT,'Frozen decision'); END;
+CREATE TRIGGER photo_album_delivery_keep BEFORE DELETE ON photo_album_deliveries
+BEGIN SELECT RAISE(ABORT,'Frozen delivery'); END;
+CREATE TRIGGER photo_album_delivery_fixed BEFORE UPDATE ON photo_album_deliveries
+BEGIN SELECT RAISE(ABORT,'Frozen delivery'); END;

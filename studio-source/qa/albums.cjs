@@ -1,6 +1,6 @@
 const {assert,fs,path,digest,noOverflow}=require('./lib.cjs');const cp=require('node:child_process');
 module.exports=async function albums(t,g){const {page:p,record,art}=t, a=p.locator('.al-host'), field=k=>a.locator('[data-input="'+k+'"]'), act=k=>a.locator('[data-act="'+k+'"]'), values=g.expected.map(x=>x.id);
- await t.gotoArea('Album');await a.getByText('Couple-approved selection',{exact:true}).waitFor();
+ await t.gotoArea('Album');await a.getByText(/^Couple-approved selection · Gallery v[1-9]\d*$/).waitFor();
  assert.deepEqual((await field('photo').locator('option').evaluateAll(els=>els.map(e=>e.value).filter(Boolean))).sort(),[...values].sort());
  record('Album source exactly equals eight frozen proof IDs, not the seven later working picks',8);
  await field('title').fill('Monsoon Atlas QA');await field('title').press('Tab');await field('spreadtitle').fill('Rain porch');await field('spreadtitle').press('Tab');await field('layout').selectOption('mat');await field('photo').selectOption(values[0]);await field('x').focus();await field('x').press('Home');await field('x').press('ArrowRight');await field('side').selectOption('right');await field('photo').selectOption(values[1]);
