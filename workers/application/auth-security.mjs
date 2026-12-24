@@ -5,6 +5,8 @@ const ipWindow = 600;
 export const AUTH_LIMITS = Object.freeze({
   'sign-up/email': [12, 3],
   'sign-in/email': [30, 10],
+  'two-factor/enable': [5, 0],
+  'two-factor/verify-totp': [15, 0],
   'sign-in/social': [20, 0],
   'link-social': [12, 3],
   'request-password-reset': [12, 3],

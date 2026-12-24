@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter } from './operator-native-assurance.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
 import { AUTH_MAIL_TTL, drainAuthEmail, enqueueAuthEmail, processAuthEmail } from './auth-email.mjs';
 
@@ -59,6 +60,7 @@ function createAuth(env, cfg, workerContext) {
     baseURL: cfg.origin,
     basePath: '/api/auth',
     trustedOrigins: [cfg.origin],
+    plugins: nativeEnabled(env,cfg)?[nativePlugin()]:[],
     database: env.DB,
     // All exposed mutating library routes and scoped direct calls are limited here
     // before Better Auth. No ephemeral in-memory rate limiter runs alongside D1.
@@ -170,7 +172,7 @@ async function copyAuthResponse(response) {
     if (value && typeof value === 'object') {
       // Better Auth's API may include a session token in JSON as well as the
       // cookie. This browser surface only relies on HttpOnly cookies.
-      for (const key of ['token','accessToken','refreshToken','idToken']) delete value[key];
+      for (const key of ['token','accessToken','refreshToken','idToken','backupCodes']) delete value[key];
       if (value.session && typeof value.session === 'object') {
         for (const key of ['token','ipAddress','userAgent']) delete value.session[key];
       }
@@ -212,7 +214,7 @@ export async function handleAuth(request, env, workerContext) {
   if (!cfg) return json(503, { error: 'Sign-in is not configured or enabled on this environment.' });
   if (url.origin !== cfg.origin) return json(403, { error: 'Invalid request host.' });
   const route = routeFor(url, request.method);
-  if (!route) return json(404, { error: 'Not found.' });
+  if (!route || (route.startsWith('two-factor/') && !nativeEnabled(env,cfg))) return json(404, { error: 'Not found.' });
   if (route === 'error') return Response.redirect(cfg.origin + '/app/?error=auth', 303);
   if (route === 'verification-help') return verificationHelp();
   if (oauthRoutes.has(route) && !cfg.google) return json(503, { error: 'Google sign-in is not configured.' });
@@ -259,12 +261,16 @@ export async function handleAuth(request, env, workerContext) {
         if (!addr.allowed) return json(429, { error:'Too many authentication requests.' }, { 'retry-after': String(addr.retryAfter) });
       }
     }
+    const proofContext=await nativeBefore({route,input,request,auth,env,cfg});
+    if(proofContext.response)return proofContext.response;
+    input=proofContext.input??input;
     if (request.method === 'POST') {
       const headers = new Headers(request.headers);
       headers.delete('content-length');
       supplied = new Request(request.url, { method:'POST', headers, body: JSON.stringify(input) });
     }
-    const response=await auth.handler(supplied);
+    const upstream=await auth.handler(supplied);
+    const response=await nativeAfter({route,response:upstream,auth,env,input,ctx:proofContext});
     if(route==='verify-email' && changedVerificationError(response,url,cfg.origin)){
       return new Response(null,{status:303,headers:secureHeaders(new Headers({location:cfg.origin+VERIFICATION_HELP}))});
     }
@@ -279,5 +285,8 @@ export async function runAuthMaintenance(env) {
   const cfg = settings(env);
   if (!cfg) return;
   await pruneAuthLimits(env.DB);
+  if(nativeEnabled(env,cfg)) {
+    for(const table of ['operator_native_proof','operator_native_challenge','operator_native_code_use'])await env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE expires_ms<=? LIMIT 100)').bind(Date.now()).run();
+  }
   if (cfg.password) await drainAuthEmail(env);
 }
