@@ -75,7 +75,11 @@ async function api({
     const proof = await check();
     if (!proof) notFound();
     const file = await env.PROOFS.get(proof.storage_key);
-    if (!file || (await check())?.storage_key !== proof.storage_key) notFound();
+    if (!file) notFound();
+    if ((await check())?.storage_key !== proof.storage_key) {
+      await file.body.cancel().catch(() => {});
+      notFound();
+    }
     return new Response(file.body, {
       headers: {
         "cache-control": "private, no-store",
@@ -87,21 +91,31 @@ async function api({
     });
   }
   if (parts.length !== 4) notFound();
-  if (!post && action === "mine")
+  if (!post && action === "mine") {
+    const after = url.searchParams.get("after") || "";
+    if (after.length > 128) reject(400, "Check the proof cursor");
+    // One read snapshot prevents mixing a request with metadata from a different grant state.
+    const rows = await all(
+      db,
+      `SELECT q.ticket,e.until,v.asset,v.download
+      FROM photo_guest_requests q JOIN photo_open_events e USING(code)
+      LEFT JOIN photo_guest_visible v ON v.code=q.code AND v.guest=q.guest AND v.asset>?
+      WHERE q.code=? AND q.guest=? AND q.withdrawn=0
+      ORDER BY v.asset LIMIT 13`,
+      after,
+      code,
+      actor,
+    );
     return json({
-      photos: await all(
-        db,
-        "SELECT asset,download,until FROM photo_guest_visible WHERE code=? AND guest=?",
-        code,
-        actor,
-      ),
-      request: await first(
-        db,
-        "SELECT ticket FROM photo_guest_requests JOIN photo_open_events USING(code) WHERE code=? AND guest=? AND withdrawn=0",
-        code,
-        actor,
-      ),
+      photos: rows
+        .slice(0, 12)
+        .filter((row) => row.asset !== null)
+        .map(({ asset, download, until }) => ({ asset, download, until })),
+      request: rows.length ? { ticket: rows[0].ticket } : null,
+      until: rows[0]?.until ?? null,
+      next: rows.length > 12 ? rows[11].asset : null,
     });
+  }
   if (post && action === "request") {
     if (body.notice !== "manual-photo-request-v1")
       reject(400, "Read and confirm the manual photo request notice.");
@@ -193,21 +207,40 @@ async function api({
   else {
     const scope = `SELECT ticket,asset FROM photo_guest_requests JOIN photo_event_proofs USING(code) WHERE code=? AND owner=? AND withdrawn=0 AND ticket=? AND asset=?`;
     const args = [code, actor, body.ticket, body.asset];
-    const result =
-      action === "release"
-        ? await run(
-            db,
-            `INSERT OR IGNORE INTO photo_guest_releases(ticket,asset,download) SELECT ticket,asset,? FROM (${scope})`,
-            Number(body.download === true),
-            ...args,
-          )
-        : action === "suppress"
-          ? await run(
-              db,
-              `UPDATE photo_guest_releases SET suppressed=1 WHERE (ticket,asset) IN (${scope}) AND suppressed=0`,
-              ...args,
-            )
-          : notFound();
+    if (
+      typeof body.ticket !== "string" ||
+      !/^[a-f0-9-]{36}$/.test(body.ticket) ||
+      typeof body.asset !== "string" ||
+      !body.asset ||
+      body.asset.length > 128
+    )
+      reject(400, "Check the request and proof");
+    let result;
+    if (action === "release") {
+      if (body.download !== undefined && typeof body.download !== "boolean")
+        reject(400, "Choose a download permission");
+      result = await run(
+        db,
+        `INSERT OR IGNORE INTO photo_guest_releases(ticket,asset,download)
+        SELECT ticket,asset,? FROM (${scope})`,
+        Number(body.download),
+        ...args,
+      );
+    } else if (action === "suppress") {
+      result = await run(
+        db,
+        `UPDATE photo_guest_releases SET suppressed=1
+        WHERE (ticket,asset) IN (${scope}) AND suppressed=0`,
+        ...args,
+      );
+    } else if (action === "disable-download") {
+      result = await run(
+        db,
+        `UPDATE photo_guest_releases SET download=0
+        WHERE (ticket,asset) IN (${scope}) AND suppressed=0 AND download=1`,
+        ...args,
+      );
+    } else notFound();
     if (!result.meta.changes) reject(409, "Access changed. Refresh the event.");
   }
   return json({ saved: true });
@@ -357,7 +390,9 @@ function client() {
       const filters = new URLSearchParams();
       if (ticketCode) filters.set("ticket", ticketCode);
       if (assetCursor) filters.set("after", assetCursor);
-      const info = await api(path + (owner ? "manage?" + filters : "mine"));
+      const info = await api(
+        path + (owner ? "manage?" + filters : "mine?" + filters),
+      );
       if (id !== epoch) return;
       const until = info.until || info.photos?.[0]?.until;
       if (until) {
@@ -371,17 +406,26 @@ function client() {
         el("p", "Available until " + new Date(until * 1000).toLocaleString());
       }
       async function image(asset, parent) {
-        const file = await api(
-          path + (owner ? "preview/" : "view/") + asset,
-          null,
-          true,
-        );
+        let file;
+        try {
+          file = await api(
+            path + (owner ? "preview/" : "view/") + encodeURIComponent(asset),
+            null,
+            true,
+          );
+        } catch (error) {
+          if (error.status !== 404 && error.status !== 503) throw error;
+          if (id === epoch)
+            el("p", "Proof unavailable. Refresh access to try again.", parent);
+          return false;
+        }
         if (id !== epoch) return;
         const u = URL.createObjectURL(file);
         urls.push(u);
         const img = el("img", "", parent);
         img.alt = "Proof " + asset;
         img.src = u;
+        return true;
       }
       if (owner) {
         status.textContent =
@@ -451,13 +495,21 @@ function client() {
             el("p", "No uploaded proofs on this page.", box);
           for (const row of info.assets) {
             const asset = row.asset;
-            await image(asset, box);
+            const ready = await image(asset, box);
             if (id !== epoch) return;
+            if (!ready) continue;
             const args = { ticket: info.ticket, asset };
             if (row.suppressed) el("p", "Suppressed", box);
-            else if (row.download !== null)
+            else if (row.download !== null) {
+              if (row.download === 1)
+                btn(
+                  "Disable download " + asset,
+                  () => api(path + "disable-download", args),
+                  box,
+                );
+              else el("p", "View only · " + asset, box);
               btn("Suppress " + asset, () => api(path + "suppress", args), box);
-            else {
+            } else {
               const allow = el(
                 "input",
                 "",
@@ -506,15 +558,34 @@ function client() {
             confirm("Stop access to all photos for this event?") &&
             api(path + "withdraw", {}),
         );
+        if (assetCursor)
+          btn("First released photos", () => {
+            assetCursor = "";
+          });
+        if (info.next)
+          btn("More released photos", () => {
+            assetCursor = info.next;
+          });
+        if (!info.photos.length)
+          el(
+            "p",
+            assetCursor
+              ? "No released photos on this page."
+              : "No photos have been released yet.",
+          );
         for (const { asset, download } of info.photos) {
           const box = el("section", "");
-          await image(asset, box);
+          const ready = await image(asset, box);
           if (id !== epoch) return;
-          if (download)
+          if (ready && download)
             btn(
               "Download " + asset,
               async () => {
-                const file = await api(path + "download/" + asset, null, true);
+                const file = await api(
+                  path + "download/" + encodeURIComponent(asset),
+                  null,
+                  true,
+                );
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(file);
                 a.download = "proof.png";
@@ -529,7 +600,10 @@ function client() {
       if (id === epoch) fail(e);
     }
   }
-  document.querySelector("#refresh").onclick = () => load();
+  document.querySelector("#refresh").onclick = () =>
+    load(() => {
+      if (!owner) assetCursor = "";
+    });
   window.onhashchange = () => location.reload();
   window.onpagehide = clear;
   window.onpageshow = () => load();
