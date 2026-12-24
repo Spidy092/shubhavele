@@ -4,12 +4,15 @@ import { signInPage } from "../sign-in.mjs";
 import { directoryPilot } from "../directory-pilot.mjs";
 import { costingPilot } from "../costing-pilot.mjs";
 import { guestPilot } from "../guest-pilot.mjs";
+import { hostedAlbumPilot, hostedAlbumEnvironment, hostedAlbumReady, hostedAlbumEditorReady } from "../optional/hosted-album/adapter.mjs";
+import { sessionFromBinding } from "../worker.mjs";
 
 const studio = createPhotoStudioWorker({
   signInPage,
   directoryPilot,
   costingPilot,
   guestPilot,
+  albumPilot: hostedAlbumPilot,
 });
 const headers = {
   "cache-control": "private, no-store",
@@ -65,6 +68,16 @@ export function createStudioEntry(acceptsOrigin) {
             if (!columns.results.some((row) => row.name === "notes_json"))
               throw Error("Notes schema unavailable");
           }
+          if (env.STUDIO_ENV === "production") {
+            if (names.has("photo_studio_shared_storage") && env.STUDIO_SHARED_ALBUM_QUOTA !== "enabled")
+              throw Error("Shared album accounting must remain enabled");
+            if (env.STUDIO_ALBUM_EDITOR === "enabled" && !await hostedAlbumEditorReady(env))
+              throw Error("Album editor assets unavailable");
+            if (env.STUDIO_ALBUM_PILOT === "enabled") {
+              if (!await hostedAlbumReady(env)) throw Error("Album review unavailable");
+              await env.ALBUM_FILES.head("__diagnostic__/never-written");
+            }
+          }
           await env.PROOFS.head("__diagnostic__/never-written");
           const auth = await env.IDENTITY.fetch(
             new Request(url.origin + "/api/auth/capabilities", {
@@ -83,7 +96,17 @@ export function createStudioEntry(acceptsOrigin) {
           );
         }
       }
-      const response = await studio.fetch(request, env);
+      if (request.method === "GET" && url.pathname === "/desk/album-capabilities") {
+        try {
+          const actor=await sessionFromBinding(request,env);
+          if (!actor || !await env.DB.prepare("SELECT 1 FROM photo_studio_memberships WHERE subject=? AND active=1").bind(actor.subject).first())
+            return Response.json({albumEditor:false,albumReview:false},{status:403,headers});
+          const editor=env.STUDIO_ENV==="production" ? await hostedAlbumEditorReady(env) : !!env.ALBUM_UI?.fetch;
+          const ready=editor&&(env.STUDIO_ENV==="production" ? await hostedAlbumReady(env) : env.STUDIO_ALBUM_PILOT==="enabled" && !!env.ALBUM_FILES);
+          return Response.json({albumEditor:editor,albumReview:ready},{headers});
+        } catch { return Response.json({albumEditor:false,albumReview:false},{status:503,headers}); }
+      }
+      const response = await studio.fetch(request, await hostedAlbumEnvironment(env));
       const protectedResponse = new Response(response.body, response);
       protectedResponse.headers.set("x-robots-tag", "noindex, nofollow");
       return protectedResponse;

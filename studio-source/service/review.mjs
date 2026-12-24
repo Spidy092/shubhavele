@@ -33,9 +33,12 @@ export async function studioReview(request,env,parts,actor,h){
  if(env.STUDIO_PROOF_ALLOWANCE==='enabled' && kind==='galleries' && !gid && method==='GET' && new URL(request.url).searchParams.has('usage')){
    const scope=await one(db,`SELECT 1 FROM photo_studios s WHERE id=? AND owner_subject=? AND ${match}`,sid,actor,sid,actor);
    if(!scope)h.notFound();
+   const albumQuota=env.STUDIO_SHARED_ALBUM_QUOTA==='enabled';
+   const albumStored=albumQuota?' + (SELECT COALESCE(SUM(byte_size),0) FROM photo_album_usage WHERE studio_id=photo_proof_allowances.studio_id)':'';
+   const albumReserved=albumQuota?' + (SELECT COALESCE(SUM(byte_size),0) FROM photo_album_reservations WHERE studio_id=photo_proof_allowances.studio_id)':'';
    const usage=await one(db,`SELECT offer_version AS offerVersion,max_bytes AS limitBytes,expires_at AS expiresAt,
-     (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=?) AS storedBytes,
-     (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=?) AS reservedBytes
+     (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=?)${albumStored} AS storedBytes,
+     (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=?)${albumReserved} AS reservedBytes
      FROM photo_proof_allowances WHERE studio_id=? AND ${match}`,sid,sid,sid,sid,actor);
    return h.json({allowance:usage});
  }
@@ -80,11 +83,15 @@ export async function studioReview(request,env,parts,actor,h){
  if(old)h.reject(409,'Proof already exists. Assign a new asset ID to a replacement.');
  let data;try {data=await proofPNG(request)}catch(e){if(e instanceof MediaError)h.reject(e.status,e.message);throw e}
  if(env.STUDIO_PROOF_ALLOWANCE==='enabled'){
+   const albumQuota=env.STUDIO_SHARED_ALBUM_QUOTA==='enabled';
+   const reserveBytes=albumQuota?'(SELECT bytes_used FROM photo_studio_shared_storage WHERE studio_id=a.studio_id)':
+     '(SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=a.studio_id) + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=a.studio_id)';
+   const settleBytes=albumQuota?'(SELECT bytes_used FROM photo_studio_shared_storage WHERE studio_id=r.studio_id)':
+     '(SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=r.studio_id) + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=r.studio_id)';
    const reserved=await run(db,`INSERT INTO photo_proof_reservations(storage_key,studio_id,gallery_id,asset_id,actor,offer_version,byte_size)
      SELECT ?,a.studio_id,?,?,?,a.offer_version,? FROM photo_proof_allowances a
      WHERE a.studio_id=? AND a.expires_at>unixepoch() AND ${match}
-     AND a.max_bytes >= ? + (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=a.studio_id)
-                          + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=a.studio_id)
+     AND a.max_bytes >= ? + ${reserveBytes}
      AND NOT EXISTS(SELECT 1 FROM photo_proofs WHERE studio_id=a.studio_id AND gallery_id=? AND asset_id=?)
      ON CONFLICT DO NOTHING`,key,gid,aid,actor,data.byteLength,sid,sid,actor,data.byteLength,gid,aid);
    if(!reserved.meta.changes){
@@ -108,8 +115,7 @@ export async function studioReview(request,env,parts,actor,h){
        SELECT r.studio_id,r.gallery_id,r.asset_id,r.storage_key,r.byte_size FROM photo_proof_reservations r
        JOIN photo_proof_allowances a USING(studio_id) WHERE r.storage_key=? AND a.offer_version=r.offer_version
        AND a.expires_at>unixepoch() AND ${match}
-       AND a.max_bytes >= (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=r.studio_id)
-                       + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=r.studio_id)
+       AND a.max_bytes >= ${settleBytes}
        ON CONFLICT DO NOTHING`,key,sid,actor);
    }catch{
      // The write might have committed. Keep the object and let readback resolve it.
