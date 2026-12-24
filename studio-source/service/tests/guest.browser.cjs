@@ -142,7 +142,15 @@ test(
         return p;
       }
       const bucket = await worker.getR2Bucket("PROOFS", name);
-      for (const id of ["a", "b"])
+      const ids = [
+        "a",
+        "b",
+        ...Array.from(
+          { length: 11 },
+          (_, i) => "proof-" + String(i).padStart(2, "0"),
+        ),
+      ];
+      for (const id of ids)
         await bucket.put(
           id,
           require("../../qa/lib.cjs").png(id === "a" ? 1 : 2),
@@ -154,8 +162,11 @@ test(
           "INSERT INTO photo_clients VALUES('c','s','Client','now')",
           "INSERT INTO photo_projects VALUES('p','s','c','Project','now')",
           "INSERT INTO photo_galleries VALUES('g','s','p','Gallery','now')",
-          `INSERT INTO photo_gallery_revisions VALUES('s','g',1,'[{"assetId":"a"},{"assetId":"b"}]','${owner}','now')`,
-          "INSERT INTO photo_proofs VALUES('s','g','a','a',100),('s','g','b','b',100)",
+          `INSERT INTO photo_gallery_revisions VALUES('s','g',1,'${JSON.stringify(ids.map((assetId) => ({ assetId })))}','${owner}','now')`,
+          ...ids.map(
+            (id) =>
+              `INSERT INTO photo_proofs VALUES('s','g','${id}','${id}',100)`,
+          ),
         ].map((s) => db.prepare(s)),
       );
       const p = await visit(owner);
@@ -222,6 +233,12 @@ test(
       await refresh(p);
       await p.getByText("Release b").waitFor();
       await widths(p);
+      assert.equal((await p.locator('img[alt^="Proof "]').count()) <= 12, true);
+      await click(p, "More proofs");
+      await p.getByAltText("Proof proof-10").waitFor();
+      assert.equal(await p.getByAltText("Proof a").count(), 0);
+      await click(p, "First proofs");
+      await p.getByRole("button", { name: "Release b", exact: true }).waitFor();
       await click(p, "Release a");
       await p.getByText("Suppress a").waitFor();
       await refresh(guest);
@@ -239,6 +256,34 @@ test(
         await fs.readFile(await (await dl).path()),
         require("../../qa/lib.cjs").png(2),
       );
+      await click(other, "Request photos");
+      await other.getByText("Withdraw access").waitFor();
+      const requestTicket = async (id) =>
+        db
+          .prepare(
+            "SELECT ticket FROM photo_guest_requests WHERE guest=? AND code=?",
+          )
+          .bind(id, code)
+          .first("ticket");
+      const findRequest = async (id) => {
+        await p.getByLabel("Guest request code").fill(await requestTicket(id));
+        await click(p, "Find request");
+        await p
+          .getByRole("heading", {
+            name: "Request " + (await requestTicket(id)),
+            exact: true,
+          })
+          .waitFor();
+      };
+      await findRequest("other");
+      await p.getByRole("button", { name: "Release a", exact: true }).waitFor();
+      assert.equal(
+        await p
+          .getByRole("button", { name: "Suppress a", exact: true })
+          .count(),
+        0,
+      );
+      await findRequest("guest");
       await click(p, "Suppress a");
       await p.getByText("Suppressed").waitFor();
       assert.equal(await status(guest, "guest", "view/a"), 404);

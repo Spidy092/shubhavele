@@ -133,28 +133,51 @@ async function api({
     const qr = qrcode(0, "M");
     qr.addData(link);
     qr.make();
+    const requested = url.searchParams.get("ticket");
+    const after = url.searchParams.get("after") || "";
+    if ((requested && !/^[a-f0-9-]{36}$/.test(requested)) || after.length > 128)
+      reject(400, "Check the request code");
+    const ticket = await first(
+      db,
+      `SELECT q.ticket FROM photo_guest_requests q
+      JOIN photo_open_events e USING(code)
+      WHERE q.code=? AND e.owner=? AND q.withdrawn=0 AND (? IS NULL OR q.ticket=?)
+      ORDER BY q.ticket LIMIT 1`,
+      code,
+      actor,
+      requested,
+      requested,
+    );
+    const assets = ticket
+      ? await all(
+          db,
+          `SELECT p.asset, r.download, r.suppressed
+      FROM photo_event_proofs p JOIN photo_guest_requests q USING(code)
+      LEFT JOIN photo_guest_releases r ON r.ticket=q.ticket AND r.asset=p.asset
+      WHERE p.code=? AND p.owner=? AND q.ticket=? AND q.withdrawn=0 AND p.asset>?
+      ORDER BY p.asset LIMIT 13`,
+          code,
+          actor,
+          ticket.ticket,
+          after,
+        )
+      : [];
+    if (
+      !(await first(
+        db,
+        "SELECT 1 FROM photo_open_events WHERE code=? AND owner=?",
+        code,
+        actor,
+      ))
+    )
+      notFound();
     return json({
       link,
       until: event.until,
       qr: "data:image/svg+xml;base64," + btoa(qr.createSvgTag(4)),
-      assets: await all(
-        db,
-        "SELECT asset FROM photo_event_proofs WHERE code=? AND owner=?",
-        code,
-        actor,
-      ),
-      tickets: await all(
-        db,
-        "SELECT ticket FROM photo_guest_requests JOIN photo_open_events USING(code) WHERE code=? AND owner=? AND withdrawn=0",
-        code,
-        actor,
-      ),
-      releases: await all(
-        db,
-        "SELECT ticket,asset,suppressed,download FROM photo_guest_releases JOIN photo_guest_requests USING(ticket) JOIN photo_open_events USING(code) WHERE code=? AND owner=? AND withdrawn=0",
-        code,
-        actor,
-      ),
+      ticket: ticket?.ticket || null,
+      assets: assets.slice(0, 12),
+      next: assets.length > 12 ? assets[11].asset : null,
     });
   }
   if (!post) notFound();
@@ -216,7 +239,9 @@ function client() {
     code = location.hash.slice(1),
     urls = [],
     timer,
-    epoch = 0;
+    epoch = 0,
+    ticketCode = "",
+    assetCursor = "";
   function clear() {
     epoch++;
     clearTimeout(timer);
@@ -317,7 +342,10 @@ function client() {
       }
       if (!/^[a-f0-9-]{36}$/.test(code))
         throw Error("Open the event QR link from your photographer.");
-      const info = await api(path + (owner ? "manage" : "mine"));
+      const filters = new URLSearchParams();
+      if (ticketCode) filters.set("ticket", ticketCode);
+      if (assetCursor) filters.set("after", assetCursor);
+      const info = await api(path + (owner ? "manage?" + filters : "mine"));
       if (id !== epoch) return;
       const until = info.until || info.photos?.[0]?.until;
       if (until) {
@@ -348,6 +376,8 @@ function client() {
           "Verify each request code directly with the guest before releasing a proof.";
         btn("All events", () => {
           code = "";
+          ticketCode = "";
+          assetCursor = "";
         });
         const qr = el("img", "");
         qr.alt = "Event QR";
@@ -357,34 +387,75 @@ function client() {
           if (confirm("End access for all guests?")) {
             await api(path + "close", {});
             code = "";
+            ticketCode = "";
+            assetCursor = "";
           }
         });
-        if (!info.tickets.length) el("p", "No active requests.");
-        if (!info.assets.length)
-          el("p", "No uploaded proofs on this revision.");
-        for (const t of info.tickets) {
+        const finder = el("form", "");
+        const search = el(
+          "input",
+          "",
+          el("label", "Guest request code", finder),
+        );
+        search.value = ticketCode || info.ticket || "";
+        search.pattern = "[a-f0-9-]{36}";
+        search.required = true;
+        el("button", "Find request", finder);
+        finder.onsubmit = (e) => {
+          e.preventDefault();
+          load(() => {
+            ticketCode = search.value.trim();
+            assetCursor = "";
+          });
+        };
+        if (!info.ticket)
+          el(
+            "p",
+            ticketCode
+              ? "No active request matches that code."
+              : "No active requests.",
+          );
+        else {
           const box = el("section", "");
-          el("h2", "Request " + t.ticket, box);
-          for (const { asset } of info.assets) {
+          el("h2", "Request " + info.ticket, box);
+          if (assetCursor)
+            btn(
+              "First proofs",
+              () => {
+                assetCursor = "";
+              },
+              box,
+            );
+          if (info.next)
+            btn(
+              "More proofs",
+              () => {
+                ticketCode = info.ticket;
+                assetCursor = info.next;
+              },
+              box,
+            );
+          if (!info.assets.length)
+            el("p", "No uploaded proofs on this page.", box);
+          for (const row of info.assets) {
+            const asset = row.asset;
             await image(asset, box);
             if (id !== epoch) return;
-            const r = info.releases.find(
-              (r) => r.ticket === t.ticket && r.asset === asset,
-            );
-            const args = { ticket: t.ticket, asset };
-            if (r?.suppressed) el("p", "Suppressed", box);
-            else if (r)
+            const args = { ticket: info.ticket, asset };
+            if (row.suppressed) el("p", "Suppressed", box);
+            else if (row.download !== null)
               btn("Suppress " + asset, () => api(path + "suppress", args), box);
             else {
-              const d = el(
+              const allow = el(
                 "input",
                 "",
                 el("label", "Allow download of " + asset, box),
               );
-              d.type = "checkbox";
+              allow.type = "checkbox";
               btn(
                 "Release " + asset,
-                () => api(path + "release", { ...args, download: d.checked }),
+                () =>
+                  api(path + "release", { ...args, download: allow.checked }),
                 box,
               );
             }
