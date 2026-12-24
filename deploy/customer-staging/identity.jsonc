@@ -1,0 +1,18 @@
+{
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shubhavele-customer-staging",
+      "database_id": "f6a095a4-8893-42f4-9729-595305cf0f9c",
+      "migrations_dir": "../../workers/application/migrations"
+    }
+  ],
+  "name": "shubhavele-identity-test",
+  "main": "identity.mjs",
+  "workers_dev": false
+}

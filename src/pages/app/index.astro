@@ -29,6 +29,10 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
         <a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a>
         <nav aria-label="Studio" class="studio-nav">
           {publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}
+          {publicBuild.target === STAGING_TARGET && process.env.SHUBHAVELE_PRIVATE_PILOT === '1' && <>
+            <a href="/desk/" id="studio-entry">Photo Studio</a>
+            <a href="/admin/" id="admin-entry">Super Admin</a>
+          </>}
           <button type="button" data-action="account" id="show-account" hidden>Account</button>
           <button type="button" data-action="sign-out" id="sign-out" hidden>Sign out</button>
         </nav>

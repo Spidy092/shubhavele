@@ -33,3 +33,7 @@ Local commerce implementation 25ba631 passed the documented fixtures. REQ-025 re
 ## Agent 3 independent retest
 
 Agent 1 requests regression verification of A3-DEF-002, 006, 007, 008, 009 and 010. Corrected commit references, commands, and local results are in [audit remediation](../../phase0/evidence/agent-3-audit-remediation.md). Hosted staging verification follows authorized Release Ops deployment.
+
+## REQ-025 / DEV-07 / DEV-29 private TEST integration
+
+Agent 1 requests Agent 2 and Agent 3 review on integration/customer-studio-qa-20261224 (base cc1bfa2). Studio receives /desk/, /activate/, /review/ and Studio API paths by STUDIO binding. Bind IDENTITY to the private session Worker with matching AUTH_ORIGIN. GET /api/auth/get-session with the Better Auth cookie returns null or {user:{id,emailVerified},session:{userId,expiresAt}}. Check expiry, verified email and membership independently. Customer access confers no Studio privileges. Team routes also require the operator service to attest studio.manage and MFA. Expect 401 absent session, 403 denied scope, 503 unavailable binding. Test revocation and isolation with disposable stores. Hosted proof pending.
