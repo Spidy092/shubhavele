@@ -90,10 +90,13 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const falseToken='ps1_'+('f'.repeat(64));
   const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1});
   assert.equal(pass.status,201);const grantResult=await pass.json();const token=grantResult.token;assert.equal(grantResult.reviewPath,'/review/?evaluation=1#review='+token);
-  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
+  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review/?evaluation=1',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
   assert.equal((await review('owner',token)).status,200);
   assert.equal((await review('other',token)).status,404);
   assert.equal((await review('owner',falseToken)).status,404);
+  const old=await production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+token}}),env);
+  assert.equal(old.status,404); // unslashed marked request is not a supported trial API URL
+
   assert.equal((await call('/review/?evaluation=1')).status,200);
   assert.equal((await call('/review/?evaluation=1',null,'other')).status,404);
   assert.equal((await call('/review/client.js')).status,200);
@@ -152,7 +155,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass))),x=>x.toString(16).padStart(2,'0')).join('');
   await exec(corrupt,'INSERT INTO photo_review_grants(id,token_digest,studio_id,gallery_id,version,role,created_by,expires_at) VALUES(?,?,?,?,?,?,?,?)','b-pass',digest,two,'b-gallery',1,'family',other,n+3600);
   assert.equal(await count(corrupt,'photo_studio_memberships'),2);
-  const response=await production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
+  const response=await production.fetch(new Request(base+'/api/review/?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
   assert.equal(response.status,503);
   assert.doesNotMatch(await response.text(),/B private/);
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);

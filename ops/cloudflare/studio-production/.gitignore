@@ -1,2 +1,8 @@
 # Contains restricted runtime bindings and owner subject. Never commit.
 .founder-*.wrangler.local.json
+
+# Private owner-evaluation generated manifests, receipts and build artifacts.
+.evaluation-*.wrangler.local.json
+.evaluation-*.receipt.local.json
+private-album-assets/
+evaluation-migrations/

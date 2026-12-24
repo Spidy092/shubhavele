@@ -6,7 +6,9 @@ function browser(){
  // Evaluation is a deliberately separate owner-authenticated lane; the
  // normal bearer-only recipient never sends the Studio account cookie.
  const evaluation=location.search==='?evaluation=1';
- const reviewPath=path=>'/api/review'+path+(evaluation?'?evaluation=1':'');
+ // Cloudflare exact routes do not match a query string; the owner-only
+ // slash-wildcard route must receive the canonical slash on the root API.
+ const reviewPath=path=>'/api/review'+(evaluation&&path===''?'/':path)+(evaluation?'?evaluation=1':'');
  const credentials=evaluation?'same-origin':'omit';
  try{const fragment=new URLSearchParams(location.hash.slice(1)),key=fragment.get('review');if(location.hash)history.replaceState(null,'',location.pathname+(evaluation?'?evaluation=1':''));if(key&&/^ps1_[0-9a-f]{64}$/.test(key))token=key;}catch{}
  // Opening another private pass in the same tab must discard the previous gallery and re-authorize.
