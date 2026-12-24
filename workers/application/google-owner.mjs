@@ -39,3 +39,15 @@ export function googleOwnerValidator(env) {
       subject.different===1 || (source.action==='sign-in' && subject.linked!==1))return denied;
   };
 }
+
+// The pinned Better Auth create hook invokes the adapter with forceAllowId=true.
+// Reserve one account primary key per local owner, independent of Google's sub.
+// The D1 primary key rejects concurrent attempts to attach distinct Google subjects.
+// Existing verified single links are left untouched. This applies only to new pilot
+// links; credential accounts and all non-pilot environments keep their normal IDs.
+export async function googleOwnerAccountId(data,env) {
+  if(data.providerId!=='google')return data;
+  if(data.userId!==env.GOOGLE_OWNER_USER_ID)return null;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.userId));
+  return {...data,id:'shv-google-owner-v1:'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')};
+}

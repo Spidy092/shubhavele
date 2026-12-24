@@ -1,6 +1,6 @@
 ## 24 December 2026 · Google private owner pilot candidate
 
-Default-off explicit Google linking for one existing verified owner; 25/25 local authentication and operator regressions. No real OAuth completion or public Google release claimed. See [evidence and release conditions](phase0/evidence/2026-12-24-owner-google-pilot.md).
+Default-off explicit Google linking for one existing verified owner; 26/26 local authentication and operator regressions. No real OAuth completion or public Google release claimed. See [evidence and release conditions](phase0/evidence/2026-12-24-owner-google-pilot.md).
 
 ## 24 December 2026 · Integration preview navigation
 

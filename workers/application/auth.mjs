@@ -1,4 +1,4 @@
-import { googlePolicy, googleOwnerValidator, isOwnerSession } from './google-owner.mjs';
+import { googlePolicy, googleOwnerValidator, isOwnerSession, googleOwnerAccountId } from './google-owner.mjs';
 import { betterAuth } from 'better-auth';
 import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter, hasNativeOperatorProof } from './operator-native-assurance.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
@@ -118,7 +118,10 @@ function createAuth(env, cfg, workerContext) {
       },
       storeAccountCookie: false,
     },
-    databaseHooks: { account: { create: { before: noProviderTokens }, update: { before: noProviderTokens } } },
+    databaseHooks: { account: { create: { before: async data => {
+      const account=cfg.googleOwnerPilot ? await googleOwnerAccountId(data,env) : data;
+      return account ? noProviderTokens(account) : false;
+    } }, update: { before: noProviderTokens } } },
   });
 }
 

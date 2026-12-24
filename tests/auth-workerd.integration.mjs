@@ -437,6 +437,26 @@ test('production owner pilot: explicit password-session link, Google return, no 
     assert.equal((await req('sign-out',{},stale)).status,200);const b=await stats();
     await reject(await finish(started,profile,stale),b);
   });
+  await t.test('concurrent explicit link callbacks cannot attach two Google subjects to one owner',async()=>{
+    await db.prepare('DELETE FROM auth_rate_windows').run();
+    const b=await stats();
+    const started=await Promise.all([begin('link-social',ownerCookie),begin('link-social',ownerCookie)]);
+    const claims=[{...profile,sub:'parallel-sub-a'},{...profile,sub:'parallel-sub-b'}];
+    const done=await Promise.all(started.map((r,i)=>finish(r,claims[i],ownerCookie)));
+    const ok=done.filter(r=>r.status===302&&new URL(r.headers.get('location'),web).href===web+'/app/');
+    assert.equal(ok.length,1,done.map(r=>r.status+' '+r.headers.get('location')).join(' '));
+    const rows=(await db.prepare("SELECT * FROM account WHERE userId=? AND providerId='google'").bind(owner).all()).results;
+    assert.equal(rows.length,1);
+    assert.match(rows[0].id,/^shv-google-owner-v1:[0-9a-f]{64}$/);
+    assert.ok(claims.some(x=>x.sub===rows[0].accountId));
+    const after=await stats();
+    assert.deepEqual(after,[b[0],b[1]+1,b[2],b[3],b[4]]);
+    for(const loser of claims.filter(x=>x.sub!==rows[0].accountId)){
+      await reject(await finish(await begin('sign-in/social'),loser),after);
+    }
+    // Only discard the disposable test fixture's link so the next test covers first-time linking independently.
+    await db.prepare("DELETE FROM account WHERE id=?").bind(rows[0].id).run();
+  });
   await t.test('owner connects without storing Google tokens and signs back into same user without admin proof',async()=>{
     // Independent case: reset only the synthetic rate windows in this disposable D1.
     await db.prepare('DELETE FROM auth_rate_windows').run();
