@@ -605,7 +605,7 @@ async function sessionFromBinding(request,env) {
 }
 const confirmedPurchase=async(db,ref,owner)=>!!await first(db,'SELECT 1 ok FROM photo_verified_purchases WHERE purchase_reference=? AND owner_subject=? AND active=1',ref,owner);
 const reviewHelpers={requireGallery,jsonBody,reject,notFound,json,assetId};
-export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot } = {}) {
+export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot, directoryPilot } = {}) {
   return {
     async fetch(request, env) {
       try {
@@ -616,11 +616,13 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
           if(!await first(env.DB,'SELECT 1 FROM photo_studio_memberships WHERE subject=? AND active=1',user.subject))notFound();
           return await env.ALBUM_UI.fetch(new Request(url.origin+url.pathname));
         }
+        const directory=env?.STUDIO_DIRECTORY==="enabled" && directoryPilot;
+        if(directory && request.method==="GET"){const page=directory.page(url.pathname);if(page)return page;}
         const albums=env?.STUDIO_ALBUM_PILOT==="enabled" && albumPilot;
         if(albums && request.method==="GET"){const page=albums.page(url.pathname);if(page)return page;}
         const events = env?.STUDIO_GUEST_PILOT==="enabled" && guestPilot;
         if(events && request.method==="GET"){const page=events.page(url.pathname);if(page)return page;}
-        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch,!!events); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch,!!events,!!directory); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -634,6 +636,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         const actor = identity.subject;
         const expectedActor=request.headers.get('x-studio-context');
         if(expectedActor!==null && expectedActor!==encodeURIComponent(actor))reject(403,'Account changed. Refresh access.');
+        if(directory && parts[1]==="directory")return await directory.api({request,db,actor,parts,url,all,first,json,reject,jsonBody,notFound,version});
         if(albums && parts[1]==="albums")return await albums.api({request,db,actor,env,parts,url,all,first,run,json,reject,jsonBody,notFound,subject,version});
         if(events && parts[1]==="events")return await events.api({request,db,actor,env,parts,url,all,first,run,json,reject,jsonBody,notFound});
         if (env.STUDIO_OPERATIONS==='enabled' && parts[1]==='assignments') return await operations(db,actor,request,parts,false);

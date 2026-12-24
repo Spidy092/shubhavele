@@ -190,8 +190,9 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false){
- const base=albumEnabled?html.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):html;
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false){
+ const initial=albumEnabled?html.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):html;
+ const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;
  const page=events?base.replace('</header>','<a href="/desk/events/">Guest releases</a></header>'):base;
  if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?page.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
 return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}

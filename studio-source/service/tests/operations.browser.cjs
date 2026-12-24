@@ -22,7 +22,9 @@ test(
     try {
       const modules = await Promise.all(
         [
+          "directory-entry.mjs",
           "worker.mjs",
+          "directory-pilot.mjs",
           "review.mjs",
           "images.mjs",
           "recipient.mjs",
@@ -31,7 +33,10 @@ test(
         ].map(async (p) => ({
           type: "ESModule",
           path: p,
-          contents: await fs.readFile(path.join(svc, p), "utf8"),
+          contents:
+            p === "directory-entry.mjs"
+              ? "import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';export default createPhotoStudioWorker({directoryPilot});"
+              : await fs.readFile(path.join(svc, p), "utf8"),
         })),
       );
       worker = new Miniflare(
@@ -46,6 +51,7 @@ test(
               r2Buckets: ["PROOFS"],
               bindings: {
                 STUDIO_REQUESTS: "enabled",
+                STUDIO_DIRECTORY: "enabled",
                 STUDIO_BOOKINGS: "enabled",
                 STUDIO_OPERATIONS: "enabled",
                 AUTH_ORIGIN: "https://team-identity.fixture.invalid",
@@ -89,6 +95,7 @@ test(
         "../proposed/0004_studio_requests.sql",
         "../proposed/0005_booking_history.sql",
         "../proposed/0006_studio_operations.sql",
+        "../proposed/0010_directory.sql",
       ]) {
         const sql = await fs.readFile(
           path.join(svc, "migrations", file),
@@ -451,6 +458,88 @@ test(
       assert.equal(
         await applicant.locator("#project option:checked").textContent(),
         "Wedding",
+      );
+      // Page a Studio directory, edit from two tabs, and recover an archive.
+      const projectId = await applicant.locator("#project").inputValue();
+      const clientId = await applicant.locator("#client").inputValue();
+      await db.batch(
+        Array.from({ length: 24 }, (_, i) =>
+          db
+            .prepare("INSERT INTO photo_projects VALUES(?,?,?,?,?)")
+            .bind("fixture-" + i, studio, clientId, "Ceremony " + i, "now"),
+        ),
+      );
+      await applicant.goto(origin + "/desk/");
+      await applicant.getByRole("link", { name: "Studio directory" }).click();
+      await click(applicant, "More records");
+      await applicant
+        .getByRole("button", { name: "Wedding", exact: true })
+        .waitFor();
+      await applicant.getByLabel("Search names").fill("Wedding");
+      await click(applicant, "Search directory");
+      await click(applicant, "Wedding");
+      const stale = await applicant.context().newPage();
+      await stale.goto(origin + "/desk/directory/");
+      await stale.getByLabel("Search names").fill("Wedding");
+      await click(stale, "Search directory");
+      await click(stale, "Wedding");
+      await applicant
+        .getByLabel("Project stage")
+        .selectOption("Awaiting approval");
+      await applicant.getByLabel("Deadline").fill("2032-12-10");
+      await applicant.getByLabel("Internal notes").fill("Fixture notes");
+      await applicant
+        .getByLabel("Deliverables, one per line")
+        .fill("[x] Proofs\n[ ] Album");
+      await click(applicant, "Save record");
+      await wait(applicant, "Record saved.");
+      await stale.getByLabel("Internal notes").fill("Obsolete draft");
+      await click(stale, "Save record");
+      await wait(stale, "A newer edit exists.");
+      await stale.close();
+      for (const width of [320, 360, 390, 768, 1024, 1440]) {
+        await applicant.setViewportSize({ width, height: 850 });
+        assert.ok(
+          await applicant.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          String(width),
+        );
+      }
+      await applicant.getByLabel("Archive project").check();
+      await click(applicant, "Save record");
+      await wait(applicant, "No matching records.");
+      await applicant.getByLabel("Project status").selectOption("Archived");
+      await click(applicant, "Wedding");
+      assert.equal(
+        await applicant.getByLabel("Internal notes").inputValue(),
+        "Fixture notes",
+      );
+      await applicant.getByLabel("Archive project").uncheck();
+      await click(applicant, "Save record");
+      await applicant.getByLabel("Project status").selectOption("");
+      await applicant
+        .getByRole("button", { name: "Wedding", exact: true })
+        .waitFor();
+      const denied = await second.evaluate(
+        async ({ studio, projectId }) =>
+          (
+            await fetch("/api/directory/" + studio + "/project/" + projectId, {
+              headers: { "x-studio-context": "studio-two-owner" },
+            })
+          ).status,
+        { studio, projectId },
+      );
+      assert.equal(denied, 404);
+      await applicant.getByLabel("Record type").selectOption("studio");
+      await applicant.getByLabel("Business name").fill("Fixture business");
+      await click(applicant, "Save record");
+      await wait(applicant, "Record saved.");
+      await applicant.reload();
+      await applicant.getByLabel("Record type").selectOption("studio");
+      assert.equal(
+        await applicant.getByLabel("Business name").inputValue(),
+        "Fixture business",
       );
       assert.deepEqual(errors, []);
     } finally {
