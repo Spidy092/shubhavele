@@ -143,6 +143,33 @@ test(
         p.evaluate(async (url) => (await fetch(url)).status, url);
       const noSession = await visit("no-session");
       assert.equal(await request(noSession, "/api/session"), 401);
+      const submit = async () => {
+        await applicant.getByLabel("Studio name").fill(label);
+        await click(applicant, "Request Studio access");
+      };
+      await applicant.route(
+        "**/api/studio-requests",
+        async (route) => {
+          const response = await route.fetch();
+          assert.equal(response.status(), 201);
+          await route.abort("failed");
+        },
+        { times: 1 },
+      );
+      await submit();
+      await wait(applicant, "Request confirmed after connection loss");
+      await click(applicant, "Withdraw request");
+      await wait(applicant, "Request withdrawn");
+      await submit();
+      await wait(applicant, "Request received");
+      const reviewer = await visit(subject);
+      await click(reviewer, "Decline request");
+      await wait(reviewer, "Request declined");
+      await reviewer.close();
+      await applicant.reload();
+      await wait(applicant, "Check your business name");
+      await applicant.getByText("Application history").click();
+      await wait(applicant, "· withdrawn");
       await applicant.getByLabel("Studio name").fill(label);
       await click(applicant, "Request Studio access");
       await wait(applicant, "Request received");
@@ -151,7 +178,33 @@ test(
       await click(op, "Approve purchase");
       await click(op, "Issue 24-hour link");
       const link = await op.getByLabel("Private activation link").inputValue();
+      const wrong = await visit("wrong-owner");
+      await wrong.goto(link);
+      await click(wrong, "Activate my studio");
+      await wait(wrong, "not available for this account");
+      await wrong.close();
+      await db
+        .prepare(
+          "UPDATE photo_owner_activations SET issued_at=unixepoch()-86401,expires_at=unixepoch()-1 WHERE generation=1",
+        )
+        .run();
       await applicant.goto(link);
+      await click(applicant, "Activate my studio");
+      await wait(applicant, "not available for this account");
+      await op.getByText("Check or replace an activation link").click();
+      await op.locator("#name").fill(label);
+      await op.locator("#owner").fill(owner);
+      await op.locator("#reference").fill(purchase);
+      await op.locator("#prepare button").click();
+      await wait(op, "previous link has expired");
+      await op.locator("#replace").check();
+      await click(op, "Replace previous link");
+      await op.locator("#link").waitFor();
+      const replacement = await op.locator("#link").inputValue();
+      assert.notEqual(replacement, link);
+      await op.goto(origin + "/desk/operations/");
+      await applicant.goto(replacement);
+      await applicant.waitForURL(origin + "/activate/");
       await click(applicant, "Activate my studio");
       await wait(applicant, "Studio is active");
       await applicant.goto(origin + "/desk/");

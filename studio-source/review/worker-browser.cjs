@@ -82,29 +82,40 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  // Exercise the photographer's actual interface against the same Worker. No authentication bypass is exposed in it.
  const own=await browser.newContext({viewport:{width:393,height:830},acceptDownloads:true});await own.addCookies([{name:'s',value:'owner',url:base,httpOnly:true,sameSite:'Strict'}]);const desk=await own.newPage();desk.setDefaultTimeout(15000);desk.on('pageerror',e=>errs.push(e.message));await desk.goto(base+'/desk/');await desk.waitForFunction(()=>document.querySelector('#status').textContent==='Private studio connected.');
  for(const [kind,text]of [['client','Second test household'],['project','Temple evening'],['gallery','Photographer E2E']]){await desk.locator('#new-'+kind).fill(text);await desk.locator('#add-'+kind).click();await desk.waitForFunction(([k,txt])=>document.querySelector('#'+k+' option:checked')?.text===txt&&!document.querySelector('#workspace').inert&&!document.querySelector('#studio-tools').hidden,[kind,text])}
- const originals=[png(20),png(35)];await desk.locator('#files').setInputFiles(originals.map(buffer=>({name:'IMG_identical.png',mimeType:'image/png',buffer})));await desk.locator('#upload').click();
+ const originals=[png(20),png(35)];await desk.locator('#files').setInputFiles(originals.map(buffer=>({name:'=SUM(1,2).png',mimeType:'image/png',buffer})));await desk.locator('#upload').click();
  await desk.waitForFunction(()=>document.querySelector('#status').textContent.includes('2 proofs ready'));assert(!await desk.locator('#export').isEnabled());
  await desk.locator('#role').selectOption('couple');await desk.locator('#issue').click();await desk.waitForFunction(()=>document.querySelector('#outlabel').hidden===false&&document.querySelector('#out').value.includes('#review='));
  const sent=new URL(await desk.locator('#out').inputValue());assert.equal(sent.origin,base);assert.equal(sent.pathname,'/review/');const generatedToken=new URLSearchParams(sent.hash.slice(1)).get('review');
  const recipient=await entry({token:generatedToken},393);await recipient.locator('.proof').nth(1).click();await recipient.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');recipient.once('dialog',d=>d.accept());await recipient.locator('#approve').click();await recipient.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
+ async function checkWidths(page) {
+   for(const width of [320,360,390,768,1024,1440]){
+     await page.setViewportSize({width,height:830});
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),page.url().split('#')[0]+' width '+width);
+   }
+   await page.setViewportSize({width:393,height:830});
+ }
+ await checkWidths(recipient);
+ await checkWidths(desk);
  await desk.locator('#refresh').click();await desk.waitForFunction(()=>!document.querySelector('#export').disabled);
- const [download]=await Promise.all([desk.waitForEvent('download'),desk.locator('#export').click()]);const manifest=JSON.parse(await fs.readFile(await download.path(),'utf8'));assert.equal(manifest.records.length,1);assert.equal(manifest.records[0].fileName,'IMG_identical.png');assert.equal(manifest.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(originals[1]).digest('hex'));assert(!paths.some(p=>p.includes('ps1_')));assert.deepEqual(errs,[]);assert(await desk.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const [download]=await Promise.all([desk.waitForEvent('download'),desk.locator('#export').click()]);const manifest=JSON.parse(await fs.readFile(await download.path(),'utf8'));assert.equal(manifest.records.length,1);assert.equal(manifest.records[0].fileName,'=SUM(1,2).png');assert.equal(manifest.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(originals[1]).digest('hex'));assert(!paths.some(p=>p.includes('ps1_')));assert.deepEqual(errs,[]);assert(await desk.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const [csvDownload]=await Promise.all([desk.waitForEvent('download'),desk.locator('#csv').click()]);
  const csv=await fs.readFile(await csvDownload.path(),'utf8');
  assert.ok(csv.includes(manifest.records[0].assetId)&&csv.includes('sourcePath'));
+ assert.ok(csv.includes("\"'=SUM(1,2).png\""));
  await desk.locator('#grants button').first().click();
  await desk.getByText('Pass revoked.').waitFor();
  const denied=await recipient.evaluate(async token=>(await fetch('/api/review',{headers:{Authorization:'Bearer '+token}})).status,generatedToken);
  assert.equal(denied,404);
  await desk.locator('#album-entry').click();
- await desk.getByLabel('Approved originals').setInputFiles({name:'IMG_identical.png',mimeType:'image/png',buffer:originals[0]});
+ await desk.getByLabel('Approved originals').setInputFiles({name:'=SUM(1,2).png',mimeType:'image/png',buffer:originals[0]});
  await desk.getByRole('button',{name:'Match originals & open editor'}).click();
  await desk.getByText(/Originals do not match/).waitFor();
- await desk.getByLabel('Approved originals').setInputFiles({name:'IMG_identical.png',mimeType:'image/png',buffer:originals[1]});
+ await desk.getByLabel('Approved originals').setInputFiles({name:'=SUM(1,2).png',mimeType:'image/png',buffer:originals[1]});
  await desk.getByRole('button',{name:'Match originals & open editor'}).click();
  await desk.locator('[data-input="photo"] option').nth(1).waitFor({state:'attached'});
  assert.equal(manifest.revision,2);
  await desk.locator('.al-inspect').getByText('Couple-approved selection · Gallery v'+manifest.revision).waitFor();
+ await checkWidths(desk);
  const field=id=>desk.locator('[data-input="'+id+'"]');
  await field('photo').selectOption(manifest.records[0].assetId);
  await desk.locator('.al-stage .al-frame img').first().waitFor();

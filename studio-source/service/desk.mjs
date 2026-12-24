@@ -279,19 +279,20 @@ function studioOffice() {
     if (list.length) {
       const latest = list[0];
       area.append(node("p", latest.name + " · " + latest.state));
+      if (list.length>1) {
+        const previous=node("details",""); previous.append(node("summary","Application history"));
+        for(const row of list.slice(1)) previous.append(node("p",row.name+" · "+row.state+" · "+new Date(row.submittedAt*1000).toLocaleDateString()));
+        area.append(previous);
+      }
       if (latest.state === "pending") {
         button(area, "Withdraw request", async () => {
           await api(mine + "/" + latest.id, { state: "withdrawn" });
           await intake();
           return "Request withdrawn.";
         });
-        return;
+        return latest;
       }
-      if (list.length>1) {
-        const previous=node("details",""); previous.append(node("summary","Application history"));
-        for(const row of list.slice(1)) previous.append(node("p",row.name+" · "+row.state+" · "+new Date(row.submittedAt*1000).toLocaleDateString()));
-        area.append(previous);
-      }
+      if(latest.state==="declined") area.append(node("p","Check your business name and purchase with the team before submitting a new request."));
       if (latest.state === "approved" && !session.studios.some(x=>x.id===latest.studioId))
         area.append(
           node(
@@ -308,7 +309,15 @@ function studioOffice() {
       target,
       '<label>Studio name<input name="name" required maxlength="160"></label><button>Request Studio access</button>',
       async (body) => {
-        await api(mine, body);
+        try {
+          await api(mine, body);
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error;
+          const result = await intake();
+          if (result?.state === "pending" && result.name === body.name.trim())
+            return "Request confirmed after connection loss. No need to submit again.";
+          throw error;
+        }
         await intake();
         return "Request received. The team will review your purchase.";
       },
@@ -321,6 +330,9 @@ function studioOffice() {
     ]);
     const team = $("team");
     team.replaceChildren(node("h2", "Purchase review"));
+    const recovery = node("a", "Check or replace an activation link");
+    recovery.href = "/activate/team/";
+    team.append(recovery);
     if (!rows.length) team.append(node("p", "No requests waiting."));
     for (const row of rows) {
       const block = node("section", "");
