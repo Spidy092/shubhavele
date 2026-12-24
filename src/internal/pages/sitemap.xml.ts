@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { includeInternalResearch } from '../lib/internal-research.mjs';
-import { templates } from '../templates/shared/catalogue';
-import { saveDates } from '../lib/save-dates';
+import { includeInternalResearch } from '../../lib/internal-research.mjs';
+import { templates } from '../../templates/shared/catalogue';
+import { saveDates } from '../../lib/save-dates';
 
 function escapeXml(value: string): string {
   return value
