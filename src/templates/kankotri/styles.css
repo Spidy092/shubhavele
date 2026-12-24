@@ -133,7 +133,10 @@
   .kan { --kan-pad: clamp(.9rem,4vw,1.5rem); }
   .kan-header .kan-kicker { font-size: .58rem; letter-spacing: .11em; }
   .kan-hero { grid-template-columns: 1fr; gap: 1rem; padding-block: 1.25rem; }
-  .kan-postcard { grid-row: 1; width: min(86%,26rem); justify-self: center; padding: .42rem; }
+  /* Keep the opening and its skip visible before the secondary postcard,
+     matching the DOM reading order and preserving the original artwork. */
+  .kan-paper { grid-row: 1; }
+  .kan-postcard { grid-row: 2; width: min(86%,26rem); justify-self: center; padding: .42rem; }
   .kan-postcard img { max-height: 16rem; aspect-ratio: 1.32; }
   .kan-postcard figcaption { font-size: 1rem; padding-bottom: .1rem; }
   .kan-letter { min-height: 22rem; }
