@@ -83,8 +83,44 @@ function start(){
   });
   window.addEventListener('pagehide',clearLocalPhotos);
   let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
+  let pendingMasked=false,sessionSuspended=false,sessionProbe=0;
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
-  const owner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
+  const panelOwner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
+  const owner=()=>sessionSuspended?'':panelOwner();
+  async function currentVerifiedOwner(){
+    const response=await fetch('/api/auth/get-session?disableCookieCache=true',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}});
+    if(!response.ok)return '';
+    const session=await response.json();
+    return session?.user?.emailVerified===true&&typeof session.user.id==='string'?session.user.id:'';
+  }
+  function maskPendingDraft(){
+    if(!view?.pending||pendingMasked)return;
+    pendingMasked=true;draft=empty();fill();
+  }
+  async function recheckPendingSession(){
+    if(!view?.pending||document.hidden)return;
+    const expected=view.pending.owner,probe=++sessionProbe;
+    // The normal app's cached identity is not authoritative after changing
+    // accounts in another tab. Hide account-bound content until verified.
+    sessionSuspended=true;maskPendingDraft();controls();
+    try{
+      const actual=await currentVerifiedOwner();
+      if(probe!==sessionProbe||!view?.pending||view.pending.owner!==expected)return;
+      if(actual===expected&&panelOwner()===expected&&!document.hidden){
+        sessionSuspended=false;
+        if(!busy)hydrate();
+      }
+    }catch{}finally{if(probe===sessionProbe)controls();}
+  }
+  function suspendPendingSession(){
+    ++sessionProbe;
+    if(view?.pending){sessionSuspended=true;maskPendingDraft();controls();}
+  }
+  window.addEventListener('focus',recheckPendingSession);
+  window.addEventListener('pagehide',suspendPendingSession);
+  window.addEventListener('pageshow',event=>{if(event.persisted)recheckPendingSession();});
+  document.addEventListener('visibilitychange',()=>document.hidden?suspendPendingSession():recheckPendingSession());
+
   const flag=(name,value)=>{$(name).disabled=value;};
   function alert(text=''){err.textContent=text;err.hidden=!text;}
   function note(text){if(status.textContent!==text)status.textContent=text;}
@@ -106,6 +142,7 @@ function start(){
   }
   function controls(){
     const mismatch=Boolean(view?.pending&&view.pending.owner!==owner());
+    if(mismatch)maskPendingDraft();
     locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
     flag('guest-fields',locked);flag('guest-section-fields',locked);flag('guest-ceremony-fields',locked);
     submit.disabled=mismatch||Boolean(saved);
@@ -212,7 +249,7 @@ function start(){
   }
   function hydrate(){
     if(storage){
-      try{view=read();conflict=false;unsaved=false;draft=view?.pending&&view.pending.owner!==owner()?empty():view?.draft||empty();fill();
+      try{view=read();if(!view?.pending)sessionSuspended=false;conflict=false;unsaved=false;pendingMasked=Boolean(view?.pending&&view.pending.owner!==owner());draft=pendingMasked?empty():view?.draft||empty();fill();
           note(view?.pending?'Account save pending':view?'Saved on this device':'Nothing saved yet.');}
       catch{storage=null;unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);alert('Couldn’t read the browser draft. It has not been changed.');}
     }else if(!view)note('Preview only · Browser storage unavailable. '+temporaryDraftWarning);
@@ -271,6 +308,7 @@ function start(){
     if(busy||claim.disabled)return;
     clearLocalPhotos();
     busy=true;controls();alert();
+    let receiptConfirmed=false;
     try{
       await sequence;
       const expectedOwnerId=owner();
@@ -290,28 +328,44 @@ function start(){
       if(!r.ok)fail('not_confirmed');
       const dto=await r.json();
       if(!validId(dto?.id)||!Number.isSafeInteger(dto.version)||dto.version<1||(dto.templateId??dto.draft?.templateId)!=='naadu')fail('not_confirmed');
-      await tx(()=>{
+      receiptConfirmed=true;
+      await tx(async()=>{
         const current=read();
-        if(!same(current,receiptView)||current?.pending?.requestId!==receiptView.pending.requestId||owner()!==expectedOwnerId)fail('account_changed');
+        if(!same(current,receiptView)||current?.pending?.requestId!==receiptView.pending.requestId)fail('account_changed');
+        // A real successful server receipt can arrive after sign-out/account
+        // switch in another tab. Keep the durable pending copy until this
+        // browser is confirmed as the same verified account again.
+        let liveOwner='';
+        try{liveOwner=await currentVerifiedOwner();}catch{}
+        if(liveOwner!==expectedOwnerId||panelOwner()!==expectedOwnerId||document.hidden){
+          sessionSuspended=true;maskPendingDraft();fail('account_changed');
+        }
+        sessionSuspended=false;
         storage.removeItem(key);
       });
-      view=null;draft=empty();fill();saved=dto.id;link.href='/app/?invitation='+encodeURIComponent(saved);link.hidden=false;
+      view=null;pendingMasked=false;draft=empty();fill();saved=dto.id;link.href='/app/?invitation='+encodeURIComponent(saved);link.hidden=false;
       note('Saved to your account');link.focus();
     }catch{
-      note('Account save not confirmed');
-      alert('Your draft is still on this device. If an account save started, retry with the same verified account.');
-    }finally{busy=false;controls();}
+      note(receiptConfirmed?'Confirm the same account to finish saving':'Account save not confirmed');
+      alert(receiptConfirmed?'The save returned a receipt, but this tab must verify the same account before clearing its local copy. Retry with that account.':'Your draft is still on this device. If an account save started, retry with the same verified account.');
+    }finally{
+      busy=false;
+      if(view?.pending&&pendingMasked&&owner()===view.pending.owner&&!sessionSuspended)hydrate();else controls();
+    }
   });
   let last=owner();
   root.addEventListener('guest-session',()=>{
+    ++sessionProbe;
+    sessionSuspended=false;
+    if(view?.pending){sessionSuspended=true;maskPendingDraft();}
     updateLocalPhotos();
     if(owner()!==last){saved='';link.hidden=true;}last=owner();
-    sequence.then(()=>{if(!busy){if(!unsaved||view?.pending)hydrate();else controls();}});
+    sequence.then(()=>{if(!busy){if(!unsaved||view?.pending)hydrate();else controls();}if(view?.pending)void recheckPendingSession();});
   });
   window.addEventListener('storage',e=>{
     if(e.key!==key||busy||!storage)return;
     sequence.then(()=>{
-      try{const next=read();if(next?.pending)hydrate();else{conflict=unsaved=true;note('Draft changed in another tab');alert('Reload before editing or saving this draft.');controls();}}
+      try{const next=read();if(next?.pending){sessionSuspended=true;hydrate();void recheckPendingSession();}else{conflict=unsaved=true;note('Draft changed in another tab');alert('Reload before editing or saving this draft.');controls();}}
       catch{alert('The browser draft could not be read.');}
     });
   });
