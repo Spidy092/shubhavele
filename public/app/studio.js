@@ -469,15 +469,16 @@ async function checkReturnedPayment({ requested = false } = {}) {
     document.removeEventListener('focusin', spontaneousFocus);
   }
 }
-async function loadSession() {
+async function loadSession(resolved) {
   const priorOwner = state.user?.id;
-  let result;
-  try { result = await api('/api/auth/get-session'); }
-  catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) throw error;
+  let result = resolved;
+  if (resolved === undefined) {
+    try { result = await api('/api/auth/get-session'); }
+    catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
   }
   state.user = result?.user?.id ? result.user : null;
   if (state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
+    clearCustomerDraftView();createNotice='';renderTemplateSelect();
     state.saveConflict = null;
     state.conflictRetained = null;
     renderSaveConflict();
@@ -530,7 +531,7 @@ async function loadSession() {
   }
   accountPanel(false);
   try { await loadInvites(); }
-  catch (e) { tell('error', publicError(e, 'Your invitations couldn’t be loaded.')); }
+  catch { /* explicit adjacent invitation-list error and retry */ }
   if (returnedOrder) {
     await checkReturnedPayment();
   } else if (initialInvite) {
@@ -555,23 +556,133 @@ function cloneDraft(data) {
   if(draft.templateId==='naadu') draft.ceremonies=Array.isArray(draft.ceremonies)?draft.ceremonies:[];
   return draft;
 }
+// The browser stores only the opaque per-account/tab creation intent, not
+// invitation content. The server remains the authority for idempotent replay.
+const createIntentKey = owner => 'shv:invitation-create-intent:v1:' + encodeURIComponent(owner);
+const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const createMemory = new Map();
+let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
+let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
+let scopeMask=null, scopeCheck=null;
+const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id : null;
+// On return to an ordinary signed-in dashboard, protect the previous account
+// while checking the current cookie. A same-account return keeps unsaved input
+// untouched; a changed account clears the old view before displaying anything.
+function clearCustomerDraftView() {
+  clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
+  inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;
+  $('draft-form').reset();$('section-list').replaceChildren();$('preview-list').replaceChildren();$('publication-link').replaceChildren();$('private-preview').removeAttribute('href');$('account-email').textContent='';
+  accountPanel(false);renderInvites();renderEditor();
+}
+function scopeControls() {
+  if(!$('customer-scope-check')){
+    const box=element('div','','studio-notice');box.id='customer-scope-check';box.hidden=true;
+    const note=element('p');note.id='customer-scope-status';note.setAttribute('role','status');box.append(note);
+    const retry=element('button','Retry account check','studio-button');retry.type='button';retry.id='customer-scope-retry';retry.hidden=true;retry.addEventListener('click',()=>void revalidateDashboardScope());box.append(retry);$('studio-boot').after(box);
+  }
+  return {box:$('customer-scope-check'),note:$('customer-scope-status'),retry:$('customer-scope-retry')};
+}
+function maskCustomerScope() {
+  if(!scopeMask){
+    const parts=[$('workspace'),$('account')];scopeMask={focus:document.activeElement,parts:parts.map(el=>({el,visibility:el.style.visibility,inert:el.inert,aria:el.getAttribute('aria-hidden')}))};
+    for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
+  }
+  const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
+}
+function unmaskCustomerScope(restoreFocus=true) {
+  if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
+    if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
+  }
+  show($('customer-scope-check'),false);
+}
+async function revalidateDashboardScope() {
+  const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
+  if(scopeCheck)return scopeCheck;
+  maskCustomerScope();
+  const job=(async()=>{
+    try{
+      const result=await api('/api/auth/get-session');
+      if(verifiedOwner()!==owner){unmaskCustomerScope(false);return false;}
+      if(result?.user?.id===owner&&result.user.emailVerified===true){unmaskCustomerScope(true);return true;}
+      clearCustomerDraftView();show($('workspace'),false);unmaskCustomerScope(false);
+      await loadSession(result??null);tell('status','Your account changed. Only the current account is shown.');return false;
+    }catch(error){
+      if(verifiedOwner()!==owner){unmaskCustomerScope(false);return false;}
+      if(error instanceof ApiError&&error.status===401){clearCustomerDraftView();show($('workspace'),false);unmaskCustomerScope(false);await loadSession(null);tell('status','Sign in again to continue.');return false;}
+      const {box,note,retry}=scopeControls();note.textContent='Could not verify your account. Your previous work is kept hidden until the check succeeds.';retry.hidden=false;show(box,true);return false;
+    }
+  })();scopeCheck=job;
+  try{return await job;}finally{if(scopeCheck===job)scopeCheck=null;}
+}
+function dashboardScopeEvent(){if(verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry)void revalidateDashboardScope();}
+window.addEventListener('focus',dashboardScopeEvent);
+window.addEventListener('pageshow',event=>{if(event.persisted)dashboardScopeEvent();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dashboardScopeEvent();else if(verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry)maskCustomerScope();});
+function newCreateIntentId() {
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+}
+function pendingCreate(owner = verifiedOwner()) {
+  if (!owner) return null;
+  if (createMemory.has(owner)) return createMemory.get(owner);
+  let saved = null;
+  try {
+    const v = JSON.parse(sessionStorage.getItem(createIntentKey(owner)) || 'null');
+    if (v && Object.keys(v).sort().join(',') === 'intentId,templateId' && typeof v.templateId === 'string' && v.templateId.length > 0 && v.templateId.length <= 100 && typeof v.intentId === 'string' && createIntentId.test(v.intentId)) saved = v;
+  } catch { /* a new intent must be persisted before sending */ }
+  createMemory.set(owner, saved); return saved;
+}
+function persistCreate(owner, intent) {
+  // A reload must not silently allocate another ID after an ambiguous write.
+  try { sessionStorage.setItem(createIntentKey(owner), JSON.stringify(intent)); }
+  catch { return false; }
+  createMemory.set(owner, intent); return true;
+}
+function clearCreate(owner) {
+  createMemory.set(owner, null);
+  try { sessionStorage.removeItem(createIntentKey(owner)); } catch { /* a residual marker only replays the same confirmed draft */ }
+}
+function createDashboardControls() {
+  const form = $('create-invite');
+  if (!$('create-intent-feedback')) {
+    const note = element('p', '', 'studio-small'); note.id = 'create-intent-feedback'; note.setAttribute('role', 'status'); form.append(note);
+    const retry = element('button', 'Retry loading designs', 'studio-button'); retry.id = 'catalogue-retry'; retry.type = 'button'; retry.hidden = true;
+    retry.addEventListener('click', async () => { if (catalogueStatus === 'loading') return; await loadCatalogue(); if (catalogueStatus === 'ready' && retry.hidden) $('template-select').focus(); else retry.focus(); });
+    form.append(retry); $('create-submit').setAttribute('aria-describedby', note.id);
+  }
+  return { note: $('create-intent-feedback'), retry: $('catalogue-retry') };
+}
 function renderTemplateSelect() {
-  const selector = $('template-select');
+  const selector = $('template-select'), submit = $('create-submit'), selected = selector.value, pending = pendingCreate();
+  const { note, retry } = createDashboardControls();
   selector.replaceChildren();
   if (!state.templates.length) {
-    selector.append(element('option', 'No designs available'));
+    const label = catalogueStatus === 'loading' ? 'Loading designs…' : catalogueStatus === 'error' ? 'Designs couldn’t be checked' : 'No designs available';
+    const option = element('option', label); option.value = ''; selector.append(option);
   } else {
-    const placeholder = element('option', 'Choose a design');
-    placeholder.value = '';
-    selector.append(placeholder);
+    const placeholder = element('option', 'Choose a design'); placeholder.value = ''; selector.append(placeholder);
     for (const t of state.templates) {
-      const option = element('option', t.name || t.title || t.label || t.id);
-      option.value = t.id;
-      selector.append(option);
+      const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id; selector.append(option);
     }
-    if (preferredTemplate && state.templates.some((t) => t.id === preferredTemplate)) selector.value = preferredTemplate;
+    const choice = state.templates.some(t=>t.id===selected) ? selected : preferredTemplate;
+    if (choice && state.templates.some(t=>t.id===choice)) selector.value = choice;
   }
-  $('create-submit').disabled = state.templates.length === 0;
+  if (pending) {
+    if (![...selector.options].some(o=>o.value===pending.templateId)) {const option=element('option', 'Pending selected design');option.value=pending.templateId;selector.append(option);}
+    selector.value = pending.templateId;
+  }
+  selector.disabled = !!pending || catalogueStatus !== 'ready' || createInFlight;
+  submit.textContent = createInFlight ? 'Checking draft…' : pending ? 'Check and open draft' : 'Create a draft';
+  submit.disabled = createInFlight || catalogueStatus !== 'ready' || !createIntentAvailable || (!pending && !state.templates.length);
+  retry.hidden = catalogueStatus === 'ready' && createIntentAvailable;
+  retry.disabled = catalogueStatus === 'loading' || createInFlight;
+  let text = createNotice;
+  if (catalogueStatus === 'loading') text = 'Checking available designs…';
+  else if (catalogueStatus === 'error') text = pending ? 'Could not load designs. Keep this pending draft attempt; retry the catalogue before checking it.' : 'Could not load designs. Retry the catalogue; no new draft was started.';
+  else if (!createIntentAvailable) text = 'Draft creation can’t be confirmed by this service. Retry when the account service is ready.';
+  else if (pending && !createInFlight) text = createNotice || 'A draft attempt is waiting for confirmation. Check and open that same draft; this will not start another.';
+  note.textContent = text; show(note, Boolean(text));
 }
 function updateCheckoutTerms(data) {
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
@@ -588,44 +699,66 @@ function updateCheckoutTerms(data) {
       ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
 }
 async function loadCatalogue() {
+  if (catalogueStatus === 'loading') return;
+  catalogueStatus = 'loading'; createIntentAvailable = false; renderTemplateSelect();
   try {
     const data = await api('/api/templates');
     const all = data?.templates;
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
+    createIntentAvailable = data?.invitationCreateIntentVersion === 1;
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
-    updateCheckoutTerms(data);
+    updateCheckoutTerms(data); catalogueStatus = 'ready';
   } catch (error) {
-    state.templates = [];
+    state.templates = []; catalogueStatus = 'error';
   }
-  renderTemplateSelect();
-  renderPublication();
-  renderPreviews();
+  renderTemplateSelect(); renderPublication(); renderPreviews();
+}
+function invitationListControls() {
+  if (!$('invite-list-feedback')) {
+    const box = $('invite-list').parentElement, note=element('p','','studio-small');note.id='invite-list-feedback';note.setAttribute('role','status');box.append(note);
+    const retry=element('button','Retry invitations','studio-button');retry.id='invite-list-retry';retry.type='button';retry.hidden=true;box.append(retry);
+    retry.addEventListener('click',async()=>{try{await loadInvites();}catch{/* inline retry state */}if(retry.hidden) { const list=$('invite-list'); (list.querySelector('button')||$('invite-list-title')).focus(); } else retry.focus();});
+    $('invite-list-title').tabIndex=-1;
+  }
+  return {note:$('invite-list-feedback'),retry:$('invite-list-retry')};
 }
 async function loadInvites() {
-  const data = await api('/api/invitations');
-  state.invites = Array.isArray(data) ? data : (data?.invitations || data?.items || []);
-  renderInvites();
+  const owner=verifiedOwner(); if (!owner) return false;
+  const generation=++inviteListRequest;
+  if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;}
+  inviteListStatus='loading'; renderInvites();
+  try {
+    const data = await api('/api/invitations',{headers:{'x-invitation-context':encodeURIComponent(owner)}});
+    if (owner!==verifiedOwner() || generation!==inviteListRequest) return false;
+    if(data?.ownerId!==owner){state.invites=[];throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
+    const items=data.invitations;if(!Array.isArray(items))throw new ApiError(502,{});
+    state.invites=items; inviteListStatus='ready'; renderInvites(); return true;
+  } catch(error) {
+    if (owner!==verifiedOwner()||generation!==inviteListRequest)return false;
+    if(error?.data?.error==='invitation_account_changed'||error?.status===401){state.invites=[];maskCustomerScope();void revalidateDashboardScope();}
+    inviteListStatus='error';renderInvites();throw error;
+  }
 }
 function renderInvites() {
-  const list = $('invite-list');
+  const list = $('invite-list'),{note,retry}=invitationListControls();
   list.replaceChildren();
-  if (!state.invites.length) {
-    list.append(element('li', 'No invitations yet.', 'studio-small'));
+  const current = inviteListOwner===verifiedOwner(), records=current?state.invites:[];
+  const stale=current&&inviteListStatus==='error';
+  note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):current&&inviteListStatus==='loading'?'Checking saved invitations…':'';
+  show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=inviteListStatus==='loading';
+  if (!records.length) {
+    if (current&&inviteListStatus==='ready') list.append(element('li','No invitations yet.','studio-small'));
     return;
   }
-  for (const item of state.invites) {
-    const id = valueId(item);
-    if (!id) continue;
+  for (const item of records) {
+    const id = valueId(item); if (!id) continue;
     const li = element('li');
     const b = element('button', plain(item.title || item.draft?.title) || 'Untitled invitation');
-    b.type = 'button';
-    b.dataset.action = 'open-invite';
-    b.dataset.id = id;
+    b.type = 'button'; b.dataset.action = 'open-invite'; b.dataset.id = id;
     if (state.inv?.id === id) b.setAttribute('aria-current', 'true');
-    li.append(b);
-    list.append(li);
+    li.append(b); list.append(li);
   }
 }
 async function selectInvitation(id, { order = null, force = false, focusEditor = !force } = {}) {
@@ -662,17 +795,48 @@ async function selectInvitation(id, { order = null, force = false, focusEditor =
 }
 async function createInvite(event) {
   event.preventDefault();
-  const form = event.currentTarget;
-  await busy($('create-submit'), async () => {
-    if (state.uploading || !(await ensureSaved())) return;
-    const templateId = plain(getForm(form).templateId);
-    if (!state.templates.some((t) => t.id === templateId)) return;
-    const result = unwrap(await api('/api/invitations', { method: 'POST', json: { templateId } }), 'invitation');
-    const id = valueId(result);
-    if (!id) throw new ApiError(502, {});
-    await loadInvites();
+  const owner=verifiedOwner();if(!owner||createInFlight||catalogueStatus!=='ready'||!createIntentAvailable)return;
+  const sameOwner=()=>verifiedOwner()===owner;
+  let pending=pendingCreate(owner);
+  const templateId=pending?.templateId||plain(getForm(event.currentTarget).templateId);
+  if(!pending&&!state.templates.some(t=>t.id===templateId))return;
+  createInFlight=true;createNotice='Checking this draft attempt…';clearNotices();renderTemplateSelect();
+  try {
+    if(state.uploading||!(await ensureSaved())||!sameOwner()){createNotice=pending?'Finish saving the open invitation, then check this same draft attempt.':'Finish saving the open invitation before starting a new draft.';return;}
+    const selectionAtStart=state.choosing;
+    if(!pending){
+      pending={intentId:newCreateIntentId(),templateId};
+      if(!persistCreate(owner,pending)){createNotice='A new draft was not started. This tab could not keep a retry reference. Enable browser session storage and try again.';return;}
+    }
+    // This new route cannot fall back to the legacy non-idempotent creation
+    // endpoint. Partial deployments and network failures remain unresolved.
+    const result=unwrap(await api('/api/invitations/create-intent',{method:'POST',json:{templateId:pending.templateId,createIntentId:pending.intentId,expectedOwnerId:owner}}),'invitation');
+    if(!sameOwner())return;
+    const id=valueId(result);
+    if(!id||result.createIntentId!==pending.intentId||result.templateId!==pending.templateId)throw new ApiError(502,{});
+    let fresh=false;
+    try{fresh=await loadInvites();}catch{/* explicit list recovery remains visible */}
+    if(!sameOwner())return;
+    if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
     await selectInvitation(id);
-  });
+    if(!sameOwner()||state.inv?.id!==id)return;
+    clearCreate(owner);createNotice='';
+    if(!fresh)tell('status','Your draft is open. Retry the invitation list to refresh the other saved drafts.');
+  }catch(error){
+    if(!sameOwner())return;
+    // A readback may refresh the list, but never guess which draft belongs to
+    // this attempt. Only a receipt for the same stable intent resolves it.
+    if(pending){const verified=await revalidateDashboardScope();if(verified&&sameOwner()){try{await loadInvites();}catch{/* inline list retry */}}}
+    if(!sameOwner())return;
+    const code=plain(error?.data?.error);
+    createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
+      ?'This draft attempt could not be confirmed. Sign in to the same verified account, then check it again.'
+      :'This draft attempt could not be confirmed. Check and open the same draft to recover it; this will not start another.';
+  }finally{
+    createInFlight=false;
+    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();}
+    else {createNotice='';renderTemplateSelect();}
+  }
 }
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
