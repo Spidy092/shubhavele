@@ -106,3 +106,61 @@ class StudioMigrationIntegrity(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid foreign keys"):
                 restore_disposable(poisoned, bad)
             self.assertFalse(bad.exists())
+
+    def test_restore_replay_keeps_revoked_media_and_staff_closed(self):
+        db = self.db
+        db.executescript("""
+            INSERT INTO photo_gallery_revisions VALUES
+              ('s1','g1',1,'[{"assetId":"a"}]','owner','now');
+            INSERT INTO photo_proofs VALUES('s1','g1','a','proof-fixture',1);
+            INSERT INTO photo_review_grants
+              (id,token_digest,studio_id,gallery_id,version,role,created_by,expires_at)
+              VALUES('pass','digest','s1','g1',1,'couple','owner',unixepoch()+300);
+            INSERT INTO photo_couple_final VALUES('s1','g1',1,'pass','["a"]','now');
+            INSERT INTO photo_events(code,studio_id,gallery_id,version,owner,until)
+              VALUES('event','s1','g1',1,'owner',unixepoch()+300);
+            INSERT INTO photo_guest_requests(code,guest,ticket) VALUES('event','guest','ticket');
+            INSERT INTO photo_guest_releases(ticket,asset,download) VALUES('ticket','a',1);
+            INSERT INTO photo_album_offers
+              (id,studio_id,gallery_id,version,edition,owner,recipient,storage_key,digest,until)
+              VALUES('album','s1','g1',1,1,'owner','client','album-fixture','digest',unixepoch()+300);
+            INSERT INTO photo_album_answers(id,decision,feedback) VALUES('album','approved','');
+            INSERT INTO photo_album_deliveries(id) VALUES('album');
+        """)
+        dump = "\n".join(db.iterdump())
+        event = "INSERT INTO photo_workspace_events(studio_id,revision,paused,actor,recorded) VALUES(?,?,?,?,?)"
+        pause = ("s1", 1, 1, "team", 1)
+        resume = ("s1", 2, 0, "team", 3)
+        revoke = "UPDATE photo_studio_memberships SET updated_at=? WHERE studio_id=? AND subject=? AND active=0"
+        staff_revocation = ("revoked-at-2", "s1", "staff")
+        db.execute(event, pause)
+        db.execute(revoke, staff_revocation)
+        db.execute(event, resume)
+
+        def access(connection):
+            queries = [
+                "SELECT active FROM photo_studio_memberships WHERE subject='staff'",
+                "SELECT revoked FROM photo_review_grants WHERE id='pass'",
+                "SELECT count(*) FROM photo_guest_visible WHERE code='event'",
+                "SELECT count(*) FROM photo_album_current WHERE id='album'",
+            ]
+            return tuple(connection.execute(query).fetchone()[0] for query in queries)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "quarantined.sqlite"
+            restore_disposable(dump, path)
+            with sqlite3.connect(path) as restored:
+                restored.execute("PRAGMA foreign_keys=ON")
+                # Keep this restored snapshot offline until trusted later events are applied.
+                self.assertEqual(access(restored), (1, 0, 1, 1))
+                restored.execute("BEGIN IMMEDIATE")
+                restored.execute(event, pause)
+                restored.execute(revoke, staff_revocation)
+                restored.execute(event, resume)
+                self.assertEqual(access(restored), access(db))
+                self.assertEqual(access(restored), (0, 1, 0, 0))
+                self.assertEqual(restored.execute("PRAGMA foreign_key_check").fetchall(), [])
+                self.assertEqual(restored.execute("SELECT count(*) FROM photo_album_deliveries").fetchone(), (1,))
+            with sqlite3.connect(path) as reopened:
+                self.assertEqual(access(reopened), (0, 1, 0, 0))
+                self.assertEqual(reopened.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
