@@ -2,7 +2,7 @@
 
 ## Ownership and Studio reconciliation
 
-Central work.csv incorporates the 16 status differences from the 59-item Studio queue at e6bde6b. GUEST01 and EDITOR01 now have the same owner as their linked requirements. Local implementation and delivery states reflect the Studio queue. All formal acceptance states remain open. Existing decision dependencies still govern integration.
+Central work.csv incorporates the 16 status differences from the 59-item Studio queue at e6bde6b. GUEST01 and EDITOR01 now have the same owner as their linked requirements. Agent 3’s validator reported zero status mismatches, zero defect-owner mismatches, and no missing tickets. All formal acceptance states remain open. Existing decision dependencies still govern integration.
 
 - [Studio queue at e6bde6b](https://github.com/Spidy092/shubhavele/blob/e6bde6bd6dc4747de4348fc9772b65c7237be8f1/studio-source/agent-2/queue.csv)
 - [Studio reconciliation and integration dependencies](https://github.com/Spidy092/shubhavele/blob/e6bde6bd6dc4747de4348fc9772b65c7237be8f1/studio-source/agent-2/agent-3-reconciliation.md)
@@ -30,7 +30,11 @@ Audit source 83e9db7 on agent3/quality-integration. Retest the following changes
 
 ### Studio verification
 
-e64d431 is an ancestor of the Studio head e6bde6b. Verified both revisions in separate temporary copies with the customer Worker sources. The identity, shared tenant/activation and Studio service suites passed 108 and 109 tests respectively. This includes a personal invitation retaining publication access after Studio withdrawal. A merge simulation with the newer Studio revision reported no conflicts. The branches remain separate pending independent review.
+e64d431 is an ancestor of the Studio head e6bde6b. Verified both revisions in separate temporary copies with the customer Worker sources. The identity, shared tenant/activation and Studio service suites passed 108 and 109 tests respectively. This includes a personal invitation retaining publication access after Studio withdrawal. A merge simulation with the newer Studio revision reported no conflicts. The latest Studio operations and staff browser journeys also passed in system Chromium.
+
+### Customer test results
+
+The latest build produced 42 public pages. Astro check reported zero errors and warnings, with 123 hints. The customer application suite passed 114 tests, and the foundation suite passed 117 checks. The TEST asset and gateway suites passed 11 cases. The original Agent 3 commerce reproduction asserts the faulty equality operator and now fails that assertion. Use the passing browser regression in tests/commerce-admin.test.mjs for the corrected behavior.
 
 ### Remaining work
 
