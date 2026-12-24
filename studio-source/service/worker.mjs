@@ -601,7 +601,7 @@ function validIdentity(identity) {
 
 // Inject only a trusted adapter that verifies a real identity and resolves teamAdmin server-side.
 // Never wire this directly to user-supplied headers, cookies, claims, or request bodies.
-async function sessionFromBinding(request,env) {
+export async function sessionFromBinding(request,env) {
  const cookie=request.headers.get('cookie');
  if(!cookie||cookie.length>8192||!env?.IDENTITY?.fetch||!env.DB||!env.AUTH_ORIGIN)return null;
  let origin;try{origin=new URL(env.AUTH_ORIGIN)}catch{return null}
