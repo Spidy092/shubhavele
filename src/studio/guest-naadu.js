@@ -52,8 +52,7 @@ function start(){
   photoInput.accept=LOCAL_IMAGE_ACCEPT;
   photoInput.addEventListener('change',async()=>{
     const files=[...photoInput.files];
-    photoInput.value='';
-    if(!files.length||!mayPickPhotos())return;
+    if(!files.length||!mayPickPhotos()){photoInput.value='';return;}
     const current=++photoVersion;
     photoDiscard.disabled=false;photoStatus.textContent='Checking sample photos…';
     try{
@@ -72,7 +71,12 @@ function start(){
         ['FILE_TOO_LARGE','TOTAL_BYTES_TOO_LARGE','DIMENSIONS_TOO_LARGE','TOTAL_PIXELS_TOO_LARGE'].includes(e.code)?
           'Choose smaller sample photos.':
           'Could not preview that selection. Choose still JPEG, PNG or WebP sample photos.';
-    }finally{if(current===photoVersion)photoDiscard.disabled=!photos.snapshot().length;}
+    }finally{
+      if(current===photoVersion){
+        photoInput.value='';
+        photoDiscard.disabled=!photos.snapshot().length;
+      }
+    }
   });
   photoDiscard.addEventListener('click',()=>{
     clearLocalPhotos();photoStatus.textContent='Sample photos discarded.';photoInput.focus();

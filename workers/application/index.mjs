@@ -1,3 +1,4 @@
+import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
@@ -13,6 +14,8 @@ import { getPublicationStatus, queuePublication, queueUnpublication, runPublicat
 import { boundedBody, imageInfo } from './media.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+const localQR=env=>env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
+ /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN);
 const asJSON=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const csp="default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; font-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
@@ -311,6 +314,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const issues=quote||resumeOnly?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?quote:null;
   return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+   ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
  }
  safeMutation(request,env);
@@ -331,6 +335,10 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
  if(commerce.enabled(env)){
+  if(path==='/api/account/orders' && read){
+   if(identity.emailVerified!==true)fail(403,'verification_required');
+   return asJSON(await commerce.accountOrders(env.DB,owner,url.searchParams.get('page')??'0'));
+  }
   if(path==='/api/subscription' && read && identity.emailVerified===true)
    return asJSON(await commerce.subscription(env.DB,owner));
   if(path==='/api/admin/commerce' || path==='/api/admin/commerce/dashboard'){
@@ -338,6 +346,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    const input=read?null:await json(request);
    await commerce.authorize(request,env,identity,read?'read':input.action);
    if(path.endsWith('/dashboard'))return commerce.dashboard();
+   if(read && url.searchParams.has('view'))return asJSON(await commerce.records(env.DB,url.searchParams));
    return asJSON(read?await commerce.overview(env.DB):await commerce.apply(env.DB,owner,input));
   }
  }
@@ -402,7 +411,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
  if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
  if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
- const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication)(?:/('+ID+'))?)?/?$'));
+ const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication|qr)(?:/('+ID+'))?)?/?$'));
  if(!m)return missing();
  const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
  if(!action&&read)return asJSON(invitationDTO(row));
@@ -454,6 +463,17 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const revision=await freeze(env,row,{checkout:true});
   return asJSON({...await payments.createPaymentOrder(env,{hostingOfferKey,invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name}),paymentMode:'sandbox'});
  }
+ if(action==='qr'&&!child&&read&&localQR(env)){
+  if(identity.emailVerified!==true)fail(403,'verification_required');
+  const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
+  if(p.state!=='live'||p.pending?.kind==='tombstone'||p.publicPath!=='/i/'+row.public_id+'/')return missing();
+  const svg=renderSVG(env.APP_ORIGIN+p.publicPath,{border:4,ecc:'M'});
+  return new Response(svg,{headers:{
+   'Content-Type':'image/svg+xml','Content-Disposition':'attachment; filename="invitation-qr.svg"',
+   'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
+   'Content-Security-Policy':"default-src 'none'; sandbox"
+  }});
+ }
  if(action==='publication'&&!child&&(read||method==='POST')){
   if(method==='POST'){
    const {generation}=await json(request);
@@ -461,7 +481,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   }
   const p=await getPublicationStatus(env,{ownerId:owner,invitationId:row.id});
   const paid=await stmt(env,'SELECT order_id FROM entitlements WHERE invitation_id=?',row.id).first();
-  return asJSON({...p,entitled:!!paid,url:p.publicPath??null,...(p.pending?.replaceable&&paid?{checkoutOrderId:paid.order_id}:{})});
+  return asJSON({...p,...(localQR(env)?{qrAvailable:true}:{}),entitled:!!paid,url:p.publicPath??null,...(p.pending?.replaceable&&paid?{checkoutOrderId:paid.order_id}:{})});
  }
  if(['publish','unpublish'].includes(action)&&method==='POST'){
   const {idempotencyKey:key,replacesFailedGeneration,draftVersion}=await json(request);

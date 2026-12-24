@@ -249,6 +249,8 @@ export async function createPaymentOrder(env, input, options = {}) {
     order = await first(DB, openOrderSql, invitationId);
   }
   if (!order) {
+    // Reconciliation can cross a sale boundary before insertion.
+    const saleTime = env.commerceSequence ? requestClock(options) : now;
     const orderId = "shv_" + crypto.randomUUID().replaceAll("-", "");
     await run(DB, `INSERT INTO payment_orders
       (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at${offer ? ',hosting_offer,hosting_days' : ''})
@@ -256,10 +258,13 @@ export async function createPaymentOrder(env, input, options = {}) {
       FROM invitations i JOIN revisions r ON r.invitation_id=i.id
       WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS
         (SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
-      ${env.commerceSequence ? "AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))" : ''}
+      ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
+        AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'
+          AND COALESCE(json_extract(terms,'$.validFrom'),0)<=?
+          AND COALESCE(json_extract(terms,'$.validUntil'),9007199254740991)>?)` : ''}
       ON CONFLICT DO NOTHING`,
     orderId, config.price, INR, PROVIDER, crypto.randomUUID(), now, now + ORDER_DURATION_MS,
-    ...(offer ? [offer.key, offer.days] : []), invitationId, ownerId, revisionId, ...(env.commerceSequence ? [env.commerceSequence] : []));
+    ...(offer ? [offer.key, offer.days] : []), invitationId, ownerId, revisionId, ...(env.commerceSequence ? [env.commerceSequence,env.commerceSequence,saleTime,saleTime] : []));
     order = await first(DB, openOrderSql, invitationId);
     if (!order) throw problem(409, env.commerceSequence ? "hosting_offer_changed" : "INVITATION_ALREADY_ENTITLED");
   }

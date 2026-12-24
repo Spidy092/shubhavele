@@ -1,3 +1,4 @@
+import {compatibleRevisionPins} from './template-version.mjs';
 // Development-only operator workflow. Payment and publication remain authoritative.
 const day = 86400000;
 const reject = (status,code) => { throw Object.assign(new Error(code), {status,code}); };
@@ -14,13 +15,18 @@ export function enabled(env) {
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN);
 }
 
-export async function checkoutEnvironment(env) {
+function available(terms,now) {
+  return (terms.validFrom == null || now>=terms.validFrom) &&
+    (terms.validUntil == null || now<terms.validUntil);
+}
+
+export async function checkoutEnvironment(env,now=Date.now()) {
   if (!enabled(env)) return env;
   const active = await env.DB.prepare(activeSQL).first();
-  if (active?.action !== 'activate') return {...env, TEST_HOSTING_OFFER:undefined, PAYMENT_PRICE_PAISA:undefined,
+  if (active?.action !== 'activate' || !available(JSON.parse(active.terms),now)) return {...env, TEST_HOSTING_OFFER:undefined, PAYMENT_PRICE_PAISA:undefined,
     retiredPrice:active ? String(JSON.parse(active.terms).amountPaisa) : undefined};
   const terms=JSON.parse(active.terms);
-  return {...env, PAYMENT_PRICE_PAISA:String(terms.amountPaisa), commerceSequence:active.seq,
+  return {...env, PAYMENT_PRICE_PAISA:String(terms.amountPaisa), commerceSequence:active.seq, saleEndsAt:terms.validUntil,
     TEST_HOSTING_OFFER:JSON.stringify({version:active.target,days:terms.days})};
 }
 
@@ -40,6 +46,60 @@ export async function authorize(request,env,user,action) {
     !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt<=Date.now()) deny();
 }
 
+// Return only current records. The audit window is intentionally independent.
+export async function records(db,params,now=Date.now()) {
+  const view=params.get('view'), page=params.get('page')??'0', q=params.get('q')??'';
+  valid(['offers','subscriptions','hosting','designs','orders'].includes(view) &&
+    /^(0|[1-9][0-9]{0,5})$/.test(page) && q.length<=128);
+  const source=view==='orders' ?
+    `SELECT o.id target,o.invitation_id invitation,o.revision_id revision,
+      o.amount_paisa amountPaisa,o.hosting_offer offer,o.hosting_days days,
+      o.state status,o.created_at deadline,
+      (SELECT COUNT(*) FROM payment_captures c WHERE c.order_id=o.id) captures,
+      EXISTS(SELECT 1 FROM entitlements e WHERE e.order_id=o.id AND e.invitation_id=o.invitation_id) entitled
+      FROM payment_orders o WHERE o.created_at<=?1` :
+    view==='designs' ?
+    `SELECT COALESCE(json_extract(r.snapshot,'$.templateId'),'Unknown') target,
+      json_extract(r.snapshot,'$._versions.template') template,
+      json_extract(r.snapshot,'$._versions.schema') schema,
+      json_extract(r.snapshot,'$._versions.renderer') renderer,
+      COUNT(*) sites, COUNT(*) FILTER (WHERE l.expires_at<=?1) expired
+      FROM publication_live l LEFT JOIN revisions r
+        ON r.id=l.revision_id AND r.invitation_id=l.invitation_id
+      WHERE l.kind='live' GROUP BY 1,2,3,4` :
+    view==='hosting' ?
+    `SELECT invitation_id target, generation, expires_at deadline,
+      CASE WHEN expires_at<=?1 THEN 'expired' ELSE 'live' END status
+      FROM publication_live WHERE kind='live' AND expires_at IS NOT NULL` :
+    view==='subscriptions' ?
+    `SELECT substr(target,9) target, json_extract(terms,'$.until') deadline,
+      CASE WHEN action='cancel' THEN 'cancelled'
+        WHEN json_extract(terms,'$.until')<=?1 THEN 'expired'
+        WHEN action='suspend' THEN 'suspended' ELSE 'active' END status
+      FROM commerce_events WHERE seq IN
+        (SELECT MAX(seq) FROM commerce_events WHERE target GLOB 'account:*' GROUP BY target)` :
+    `SELECT target,terms,CASE WHEN action='activate' AND seq<>(SELECT MAX(seq)
+      FROM commerce_events WHERE action IN ('activate','retire')) THEN 'superseded'
+      WHEN action IN ('activate','approve') AND json_extract(terms,'$.validUntil')<=?1 THEN 'expired'
+      WHEN action='approve' AND json_extract(terms,'$.validFrom')>?1 THEN 'upcoming'
+      ELSE action END status, created_at deadline
+      FROM commerce_events WHERE created_at<=?1 AND seq IN
+        (SELECT MAX(seq) FROM commerce_events WHERE target GLOB 'test-*' GROUP BY target)`;
+  const order=view==='orders' ? 'deadline DESC' : view==='designs' ? 'target,template,schema,renderer' : view==='offers' ? "status='submit' DESC,deadline DESC" :
+    "status IN ('expired','cancelled'),deadline";
+  const [head,rows]=await db.batch([
+    db.prepare('SELECT COALESCE(MAX(seq),0) AS sequence FROM commerce_events'),
+    db.prepare(`SELECT * FROM (${source}) WHERE instr(target,?2)>0
+      ORDER BY ${order},target LIMIT 21 OFFSET ?3`).bind(now,q,Number(page)*20)
+  ]);
+  if(view==='designs') {
+    for (const row of rows.results) {
+      row.status=compatibleRevisionPins({templateId:row.target,_versions:row})?'Pinned':'Review required';
+    }
+  }
+  return {sequence:head.results[0].sequence,records:rows.results.slice(0,20),more:rows.results.length>20};
+}
+
 export async function overview(db) {
   const now=Date.now();
   const [active,events,counts]=await db.batch([
@@ -53,8 +113,26 @@ export async function overview(db) {
       (SELECT COUNT(*) FROM publication_live WHERE kind='live' AND expires_at<=?) AS expiredSites
       FROM current_events`).bind(now,now)
   ]);
-  return {active:active.results[0]?.action==='activate'?active.results[0]:null,events:events.results,
+  return {active:active.results[0]?.action==='activate' && available(JSON.parse(active.results[0].terms),now)?active.results[0]:null,events:events.results,
     counts:counts.results[0],sequence:events.results[0]?.seq??0};
+}
+
+export async function accountOrders(db,owner,page,now=Date.now()) {
+  valid(/^(0|[1-9][0-9]{0,5})$/.test(page));
+  // Only the entitled order can report the current publication for this invitation.
+  const {results}=await db.prepare(`SELECT o.id orderId,o.amount_paisa amountPaisa,o.currency,
+    o.created_at createdAt,o.state status,o.hosting_days days,i.template_id template,
+    CASE WHEN e.order_id IS NULL THEN NULL
+      WHEN l.kind='tombstone' THEN 'withdrawn'
+      WHEN l.kind IS NULL THEN 'unpublished'
+      WHEN l.expires_at<=? THEN 'expired' ELSE 'live' END hosting,
+    l.expires_at hostingEndsAt
+    FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+    LEFT JOIN entitlements e ON e.order_id=o.id AND e.invitation_id=i.id
+    LEFT JOIN publication_live l ON l.invitation_id=e.invitation_id
+    WHERE i.owner_id=? ORDER BY o.created_at DESC,o.id DESC LIMIT 11 OFFSET ?`)
+    .bind(now,owner,Number(page)*10).all();
+  return {orders:results.slice(0,10),more:results.length>10};
 }
 
 export async function subscription(db,id,now=Date.now()) {
@@ -68,7 +146,8 @@ export async function subscription(db,id,now=Date.now()) {
       AND json_extract(terms,'$.from')<=? AND json_extract(terms,'$.until')>? ORDER BY seq DESC LIMIT 1`)
       .bind('account:'+id,now,now).first();
     if(!current) return {state:'scheduled',...terms};
-    return {...JSON.parse(current.terms),until:terms.until,state};
+    const period=JSON.parse(current.terms);
+    return {...period,periodEndsAt:period.until,until:terms.until,state};
   }
   return {...terms,state};
 }
@@ -97,10 +176,17 @@ export async function apply(db,actor,input,now=Date.now()) {
       const {amountPaisa,days,subscriptionDays}=source ?? input;
       valid(Number.isInteger(amountPaisa) && amountPaisa>=100 && amountPaisa<=100000000 && isDays(days)
         && (subscriptionDays===null || isDays(subscriptionDays)));
-      terms={amountPaisa,days,subscriptionDays,author:actor,...(source?{source:input.source}:{})};
+      // Copy prices and durations only. A replacement needs its own sale window.
+      const {validFrom,validUntil}=input;
+      for(const time of [validFrom,validUntil]) {
+        valid(time===undefined || (Number.isSafeInteger(time) && time>=0 && time<=253402300799999));
+      }
+      valid(validUntil===undefined || (validUntil>now && (validFrom===undefined || validFrom<validUntil)));
+      terms={amountPaisa,days,subscriptionDays,validFrom,validUntil,author:actor,...(source?{source:input.source}:{})};
     } else {
       if(!prior || prior.action!==({submit:'draft',approve:'submit',activate:'approve',retire:'activate'})[action]) conflict();
       terms=JSON.parse(prior.terms);
+      if(action==='activate' && !available(terms,now)) conflict();
       if(action==='approve' && [prior.actor,terms.author].includes(actor)) reject(403,'independent_review_required');
       if(action==='retire' && active?.target!==target) conflict();
     }
@@ -115,7 +201,7 @@ export async function apply(db,actor,input,now=Date.now()) {
     if(action==='subscribe'){
       if(active?.action!=='activate' || active.target!==input.offer) conflict();
       const {subscriptionDays}=JSON.parse(active.terms);
-      if(!subscriptionDays) conflict();
+      if(!subscriptionDays || !available(JSON.parse(active.terms),now)) conflict();
       if(!await db.prepare('SELECT id FROM user WHERE id=? AND emailVerified=1').bind(target).first()) conflict();
       const deadline=prior ? JSON.parse(prior.terms).until : 0;
       if(prior?.action==='suspend' && deadline>now) conflict();
@@ -177,6 +263,14 @@ button{cursor:pointer}
 <p>Fictional accounts only. Changes do not charge customers.</p>
 <section class="studio-card"><h2>Current offer</h2><p id="current"></p>
 <p id="counts"></p><button class="studio-button" id="refresh">Refresh records</button></section>
+<section class="studio-card"><h2>Current records</h2>
+<form class="studio-form" id="search">
+<label>View<select id="view"><option value="offers">Offers · review first</option>
+<option value="subscriptions">Subscriptions</option><option value="hosting">Hosting</option><option value="orders">Order history</option><option value="designs">Published design versions</option></select></label>
+<label>Filter by ID<input id="query" maxlength="128"></label>
+<button class="studio-button">Search</button></form>
+<p id="result" role="status"></p><ul id="records"></ul>
+<button id="prev" disabled>Previous</button> <button id="next" disabled>Next</button></section>
 <section class="studio-card"><h2>Record a change</h2>
 <form id="command" class="studio-form">
 <label>Action<select name="action">
@@ -187,6 +281,8 @@ button{cursor:pointer}
 <option value="cancel">Cancel test subscription immediately</option><option value="renew">Renew last published revision</option>
 </select></label>
 <label><span id="target-label">Offer version</span><input name="target" required maxlength="128"></label>
+<label data-for="draft">Earliest manual activation (UTC, optional)<input name="validFrom" type="datetime-local"></label>
+<label data-for="draft">Stop new sales at (UTC, optional)<input name="validUntil" type="datetime-local"></label>
 <label data-for="draft">Price in paise (INR)<input name="amountPaisa" type="number" min="100" max="100000000"></label>
 <label data-for="draft">Hosting days from payment<input name="days" type="number" min="1" max="36500"></label>
 <label data-for="draft">Copy previously active version (optional, overrides terms)<input name="source"></label>

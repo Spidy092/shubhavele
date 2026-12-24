@@ -7,7 +7,7 @@
 .studio-wordmark img{width:1.75rem;height:1.75rem;object-fit:contain}
 .studio-nav,.studio-actions,.studio-link-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}
 .studio-nav a,.studio-nav button,.studio-link-buttons button{display:inline-flex;align-items:center;min-height:44px;padding:.2rem .35rem;border:0;background:transparent;text-decoration:underline;text-underline-offset:.2em;color:var(--ink);font-size:.92rem}
-.studio-main{padding-block:clamp(1.85rem,4vw,4rem)}
+.studio-main{min-block-size:calc(100svh - 9rem);padding-block:clamp(1.85rem,4vw,4rem)}
 .studio-intro{max-width:46ch;margin-bottom:1.75rem}
 .studio-intro h1{font-size:clamp(3rem,8vw,5.6rem);margin:.45rem 0 .8rem}
 .studio-intro p:not(.eyebrow),.studio-card p,.studio-small{color:var(--muted)}

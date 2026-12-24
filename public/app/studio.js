@@ -268,10 +268,52 @@ async function authSubmit(e) {
     }
   });
 }
+let historyRequest=0;
+function resetOrders() {
+  historyRequest++;
+  $('account-orders').replaceChildren();
+  $('orders-message').textContent='';
+  show($('orders-back'),false);
+  show($('orders-next'),false);
+}
+async function loadOrders(page=0) {
+  resetOrders();
+  const request=historyRequest, user=state.user;
+  if (!user?.emailVerified || !state.features.testSubscriptionsEnabled) return;
+  $('orders-message').textContent='Loading orders…';
+  try {
+    const data=await api('/api/account/orders?page='+page);
+    if (request!==historyRequest || user!==state.user) return;
+    const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+    for (const order of data.orders) {
+      const item=document.createElement('li');
+      const fields=[formatTime(order.createdAt),order.template,money.format(order.amountPaisa/100),
+        order.status.replaceAll('_',' '),order.days && order.days+' hosting days purchased',
+        order.hosting && 'Publication '+order.hosting,
+        order.hostingEndsAt && (order.hosting==='expired'?'Expired ':'Hosting ends ')+formatTime(order.hostingEndsAt),
+        'Order '+order.orderId];
+      item.textContent=fields.filter(Boolean).join(' · ');
+      $('account-orders').append(item);
+    }
+    $('orders-message').textContent=data.orders.length?'Page '+(page+1):'No orders found.';
+    show($('orders-back'),page>0);
+    show($('orders-next'),data.more);
+    $('orders-back').onclick=()=>loadOrders(page-1);
+    $('orders-next').onclick=()=>loadOrders(page+1);
+  } catch {
+    if (request===historyRequest && user===state.user) {
+      resetOrders();
+      $('orders-message').textContent='Order history unavailable. Try again.';
+    }
+  }
+}
+$('orders-load').onclick=()=>loadOrders();
 let subscriptionRequest = 0;
 function accountPanel(visible) {
   const request = ++subscriptionRequest;
   const user = state.user;
+  resetOrders();
+  show($('order-history'),Boolean(visible && user?.emailVerified && state.features.testSubscriptionsEnabled));
   const status = $('subscription-status');
   status.textContent = '';
   show(status, false);
@@ -279,11 +321,18 @@ function accountPanel(visible) {
     void api('/api/subscription').then(data => {
       if (request !== subscriptionRequest || state.user !== user) return;
       const label = data.state === 'active' ? 'Active until ' + new Date(data.until).toUTCString()
-        : data.state === 'suspended' ? 'Suspended' : data.state === 'scheduled' ? 'Scheduled'
-        : data.state === 'expired' ? 'Expired' : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
-      status.textContent = 'TEST subscription · ' + label + '. Invitation hosting is separate.';
+        : data.state === 'suspended' ? 'Suspended · term ends ' + new Date(data.until).toUTCString()
+        : data.state === 'scheduled' ? 'Scheduled for ' + new Date(data.from).toUTCString()
+        : data.state === 'expired' ? 'Expired on ' + new Date(data.until).toUTCString() : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
+      const extension = data.periodEndsAt < data.until
+        ? ' Current period ends ' + new Date(data.periodEndsAt).toUTCString() + '. An extension is recorded.' : '';
+      status.textContent = 'TEST subscription · ' + label + '.' + extension + ' Invitation hosting is separate.';
       show(status, true);
-    }).catch(() => {});
+    }).catch(() => {
+      if (request !== subscriptionRequest || state.user !== user) return;
+      status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
+      show(status, true);
+    });
   }
   show($('account'), visible);
   if (visible) $('account').focus();
@@ -411,7 +460,7 @@ async function loadSession() {
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
     state.paymentCheckNeedsRetry = false;
-    show($('account'), false);
+    accountPanel(false);
     show($('editor'), false);
     setAuthMode(resetRequested ? 'reset' : 'signin', false);
     if (oauthError) tell('error', 'Google sign-in couldn’t be completed. Try again or use email if available.');
@@ -479,17 +528,11 @@ function renderTemplateSelect() {
   }
   $('create-submit').disabled = state.templates.length === 0;
 }
-async function loadCatalogue() {
-  try {
-    const data = await api('/api/templates');
-    const all = data?.templates;
-    const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
-    state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
-    state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
-    state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
+function updateCheckoutTerms(data) {
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.resumeOnly = data?.resumeOnly === true;
     state.features.testSubscriptionsEnabled = data?.testSubscriptionsEnabled === true;
+    state.features.saleEndsAt = data?.saleEndsAt;
     state.features.hostingOffer = data?.hostingOffer;
     if (data?.hostingOffer) {
       const plan = $('hosting-plan');
@@ -498,6 +541,16 @@ async function loadCatalogue() {
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
       ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
+}
+async function loadCatalogue() {
+  try {
+    const data = await api('/api/templates');
+    const all = data?.templates;
+    const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
+    state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
+    state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
+    state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
+    updateCheckoutTerms(data);
   } catch (error) {
     state.templates = [];
   }
@@ -1598,6 +1651,9 @@ function renderPublication() {
   $('sandbox-price').textContent = price
     ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  if (selectPlan && state.features.saleEndsAt) {
+    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
+  }
   show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
@@ -1621,6 +1677,12 @@ function renderPublication() {
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
   if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
+  if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
+    const qr=element('a','Download invitation QR');
+    qr.href=invitePath(inv.id)+'/qr';
+    qr.download='invitation-qr.svg';
+    list.lastElementChild.append(qr);
+  }
   const checkoutOrder = matches ? orderId(state.order) : '';
   if (/^shv_[a-f0-9]{32}$/.test(checkoutOrder)) {
     const path = '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
@@ -1745,6 +1807,22 @@ async function checkout(event) {
         setCheckoutPhoneError('Enter a 10-digit phone number. You can include +91.');
         const active = document.activeElement;
         if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
+        return;
+      }
+      if (confirmedNoOrder && error instanceof ApiError && error.data.error === 'hosting_offer_changed') {
+        updateCheckoutTerms(null);
+        renderPublication();
+        try {
+          const catalogue=await api('/api/templates');
+          if (state.inv !== inv) return;
+          updateCheckoutTerms(catalogue);
+          renderPublication();
+          tell('error', state.features.checkoutEnabled
+            ? 'The offer changed. Review the updated price and choose a plan again.'
+            : 'This offer has ended. No order was placed.');
+        } catch {
+          if (state.inv === inv) tell('error','Could not refresh pricing. Reload before placing an order.');
+        }
         return;
       }
       const canFixPhoto = confirmedNoOrder
