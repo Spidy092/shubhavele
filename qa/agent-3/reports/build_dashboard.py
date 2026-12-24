@@ -168,7 +168,7 @@ document.getElementById('cards').innerHTML = [
   ['Impl (Register)', `${{a1.local_implementation?.Partial ?? 0}} Partial`, `${{a1.local_implementation?.Pending ?? 0}} Pending · 0 Accepted`],
   ['A1↔A2 Drift', DATA.traceability.a1_a2_status_drift_count ?? 0, 'Rows differing work.csv vs queue.csv'],
   ['Scenarios', `${{t.scenarios_passed_in_register ?? 0}} / ${{t.scenarios_total ?? 0}}`, `${{t.scenarios_not_run_in_register ?? 0}} Not run in register`],
-  ['Defects (A3)', DATA.defects.length, `P0: ${{DATA.defects.filter(d=>d.severity==='P0').length}} · P1: ${{DATA.defects.filter(d=>d.severity==='P1').length}} · P2: ${{DATA.defects.filter(d=>d.severity==='P2').length}} · P3: ${{DATA.defects.filter(d=>d.severity==='P3').length}}`],
+  ['Defects (A3)', `${{DATA.defects.filter(d=>d.status!=='Closed').length}} Open`, `${{DATA.defects.filter(d=>d.status==='Closed').length}} Closed · Open P1: ${{DATA.defects.filter(d=>d.status!=='Closed'&&d.severity==='P1').length}} · P2: ${{DATA.defects.filter(d=>d.status!=='Closed'&&d.severity==='P2').length}}`],
   ['Templates (37)', `${{tm.clean_pass ?? 0}} / ${{tm.total_designs ?? 0}}`, `${{tm.with_issues ?? 0}} flagged · ${{tm.overflow_failures ?? 0}} overflow`],
   ['DB Checks', `${{db.passed ?? 0}} / ${{db.total_checks ?? 0}}`, `${{db.failed ?? 0}} adversarial failures`],
   ['Axe A11y', ax.total_axe_violation_rules ?? 0, `${{ax.routes_with_axe_violations ?? 0}}/${{ax.routes_audited ?? 0}} routes w/ rule flags`],

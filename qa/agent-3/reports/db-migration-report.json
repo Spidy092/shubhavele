@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-24T09:39:38.123744+00:00",
+  "generated_at": "2026-12-24T09:47:47.348633+00:00",
   "integration_root": "/home/antigravity/Spidy092/shubhavele-integration",
   "summary": {
     "total_checks": 40,
-    "passed": 37,
-    "failed": 3
+    "passed": 39,
+    "failed": 1
   },
   "databases": [
     {
@@ -216,8 +216,8 @@
         },
         {
           "test": "studio 0006 ADVERSARIAL: photo_paused view reflects actual paused=1 even when max(revision) is even (2)",
-          "passed": false,
-          "detail": "EXPECTED s2 in photo_paused (latest row paused=1, rev=2); GOT None -- BUG: view uses max(revision)%2=1 instead of latest paused column!"
+          "passed": true,
+          "detail": "EXPECTED s2 in photo_paused (latest row paused=1, rev=2); GOT ('s2',) -- BUG: view uses max(revision)%2=1 instead of latest paused column!"
         },
         {
           "test": "studio 0010: reject cross-tenant client card insert",
@@ -226,8 +226,8 @@
         },
         {
           "test": "studio 0010 ADVERSARIAL: reject UPDATE repointing directory card to foreign studio_id",
-          "passed": false,
-          "detail": "BUG: photo_card_target trigger only fires BEFORE INSERT, not BEFORE UPDATE; UPDATE succeeded and created cross-tenant card ('s2','client','c1')!"
+          "passed": true,
+          "detail": "Directory target unavailable"
         },
         {
           "test": "studio: dump/restore raw order (FK=ON)",
