@@ -97,3 +97,47 @@ a[href="/product-readiness/"]{display:inline-flex;align-items:center;min-height:
 .guest-preview-controls h3{margin:0;scroll-margin-top:.75rem}
 .guest-preview-controls p{margin:0}
 .guest-preview-controls h3:focus{outline:2px solid currentColor;outline-offset:3px;border-radius:.1rem}
+
+/* The account-only entry is one focused task. Retain the approved paper/ink
+   palette, wordmark, warning copy and all JS-owned visibility/permissions.
+   Never restyle the signed-in layout, locked entry, or active guest editor. */
+@supports selector(:has(*)){
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden]))){
+    max-width:34rem;padding-block:clamp(1.1rem,3vw,2.2rem)
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>.studio-intro{
+    max-width:none;margin-bottom:1rem
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>.studio-intro h1{
+    font-size:clamp(2.35rem,5vw,3.6rem);margin:.35rem 0 .55rem
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth{
+    max-width:none;padding:clamp(1rem,3vw,1.65rem)
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth #google-sign-in{
+    width:100%;margin-top:.65rem
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth .studio-link-buttons{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .6rem;
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth .studio-link-buttons:has(button:not([hidden])){
+    border-top:1px solid var(--line);margin-top:.75rem;padding-top:.25rem
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth:has(#auth-form[hidden]) #google-sign-in:not([hidden]):not(:disabled){
+    background:var(--ink);color:#fffaf3
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth:has(#auth-form[hidden]) #google-sign-in:not([hidden]):not(:disabled):hover{
+    background:#623343
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth .studio-link-buttons button{
+    min-width:0;justify-content:flex-start;padding-inline:0;text-align:left;line-height:1.35;
+    text-wrap:balance;overflow-wrap:anywhere
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth .studio-link-buttons [data-auth-mode="verify"],
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth .studio-link-buttons [data-auth-mode="signin"]{
+    grid-column:1/-1
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden])))>#auth #auth-result:not(:empty){
+    border-left:2px solid var(--ink);padding:.55rem .75rem;margin-top:.65rem;background:#f5eee1
+  }
+}
