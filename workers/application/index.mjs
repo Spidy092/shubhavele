@@ -126,7 +126,8 @@ async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
   WHERE NOT EXISTS(SELECT 1 FROM revisions WHERE invitation_id=? AND (json_extract(snapshot,'$._versions.schema') IS NOT ? OR json_extract(snapshot,'$._versions.template') IS NOT ? OR json_extract(snapshot,'$._versions.renderer') IS NOT ?))`,uuid(),row.id,row.draft_version,JSON.stringify(snapshot),now(),row.id,pins.schema,pins.template,pins.renderer).run();
  const frozen=await stmt(env,'SELECT * FROM revisions WHERE invitation_id=? AND draft_version=?',row.id,row.draft_version).first();
  if(!frozen)fail(409,'revision_requires_compatible_renderer');
- checkedRevisionDraft(frozen.snapshot,row.template_id);
+ const actual=checkedRevisionDraft(frozen.snapshot,row.template_id)._versions;
+ if(['schema','template','renderer'].some(k=>actual[k]!==pins[k]))fail(409,'revision_requires_compatible_renderer');
  return frozen;
 }
 function token(x){if(!/^[A-Za-z0-9_-]{8,100}$/.test(x??'')||typeof x!=='string')fail(400,'idempotency_key_required');return x;}

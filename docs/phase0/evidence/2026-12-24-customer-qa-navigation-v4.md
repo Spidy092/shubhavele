@@ -33,3 +33,7 @@ Baseline Backlog-v3 requires generating and validating navigation from visible r
 - Pure navigation contract runs in existing offline Phase 0 script; browser/native tests remain explicit isolated commands. No real payment or public site acceptance.
 
 This is a proposed source improvement with local evidence for REQ-019, not an accepted production release. A separate release review must decide approved template IDs/effective timestamp, verify actual host and complete per-design v4 creative, accessibility and guest parity. 
+
+## Independent review follow-up
+
+The guarded D1 insert can lose a race to an already-supported but different pin at the same draft version. The re-read now validates all three selected pin values (not merely that the returned version is supported). Synthetic native Workerd intercepted that statement and inserted a competing V1 row on a V4 invitation. The request returns 409 before grant or R2 object creation; the exact prior objects remain unchanged and the later contradictory owner preview is denied. Native lifecycle rerun passed. No source activation or live action.
