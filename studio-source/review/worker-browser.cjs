@@ -52,6 +52,12 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const key=(await db.prepare("SELECT storage_key FROM photo_proofs WHERE gallery_id=? AND asset_id='portrait-A'").bind(g.id).first()).storage_key;
  const storedProof=await bucket.get(key),savedBytes=new Uint8Array(await storedProof.arrayBuffer());
  await bucket.delete(key); // disposable fixture only
+ const bypass=await worker.dispatchFetch('http://127.0.0.1/api/review/approve',{
+   method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+recoveryPass.token},
+   body:JSON.stringify({expectedEdition:1})
+ });
+ assert.equal(bypass.status,409);
+ assert.match((await bypass.json()).error,/preview unavailable/);
  const recovery=await entry(recoveryPass,320);
  await proof(recovery,'portrait-A').getByText('Preview unavailable',{exact:true}).waitFor();
  assert.equal(await proof(recovery,'portrait-A').getAttribute('aria-pressed'),'true','saved choice was lost on failed readback');

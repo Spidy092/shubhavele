@@ -98,14 +98,31 @@ export async function recipientReview(request,env,parts,h){
  }
  if(parts.length===3&&parts[2]==='approve'&&method==='POST'){
  if(g.role!=='couple')h.reject(403,'Only the couple can approve');const b=await h.jsonBody(request),exp=assertEdition(b,h);
+ if(exp!==g.edition)h.reject(409,env.STUDIO_REVIEW_NOTES==='enabled'?'Review the latest retouching notes before approval':'Review the current selection before approval');
+ const receipt=await one(db,`SELECT f.* FROM photo_couple_final f JOIN photo_review_grants g ON g.id=f.grant_id
+ WHERE g.id=? AND g.edition=? AND ${scope}`,g.id,exp);
+ if(receipt)return h.json({approval:approvedDto(receipt)});
  if(g.notes_json && g.notes_json!=='[]'){
    const active=JSON.parse(g.notes_json).filter(n=>JSON.parse(g.picks_json).includes(n.assetId));
    if(active.length && (env.STUDIO_REVIEW_NOTES!=='enabled'||JSON.stringify(active)!==JSON.stringify(b.notes)))
      h.reject(409,'Review the latest retouching notes before approval');
  }
  if(!JSON.parse(g.picks_json).length)h.reject(400,'Choose at least one photo');
- const missing=await one(db,`SELECT j.value FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM photo_proofs p WHERE p.studio_id=? AND p.gallery_id=? AND p.asset_id=j.value) LIMIT 1`,g.picks_json,g.studio_id,g.gallery_id);
- if(missing)h.reject(409,'Ask the studio to upload a preview for every selected photo before approving.');
+ // A D1 record alone cannot establish that the approved preview is still present.
+ // Bound open R2 operations. Recheck the edition and live authority at commit.
+ const selected=JSON.parse(g.picks_json);
+ const proofs=await list(db,`SELECT p.storage_key,p.byte_size FROM photo_proofs p
+   JOIN json_each(?) j ON j.value=p.asset_id WHERE p.studio_id=? AND p.gallery_id=?`,
+   g.picks_json,g.studio_id,g.gallery_id);
+ if(proofs.length!==selected.length)h.reject(409,'Ask the studio to upload a preview for every selected photo before approving.');
+ if(!env.PROOFS?.head)h.reject(503,'Private proof storage unavailable');
+ for(let i=0;i<proofs.length;i+=4){
+   const ready=await Promise.all(proofs.slice(i,i+4).map(async proof=>{
+     const stored=await env.PROOFS.head(proof.storage_key);
+     return stored?.size===proof.byte_size;
+   }));
+   if(ready.includes(false))h.reject(409,'Selected preview unavailable. Ask the studio to restore the proof before approving.');
+ }
  const res=await run(db,`INSERT INTO photo_couple_final(studio_id,gallery_id,version,grant_id,picks_json,approved_at) SELECT g.studio_id,g.gallery_id,g.version,g.id,g.picks_json,? FROM photo_review_grants g
  WHERE g.id=? AND g.role='couple' AND g.edition=? AND json_array_length(g.picks_json)>0 AND ${scope}
  ON CONFLICT(studio_id,gallery_id,version) DO NOTHING`,new Date().toISOString(),g.id,exp);
