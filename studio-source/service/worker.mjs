@@ -72,7 +72,13 @@ function itemsOf(value) {
     const fileName = item.fileName;
     const trimmed = name(fileName, 'file name', 255);
     if (/[\\/]/u.test(fileName) || trimmed === '.' || trimmed === '..') reject(400, 'Invalid file name');
-    return { assetId: assetId(item.assetId), fileName, ...(item.ceremony == null ? {} : {ceremony:name(item.ceremony,'ceremony',120)}) };
+    // A relative label for the photographer only. Never treat it as a storage key.
+    if(item.sourcePath!=null){
+      const path=name(item.sourcePath,'relative source path',1024);
+      if(path!==item.sourcePath || /[:\\]/.test(path) || path.split('/').some(x=>!x.trim()||x.trim()==='.'||x.trim()==='..') || path.split('/').at(-1)!==fileName)
+        reject(400,'Invalid relative source path');
+    }
+    return { assetId: assetId(item.assetId), fileName, ...(item.sourcePath?{sourcePath:item.sourcePath}:{}), ...(item.ceremony == null ? {} : {ceremony:name(item.ceremony,'ceremony',120)}) };
   }), (item) => item.assetId);
 }
 

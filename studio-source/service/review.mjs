@@ -63,7 +63,7 @@ export async function recipientReview(request,env,parts,h){
  const approval=approvedDto(await one(db,'SELECT * FROM photo_couple_final WHERE studio_id=? AND gallery_id=? AND version=?',g.studio_id,g.gallery_id,g.version));
  const familyCounts={};if(g.role==='couple'){const rows=await list(db,`SELECT p.value AS assetId,COUNT(*) AS n FROM photo_review_grants g,json_each(g.picks_json) p WHERE g.studio_id=? AND g.gallery_id=? AND g.version=? AND g.role='family' AND ${scope} GROUP BY p.value`,g.studio_id,g.gallery_id,g.version);for(const r of rows)Object.defineProperty(familyCounts,r.assetId,{value:r.n,enumerable:true})}
  if(!await one(db,`SELECT 1 ok FROM photo_review_grants g WHERE g.id=? AND ${scope}`,g.id))h.notFound();
- return h.json({name:g.name,role:g.role,version:g.version,items:revision.map(o=>({...o,hasProof:proofs.has(o.assetId)})),edition:g.edition,selectedAssetIds:JSON.parse(g.picks_json),familyCounts,locked:!!approval,approval:g.role==='couple'?approval:null});
+ return h.json({name:g.name,role:g.role,version:g.version,items:revision.map(({assetId,fileName,ceremony})=>({assetId,fileName,...(ceremony?{ceremony}:{}),hasProof:proofs.has(assetId)})),edition:g.edition,selectedAssetIds:JSON.parse(g.picks_json),familyCounts,locked:!!approval,approval:g.role==='couple'?approval:null});
  }
  if(method==='GET'&&parts.length===4&&parts[2]==='proofs'){
  if(!ids.has(parts[3]))h.notFound();return proofRead(env,await one(db,`SELECT p.storage_key FROM photo_proofs p JOIN photo_review_grants g ON p.studio_id=g.studio_id AND p.gallery_id=g.gallery_id WHERE g.id=? AND p.asset_id=? AND ${scope}`,g.id,parts[3]),h);

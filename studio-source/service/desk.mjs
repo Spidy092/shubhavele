@@ -1,4 +1,4 @@
-const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photographer desk · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><main><header><small>SHUBHAVELE &nbsp;/&nbsp; PHOTOGRAPHER DESK</small><h1>Gallery delivery</h1><p>Create a client gallery, send private passes and retrieve the couple’s approved files.</p></header><p id="status" role="status" aria-live="polite">Checking studio access…</p><button id="reload-access" type="button">Refresh studio access</button><p id="team-entry" hidden><a href="/activate/team/">Manage studio owner activation</a></p><section id="workspace" hidden><label>Your studio <select id="studio"></select></label><div class="row" id="studio-tools" hidden><article><h2>1. Client & project</h2><label>Client <select id="client"></select></label><label>New client name <input id="new-client" maxlength="160"></label><button id="add-client">Add client</button><label>Project <select id="project"></select></label><label>New project name <input id="new-project" maxlength="160"></label><button id="add-project">Add project</button></article><article><h2>2. Private gallery</h2><label>Gallery <select id="gallery"></select></label><label>New gallery name <input id="new-gallery" maxlength="160"></label><button id="add-gallery">Add gallery</button><label>Ceremony for new photos (optional) <input id="ceremony" maxlength="120" placeholder="e.g. Mehendi"></label><label>Proof photographs <input type="file" id="files" accept="image/jpeg,image/png" multiple></label><button id="upload">Import proofs</button><section id="import-feedback" aria-labelledby="import-feedback-title" hidden><h3 id="import-feedback-title">Files to check</h3><ul id="import-issues"></ul><p>Keep the originals. Follow the advice for each file. Existing previews are not replaced.</p></section><p>Only resized PNG proofs leave this browser. Original files stay with the studio. Re-select the same files to retry an interrupted upload.</p><output id="summary"></output></article><article><h2>3. Share & approve</h2><label>Pass type <select id="role"><option value="family">Family · suggestions</option><option value="couple">Couple · final approval</option></select></label><label>Expiry in hours <input id="hours" type="number" min="1" max="168" value="24"></label><button id="issue">Create review pass</button><label hidden id="outlabel">Private link · copy for the intended recipient<input id="out" readonly></label><button id="refresh">Refresh review status</button><div id="grants"></div><button id="export" disabled>Download approved file list</button></article></div></section></main><script src="/desk/client.js" defer></script></html>`;
+const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photographer desk · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><main><header><small>SHUBHAVELE &nbsp;/&nbsp; PHOTOGRAPHER DESK</small><h1>Gallery delivery</h1><p>Create a client gallery, send private passes and retrieve the couple’s approved files.</p></header><p id="status" role="status" aria-live="polite">Checking studio access…</p><button id="reload-access" type="button">Refresh studio access</button><p id="team-entry" hidden><a href="/activate/team/">Manage studio owner activation</a></p><section id="workspace" hidden><label>Your studio <select id="studio"></select></label><div class="row" id="studio-tools" hidden><article><h2>1. Client & project</h2><label>Client <select id="client"></select></label><label>New client name <input id="new-client" maxlength="160"></label><button id="add-client">Add client</button><label>Project <select id="project"></select></label><label>New project name <input id="new-project" maxlength="160"></label><button id="add-project">Add project</button></article><article><h2>2. Private gallery</h2><label>Gallery <select id="gallery"></select></label><label>New gallery name <input id="new-gallery" maxlength="160"></label><button id="add-gallery">Add gallery</button><label>Ceremony for new photos (optional) <input id="ceremony" maxlength="120" placeholder="e.g. Mehendi"></label><label>Proof photographs <input type="file" id="files" accept="image/jpeg,image/png" multiple></label><label>Or choose a folder (up to 25 photographs)<input id="folder" type="file" webkitdirectory multiple></label><button id="upload">Import proofs</button><section id="import-feedback" aria-labelledby="import-feedback-title" hidden><h3 id="import-feedback-title">Files to check</h3><ul id="import-issues"></ul><p>Keep the originals. Follow the advice for each file. Existing previews are not replaced.</p></section><p>Only resized PNG proofs leave this browser. Original files stay with the studio. Re-select the same files to retry an interrupted upload.</p><output id="summary"></output></article><article><h2>3. Share & approve</h2><label>Pass type <select id="role"><option value="family">Family · suggestions</option><option value="couple">Couple · final approval</option></select></label><label>Expiry in hours <input id="hours" type="number" min="1" max="168" value="24"></label><button id="issue">Create review pass</button><label hidden id="outlabel">Private link · copy for the intended recipient<input id="out" readonly></label><button id="refresh">Refresh review status</button><div id="grants"></div><button id="export" disabled>Download approved file list</button><button id="csv" disabled>Download approved CSV</button></article></div></section></main><script src="/desk/client.js" defer></script></html>`;
 const css=`*{box-sizing:border-box}body{font:16px/1.4 system-ui;background:#f4f0e8;color:#25251f;margin:0}main{max-width:1200px;margin:auto;padding:clamp(16px,4vw,48px)}small{letter-spacing:.13em;font-weight:700}h1,h2{font-family:Georgia,serif;font-weight:500}h1{font-size:clamp(2.4rem,6vw,4.5rem);line-height:1.05;margin:16px 0}h2{margin-top:0}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}article{background:#fffdf7;border:1px solid #c4bdaf;border-radius:10px;padding:18px}label{display:block;margin:12px 0 6px;font-weight:600}button,input,select{min-height:42px;font:inherit;padding:8px;border-radius:4px;border:1px solid #bdb4a6;background:white;color:inherit}input,select{display:block;width:100%}button{background:#244b39;color:white;border-color:#244b39;cursor:pointer;margin:4px 4px 4px 0}button:disabled{opacity:.45;cursor:not-allowed}p,output,#import-issues li{overflow-wrap:anywhere}#import-feedback{margin:.65rem 0;padding:.7rem;border-left:3px solid #8d581e;background:#fbf3e5}#import-feedback h3{margin:0;font-size:1rem}#import-issues{padding-left:1.25rem;margin:.35rem 0}#status{font-weight:600;min-height:1.5em}[hidden]{display:none!important}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #336fa4;outline-offset:2px}`;
 function browser(){
  const $=id=>document.getElementById(id),say=t=>{$('status').textContent=t};let session,clients=[],projects=[],galleries=[],detail=null,approved=null,busy=false;
@@ -13,8 +13,8 @@ function browser(){
  };
  function hidePass(){$('out').value='';$('outlabel').hidden=true;}
  function clearImportIssues(){$('import-issues').replaceChildren();$('import-feedback').hidden=true;}
- function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files'])$(id).value='';clearImportIssues();}
- function clearReview(){if($('album-entry'))$('album-entry').hidden=true;detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('export').disabled=true;$('upload').disabled=true;}
+ function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files','folder'])$(id).value='';clearImportIssues();}
+ function clearReview(){if($('album-entry'))$('album-entry').hidden=true;detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
   $('studio-tools').hidden=true;clients=[];projects=[];galleries=[];
   for(const id of ['client','project','gallery'])options(id,[]);
@@ -49,7 +49,7 @@ function browser(){
    if(url!==gal())throw Error('Gallery selection changed. Refresh review status.');
    detail=next;approved=approval.approval;$('upload').disabled=false;
    $('summary').textContent=detail.currentVersion?'Revision '+detail.currentVersion+' · '+detail.latestRevision.items.length+' photos':'No photos yet';
-   $('export').disabled=!approved;
+   $('csv').disabled=$('export').disabled=!approved;
    const album=$('album-entry');
    if(album?.tagName==='A'&&approved?.version===next.currentVersion&&approved?.assetIds?.length){
      album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
@@ -92,8 +92,9 @@ function browser(){
    const image=await createImageBitmap(await response.blob());image.close();return true;
   }catch{return false}
  }
- $('files').onchange=clearImportIssues;
- $('upload').onclick=()=>act(async()=>{if(!detail)throw Error('Create or select a gallery first.');const fs=[...$('files').files];if(!fs.length||fs.length>25)throw Error('Select between one and 25 photos per batch.');clearImportIssues();const url=gal(),items=[...(detail.latestRevision?.items||[])],seen=new Set(items.map(x=>x.assetId));let added=0,ok=0,kept=0,failed=0;
+ $('files').onchange=()=>{$('folder').value='';clearImportIssues()};
+ $('folder').onchange=()=>{$('files').value='';clearImportIssues()};
+ $('upload').onclick=()=>act(async()=>{if(!detail)throw Error('Create or select a gallery first.');const fs=[...$('files').files,...($('folder').files||[])];if(!fs.length||fs.length>25)throw Error('Select between one and 25 photos per batch.');clearImportIssues();const url=gal(),items=[...(detail.latestRevision?.items||[])],seen=new Set(items.map(x=>x.assetId));let added=0,ok=0,kept=0,failed=0;
  for(const [i,file] of fs.entries()){say('Preparing '+(i+1)+' of '+fs.length+' · '+file.name);let p;
   try{p=await prepare(file)}catch(e){
    // Local preparation has not written a gallery revision or proof for this file.
@@ -101,14 +102,14 @@ function browser(){
    issue.textContent='File '+(i+1)+': '+file.name+' · '+(e instanceof LocalPhotoProblem?e.message:'Could not read or prepare this file. Reselect it.');
    $('import-issues').append(issue);$('import-feedback').hidden=false;failed++;continue;
   }
-  if(!seen.has(p.assetId)){if(items.length>=2500)throw Error('This gallery already has 2,500 proofs.');const ceremony=$('ceremony').value.trim();items.push({assetId:p.assetId,fileName:p.fileName,...(ceremony?{ceremony}:{})});try{await api(url+'/revisions',{method:'POST',body:{expectedVersion:detail.currentVersion,items}});detail.currentVersion++;detail.latestRevision={items:[...items]};seen.add(p.assetId);added++}catch(e){await refresh();throw e}}
+  if(!seen.has(p.assetId)){if(items.length>=2500)throw Error('This gallery already has 2,500 proofs.');const ceremony=$('ceremony').value.trim();items.push({assetId:p.assetId,fileName:p.fileName,...(file.webkitRelativePath?{sourcePath:file.webkitRelativePath}:{}),...(ceremony?{ceremony}:{})});try{await api(url+'/revisions',{method:'POST',body:{expectedVersion:detail.currentVersion,items}});detail.currentVersion++;detail.latestRevision={items:[...items]};seen.add(p.assetId);added++}catch(e){await refresh();throw e}}
  const proofUrl=url+'/proofs/'+encodeURIComponent(p.assetId);
  try{await api(proofUrl,{method:'PUT',raw:p.proof});ok++}catch(e){
   if(e.status!==409){await refresh();throw e}
   if(!await storedProofReadable(proofUrl)||gal()!==url){await refresh();throw Error('Could not confirm the existing proof. Keep the original and refresh the gallery before retrying.')}
   ok++;kept++;
  }}
- if(!failed)$('files').value='';hidePass();await refresh();say(ok+(ok===1?' proof ready; ':' proofs ready; ')+added+' added to the gallery.'+
+ if(!failed)$('folder').value=$('files').value='';hidePass();await refresh();say(ok+(ok===1?' proof ready; ':' proofs ready; ')+added+' added to the gallery.'+
   (failed?' '+failed+(failed===1?' file not imported.':' files not imported.')+' See Files to check.':'')+
   (kept===1?' Existing proof kept; it was not replaced.':kept>1?' '+kept+' existing proofs kept; none were replaced.':'')+
   (added?' Earlier revision passes no longer open.':''))});
@@ -124,7 +125,9 @@ function browser(){
   // after that lock clears, and do not take focus from an unrelated control.
   if(out&&(document.activeElement===document.body||document.activeElement===$('issue'))){out.focus();out.select();}
  };
- $('export').onclick=()=>act(async()=>{
+ $('export').onclick=()=>downloadApproved(false);
+ $('csv').onclick=()=>downloadApproved(true);
+ function downloadApproved(csv){return act(async()=>{
  const studio=$('studio').value,gallery=$('gallery').value,project=$('project').value,url=gal();
  if(!studio||!gallery||!project)throw Error('Choose a project gallery first.');
  const current=()=>$('studio').value===studio&&$('gallery').value===gallery&&$('project').value===project;
@@ -142,13 +145,20 @@ function browser(){
  const records=final.assetIds.map(assetId=>{
    const a=byId.get(assetId);
    if(!a)throw Error('Approved gallery revision could not be matched. Refresh and try again.');
-   return {assetId,fileName:a.fileName,...(a.ceremony?{ceremony:a.ceremony}:{}),...(/^sha256:[a-f0-9]{64}$/.test(assetId)?{sourceSHA256:assetId.slice(7)}:{})};
+   return {assetId,fileName:a.fileName,...(a.sourcePath?{sourcePath:a.sourcePath}:{}),...(a.ceremony?{ceremony:a.ceremony}:{}),...(/^sha256:[a-f0-9]{64}$/.test(assetId)?{sourceSHA256:assetId.slice(7)}:{})};
  });
  const doc={studio,gallery,project,revision:final.version,approvedAt:final.approvedAt,records};
- const objectUrl=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
- const link=document.createElement('a');link.href=objectUrl;link.download='approved-gallery-v'+final.version+'.json';link.click();
+ const cell=value=>{
+   let text=String(value??'');
+   if(/^[\s\uFEFF]*[=+@-]/u.test(text)||/^[\t\r\n]/.test(text))text="'"+text;
+   return '"'+text.replaceAll('"','""')+'"';
+ };
+ const columns=['revision','approvedAt','assetId','fileName','sourcePath','sourceSHA256','ceremony'];
+ const content=csv?[columns,...records.map(r=>[final.version,final.approvedAt,r.assetId,r.fileName,r.sourcePath,r.sourceSHA256,r.ceremony])].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n':JSON.stringify(doc,null,2);
+ const objectUrl=URL.createObjectURL(new Blob([content],{type:csv?'text/csv;charset=utf-8':'application/json'}));
+ const link=document.createElement('a');link.href=objectUrl;link.download='approved-gallery-v'+final.version+(csv?'.csv':'.json');link.click();
  setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);say('Downloaded the approved file list (revision '+final.version+').');
- });
+ });}
  async function connect(){
   const previous=session?.subject?{subject:session.subject,studio:$('studio').value,client:$('client').value,project:$('project').value,gallery:$('gallery').value}:null;
   clearSession();say('Checking studio access…');session=await api('/api/session');

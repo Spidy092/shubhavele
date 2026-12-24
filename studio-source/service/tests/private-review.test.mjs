@@ -272,3 +272,19 @@ test('a client contact and its project review pass do not grant workspace or tea
  assert.deepEqual(new Set(persisted.map(r=>r.id)),new Set([projectA.id,projectB.id]));
  assert.deepEqual((await db.prepare('SELECT subject FROM photo_studio_memberships WHERE studio_id=?').bind(studio.id).all()).results,[{subject:'photographer-a'}]);
 });
+
+test('relative source labels stay private and malformed folder paths cannot create revisions',async()=>{
+ const {gal,post}=await tree('source-labels');
+ const media={assetId:'A',fileName:'=File.png',ceremony:'Portraits'};
+ for(const sourcePath of ['../=File.png','/root/=File.png','C:/private/=File.png','dir/mismatch.png','a//b/=File.png']){
+   await post(gal+'/revisions',{expectedVersion:1,items:[{...media,sourcePath}]},400);
+ }
+ const sourcePath='camera-private/=File.png';
+ await post(gal+'/revisions',{expectedVersion:1,items:[{...media,sourcePath}]});
+ const exact=await req(gal+'/revisions/2',{who:'a'});
+ assert.equal(exact.content.items[0].sourcePath,sourcePath);
+ const {token}=await post(gal+'/grants',{role:'couple',version:2,expiresInHours:1});
+ const response=await req('/api/review',{token});
+ assert.equal(response.content.items[0].sourcePath,undefined);
+ assert.ok(!JSON.stringify(response.content).includes('camera-private'));
+});

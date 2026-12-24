@@ -83,10 +83,10 @@ form.onsubmit = async (event) => {
         "Matching original " + (i + 1) + " of " + files.length + "…";
       if (
         !file.size ||
-        file.size > 20 * 1024 * 1024 ||
+        file.size > 30 * 1024 * 1024 ||
         !["image/jpeg", "image/png"].includes(file.type)
       )
-        throw Error("Choose JPEG or PNG originals up to 20 MB.");
+        throw Error("Choose JPEG or PNG originals up to 30 MiB.");
       const hash = new Uint8Array(
         await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
       );
