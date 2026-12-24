@@ -240,6 +240,9 @@ test('OPERATOR_ACCESS fails closed for customers, unverified accounts, missing M
   assert.equal(dash.status, 200);
   assert.match(await dash.text(), /Operational summary/);
 
+  assert.equal((await s.req('/admin/customers/', { token: 'tok-op1', accept: 'text/html' })).status, 403);
+  assert.equal((await s.req('/admin/audit/', { token: 'tok-op1', accept: 'text/html' })).status, 403);
+  assert.equal((await s.req('/admin/mfa/verify', { method:'POST', token:'tok-op1', body:{code:'123456'} })).status,404);
   // Action-specific scope: dashboard.read does NOT grant customer.read, audit.read, studio.manage, or operator.revoke
   assert.equal((await s.req('/api/super-admin/customers', { token: 'tok-op1' })).status, 403);
   assert.equal((await s.req('/api/super-admin/audit', { token: 'tok-op1' })).status, 403);
@@ -272,6 +275,18 @@ test('Super Admin customer search escapes LIKE wildcards, delegates Studio team 
   assert.equal(wildData.customers.length, 1);
   assert.equal(wildData.customers[0].id, 'wild_1');
 
+  const view = await s.req('/admin/customers/?q=%25', { token: 'tok-op1', accept: 'text/html' });
+  assert.equal(view.status,200); assert.match(view.headers.get('cache-control'),/private, no-store/);
+  assert.match(view.headers.get('content-security-policy'), /default-src 'none'/);
+  const content = await view.text();
+  assert.match(content,/wild_test%1@example\.test/);
+  assert.doesNotMatch(content,/customer@example\.test/);
+  assert.match(content,/name="q" maxlength="80" value="%"/);
+  await s.appDb.prepare("UPDATE user SET email=? WHERE id='wild_1'").bind('fixture<em>encoded@example.test').run();
+  const escaped = await (await s.req('/admin/customers/?q=fixture', { token:'tok-op1', accept:'text/html' })).text();
+  assert.match(escaped,/fixture&lt;em&gt;encoded@example\.test/); assert.doesNotMatch(escaped,/<em>encoded/);
+  const auditHtml = await s.req('/admin/audit/', { token:'tok-op1', accept:'text/html' });
+  assert.equal(auditHtml.status,200); assert.match(await auditHtml.text(),/Operator audit log/);
   // CSRF origin required for mutations
   const badOrigin = await s.req('/api/team/studios', { method: 'POST', token: 'tok-op1', origin: 'https://evil.example', body: {} });
   assert.equal(badOrigin.status, 403);
