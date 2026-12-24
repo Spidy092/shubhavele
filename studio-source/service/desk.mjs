@@ -14,7 +14,7 @@ function browser(){
  function hidePass(){$('out').value='';$('outlabel').hidden=true;}
  function clearImportIssues(){$('import-issues').replaceChildren();$('import-feedback').hidden=true;}
  function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files'])$(id).value='';clearImportIssues();}
- function clearReview(){detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('export').disabled=true;$('upload').disabled=true;}
+ function clearReview(){if($('album-entry'))$('album-entry').hidden=true;detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
   $('studio-tools').hidden=true;clients=[];projects=[];galleries=[];
   for(const id of ['client','project','gallery'])options(id,[]);
@@ -50,6 +50,11 @@ function browser(){
    detail=next;approved=approval.approval;$('upload').disabled=false;
    $('summary').textContent=detail.currentVersion?'Revision '+detail.currentVersion+' · '+detail.latestRevision.items.length+' photos':'No photos yet';
    $('export').disabled=!approved;
+   const album=$('album-entry');
+   if(album?.tagName==='A'&&approved?.version===next.currentVersion&&approved?.assetIds?.length){
+     album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
+     album.hidden=false;
+   }
    for(const g of grants.grants){
     const row=document.createElement('p');
     row.textContent=g.role+' · v'+g.version+' · '+(g.revoked?'revoked':g.expiresAt<Date.now()/1000?'expired':new Date(g.expiresAt*1000).toLocaleString());
@@ -170,7 +175,9 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false){if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?html.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):html],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
+export function deskPage(request,path,enabled=false,albumEnabled=false){
+ const page=albumEnabled?html.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):html;
+ if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?page.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
 return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
 
 function studioOffice() {

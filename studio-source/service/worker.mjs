@@ -589,7 +589,13 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
     async fetch(request, env) {
       try {
         const url = new URL(request.url);
-        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled'); if(recipientPage)return recipientPage;
+        if(request.method==='GET' && env?.ALBUM_UI?.fetch && ['/desk/album/','/desk/album/editor.js','/desk/album/style.css'].includes(url.pathname)){
+          const user=await resolveIdentity(request,env);
+          if(!validIdentity(user))reject(401,'Sign in required');
+          if(!await first(env.DB,'SELECT 1 FROM photo_studio_memberships WHERE subject=? AND active=1',user.subject))notFound();
+          return await env.ALBUM_UI.fetch(new Request(url.origin+url.pathname));
+        }
+        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();

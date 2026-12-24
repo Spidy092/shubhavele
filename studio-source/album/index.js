@@ -385,6 +385,7 @@ export function mountAlbum(root,ctx={}) {
   // Capture the selected revision's Blob references before FileReader can
   // yield. Switching revisions clears the visible proof's image map.
   const pixels=new Map(proofBlobs),ids=Object.keys(p.assets),embedded=new Map();
+  if(ctx.beforeExport)await ctx.beforeExport();
   if(ids.some(id=>!pixels.get(id)))throw Error('A frozen image is unavailable.');
   for(const id of ids)embedded.set(id,{src:await fileText(pixels.get(id))});
   const r=await fetch(style);if(!r.ok)throw Error('Could not load proof stylesheet.');
@@ -392,11 +393,12 @@ export function mountAlbum(root,ctx={}) {
   const photoAlt=(side,i)=>'Photo '+(i+1)+(side==='panorama'?' on this spread':' on the '+side+' page');
   const html=portableHTML(p,s=>thumb(s,embedded,{ratio:FORMATS[p.snapshot.format].ratio,photoAlt}),await r.text());
   if(gone)return;
+  if(ctx.beforeExport)await ctx.beforeExport();if(gone)return;
   download(new Blob([html],{type:'text/html'}),'album-review-r'+p.number+'.html');
   note('Private offline review downloaded. It includes the images; return responses as JSON.');
  }
  else if(act==='import'&&p){host.querySelector('[data-import]').click();}
- else if(act==='print'&&p&&!busy){busy=true;note('Preparing frozen proof pages…');const blob=await renderPages(p,(s,frozenPhotos)=>thumb(s,frozenPhotos,{ratio:FORMATS[p.snapshot.format].ratio}),proofBlobs);if(gone)return;download(blob,'album-proof-r'+p.number+'.pdf');note('PDF proof downloaded. Open it to print.');}
+ else if(act==='print'&&p&&!busy){busy=true;note('Preparing frozen proof pages…');const blob=await renderPages(p,(s,frozenPhotos)=>thumb(s,frozenPhotos,{ratio:FORMATS[p.snapshot.format].ratio}),proofBlobs);if(ctx.beforeExport)await ctx.beforeExport();if(gone)return;download(blob,'album-proof-r'+p.number+'.pdf');note('PDF proof downloaded. Open it to print.');}
  }catch(err){note(err?.message||'Album action failed.');}finally{if(act==='freeze'||act==='print'||act==='portable'){busy=false;safe();}}}
  async function change(e){
   try{
