@@ -244,7 +244,21 @@ test(
           .selectOption("confirmed");
         await click(applicant, "Save ceremony");
       }
+      // The server commits before the browser loses the acknowledgement.
+      const loseReply = async () =>
+        applicant.route(
+          "**/bookings/*",
+          async (route) => {
+            assert.equal(route.request().method(), "POST");
+            const response = await route.fetch();
+            assert.ok(response.ok());
+            await route.abort("failed");
+          },
+          { times: 1 },
+        );
+      await loseReply();
       await ceremony("Wedding morning");
+      await wait(applicant, "Confirmed from history after connection loss");
       await wait(applicant, "Ceremony saved");
       await click(applicant, "New ceremony");
       await ceremony("Lunch");
@@ -253,9 +267,12 @@ test(
       await fill("ends", "2031-02-01T14:00");
       await click(applicant, "Save ceremony");
       await wait(applicant, "Ceremony saved");
+      await loseReply();
       await fill("ends", "2031-02-01T14:30");
       await click(applicant, "Save ceremony");
       await wait(applicant, "#2 · confirmed");
+      await wait(applicant, "Confirmed from history after connection loss");
+      await loseReply();
       await fill("reason", "Postponed");
       await click(applicant, "Cancel booking");
       await wait(applicant, "#3 · cancelled");
@@ -273,6 +290,34 @@ test(
           fullPage: true,
         });
       }
+      assert.equal(
+        await db
+          .prepare("SELECT count(*) n FROM photo_booking_history")
+          .first("n"),
+        4,
+      );
+      await click(applicant, "New ceremony");
+      await fill("ceremony", "Night reception");
+      await fill("timeZone", "America/New_York");
+      for (const [starts, ends] of [
+        ["2031-03-09T02:30", "2031-03-09T04:00"],
+        ["2031-11-02T01:30", "2031-11-02T03:00"],
+      ]) {
+        await fill("starts", starts);
+        await fill("ends", ends);
+        await click(applicant, "Save ceremony");
+        await wait(applicant, "skipped or repeated");
+      }
+      await fill("starts", "2031-03-08T23:00");
+      await fill("ends", "2031-03-09T04:00");
+      await click(applicant, "Save ceremony");
+      await wait(applicant, "Ceremony saved");
+      const overnight = await db
+        .prepare(
+          "SELECT ends-starts AS duration FROM photo_booking_history WHERE json_extract(details,'$.ceremony')='Night reception'",
+        )
+        .first();
+      assert.equal(overnight.duration, 4 * 3600000);
       const teamPath = "/api/team/studios/" + studio + "/members";
       const grant = async () =>
         op.evaluate(

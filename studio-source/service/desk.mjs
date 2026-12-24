@@ -673,6 +673,28 @@ function studioOffice() {
     function edit(row) {
       const key = row?.id || crypto.randomUUID(),
         path = base + "bookings/" + key;
+      async function saveBooking(body) {
+        try {
+          return await api(path, body);
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error;
+          // Read back the same booking, without replaying a mutation or allocating a new ID.
+          const [current] = await api(path);
+          const terminal = ["cancelled", "delivered"].includes(body.state);
+          const details = ["ceremony","location","notes","deliverables","terms","timeZone"];
+          const matches = current?.id === key &&
+            current.revision === body.expectedRevision + 1 &&
+            current.actor === session.subject &&
+            current.projectId === (row?.projectId || body.projectId) &&
+            current.state === body.state &&
+            (current.reason || "") === (body.reason || "").trim() &&
+            (terminal || (current.starts === body.starts && current.ends === body.ends &&
+              JSON.stringify(current.crew) === JSON.stringify(body.crew) &&
+              details.every(k => (current.details[k] || "") === (body[k] || "").trim())));
+          if (!matches) throw Error("The booking could not be confirmed. Open its history before retrying.");
+          return {...current, recovered:true};
+        }
+      }
       editor.replaceChildren(
         node("h2", row ? row.details.ceremony : "New ceremony"),
       );
@@ -714,13 +736,13 @@ function studioOffice() {
             expectedRevision: row?.revision || 0,
           };
 
-          const saved = await api(path, body);
+          const saved = await saveBooking(body);
           $('range').value='month';
           month.value = local(saved.starts).slice(0, 7);
           $("search").value = "";
           await calendar();
           await historyFor(key);
-          return "Ceremony saved.";
+          return saved.recovered ? "Ceremony saved. Confirmed from history after connection loss." : "Ceremony saved.";
         },
       );
       f.querySelector("p").textContent = "Use the local time at the venue.";
@@ -764,7 +786,7 @@ function studioOffice() {
           '<label>Cancellation reason<input name="reason" required maxlength="500"></label><button>Cancel booking</button>',
           async (data) => {
             if (!confirm("Cancel this booking and release the crew?")) return;
-            await api(path, {
+            await saveBooking({
               ...data,
               state: "cancelled",
               expectedRevision: row.revision,
@@ -777,7 +799,7 @@ function studioOffice() {
         if (row.state === "confirmed")
           button(editor, "Mark delivered", async () => {
             if (!confirm("Record delivery and close this booking?")) return;
-            await api(path, {
+            await saveBooking({
               state: "delivered",
               expectedRevision: row.revision,
             });
