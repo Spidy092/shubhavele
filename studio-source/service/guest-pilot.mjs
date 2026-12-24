@@ -103,6 +103,8 @@ async function api({
       ),
     });
   if (post && action === "request") {
+    if (body.notice !== "manual-photo-request-v1")
+      reject(400, "Read and confirm the manual photo request notice.");
     await run(
       db,
       "INSERT OR IGNORE INTO photo_guest_requests(code,guest,ticket) SELECT code,?,? FROM photo_open_events WHERE code=?",
@@ -265,10 +267,13 @@ function client() {
       body: data ? JSON.stringify(data) : undefined,
     });
     if (!r.ok)
-      throw Error(
-        r.status === 401
-          ? "Sign in with your verified account and reopen this page."
-          : "Access changed or unavailable. Refresh and check your event link.",
+      throw Object.assign(
+        Error(
+          r.status === 401
+            ? "Sign in with your verified account in a new tab, then refresh access here."
+            : "Access changed or unavailable. Refresh and check your event link.",
+        ),
+        { status: r.status },
       );
     return file ? r.blob() : r.json();
   }
@@ -279,6 +284,13 @@ function client() {
   function fail(e) {
     clear();
     status.textContent = e.message;
+    if (e.status === 401) {
+      actor = undefined;
+      const link = el("a", "Open shared account sign-in");
+      link.href = "/app/";
+      link.target = "_blank";
+      link.rel = "noopener";
+    }
   }
   async function load(action) {
     clear();
@@ -466,7 +478,25 @@ function client() {
           ? "Share this request code directly with the photographer. Refresh to see new releases."
           : "Request a private review without uploading a selfie. Closed or withdrawn requests cannot be reopened.";
         if (!info.request) {
-          btn("Request photos", () => api(path + "request", {}));
+          el(
+            "p",
+            "This sends a request linked to your verified account. Share the request code with the photographer so they can choose which photos to send.",
+          );
+          const label = el("label", ""),
+            box = el("input", "", label);
+          box.type = "checkbox";
+          label.append(" I understand how my manual photo request is used.");
+          const send = el("button", "Request photos");
+          send.disabled = true;
+          box.onchange = () => {
+            send.disabled = !box.checked;
+          };
+          send.onclick = () => {
+            if (box.checked)
+              load(() =>
+                api(path + "request", { notice: "manual-photo-request-v1" }),
+              );
+          };
           return;
         }
         el("p", info.request.ticket);

@@ -226,7 +226,45 @@ test(
             (await fetch(path, { headers: { "x-studio-context": id } })).status,
           { id, path: "/api/events/" + code + "/" + path },
         );
-      await click(guest, "Request photos");
+      const anonymous = await visit("no-session", link);
+      const signIn = anonymous.getByRole("link", {
+        name: "Open shared account sign-in",
+      });
+      await signIn.waitFor();
+      assert.equal(await signIn.getAttribute("href"), "/app/");
+      assert.equal(await signIn.getAttribute("target"), "_blank");
+      assert.equal(
+        await anonymous.getByRole("button", { name: "Request photos" }).count(),
+        0,
+      );
+      const postWithoutNotice = await guest.evaluate(
+        async (path) =>
+          (
+            await fetch(path, {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                "x-studio-context": "guest",
+              },
+              body: "{}",
+            })
+          ).status,
+        "/api/events/" + code + "/request",
+      );
+      assert.equal(postWithoutNotice, 400);
+      const requestPhotos = async (page) => {
+        await page
+          .getByLabel(/I understand how my manual photo request/)
+          .check();
+        await click(page, "Request photos");
+      };
+      assert.equal(
+        await guest
+          .getByRole("button", { name: "Request photos", exact: true })
+          .isDisabled(),
+        true,
+      );
+      await requestPhotos(guest);
       await guest.getByText("Withdraw access").waitFor();
       assert.equal(await status(guest, "guest", "view/a"), 404);
       assert.equal(await status(other, "other", "manage"), 404);
@@ -256,7 +294,7 @@ test(
         await fs.readFile(await (await dl).path()),
         require("../../qa/lib.cjs").png(2),
       );
-      await click(other, "Request photos");
+      await requestPhotos(other);
       await other.getByText("Withdraw access").waitFor();
       const requestTicket = async (id) =>
         db
@@ -290,7 +328,7 @@ test(
       await click(guest, "Withdraw access");
       await guest.getByText("Request photos", { exact: true }).waitFor();
       assert.equal(await status(guest, "guest", "download/b"), 404);
-      await click(guest, "Request photos");
+      await requestPhotos(guest);
       await guest.getByText("Request photos", { exact: true }).waitFor();
       assert.equal(await status(guest, "guest", "view/b"), 404);
       await click(p, "Close event");
