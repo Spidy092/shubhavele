@@ -707,7 +707,7 @@ function studioOffice() {
   async function start() {
     if(!mayLeaveBooking())return "Unsaved booking kept.";
     bookingDirty=()=>false;
-    const previous=session?{subject:session.subject,studio}:null;
+    const previous=session?{subject:session.subject,studio,client:$("client")?.value||"",project:$("project")?.value||""}:null;
     root.replaceChildren();$("office-sign-in").hidden=true;$("office-operator-link").hidden=true;document.getElementById("office-directory-link")?.parentElement.remove();
     session = await api("session");
     if(personal&&(session.evaluation?.bookings!==true||session.teamAdmin!==false||session.studios?.length!==1)){
@@ -748,17 +748,17 @@ function studioOffice() {
     workspace.hidden=false;
     workspace.innerHTML =
       '<div class="studio-workspace-bar"><label>Workspace<select id="choose"></select></label><p class="studio-usage" id="office-scope-summary"></p></div><div id="planning" class="studio-ops-planning"></div>';
-    if(session.studios.length>1)$("choose").add(new Option("Choose a workspace",""));
+    const sameSubject=previous?.subject===session.subject,eligible=sameSubject&&session.studios.some(s=>s.id===previous.studio);
+    if(session.studios.length>1||(sameSubject&&!eligible))$("choose").add(new Option("Choose a workspace",""));
     for (const s of session.studios) $("choose").add(new Option(s.name, s.id));
-    const eligible=previous?.subject===session.subject&&session.studios.some(s=>s.id===previous.studio);
-    $("choose").value=eligible?previous.studio:session.studios.length===1?session.studios[0].id:"";
+    $("choose").value=eligible?previous.studio:!sameSubject&&session.studios.length===1?session.studios[0].id:"";
     $("choose").onchange = () => {
       if(!mayLeaveBooking()){$("choose").value=studio;say("Unsaved booking kept.");return;}
       bookingDirty=()=>false;act(plan);
     };
-    await plan();
+    return await plan(eligible?previous:null);
   }
-  async function plan() {
+  async function plan(scope=null) {
     studio = $("choose").value;
     const area = $("planning");
     area.replaceChildren();$("office-scope-summary").textContent="";
@@ -791,18 +791,21 @@ function studioOffice() {
     <button class="studio-secondary">Search bookings</button></form><div id="agenda" aria-label="Bookings"></div>
     <button id="more" class="studio-secondary" hidden type="button">More ceremonies</button></article><article id="editor" aria-label="Booking editor"></article></div>`;
     if(personal)$("crew").remove();
-    const select = (id, rows) =>
-      $(id).replaceChildren(...rows.map((x) => new Option(x.name, x.id)));
+    const select = (id, rows, wanted, forceChoice=false) => {
+      const el=$(id);el.replaceChildren(new Option(id==="client"?"Choose a client":"Choose a project",""), ...rows.map(x=>new Option(x.name,x.id)));
+      el.value=rows.some(x=>x.id===wanted)?wanted:(!forceChoice&&rows.length===1?rows[0].id:"");
+    };
     const client = $("client"),
       project = $("project");
     function contextSummary(){
       const c=clients.find(x=>x.id===client.value),p=projects.find(x=>x.id===project.value);
-      $("office-scope-summary").textContent=[c?.name,p?.name].filter(Boolean).join(" · ")||"Choose a client and project.";
+      $("office-scope-summary").textContent=c?(p?c.name+" · "+p.name:c.name+" · Choose a project."):"Choose a client and project.";
       $("office-open-gallery").href="/desk/?"+new URLSearchParams({studio,...(c?{client:c.id}:{}),...(p?{project:p.id}:{})});
       area.dataset.hasProjects=String(projects.length>0);$("new").disabled=!projects.length;
     }
     function people() {
       contextSummary();if(personal)return;
+      $("invite").querySelector("button").disabled=!project.value;
       $("people").replaceChildren();
       const rows=staff.assignments.filter(x=>x.projectId===project.value);
       if(!rows.length)$("people").append(node("p",project.value?"No project invitations yet.":"Choose a project before inviting an account."));
@@ -827,11 +830,9 @@ function studioOffice() {
         });
       }
     }
-    function pick() {
-      select(
-        "project",
-        projects.filter((p) => p.clientId === client.value),
-      );
+    function pick(wanted,forceChoice=false) {
+      select("project",projects.filter(p=>p.clientId===client.value),wanted,forceChoice);
+      if(!personal)$("invite").reset();
       people();
       $("rename").hidden = !client.value;
       $("rename").elements.name.value = clients.find(x=>x.id===client.value)?.name||"";
@@ -848,8 +849,7 @@ function studioOffice() {
     submit("newclient", async (body) => {
       const row = await api(base + "clients", body);
       clients.push(row);
-      select("client", clients);
-      client.value = row.id;
+      select("client", clients,row.id);
       pick();
       $("newclient").reset();
       return "Client saved.";
@@ -868,9 +868,7 @@ function studioOffice() {
         clientId: client.value,
       });
       projects.push(p);
-      pick();
-      project.value = p.id;
-      people();
+      pick(p.id);
       $("newproject").reset();
       if(!bookingDirty())edit();
       return "Project saved.";
@@ -882,9 +880,10 @@ function studioOffice() {
       $("invite").reset();
       return "Invitation available in the recipient’s Studio desk.";
     });
-    select("client", clients);
-    pick();
-    client.onchange = pick;
+    select("client", clients,scope?.client,!!scope);
+    pick(scope?.project,!!scope);
+    const scopeChanged=!!scope&&((scope.client&&client.value!==scope.client)||(scope.project&&project.value!==scope.project));
+    client.onchange = () => pick();
     project.onchange = () => {people();if(!personal)$("invite").reset();};
     const month = $("month"),
       agenda = $("agenda"),
@@ -957,9 +956,8 @@ function studioOffice() {
                 " · " +
                 r.state +
                 " · " +
-                new Date(r.starts).toLocaleString() +
-                " · " +
-                r.actor +
+                "Ceremony start: " + wall(r.starts,r.details?.timeZone).replace("T"," ") + " " + (r.details?.timeZone||"(device time)") +
+                " · Recorded: " + new Date(r.recorded*1000).toISOString().replace("T"," ").slice(0,19) + " UTC · " + r.actor +
                 (r.reason ? " · " + r.reason : ""),
             ),
           );
@@ -1073,6 +1071,7 @@ function studioOffice() {
       f.querySelector("p").textContent = "Use the local time at the venue.";
       f.elements.timeZone.value=Intl.DateTimeFormat().resolvedOptions().timeZone;
       const fields = f.elements;
+      fields.projectId.add(new Option("Choose a booking project", ""));
       for (const p of projects)
         fields.projectId.add(
           new Option(
@@ -1147,6 +1146,7 @@ function studioOffice() {
     };
     edit();
     await calendar();
+    return scopeChanged?"The previous client or project is no longer available. Choose where to work.":undefined;
   }
   function clear() {
     epoch++;
