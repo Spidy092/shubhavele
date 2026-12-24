@@ -4,4 +4,4 @@ Dedicated worktree /workspace/shubhavele on development/customer-platform, based
 
 I own the customer app, shared auth, application migrations, payments, publishing, global configuration and central registers. No shared interface changes in this batch. Studio business logic, migrations and storage adapters remain with Agent 2.
 
-[Execution record and resume steps](../../phase0/evidence/customer-journey-checkpoint.md). Six customer requirements touched, zero newly accepted. Hosted TEST blocked at network access. Production unchanged.
+[Execution record and resume steps](../../phase0/evidence/customer-journey-checkpoint.md). Seven customer requirements covered by edits or targeted tests, zero newly accepted. Hosted TEST blocked at network access. Production unchanged. Local checkout and same-link guest republish passed at 3114d78. Drag cancellation passed at 3720dd8.

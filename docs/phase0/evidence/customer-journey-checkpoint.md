@@ -19,9 +19,15 @@ Continued on the dedicated development branch after 1fd5b3d. No migration, deplo
 
 Astro built 42 pages. Check reported 0 errors and 0 warnings with 125 hints. Phase 0 passed 116 tests. Customer suite passed 113 after setting XDG_CONFIG_HOME to a writable directory for Miniflare. The extended journey was also run separately. Browser suites use synthetic endpoints. No combined 19-step hosted pass.
 
+## Additional integration and regression results
+
+- 3114d78 extends tests/catalogue-owner-browser.test.mjs. Chromium followed the real local catalogue to Naadu, duplicate, move, remove, undo, preview, signup, captured email verification and claim. Checked distinct IDs, preserved hidden text in D1 and exclusion from guest HTML. Two selected flows passed. The extended synthetic checkout flow passed again after adding checks for editing after publication, old HTML while queued, same-link update and unchanged checkout snapshot. Other payment recovery flows in this file were not rerun.
+- 3720dd8 covers REQ-016. The combined browser run passed 37/38. At 1440 px the cancelled drag did not announce unchanged order. Centering both endpoints reproduced the failure across widths. Moving the pointer while pressed before scrolling to the external heading verified cancellation and order without changing the application. All five widths passed the targeted rerun. The other 33 cases were not rerun after the fixture change.
+- The full local customer suite including c06e693 passed 113/113 on rerun. No hosted or production claim.
+
 ## Resume
 
 1. Fetch origin, compare main and development/studio-photography, then read Agent 2's status and integration requests. No shared schema changes before coordination.
 2. Export ASTRO_TELEMETRY_DISABLED=1, XDG_CONFIG_HOME=/tmp/shub-config and PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium. Run npm run test:customer, npm run build and npm test -- tests/guest-naadu.spec.ts tests/guest-storage-warning.spec.ts tests/studio-section-*.spec.ts. Use PYTHONDONTWRITEBYTECODE=1 bash scripts/ph0/run.sh for registers.
-3. Connect the built anonymous editor to the existing local Worker journey with isolated bindings. Exercise photo reselection after claim, upload interruption and conflict recovery. Verify plan selection and simulated checkout without activating unapproved offers.
+3. Extend the Chromium journey at 3114d78 to include authenticated private sharing and photo upload in the same session. Exercise photo reselection after claim, upload interruption and conflict recovery. Verify plan selection and simulated checkout without activating unapproved offers.
 4. TEST access blocker: the proxy rejected CONNECT twice (403) for shubhavele-customer-staging.bhaivatech.workers.dev from origin/test/customer-cloudflare at 3a5030c. Wrangler reports no authenticated session. Verify the authorized staging endpoint and access before deployment. Never use live bindings as fallback.
