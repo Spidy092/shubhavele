@@ -66,7 +66,19 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   await title.fill('Evening under the banyan');await names.fill('ಮೀರಾ ಮತ್ತು ಕಿರಣ್');
   await page.locator('#guest-add-section').click();
   await page.getByLabel('Section 1 title',{exact:true}).fill('Private rehearsal');
+  await page.getByRole('button',{name:'Duplicate section 1',exact:true}).press('Enter');
+  const copy=page.getByLabel('Section 2 title',{exact:true});
+  await expect(copy).toHaveValue('Private rehearsal');
+  await expect(page.getByRole('checkbox',{name:'Show section 2'})).not.toBeChecked();
+  await copy.fill('Hidden independent copy');
+  await page.getByRole('button',{name:'Remove section 2',exact:true}).click();
+  await expect(copy).toHaveCount(0);
   await page.getByRole('checkbox',{name:'Show section 1'}).uncheck();
+  await page.locator('#guest-undo-section').press('Enter');
+  await expect(copy).toBeFocused();
+  await expect(copy).toHaveValue('Hidden independent copy');
+  await expect(page.getByLabel('Section 1 title',{exact:true})).toHaveValue('Private rehearsal');
+  await expect(page.getByRole('checkbox',{name:'Show section 1'})).not.toBeChecked();
   await page.locator('#guest-add-ceremony').click();
   await page.getByLabel('Ceremony 1 name',{exact:true}).fill('Fictional welcome');
   await page.getByLabel('Ceremony 1 date',{exact:true}).fill('2028-02-14');
@@ -85,6 +97,7 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   await addLocalImages();
   await page.locator('#guest-open-preview').click();
   const frame=page.frameLocator('#guest-preview');await expect(frame.getByRole('heading',{level:1})).toHaveText('Evening under the banyan');
+  await expect(frame.getByText('Hidden independent copy')).toHaveCount(0);
   await expect(frame.getByText('Private rehearsal')).toHaveCount(0);
   await expect(frame.getByRole('heading',{name:'Fictional welcome'})).toBeVisible();
   await expect(frame.getByText('Asia/Kolkata')).toBeVisible();
@@ -104,6 +117,9 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
   await logout();await login(b);await expect(claim).toBeHidden();await expect(title).toHaveValue('');await count(1);
   await logout();await login(a);await expect(claim).toBeEnabled();await count(1);
   await claim.click();await expect(page.locator('#guest-saved-link')).toBeVisible();await count(2);
+  const [original,duplicate]=mutations[0].d.draft.sections;
+  expect(duplicate.id).not.toBe(original.id);
+  expect(duplicate).toMatchObject({enabled:false,title:'Hidden independent copy'});
   expect(mutations.map(x=>x.p)).toEqual([path,path]);expect(mutations[0].d).toEqual(mutations[1].d);
   expect(JSON.stringify(mutations[0].d)).not.toMatch(/blob:|data:image|synthetic-naadu-image/);
   await page.locator('#guest-saved-link').click();

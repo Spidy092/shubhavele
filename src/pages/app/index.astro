@@ -89,6 +89,8 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
             </fieldset>
             <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
               <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
+              <button id="guest-undo-section" class="studio-button" type="button" hidden>Undo last removal</button>
+              <p id="guest-section-status" class="studio-small" role="status"></p>
             </fieldset>
             <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
           </form>
