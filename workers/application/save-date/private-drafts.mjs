@@ -48,7 +48,7 @@ export async function handleSaveDatePrivate(request,env){const url=new URL(reque
   if(pathname===apiPrefix+'capabilities'&&request.method==='GET')return json(200,{privateDrafts:true,ownerId:identity?.emailVerified===true?identity.id:null,email:identity?.emailVerified===true?identity.email:null});
   if(identity?.emailVerified!==true)fail(401,'verified_sign_in_required');
   if(pathname===apiPrefix+'drafts/claim'&&request.method==='POST')return await claim(request,env,identity);
-  if(pathname===apiPrefix+'drafts'&&request.method==='GET'){const rows=await stmt(env,'SELECT * FROM save_date_drafts WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 100',identity.id).all();return json(200,{drafts:rows.results.map(dto)})}
+  if(pathname===apiPrefix+'drafts'&&request.method==='GET'){const rows=await stmt(env,'SELECT * FROM save_date_drafts WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 100',identity.id).all();return json(200,{ownerId:identity.id,drafts:rows.results.map(dto)})}
   const draftRoute=new RegExp('^'+apiPrefix+'drafts/('+ID+')(/freeze)?$').exec(pathname);
   if(draftRoute){const row=await owned(env,draftRoute[1],identity.id);if(draftRoute[2]&&request.method==='POST')return await freeze(request,env,identity,row);if(!draftRoute[2]&&request.method==='GET')return json(200,dto(row));if(!draftRoute[2]&&request.method==='PUT')return await update(request,env,identity,row);fail(405,'invalid_method')}
   const previewRoute=new RegExp('^'+previewPrefix+'('+ID+')/([1-9][0-9]*)/(?:assets/([a-f0-9]{64}))?$').exec(pathname);

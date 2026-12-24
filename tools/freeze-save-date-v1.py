@@ -21,7 +21,16 @@ def remember(path):
     return digest
 css_paths=list(args.dist.glob('_astro/save-date.*.css'))
 if len(css_paths)!=1: raise ValueError('Expected exactly one bundled Save-the-Date stylesheet')
-css=css_paths[0].read_text()
+# Astro also embeds small per-page styles inline; the original long-name
+# fallback and Kannada font stack live there, not in the shared CSS chunk.
+inline_css=[]
+for key in ids:
+    raw=(args.dist/'save-the-date'/key/'index.html').read_text()
+    inline=re.findall(r'<style[^>]*>(.*?)</style>',raw,re.S)
+    inline_css.append('\n'.join(inline))
+if len(set(inline_css))!=1 or not all(x in inline_css[0] for x in ['data-svt-art-names','data-svt-art-small','data-svt-art-compact']):
+    raise ValueError('Expected exact shared inline personalization CSS')
+css=css_paths[0].read_text()+'\n'+inline_css[0]
 css=re.sub(r'url\((?:["\']?)(/[_a-zA-Z0-9./-]+\.woff2?)(?:["\']?)\)',lambda m:'url([[ASSET:'+remember(m[1])+']])',css)
 if re.search(r'url\((?!\[\[ASSET:)',css):raise ValueError('Unexpected dynamic or remote stylesheet URL')
 scenes={}
