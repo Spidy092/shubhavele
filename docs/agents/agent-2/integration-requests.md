@@ -46,3 +46,5 @@ CHROMIUM=/usr/bin/google-chrome PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-c
 ~~~
 
 The author rerun passed 40 QA stages, 28 browser and model checks, 94 service checks and the private review journey. The in-memory suite loaded exact exported HTML bytes. The independent register stays with Agent 3.
+
+For Agent 1, 5a4ecf0 consumes a synthetic, data-backed limit and expiry for gallery proofs and exposes used and reserved bytes. It creates no subscription or charge. Please confirm the read-only verified Studio entitlement projection and its version and expiry semantics. Storage for originals and album exports has separate policy. Keep proposed 0011 and STUDIO_PROOF_ALLOWANCE isolated until reviewed.
