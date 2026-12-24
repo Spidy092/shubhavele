@@ -1,6 +1,27 @@
 // Only injected in local rehearsals. Printed codes identify an event, never a person.
 import qrcode from "qrcode-generator";
+import {eventOwnerPage} from "./event-owner-page.mjs";
 const ownerScope = `JOIN photo_studios s ON s.id=g.studio_id JOIN photo_studio_memberships m ON m.studio_id=s.id AND m.subject=s.owner_subject WHERE m.active=1 AND s.owner_subject=?`;
+// Owner-only event history is a record ledger, not a camera/AI/device heartbeat.
+// Counts describe the pinned gallery revision's committed proof metadata and
+// current event-scoped requests/grants, not the existence of every R2 object.
+const stateSql=`CASE WHEN e.closed=1 THEN 'closed' WHEN e.until<=unixepoch() THEN 'expired' ELSE 'open' END`;
+const proofCount=`(SELECT count(*) FROM json_each(r.items_json) item JOIN photo_proofs proof
+ ON proof.studio_id=r.studio_id AND proof.gallery_id=r.gallery_id AND proof.asset_id=json_extract(item.value,'$.assetId'))`;
+const historyProjection=`SELECT e.code,e.until,e.gallery_id,e.version,e.studio_id AS studioId,
+ s.name AS studio,g.name AS gallery,g.project_id AS projectId,p.name AS project,
+ ${stateSql} AS state,json_array_length(r.items_json) AS revisionItems,${proofCount} AS proofRecords,
+ CASE WHEN e.closed=0 AND e.until>unixepoch() THEN (SELECT count(*) FROM photo_guest_requests q WHERE q.code=e.code AND q.withdrawn=0) ELSE 0 END AS activeRequests,
+ (SELECT count(*) FROM photo_guest_visible v WHERE v.code=e.code) AS visibleGrants,
+ (SELECT count(*) FROM photo_guest_visible v WHERE v.code=e.code AND v.download=1) AS downloadGrants
+ FROM photo_events e JOIN photo_studios s ON s.id=e.studio_id AND s.owner_subject=e.owner
+ JOIN photo_studio_memberships m ON m.studio_id=e.studio_id AND m.subject=e.owner AND m.active=1
+ JOIN photo_galleries g ON g.studio_id=e.studio_id AND g.id=e.gallery_id
+ JOIN photo_projects p ON p.studio_id=g.studio_id AND p.id=g.project_id
+ JOIN photo_gallery_revisions r ON r.studio_id=e.studio_id AND r.gallery_id=e.gallery_id AND r.version=e.version
+ WHERE e.owner=?`;
+const codePattern=/^[a-f0-9-]{36}$/;
+
 async function api({
   request,
   db,
@@ -23,19 +44,34 @@ async function api({
     reject(403, "Refresh account");
   const body = post ? await jsonBody(request) : {};
   if (parts.length === 2) {
-    if (!post)
-      return json({
-        galleries: await all(
-          db,
-          `SELECT s.name studio,g.name,g.id,max(r.version) version FROM photo_galleries g JOIN photo_gallery_revisions r ON r.gallery_id=g.id ${ownerScope} GROUP BY g.id`,
-          actor,
-        ),
-        events: await all(
-          db,
-          "SELECT code,until,gallery_id,version FROM photo_open_events WHERE owner=?",
-          actor,
-        ),
-      });
+    if (!post) {
+      const state=url.searchParams.get("historyState")||"",beforeUntil=url.searchParams.get("beforeUntil"),beforeCode=url.searchParams.get("beforeCode");
+      if(!["","open","closed","expired"].includes(state)||
+         ["historyState","beforeUntil","beforeCode"].some(k=>url.searchParams.getAll(k).length>1)||
+         (beforeUntil===null)!==(beforeCode===null)||
+         (beforeUntil!==null&&(!/^\d{1,16}$/.test(beforeUntil)||!Number.isSafeInteger(Number(beforeUntil))||Number(beforeUntil)<1||!codePattern.test(beforeCode))))
+        reject(400,"Check event history filters");
+      const galleries=await all(db,`SELECT s.name studio,s.id studioId,g.name,g.id,g.project_id projectId,r.version,
+        json_array_length(r.items_json) revisionItems,${proofCount} proofRecords
+        FROM photo_galleries g JOIN photo_gallery_revisions r ON r.gallery_id=g.id AND r.studio_id=g.studio_id
+        AND r.version=(SELECT max(l.version) FROM photo_gallery_revisions l WHERE l.gallery_id=g.id AND l.studio_id=g.studio_id)
+        ${ownerScope} ORDER BY s.name,g.name,g.id`,actor);
+      const events=await all(db,"SELECT code,until,gallery_id,version,studio_id AS studioId FROM photo_open_events WHERE owner=?",actor);
+      const history=await all(db,historyProjection+
+        ` AND (?='' OR ${stateSql}=?)
+        AND (? IS NULL OR e.until<? OR (e.until=? AND e.code<?))
+        ORDER BY e.until DESC,e.code DESC LIMIT 26`,actor,state,state,beforeUntil,
+        beforeUntil===null?null:Number(beforeUntil),beforeUntil===null?null:Number(beforeUntil),beforeCode);
+      // Fence permission changes between separate read snapshots. No operator
+      // or staff account may see historical rows for a studio they do not own.
+      const eligible=new Set((await all(db,`SELECT s.id FROM photo_studios s JOIN photo_studio_memberships m
+        ON m.studio_id=s.id AND m.subject=s.owner_subject AND m.active=1 WHERE s.owner_subject=?`,actor)).map(row=>row.id));
+      const eligibleHistory=history.filter(row=>eligible.has(row.studioId)),page=eligibleHistory.slice(0,25);
+      const last=page.at(-1),next=eligibleHistory.length>25&&last?{until:last.until,code:last.code}:null;
+      return json({ownedStudioCount:eligible.size,galleries:galleries.filter(row=>eligible.has(row.studioId)),
+        events:events.filter(row=>eligible.has(row.studioId)).map(({studioId,...row})=>row),
+        history:page,historyNext:next,serverNow:(await first(db,"SELECT unixepoch() now")).now});
+    }
     if (
       !Number.isInteger(body.minutes) ||
       body.minutes < 1 ||
@@ -151,9 +187,12 @@ async function api({
     qr.make();
     const requested = url.searchParams.get("ticket");
     const after = url.searchParams.get("after") || "";
-    if ((requested && !/^[a-f0-9-]{36}$/.test(requested)) || after.length > 128)
+    const explicit=url.searchParams.get("explicit");
+    if ((requested && !codePattern.test(requested)) || after.length > 128 ||
+        (explicit!==null&&explicit!=="1") || ["ticket","after","explicit"].some(k=>url.searchParams.getAll(k).length>1) ||
+        (explicit==="1"&&after&&!requested))
       reject(400, "Check the request code");
-    const ticket = await first(
+    const ticket = explicit==="1"&&!requested?null:await first(
       db,
       `SELECT q.ticket FROM photo_guest_requests q
       JOIN photo_open_events e USING(code)
@@ -167,8 +206,12 @@ async function api({
     const assets = ticket
       ? await all(
           db,
-          `SELECT p.asset, r.download, r.suppressed
+          `SELECT p.asset, r.download, r.suppressed,json_extract(item.value,'$.fileName') AS fileName,
+       json_extract(item.value,'$.ceremony') AS ceremony
       FROM photo_event_proofs p JOIN photo_guest_requests q USING(code)
+      JOIN photo_open_events e USING(code)
+      JOIN photo_gallery_revisions rev ON rev.studio_id=e.studio_id AND rev.gallery_id=e.gallery_id AND rev.version=e.version
+      JOIN json_each(rev.items_json) item ON json_extract(item.value,'$.assetId')=p.asset
       LEFT JOIN photo_guest_releases r ON r.ticket=q.ticket AND r.asset=p.asset
       WHERE p.code=? AND p.owner=? AND q.ticket=? AND q.withdrawn=0 AND p.asset>?
       ORDER BY p.asset LIMIT 13`,
@@ -178,18 +221,11 @@ async function api({
           after,
         )
       : [];
-    if (
-      !(await first(
-        db,
-        "SELECT 1 FROM photo_open_events WHERE code=? AND owner=?",
-        code,
-        actor,
-      ))
-    )
-      notFound();
+    const summary=await first(db,historyProjection+" AND e.code=? AND "+stateSql+"='open'",actor,code);
+    if(!summary||!(await first(db,"SELECT 1 FROM photo_open_events WHERE code=? AND owner=?",code,actor)))notFound();
     return json({
       link,
-      until: event.until,
+      until: event.until,summary,serverNow:(await first(db,"SELECT unixepoch() now")).now,
       qr: "data:image/svg+xml;base64," + btoa(qr.createSvgTag(4)),
       ticket: ticket?.ticket || null,
       assets: assets.slice(0, 12),
@@ -246,6 +282,7 @@ async function api({
   return json({ saved: true });
 }
 function page(path) {
+  const ownerPage=eventOwnerPage(path);if(ownerPage)return ownerPage;
   const script = path === "/photos/app.js",
     owner = path === "/desk/events/";
   if (!owner && !script && path !== "/photos/") return;

@@ -1,0 +1,316 @@
+// The existing optional owner manual-event surface only. No guest page changes,
+// device telemetry, direct capture or AI inference. Everything visible is the
+// ordinary authenticated event/guest/proof ledger; this is not release approval.
+const css=`
+.studio-events .event-status[data-tone=error]{color:#862f32;background:#fff1ed;border-color:#d7a5a1}.studio-events .event-status[data-tone=success]{background:#e7eee3}
+.studio-events .event-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(245px,1fr);gap:16px;align-items:start}
+.studio-events .event-panel{min-width:0;background:var(--sp-surface);padding:clamp(16px,2vw,23px);border:1px solid var(--sp-line);border-radius:9px;overflow-wrap:anywhere}
+.studio-events .event-panel h2,.studio-events .event-panel h3{margin:0 0 9px}.studio-events .event-panel p{margin:6px 0}.studio-events .event-panel .studio-section-head{margin:0 0 14px}
+.studio-events .event-filter{display:grid;grid-template-columns:minmax(100px,200px) 1fr;gap:12px;align-items:end;margin:0 0 16px}
+.studio-events .event-filter label{margin:0}.studio-events .event-text{font-size:13px;color:var(--sp-muted);overflow-wrap:anywhere}
+.studio-events .event-history{display:grid;gap:12px}.studio-events .event-card{display:grid;gap:10px;border:1px solid var(--sp-line);background:var(--sp-surface);border-radius:8px;padding:15px;min-width:0}
+.studio-events .event-card-head,.studio-events .event-actions{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:9px}.studio-events .event-actions{align-items:center;justify-content:flex-start}
+.studio-events .event-card-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.studio-events .event-card h3,.studio-events .event-card-head>div{min-width:0;margin:0}.studio-events .event-card-head p{margin:4px 0;font-size:12px;color:var(--sp-muted)}
+.studio-events .event-state{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;border:1px solid var(--sp-control-line);color:var(--sp-accent);background:#e6eee5;font-size:12px;font-weight:650;white-space:nowrap}
+.studio-events .event-state[data-state=expired]{background:#f4ead8;color:#75490d}.studio-events .event-state[data-state=closed],.studio-events .event-state[data-state=pending]{background:#f0eee8;color:var(--sp-muted)}
+.studio-events .event-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:8px}
+.studio-events .event-metrics>div{display:flex;flex-direction:column;padding:9px 10px;border-radius:6px;background:#edf1e9;min-width:0}.studio-events .event-metrics dt{font-size:12px;color:var(--sp-muted);line-height:1.3}
+.studio-events .event-metrics dd{order:-1;margin:0 0 2px;font-size:20px;font-weight:680;font-variant-numeric:tabular-nums;word-break:break-word}
+.studio-events .event-warning{padding:11px;border-radius:7px;background:#f7edd7;border:1px solid #c9b788;color:#4e391d;font-size:13px}
+.studio-events .event-panel form{display:grid;gap:8px}.studio-events .event-panel form label{margin:4px 0}
+.studio-events .event-panel button,.studio-events .event-panel .studio-primary{min-height:44px;max-width:100%;width:auto;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.studio-events .event-panel input,.studio-events .event-panel select{border-color:var(--sp-control-line);min-width:0;max-width:100%;font-size:16px}
+.studio-events .event-toggle{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 0!important}
+.studio-events .event-toggle input[type=checkbox]{width:21px;height:21px;min-height:21px;margin:0;flex:none;accent-color:var(--sp-accent)}
+.studio-events .event-link-field{display:block;min-width:0}.studio-events .event-link-field input{font-size:12px}
+.studio-events .event-manage{display:grid;gap:16px;min-width:0}.studio-events .event-manage-head{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(245px,1fr);gap:16px;align-items:start}
+.studio-events .event-access-card{display:grid;gap:10px}.studio-events .event-access-card img{width:148px;height:148px;object-fit:contain;padding:6px;background:#fff;border:1px solid var(--sp-line);border-radius:6px}
+.studio-events .event-link-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.studio-events .event-access-card .event-link-field{margin:0}
+.studio-events .event-close{color:#862f32!important;background:#fff!important;border-color:#ad6868!important}
+.studio-events .event-request-area{display:grid;gap:12px}
+.studio-events .event-request-form{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:10px!important;align-items:end}
+.studio-events .event-request-form label{margin:0!important}.studio-events .event-request-form button{justify-self:start}
+.studio-events .event-proof-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;min-width:0}
+.studio-events .event-proof{display:grid;gap:9px;align-content:start;padding:11px;border:1px solid var(--sp-line);border-radius:8px;min-width:0}
+.studio-events .event-proof-frame{aspect-ratio:4/3;background:#edf1e9;border-radius:5px;display:grid;place-items:center;overflow:hidden;min-width:0;text-align:center;color:var(--sp-muted);font-size:12px}
+.studio-events .event-proof-frame img{width:100%;height:100%;object-fit:contain;max-height:255px}
+.studio-events .event-proof h3{margin:0;font-size:14px;overflow-wrap:anywhere}.studio-events .event-proof .event-actions{display:grid;grid-template-columns:1fr;gap:7px;min-width:0}
+.studio-events .event-proof .event-actions button{width:100%;justify-content:center}.studio-events .event-proof .event-toggle{font-size:13px}
+.studio-events .event-proof .event-state{justify-self:start}
+.studio-events .event-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.studio-events #create-title{scroll-margin-top:18px}.studio-events .event-footnote{color:var(--sp-muted);font-size:12px;margin-top:18px}
+@media(max-width:1080px){.studio-events .event-proof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.studio-events .event-layout,.studio-events .event-manage-head{grid-template-columns:1fr}.studio-events .event-panel{padding:15px}.studio-events .event-proof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.studio-events .studio-rail{padding:9px 14px;gap:5px}.studio-events .studio-brand{flex:1 1 auto;min-width:135px}.studio-events .studio-rail nav a{font-size:13px;padding:6px 10px}.studio-events .event-filter{grid-template-columns:1fr;gap:5px;margin-bottom:11px}.studio-events .event-panel{padding:14px}.studio-events .event-card{gap:7px;padding:12px}.studio-events .event-card-head p{margin:2px 0}.studio-events .event-card .event-text{margin:2px 0}.studio-events .event-top-actions{gap:7px}.studio-events .event-top-actions button{padding:9px 12px}.studio-events .studio-notice{margin:11px 0;padding:10px 13px}.studio-events .event-panel .studio-section-head{margin-bottom:10px}.studio-events .event-metrics{gap:6px}.studio-events .event-metrics>div{padding:8px 7px}.studio-events .event-metrics dd{font-size:18px}.studio-events .event-request-form{grid-template-columns:1fr}.studio-events .event-proof-grid{grid-template-columns:1fr}.studio-events .event-proof-frame img{max-height:220px}.studio-events .event-actions{gap:7px}}
+@media(max-width:350px){.studio-events .event-metrics dt{font-size:11px}.studio-events .event-card{padding:12px}.studio-events .studio-rail nav a{font-size:12px;padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){.studio-events *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+`;
+
+export function eventOwnerPage(path){
+ const types={"/desk/events/":"text/html","/desk/events/app.js":"text/javascript","/desk/events/style.css":"text/css"};
+ if(!Object.hasOwn(types,path))return null;
+ const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event photo releases · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/events/style.css"></head>
+ <body class="studio-product studio-events"><a class="studio-skip" href="#studio-main">Skip to event workspace</a><div class="studio-shell"><aside class="studio-rail"><a class="studio-brand" href="/desk/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio modules"><ul><li><a href="/desk/">Galleries</a></li><li><a href="/desk/events/" aria-current="page">Event releases</a></li></ul></nav><a class="studio-rail-account" href="/app/">My Shubhavele account</a></aside>
+ <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Event photo releases</h1><p>Manual proof release · camera connection and AI matching not enabled here.</p></div><div class="event-top-actions"><button id="event-new-jump" type="button" hidden>New event</button><button class="studio-secondary" id="refresh" type="button">Refresh access</button></div></header>
+ <p id="event-status" class="studio-notice event-status" role="status" aria-live="polite">Checking Studio owner access…</p><p id="event-signin" hidden><a href="/app/?entry=studio" class="studio-primary">Sign in to your account</a></p>
+ <section id="event-content" hidden>
+ <div id="event-list" class="event-layout"><section class="event-panel" aria-labelledby="event-list-heading"><div class="studio-section-head"><h2 id="event-list-heading">Your events</h2></div><div class="event-filter"><label for="event-filter">Status<select id="event-filter"><option value="">All events</option><option value="open">Open</option><option value="closed">Closed</option><option value="expired">Expired</option></select></label><p id="event-count" class="event-text" aria-live="polite"></p></div><div id="event-history" class="event-history"></div><div class="event-actions"><button type="button" class="studio-secondary" id="event-more" hidden>Load earlier events</button></div></section>
+ <section class="event-panel" aria-labelledby="create-title"><h2 id="create-title" tabindex="-1">Create an event link</h2><p class="event-text">Choose the latest saved gallery revision. This event stays pinned to that revision.</p><form id="event-create"><label for="event-gallery">Gallery revision<select id="event-gallery" required></select></label><p id="event-gallery-info" class="event-text"></p><label for="event-minutes">Link lifetime in minutes (1–1440)<input id="event-minutes" type="number" min="1" max="1440" step="1" required inputmode="numeric"></label><p class="event-text">Guests must sign in and submit a manual request. A QR code does not grant access to any proof.</p><button id="event-create-button" type="submit">Create event</button></form><div class="event-actions"><a id="event-open-gallery" class="studio-primary studio-secondary" href="/desk/">Import proofs in gallery</a></div><p id="event-create-empty" class="event-text" hidden>Save a gallery revision in the gallery desk before creating an event.</p></section></div>
+ <div id="event-manage" class="event-manage" hidden></div>
+ <p class="event-warning" id="event-capture-boundary">Manual photo release only. Camera connection, upload-queue progress and AI matching are not connected to this desk. Proof records count saved metadata for the chosen revision. Visible grants count access permissions, not successful downloads or verified object availability. Import proofs in the gallery desk and verify each preview before release.</p>
+ <p class="event-footnote">Closing an event, withdrawing a request or suppressing a proof stops future access; copies a guest already downloaded cannot be recalled. No original files or biometric data are processed here.</p></section><noscript><p>Enable JavaScript to manage your private event links.</p></noscript></main></div><script src="/desk/events/app.js" defer></script></body></html>`;
+ const body=path.endsWith(".css")?css:path.endsWith(".js")?"("+ownerClient.toString()+")()":html;
+ return new Response(body,{headers:{
+  "content-type":types[path]+"; charset=utf-8","cache-control":"private, no-store","referrer-policy":"no-referrer",
+  "x-content-type-options":"nosniff","x-robots-tag":"noindex, nofollow",
+  "content-security-policy":"default-src 'none';script-src 'self';connect-src 'self';img-src 'self' blob: data:;style-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'none'"
+ }});
+}
+
+function ownerClient(){
+ const $=id=>document.getElementById(id),content=$("event-content"),list=$("event-list"),manage=$("event-manage"),status=$("event-status"),refresh=$("refresh");
+ const filter=$("event-filter"),history=$("event-history"),gallerySelect=$("event-gallery"),minutes=$("event-minutes"),form=$("event-create"),createButton=$("event-create-button");
+ const UUID=/^[a-f0-9-]{36}$/;
+ let actor=null,epoch=0,busy=false,galleries=[],rows=[],next=null,code="",ticket="",verified="",cursor="",urls=[],expiryTimer,listTimer,createUncertain=false,lastFilter="";
+ function node(parent,tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;parent.append(el);return el;}
+ function button(parent,label,run,cls="studio-secondary"){const b=node(parent,"button",label,cls);b.type="button";b.onclick=run;return b;}
+ function say(message,tone="ready"){if(status.textContent!==message)status.textContent=message;status.dataset.tone=tone;}
+ function cleanMedia(){clearTimeout(expiryTimer);for(const u of urls)URL.revokeObjectURL(u);urls=[];manage.replaceChildren();}
+ function clearSensitive(){clearTimeout(listTimer);epoch++;actor=null;busy=false;galleries=[];rows=[];next=null;code=ticket=verified=cursor="";cleanMedia();history.replaceChildren();gallerySelect.replaceChildren();minutes.value="";filter.value="";content.hidden=true;content.inert=false;refresh.disabled=false;createUncertain=false;lastFilter="";$("event-new-jump").hidden=true;}
+ function denied(e){return [401,403].includes(e?.status);}
+ function lock(e){clearSensitive();$("event-signin").hidden=e?.status!==401;say(e?.status===401?"Sign in with your verified Studio owner account.":"Studio owner access could not be verified. Refresh to check access.","error");}
+ async function api(path,body,blob=false,subject=actor){
+  const headers={Accept:blob?"image/png":"application/json"};if(subject)headers["x-studio-context"]=subject;if(body)headers["content-type"]="application/json";
+  const r=await fetch("/api/"+path,{method:body?"POST":"GET",headers,credentials:"same-origin",cache:"no-store",redirect:"error",...(body?{body:JSON.stringify(body)}:{})});
+  if(!r.ok){const e=Error("Access or request unavailable.");e.status=r.status;throw e;}
+  if(blob){const file=await r.blob();if(file.type.split(";")[0]!=="image/png"||!file.size||file.size>4*1024*1024){const e=Error("Proof unavailable.");e.status=503;throw e;}return file;}
+  const data=await r.json().catch(()=>null);if(!data||typeof data!=="object")throw Error("Response could not be confirmed.");return data;
+ }
+ function same(id,subject){return id===epoch&&subject===actor;}
+ async function run(action,message="Checking access…"){
+  if(busy)return;
+  busy=true;content.inert=true;refresh.disabled=true;say(message);
+  const id=epoch;
+  try{await action(id);}
+  catch(e){if(id!==epoch)return;if(denied(e)){lock(e);return;}say(e.status===404?"This event or request is no longer available. Refresh access.":"Connection or response unavailable. Refresh access before retrying.","error");}
+  finally{if(id===epoch){busy=false;content.inert=false;refresh.disabled=false;}}
+ }
+ function validEvent(row){return row&&UUID.test(row.code)&&["open","closed","expired"].includes(row.state)&&Number.isSafeInteger(row.until)&&row.until>0&&
+  ["studio","gallery","project","studioId","projectId","gallery_id"].every(k=>typeof row[k]==="string")&&["version","revisionItems","proofRecords","activeRequests","visibleGrants","downloadGrants"].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)&&row.proofRecords<=row.revisionItems&&row.downloadGrants<=row.visibleGrants;}
+ function scopeHref(g){return "/desk/?"+new URLSearchParams({studio:g.studioId,project:g.projectId,gallery:g.gallery_id||g.id});}
+ function time(n){return new Date(n*1000).toLocaleString();}
+ function badge(parent,state){const el=node(parent,"span",state==="open"?"Open":state==="closed"?"Closed":"Expired","event-state");el.dataset.state=state;return el;}
+ function metrics(parent,row){
+  const dl=node(parent,"dl",undefined,"event-metrics");
+  for(const [value,label] of [[row.proofRecords+" / "+row.revisionItems,"Proof records"],[row.activeRequests,"Active requests"],[row.visibleGrants,"Visible grants"]]){
+   const cell=node(dl,"div");node(cell,"dt",label);node(cell,"dd",value);
+  }
+  return dl;
+ }
+ function showList(){cleanMedia();code=ticket=verified=cursor="";list.hidden=false;manage.hidden=true;$("event-new-jump").hidden=content.hidden;}
+ function renderGalleries(){
+  const old=gallerySelect.value;gallerySelect.replaceChildren(new Option("Choose a gallery revision",""));
+  for(const g of galleries)gallerySelect.add(new Option(g.studio+" · "+g.name+" · v"+g.version,g.id));
+  gallerySelect.value=galleries.some(g=>g.id===old)?old:galleries.length===1?galleries[0].id:"";
+  form.hidden=galleries.length===0;$("event-create-empty").hidden=galleries.length!==0;
+  const selected=galleries.find(g=>g.id===gallerySelect.value);
+  $("event-gallery-info").textContent=selected?(selected.proofRecords+" of "+selected.revisionItems+" proof records in revision "+selected.version+". Only that revision is used."):"Select an owned gallery with a saved revision.";
+  $("event-open-gallery").href=selected?scopeHref(selected):"/desk/";createButton.disabled=!selected||createUncertain;
+ }
+ function renderHistory(serverNow){
+  clearTimeout(listTimer);history.replaceChildren();
+  $("event-count").textContent=rows.length+" shown"+(next?" · more available":"")+" · checked "+time(serverNow);
+  $("event-more").hidden=!next;
+  if(!rows.length)node(history,"p","No matching event records. Create an event link or choose another status.","event-text");
+  for(const r of rows){
+   // For a long-open list never imply a stale timer is proof of access.
+   const state=r.state==="open"&&r.until<=serverNow?"expired":r.state,card=node(history,"article",undefined,"event-card");
+   card.dataset.code=r.code;const header=node(card,"div",undefined,"event-card-head"),text=node(header,"div");
+   node(text,"h3",r.gallery);node(text,"p",r.studio+" · "+r.project);badge(header,state);
+   node(card,"p","Pinned revision "+r.version+" · Event "+r.code.slice(0,8),"event-text");
+   node(card,"p",(state==="open"?"Ends ":state==="closed"?"Scheduled expiry ":"Expired ")+time(r.until)+" (device local time)","event-text");
+   if(state==="open"){const action=button(card,"Manage event",()=>openEvent(r),"studio-primary");action.setAttribute("aria-label","Manage event "+r.gallery+" · "+r.code.slice(0,8));}
+   metrics(card,r);node(card,"p",r.downloadGrants+" download-enabled grants","event-text");
+   const latest=galleries.find(g=>g.id===r.gallery_id);
+   if(state==="open"&&latest&&latest.version!==r.version)node(card,"p","Latest gallery revision "+latest.version+" is separate; this event stays pinned to "+r.version+".","event-text");
+   if(state!=="open")node(card,"p","No future guest access. Historical event record retained.","event-text");
+  }
+  const upcoming=rows.filter(r=>r.state==="open"&&r.until>serverNow).map(r=>r.until);
+  if(upcoming.length){const delay=(Math.min(...upcoming)-serverNow)*1000;listTimer=setTimeout(()=>{if(!busy&&!code&&actor)openAccess();},Math.max(0,delay));}
+ }
+ async function readList(id,{append=false}={}){
+  const subject=actor,params=new URLSearchParams();
+  if(filter.value)params.set("historyState",filter.value);
+  if(append&&next){params.set("beforeUntil",String(next.until));params.set("beforeCode",next.code);}
+  const data=await api("events"+(params.size?"?"+params:""));
+  if(!same(id,subject))return false;
+  if(!Number.isSafeInteger(data.ownedStudioCount)||data.ownedStudioCount<0||!Array.isArray(data.galleries)||!Array.isArray(data.history)||!Number.isSafeInteger(data.serverNow)||
+    data.history.some(row=>!validEvent(row))||data.galleries.some(g=>!g||typeof g.id!=="string"||typeof g.name!=="string"||typeof g.studio!=="string"||typeof g.studioId!=="string"||typeof g.projectId!=="string"||!Number.isSafeInteger(g.version)||!Number.isSafeInteger(g.revisionItems)||!Number.isSafeInteger(g.proofRecords))||
+    (data.historyNext!==null&&(!UUID.test(data.historyNext?.code)||!Number.isSafeInteger(data.historyNext?.until))))throw Error("Event list could not be verified.");
+  if(!data.ownedStudioCount){clearSensitive();say("Event releases require an active Studio owner account. Open your gallery desk for other permitted work.","error");return false;}
+  galleries=data.galleries;
+  if(append)rows.push(...data.history.filter(row=>!rows.some(old=>old.code===row.code)));else rows=data.history;
+  next=data.historyNext;lastFilter=filter.value;renderGalleries();renderHistory(data.serverNow);content.hidden=false;return true;
+ }
+ function resetManage(){code=ticket=verified=cursor="";showList();}
+ async function openAccess(){
+  if(busy)return;
+  const was=actor,oldCode=code,oldTicket=ticket;verified="";createUncertain=false;cleanMedia();content.hidden=true;$("event-new-jump").hidden=true;
+  await run(async id=>{
+   $("event-signin").hidden=true;
+   const session=await api("session",undefined,false,null);if(id!==epoch)return;
+   if(typeof session.subject!=="string"||session.evaluation||!Array.isArray(session.studios))throw Object.assign(Error("Owner access unavailable."),{status:403});
+   const subject=encodeURIComponent(session.subject);
+   if(was&&was!==subject){galleries=[];rows=[];next=null;resetManage();minutes.value="";gallerySelect.replaceChildren();filter.value="";}
+   actor=subject;
+   if(!await readList(id))return;
+   if(was===subject&&oldCode){code=oldCode;ticket=oldTicket;cursor="";try{await readManage(id);if(id!==epoch)return;say("Event access refreshed. Verify the request code before releasing a proof.");return;}catch(e){if(denied(e))throw e;if(e.status!==404)throw e;resetManage();}}
+   showList();say("Owner workspace verified. Manage an open event or create a private event link.");
+  });
+ }
+ async function openEvent(row){
+  if(!UUID.test(row.code))return;
+  await run(async id=>{code=row.code;ticket=verified=cursor="";try{await readManage(id);if(id===epoch)say("Verify a guest request code before selecting any proofs.");}catch(e){if(e.status!==404)throw e;resetManage();await readList(id);if(id===epoch)say("Event access ended. Event records refreshed.","error");}});
+ }
+ function expired(id){
+  if(id!==epoch)return;cleanMedia();resetManage();content.hidden=true;say("Event access expired. Refresh to see the retained event record.","error");
+  epoch++;busy=false;content.inert=false;refresh.disabled=false;openAccess();
+ }
+ function linkIsValid(link){try{const u=new URL(link);return u.origin===location.origin&&u.pathname==="/photos/"&&u.hash==="#"+code&&!u.search;}catch{return false;}}
+ async function readManage(id){
+  const selected=code,subject=actor,params=new URLSearchParams({explicit:"1"});
+  if(ticket)params.set("ticket",ticket);if(ticket&&cursor)params.set("after",cursor);
+  const info=await api("events/"+selected+"/manage?"+params);
+  if(!same(id,subject)||selected!==code)return;
+  if(!validEvent(info.summary)||info.summary.code!==selected||info.summary.state!=="open"||!Number.isSafeInteger(info.serverNow)||
+     info.until!==info.summary.until||!linkIsValid(info.link)||typeof info.qr!=="string"||!/^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(info.qr)||info.qr.length>200000||
+     !Array.isArray(info.assets)||info.assets.some(r=>typeof r?.asset!=="string"||!r.asset||r.asset.length>128||typeof r.fileName!=="string"||![null,0,1].includes(r.download)||![null,0,1].includes(r.suppressed))||
+     (info.ticket!==null&&info.ticket!==ticket)||(info.next!==null&&typeof info.next!=="string"))throw Error("Event response could not be verified.");
+  if(info.until<=info.serverNow){expired(id);return;}
+  if(info.ticket!==ticket)verified="";
+  cleanMedia();list.hidden=true;manage.hidden=false;$("event-new-jump").hidden=true;
+  expiryTimer=setTimeout(()=>expired(id),Math.max(0,(info.until-info.serverNow)*1000));
+  const back=node(manage,"div",undefined,"event-actions");button(back,"All events",()=>run(async ticketId=>{resetManage();await readList(ticketId);if(ticketId===epoch)say("Event records refreshed.");}));
+  const head=node(manage,"div",undefined,"event-manage-head");
+  const overview=node(head,"section",undefined,"event-panel");
+  const cardHead=node(overview,"div",undefined,"event-card-head"),context=node(cardHead,"div");
+  const title=node(context,"h2",info.summary.gallery);title.tabIndex=-1;
+  node(context,"p",info.summary.studio+" · "+info.summary.project);badge(cardHead,"open");
+  node(overview,"p","Pinned revision "+info.summary.version+" · Event "+selected.slice(0,8),"event-text");
+  node(overview,"p","Available until "+time(info.until)+" (device local time)","event-text");
+  metrics(overview,info.summary);node(overview,"p",info.summary.downloadGrants+" download-enabled grants","event-text");
+  const latest=galleries.find(g=>g.id===info.summary.gallery_id);if(latest&&latest.version!==info.summary.version)node(overview,"p","Newer gallery revision "+latest.version+" is separate. This event remains pinned to revision "+info.summary.version+".","event-warning");
+  const quick=node(overview,"div",undefined,"event-actions");
+  const requestLink=node(quick,"a","Find a guest request","studio-primary");requestLink.href="#event-guest-request";
+  const galleryLink=node(quick,"a","Open gallery desk (current revision)","studio-text-action");galleryLink.href=scopeHref(info.summary);
+  const access=node(head,"section",undefined,"event-panel event-access-card");
+  node(access,"h2","Private event QR");node(access,"p","The QR identifies this event only. A verified request and an explicit release are required before any proof is visible.","event-text");
+  const qr=node(access,"img");qr.src=info.qr;qr.alt="Event QR";
+  const linkLabel=node(access,"label","Event access link","event-link-field");const link=node(linkLabel,"input");link.readOnly=true;link.value=info.link;
+  const actions=node(access,"div",undefined,"event-link-actions");
+  button(actions,"Copy event link",async()=>{try{await navigator.clipboard.writeText(info.link);if(same(id,subject)&&code===selected)say("Event link copied. Share it only with the intended event guests.");}catch{if(same(id,subject)&&code===selected){link.focus();link.select();say("Select and copy the event link.");}}});
+  const close=button(actions,"Close event",()=>{if(confirm("Close this event? All future guest access will stop. Existing downloaded copies cannot be recalled."))mutate("close",{},"Event closed.",true);},"studio-secondary event-close");
+  close.dataset.action="close";
+  const requests=node(manage,"section",undefined,"event-panel event-request-area");const requestTitle=node(requests,"h2","Manual guest request");requestTitle.id="event-guest-request";requestTitle.tabIndex=-1;
+  node(requests,"p","Ask the guest for their request code directly. Do not release photos by guessing an identity. This desk does not use face matching.","event-text");
+  const finder=node(requests,"form",undefined,"event-request-form"),label=node(finder,"label","Guest request code"),input=node(label,"input");
+  input.name="ticket";input.value=ticket;input.pattern="[a-f0-9-]{36}";input.required=true;input.autocomplete="off";input.spellcheck=false;
+  const search=node(finder,"button","Find request");search.type="submit";
+  finder.onsubmit=e=>{e.preventDefault();if(!UUID.test(input.value.trim())){input.reportValidity();return;}run(async id=>{ticket=input.value.trim();verified=cursor="";await readManage(id);if(id===epoch)say("Request lookup refreshed.");});};
+  if(!info.ticket){node(requests,"p",ticket?"No active request matches that code. Check it with the guest and try again.":"No request selected. Enter a code directly from the guest.","event-text");title.focus();return;}
+  const result=node(requests,"div");node(result,"h3","Verified-account request");
+  node(result,"p","Request "+info.ticket,"event-text");
+  const verification=node(result,"label",undefined,"event-toggle"),checked=node(verification,"input");checked.type="checkbox";checked.checked=verified===info.ticket;
+  verification.append(document.createTextNode("I verified this request code directly with the guest."));
+  const proofHeading=node(requests,"h3","Proofs from revision "+info.summary.version);proofHeading.tabIndex=-1;
+  const proofGrid=node(requests,"div",undefined,"event-proof-grid");
+  if(!info.assets.length)node(proofGrid,"p","No committed proof records on this page. Import proofs in the gallery desk.","event-text");
+  const releasable=[];
+  for(const row of info.assets){
+   const tile=node(proofGrid,"article",undefined,"event-proof");tile.dataset.asset=row.asset;
+   const media=node(tile,"div","Checking preview…","event-proof-frame");node(tile,"h3",row.fileName);node(tile,"p",(row.ceremony?row.ceremony+" · ":"")+"Asset "+row.asset,"event-text");
+   const state=row.suppressed?"Suppressed":row.download===1?"View and download":row.download===0?"View only":"Not released";
+   const grant=node(tile,"span",state,"event-state");if(row.suppressed)grant.dataset.state="closed";else if(row.download===null)grant.dataset.state="pending";
+   const buttons=node(tile,"div",undefined,"event-actions");
+   if(!row.suppressed&&row.download!==null){
+    if(row.download===1){const disable=button(buttons,"Disable download",()=>mutate("disable-download",{ticket:info.ticket,asset:row.asset},"Download permission disabled."));disable.setAttribute("aria-label","Disable download "+row.asset);}
+    const suppress=button(buttons,"Suppress proof",()=>{if(confirm("Suppress this proof? Future access will stop."))mutate("suppress",{ticket:info.ticket,asset:row.asset},"Proof access suppressed.");},"studio-secondary event-close");suppress.setAttribute("aria-label","Suppress "+row.asset);
+   }else if(!row.suppressed){
+    const allowLabel=node(buttons,"label",undefined,"event-toggle"),allow=node(allowLabel,"input");allow.type="checkbox";allowLabel.append(document.createTextNode("Allow download"));allow.setAttribute("aria-label","Allow download of "+row.asset);allow.disabled=true;
+    const release=button(buttons,"Release proof",()=>{if(verified===info.ticket&&release.dataset.preview==="ready")mutate("release",{ticket:info.ticket,asset:row.asset,download:allow.checked},"Proof release saved.");},"studio-primary");
+    release.setAttribute("aria-label","Release "+row.asset);release.disabled=true;releasable.push({allow,release});
+   }
+   try{
+    const file=await api("events/"+selected+"/preview/"+encodeURIComponent(row.asset),undefined,true);
+    if(!same(id,subject)||code!==selected||ticket!==info.ticket)return;
+    const url=URL.createObjectURL(file);urls.push(url);media.replaceChildren();const img=node(media,"img");img.alt="Proof "+row.asset;img.src=url;
+    await img.decode();
+    if(!same(id,subject)||code!==selected||ticket!==info.ticket)return;
+    const r=releasable.find(x=>x.release.closest(".event-proof")===tile);if(r)r.release.dataset.preview="ready";
+   }catch(e){
+    if(!same(id,subject)||code!==selected||ticket!==info.ticket)return;
+    if(denied(e))throw e;
+    media.replaceChildren();node(media,"span","Proof unavailable. Check the gallery and refresh.","event-text");
+   }
+  }
+  function update(){const match=checked.checked&&ticket===info.ticket;verified=match?info.ticket:"";for(const r of releasable){const ready=r.release.dataset.preview==="ready";r.release.disabled=!match||!ready;r.allow.disabled=!match||!ready;}}
+  checked.onchange=update;update();
+  const pagination=node(requests,"div",undefined,"event-actions");
+  // Changing the typed request must immediately invalidate the old selection.
+  // Never let an operator believe proof actions target the newly typed code.
+  input.addEventListener("input",()=>{
+    const changed=input.value.trim()!==ticket;
+    checked.checked=false;update();
+    result.hidden=changed;proofHeading.hidden=changed;proofGrid.hidden=changed;pagination.hidden=changed;
+    if(changed)say("Request code changed. Find the new request before releasing or changing proof access.");
+  });
+  if(cursor)button(pagination,"First proofs",()=>run(async id=>{cursor="";await readManage(id);if(id===epoch)say("First proof records loaded.");}));
+  if(info.next)button(pagination,"More proofs",()=>run(async id=>{cursor=info.next;await readManage(id);if(id===epoch)say("More proof records loaded.");}));
+  proofHeading.focus();
+ }
+ function mutate(action,body,success,close=false){
+  const selected=code;
+  run(async id=>{
+   let confirmed=false;
+   try{
+    const r=await api("events/"+selected+"/"+action,body);if(r.saved!==true)throw Error("Change receipt unavailable.");confirmed=true;
+    if(id!==epoch)return;
+    if(close){resetManage();filter.value="";await readList(id);}else await readManage(id);
+    if(id===epoch)say(success,"success");
+   }catch(e){
+    if(id!==epoch)return;
+    if(denied(e))throw e;
+    // Do not show stale rights or replay a write. A confirmed mutation is
+    // distinguishable from a lost acknowledgement before readback.
+    cleanMedia();manage.hidden=true;list.hidden=true;$("event-new-jump").hidden=true;
+    say(confirmed?"Change saved. Refresh access to read back the event; do not repeat the action.":[400,404,409].includes(e.status)?"Change not accepted. Refresh access and check the saved permissions before retrying.":"Could not confirm this change. Refresh access and check the saved permissions before retrying.","error");
+   }
+  },"Saving event change…");
+ }
+ form.onsubmit=e=>{
+  e.preventDefault();if(createUncertain){say("Refresh access and check existing events before creating another link.","error");return;}
+  const g=galleries.find(r=>r.id===gallerySelect.value),life=minutes.valueAsNumber;
+  if(!g||!Number.isInteger(life)||life<1||life>1440){form.reportValidity();return;}
+  if(!confirm("Create this private event link? Guests still need a verified account and manual proof release."))return;
+  run(async id=>{
+   let created=false;
+   try{
+    const dto=await api("events",{gallery:g.id,version:g.version,minutes:life});
+    if(!UUID.test(dto.code))throw Error("Event receipt unavailable.");created=true;if(id!==epoch)return;
+    code=dto.code;ticket=verified=cursor="";minutes.value="";await readList(id);await readManage(id);if(id===epoch)say("Event created. No proofs released.","success");
+   }catch(e){
+    if(id!==epoch)return;if(denied(e))throw e;
+    createUncertain=true;createButton.disabled=true;
+    if(created){cleanMedia();manage.hidden=true;list.hidden=true;$("event-new-jump").hidden=true;say("Event created. Refresh access to read it back; do not create another event.","error");}
+    else say([400,404,409].includes(e.status)?"Event creation was not accepted. Refresh the gallery revision before trying again.":"Could not confirm event creation. Refresh access and check existing events before creating another link.","error");
+   }
+  },"Creating event…");
+ };
+ gallerySelect.onchange=renderGalleries;
+ filter.onchange=()=>run(async id=>{try{await readList(id);if(id===epoch)say("Event records refreshed.");}catch(e){filter.value=lastFilter;throw e;}});
+ $("event-more").onclick=()=>run(async id=>{await readList(id,{append:true});if(id===epoch)say("Earlier event records loaded.");});
+ $("event-new-jump").onclick=()=>{$("create-title").focus();$("create-title").scrollIntoView({block:"start"});};
+ refresh.onclick=openAccess;
+ window.addEventListener("pagehide",clearSensitive);
+ window.addEventListener("pageshow",openAccess);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!busy&&actor)openAccess();});
+}
