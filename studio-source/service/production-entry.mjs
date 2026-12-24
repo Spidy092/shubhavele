@@ -2,6 +2,7 @@ import { createStudioEntry } from "./test-deploy/entry.mjs";
 
 import { founderRequest } from "./optional/founder-qa/entry.mjs";
 import { sessionFromBinding } from "./worker.mjs";
+import { routeOwnerEvaluation } from "./optional/owner-evaluation/entry.mjs";
 
 const productionOrigin = "https://shubhavele.life";
 
@@ -15,6 +16,8 @@ export default {
     if (url.pathname === '/desk/founder-qa/' || url.pathname.startsWith('/desk/founder-qa/')) {
       return founderRequest(request,env,sessionFromBinding);
     }
+    const evaluation=await routeOwnerEvaluation(request,env,studio,sessionFromBinding);
+    if(evaluation)return evaluation;
     return studio.fetch(request,env);
   },
 };
