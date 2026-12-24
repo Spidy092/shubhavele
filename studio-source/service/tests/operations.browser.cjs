@@ -286,6 +286,33 @@ test(
       await fill("reason", "Postponed");
       await click(applicant, "Cancel booking");
       await wait(applicant, "#3 · cancelled");
+      await applicant
+        .getByLabel("Search ceremonies, projects or clients")
+        .fill("Family");
+      await click(applicant, "Search bookings");
+      await applicant
+        .getByRole("button", {
+          name: "Lunch · Wedding · cancelled",
+          exact: true,
+        })
+        .waitFor();
+      await applicant.getByLabel("Booking status").selectOption("cancelled");
+      await applicant
+        .getByRole("button", {
+          name: "Lunch · Wedding · cancelled",
+          exact: true,
+        })
+        .waitFor();
+      assert.equal(
+        await applicant
+          .getByRole("button", {
+            name: "Wedding morning · Wedding · confirmed",
+            exact: true,
+          })
+          .count(),
+        0,
+      );
+      await applicant.getByLabel("Booking status").selectOption("");
       for (const width of [320, 360, 390, 768, 1024, 1440]) {
         await applicant.setViewportSize({ width, height: 850 });
         assert.equal(

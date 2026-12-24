@@ -327,9 +327,19 @@ async function bookings(db, actor, request, url, studio, id) {
     const to = version(Number(url.searchParams.get('to')));
     if (to <= from) reject(400,'Invalid calendar interval');
     const offset=version(Number(url.searchParams.get('offset')??0),true);
-    const rows = await all(db, `SELECT ${columns} FROM photo_current_bookings
-      WHERE studio_id=? AND starts<? AND ends>? AND ${authority} ORDER BY starts,booking_id LIMIT 100 OFFSET ?`,
-      studio,to,from,...auth,offset);
+    const query=(url.searchParams.get('q')??'').trim().toLowerCase();
+    const state=url.searchParams.get('state')??'';
+    if(query.length>160||!['','enquiry','tentative','confirmed','delivered','cancelled'].includes(state))
+      reject(400,'Check the booking filters');
+    const rows = await all(db, `SELECT ${columns} FROM photo_current_bookings b
+      WHERE studio_id=? AND starts<? AND ends>? AND ${authority}
+      AND (?='' OR b.state=?)
+      AND (?='' OR instr(lower(json_extract(b.details,'$.ceremony')),?)>0 OR EXISTS(
+        SELECT 1 FROM photo_projects p JOIN photo_clients c ON c.studio_id=p.studio_id AND c.id=p.client_id
+        WHERE p.studio_id=b.studio_id AND p.id=b.project_id
+        AND (instr(lower(p.name),?)>0 OR instr(lower(c.name),?)>0)))
+      ORDER BY starts,booking_id LIMIT 100 OFFSET ?`,
+      studio,to,from,...auth,state,state,query,query,query,query,offset);
     return json(rows.map(decode));
   }
   if (request.method !== 'POST' || !id) notFound();

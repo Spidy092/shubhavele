@@ -535,7 +535,9 @@ function studioOffice() {
    <article id="crew"><h2>Project team</h2><p>Invite a verified account to view this project. Invitations expire after 24 hours.</p>
    <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
    <div class="row"><article><h2>Calendar</h2><label>View<select id="range"><option value="month">Monthly</option><option value="week">Week from date</option><option value="day">Daily</option><option value="upcoming">Next 90 days</option></select></label><label id="date-row" hidden>Start date<input id="date" type="date"></label><label id="month-row">Month<input id="month" type="month" required></label>
-   <label>Search ceremonies or projects<input type="search" id="search"></label><div id="agenda"></div>
+   <form id="calendar-search"><label>Search ceremonies, projects or clients<input type="search" id="search" maxlength="160"></label>
+   <label>Booking status<select id="booking-state"><option value="">All statuses</option><option value="enquiry">Enquiry</option><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="delivered">Delivered</option></select></label>
+   <button>Search bookings</button></form><div id="agenda"></div>
    <button id="more" hidden type="button">More ceremonies</button><button id="new" type="button">New ceremony</button></article><article id="editor"></article></div>`;
     const select = (id, rows) =>
       $(id).replaceChildren(...rows.map((x) => new Option(x.name, x.id)));
@@ -632,7 +634,7 @@ function studioOffice() {
         .toISOString()
         .slice(0, 16);
     month.value = local(Date.now()).slice(0, 7);
-    let rows = [];
+    let rows = [], filters = {q:"",state:""};
     function render() {
       agenda.replaceChildren();
       for (const row of rows) {
@@ -642,8 +644,6 @@ function studioOffice() {
           (projects.find((p) => p.id === row.projectId)?.name || "") +
           " · " +
           row.state;
-        if (!label.toLowerCase().includes($("search").value.toLowerCase()))
-          continue;
         const day = node("section", "");
         agenda.append(day);
         day.append(
@@ -668,13 +668,19 @@ function studioOffice() {
       if(range==='month')to.setMonth(from.getMonth()+1);
       else to.setDate(from.getDate()+({week:7,day:1,upcoming:90})[range]);
       if(!more){rows=[];agenda.replaceChildren();}
-      const page=await api(base+'bookings?from='+from.getTime()+'&to='+to.getTime()+'&offset='+rows.length);
+      if(!more)filters={q:$("search").value,state:$("booking-state").value};
+      const params=new URLSearchParams({...filters,from:String(from.getTime()),to:String(to.getTime()),offset:String(rows.length)});
+      const page=await api(base+'bookings?'+params);
       rows.push(...page);$('more').hidden=page.length<100;render();
     }
     $('range').onchange=$('date').onchange=()=>act(()=>calendar());
     $('more').onclick=()=>act(()=>calendar(true));
     month.onchange = () => act(calendar);
-    $("search").oninput = render;
+    $("calendar-search").onsubmit = event => {
+      event.preventDefault();
+      act(()=>calendar());
+    };
+    $("booking-state").onchange = () => act(()=>calendar());
     async function historyFor(id) {
       const history = await api(base + "bookings/" + id);
       edit(history[0]);
@@ -795,6 +801,7 @@ function studioOffice() {
           $('range').value='month';
           month.value = local(saved.starts).slice(0, 7);
           $("search").value = "";
+          $("booking-state").value = "";
           await calendar();
           await historyFor(key);
           return saved.recovered ? "Ceremony saved. Confirmed from history after connection loss." : "Ceremony saved.";

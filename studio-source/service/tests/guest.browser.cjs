@@ -294,6 +294,57 @@ test(
         await fs.readFile(await (await dl).path()),
         require("../../qa/lib.cjs").png(2),
       );
+      await click(p, "Disable download b");
+      await p.getByText("View only · b", { exact: true }).waitFor();
+      assert.equal(await status(guest, "guest", "download/b"), 404);
+      assert.equal(await status(guest, "guest", "view/b"), 200);
+      await refresh(guest);
+      await guest.getByAltText("Proof b").waitFor();
+      assert.equal(
+        await guest
+          .getByRole("button", { name: "Download b", exact: true })
+          .count(),
+        0,
+      );
+      const guestGrant = await db
+        .prepare(
+          "SELECT ticket FROM photo_guest_requests WHERE guest='guest' AND code=?",
+        )
+        .bind(code)
+        .first("ticket");
+      await db
+        .prepare(
+          `INSERT INTO photo_guest_releases(ticket,asset,download)
+        SELECT ?,asset,0 FROM photo_event_proofs WHERE code=? AND asset LIKE 'proof-%'`,
+        )
+        .bind(guestGrant, code)
+        .run();
+      await refresh(guest);
+      await guest
+        .getByRole("button", { name: "More released photos", exact: true })
+        .waitFor();
+      await click(guest, "More released photos");
+      await guest.getByAltText("Proof proof-10", { exact: true }).waitFor();
+      assert.equal(
+        await guest.getByAltText("Proof a", { exact: true }).count(),
+        0,
+      );
+      await click(guest, "First released photos");
+      await guest.getByAltText("Proof a", { exact: true }).waitFor();
+      // Native R2 loss for one item must not blank the remaining authorized page.
+      const missing = await bucket.get("a");
+      const recoveryBytes = await missing.arrayBuffer();
+      await bucket.delete("a");
+      await refresh(guest);
+      await guest
+        .getByText("Proof unavailable. Refresh access to try again.", {
+          exact: true,
+        })
+        .waitFor();
+      await guest.getByAltText("Proof b", { exact: true }).waitFor();
+      await bucket.put("a", recoveryBytes);
+      await refresh(guest);
+      await guest.getByAltText("Proof a", { exact: true }).waitFor();
       await requestPhotos(other);
       await other.getByText("Withdraw access").waitFor();
       const requestTicket = async (id) =>

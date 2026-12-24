@@ -395,6 +395,11 @@ test('owner calendar serializes overlapping crew, retains terms and custody thro
   const firstPage=await req(calendar,{who}),secondPage=await req(calendar+'&offset=100',{who});
   assert.equal(firstPage.length,100);
   assert.equal(new Set([...firstPage,...secondPage].map(r=>r.id)).size,103);
+  const searched=await req(calendar+'&q=FAMILY&state=cancelled',{who});
+  assert.deepEqual(searched.map(row=>row.id),[key]);
+  assert.equal((await req(calendar+'&q=morning&state=confirmed',{who})).length,1);
+  assert.equal((await req(calendar+'&q=%25',{who})).length,0);
+  await req(calendar+'&q=family',{who:'ben',expected:404});
   await db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<103)
     INSERT INTO photo_booking_history(studio_id,project_id,booking_id,revision,state,starts,ends,crew,details,actor)
     SELECT ?,?,'entry-1',n,'enquiry',?,?, '[]','{"ceremony":"Sample"}','fixture-alice' FROM seq`)

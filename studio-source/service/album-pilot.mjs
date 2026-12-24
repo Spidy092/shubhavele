@@ -210,8 +210,31 @@ async function api({
       actor,
     );
   } else notFound();
-  if (!result.meta.changes)
+  if (!result.meta.changes) {
+    // An exact retry may acknowledge an existing receipt only while the same offer is current.
+    const receipt =
+      action === "decide"
+        ? await first(
+            db,
+            `SELECT 1 FROM photo_album_current WHERE id=? AND digest=? AND recipient=? AND decision=? AND feedback=?`,
+            id,
+            b.digest,
+            actor,
+            b.decision,
+            b.feedback.trim(),
+          )
+        : action === "deliver"
+          ? await first(
+              db,
+              `SELECT 1 FROM photo_album_current WHERE id=? AND digest=? AND owner=? AND delivered IS NOT NULL`,
+              id,
+              b.digest,
+              actor,
+            )
+          : null;
+    if (receipt) return json({ saved: true, replayed: true });
     reject(409, "Access or decision changed. Refresh the proof.");
+  }
   return json({ saved: true });
 }
 function page(path) {
@@ -246,7 +269,11 @@ function recipient() {
       },
       body: JSON.stringify(body),
     });
-    if (!r.ok) throw Error("Access or decision changed. Refresh albums.");
+    if (!r.ok)
+      throw Object.assign(
+        Error("Access or decision changed. Refresh albums."),
+        { status: r.status },
+      );
     return r;
   }
   async function run(fn) {
@@ -351,11 +378,35 @@ function recipient() {
             )
           )
             return;
-          await fetchAlbum("/" + row.id + "/decide", {
+          const submitted = {
             digest: row.digest,
             decision,
-            feedback: input.value,
-          });
+            feedback: input.value.trim(),
+          };
+          const reviewer = actor;
+          try {
+            await fetchAlbum("/" + row.id + "/decide", submitted);
+          } catch (error) {
+            if (!(error instanceof TypeError) && !(error.status >= 500))
+              throw error;
+            const receipts = await (await fetchAlbum("")).json();
+            const saved = receipts.find(
+              (r) =>
+                r.id === row.id &&
+                r.digest === submitted.digest &&
+                r.decision === decision &&
+                r.feedback === submitted.feedback,
+            );
+            if (!saved) {
+              status.textContent =
+                "Could not confirm the decision. Your note is still here. Check access before retrying.";
+              return;
+            }
+            await list();
+            if (actor === reviewer)
+              status.textContent = "Decision confirmed after reconnecting.";
+            return;
+          }
           await list();
         });
         b.disabled = true;
