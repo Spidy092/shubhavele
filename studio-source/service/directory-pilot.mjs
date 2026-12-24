@@ -175,12 +175,15 @@ async function api({
 function page(path) {
   const script = path === "/desk/directory/app.js";
   if (!script && path !== "/desk/directory/") return;
-  const markup = `<!doctype html><html lang="en"><meta charset="utf-8">
+  const markup = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css">
-    <main><header><a href="/desk/">Photographer desk</a><h1>Studio directory</h1></header>
-    <p role="status">Checking access…</p><div id="directory"></div></main>
-    <script src="/desk/directory/app.js"></script></html>`;
+    <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
+    <body class="studio-product studio-directory"><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
+    <aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a href="/desk/directory/" aria-current="page">Studio directory</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside>
+    <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Studio directory</h1><p>Manage your projects, client details and Studio business profile.</p></div><button id="directory-retry" class="studio-secondary" type="button">Refresh access</button></header>
+    <p id="directory-status" role="status" class="studio-notice" aria-live="polite">Checking access…</p><p id="directory-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p>
+    <div id="directory"></div></main></div>
+    <script src="/desk/directory/app.js" defer></script></body></html>`;
   return new Response(script ? "(" + client.toString() + ")()" : markup, {
     headers: {
       "content-type":
@@ -189,7 +192,7 @@ function page(path) {
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
       "content-security-policy":
-        "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     },
   });
 }
@@ -197,10 +200,11 @@ export const directoryPilot = { page, api };
 
 function client() {
   const root = document.querySelector("#directory"),
-    status = document.querySelector("[role=status]");
+    status = document.querySelector("#directory-status"),
+    retry=document.querySelector("#directory-retry"),
+    signin=document.querySelector("#directory-sign-in");
   const stages = ["Planning", "In progress", "Awaiting approval", "Delivered"];
-  let actor,
-    epoch = 0;
+  let actor, epoch=0, busy=false, lastWorkspace=null, dirtyCheck=()=>false;
   function element(parent, tag, value) {
     const n = document.createElement(tag);
     if (value) n.textContent = value;
@@ -232,36 +236,43 @@ function client() {
     return response.json();
   }
   async function act(fn) {
+    if(busy)return;
     const ticket = epoch;
-    root.inert = true;
+    busy=true;root.inert = true;retry.disabled=true;
     status.textContent = "Checking…";
     try {
       const msg = await fn(ticket);
       if (ticket === epoch) status.textContent = msg || "";
     } catch (e) {
       if (ticket === epoch) {
-        if ([401, 403, 404].includes(e.status)) root.replaceChildren();
-        status.textContent = e.message;
+        if ([401, 403, 404].includes(e.status)){root.replaceChildren();dirtyCheck=()=>false;}
+        signin.hidden=e.status!==401;
+        status.textContent=e instanceof TypeError?"Connection lost. Keep your entered fields; reopen or refresh to verify before repeating a change.":e.message;
       }
     } finally {
-      if (ticket === epoch) root.inert = false;
+      if (ticket === epoch){root.inert = false;retry.disabled=false;busy=false;}
     }
   }
   function button(parent, title, fn) {
     const b = element(parent, "button", title);
-    b.type = "button";
+    b.type = "button";b.className="studio-secondary";
     b.onclick = () => act(fn);
     return b;
   }
   function input(parent, title, tag = "input", type = "text") {
-    const n = element(element(parent, "label", title), tag);
+    const label=element(parent,"label",title);
+    const n=element(label,tag);
+    if(tag==="textarea")n.rows=4;
     if (tag === "input") n.type = type;
+    if(type==="checkbox")label.className="directory-check";
     return n;
   }
+  function keepWork(){return !dirtyCheck()||confirm("You have unsaved directory changes. Discard them and switch records?");}
   async function start() {
+    if(!keepWork())return;
     const ticket = ++epoch;
-    root.replaceChildren();
-    actor = null;
+    root.replaceChildren();signin.hidden=true;dirtyCheck=()=>false;
+    busy=false;actor = null;
     await act(async () => {
       const session = await request("/api/session");
       if (ticket !== epoch) return;
@@ -269,31 +280,52 @@ function client() {
       const studios = await request("/api/directory");
       if (ticket !== epoch) return;
       if (!studios.length) return "An active Studio owner account is required.";
-      const studio = input(root, "Workspace", "select");
+      const controls=element(root,"div");controls.className="studio-workspace-bar directory-filters";
+      const studio = input(controls, "Workspace", "select");studio.parentElement.className="directory-workspace";
+      if(studios.length>1)studio.add(new Option("Choose a workspace",""));
       studios.forEach((s) => studio.add(new Option(s.name, s.id)));
-      const kind = input(root, "Record type", "select");
+      const previous=lastWorkspace?.actor===actor&&studios.some(s=>s.id===lastWorkspace.id)?lastWorkspace.id:null;
+      studio.value=previous||(studios.length===1?studios[0].id:"");
+      const kind = input(controls, "Record type", "select");
       for (const [value, label] of [
         ["project", "Projects"],
         ["client", "Clients"],
         ["studio", "Business profile"],
       ])
         kind.add(new Option(label, value));
-      const search = input(root, "Search names", "input", "search");
+      const search = input(controls, "Search names", "input", "search");
       search.maxLength = 160;
-      const filter = input(root, "Project status", "select");
+      const filter = input(controls, "Project status", "select");
       for (const s of ["", "Archived", ...stages])
         filter.add(new Option(s || "Active projects", s));
-      const results = element(root, "section"),
-        editor = element(root, "section");
+      const grid=element(root,"div");grid.className="directory-grid";
+      const resultPanel=element(grid,"article");resultPanel.className="directory-results";
+      const title=element(resultPanel,"div");title.className="studio-section-head";
+      element(title,"h2","Records");
+      const create=element(title,"a","Open gallery desk");create.className="studio-text-action";create.href="/desk/";
+      const count=element(resultPanel,"p");count.className="studio-hint";count.setAttribute("aria-live","polite");
+      const results=element(resultPanel,"div");results.className="directory-record-list";
+      const editor=element(grid,"article");editor.className="directory-editor";editor.setAttribute("aria-label","Selected record editor");
+      let editing=null,scope=null;
+      function clearEditor(){editing=null;dirtyCheck=()=>false;editor.replaceChildren();element(editor,"h2","Select a record");element(editor,"p","Open a project or client to review and edit its saved details.").className="studio-hint";}
+      function saveScope(){scope={studio:studio.value,kind:kind.value,search:search.value,filter:filter.value};}
+      function restoreScope(){if(!scope)return;studio.value=scope.studio;kind.value=scope.kind;search.value=scope.search;filter.value=scope.filter;}
+      function clearSelection(){for(const button of results.querySelectorAll("[aria-current]"))button.removeAttribute("aria-current");}
+
       const base = () =>
         "/api/directory/" + encodeURIComponent(studio.value) + "/" + kind.value;
       let cursor = null;
-      async function edit(id) {
+      async function edit(id,force=false) {
+        if(!force&&!keepWork())return "Unsaved edits kept.";
         const path = base() + "/" + encodeURIComponent(id),
           row = await request(path);
         if (ticket !== epoch) return;
         editor.replaceChildren();
-        element(editor, "h2", row.name);
+        clearSelection();
+        const selected=Array.from(results.querySelectorAll("[data-record-id]")).find(b=>b.dataset.recordId===id);
+        if(selected)selected.setAttribute("aria-current","true");
+        const heading=element(editor,"h2",row.name);heading.tabIndex=-1;
+        const revisionNote=element(editor,"p",row.revision>0?"Saved record · revision "+row.revision:"Record details not yet saved.");revisionNote.className="studio-hint";
         const form = element(editor, "form"),
           controls = {};
         function field(key, label, tag, type, max = 300) {
@@ -339,7 +371,16 @@ function client() {
           );
           archived.checked = !!row.details.archived;
         }
-        element(form, "button", "Save record");
+        const state=element(form,"p","No unsaved changes.");state.className="studio-hint";state.setAttribute("aria-live","polite");
+        const values=()=>JSON.stringify(Object.entries(controls).map(([k,n])=>[k,n.type==="checkbox"?n.checked:n.value]));
+        editing={id,path,initial:values(),values};
+        dirtyCheck=()=>!!editing&&editing.initial!==editing.values();
+        const change=()=>{state.textContent=dirtyCheck()?"Unsaved changes. Save this record before leaving.":"No unsaved changes."};
+        form.addEventListener("input",change);form.addEventListener("change",change);
+        const actions=element(form,"div");actions.className="studio-account-actions";
+        element(actions, "button", "Save record");
+        button(actions,"Reload saved record",()=>edit(id));
+        if(matchMedia("(max-width:700px)").matches)heading.focus({preventScroll:false});
         form.onsubmit = (e) => {
           e.preventDefault();
           act(async () => {
@@ -357,10 +398,27 @@ function client() {
                   }));
               else details[key] = n.value.trim();
             }
-            await request(path, { revision: row.revision, details });
+            const receipt=await request(path, { revision: row.revision, details });
             if (ticket !== epoch) return;
-            await refresh();
-            if (kind.value !== "studio") await edit(id);
+            if(!Number.isSafeInteger(receipt?.revision)||receipt.revision!==row.revision+1)
+              throw Error("Save receipt could not be confirmed. Keep your entered fields and reload the saved record before retrying.");
+            // PUT acknowledgement is independent from the subsequent list/record read.
+            // Preserve entered fields until actual readback succeeds; never represent
+            // an acknowledged mutation as unsaved or repeat the old revision.
+            row.revision=receipt.revision;editing.initial=values();change();
+            revisionNote.textContent="Saved record · revision "+row.revision;
+            try{
+              if(kind.value!=="studio")await load(false);
+              await edit(id,true);
+            }catch(error){
+              if(ticket!==epoch)return;
+              if([401,403,404].includes(error.status)){
+                root.replaceChildren();dirtyCheck=()=>false;signin.hidden=error.status!==401;
+                return "Record saved. Access changed before refresh. Refresh access; private records are no longer shown.";
+              }
+              state.textContent="Saved revision "+row.revision+". Readback unavailable; your saved fields are still here.";
+              return "Record saved. Directory refresh failed. Reload the saved record or repeat the directory search; do not repeat the save.";
+            }
             return "Record saved.";
           });
         };
@@ -371,49 +429,61 @@ function client() {
           filter: kind.value === "project" ? filter.value : "",
         });
         if (more && cursor) params.set("after", cursor);
-        const { items, next } = await request(base() + "?" + params);
+        if(!more){results.replaceChildren(element(document.createDocumentFragment(),"p","Loading directory records…"));count.textContent="";}
+        let page;
+        try{page=await request(base() + "?" + params)}catch(e){if(!more){results.replaceChildren();element(results,"p","Could not load records. Refresh access or retry the search.");}throw e;}
+        const {items,next}=page;
         if (ticket !== epoch) return;
         if (!more) results.replaceChildren();
         results.querySelector("#next-records")?.remove();
         for (const row of items) {
-          const entry = element(results, "p");
-          button(entry, row.name, () => edit(row.id));
-          if (row.stage)
-            element(
-              entry,
-              "span",
-              [row.client, row.stage, row.deadline].filter(Boolean).join(" · "),
-            );
+          const entry=element(results,"div");entry.className="directory-record";
+          const open=button(entry,row.name,()=>edit(row.id));open.classList.add("directory-record-button");open.dataset.recordId=row.id;
+          if(editing?.id===row.id)open.setAttribute("aria-current","true");
+          const meta=element(entry,"div");meta.className="directory-record-meta";
+          if(row.client)element(meta,"span",row.client);
+          if(row.stage){const stage=element(meta,"span",row.stage);stage.className="directory-stage";stage.dataset.stage=row.stage;}
+          if(row.deadline)element(meta,"span","Deadline "+row.deadline);
         }
-        if (!items.length && !more)
-          element(results, "p", "No matching records.");
+        if (!items.length && !more){element(results,"p","No matching records.");element(results,"p","Try another search or open the gallery desk to create a client or project.").className="studio-hint";}
+        const loaded=results.querySelectorAll("[data-record-id]").length;
+        count.textContent=loaded?loaded+" "+(loaded===1?"record":"records")+" loaded"+(next?" · more available":""):"";
         cursor = next;
         if (next)
           button(results, "More records", () => load(true)).id = "next-records";
       }
-      async function refresh() {
-        results.replaceChildren();
-        editor.replaceChildren();
+      async function refresh(force=false) {
+        if(force!==true&&!keepWork()){restoreScope();return "Unsaved edits kept.";}
+        results.replaceChildren();count.textContent="";clearEditor();
         filter.parentElement.hidden = kind.value !== "project";
         search.parentElement.hidden = kind.value === "studio";
         searchButton.hidden = kind.value === "studio";
-        if (kind.value === "studio") await edit(studio.value);
+        resultPanel.hidden=kind.value==="studio";grid.dataset.profile=String(resultPanel.hidden);
+        searchButton.disabled=!studio.value;
+        create.href="/desk/?"+new URLSearchParams({studio:studio.value,...(kind.value==="project"?{start:"project"}:{})});
+        create.textContent=kind.value==="project"?"Create a project":"Open gallery desk";
+        create.hidden=!studio.value;
+        saveScope();lastWorkspace=studio.value?{actor,id:studio.value}:null;
+        if(!studio.value){resultPanel.hidden=false;grid.dataset.profile="false";element(results,"p","Choose a workspace to see your directory.");return;}
+        if (kind.value === "studio") await edit(studio.value,true);
         else await load(false);
       }
-      const searchButton = button(root, "Search directory", refresh);
-      studio.onchange = kind.onchange = filter.onchange = () => act(refresh);
+      const searchButton = button(controls, "Search directory", ()=>refresh());
+      studio.onchange = kind.onchange = filter.onchange = () => act(()=>refresh());
       search.onkeydown = (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          act(refresh);
+          act(()=>refresh());
         }
       };
-      await refresh();
+      await refresh(true);
     });
   }
+  retry.onclick=start;
+  window.addEventListener("beforeunload",event=>{if(dirtyCheck()){event.preventDefault();event.returnValue="";}});
   window.addEventListener("pagehide", () => {
     epoch++;
-    actor = null;
+    actor = null;busy=false;dirtyCheck=()=>false;retry.disabled=false;
     root.replaceChildren();
   });
   window.addEventListener("pageshow", start);

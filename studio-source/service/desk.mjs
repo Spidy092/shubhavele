@@ -111,6 +111,31 @@ html:has(.studio-product),.studio-product{overflow-x:clip}
  .studio-product .studio-main{padding:14px 16px}
  .studio-section-head{gap:8px}
 }
+ 
+.studio-directory .directory-filters{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(120px,.8fr) minmax(160px,1.15fr) minmax(130px,.8fr) auto;align-items:end;gap:10px}
+.studio-directory .directory-filters label{min-width:0;max-width:none;margin:0}.studio-directory .directory-filters button{justify-self:start}
+.studio-directory .directory-grid{display:grid;grid-template-columns:minmax(240px,.85fr) minmax(0,1.3fr);gap:15px;align-items:start;margin-top:16px}
+.studio-directory .directory-grid[data-profile=true]{grid-template-columns:minmax(0,1fr);max-width:900px}
+.studio-directory .directory-results,.studio-directory .directory-editor{background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.studio-directory .directory-record{padding:12px 0;border-bottom:1px solid var(--sp-line)}.studio-directory .directory-record:last-child{border-bottom:0}
+.studio-directory .directory-record-button{display:flex;justify-content:flex-start;text-align:left;width:100%;overflow-wrap:anywhere}.studio-directory .directory-record-button[aria-current=true]{border:2px solid var(--sp-accent);background:#e5eee3;color:var(--sp-accent)}
+.studio-directory .directory-record-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;font-size:12px;color:var(--sp-muted)}
+.studio-directory .directory-stage{display:inline-block;padding:2px 6px;border:1px solid var(--sp-control-line);border-radius:4px;background:#edf1e9;color:var(--sp-accent);font-weight:600}
+.studio-directory .directory-stage[data-stage="Awaiting approval"]{background:#f3e9d5;color:#75490d}
+.studio-directory .directory-stage[data-stage="Delivered"]{background:#e1ece1;color:#25483d}
+.studio-directory .directory-editor textarea{display:block;margin-top:6px;min-height:90px;width:100%;max-width:100%;resize:vertical;font:inherit;border:1px solid var(--sp-control-line);border-radius:5px;padding:10px;color:var(--sp-ink)}
+.studio-directory .directory-check{min-height:44px;display:flex;align-items:center;gap:12px}.studio-directory .directory-check input[type=checkbox]{display:inline-block;width:20px;height:20px;min-height:20px;margin:0;flex:none;accent-color:var(--sp-accent);order:-1}
+.studio-directory .directory-editor h2{scroll-margin-top:12px}.studio-directory #directory-status:empty{display:none}.studio-directory .directory-record-list>p{overflow-wrap:anywhere}
+@media(max-width:1120px){.studio-directory .directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.studio-directory .directory-grid,.studio-directory .directory-grid[data-profile=true]{grid-template-columns:minmax(0,1fr)}.studio-directory .directory-results,.studio-directory .directory-editor{padding:14px}}
+ .studio-compact-account .studio-account-short{display:none}
+@media(max-width:480px){.studio-directory .directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-directory .directory-workspace{grid-column:1/-1}.studio-directory .directory-filters button{width:100%;height:auto}}
+@media(max-width:380px){
+ .studio-compact-account .studio-account-long{display:none}.studio-compact-account .studio-account-short{display:inline}
+ .studio-office .studio-brand,.studio-directory .studio-brand{flex:1 1 auto;min-width:150px}
+ .studio-office .studio-rail nav a,.studio-directory .studio-rail nav a{font-size:12px;padding:6px 8px}
+}
+@media(max-width:340px){.studio-directory .directory-filters{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.studio-product *{scroll-behavior:auto!important}}
 `;
 function browser(){
@@ -422,7 +447,9 @@ function studioOffice() {
   let studio = "",
     session,
     busy = false,
-    epoch = 0;
+    epoch = 0,
+    bookingDirty=()=>false;
+  const mayLeaveBooking=()=>!bookingDirty()||confirm("You have unsaved booking changes. Discard them before leaving this ceremony?");
   const say = (text) => (status.textContent = text);
   const node = (tag, text) => {
     const e = document.createElement(tag);
@@ -432,11 +459,12 @@ function studioOffice() {
   function button(parent, label, run) {
     const el = node("button", label);
     el.type = "button";
+    el.className="studio-secondary";
     el.onclick = () => act(run);
     parent.append(el);
     return el;
   }
-  async function api(url, body, method = body ? "POST" : "GET") {
+  async function api(url, body, method = body ? "POST" : "GET", allowMissing = false) {
     const generation = epoch;
     const res = await fetch("/api/" + url, {
       method,
@@ -448,6 +476,8 @@ function studioOffice() {
     const data = res.status === 204 ? {} : await res.json();
     if (generation !== epoch) throw Error("Access changed");
     if (!res.ok) {
+      if (res.status===404&&allowMissing)return null;
+      if (res.status===401)$("office-sign-in").hidden=false;
       if (res.status === 401 || res.status === 403 || res.status === 404)
         root.replaceChildren();
       const conflicts = data.conflicts
@@ -464,7 +494,7 @@ function studioOffice() {
   async function act(fn) {
     if (busy) return;
     busy = true;
-    root.inert = true;
+    root.inert = true;$("refresh").disabled=true;
     say("Checking…");
     const current = epoch;
     try {
@@ -479,7 +509,7 @@ function studioOffice() {
         );
     } finally {
       if (current === epoch) {
-        root.inert = false;
+        root.inert = false;$("refresh").disabled=false;
         busy = false;
       }
     }
@@ -669,11 +699,15 @@ function studioOffice() {
     }
   }
   async function start() {
-    root.replaceChildren();
+    if(!mayLeaveBooking())return "Unsaved booking kept.";
+    bookingDirty=()=>false;
+    const previous=session?{subject:session.subject,studio}:null;
+    root.replaceChildren();$("office-sign-in").hidden=true;$("office-operator-link").hidden=true;
     session = await api("session");
     root.innerHTML =
-      '<div id="issue"></div><div class="row"><article id="team" hidden></article><article id="controls" hidden></article><article id="requests" hidden></article><article id="assigned" hidden></article></div><div id="workspace"></div>';
+      '<div id="workspace" hidden></div><div id="issue"></div><div class="row office-access-grid"><article id="team" hidden></article><article id="controls" hidden></article><article id="requests" hidden></article><article id="assigned" hidden></article></div>';
     if (session.teamAdmin) {
+      $("office-operator-link").hidden=false;
       $("team").hidden = $("controls").hidden = false;
       await operator();
     } else {
@@ -698,51 +732,64 @@ function studioOffice() {
     }
     if (!session.studios.length) return;
     const workspace = $("workspace");
+    workspace.hidden=false;
     workspace.innerHTML =
-      '<label>Workspace<select id="choose"></select></label><div id="planning"></div>';
+      '<div class="studio-workspace-bar"><label>Workspace<select id="choose"></select></label><p class="studio-usage" id="office-scope-summary"></p></div><div id="planning" class="studio-ops-planning"></div>';
+    if(session.studios.length>1)$("choose").add(new Option("Choose a workspace",""));
     for (const s of session.studios) $("choose").add(new Option(s.name, s.id));
-    if (session.studios.some((s) => s.id === studio))
-      $("choose").value = studio;
-    $("choose").onchange = () => act(plan);
+    const eligible=previous?.subject===session.subject&&session.studios.some(s=>s.id===previous.studio);
+    $("choose").value=eligible?previous.studio:session.studios.length===1?session.studios[0].id:"";
+    $("choose").onchange = () => {
+      if(!mayLeaveBooking()){$("choose").value=studio;say("Unsaved booking kept.");return;}
+      bookingDirty=()=>false;act(plan);
+    };
     await plan();
   }
   async function plan() {
     studio = $("choose").value;
     const area = $("planning");
-    area.replaceChildren();
+    area.replaceChildren();$("office-scope-summary").textContent="";
+    if(!studio){area.append(node("p","Choose a workspace to see its bookings."));return;}
     const base = "studios/" + encodeURIComponent(studio) + "/",
       grants = "assignments/" + encodeURIComponent(studio);
     const [{ clients }, { projects }] = await Promise.all([
       api(base + "clients"),
       api(base + "projects"),
     ]);
-    const staff = await api(grants).catch((e) => {
-      if (e.message !== "Not found") throw e;
-      return null;
-    });
+    const staff = await api(grants,undefined,"GET",true);
     if (!staff || staff.access==="staff") {
       area.append(node("p", "Open Gallery delivery for your Studio work."));
       return;
     }
-    area.innerHTML = `<div class="row"><article><h2>Clients & projects</h2><form id="newclient"><label>New client<input name="name" required maxlength="160"></label><button>Add client</button></form>
-   <label>Client<select id="client"></select></label><form id="rename"><label>Client display name<input name="name" required maxlength="160"></label><button>Rename client</button></form><form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button>Add project</button></form>
-   <label>Project<select id="project"></select></label></article>
-   <article id="crew"><h2>Project team</h2><p>Invite a verified account to view this project. Invitations expire after 24 hours.</p>
-   <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
-   <div class="row"><article><h2>Calendar</h2><label>View<select id="range"><option value="month">Monthly</option><option value="week">Week from date</option><option value="day">Daily</option><option value="upcoming">Next 90 days</option></select></label><label id="date-row" hidden>Start date<input id="date" type="date"></label><label id="month-row">Month<input id="month" type="month" required></label>
-   <form id="calendar-search"><label>Search ceremonies, projects or clients<input type="search" id="search" maxlength="160"></label>
-   <label>Booking status<select id="booking-state"><option value="">All statuses</option><option value="enquiry">Enquiry</option><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="delivered">Delivered</option></select></label>
-   <button>Search bookings</button></form><div id="agenda"></div>
-   <button id="more" hidden type="button">More ceremonies</button><button id="new" type="button">New ceremony</button></article><article id="editor"></article></div>`;
+    area.innerHTML = `<div class="office-layout office-context-layout"><article id="office-projects"><div class="studio-section-head"><h2>Clients &amp; projects</h2><a id="office-open-gallery" class="studio-text-action" href="/desk/">Open gallery desk</a></div>
+    <div class="office-form-grid"><label>Client<select id="client"></select></label><label>Project<select id="project"></select></label></div>
+    <div class="office-form-grid"><form id="newclient"><label>New client<input name="name" required maxlength="160"></label><button class="studio-secondary">Add client</button></form>
+    <form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button class="studio-secondary">Add project</button></form></div>
+    <form id="rename"><label>Client display name<input name="name" required maxlength="160"></label><button class="studio-secondary">Rename client</button></form></article>
+    <article id="crew"><h2>Project team</h2><p>Invite an approved, verified account to view the selected project. Invitations expire after 24 hours.</p>
+    <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
+    <div class="office-layout office-calendar-layout"><article><div class="studio-section-head"><h2>Calendar</h2><button id="new" type="button">New ceremony</button></div>
+    <p class="studio-hint">Select a period in this device’s time zone. Each booking shows its event time zone.</p>
+    <div class="office-form-grid"><label>View<select id="range"><option value="month">Monthly</option><option value="week">Week from date</option><option value="day">Daily</option><option value="upcoming">Next 90 days</option></select></label><label id="date-row" hidden>Start date<input id="date" type="date"></label><label id="month-row">Month<input id="month" type="month" required></label></div>
+    <form id="calendar-search" class="office-form-grid"><label>Search ceremonies, projects or clients<input type="search" id="search" maxlength="160"></label>
+    <label>Booking status<select id="booking-state"><option value="">All statuses</option><option value="enquiry">Enquiry</option><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="delivered">Delivered</option></select></label>
+    <button class="studio-secondary">Search bookings</button></form><div id="agenda" aria-label="Bookings"></div>
+    <button id="more" class="studio-secondary" hidden type="button">More ceremonies</button></article><article id="editor" aria-label="Booking editor"></article></div>`;
     const select = (id, rows) =>
       $(id).replaceChildren(...rows.map((x) => new Option(x.name, x.id)));
     const client = $("client"),
       project = $("project");
+    function contextSummary(){
+      const c=clients.find(x=>x.id===client.value),p=projects.find(x=>x.id===project.value);
+      $("office-scope-summary").textContent=[c?.name,p?.name].filter(Boolean).join(" · ")||"Choose a client and project.";
+      $("office-open-gallery").href="/desk/?"+new URLSearchParams({studio,...(c?{client:c.id}:{}),...(p?{project:p.id}:{})});
+      area.dataset.hasProjects=String(projects.length>0);$("new").disabled=!projects.length;
+    }
     function people() {
-      $("people").replaceChildren();
-      for (const a of staff.assignments.filter(
-        (x) => x.projectId === project.value,
-      )) {
+      $("people").replaceChildren();contextSummary();
+      const rows=staff.assignments.filter(x=>x.projectId===project.value);
+      if(!rows.length)$("people").append(node("p",project.value?"No project invitations yet.":"Choose a project before inviting an account."));
+      for (const a of rows) {
         $("people").append(
           node(
             "p",
@@ -773,6 +820,7 @@ function studioOffice() {
       $("rename").elements.name.value = clients.find(x=>x.id===client.value)?.name||"";
       $("newproject").querySelector("button").disabled = !client.value;
       $("invite").querySelector("button").disabled = !project.value;
+      contextSummary();
     }
     function submit(id, fn) {
       $(id).onsubmit = (e) => {
@@ -807,7 +855,7 @@ function studioOffice() {
       project.value = p.id;
       people();
       $("newproject").reset();
-      edit();
+      if(!bookingDirty())edit();
       return "Project saved.";
     });
     submit("invite", async (body) => {
@@ -820,7 +868,7 @@ function studioOffice() {
     select("client", clients);
     pick();
     client.onchange = pick;
-    project.onchange = people;
+    project.onchange = () => {people();$("invite").reset();};
     const month = $("month"),
       agenda = $("agenda"),
       editor = $("editor");
@@ -839,15 +887,13 @@ function studioOffice() {
           (projects.find((p) => p.id === row.projectId)?.name || "") +
           " · " +
           row.state;
-        const day = node("section", "");
+        const day = node("section", "");day.className="office-booking-row";
         agenda.append(day);
-        day.append(
-          node(
-            "p",
-            wall(row.starts,row.details.timeZone).replace('T',' ')+' – '+wall(row.ends,row.details.timeZone).replace('T',' ')+' '+(row.details.timeZone||'local'),
-          ),
-        );
-        button(day, label, () => historyFor(row.id));
+        const open=button(day,label,()=>historyFor(row.id));open.className="studio-secondary office-booking-open";
+        const detail=node("div","");detail.className="office-booking-details";
+        const time=node("p",wall(row.starts,row.details.timeZone).replace('T',' ')+' – '+wall(row.ends,row.details.timeZone).replace('T',' ')+' '+(row.details.timeZone||'local'));
+        const state=node("span",row.state);state.className="office-status";if(["enquiry","tentative","confirmed","cancelled","delivered"].includes(row.state))state.dataset.state=row.state;
+        detail.append(time,state);day.append(detail);
       }
       if (!agenda.children.length)
         agenda.append(node("p", "No matching ceremonies in this period."));
@@ -862,10 +908,11 @@ function studioOffice() {
       const to=new Date(from);
       if(range==='month')to.setMonth(from.getMonth()+1);
       else to.setDate(from.getDate()+({week:7,day:1,upcoming:90})[range]);
-      if(!more){rows=[];agenda.replaceChildren();}
+      if(!more){rows=[];agenda.replaceChildren(node("p","Loading bookings…"));}
       if(!more)filters={q:$("search").value,state:$("booking-state").value};
       const params=new URLSearchParams({...filters,from:String(from.getTime()),to:String(to.getTime()),offset:String(rows.length)});
-      const page=await api(base+'bookings?'+params);
+      let page;
+      try {page=await api(base+'bookings?'+params);}catch(e){if(!more)agenda.replaceChildren(node("p","Could not load bookings. Check the connection and repeat the search."));throw e;}
       rows.push(...page);$('more').hidden=page.length<100;render();
     }
     $('range').onchange=$('date').onchange=()=>act(()=>calendar());
@@ -876,11 +923,12 @@ function studioOffice() {
       act(()=>calendar());
     };
     $("booking-state").onchange = () => act(()=>calendar());
-    async function historyFor(id) {
+    async function historyFor(id,force=false) {
+      if(!force&&!mayLeaveBooking())return "Unsaved booking kept.";
       const history = await api(base + "bookings/" + id);
       edit(history[0]);
-      const list = node("section", "");
-      editor.append(list, node("p", ""));
+      const list = node("section", "");list.className="office-history";
+      editor.append(list);
       list.append(node("h3", "Booking history"));
       function append(items) {
         for (const r of items)
@@ -951,11 +999,13 @@ function studioOffice() {
           return {...current, recovered:true};
         }
       }
+      bookingDirty=()=>false;
       editor.replaceChildren(
         node("h2", row ? row.details.ceremony : "New ceremony"),
       );
       if (!projects.length) {
         editor.append(node("p", "Create a client and project first."));
+        const setup=node("a","Create a client or project");setup.href="#office-projects";setup.className="studio-text-action";editor.append(setup);
         return;
       }
       if (row && ["cancelled", "delivered"].includes(row.state)) {
@@ -993,12 +1043,13 @@ function studioOffice() {
           };
 
           const saved = await saveBooking(body);
+          bookingDirty=()=>false;
           $('range').value='month';
           month.value = local(saved.starts).slice(0, 7);
           $("search").value = "";
           $("booking-state").value = "";
           await calendar();
-          await historyFor(key);
+          await historyFor(key,true);
           return saved.recovered ? "Ceremony saved. Confirmed from history after connection loss." : "Ceremony saved.";
         },
       );
@@ -1048,8 +1099,8 @@ function studioOffice() {
               state: "cancelled",
               expectedRevision: row.revision,
             });
-            await calendar();
-            await historyFor(key);
+            bookingDirty=()=>false;await calendar();
+            await historyFor(key,true);
             return "Booking cancelled.";
           },
         );
@@ -1060,15 +1111,22 @@ function studioOffice() {
               state: "delivered",
               expectedRevision: row.revision,
             });
-            await calendar();
-            await historyFor(key);
+            bookingDirty=()=>false;await calendar();
+            await historyFor(key,true);
             return "Delivery recorded.";
           });
       }
+      const draftState=node("p","No unsaved changes.");draftState.className="studio-hint";
+      draftState.setAttribute("aria-live","polite");f.insertBefore(draftState,f.querySelector("button"));
+      const signature=()=>JSON.stringify([...editor.querySelectorAll("form")].map(form=>[...new FormData(form)])),initial=signature();
+      bookingDirty=()=>signature()!==initial;
+      const noteChange=()=>{draftState.textContent=bookingDirty()?"Unsaved booking changes. Save to keep this ceremony.":"No unsaved changes.";};
+      for(const form of editor.querySelectorAll("form")){form.addEventListener("input",noteChange);form.addEventListener("change",noteChange);}
     }
     $("new").onclick = () => {
+      if(!mayLeaveBooking()){say("Unsaved booking kept.");return;}
       edit();
-      editor.querySelector("input")?.focus();
+      const input=editor.querySelector("input");if(input)input.focus();else editor.scrollIntoView({block:"start"});
     };
     edit();
     await calendar();
@@ -1077,9 +1135,10 @@ function studioOffice() {
     epoch++;
     busy = false;
     root.replaceChildren();
-    session = null;
-    say("Refresh to verify access.");
+    session = null;bookingDirty=()=>false;
+    $("refresh").disabled=false;say("Refresh to verify access.");
   }
+  window.addEventListener("beforeunload",event=>{if(bookingDirty()){event.preventDefault();event.returnValue="";}});
   window.addEventListener("pagehide", clear);
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) act(start);
@@ -1089,7 +1148,33 @@ function studioOffice() {
 }
 
 const officePages={
- '/desk/operations/':['text/html',`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio access & calendar · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/operations.css"><main><small>SHUBHAVELE / STUDIO</small><h1>Studio desk</h1><nav><a href="/desk/">Gallery delivery</a> · <a href="/activate/team/">Team activation & recovery</a></nav><button id="refresh">Refresh access</button><p id="message" role="status"></p><div id="office"></div></main><script src="/desk/operations.js"></script></html>`],
+ '/desk/operations/':['text/html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio access &amp; calendar · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/operations.css"></head><body class="studio-product studio-office"><a class="studio-skip" href="#studio-main">Skip to schedule</a><div class="studio-shell"><aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a aria-current="page" href="/desk/operations/">Bookings &amp; access</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside><main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Bookings &amp; Studio access</h1><p>Schedule ceremonies, assign project access and manage bookings.</p></div><button id="refresh" class="studio-secondary">Refresh access</button></header><p id="message" role="status" class="studio-notice" aria-live="polite"></p><p id="office-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p><p id="office-operator-link" hidden><a href="/activate/team/">Team activation &amp; recovery</a></p><div id="office"></div></main></div><script src="/desk/operations.js" defer></script></body></html>`],
  '/desk/operations.js':['application/javascript','('+studioOffice.toString()+')();'],
- '/desk/operations.css':['text/css',`a{color:#244b39;text-underline-offset:.2em}nav{margin-bottom:1em}article,fieldset,section,form,select,input{min-width:0;max-width:100%}main{overflow-wrap:anywhere}fieldset{border:1px solid #c4bdaf;margin:1em 0}input[type=checkbox]{display:inline;width:1.25em;min-height:1.25em;vertical-align:middle;margin-right:.7em;accent-color:#244b39}section{border-top:1px solid #c4bdaf;padding:1rem 0}button{max-width:100%;overflow-wrap:anywhere}button:hover{background:#163625}#message:not(:empty){background:#fffdf7;border-left:4px solid #714036;padding:12px}#message:empty,#issue:empty,.row:empty{display:none}#agenda{font-variant-numeric:tabular-nums}#agenda p{margin:0 0 .4rem}#workspace{margin-top:2rem}button:focus-visible,a:focus-visible{outline:3px solid #80344a;outline-offset:3px}`]
+ '/desk/operations.css':['text/css',`
+.studio-office .studio-ops-planning{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.studio-office .office-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr);align-items:start;gap:14px}
+.studio-office .studio-ops-planning[data-has-projects=true] .office-calendar-layout{order:-1}
+.studio-office .office-layout>article,.studio-office .office-access-grid>article{background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px;padding:18px;min-width:0;align-self:start}
+.studio-office #workspace{margin-bottom:17px}.studio-office .office-access-grid{align-items:start;margin-top:12px}.studio-office #message:empty,.studio-office #issue:empty,.studio-office .row:not(:has(article:not([hidden]))){display:none}
+.studio-office #issue:not(:empty){background:var(--sp-warn);padding:14px;border:1px solid var(--sp-line);border-radius:6px;margin-top:12px}
+.studio-office input,.studio-office select,.studio-office textarea{border-color:var(--sp-control-line)}.studio-office button.studio-secondary:not(:disabled){border-color:var(--sp-control-line)}
+.studio-office .office-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:end}
+.studio-office .office-form-grid form{min-width:0}.studio-office .office-form-grid>button{justify-self:start}
+.studio-office #calendar-search{padding-bottom:13px;border-bottom:1px solid var(--sp-line);margin-bottom:8px}
+.studio-office #calendar-search button{margin-top:5px}.studio-office #editor form>button,.studio-office #office-projects form>button,.studio-office #invite button{margin-top:6px}
+.studio-office #editor form{margin:0 0 14px}.studio-office #editor fieldset{border:1px solid var(--sp-control-line);border-radius:5px;padding:10px}
+.studio-office input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--sp-accent)}
+.studio-office fieldset label{display:flex;align-items:center;min-height:44px;margin:0;overflow-wrap:anywhere}
+.studio-office #people p,.studio-office .office-history p{overflow-wrap:anywhere;font-size:14px}
+.studio-office .office-booking-row{padding:11px 0;border-bottom:1px solid var(--sp-line);margin:0}
+.studio-office .office-booking-open{display:flex;text-align:left;justify-content:flex-start;width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.studio-office .office-booking-details{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}.studio-office .office-booking-details p{font-size:12px;color:var(--sp-muted);margin:8px 0}
+.studio-office .office-status{display:inline-block;padding:3px 8px;border:1px solid var(--sp-control-line);background:#f1f3ee;border-radius:4px;font-size:12px;font-weight:600;text-transform:capitalize}
+.studio-office .office-status[data-state=confirmed],.studio-office .office-status[data-state=delivered]{background:#e1ece1;color:#25483d}.studio-office .office-status[data-state=tentative],.studio-office .office-status[data-state=enquiry]{background:#f3e9d5;color:#75490d}.studio-office .office-status[data-state=cancelled]{background:#f7e4de;color:#813d2c}
+.studio-office #more{margin-top:12px}.studio-office .office-history{border-top:1px solid var(--sp-line);padding-top:14px;margin-top:16px}.studio-office .office-history p{border-left:2px solid var(--sp-line);padding-left:10px}
+.studio-office details{margin:6px 0}.studio-office summary{min-height:32px;padding:6px 0;cursor:pointer;font-weight:600}
+.studio-office #office-projects,.studio-office #editor{scroll-margin-top:12px}
+@media(max-width:950px){.studio-office .office-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.studio-office .office-layout>article,.studio-office .office-access-grid>article{padding:13px}.studio-office .office-form-grid{grid-template-columns:minmax(0,1fr)}.studio-office .studio-top{gap:8px}.studio-office .office-layout .studio-section-head h2{margin:0}.studio-office .office-booking-open{width:100%}}
+`]
 };
