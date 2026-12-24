@@ -69,11 +69,11 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
  }
  async function onChange(e){
   if(e.target.id!=='pa-photo'||!e.target.files?.length)return;
-  const file=e.target.files[0],mine=++intent;e.target.value='';photoDirty=true;valid=false;refreshControls();setStatus('#pa-photo-status','Preparing portrait on this device…');
+  const file=e.target.files[0],mine=++intent;e.target.value='';photoDirty=true;valid=false;changed();refreshControls();setStatus('#pa-photo-status','Preparing portrait on this device…');
   try{
    const portrait=await preparePortrait(file);if(!alive||mine!==intent)return;
    state.draft.photo=portrait;state.draft.focusX=50;state.draft.focusY=50;state.draft.zoom=100;fill();changed();setStatus('#pa-photo-status','Portrait added. Adjust focus or zoom if necessary.');
-  }catch(e){if(alive&&mine===intent)setStatus('#pa-photo-status',e.message);}
+  }catch(e){if(alive&&mine===intent)setStatus('#pa-photo-status',e.message+' Previous artwork unchanged'+(state.draft.photo?'; the prior portrait is still selected.':'; no portrait was added.'));}
   finally{if(alive&&mine===intent){photoDirty=false;redraw();}}
  }
  async function action(e){
@@ -94,12 +94,12 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
   if(b.dataset.export&&!busy&&valid&&!photoDirty){
    const type=b.dataset.export;
    if(type==='pdf'&&!$('#pa-proof-confirm').checked)return;
-   const snapshot=structuredClone(state),version=renderVersion;
+   const snapshot=structuredClone(state),version=renderVersion,photoIntent=intent;
    busy=true;refreshControls();setStatus('#pa-download-state','Preparing exact '+type.toUpperCase()+' from current card…');
    try{
     const out=await exportCard({...snapshot,type,fontCss:fonts,measure});
     if(!alive)return;
-    if(version!==renderVersion||type==='pdf'&&!$('#pa-proof-confirm').checked){setStatus('#pa-download-state','The card changed during export. Review the current design and try again.');return;}
+    if(version!==renderVersion||photoIntent!==intent||photoDirty||type==='pdf'&&!$('#pa-proof-confirm').checked){setStatus('#pa-download-state','The card changed during export. Review the current design and try again.');return;}
     download(out.blob,fileName(snapshot.draft,snapshot.designId,type));
     setStatus('#pa-download-state',type==='pdf'?'RGB draft proof prepared. Confirm physical dimensions, bleed and rights with your printer.':type.toUpperCase()+' sharing copy prepared.');
    }catch(e){if(alive)setStatus('#pa-download-state',e.message);}

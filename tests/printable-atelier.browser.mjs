@@ -92,6 +92,27 @@ test('native Chromium customer printable cards: actual 10 artwork exports, mobil
  assert.equal(await page.locator('.pa-safe').isVisible(),true);
  await page.getByLabel('Margin guide',{exact:true}).uncheck();
  await page.getByLabel('Add or replace portrait').setInputFiles({name:'fake.jpg',mimeType:'image/jpeg',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.invalid/private"/></svg>')});await page.getByText('File content does not match the selected image format.').waitFor();
+ // Force actual browser raster decode to remain pending while a newer portrait is also pending.
+ // No fake renderer/export blob: hold only native decode resolutions and release them deterministically.
+ const oldPhoto=await page.locator('.pa-art svg image').getAttribute('href'),preRace=await download('PNG');
+ await page.evaluate(()=>{
+  const originalDecode=HTMLImageElement.prototype.decode,originalObjectURL=URL.createObjectURL;
+  const types=new Map(),held={};window.__portraitRace={held,release:key=>held[key]?.(),restore:()=>{HTMLImageElement.prototype.decode=originalDecode;URL.createObjectURL=originalObjectURL}};
+  URL.createObjectURL=function(blob){const u=originalObjectURL.call(URL,blob);types.set(u,blob.type);return u;};
+  HTMLImageElement.prototype.decode=async function(){await originalDecode.call(this);const mime=types.get(this.src);const key=mime?.startsWith('image/svg+xml')?'output':mime==='image/png'?'portrait':null;if(key)await new Promise(resolve=>{held[key]=resolve});};
+ });
+ let staleDownloads=0;const staleListener=()=>staleDownloads++;page.on('download',staleListener);
+ await page.getByRole('button',{name:'PNG',exact:true}).click();await page.waitForFunction(()=>typeof window.__portraitRace.held.output==='function');
+ await page.getByLabel('Add or replace portrait').setInputFiles({name:'new-photo.png',mimeType:'image/png',buffer:syntheticPhoto(1100,350)});
+ await page.waitForFunction(()=>typeof window.__portraitRace.held.portrait==='function');
+ assert.equal(await page.getByRole('button',{name:'PNG',exact:true}).isDisabled(),true);
+ await page.evaluate(()=>window.__portraitRace.release('output'));
+ await page.getByText('The card changed during export. Review the current design and try again.').waitFor();
+ assert.equal(staleDownloads,0);assert.equal(await page.getByRole('button',{name:'PNG',exact:true}).isDisabled(),true);
+ await page.evaluate(()=>{window.__portraitRace.release('portrait');window.__portraitRace.restore();});
+ await page.getByText('Portrait added. Adjust focus or zoom if necessary.').waitFor();
+ assert.notEqual(await page.locator('.pa-art svg image').getAttribute('href'),oldPhoto);
+ page.off('download',staleListener);const replacementProof=await download('PNG');assert.notEqual(sha(replacementProof),sha(preRace));
  const before=await download('PNG');await page.locator('[data-crop=focusX]').fill('0');await page.locator('[data-crop=zoom]').fill('150');
  const after=await download('PNG');assert.notEqual(sha(before),sha(after));
  for(const width of [320,360,390,768,1440]){
