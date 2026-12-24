@@ -6,3 +6,17 @@ test('proof requires each visible frame available; matches IDs, not duplicate fi
 test('reorder and captions remain private after freeze, no duplicate proof',()=>{const [a,s]=fixture(),p=freezeProof(a,photos);assert.throws(()=>freezeProof(a,photos),/already/);s.title='Edited';a.spreads.push(spread());move(a.spreads,1,0);assert.equal(p.snapshot.spreads[0].title,'');assert.equal(p.snapshot.spreads.length,1);});
 test('approval and changes tied to exact spread + specific revision',()=>{const [a,s]=fixture();const p=freezeProof(a,photos);assert.throws(()=>review(p,'x','approved',''),/not in/);assert.throws(()=>review(p,s.id,'changes','  '),/note/);review(p,s.id,'approved','Good');review(p,s.id,'note','Can keep');assert.equal(summary(p).complete,true);review(p,s.id,'changes','Adjust crop');assert.equal(status(p,s.id),'changes');s.title='Adjusted';const p2=freezeProof(a,photos);assert.equal(status(p2,s.id),'pending');assert.equal(p2.number,2);});
 test('portable review import checks bound revision, is atomic, rejects replay',()=>{const [a,s]=fixture(),p=freezeProof(a,photos);const res={kind:'shubhavele.album.review.1',id:'review1',revision:p.id,reviewer:'Family',spreads:[{id:s.id,decision:'approved',note:'Yes'}]};assert.throws(()=>applyOfflineReview(p,{...res,revision:'other'}));assert.throws(()=>applyOfflineReview(p,{...res,spreads:[{...res.spreads[0],id:'other'}]}));assert.deepEqual(p.reviews,{});applyOfflineReview(p,res);assert.equal(summary(p).complete,true);assert.match(p.reviews[s.id][0].reviewer,/offline file/);assert.throws(()=>applyOfflineReview(p,res),/already/);});
+test('photo transformations belong to the working frame and freeze independently',async()=>{
+ const {adjustFrame}=await import('./model.mjs');
+ const [a,s]=fixture(),frame=s.left.boxes[0];
+ const first=freezeProof(a,photos);
+ adjustFrame(frame,'rotation',90);adjustFrame(frame,'zoom',150);
+ const second=freezeProof(a,photos);
+ assert.equal(first.snapshot.spreads[0].left.boxes[0].rotation,undefined);
+ assert.equal(second.snapshot.spreads[0].left.boxes[0].rotation,90);
+ assert.throws(()=>adjustFrame(frame,'rotation',45));
+ assert.throws(()=>adjustFrame(frame,'zoom',301));
+ setFrame(s.left,0,'c');
+ assert.equal(s.left.boxes[0].zoom,undefined);
+ assert.equal(second.snapshot.spreads[0].left.boxes[0].zoom,150);
+});

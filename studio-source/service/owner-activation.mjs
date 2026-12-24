@@ -47,6 +47,8 @@ function referToDesk(message){
   status.textContent=message;
   if(document.activeElement===document.body||document.activeElement===button)desk.focus();
 }
+// A replacement link opened in this tab may only change the fragment.
+if(typeof window!=='undefined')window.onhashchange=()=>{token=null;button.disabled=true;location.reload()};
 let token=new URLSearchParams(location.hash.slice(1)).get('activation');
 history.replaceState(null,'','/activate/');
 if(!/^sa1_[0-9a-f]{64}$/.test(token||'')){token=null;status.textContent='Open the full activation link from the Shubhavele team.'}

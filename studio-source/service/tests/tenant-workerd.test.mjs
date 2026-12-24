@@ -30,10 +30,11 @@ let db;
 const outbound = [];
 before(async () => {
   const workerSource = await readFile(new URL('../worker.mjs', import.meta.url), 'utf8');
-  const migrations=await Promise.all(['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql'].map(f=>readFile(new URL('../migrations/'+f,import.meta.url),'utf8')));
+  const migrations=await Promise.all(['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0004_studio_requests.sql','../proposed/0005_booking_history.sql'].map(f=>readFile(new URL('../migrations/'+f,import.meta.url),'utf8')));
   mf = new Miniflare(convertV4MiniflareOptions({
     workers: [{
       name: 'photo-studio-test',
+      bindings: { STUDIO_REQUESTS: 'enabled', STUDIO_BOOKINGS: 'enabled' },
       compatibilityDate: '2026-12-01',
       modules: [
         { type: 'ESModule', path: 'test-fixture.mjs', contents: fixtureSource },
@@ -288,4 +289,117 @@ test('public signup, payments, provider webhooks, upload delivery and notificati
   await req('/api/public/galleries/demo', { expected: 401 });
   await req('/api/public/galleries/demo', { who: 'outsider', expected: 404 });
   assert.deepEqual((await req('/api/session', { who: 'outsider' })).studios, []);
+});
+
+test('request review matches applicant and purchase, then requires separate activation', async () => {
+  const mine='/api/studio-requests', queue='/api/team/studio-requests';
+  const post=(path,who,body,expected=200)=>req(path,{who,method:'POST',body,expected});
+  const name='Synthetic intake';
+  await req(mine,{expected:401});
+  await req(queue,{who:'ben',expected:403});
+  await post(mine,'alice',{name,role:'owner'},400);
+  const receipt=await post(mine,'alice',{name},201);
+  assert.deepEqual(await post(mine,'alice',{name}),receipt);
+  await post(mine,'alice',{name:'Different'},409);
+  assert.deepEqual(await req(mine,{who:'ben'}),[]);
+  assert.equal((await req(queue,{who:'team'}))[0].applicant,'fixture-alice');
+  const decision=queue+'/'+receipt.id;
+  await post(mine+'/'+receipt.id,'ben',{state:'withdrawn'},409);
+  await post(mine+'/'+receipt.id,'alice',{state:'approved'},400);
+  const prepare=async owner=>{
+    const purchaseReference='intake-'+owner,ownerSubject='fixture-'+owner;
+    await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind(purchaseReference,ownerSubject).run();
+    return (await post(team,'team',{name,purchaseReference,ownerSubject},201)).id;
+  };
+  await post(decision,'team',{state:'approved',studioId:await prepare('ben')},409);
+  const studioId=await prepare('alice'), approval={state:'approved',studioId};
+  await db.prepare("UPDATE photo_verified_purchases SET active=0 WHERE purchase_reference='intake-alice'").run();
+  await post(decision,'team',approval,409);
+  await db.prepare("UPDATE photo_verified_purchases SET active=1 WHERE purchase_reference='intake-alice'").run();
+  await post(decision,'team',approval);
+  await post(decision,'team',{state:'declined'},409);
+  assert.equal((await req(mine,{who:'alice'}))[0].state,'approved');
+  const retry=await post(mine,'alice',{name},201);
+  await post(queue+'/'+retry.id,'team',approval,409);
+  await post(mine+'/'+retry.id,'alice',{state:'withdrawn'});
+  await req(paths(studioId,'clients'),{who:'alice',expected:404});
+  await activate(studioId,'alice');
+  await req(paths(studioId,'clients'),{who:'alice'});
+  const members=team+'/'+studioId+'/members';
+  await db.prepare("UPDATE photo_team_operators SET active=0").run();
+  try {
+    await post(members,'team',{subject:'fixture-staff'},403);
+    await req(members+'/fixture-alice',{who:'team',method:'DELETE',expected:403});
+    await req(queue,{who:'team',expected:403});
+    await req(paths(studioId,'clients'),{who:'alice'});
+  } finally { await db.prepare("UPDATE photo_team_operators SET active=1").run(); }
+});
+
+test('only one withdrawal or operator decision wins, with a durable receipt',async()=>{
+  const path='/api/studio-requests', method='POST', who='ben';
+  const {id}=await req(path,{who,method,body:{name:'Race'},expected:201});
+  const results=await Promise.all([['ben',path,'withdrawn'],['team','/api/team/studio-requests','declined']]
+    .map(([actor,base,state])=>req(base+'/'+id,{who:actor,method,body:{state},expected:[200,409],withStatus:true})));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.deepEqual(await req(path,{who}),[results.find(r=>r.status===200).data]);
+});
+
+test('owner calendar serializes overlapping crew, retains terms and custody through moves and cancellation',async()=>{
+  await db.prepare("INSERT INTO photo_verified_purchases VALUES ('booking','fixture-alice',1)").run();
+  const {id}=await createStudio('Calendar','booking','fixture-alice');
+  const who='alice', method='POST';
+  await req(team+'/'+id+'/members',{who:'team',method,body:{subject:'fixture-staff'}});
+  const client=await create(id,'clients',who,{name:'Family'});
+  const project=await create(id,'projects',who,{name:'Celebration',clientId:client.id});
+  const base=paths(id,'bookings');
+  const starts=1800000000000, ends=starts+3600000;
+  const body={expectedRevision:0,projectId:project.id,ceremony:'Morning',starts,ends,
+    crew:['fixture-alice','fixture-staff'],state:'confirmed',terms:'Original agreement'};
+  const save=(key,data,expected=200)=>req(base+'/'+key,{who,method,body:data,expected});
+  await req(base+'/a',{who:'staff',method,body,expected:404});
+  await save('foreign',{...body,projectId:'missing'},409);
+  await save('unknown',{...body,crew:['fixture-ben']},409);
+  const attempts=await Promise.all(['a','b'].map(key=>req(base+'/'+key,{who,method,body,expected:[201,409],withStatus:true})));
+  assert.deepEqual(attempts.map(a=>a.status).sort(),[201,409]);
+  const key=attempts.find(a=>a.status===201).data.id;
+  await save('next',{...body,starts:ends,ends:ends+3600000},201);
+  const clash=await save(key,{...body,expectedRevision:1,ends:ends+1},409);
+  assert.deepEqual(clash.conflicts,[{id:'next',starts:ends,ends:ends+3600000,ceremony:'Morning'}]);
+  await save(key,{...body,expectedRevision:1,projectId:'other'},409);
+  await save(key,{...body,expectedRevision:1,starts:starts+1});
+  const calendar=base+'?from='+starts+'&to='+ends;
+  assert.deepEqual((await req(calendar,{who})).map(x=>x.id),[key]);
+  await req(calendar,{who:'ben',expected:404});
+  await save(key,{expectedRevision:1,state:'cancelled',reason:'stale'},409);
+  await save(key,{expectedRevision:2,state:'cancelled'},400);
+  await save(key,{expectedRevision:2,state:'cancelled',reason:'Changed plans',terms:'overwrite'});
+  await save(key,{...body,expectedRevision:3},409);
+  await save('replacement',body,201);
+  const history=await req(base+'/'+key,{who});
+  assert.deepEqual(history.map(x=>x.revision),[3,2,1]);
+  assert.deepEqual(await req(base+'/'+key+'?before=2',{who}),history.slice(2));
+  assert.equal(history[0].reason,'Changed plans');
+  assert.ok(history.every(x=>x.details.terms===body.terms && x.projectId===project.id));
+  await req(base+'/'+key,{who:'staff',expected:404});
+  await save('empty',{...body,crew:[]},400);
+  await save('bad-zone',{...body,timeZone:'Not/AZone'},400);
+  const overnight={...body,starts:ends+3600000,ends:ends+86400000,timeZone:'Asia/Kolkata'};
+  const night=await save('night',overnight,201);
+  assert.equal(night.details.timeZone,'Asia/Kolkata');
+  await save('night',overnight,409);
+  // Simulate a dense week without hundreds of HTTP round trips.
+  await db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<101)
+    INSERT INTO photo_booking_history(studio_id,project_id,booking_id,revision,state,starts,ends,crew,details,actor)
+    SELECT ?,?,'entry-'||n,1,'enquiry',?,?, '[]','{"ceremony":"Sample"}','fixture-alice' FROM seq`)
+    .bind(id,project.id,starts,ends).run();
+  const firstPage=await req(calendar,{who}),secondPage=await req(calendar+'&offset=100',{who});
+  assert.equal(firstPage.length,100);
+  assert.equal(new Set([...firstPage,...secondPage].map(r=>r.id)).size,103);
+  await db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<103)
+    INSERT INTO photo_booking_history(studio_id,project_id,booking_id,revision,state,starts,ends,crew,details,actor)
+    SELECT ?,?,'entry-1',n,'enquiry',?,?, '[]','{"ceremony":"Sample"}','fixture-alice' FROM seq`)
+    .bind(id,project.id,starts,ends).run();
+  const revisions=await req(base+'/entry-1',{who});
+  assert.equal(revisions.length,100);
+  assert.deepEqual((await req(base+'/entry-1?before='+revisions.at(-1).revision,{who})).map(r=>r.revision),[3,2,1]);
 });

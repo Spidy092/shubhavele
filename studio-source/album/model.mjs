@@ -76,3 +76,37 @@ export function newSpreadFromLayout(text){
  for(const side of sides)s[side].layout=c[side];
  return s;
 }
+
+// Omit defaults so a reopened legacy proof keeps its original snapshot identity.
+export function frameAdjustment(frame) {
+ const zoom=frame.zoom===undefined?100:frame.zoom;
+ const rotation=frame.rotation===undefined?0:frame.rotation;
+ if(!Number.isInteger(zoom)||zoom<100||zoom>300||![0,90,180,270].includes(rotation))
+   throw Error('Invalid frame adjustment');
+ return {zoom,rotation};
+}
+export function adjustFrame(frame,field,value){
+ if(!['zoom','rotation'].includes(field))throw Error('Invalid frame adjustment');
+ frameAdjustment({...frame,[field]:value});
+ if(value===(field==='zoom'?100:0))delete frame[field];
+ else frame[field]=value;
+}
+
+// Frozen proofs omit inactive pages and boxes. Rebuild those as empty placeholders.
+export function restoreLayout(snapshot){
+ const draft=clone(snapshot);
+ draft.spreads=draft.spreads.map(saved=>{
+  const fresh=spread();
+  fresh.id=saved.id;fresh.title=saved.title;fresh.mode=saved.mode;
+  for(const side of activePages(saved)){
+   const source=saved[side];
+   setLayout(fresh,side,source.layout);
+   source.boxes.forEach((b,i)=>{
+    frameAdjustment(b);
+    fresh[side].boxes[i]=b;
+   });
+  }
+  return fresh;
+ });
+ return {title:draft.title,format:draft.format,spreads:draft.spreads};
+}

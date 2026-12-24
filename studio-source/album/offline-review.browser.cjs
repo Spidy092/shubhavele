@@ -137,7 +137,8 @@ test('switching proof revisions during image encoding exports the original compl
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'album-offline-fixture-'));
  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const local=path.join(dir,file.suggestedFilename());await file.saveAs(local);
- await asCouple.goto(pathToFileURL(local).href);
+ if(process.env.STUDIO_OFFLINE_HTML==='memory') await asCouple.setContent(await fs.readFile(local,'utf8'));
+ else await asCouple.goto(pathToFileURL(local).href);
  await asCouple.locator('h1').waitFor();
  assert.equal(await asCouple.locator('h1').textContent(),'Original album');
  const html=await fs.readFile(local,'utf8');
@@ -222,7 +223,8 @@ test('a large multilingual offline review can be shortened and returned without 
  const context=await browser.newContext({offline:true,viewport:{width:320,height:740},acceptDownloads:true});
  const offline=await context.newPage(),files=[];
  offline.on('download',f=>files.push(f));
- await offline.goto(pathToFileURL(local).href);
+ if(process.env.STUDIO_OFFLINE_HTML==='memory') await offline.setContent(await fs.readFile(local,'utf8'));
+ else await offline.goto(pathToFileURL(local).href);
  assert.equal(await offline.locator('article').count(),90);
  await offline.locator('form').evaluate(form=>{
   for(const row of form.querySelectorAll('[data-page]')){

@@ -95,6 +95,22 @@ for(const [width,withLocks] of [[320,true],[390,false]])test(
   await reopen.click();
   assert.equal(await input(first,'title').inputValue(),'Two tab fictional project');
 
+  // Interrupt the IndexedDB head transaction after its local mirror write.
+  await first.evaluate(()=>{
+   const put=IDBObjectStore.prototype.put;
+   IDBObjectStore.prototype.put=function(...args){
+    const result=put.apply(this,args);
+    if(this.name==='heads'){
+     IDBObjectStore.prototype.put=put;
+     this.transaction.abort();
+    }
+    return result;
+   };
+  });
+  await input(first,'title').fill('Aborted archive draft');
+  await input(first,'title').press('Tab');
+  await first.locator('.al-status').getByText(/Could not save this album/).waitFor();
+  assert.equal(await saved(first),latest);
   // Copy/re-enter the choosing editor's own pending title against the latest
   // saved archive. First inject a normal quota error; the visible draft survives.
   await first.evaluate(()=>{
@@ -132,6 +148,8 @@ for(const [width,withLocks] of [[320,true],[390,false]])test(
     await first.waitForFunction(async key=>(await navigator.locks.query()).pending.filter(l=>l.name===key).length===2,name);
    }finally{await first.evaluate(()=>window.releaseFixtureAlbumLock?.());}
    await first.locator('.al-feed').getByText('First queued fictional note.').waitFor();
+   await third.waitForFunction(()=>/saved for spread/i.test(document.querySelector(".al-status").textContent)||document.querySelector("[data-album-conflict]:not([hidden])"));
+   assert.equal((await saved(third)).includes("Second queued fictional note."),false,"second queued write overwrote the first");
    await third.getByRole('button',{name:'Reopen saved album',exact:true}).waitFor();
    assert.equal(await input(third,'comment').inputValue(),'Second queued fictional note.');
    const archive=JSON.parse(await saved(first));
