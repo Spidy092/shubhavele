@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import production from '../production-entry.mjs';
+
+const svc=fileURLToPath(new URL('..',import.meta.url));
+const origin='https://shubhavele.life',owner='fixture-eval-owner',other='fixture-paid-owner',sid='fixture-evaluation',paidId='fixture-paid';
+const m=p=>svc+'/'+p;
+const normal=['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql','migrations/0003_owner_activation.sql','proposed/0011_proof_allowance.sql'].map(m);
+const proofGuard=m('../../ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql');
+const evaluation=[...normal,proofGuard,...['proposed/0009_album_delivery.sql','optional/hosted-album/0013_shared_album_storage.sql','optional/owner-evaluation/0015_evaluation.sql','optional/hosted-album/0016_refresh_evaluation_album_views.sql','optional/hosted-album-layout/0017_hosted_album_layout.sql'].map(m)];
+const ops=m('optional/owner-evaluation/0018_evaluation_booking_directory.sql');
+const statements=p=>JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json\nout=[];s=""\nfor l in sys.stdin:\n s+=l\n if sqlite3.complete_statement(s):out.append(s.strip());s=""\nassert not s.strip();print(json.dumps(out))'],{input:fs.readFileSync(p),encoding:'utf8'}));
+async function migrate(db,paths){for(const path of paths)for(const sql of statements(path))await db.prepare(sql).run();}
+const count=async(db,table)=>(await db.prepare('SELECT count(*) n FROM '+table).first()).n;
+const change=async(db,sql,...args)=>db.prepare(sql).bind(...args).run();
+
+test('real owner evaluation bookings and directory, new schema scope and paid compatibility',async t=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'fixture',modules:true,compatibilityDate:'2026-12-10',script:'export default{fetch(){return new Response()}}',d1Databases:['EVAL','PAID'],r2Buckets:['PROOFS','EVALUATION_PROOFS']}]}));
+ t.after(()=>mf.dispose());
+ const db=await mf.getD1Database('EVAL','fixture'),paid=await mf.getD1Database('PAID','fixture');
+ await migrate(db,evaluation);
+ await migrate(paid,normal.slice(0,2));
+ await change(paid,'INSERT INTO photo_verified_purchases VALUES(?,?,1)','synthetic-paid-fixture',other);
+ await change(paid,'INSERT INTO photo_studios VALUES(?,?,?,?,?,?)',paidId,'Fictional Paid Studio','synthetic-paid-fixture',other,'fixture','fixture');
+ await change(paid,'INSERT INTO photo_studio_memberships VALUES(?,?,1,?,?)',paidId,other,'fixture','fixture');
+ await migrate(paid,[...normal.slice(2),proofGuard,m('proposed/0005_booking_history.sql'),m('proposed/0010_directory.sql')]);
+ await change(db,'INSERT INTO photo_studios VALUES(?,?,?,?,?,?)',sid,'Fictional Evaluation Studio','owner-evaluation:'+sid,owner,'fixture','fixture');
+ await change(db,'INSERT INTO photo_evaluation_grants(studio_id,owner_subject,granted_by,issued_at,expires_at,max_bytes,max_photos) VALUES(?,?,?,unixepoch(),unixepoch()+604800,1000000000,100)',sid,owner,'fixture');
+ const PROOFS=await mf.getR2Bucket('PROOFS','fixture'),EVALUATION_STUDIO_PROOFS=await mf.getR2Bucket('EVALUATION_PROOFS','fixture');
+ const IDENTITY={fetch:async r=>{const u=r.headers.get('cookie');if(![owner,other].includes(u))return Response.json(null,{status:401});return Response.json({user:{id:u,emailVerified:true},session:{userId:u,expiresAt:new Date(Date.now()+3600000).toISOString()}});}};
+ const env={STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',DB:paid,PROOFS,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS,IDENTITY,STUDIO_EVALUATION_BOOKINGS:'enabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'enabled'};
+ const call=(path,{actor=owner,method='GET',body,e=env,context=actor}={})=>production.fetch(new Request(origin+path,{method,headers:{origin,cookie:actor||'',...(context?{'x-studio-context':encodeURIComponent(context)}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),e);
+ const api='/api/studios/'+sid;
+ const json=async(response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json();};
+ await t.test('missing optional schema blocks modules only, and paid migration refuses',async()=>{
+   const session=await json(await call('/api/session'));assert.equal(session.evaluation.bookings,undefined);assert.equal(session.evaluation.directory,undefined);
+   assert.equal((await call('/desk/operations/')).status,503);assert.equal((await call('/desk/directory/')).status,503);
+   assert.equal((await call('/desk/')).status,200);
+   await assert.rejects(paid.batch(statements(ops).map(q=>paid.prepare(q))));
+   assert.equal((await paid.prepare("SELECT COUNT(*) n FROM sqlite_schema WHERE name='photo_evaluation_operations_guard'").first()).n,0);
+ });
+ await migrate(db,[ops]);
+ let client,project;
+ await t.test('only new capabilities, canonical directory and actual owner CRUD; no team or request path',async()=>{
+  const session=await json(await call('/api/session'));assert.equal(session.evaluation.bookings,true);assert.equal(session.evaluation.directory,true);assert.equal(session.evaluation.guestAccess,false);assert.equal(session.teamAdmin,false);
+  const home=await call('/desk/home/');assert.match(await home.text(),/Bookings &amp; calendar/);
+  const office=await call('/desk/operations/');assert.equal(office.status,200);assert.match(await office.text(),/data-mode="evaluation-bookings"/);
+  const directory=await call('/desk/directory/');assert.equal(directory.status,200);assert.match(await directory.text(),/data-evaluation-directory="true"/);
+  assert.equal((await call('/api/directory/')).status,200);assert.equal((await call('/api/directory')).status,404);assert.equal((await call('/api/directory/?q=x')).status,404);
+  assert.equal((await call('/api/directory/',{context:'different'})).status,403);
+  for(const path of ['/api/assignments','/api/studio-requests','/api/team/studios','/api/events','/api/costing'])assert.equal((await call(path)).status,404,path);
+  assert.equal((await call('/desk/directory/',{actor:other})).status,404);assert.equal((await call('/api/directory/',{actor:other})).status,404);
+  assert.equal((await call('/api/directory/',{actor:''})).status,404);
+  client=await json(await call(api+'/clients',{method:'POST',body:{name:'Fictional client'}}),201);
+  project=await json(await call(api+'/projects',{method:'POST',body:{clientId:client.id,name:'Fictional project'}}),201);
+  const renamed=await json(await call(api+'/clients/'+client.id,{method:'PUT',body:{name:'Updated fictional client',previous:'Fictional client'}}));assert.equal(renamed.name,'Updated fictional client');
+  const details={stage:'Planning',deadline:'2027-01-02',notes:'Synthetic work only',deliverables:[{label:'Digital album',done:false}],archived:false};
+  const card='/api/directory/'+sid+'/project/'+project.id;
+  assert.equal((await json(await call(card,{method:'PUT',body:{revision:0,details}}))).revision,1);
+  assert.deepEqual((await json(await call(card))).details,details);
+  assert.equal((await call(card,{method:'PUT',body:{revision:0,details}})).status,409);
+  const search=await json(await call('/api/directory/'+sid+'/project?q=updated'));assert.equal(search.items[0].id,project.id);
+  assert.equal((await call('/api/directory/'+paidId+'/project')).status,404);
+ });
+ await t.test('real calendar owner-only crew, conflict and revocable authority',async()=>{
+   const starts=Date.now()+3600000,ends=starts+7200000;
+   const body={projectId:project.id,ceremony:'Synthetic ceremony',timeZone:'Asia/Kolkata',starts,ends,crew:[owner],state:'confirmed',expectedRevision:0};
+   const booking=await json(await call(api+'/bookings/fixture-event',{method:'POST',body}),201);assert.equal(booking.revision,1);assert.deepEqual(booking.crew,[owner]);
+   assert.equal((await call(api+'/bookings/conflict',{method:'POST',body})).status,409);
+   assert.equal((await call(api+'/bookings/foreign-crew',{method:'POST',body:{...body,crew:[other]}})).status,409);
+   assert.equal((await call(api+'/bookings/fixture-event',{actor:other})).status,404);
+   assert.equal((await call(api+'/bookings/fixture-event',{context:'foreign'})).status,403);
+   const agenda=await json(await call(api+'/bookings?from='+(starts-1)+'&to='+(ends+1)));assert.equal(agenda.length,1);assert.equal(agenda[0].details.ceremony,'Synthetic ceremony');
+   const cancelled=await json(await call(api+'/bookings/fixture-event',{method:'POST',body:{state:'cancelled',reason:'Fixture cancellation',expectedRevision:1}}));assert.equal(cancelled.revision,2);
+   const history=await json(await call(api+'/bookings/fixture-event'));assert.deepEqual(history.map(x=>x.state),['cancelled','confirmed']);
+   assert.equal(await count(db,'photo_verified_purchases'),0);assert.equal(await count(db,'photo_team_operators'),0);
+   assert.equal(await count(paid,'photo_clients'),0);assert.equal(await count(paid,'photo_booking_history'),0);
+ });
+ await t.test('ordinary paid path unchanged when evaluation-only switch is absent and flags cannot be spoofed',async()=>{
+   const paidEnv={...env,STUDIO_EVALUATION_DIRECTORY_ONLY:'disabled',STUDIO_DIRECTORY:'enabled',STUDIO_BOOKINGS:'enabled'};
+   const list=await json(await call('/api/directory',{actor:other,e:paidEnv}));assert.equal(list[0].id,paidId);
+   assert.equal((await call('/api/studios/'+paidId+'/bookings?from=1&to=2',{actor:other,e:paidEnv})).status,200);
+   const off={...env,STUDIO_EVALUATION_BOOKINGS:'disabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'disabled',STUDIO_EVALUATION_BOOKINGS_SCOPE:'enabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:'enabled'};
+   const session=await json(await call('/api/session',{e:off}));assert.equal(session.evaluation.bookings,undefined);assert.equal(session.evaluation.directory,undefined);
+   assert.equal((await call('/desk/operations/',{e:off})).status,404);assert.equal((await call('/desk/directory/',{e:off})).status,404);
+   await change(db,'UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id=?',sid);
+   assert.equal((await call('/api/directory/',{e:env})).status,404);assert.equal((await call(api+'/bookings/fixture-event')).status,404);
+   assert.equal(await count(db,'photo_booking_history'),2);assert.equal(await count(db,'photo_directory_cards'),1);
+   assert.equal(await count(db,'photo_studio_memberships'),0);
+   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
+ });
+});

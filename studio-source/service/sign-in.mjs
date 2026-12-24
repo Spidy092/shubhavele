@@ -7,12 +7,12 @@ export function signInPage(request, path, enabled, sections = {}) {
   const navigation = [
     ["/desk/home/", "Projects", true, "overview"],
     ["/desk/", "Galleries", true, "gallery"],
-    ["/desk/operations/", "Enquiries, bookings and staff", sections.operations, "operations"],
-    ["/desk/directory/", "Studio profile, clients and projects", sections.directory, "directory"],
+    ["/desk/operations/", sections.bookingsOnly?"Bookings":"Enquiries, bookings and staff", sections.operations, "operations", sections.bookingsOnly?"Bookings &amp; calendar":null],
+    ["/desk/directory/", sections.directoryOnly?"Directory":"Studio profile, clients and projects", sections.directory, "directory",sections.directoryOnly?"Studio profile, clients and projects":null],
     ["/desk/events/", "Event QR and guest photo delivery", sections.events, "events"],
     ["/desk/costing/", "Event costing", sections.costing, "costing"],
-  ].filter(([, , shown]) => shown).map(([href, title,, module]) =>
-    `<li data-module="${module}"><a href="${href}"${home&&module==="overview"?' aria-current="page"':''}>${title}</a></li>`).join("");
+  ].filter(([, , shown]) => shown).map(([href, title,, module,aria]) =>
+    `<li data-module="${module}"><a href="${href}"${aria?' aria-label="'+aria+'"':''}${home&&module==="overview"?' aria-current="page"':''}>${title}</a></li>`).join("");
   const title = home ? "Studio dashboard" : "Studio sign-in";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,7 +41,7 @@ export function signInPage(request, path, enabled, sections = {}) {
     <div class="studio-account-actions">
       <a id="desk" class="studio-primary" href="/desk/" hidden>Open photographer desk</a>
       <a id="overview" class="studio-primary" href="/desk/home/" hidden>Open Studio dashboard</a>
-      ${sections.operations ? '<a id="apply" href="/desk/operations/" hidden>Request Studio access</a>' : ""}
+      ${sections.operations && !sections.bookingsOnly ? '<a id="apply" href="/desk/operations/" hidden>Request Studio access</a>' : ""}
       <a id="operator" href="/activate/team/" hidden>Manage Studio activation</a>
       <button id="logout" class="studio-secondary">Sign out</button>
     </div>
@@ -168,7 +168,7 @@ function client() {
       currentSession=session;account.hidden = false;
       $("studio-nav").hidden=!session.studios.length;
       for(const item of $("studio-nav").querySelectorAll("[data-module]")){
-        item.hidden=!!session.evaluation&&["operations","directory","events","costing"].includes(item.dataset.module);
+        item.hidden=!!session.evaluation&&({operations:session.evaluation.bookings!==true,directory:session.evaluation.directory!==true,events:true,costing:true}[item.dataset.module]===true);
       }
       $("desk").hidden = !session.studios.length || home;
       $("overview").hidden = !session.studios.length || home;

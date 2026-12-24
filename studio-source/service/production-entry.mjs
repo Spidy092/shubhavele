@@ -5,6 +5,7 @@ import { sessionFromBinding } from "./worker.mjs";
 import { routeOwnerEvaluation } from "./optional/owner-evaluation/entry.mjs";
 
 const productionOrigin = "https://shubhavele.life";
+const directoryPath=path=>/^\/(?:desk\/directory|api\/directory)(?:\/|$)/.test(path);
 const reviewPath=path=>/^\/(?:review|api\/review)(?:\/|$)/.test(path);
 const hiddenReview=()=>new Response(null,{status:404,headers:{'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
 
@@ -25,6 +26,10 @@ export default {
     // Only enable when these routes are newly attached for owner evaluation.
     // No anonymous or previously dormant paid bearer fallback.
     if(review&&env.STUDIO_EVALUATION_REVIEW_ONLY==='enabled')return hiddenReview();
-    return studio.fetch(request,env);
+    // New canonical directory routes in the owner-only rollout never fall
+    // through to a dormant paid tenant. Global paid directory routes remain
+    // untouched when the explicit evaluation-only flag is absent.
+    if(directoryPath(url.pathname)&&env.STUDIO_EVALUATION_DIRECTORY_ONLY==='enabled')return hiddenReview();
+    return studio.fetch(request,{...env,STUDIO_EVALUATION_BOOKINGS_SCOPE:'disabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:'disabled'});
   },
 };

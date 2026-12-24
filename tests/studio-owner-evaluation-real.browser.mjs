@@ -16,7 +16,7 @@ const password='Synthetic-only-password-2026!';
 const schema=file=>JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json\nout=[];s=""\nfor l in sys.stdin:\n s+=l\n if sqlite3.complete_statement(s):out.append(s.strip());s=""\nassert not s.strip();print(json.dumps(out))'],{input:readFileSync(join(root,file)),encoding:'utf8'}));
 const migrate=async(db,files)=>{for(const path of files)for(const sql of schema(path))await db.prepare(sql).run();};
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
-async function fixture(t) {
+async function fixture(t,operations=false) {
  const [studio,auth,albumBundle]=await Promise.all([
  build({entryPoints:[join(root,'studio-source/service/production-entry.mjs')],bundle:true,write:false,platform:'browser',format:'esm'}),
  build({stdin:{contents:"import {handleAuth} from './workers/application/auth.mjs';export default {fetch(req,env){return handleAuth(req,env)}}",resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']}),
@@ -27,7 +27,7 @@ async function fixture(t) {
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[
  {name:'route',modules:true,script:"export default {fetch(req,env){return new URL(req.url).pathname.startsWith('/api/auth/')?env.AUTH.fetch(req):env.STUDIO.fetch(req)}}",compatibilityDate:'2026-12-10',serviceBindings:{AUTH:'identity',STUDIO:'studio'}},
  {name:'identity',modules:true,script:auth.outputFiles[0].text,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{APP_ENV:'production',APP_ORIGIN:origin,AUTH_PRODUCTION_APPROVED:'true',BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),RESEND_API_KEY:'synthetic-no-external-mail',AUTH_FROM:'synthetic@example.invalid'},outboundService:'denied'},
- {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled'},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
+ {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',...(operations?{STUDIO_EVALUATION_BOOKINGS:'enabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'enabled'}:{})},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
  {name:'album-assets',modules:true,script:'const files='+JSON.stringify(assetMap)+';export default{fetch(req){const f=files[new URL(req.url).pathname];return f?new Response(f[0],{headers:{"content-type":f[1]}}):new Response(null,{status:404})}}',compatibilityDate:'2026-12-10',outboundService:'denied'},
  {name:'denied',modules:true,script:'export default{fetch(req,env){return env.RECORD.fetch(req)}}',compatibilityDate:'2026-12-10',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}}
  ]}));
@@ -35,7 +35,7 @@ async function fixture(t) {
  const authDb=await mf.getD1Database('DB','identity'),studioDb=await mf.getD1Database('EVALUATION_STUDIO_DB','studio'),paidDb=await mf.getD1Database('DB','studio');
  await migrate(authDb,['workers/application/migrations/0001_auth.sql']);
  const normal=['studio-source/service/migrations/0001_photo_studio.sql','studio-source/service/migrations/0002_private_review.sql','studio-source/service/migrations/0003_owner_activation.sql','studio-source/service/proposed/0011_proof_allowance.sql','ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'];
- await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql','studio-source/service/optional/hosted-album-layout/0017_hosted_album_layout.sql']);
+ await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql','studio-source/service/optional/hosted-album-layout/0017_hosted_album_layout.sql',...(operations?['studio-source/service/optional/owner-evaluation/0018_evaluation_booking_directory.sql']:[])]);
  for(const id of [owner,other]){
   await authDb.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,id+'@example.invalid','Synthetic account',Date.now(),Date.now()).run();
   await authDb.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(randomUUID(),id,'credential',id,await hashPassword(password),Date.now(),Date.now()).run();
@@ -64,6 +64,9 @@ async function fixture(t) {
        && !['/review/','/api/review/'].some(prefix=>url.pathname.startsWith(prefix)))
      return route.fulfill({status:404,body:'Unmatched application route'});
 
+   // Newly attached directory route is exactly /api/directory/*, not a
+   // broad prefix or query-fragile unslashed exact base.
+   if(operations&&url.pathname==='/api/directory')return route.fulfill({status:404,body:'Unmatched application route'});
    requests.push([req.method(),url.pathname]);const post=req.postDataBuffer();
    const response=await mf.dispatchFetch(url,{method:req.method(),headers:await req.allHeaders(),redirect:'manual',...(post?{body:post}:{})});
    const h=Object.fromEntries(response.headers);
@@ -177,4 +180,55 @@ test('true owner evaluation: real native password session, fresh client/project/
  await x.studioDb.prepare('UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE owner_subject=?').bind(owner).run();
  await page.goto(origin+'/desk/home/');await page.getByText('Your account has no active Studio workspace.',{exact:false}).waitFor();
  assert.equal(await page.locator('#workspace-details').isVisible(),false);
+});
+
+
+test('real owner trial normal booking and directory with actual secure shared session, no team or public workflow', {timeout:120000}, async t=>{
+ const x=await fixture(t,true),page=await x.newPage();await login(page);await page.waitForURL(origin+'/desk/home/');
+ await page.getByRole('link',{name:'Bookings & calendar'}).waitFor();assert.equal(await page.getByRole('link',{name:'Studio profile, clients and projects'}).isVisible(),true);
+ await page.getByRole('link',{name:'Bookings & calendar'}).click();
+ await page.getByLabel('New client').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Invite to project'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Request Studio access'}).count(),0);
+ assert.equal(await page.getByRole('link',{name:'Team activation & recovery'}).isVisible(),false);
+ await page.getByLabel('New client').fill('Fictional trial client');await page.getByRole('button',{name:'Add client',exact:true}).click();
+ await page.getByText('Client saved.',{exact:true}).waitFor();
+ await page.getByLabel('New project').fill('ಕನ್ನಡ ವಿವಾಹ · Fictional trial wedding');await page.getByRole('button',{name:'Add project',exact:true}).click();
+ await page.getByText('Project saved.',{exact:true}).waitFor();
+ await page.getByLabel('Client display name').fill('Renamed fictional client');await page.getByRole('button',{name:'Rename client',exact:true}).click();await page.getByText('Client name updated.',{exact:true}).waitFor();
+ const editor=page.locator('#editor');
+ await editor.locator('[name=ceremony]').fill('Fictional reception');
+ await editor.locator('[name=timeZone]').fill('Asia/Kolkata');
+ await editor.locator('[name=starts]').fill('2027-01-15T09:00');
+ await editor.locator('[name=ends]').fill('2027-01-15T12:00');
+ await editor.locator('[name=state]').selectOption('confirmed');
+ assert.equal(await editor.locator('input[name=crew]').count(),1);
+ assert.equal(await editor.locator('input[name=crew]').inputValue(),owner);
+ await page.getByRole('button',{name:'Save ceremony',exact:true}).click();
+ await page.getByText('Ceremony saved.',{exact:true}).waitFor();
+ const booking=await x.studioDb.prepare('SELECT revision,state,crew FROM photo_booking_history').first();assert.equal(booking.revision,1);assert.equal(booking.state,'confirmed');assert.deepEqual(JSON.parse(booking.crew),[owner]);
+ await page.reload();await page.locator('#month').waitFor();await page.locator('#office:not([inert])').waitFor();await page.locator('#month').fill('2027-01');await page.getByText('Fictional reception',{exact:false}).first().waitFor();
+ await capture(page,'real-eval-bookings');
+ await page.getByRole('link',{name:'Studio directory'}).click();
+ await page.getByRole('button',{name:'ಕನ್ನಡ ವಿವಾಹ · Fictional trial wedding',exact:true}).waitFor();
+ await page.getByRole('button',{name:'ಕನ್ನಡ ವಿವಾಹ · Fictional trial wedding',exact:true}).click();
+ await page.getByLabel('Project stage').selectOption('Awaiting approval');
+ await page.getByLabel('Internal notes').fill('Synthetic trial notes only');await page.getByRole('button',{name:'Save record',exact:true}).click();
+ await page.getByText('Record saved.',{exact:false}).waitFor();
+ await page.locator('#directory:not([inert])').waitFor();
+ await page.getByLabel('Record type').selectOption('studio');await page.getByLabel('Business name').fill('Fictional evaluation photography');
+ await page.getByRole('button',{name:'Save record',exact:true}).click();await page.getByText('Record saved.',{exact:false}).waitFor();
+ await page.reload();await page.getByLabel('Record type').waitFor();await page.locator('#directory:not([inert])').waitFor();
+ await page.getByLabel('Record type').selectOption('studio');assert.equal(await page.getByLabel('Business name').inputValue(),'Fictional evaluation photography');
+ await capture(page,'real-eval-directory');
+ assert.ok(x.requests.some(([method,path])=>method==='GET'&&path==='/api/directory/'));
+ assert.equal(x.requests.some(([,path])=>/^\/api\/(?:team|assignments|studio-requests|studio-activation)(?:\/|$)/.test(path)),false);
+ assert.equal((await x.studioDb.prepare('SELECT COUNT(*) n FROM photo_verified_purchases').first()).n,0);
+ assert.equal((await x.studioDb.prepare('SELECT COUNT(*) n FROM photo_team_operators').first()).n,0);
+ assert.equal((await x.paidDb.prepare('SELECT COUNT(*) n FROM photo_projects').first()).n,0);
+ const otherPage=await x.newPage();await login(otherPage,other);await otherPage.waitForFunction(async id=>{const r=await fetch('/api/auth/get-session');const data=await r.json();return data?.user?.id===id;},other);
+ assert.equal((await otherPage.goto(origin+'/desk/directory/')).status(),404);
+ await x.studioDb.prepare("UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id='ordinary-fixture'").run();
+ assert.equal((await page.goto(origin+'/desk/directory/')).status(),404);
+ assert.equal((await x.studioDb.prepare('SELECT COUNT(*) n FROM photo_directory_cards').first()).n,2);
 });
