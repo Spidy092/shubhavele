@@ -34,6 +34,7 @@ export function mountAlbum(root,ctx={}) {
  const initial=load();
  let state=validAlbum(initial)?initial:album(project.title||'Wedding album'),expected=identity(initial),conflicted=false;
  let renderedReview=null,trayOpen=false,dragEpoch=0,dragged=null,inspection=null;
+ let sourceReady=false,sourceState='loading',sourceRetryFocus=false;
  let cur=0,side='left',which=0,tab='edit',rev='',ri=0,photos=new Map(),proofPhotos=new Map(),proofBlobs=new Map(),missingRevision='',srcMode='gallery',photoSelection=null,msg='',busy=false,reviewPending=false,gone=false,gen=0,fetchN=0,urls=[];
  const host=document.createElement('section');host.className='al-host';root.replaceChildren(host);if(!document.querySelector('link[data-al-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href=style;l.dataset.alStyle='';document.head.append(l);}
  function note(s){msg=s;ctx.announce?.(s);const n=host.querySelector('.al-status');if(n)n.textContent=s;}
@@ -133,8 +134,24 @@ export function mountAlbum(root,ctx={}) {
  }
  function useSource(next){srcMode=next.mode;photoSelection=next.selection;photos=next.photos;}
  async function sync(){const own=++fetchN;
-  try{const next=await currentSource();if(!gone&&own===fetchN){useSource(next);draw();}}
-  catch{if(own===fetchN&&!gone)note('Could not read project photos. Reopen the gallery and retry.');}
+  if(!sourceReady){sourceState='loading';draw();}
+  try{
+   const next=await currentSource();
+   if(!gone&&own===fetchN){
+    useSource(next);const first=!sourceReady;sourceReady=true;sourceState='ready';
+    if(first&&sourceRetryFocus)msg='Project photos verified. Continue with your saved layout.';
+    draw();
+    if(sourceRetryFocus){sourceRetryFocus=false;const heading=host.querySelector('.al-head h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
+   }
+  }catch{
+   if(own===fetchN&&!gone){
+    if(sourceReady)note('Could not read project photos. Reopen the gallery and retry.');
+    else {
+     sourceState='error';draw();
+     if(sourceRetryFocus)host.querySelector('[data-act="retry-source"]')?.focus({preventScroll:true});
+    }
+   }
+  }
  }
  let layoutReading=false;
  async function addLayoutFile(f){
@@ -291,7 +308,18 @@ export function mountAlbum(root,ctx={}) {
   }));
   try{dialog.showModal();dialog.querySelector('.al-close-inspection').focus();}catch{closeInspection();note('Could not open the inspection view.');}
  }
- function draw(){if(gone)return;const wasInspecting=!!inspection;if(wasInspecting)closeInspection(false);++dragEpoch;clearDrag();const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
+ function draw(){if(gone)return;
+  // Saved layout data may already contain approved asset IDs while the first
+  // authorized photo query is still pending. Never draw an empty picker,
+  // unavailable frames, or actionable proof/layout controls in that interval.
+  if(!sourceReady){
+   const loading=sourceState==='loading';
+   host.innerHTML='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Open project photos before editing or reviewing a saved layout.</p></div></div>'+
+    (loading?'<p class="al-status" role="status" aria-live="polite">Opening project photos…</p><section class="al-empty al-source-state" data-album-source-state="loading" aria-busy="true"><h3>Verifying the photo source</h3><p>Your layout stays unchanged while project photos are checked.</p></section>':
+      '<section class="al-empty al-source-state" data-album-source-state="error"><div role="alert"><h3>Could not verify project photos</h3><p>Your saved layout is unchanged. Check the connection or gallery access, then retry.</p></div>'+btn('retry-source','Retry project photos','class="al-primary"')+'</section>');
+   return;
+  }
+  const wasInspecting=!!inspection;if(wasInspecting)closeInspection(false);++dragEpoch;clearDrag();const s=state.spreads[cur];if(!activePages(s).includes(side))side=activePages(s)[0];which=Math.min(which,activeBoxes(s[side]).length-1);const p=shown();
  const spreadId=tab==='proofs'&&p?.snapshot.spreads[Math.min(ri,p.snapshot.spreads.length-1)]?.id;
  const nextReview=spreadId?JSON.stringify([p.id,spreadId]):null;
  // Export and other redraws must not clear the form, but no unsaved review
@@ -348,7 +376,9 @@ export function mountAlbum(root,ctx={}) {
  }
  function liveCrop(e){paintCrop(e.target);}
  async function handle(e){const el=e.target.closest('button[data-act]');if(!el||!host.contains(el))return;
- const act=el.dataset.act,s=state.spreads[cur],p=shown();const safe=()=>{if(!gone)draw();};
+ const act=el.dataset.act;
+ if(!sourceReady){if(act==='retry-source'&&sourceState==='error'){sourceRetryFocus=true;void sync();}return;}
+ const s=state.spreads[cur],p=shown();const safe=()=>{if(!gone)draw();};
  if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
  if(busy&&['freeze','print','portable'].includes(act))return;
  try{if(act==='inspect'){if(!busy)inspectSpread(el);}
