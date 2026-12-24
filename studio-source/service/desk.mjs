@@ -16,6 +16,7 @@ function browser(){
  function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files','folder'])$(id).value='';clearImportIssues();}
  function clearReview(){if($('album-entry'))$('album-entry').hidden=true;detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
+  if($('proof-usage-status'))$('proof-usage-status').textContent='';
   $('studio-tools').hidden=true;clients=[];projects=[];galleries=[];
   for(const id of ['client','project','gallery'])options(id,[]);
   clearInputs();clearReview();hidePass();
@@ -97,6 +98,18 @@ function browser(){
    const image=await createImageBitmap(await response.blob());image.close();return true;
   }catch{return false}
  }
+ if($('proof-usage'))$('proof-usage').onclick=()=>act(async()=>{
+  const status=$('proof-usage-status'),studio=$('studio').value;
+  status.textContent='';
+  if(!studio){status.textContent='Choose a workspace first.';return}
+  try{
+   const {allowance}=await api(path()+'/galleries?usage');
+   if(studio!==$('studio').value)return;
+   status.textContent=allowance
+     ? allowance.storedBytes+' bytes used, '+allowance.reservedBytes+' reserved, '+allowance.limitBytes+' allowed · '+allowance.offerVersion+' · ends '+new Date(allowance.expiresAt*1000).toLocaleString()
+     : 'Proof storage allowance unavailable.';
+  }catch{status.textContent='Proof storage details are available to the active Studio owner.'}
+ });
  $('files').onchange=()=>{$('folder').value='';clearImportIssues()};
  $('folder').onchange=()=>{$('files').value='';clearImportIssues()};
  $('upload').onclick=()=>act(async()=>{if(!detail)throw Error('Create or select a gallery first.');const fs=[...$('files').files,...($('folder').files||[])];if(!fs.length||fs.length>25)throw Error('Select between one and 25 photos per batch.');clearImportIssues();const url=gal(),items=[...(detail.latestRevision?.items||[])],seen=new Set(items.map(x=>x.assetId));let added=0,ok=0,kept=0,failed=0;
@@ -190,8 +203,9 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false){
- const initial=albumEnabled?html.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):html;
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false){
+ const content=quota?html.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):html;
+ const initial=albumEnabled?content.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):content;
  const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;
  const page=events?base.replace('</header>','<a href="/desk/events/">Guest releases</a></header>'):base;
  if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?page.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
@@ -394,9 +408,11 @@ function studioOffice() {
     controls.replaceChildren(node("h2", "Workspace access"));
     for (const s of spaces) {
       const paused = s.paused === 1;
-      controls.append(node("p", s.name + " · " + s.owner));
+      const workspace = node("section", "");
+      controls.append(workspace);
+      workspace.append(node("p", s.name + " · " + s.owner));
       button(
-        controls,
+        workspace,
         paused ? "Restore workspace" : "Suspend workspace",
         async () => {
           if (
@@ -417,6 +433,35 @@ function studioOffice() {
           return "Workspace access updated.";
         },
       );
+      const staffPath = "team/studios/" + encodeURIComponent(s.id) + "/members";
+      const roster = node("section", "");
+      workspace.append(roster);
+      async function showStaff(cursor="") {
+        const {staff,next}=await api(staffPath+"?after="+encodeURIComponent(cursor));
+        roster.replaceChildren(node("h3", "Studio staff"));
+        if(!staff.length)roster.append(node("p","No staff records."));
+        if(!paused)form(roster,
+          '<label>Staff account ID<input name="subject" maxlength="300" required></label><button>Add staff</button>',
+          async({subject})=>{
+            await api(staffPath,{subject:subject.trim()});
+            await showStaff();
+            return "Staff access added.";
+          });
+        for(const member of staff){
+          const row=node("div","");
+          roster.append(row);
+          row.append(node("p",member.subject+" · "+member.state));
+          if(member.state!=="revoked")button(row,"Revoke "+member.subject,async()=>{
+            if(!confirm("Remove this person's Studio access?"))return;
+            await api(staffPath+"/"+encodeURIComponent(member.subject),undefined,"DELETE");
+            await showStaff(cursor);
+            return "Staff access revoked.";
+          });
+        }
+        if(next)button(roster,"More staff",()=>showStaff(next));
+        if(cursor)button(roster,"First staff page",()=>showStaff());
+      }
+      button(workspace,"Manage staff",()=>showStaff());
     }
   }
   async function start() {

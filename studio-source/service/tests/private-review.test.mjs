@@ -313,3 +313,23 @@ test('retouching notes stay private to the current couple pass and approved Stud
  await req(right.gal+'/grants/'+second.id,{who:'a',method:'DELETE'});
  await note(second,'revoked',404,2);
 });
+
+test('a recipient revoked while storage is reading receives no proof bytes',async()=>{
+ const {recipientReview}=await import('../review.mjs');
+ const {gal,grant}=await tree('revoked-during-read');
+ await req(gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:201});
+ const pass=await grant('couple');
+ let start,continueRead;
+ const started=new Promise(resolve=>{start=resolve});
+ const checkpoint=new Promise(resolve=>{continueRead=resolve});
+ const deny=()=>{throw Object.assign(new Error('Denied'),{status:404})};
+ const delayed=recipientReview(new Request(base+'/api/review/proofs/A',{
+   headers:{Authorization:'Bearer '+pass.token}
+ }),{DB:db,PROOFS:{async get(key){const object=await bucket.get(key);start();await checkpoint;return object}}},
+ ['api','review','proofs','A'],{notFound:deny,reject:(status,message)=>{throw Object.assign(new Error(message),{status})}});
+ const denied=assert.rejects(delayed,{status:404});
+ await Promise.race([started,denied.then(()=>{throw Error('Read ended before the storage checkpoint')})]);
+ try{await req(gal+'/grants/'+pass.id,{who:'a',method:'DELETE',status:200})}
+ finally{continueRead()}
+ await denied;
+});

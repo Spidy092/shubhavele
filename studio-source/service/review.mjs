@@ -10,10 +10,36 @@ const list=async(db,q,...a)=>(await db.prepare(q).bind(...a).all()).results;
 const match='EXISTS(SELECT 1 FROM photo_studio_memberships m WHERE m.studio_id=? AND m.subject=? AND m.active=1)';
 function assertEdition(body,h){if(!Number.isSafeInteger(body.expectedEdition)||body.expectedEdition<0)h.reject(400,'Expected the saved selection edition');return body.expectedEdition}
 function approvedDto(row){return row?{version:row.version,assetIds:JSON.parse(row.picks_json),approvedAt:row.approved_at}:null}
-async function proofRead(env,proof,h){if(!env.PROOFS)h.reject(503,'Private proof storage unavailable');if(!proof)h.notFound();const obj=await env.PROOFS.get(proof.storage_key);if(!obj)h.reject(503,'Proof file unavailable');return new Response(obj.body,{headers:{'content-type':'image/png','cache-control':'private, no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin','content-security-policy':"default-src 'none'; sandbox"}})}
+async function proofRead(env,readAuthorization,h){
+ if(!env.PROOFS)h.reject(503,'Private proof storage unavailable');
+ const proof=await readAuthorization();
+ if(!proof)h.notFound();
+ const object=await env.PROOFS.get(proof.storage_key);
+ // Storage can stall long enough for the pass or membership to be withdrawn.
+ // Recheck before sending headers or any bytes.
+ if((await readAuthorization())?.storage_key!==proof.storage_key){
+   if(object)await object.body.cancel().catch(()=>{});
+   h.notFound();
+ }
+ if(!object)h.reject(503,'Proof file unavailable');
+ return new Response(object.body,{headers:{
+   'content-type':'image/png','cache-control':'private, no-store',
+   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
+ }});
+}
 export async function studioReview(request,env,parts,actor,h){
- const [, , sid,kind,gid,action,aid]=parts;if(kind!=='galleries'||!gid)return null;
+ const [, , sid,kind,gid,action,aid]=parts;
  const db=env.DB,method=request.method;
+ if(env.STUDIO_PROOF_ALLOWANCE==='enabled' && kind==='galleries' && !gid && method==='GET' && new URL(request.url).searchParams.has('usage')){
+   const scope=await one(db,`SELECT 1 FROM photo_studios s WHERE id=? AND owner_subject=? AND ${match}`,sid,actor,sid,actor);
+   if(!scope)h.notFound();
+   const usage=await one(db,`SELECT offer_version AS offerVersion,max_bytes AS limitBytes,expires_at AS expiresAt,
+     (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=?) AS storedBytes,
+     (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=?) AS reservedBytes
+     FROM photo_proof_allowances WHERE studio_id=? AND ${match}`,sid,sid,sid,sid,actor);
+   return h.json({allowance:usage});
+ }
+ if(kind!=='galleries'||!gid)return null;
  if(action==='grants'&&parts.length===6&&method==='POST'){
  const gallery=await h.requireGallery(db,sid,gid,actor),b=await h.jsonBody(request),ver=b.version,role=b.role,hours=b.expiresInHours;
  if(!['family','couple'].includes(role)||!Number.isSafeInteger(hours)||hours<1||hours>168||!Number.isSafeInteger(ver)||ver<1)h.reject(400,'Choose a role, current revision and expiry between 1 and 168 hours');
@@ -45,13 +71,55 @@ export async function studioReview(request,env,parts,actor,h){
  }
  if(action==='proofs'&&parts.length===7){
  h.assetId(aid);await h.requireGallery(db,sid,gid,actor);
- if(method==='GET')return proofRead(env,await one(db,`SELECT storage_key FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=? AND ${match}`,sid,gid,aid,sid,actor),h);
+ if(method==='GET')return proofRead(env,()=>one(db,`SELECT storage_key FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=? AND ${match}`,sid,gid,aid,sid,actor),h);
  if(method!=='PUT')return null;if(!env.PROOFS)h.reject(503,'Private proof storage unavailable');
  const key='proofs/'+crypto.randomUUID(),canWrite=await one(db,`SELECT 1 ok FROM photo_gallery_revisions r,json_each(r.items_json) j WHERE r.studio_id=? AND r.gallery_id=? AND json_extract(j.value,'$.assetId')=? AND ${match} LIMIT 1`,sid,gid,aid,sid,actor);
  if(!canWrite)h.reject(404,'Add the photo to a gallery revision first');
  const old=await one(db,'SELECT 1 ok FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=?',sid,gid,aid);
  if(old)h.reject(409,'Proof already exists. Assign a new asset ID to a replacement.');
  let data;try {data=await proofPNG(request)}catch(e){if(e instanceof MediaError)h.reject(e.status,e.message);throw e}
+ if(env.STUDIO_PROOF_ALLOWANCE==='enabled'){
+   const reserved=await run(db,`INSERT INTO photo_proof_reservations(storage_key,studio_id,gallery_id,asset_id,actor,offer_version,byte_size)
+     SELECT ?,a.studio_id,?,?,?,a.offer_version,? FROM photo_proof_allowances a
+     WHERE a.studio_id=? AND a.expires_at>unixepoch() AND ${match}
+     AND a.max_bytes >= ? + (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=a.studio_id)
+                          + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=a.studio_id)
+     AND NOT EXISTS(SELECT 1 FROM photo_proofs WHERE studio_id=a.studio_id AND gallery_id=? AND asset_id=?)
+     ON CONFLICT DO NOTHING`,key,gid,aid,actor,data.byteLength,sid,sid,actor,data.byteLength,gid,aid);
+   if(!reserved.meta.changes){
+     const existing=await one(db,`SELECT 1 AS found FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=?
+       UNION ALL SELECT 1 FROM photo_proof_reservations WHERE studio_id=? AND gallery_id=? AND asset_id=? LIMIT 1`,sid,gid,aid,sid,gid,aid);
+     if(existing)h.reject(409,'Proof already exists or upload is in progress');
+     h.reject(507,'Proof storage is full or the allowance is unavailable. Keep the original.');
+   }
+   try{
+     await env.PROOFS.put(key,data,{httpMetadata:{contentType:'image/png',cacheControl:'private, no-store'}});
+     const stored=await env.PROOFS.head(key);
+     if(stored?.size!==data.byteLength)throw Error('Proof readback failed');
+   }catch{
+     // If object cleanup fails, leave its capacity reserved for reconciliation.
+     try{await env.PROOFS.delete(key);await run(db,'DELETE FROM photo_proof_reservations WHERE storage_key=?',key)}catch{}
+     h.reject(503,'Private proof could not be saved');
+   }
+   let settled;
+   try{
+     settled=await run(db,`INSERT INTO photo_proofs(studio_id,gallery_id,asset_id,storage_key,byte_size)
+       SELECT r.studio_id,r.gallery_id,r.asset_id,r.storage_key,r.byte_size FROM photo_proof_reservations r
+       JOIN photo_proof_allowances a USING(studio_id) WHERE r.storage_key=? AND a.offer_version=r.offer_version
+       AND a.expires_at>unixepoch() AND ${match}
+       AND a.max_bytes >= (SELECT coalesce(sum(byte_size),0) FROM photo_proofs WHERE studio_id=r.studio_id)
+                       + (SELECT coalesce(sum(byte_size),0) FROM photo_proof_reservations WHERE studio_id=r.studio_id)
+       ON CONFLICT DO NOTHING`,key,sid,actor);
+   }catch{
+     // The write might have committed. Keep the object and let readback resolve it.
+     h.reject(503,'Proof write could not be confirmed. Refresh before retrying.');
+   }
+   if(!settled.meta.changes){
+     try{await env.PROOFS.delete(key);await run(db,'DELETE FROM photo_proof_reservations WHERE storage_key=?',key)}catch{}
+     h.reject(409,'Proof access or allowance changed during upload');
+   }
+   return h.json({assetId:aid,bytes:data.byteLength},201);
+ }
  try {await env.PROOFS.put(key,data,{httpMetadata:{contentType:'image/png',cacheControl:'private, no-store'}})}catch{h.reject(503,'Private proof could not be saved')}
  const result=await run(db,`INSERT INTO photo_proofs(studio_id,gallery_id,asset_id,storage_key,byte_size) SELECT ?,?,?,?,? WHERE ${match} ON CONFLICT(studio_id,gallery_id,asset_id) DO NOTHING`,sid,gid,aid,key,data.byteLength,sid,actor);
  if(!result.meta.changes){try{await env.PROOFS.delete(key)}catch{}h.reject(409,'Gallery access or proof changed');}return h.json({assetId:aid,bytes:data.byteLength},201);
@@ -73,7 +141,7 @@ export async function recipientReview(request,env,parts,h){
  return h.json({...(notes?{notes}:{}),name:g.name,role:g.role,version:g.version,items:revision.map(({assetId,fileName,ceremony})=>({assetId,fileName,...(ceremony?{ceremony}:{}),hasProof:proofs.has(assetId)})),edition:g.edition,selectedAssetIds:JSON.parse(g.picks_json),familyCounts,locked:!!approval,approval:g.role==='couple'?approval:null});
  }
  if(method==='GET'&&parts.length===4&&parts[2]==='proofs'){
- if(!ids.has(parts[3]))h.notFound();return proofRead(env,await one(db,`SELECT p.storage_key FROM photo_proofs p JOIN photo_review_grants g ON p.studio_id=g.studio_id AND p.gallery_id=g.gallery_id WHERE g.id=? AND p.asset_id=? AND ${scope}`,g.id,parts[3]),h);
+ if(!ids.has(parts[3]))h.notFound();return proofRead(env,()=>one(db,`SELECT p.storage_key FROM photo_proofs p JOIN photo_review_grants g ON p.studio_id=g.studio_id AND p.gallery_id=g.gallery_id WHERE g.id=? AND p.asset_id=? AND ${scope}`,g.id,parts[3]),h);
  }
  if(env.STUDIO_REVIEW_NOTES==='enabled'&&parts.length===3&&parts[2]==='note'&&method==='PUT'){
    if(g.role!=='couple')h.reject(403,'Only the couple can add retouching notes');

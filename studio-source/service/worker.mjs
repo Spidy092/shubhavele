@@ -623,7 +623,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if(albums && request.method==="GET"){const page=albums.page(url.pathname);if(page)return page;}
         const events = env?.STUDIO_GUEST_PILOT==="enabled" && guestPilot;
         if(events && request.method==="GET"){const page=events.page(url.pathname);if(page)return page;}
-        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch,!!events,!!directory); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch,!!events,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled"); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -662,6 +662,20 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
             if(method==='POST')return await issueActivation(db,parts[3],actor,await jsonBody(request),{json,reject});
           }
           if (parts[4] === 'members') {
+            if (env.STUDIO_OPERATIONS==='enabled' && parts.length===5 && method==='GET') {
+              const cursor=url.searchParams.get('after')??'';
+              if(cursor)subject(cursor);
+              const rows=await all(db,`SELECT m.subject,
+                CASE WHEN m.active=1 THEN 'active'
+                  WHEN p.subject IS NOT NULL THEN 'suspended'
+                  ELSE 'revoked' END AS state
+                FROM photo_studio_memberships m JOIN photo_studios s ON s.id=m.studio_id
+                LEFT JOIN photo_paused_members p ON p.studio_id=m.studio_id AND p.subject=m.subject
+                WHERE m.studio_id=? AND m.subject<>s.owner_subject AND m.subject>?
+                AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)
+                ORDER BY m.subject LIMIT 51`,parts[3],cursor,actor);
+              return json({staff:rows.slice(0,50),next:rows.length>50?rows[49].subject:null});
+            }
             const paused = env.STUDIO_OPERATIONS==='enabled' && !!await first(db,'SELECT 1 FROM photo_paused WHERE studio_id=?',parts[3]);
             if (paused && method==='POST') reject(409,'Workspace suspended');
             if (parts.length === 5 && method === 'POST') return await addMember(db, parts[3], actor, request);

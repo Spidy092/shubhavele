@@ -338,7 +338,12 @@ test(
             ).status,
           teamPath,
         );
-      assert.equal(await grant(), 200);
+      await op.reload();
+      await click(op, "Manage staff");
+      await op.getByLabel("Staff account ID").fill("employee");
+      await click(op, "Add staff");
+      await wait(op, "employee · active");
+      assert.equal(await request(helper, teamPath), 403);
       const employee = await visit("employee");
       await wait(employee, "Open Gallery delivery");
       const pauseWrite = applicant.waitForRequest(
@@ -366,14 +371,10 @@ test(
         await request(applicant, "/api/studios/" + studio + "/clients"),
         404,
       );
-      assert.equal(
-        await op.evaluate(
-          async (url) =>
-            (await fetch(url + "/employee", { method: "DELETE" })).status,
-          teamPath,
-        ),
-        204,
-      );
+      await click(op, "Manage staff");
+      await wait(op, "employee · suspended");
+      await click(op, "Revoke employee");
+      await wait(op, "employee · revoked");
       assert.equal(await grant(), 409);
       await db
         .prepare(

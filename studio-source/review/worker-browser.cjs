@@ -8,8 +8,8 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  try{
  const albumUI=await require('./album-assets.cjs')();
  const mods=await Promise.all(['pilot.mjs','worker.mjs','album-pilot.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async p=>({type:'ESModule',path:p,contents:p==='pilot.mjs'?"import {createPhotoStudioWorker} from './worker.mjs';import {albumPilot} from './album-pilot.mjs';export default createPhotoStudioWorker({albumPilot});":await fs.readFile(path.join(svc,p),'utf8')})));
- worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS','ALBUM_FILES'],bindings:{STUDIO_ALBUM_PILOT:'enabled',STUDIO_REVIEW_NOTES:'enabled',AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{ALBUM_UI:albumUI,IDENTITY(req){const id={'s=client':'customer-album','s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
- const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0004_studio_requests.sql','../proposed/0005_booking_history.sql','../proposed/0006_studio_operations.sql','../proposed/0008_review_notes.sql','../proposed/0009_album_delivery.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
+ worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS','ALBUM_FILES'],bindings:{STUDIO_ALBUM_PILOT:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_REVIEW_NOTES:'enabled',AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{ALBUM_UI:albumUI,IDENTITY(req){const id={'s=client':'customer-album','s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
+ const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0004_studio_requests.sql','../proposed/0005_booking_history.sql','../proposed/0006_studio_operations.sql','../proposed/0008_review_notes.sql','../proposed/0009_album_delivery.sql','../proposed/0011_proof_allowance.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
  await db.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind('test-operator').run();await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('demo-sale','test-studio-owner').run();
  front=http.createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const p=req.url;paths.push(p);const bytes=Buffer.concat(chunks);const w=await worker.dispatchFetch('http://'+req.headers.host+p,{method:req.method,headers:req.headers,...(bytes.length?{body:bytes}:{})});res.writeHead(w.status,Object.fromEntries(w.headers.entries())).end(Buffer.from(await w.arrayBuffer()))}catch{res.writeHead(500).end('Test transport failed')}});
  await new Promise(r=>front.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+front.address().port;
@@ -17,6 +17,7 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const s=await req('/api/team/studios','POST',{name:'Synthetic Studio',purchaseReference:'demo-sale',ownerSubject:'test-studio-owner'},'team'),org='/api/studios/'+s.id;
  const issued=await req('/api/team/studios/'+s.id+'/activation','POST',{expectedGeneration:0},'team');
  await req('/api/studio-activation/consume','POST',{token:new URLSearchParams(issued.activationPath.split('#')[1]).get('activation')},'owner');
+ await db.prepare("INSERT INTO photo_proof_allowances VALUES(?,?,?,unixepoch()+3600)").bind(s.id,'fixture-offer-1',1_000_000).run();
  const cl=await req(org+'/clients','POST',{name:'Fictional couple'}),p=await req(org+'/projects','POST',{name:'January ceremony',clientId:cl.id}),g=await req(org+'/galleries','POST',{name:'Synthetic proof session',projectId:p.id}),gal=org+'/galleries/'+g.id;
  await req(gal+'/revisions','POST',{expectedVersion:0,items:[{assetId:'portrait-A',fileName:'IMG_0001.png'},{assetId:'portrait-B',fileName:'IMG_0001.png'},{assetId:'preview-pending',fileName:'unuploaded-synthetic.png'}]});
  for(const [i,id]of ['portrait-A','portrait-B'].entries())await req(gal+'/proofs/'+id,'PUT',png(i+1),'owner',true);
@@ -88,6 +89,8 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  // Exercise the photographer's actual interface against the same Worker. No authentication bypass is exposed in it.
  const own=await browser.newContext({viewport:{width:393,height:830},acceptDownloads:true});await own.addCookies([{name:'s',value:'owner',url:base,httpOnly:true,sameSite:'Strict'}]);const desk=await own.newPage();desk.setDefaultTimeout(15000);desk.on('pageerror',e=>errs.push(e.message));await desk.goto(base+'/desk/');await desk.waitForFunction(()=>document.querySelector('#status').textContent==='Private studio connected.');
  for(const [kind,text]of [['client','Second test household'],['project','Temple evening'],['gallery','Photographer E2E']]){await desk.locator('#new-'+kind).fill(text);await desk.locator('#add-'+kind).click();await desk.waitForFunction(([k,txt])=>document.querySelector('#'+k+' option:checked')?.text===txt&&!document.querySelector('#workspace').inert&&!document.querySelector('#studio-tools').hidden,[kind,text])}
+ await desk.getByRole('button',{name:'Check proof storage'}).click();
+ await desk.getByText(/bytes used, 0 reserved, 1000000 allowed/).waitFor();
  const source = await fs.mkdtemp(path.join(require('node:os').tmpdir(),'studio-proof-'));
  const originals=[];
  let chosenPath;
@@ -273,6 +276,22 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  await pause.bind(s.id,2,0,'test-operator').run();
  assert.equal(await db.prepare('SELECT COUNT(*) n FROM photo_album_offers WHERE studio_id=? AND closed=0').bind(s.id).first('n'),0);
  await assert.rejects(db.prepare('UPDATE photo_album_offers SET closed=0 WHERE id=?').bind(two.id).run(),/Access ended/);
+ const quotaGallery=await req(org+'/galleries','POST',{projectId:p.id,name:'Concurrent quota'});
+ const quotaPath=org+'/galleries/'+quotaGallery.id;
+ await req(quotaPath+'/revisions','POST',{expectedVersion:0,items:[{assetId:'race-a',fileName:'a.png'},{assetId:'race-b',fileName:'b.png'}]});
+ const currentUsage=(await req(org+'/galleries?usage')).allowance;
+ const fixture=png(20);
+ await db.prepare("UPDATE photo_proof_allowances SET max_bytes=? WHERE studio_id=?").bind(currentUsage.storedBytes+fixture.length,s.id).run();
+ const uploadQuota=asset=>fetch(base+quotaPath+'/proofs/'+asset,{method:'PUT',headers:{Cookie:'s=owner',Origin:base,'Content-Type':'image/png'},body:fixture});
+ const parallel=await Promise.all([uploadQuota('race-a'),uploadQuota('race-b')]);
+ assert.deepEqual(parallel.map(r=>r.status).sort(),[201,507]);
+ const finalUsage=(await req(org+'/galleries?usage')).allowance;
+ assert.equal(finalUsage.reservedBytes,0);
+ assert.ok(finalUsage.storedBytes>currentUsage.storedBytes&&finalUsage.storedBytes<=finalUsage.limitBytes);
+ assert.equal((await fetch(base+org+'/galleries?usage',{headers:{Cookie:'s=client'}})).status,404);
+ await db.prepare("UPDATE photo_proof_allowances SET expires_at=unixepoch()-1,max_bytes=1000000 WHERE studio_id=?").bind(s.id).run();
+ assert.equal((await uploadQuota(parallel[0].status===201?'race-b':'race-a')).status,507);
+ console.log('PASS scoped proof allowance, concurrent capacity, expiry and owner usage.');
  console.log('PASS owner gallery to album: rejected wrong duplicate-name original, matched approved bytes and froze proof.');
  console.log('PASS actual /desk/ browser: verified synthetic session → create distinct client/project/gallery → select two same-filename PNGs → private derivative upload → issue couple pass → approve exact second file on separate device context → refresh studio desk → download approved JSON; SHA256 matches original selected bytes.');
  console.log('PASS local Chromium 320 / 390 / 393 / 1100px: provision purchased fixture, import duplicate-name proof bytes, family private suggestions, independent couple picks, server finalized exact IDs, losing couple sees authoritative list, pass stripped from URLs and not persisted, private pass entry, private images display, no third-party requests/page crashes.');

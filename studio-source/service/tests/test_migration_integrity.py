@@ -66,6 +66,26 @@ class StudioMigrationIntegrity(unittest.TestCase):
             ON CONFLICT(studio_id,kind,target) DO UPDATE SET revision=excluded.revision,details=excluded.details""")
         self.assertEqual(db.execute("SELECT revision FROM photo_directory_cards").fetchone(), (2,))
 
+    def test_proof_requires_matching_live_reservation(self):
+        db = self.db
+        db.execute("INSERT INTO photo_proof_allowances VALUES('s1','offer-one',20,unixepoch()+300)")
+        publish = "INSERT INTO photo_proofs VALUES('s1','g1','asset','proofs/key',10)"
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "Proof charge unavailable"):
+            db.execute(publish)
+        db.execute("""INSERT INTO photo_proof_reservations
+            (storage_key,studio_id,gallery_id,asset_id,actor,offer_version,byte_size)
+            VALUES('proofs/key','s1','g1','asset','owner','offer-one',10)""")
+        db.execute("UPDATE photo_proof_allowances SET offer_version='offer-two'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "Proof charge unavailable"):
+            db.execute(publish)
+        db.execute("UPDATE photo_proof_allowances SET offer_version='offer-one',max_bytes=9")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "Proof charge unavailable"):
+            db.execute(publish)
+        db.execute("UPDATE photo_proof_allowances SET max_bytes=10")
+        db.execute(publish)
+        self.assertEqual(db.execute("SELECT count(*) FROM photo_proof_reservations").fetchone(), (0,))
+        self.assertEqual(db.execute("SELECT sum(byte_size) FROM photo_proofs").fetchone(), (10,))
+
     def test_dump_order_and_foreign_key_integrity(self):
         dump = "\n".join(self.db.iterdump())
         with sqlite3.connect(":memory:") as strict:
