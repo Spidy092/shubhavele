@@ -1,0 +1,7 @@
+---
+import Invitation from '../../../src/templates/review/potters-courtyard/Invitation.astro';
+import candidate from '../../../src/templates/review/potters-courtyard/candidate.json';
+import {templateSchema} from '../../../src/templates/shared/schema';
+const template=templateSchema.parse(candidate);
+---
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><meta name="referrer" content="no-referrer"/><title>The Potter's Courtyard · source-only design review</title><style is:global>html{scroll-behavior:auto;background:#f3e6cf}body{margin:0}</style></head><body><Invitation template={template}/></body></html>
