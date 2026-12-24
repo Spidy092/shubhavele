@@ -1,0 +1,21 @@
+journey_num,journey_name,independent_a3_suite,a3_verified_revision,node_version,browser_or_runtime,a3_result,remaining_gap
+1,Apply and withdraw,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Hosted TEST origin and real operator subject pending
+2,Operator review,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Real payment reconciliation deferred (Cashfree)
+3,Activate and sign in,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Real identity provider login and hosted bindings open
+4,Staff,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Shared role assignment policy (REQ-093) open
+5,Client and project,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Shared site-to-client ID link (REQ-092) open
+6,Calendar,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Booking roles/availability policy (DEV-09) open
+7,Cancellation,studio-source/service/tests/operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Hosted notification/client alert policy open
+8,Upload,studio-source/qa/run.cjs (80 PNGs); worker-browser.cjs blocked on A3-ENV-002,daa9c59 (A2 906feeb),24.24.0,chromium-1255,Local partial (qa/run.cjs passed; worker-browser stalled at #folder),Resolve A3-ENV-002 webkitdirectory over HTTP in worker-browser.cjs
+9,Selection,studio-source/qa/run.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255,Browser passed (local),Hosted client pass lifecycle pending
+10,Album handoff,studio-source/qa/run.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255,Browser passed (local),Full-res original matching on physical studio storage pending
+11,Design,studio-source/qa/run.cjs (poppler verified A4 landscape PDF),daa9c59 (A2 906feeb),24.24.0,chromium-1255 + poppler,Browser passed (local),Commercial print CMYK/bleed specification pending
+12,Corrections,studio-source/qa/run.cjs + service npm test (94/94),daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Local partial (worker-browser PDF edition blocked on A3-ENV-002),Complete worker-browser.cjs edition-2 rerun once A3-ENV-002 resolved
+13,Delivery,studio-source/qa/run.cjs (Poppler + Tesseract 5.3.4 passed),daa9c59 (A2 906feeb),24.24.0,chromium-1255 + poppler + tesseract,Browser passed (local),Hosted delivery bucket and expiry policy pending
+14,Suspension,studio-source/service/tests/operations.browser.cjs + validate_migrations.py (A3-DEF-003 FIXED),daa9c59 (A2 906feeb),24.24.0,chromium-1255 + SQLite 3.50.6,Browser passed (local),Shared revocation signal to Agent 1 platform pending
+15,Unauthorized,studio-source/service npm test (94/94) + studio-auth-boundary.workerd.test.mjs,daa9c59 (A2 906feeb),24.24.0,workerd + chromium-1255,Local passed,Hosted IDENTITY binding verification pending
+16,Two Studios,studio-source/service/tests/operations.browser.cjs + validate_migrations.py (A3-DEF-004 FIXED),daa9c59 (A2 906feeb),24.24.0,chromium-1255 + SQLite 3.50.6,Browser passed (local),Hosted multi-tenant verification pending
+17,Offline capture,studio-source/qa/private-operations.browser.cjs + camera_sync_sim.mjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + Node,Local partial (synthetic only),Physical camera/card/venue hardware testing pending
+18,Manual QR,studio-source/service/tests/guest.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Physical phone QR scan and hosted rate limits pending
+19,Withdrawal,studio-source/service/tests/guest.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + workerd,Browser passed (local),Retention/legal deletion policy (D10) pending
+20,Handover,studio-source/qa/private-operations.browser.cjs,daa9c59 (A2 906feeb),24.24.0,chromium-1255 + SQLite,Local partial (local policy only),Shared atomic transfer transaction with Agent 1 (REQ-108) pending

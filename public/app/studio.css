@@ -7,7 +7,7 @@
 .studio-wordmark img{width:1.75rem;height:1.75rem;object-fit:contain}
 .studio-nav,.studio-actions,.studio-link-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}
 .studio-nav a,.studio-nav button,.studio-link-buttons button{display:inline-flex;align-items:center;min-height:44px;padding:.2rem .35rem;border:0;background:transparent;text-decoration:underline;text-underline-offset:.2em;color:var(--ink);font-size:.92rem}
-.studio-main{padding-block:clamp(1.85rem,4vw,4rem)}
+.studio-main{min-block-size:calc(100svh - 9rem);padding-block:clamp(1.85rem,4vw,4rem)}
 .studio-intro{max-width:46ch;margin-bottom:1.75rem}
 .studio-intro h1{font-size:clamp(3rem,8vw,5.6rem);margin:.45rem 0 .8rem}
 .studio-intro p:not(.eyebrow),.studio-card p,.studio-small{color:var(--muted)}
@@ -65,6 +65,7 @@
 .studio-link-list li{margin-top:.55rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
 .studio-link-list a{min-height:44px;display:inline-flex;align-items:center}
 .studio-product-actions>div{border-top:1px solid var(--line);padding-top:1rem}
+a[href="/product-readiness/"]{display:inline-flex;align-items:center;min-height:24px}
 .studio-footer{border-top:1px solid var(--line);padding-block:1rem;color:var(--muted);font-size:.9rem}
 @media(max-width:760px){.studio-layout{grid-template-columns:minmax(0,1fr)}.studio-side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:440px){.studio-side,.studio-fields{grid-template-columns:minmax(0,1fr)}.studio-header-row{gap:.15rem}.studio-nav a,.studio-nav button{padding-inline:.2rem}.studio-card{padding:.85rem}.studio-add-section{grid-template-columns:minmax(0,1fr)}.studio-wrap{width:calc(100% - 1.25rem)}}

@@ -1,3 +1,19 @@
+## 24 December 2026 · Integration preview navigation
+
+The previous Pages preview served the catalogue and Naadu guest editor. The account capabilities path returned the catalogue 404. Added homepage links to the established account and anonymous editor routes. No auth changes. Verify the customer Worker, Studio identity binding and operator access separately before claiming hosted login. Keep the private preview separate from production.
+
+## Independent integration audit
+
+Agent 1 prepared a separate read-only TEST build and corrected the commerce, register, template layout and initial audio findings. The change was verified locally and is ready for Agent 3 regression checks. Hosted TEST rollout and formal acceptance remain open. [Evidence and corrected commits](phase0/evidence/agent-3-audit-remediation.md)
+
+## Customer commerce and hosting
+
+[Local verification at 25ba631](phase0/evidence/customer-journey-checkpoint.md) covers reviewed pricing, account subscription controls, retired checkout recovery and hosting expiry and renewal. Hosted access, commercial approvals and production activation remain open.
+
+## Customer editor and publication recovery
+
+[Agent 1 checkpoint](phase0/evidence/customer-journey-checkpoint.md) covers anonymous section recovery, interrupted saves and post-publication photo isolation. Hosted verification remains open.
+
 ## 2026-12-22 · Phase 0 review candidate
 
 [Development map](phase0/README.md) and [local evidence and blockers](phase0/16-readiness.md). No release approval.

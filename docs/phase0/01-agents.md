@@ -15,7 +15,7 @@ Read the root rules, phase guide, current git status and the exact ticket. Resol
 | ML and privacy | Proposed isolated inference adapter and model inventory | Separate approval of weights, lawful inputs and benchmark |
 | QA and operations | Tests, evidence, proposed CI, runbooks | Independent rerun from reviewed commit. No release credentials in ordinary tasks. |
 
-## Current six-agent delivery queue
+## Current two-agent delivery queue
 
 The sole mutable requirement tracker is [work.csv](registers/work.csv). The original
 171 IDs, baseline audit field and dependency order are fixed; the `state` field
@@ -28,14 +28,7 @@ Do not update field outcomes in [execution.csv](registers/execution.csv) from a
 narrow local result. Keep newly discovered work out of the 171-ID denominator
 until separately traced and approved.
 
-| Agent | Primary responsibility | Immediate scope and independent fallback |
-|---|---|---|
-| 1 | Backend, authentication, database and authorization | Verify local pinned Woodland freeze without paid/public access; reconcile main, pilot and separate Studio auth/schema. If hosted identity is blocked, use defensive synthetic tenant/data checks. |
-| 2 | Customer portal, builder and templates | Hidden-by-default independent section copies; then private upload/retry UX. If a policy is open, verify guest-first draft recovery within existing permissions. |
-| 3 | Studio portal, client and creative workflow | Verify an exact machine export from the same approved Gallery rows; if release rights block delivery, check existing browser-local album/stationery workflows. |
-| 4 | Capture, media, sync and AI | Reconcile LP field evidence; test explicit completed-input restart/order recovery with synthetic files. Move to adapter validation when hardware, role or consent is missing. |
-| 5 | Payments, subscriptions, hosting and infrastructure | Same-owned-order recovery after a transient return error. Archive isolated TEST prerequisites and work local while hostname/operator/provider inputs are absent. |
-| 6 | QA, integration, performance and reliability | Map 129 field scenarios to real runnable evidence and independent review. Use authorized local Chromium/Worker and fixture scope; report unavailable browsers and field equipment, not passes. |
+Agent 1 owns 112 customer and platform requirements on development/customer-platform and coordinates shared contracts. Agent 2 owns 59 Studio requirements on agent2/studio. Monitor development/studio-photography as an alternate. See docs/agents for each writer’s handover. Previous assignments and branches remain in work.csv. Run python3 scripts/ph0/progress.py to verify the exact ownership split.
 
 The integration owner controls shared Worker/schema changes and the review branch.
 Agents select the next independent eligible task instead of waiting for an entire

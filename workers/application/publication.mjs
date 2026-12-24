@@ -270,7 +270,7 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
           COALESCE((SELECT generation FROM publication_live WHERE invitation_id = i.id), 0)) + 1,
       ?, ?, ?, CASE WHEN ? = 'live' THEN
         COALESCE((SELECT expires_at FROM publication_jobs WHERE invitation_id = i.id AND kind = 'live'
-          AND expires_at IS NOT NULL ORDER BY generation LIMIT 1),
+          AND expires_at IS NOT NULL ORDER BY generation DESC LIMIT 1),
           (SELECT expires_at FROM publication_live WHERE invitation_id = i.id), ?)
       ELSE NULL END, ?, ?
     FROM invitations i WHERE i.id = ? AND i.owner_id = ?
@@ -322,6 +322,7 @@ export async function getPublicationStatus(env, { ownerId, invitationId }) {
     state: visible ? 'live' : live?.kind === 'tombstone' ? 'unpublished' : live ? 'expired' : 'not-published',
     publicId: visible ? invitation.public_id : null,
     publicPath: visible ? `/i/${invitation.public_id}/` : null,
+    ...(live?.expiresAt ? {hostingExpiresAt:live.expiresAt} : {}),
     liveGeneration: live?.generation ?? 0,
     pending: replaceable ? { ...pending, replaceable: true } : pending,
   };

@@ -52,8 +52,7 @@ function start(){
   photoInput.accept=LOCAL_IMAGE_ACCEPT;
   photoInput.addEventListener('change',async()=>{
     const files=[...photoInput.files];
-    photoInput.value='';
-    if(!files.length||!mayPickPhotos())return;
+    if(!files.length||!mayPickPhotos()){photoInput.value='';return;}
     const current=++photoVersion;
     photoDiscard.disabled=false;photoStatus.textContent='Checking sample photos…';
     try{
@@ -72,7 +71,12 @@ function start(){
         ['FILE_TOO_LARGE','TOTAL_BYTES_TOO_LARGE','DIMENSIONS_TOO_LARGE','TOTAL_PIXELS_TOO_LARGE'].includes(e.code)?
           'Choose smaller sample photos.':
           'Could not preview that selection. Choose still JPEG, PNG or WebP sample photos.';
-    }finally{if(current===photoVersion)photoDiscard.disabled=!photos.snapshot().length;}
+    }finally{
+      if(current===photoVersion){
+        photoInput.value='';
+        photoDiscard.disabled=!photos.snapshot().length;
+      }
+    }
   });
   photoDiscard.addEventListener('click',()=>{
     clearLocalPhotos();photoStatus.textContent='Sample photos discarded.';photoInput.focus();
@@ -129,7 +133,22 @@ function start(){
     if(type==='text')box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
     box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
   }
+  const undoSection=$('guest-undo-section'), sectionStatus=$('guest-section-status');
+  let removed=null;
+  undoSection.addEventListener('click',()=>{
+    if(locked||!removed||draft.sections.length>=32)return;
+    const index=Math.min(removed.index,draft.sections.length);
+    draft.sections.splice(index,0,removed.section);
+    removed=null;
+    renderSections();
+    save();
+    sectionStatus.textContent='Section restored at position '+(index+1)+'.';
+    list.children[index].querySelector('input').focus();
+  });
   function renderSections(){
+    undoSection.hidden=!removed;
+    undoSection.disabled=draft.sections.length>=32;
+    sectionStatus.textContent='';
     list.replaceChildren();
     draft.sections.forEach((s,i)=>{
       const row=element('li'), visible=element('label','Show section '+(i+1)), box=element('input'), actions=element('div');
@@ -139,12 +158,23 @@ function start(){
       const addAction=(name,disabled,update)=>{
         const button=element('button',name);button.type='button';button.className='studio-button';button.disabled=disabled;
         button.setAttribute('aria-label',name+' section '+(i+1));
-        button.addEventListener('click',()=>{if(locked)return;const index=update();renderSections();save();(list.children[index]?.querySelector('input')||add).focus();});
+        button.addEventListener('click',()=>{if(locked)return;const index=update();renderSections();save();
+          if(name==='Duplicate')sectionStatus.textContent='Section '+(index+1)+' is a hidden copy.';
+          if(name==='Remove')sectionStatus.textContent='Section removed. You can undo the last removal in this tab.';
+          (list.children[index]?.querySelector('input')||add).focus();});
         actions.append(button);
       };
       addAction('Move up',i===0,()=>{[draft.sections[i-1],draft.sections[i]]=[draft.sections[i],draft.sections[i-1]];return i-1;});
       addAction('Move down',i===draft.sections.length-1,()=>{[draft.sections[i+1],draft.sections[i]]=[draft.sections[i],draft.sections[i+1]];return i+1;});
-      addAction('Remove',false,()=>{draft.sections.splice(i,1);return Math.min(i,draft.sections.length-1);});
+      addAction('Duplicate',draft.sections.length>=32,()=>{
+        draft.sections.splice(i+1,0,{...s,id:crypto.randomUUID(),enabled:false});
+        return i+1;
+      });
+      addAction('Remove',false,()=>{
+        removed={section:s,index:i};
+        draft.sections.splice(i,1);
+        return Math.min(i,draft.sections.length-1);
+      });
       row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true),visible,actions);list.append(row);
     });
     add.disabled=draft.sections.length>=32;
@@ -176,6 +206,7 @@ function start(){
   });
   function hidePreview(){previewControls.hidden=true;frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
   function fill(){
+    removed=null;
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
     renderSections();renderCeremonies();hidePreview();
   }

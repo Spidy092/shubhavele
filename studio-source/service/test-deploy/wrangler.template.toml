@@ -1,0 +1,36 @@
+# Copy into an owner-controlled directory and fill the TEST bindings.
+name = "shubhavele-studio-isolated-test"
+main = "./entry.mjs"
+compatibility_date = "2026-12-10"
+workers_dev = false
+preview_urls = false
+
+[vars]
+STUDIO_ENV = "isolated-test"
+STUDIO_TEST_ORIGIN = "https://studio-test.example.invalid"
+AUTH_ORIGIN = "https://studio-test.example.invalid"
+STUDIO_AUTH_UI = "enabled"
+STUDIO_REQUESTS = "enabled"
+STUDIO_BOOKINGS = "enabled"
+STUDIO_OPERATIONS = "enabled"
+STUDIO_DIRECTORY = "disabled"
+STUDIO_GUEST_PILOT = "disabled"
+STUDIO_PROOF_ALLOWANCE = "disabled"
+STUDIO_REVIEW_NOTES = "disabled"
+STUDIO_COSTING = "disabled"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "studio-isolated-test-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "PROOFS"
+bucket_name = "studio-isolated-test-proofs"
+
+[[services]]
+binding = "IDENTITY"
+service = "shared-identity-test-replace"
+
+[observability]
+enabled = false

@@ -64,6 +64,24 @@ def check_completed_dependencies(work):
                 raise SystemExit(f'{req} cannot be accepted while predecessor {dep} is {parent["delivery_state"]}.')
 
 
+def ownership(work):
+    studio = ({f'REQ-{n:03}' for n in [78, *range(92,102), 103, *range(106,115), 119,120,121,122,125,127]}
+              | {f'LIVE-{n:02}' for n in range(1,15)}
+              | {f'DEV-{n:02}' for n in [*range(8,15), *range(16,27)]})
+    baseline = {f'REQ-{n:03}' for n in range(1,128)} | studio | {f'DEV-{n:02}' for n in range(1,31)}
+    if set(work) != baseline:
+        raise SystemExit('Ownership requires the exact 171 baseline IDs.')
+    result = {}
+    for agent, ids in [('Agent 1', baseline - studio), ('Agent 2', studio)]:
+        for key in ids:
+            if work[key]['assigned'] != agent:
+                raise SystemExit(f'{key} should belong to {agent}')
+        result[agent] = {'assigned': len(ids), **{
+            field: dict(Counter(work[key][field] for key in ids))
+            for field in ('delivery_state', 'local_implementation')}}
+    return result
+
+
 def snapshot():
     phases = read('phases', 'phase')
     work = read('work', 'id')
@@ -95,7 +113,7 @@ def snapshot():
         phase[label] += 1
     for metric in (full, *slices.values()):
         metric['formal_percent'] = round(100 * metric['complete'] / metric['count'], 1) if metric['count'] else None
-    return dict(overall=full, phases=slices,
+    return dict(overall=full, phases=slices, agents=ownership(work),
                 formal_scenarios=verified_scenario_counts(scenarios, execution),
                 queue=dict(Counter(r['delivery_state'] for r in work.values())))
 

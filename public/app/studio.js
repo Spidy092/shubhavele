@@ -268,7 +268,72 @@ async function authSubmit(e) {
     }
   });
 }
+let historyRequest=0;
+function resetOrders() {
+  historyRequest++;
+  $('account-orders').replaceChildren();
+  $('orders-message').textContent='';
+  show($('orders-back'),false);
+  show($('orders-next'),false);
+}
+async function loadOrders(page=0) {
+  resetOrders();
+  const request=historyRequest, user=state.user;
+  if (!user?.emailVerified || !state.features.testSubscriptionsEnabled) return;
+  $('orders-message').textContent='Loading orders…';
+  try {
+    const data=await api('/api/account/orders?page='+page);
+    if (request!==historyRequest || user!==state.user) return;
+    const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+    for (const order of data.orders) {
+      const item=document.createElement('li');
+      const fields=[formatTime(order.createdAt),order.template,money.format(order.amountPaisa/100),
+        order.status.replaceAll('_',' '),order.days && order.days+' hosting days purchased',
+        order.hosting && 'Publication '+order.hosting,
+        order.hostingEndsAt && (order.hosting==='expired'?'Expired ':'Hosting ends ')+formatTime(order.hostingEndsAt),
+        'Order '+order.orderId];
+      item.textContent=fields.filter(Boolean).join(' · ');
+      $('account-orders').append(item);
+    }
+    $('orders-message').textContent=data.orders.length?'Page '+(page+1):'No orders found.';
+    show($('orders-back'),page>0);
+    show($('orders-next'),data.more);
+    $('orders-back').onclick=()=>loadOrders(page-1);
+    $('orders-next').onclick=()=>loadOrders(page+1);
+  } catch {
+    if (request===historyRequest && user===state.user) {
+      resetOrders();
+      $('orders-message').textContent='Order history unavailable. Try again.';
+    }
+  }
+}
+$('orders-load').onclick=()=>loadOrders();
+let subscriptionRequest = 0;
 function accountPanel(visible) {
+  const request = ++subscriptionRequest;
+  const user = state.user;
+  resetOrders();
+  show($('order-history'),Boolean(visible && user?.emailVerified && state.features.testSubscriptionsEnabled));
+  const status = $('subscription-status');
+  status.textContent = '';
+  show(status, false);
+  if (visible && user?.emailVerified && state.features.testSubscriptionsEnabled) {
+    void api('/api/subscription').then(data => {
+      if (request !== subscriptionRequest || state.user !== user) return;
+      const label = data.state === 'active' ? 'Active until ' + new Date(data.until).toUTCString()
+        : data.state === 'suspended' ? 'Suspended · term ends ' + new Date(data.until).toUTCString()
+        : data.state === 'scheduled' ? 'Scheduled for ' + new Date(data.from).toUTCString()
+        : data.state === 'expired' ? 'Expired on ' + new Date(data.until).toUTCString() : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
+      const extension = data.periodEndsAt < data.until
+        ? ' Current period ends ' + new Date(data.periodEndsAt).toUTCString() + '. An extension is recorded.' : '';
+      status.textContent = 'TEST subscription · ' + label + '.' + extension + ' Invitation hosting is separate.';
+      show(status, true);
+    }).catch(() => {
+      if (request !== subscriptionRequest || state.user !== user) return;
+      status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
+      show(status, true);
+    });
+  }
   show($('account'), visible);
   if (visible) $('account').focus();
   else $('show-account').focus();
@@ -395,7 +460,7 @@ async function loadSession() {
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
     state.paymentCheckNeedsRetry = false;
-    show($('account'), false);
+    accountPanel(false);
     show($('editor'), false);
     setAuthMode(resetRequested ? 'reset' : 'signin', false);
     if (oauthError) tell('error', 'Google sign-in couldn’t be completed. Try again or use email if available.');
@@ -409,6 +474,14 @@ async function loadSession() {
     accountPanel(true);
     tell('error', 'Verify your email to create or edit invitations.');
     return;
+  }
+  const entry = new URLSearchParams(location.search).get('entry');
+  if (!guestNaadu && !returnedOrder && !initialInvite && ['admin','studio'].includes(entry)) {
+    const destination = document.getElementById(entry + '-entry');
+    if (destination) {
+      location.replace(destination.href);
+      return;
+    }
   }
   accountPanel(false);
   try { await loadInvites(); }
@@ -455,6 +528,20 @@ function renderTemplateSelect() {
   }
   $('create-submit').disabled = state.templates.length === 0;
 }
+function updateCheckoutTerms(data) {
+    state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
+    state.features.resumeOnly = data?.resumeOnly === true;
+    state.features.testSubscriptionsEnabled = data?.testSubscriptionsEnabled === true;
+    state.features.saleEndsAt = data?.saleEndsAt;
+    state.features.hostingOffer = data?.hostingOffer;
+    if (data?.hostingOffer) {
+      const plan = $('hosting-plan');
+      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + ' days from payment confirmation', data.hostingOffer.key));
+    }
+    state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
+    state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
+      ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
+}
 async function loadCatalogue() {
   try {
     const data = await api('/api/templates');
@@ -463,10 +550,7 @@ async function loadCatalogue() {
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
-    state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
-    state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
-    state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
-      ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
+    updateCheckoutTerms(data);
   } catch (error) {
     state.templates = [];
   }
@@ -589,6 +673,12 @@ function touch() {
   clearTimeout(state.timer);
   if (!state.saveConflict) state.timer = setTimeout(() => { void flushDraft(); }, 650);
 }
+// Keep pending edits in this tab. A new selection gets a new invitation object.
+window.addEventListener('online', () => {
+  const inv = state.inv;
+  if (inv?.retryOwner && inv.retryOwner === state.user?.id && state.user.emailVerified &&
+      state.dirty && !state.flight && !state.saveConflict) void flushDraft();
+});
 async function flushDraft() {
   clearTimeout(state.timer);
   if (!state.inv) return true;
@@ -600,6 +690,14 @@ async function flushDraft() {
   if (!state.dirty) return true;
   if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv, owner = state.user?.id;
+  if (!navigator.onLine) {
+    inv.retryOwner = owner;
+    setSave('Not saved', { sectionRetry: true });
+    setDraftSaveFailure('You’re offline. Keep this tab open. We’ll retry when you reconnect.');
+    return false;
+  }
+  const retrying = inv.retryOwner === owner && Boolean(owner);
+  delete inv.retryOwner;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
   const retry = $('draft-save-retry');
@@ -607,8 +705,18 @@ async function flushDraft() {
   setSave('Saving…');
   const job = (async () => {
     try {
-      const updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
-      if (updated?.id !== inv.id || !Number.isInteger(Number(updated.version))) throw new ApiError(502, {});
+      let updated;
+      try {
+        updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
+      } catch (error) {
+        // The original PUT may have committed just before the connection dropped.
+        // Only the identical next server revision can acknowledge this retry.
+        const current = error instanceof ApiError && error.status === 409 && error.data;
+        if (!retrying || current?.error !== 'version_conflict' || current.id !== inv.id ||
+            current.version !== inv.version + 1 || JSON.stringify(current.draft) !== sentJSON) throw error;
+        updated = current;
+      }
+      if (updated?.id !== inv.id || !Number.isSafeInteger(updated.version) || updated.version !== inv.version + 1) throw new ApiError(502, {});
       if (state.inv !== inv) return true;
       inv.version = Number(updated.version);
       const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
@@ -633,7 +741,9 @@ async function flushDraft() {
       } else {
         const status = error instanceof ApiError ? error.status : 0;
         // Only transient failures can be retried here; validation, access and rate limits need a different action.
-        setSave('Not saved', { sectionRetry: status === 0 || status === 408 || (status >= 500 && status <= 599) });
+        const transient = status === 0 || status === 408 || (status >= 500 && status <= 599);
+        if (transient) inv.retryOwner = owner;
+        setSave('Not saved', { sectionRetry: transient });
         const message = status === 400 || status === 422
           ? 'Changes couldn’t be saved. Check the invitation fields and try again.'
           : [401, 403, 429].includes(status) ? publicError(error) : 'Changes couldn’t be saved. Try again.';
@@ -1520,13 +1630,18 @@ function renderPublication() {
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
-  show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
   const resume = matches && resumableCheckout(state.order);
+  const available = state.features.checkoutEnabled || (resume && state.features.resumeOnly);
+  show($('checkout-disabled'), Boolean(inv) && !available && !paid);
   const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
-  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !state.returnedPaymentPhase
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && available && !state.returnedPaymentPhase
     && !paid && !state.paymentCheckNeedsRetry);
   checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
+  const selectPlan = Boolean(!resume && state.features.hostingOffer);
+  show($('hosting-choice'), selectPlan);
+  $('hosting-plan').disabled = !selectPlan;
+  $('hosting-plan').required = selectPlan;
   const phone = checkoutForm.elements.namedItem('customerPhone');
   const askPhone = !resume || checkoutStatus(state.order) === 'creating';
   show(phone.closest('label'), askPhone);
@@ -1536,6 +1651,9 @@ function renderPublication() {
   $('sandbox-price').textContent = price
     ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  if (selectPlan && state.features.saleEndsAt) {
+    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
+  }
   show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
@@ -1553,9 +1671,18 @@ function renderPublication() {
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
     : p?.state === 'unpublished' ? 'Your invitation is not public.'
     : p?.entitled && !live ? 'Payment is confirmed. You do not need to pay again.' : '';
+  if (live && !state.publicationUncertain && p.hostingExpiresAt) {
+    status.textContent += ' Hosting ends ' + formatTime(p.hostingExpiresAt) + '.';
+  }
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
   if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
+  if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
+    const qr=element('a','Download invitation QR');
+    qr.href=invitePath(inv.id)+'/qr';
+    qr.download='invitation-qr.svg';
+    list.lastElementChild.append(qr);
+  }
   const checkoutOrder = matches ? orderId(state.order) : '';
   if (/^shv_[a-f0-9]{32}$/.test(checkoutOrder)) {
     const path = '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
@@ -1647,9 +1774,10 @@ async function checkout(event) {
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
-    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
+    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
     const resume = resumableCheckout(prior);
+    if (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly)) return;
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
     if (state.inv !== inv) return;
@@ -1663,7 +1791,8 @@ async function checkout(event) {
     let data;
     try {
       data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
-        customerPhone, ...(resume ? { resumeOrderId: orderId(prior) } : {}),
+        customerPhone, ...(!resume && state.features.hostingOffer ? {hostingOfferKey:$('hosting-plan').value} : {}),
+        ...(resume ? { resumeOrderId: orderId(prior) } : {}),
       } });
     } catch (error) {
       if (state.inv !== inv) return;
@@ -1678,6 +1807,22 @@ async function checkout(event) {
         setCheckoutPhoneError('Enter a 10-digit phone number. You can include +91.');
         const active = document.activeElement;
         if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
+        return;
+      }
+      if (confirmedNoOrder && error instanceof ApiError && error.data.error === 'hosting_offer_changed') {
+        updateCheckoutTerms(null);
+        renderPublication();
+        try {
+          const catalogue=await api('/api/templates');
+          if (state.inv !== inv) return;
+          updateCheckoutTerms(catalogue);
+          renderPublication();
+          tell('error', state.features.checkoutEnabled
+            ? 'The offer changed. Review the updated price and choose a plan again.'
+            : 'This offer has ended. No order was placed.');
+        } catch {
+          if (state.inv === inv) tell('error','Could not refresh pricing. Reload before placing an order.');
+        }
         return;
       }
       const canFixPhoto = confirmedNoOrder

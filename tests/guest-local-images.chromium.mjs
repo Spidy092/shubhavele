@@ -89,14 +89,24 @@ try {
       console.debug('LOCAL_IMAGE_STORAGE_WRITE', 'cookie');
       return cookie.set.call(this, value);
     }});
+    const channel=new BroadcastChannel('fixture-revocations');
     const nativeRevoke = URL.revokeObjectURL;
     URL.revokeObjectURL = function(url) {
       window.__guestCheck.revoked.push(url);
-      console.debug('LOCAL_IMAGE_REVOKED', url);
+      channel.postMessage(url);
       return nativeRevoke.call(this, url);
     };
   });
   const page = await context.newPage();
+  // Observe old-document cleanup from a separate same-origin page. Console
+  // events may be lost when Chromium replaces the inspected document.
+  const observer=await context.newPage();
+  await observer.goto(origin+'/account');
+  await observer.evaluate(()=>{
+    window.receipts=[];
+    window.observer=new BroadcastChannel('fixture-revocations');
+    window.observer.onmessage=event=>window.receipts.push(event.data);
+  });
   page.setDefaultTimeout(8000);
   const errors = [], persistedWrites = [];
   page.on('console', m => { if (m.text().startsWith('LOCAL_IMAGE_STORAGE_WRITE ')) persistedWrites.push(m.text()); });
@@ -140,10 +150,10 @@ try {
 
   const second = await add();
   assert.deepEqual(await page.evaluate(() => window.__guestCheck.writes), []);
-  const pageHideRevokes = second.map(url => page.waitForEvent('console', {
-    predicate: message => message.type() === 'debug' && message.text() === 'LOCAL_IMAGE_REVOKED ' + url
-  }));
-  await Promise.all([...pageHideRevokes, page.getByRole('link', { name: 'Account' }).click()]);
+  await page.getByRole('link', { name: 'Account' }).click();
+  await observer.waitForFunction(()=>window.receipts.length>=4,null,{timeout:5000});
+  assert.deepEqual(await observer.evaluate(()=>window.receipts),[...first,...second]);
+  await observer.close();
   assert.equal(page.url(), origin + '/account');
   for (const url of second) assert.equal(await live(url), false);
   assert.deepEqual(await page.evaluate(() => ({

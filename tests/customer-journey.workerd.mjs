@@ -131,7 +131,8 @@ export default {fetch(req,env,ctx){
   const staleComparison=await request(compareUrl(comparedVersion));assert.equal(staleComparison.status,409);
   assert.match(await staleComparison.text(),/Your saved draft changed/);
   const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
-  assert.match(await (await request((await shared.json()).url)).text(),/Invitation fixture before payment/);
+  const sharedUrl=(await shared.json()).url;
+  assert.match(await (await request(sharedUrl)).text(),/Invitation fixture before payment/);
   await request('/__fixture/lose-create');
   const lost=await request(route+'/orders',{customerPhone:'9000000000',price:1,paid:true});assert.equal(lost.status,503);
   assert.equal((await request(route+'/publish',{idempotencyKey:'unpaid-should-not-publish'})).status,403);
@@ -203,6 +204,22 @@ export default {fetch(req,env,ctx){
   assert.equal(await (await guest.fetch(origin+published.url)).text(),checkoutGuest);
   assert.deepEqual(await snapshotState(),paidBeforeComparison);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM preview_grants WHERE invitation_id=?').bind(draft.id).first()).n,1);
+  const upload=await worker.fetch(origin+route+'/uploads',{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'image/png'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=','base64')});
+  assert.equal(upload.status,201);
+  const assetId=(await upload.json()).id;
+  const prior=draft;
+  const edited=await request(route,{version:prior.version,draft:{...prior.draft,
+    coverImageAssetId:assetId,coverImageAlt:'Post-publication fixture photo',
+    sections:[...prior.draft.sections,{type:'text',id:'hidden-copy',enabled:false,title:'Private copied directions',text:'Keep this hidden'}]
+  }},'PUT');
+  assert.equal(edited.status,200);
+  draft=await edited.json();
+  assert.equal((await request(route,{version:prior.version,draft:prior.draft},'PUT')).status,409);
+  assert.equal((await (await request(route)).json()).draft.coverImageAssetId,assetId);
+  assert.equal(await (await guest.fetch(origin+published.url)).text(),checkoutGuest);
+  const frozen=await (await request(sharedUrl)).text();
+  assert.match(frozen,/Invitation fixture before payment/);
+  assert.doesNotMatch(frozen,/Post-publication fixture photo/);
   assert.equal((await request(route+'/publish',{idempotencyKey:'journey-owner-republish'})).status,202);
   await request('/__fixture/publish');
   assert.equal((await(await request(route+'/publication')).json()).url,published.url);
@@ -211,10 +228,12 @@ export default {fetch(req,env,ctx){
   assert.notEqual(extract(guestBody,'main'),extract(checkoutHtml,'main'));
   assert.equal(await (await request(checkoutPreview)).text(),checkoutHtml);
   assert.match(guestBody,/Fictional Mehendi/);
+  assert.match(guestBody,/Post-publication fixture photo/);
+  assert.doesNotMatch(guestBody,/Private copied directions/);
   assert.doesNotMatch(guestBody,/Private rehearsal fixture|Private ceremony fixture/);
   t.diagnostic('Local workerd guest response including complete body: '+(performance.now()-start).toFixed(1)+' ms wall; not deployed CPU.');
   const largest=Array.from({length:32},(_,i)=>({id:'section-'+i,type:'text',title:'H'.repeat(160),text:'&'.repeat(1500),enabled:true}));
-  const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',sections:largest}},'PUT');
+  const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',coverImageAssetId:'',coverImageAlt:'',sections:largest}},'PUT');
   assert.equal(largeSave.status,200,await largeSave.clone().text());
   assert.equal((await request(route+'/publish',{idempotencyKey:'journey-large-not-another-order'})).status,202);
   const startPublish=performance.now();

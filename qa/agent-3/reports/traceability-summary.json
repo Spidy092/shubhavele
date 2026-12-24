@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-24T09:53:37.875838+00:00",
+  "refs": {
+    "main": "2466b28ea6c16e9d833b86e7b0bbd6a697c120f1",
+    "agent1_development_customer_platform": "cc12d8a63444600c0304a3fece9fb9cecce6d3d6",
+    "agent2_studio": "d1bbf5fc7958abb23ce573d41b09bd3827880dc4",
+    "integration_customer_studio_qa": "0077e83eb4755e32501297bab9a292a3c6fe0c0a"
+  },
+  "totals": {
+    "requirements_expected": 171,
+    "requirements_in_backlog": 171,
+    "requirements_in_a1_work": 171,
+    "agent1_assigned": 112,
+    "agent2_assigned_in_a1": 59,
+    "agent2_in_queue": 59,
+    "cross_agent_focus_ids": 34,
+    "scenarios_total": 129,
+    "scenarios_passed_in_register": 8,
+    "scenarios_not_run_in_register": 121,
+    "decisions_total": 23,
+    "decisions_open": 16,
+    "tickets_missing": 0
+  },
+  "a1_work_counts": {
+    "local_implementation": {
+      "Partial": 152,
+      "Pending": 19
+    },
+    "delivery_state": {
+      "Blocked": 55,
+      "In progress": 23,
+      "Awaiting owner decision": 60,
+      "Awaiting integration": 11,
+      "Ready": 20,
+      "Explicitly deferred": 2
+    },
+    "state": {
+      "Acceptance open": 171
+    }
+  },
+  "a2_queue_counts": {
+    "local_implementation": {
+      "Partial": 57,
+      "Pending": 2
+    },
+    "delivery_state": {
+      "Awaiting integration": 11,
+      "Awaiting owner decision": 24,
+      "Blocked": 19,
+      "In progress": 3,
+      "Explicitly deferred": 2
+    },
+    "acceptance": {
+      "Open": 59
+    }
+  },
+  "integrity_issues": [],
+  "a1_a2_status_drift_count": 0,
+  "a1_a2_status_drift": [],
+  "defect_owner_drift": []
+}

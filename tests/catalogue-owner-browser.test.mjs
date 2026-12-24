@@ -1,3 +1,6 @@
+import jsQR from 'jsqr';
+import {apply as changeCommerce,overview,records} from '../workers/application/commerce.mjs';
+import deliveryWorker from '../workers/delivery/index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -36,7 +39,7 @@ async function localTlsServer(t) {
   return https.createServer({ key: await fs.readFile(key), cert: await fs.readFile(cert) });
 }
 
-async function catalogueOwner(t, withCheckout) {
+async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = mediaJourney) {
   await fs.access(path.join(dist, 'index.html'));
   const server = withCheckout ? await localTlsServer(t) : http.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -49,6 +52,13 @@ async function catalogueOwner(t, withCheckout) {
   const providerOrigin = withCheckout ? 'https://localhost:' + port : null;
   const bindings = {
     APP_ORIGIN: origin,
+    ...(commerce ? { TEST_COMMERCE:'enabled' } : {}),
+    ...(mediaJourney ? {
+      MAX_UPLOAD_BYTES: '1048576', MAX_IMAGE_DIMENSION: '2048', MAX_IMAGES_PER_INVITATION: '8',
+      PUBLIC_ASSET_ORIGIN: origin,
+      SHARED_PREVIEW_POLICY: JSON.stringify({scope:'preview',recipientVerification:'verified-email',
+        ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false}),
+    } : {}),
     APP_ENV: 'development',
     AUTH_LOCAL_DEV: 'true',
     AUTH_EMAIL_MODE: 'capture',
@@ -92,8 +102,18 @@ async function catalogueOwner(t, withCheckout) {
     const sql = (await fs.readFile(path.join(migrations, file), 'utf8')).replace(/^\s*--.*$/gm, '');
     await db.batch(sql.split(';').map(text => text.trim()).filter(Boolean).map(text => db.prepare(text)));
   }
+  async function configure(version,amountPaisa,days,expected){
+    for(const action of ['draft','submit','approve','activate']){
+      await changeCommerce(db,action==='approve'?'reviewer':'author',{
+        expected:expected++,action,target:version,amountPaisa,days,subscriptionDays:30,validUntil:Date.UTC(2099,0,1),reason:'Synthetic checkout'
+      });
+    }
+  }
+  if(commerce) await configure('test-garden-v1',12345,14,0);
+  const publishedBucket = await mf.getR2Bucket('PUBLISHED_HTML','catalogue-owner');
   const worker = await mf.getWorker('catalogue-owner');
   const delivery = withCheckout ? await mf.getWorker('catalogue-delivery') : null;
+  const assets = await mf.getR2Bucket('PUBLIC_ASSETS', 'catalogue-owner');
   const backendWrites = [];
   let intentionallyAbandonedReturn = null, interceptedReturns = 0;
   server.on('request', async (req, res) => {
@@ -110,8 +130,13 @@ async function catalogueOwner(t, withCheckout) {
         return;
       }
       const name = url.pathname;
+      if (mediaJourney && requestOrigin === origin && name.startsWith('/customers/') && req.method === 'GET') {
+        const asset = await assets.get(name.slice(1));
+        if (!asset) return res.writeHead(404).end();
+        return res.writeHead(200, {'Content-Type':asset.httpMetadata.contentType}).end(Buffer.from(await asset.arrayBuffer()));
+      }
       const gateway = requestOrigin === providerOrigin && ['/__fixture/checkout', '/__fixture/pay', '/__fixture/return-unpaid'].includes(name);
-      const application = requestOrigin === origin && (name.startsWith('/api/') || name.startsWith('/preview/'));
+      const application = requestOrigin === origin && (name.startsWith('/api/') || name.startsWith('/preview/') || name.startsWith('/share-preview/'));
       const guest = requestOrigin === origin && delivery && name.startsWith('/i/');
       if (gateway || application || guest) {
         if (application && ['POST', 'PUT', 'DELETE'].includes(req.method)) backendWrites.push(name);
@@ -167,6 +192,12 @@ async function catalogueOwner(t, withCheckout) {
   const collection = page.locator('#collection');
   const card = collection.locator('article').filter({ has: page.getByRole('heading', { name: 'Naadu', exact: true }) });
   await expect(collection.locator('a[href^="/app/?template="]')).toHaveCount(1);
+  if (mediaJourney) {
+    await collection.locator('[data-filter="birthday"]').click();
+    await expect(card).toBeHidden();
+    await collection.locator('[data-filter="wedding"]').click();
+    await expect(card).toBeVisible();
+  }
   const entry = card.getByRole('link', { name: 'Customize Naadu' });
   await expect(entry).toHaveAttribute('href', '/app/?template=naadu');
   await entry.scrollIntoViewIfNeeded();
@@ -187,6 +218,27 @@ async function catalogueOwner(t, withCheckout) {
   await page.getByRole('button', { name: 'Add a ceremony' }).click();
   await page.getByLabel('Ceremony 2 name').fill('Private rehearsal');
   await page.getByLabel('Show ceremony 2').uncheck();
+  let sample;
+  if (mediaJourney) {
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 8;
+      canvas.getContext('2d').fillRect(0,0,8,8);
+      return canvas.toDataURL().split(',')[1];
+    });
+    sample = {name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+    await page.locator('#guest-local-photo-files').setInputFiles(sample);
+    await expect(page.locator('#guest-local-photo-list img')).toHaveCount(1);
+  }
+  await page.locator('#guest-add-section').click();
+  await page.getByLabel('Section 1 title', { exact: true }).fill('Arrival details');
+  await page.getByLabel('Section 1 text', { exact: true }).fill('Meet at the garden gate');
+  await page.getByRole('button', { name: 'Duplicate section 1', exact: true }).click();
+  await page.getByLabel('Section 2 text', { exact: true }).fill('Private alternate entrance');
+  await page.getByRole('button', { name: 'Move up section 2', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove section 1', exact: true }).click();
+  await page.locator('#guest-undo-section').click();
+  await expect(page.getByLabel('Show section 1', { exact: true })).not.toBeChecked();
   await expect(page.locator('#guest-save-status')).toHaveText('Saved on this device');
   await page.getByRole('button', { name: 'Preview invitation' }).click();
   const localPreview = page.frameLocator('#guest-preview');
@@ -239,6 +291,19 @@ async function catalogueOwner(t, withCheckout) {
   await expect(ownerEditor.getByLabel('Invitation title')).toHaveValue('A private invitation');
 
   const id = new URL(href, origin).searchParams.get('invitation');
+  if (mediaJourney) {
+    assert.equal(backendWrites.filter(name=>name.endsWith('/uploads')).length, 0);
+    await expect(page.locator('#guest-local-photo-list img')).toHaveCount(0);
+    const upload = page.waitForResponse(r=>r.url().endsWith('/uploads') && r.request().method()==='POST');
+    await page.locator('#cover-file').setInputFiles(sample);
+    assert.equal((await upload).status(),201);
+    await expect(page.locator('#cover-upload-feedback')).toContainText('Image added');
+    await ownerEditor.locator('[name=coverImageAlt]').fill('Synthetic garden cover');
+    await ownerEditor.getByRole('button',{name:'Save changes'}).click();
+    await expect(ownerEditor.locator('#save-state')).toHaveText('Saved');
+    await page.reload();
+    await expect(ownerEditor.locator('[name=coverImageAlt]')).toHaveValue('Synthetic garden cover');
+  }
   const preview = origin + '/preview/' + id + '/';
   const unsigned = await (withCheckout ? worker.fetch(preview) : fetch(preview));
   assert.equal(unsigned.status, 401, 'signed-out visitor cannot open the private preview');
@@ -247,9 +312,17 @@ async function catalogueOwner(t, withCheckout) {
   await expect(privatePage.getByText('Mehendi at home', { exact: true })).toBeVisible();
   await expect(privatePage.getByText('Private rehearsal', { exact: true })).toHaveCount(0);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM invitations').first()).n, 1);
+  await expect(privatePage.getByText('Meet at the garden gate', { exact: true })).toBeVisible();
+  await expect(privatePage.getByText('Private alternate entrance')).toHaveCount(0);
+  const stored = await db.prepare('SELECT draft FROM invitations WHERE id=?').bind(id).first();
+  const [copy, original] = JSON.parse(stored.draft).sections;
+  assert.notEqual(copy.id, original.id);
+  assert.equal(copy.enabled, false);
+  assert.equal(copy.text, 'Private alternate entrance');
+  assert.equal(original.text, 'Meet at the garden gate');
   assert.equal(backendWrites.filter(name => name.endsWith('/claim-local')).length, 1);
   assert.ok(!backendWrites.some(name => /\/(?:orders|publish)\/?$/.test(name)));
-  return { page, context, browser, worker, db, origin, providerOrigin, id, href, privatePage, backendWrites,
+  return { page, context, browser, worker, db, configure, publishedBucket, origin, providerOrigin, id, href, privatePage, backendWrites,
     sdkLoads: () => sdkLoads, readCapturedMail: message => readAuthEmail(bindings, message),
     leaveCheckoutReturnUnloaded(orderId) {
       assert.ok(withCheckout);
@@ -264,11 +337,56 @@ test('choose Naadu from the real catalogue, preview without signing in, claim an
   t => catalogueOwner(t, false));
 
 test('real catalogue to cross-site synthetic checkout return and frozen signed-out publication', { timeout: 120_000 }, async t => {
-  const f = await catalogueOwner(t, true);
+  const f = await catalogueOwner(t, true, true);
+  const recipient = await f.browser.newContext({ignoreHTTPSErrors:true});
+  await recipient.route('**/*',r=>new URL(r.request().url()).origin===f.origin?r.continue():r.abort());
+  const email='recipient@example.test', password='Synthetic recipient password 77!';
+  await f.page.locator('#share-preview [name=memberEmails]').fill(email);
+  await f.page.locator('#share-preview button').click();
+  const link=f.page.getByRole('link',{name:'Open shareable preview'});
+  await expect(link).toBeVisible();
+  const sharedUrl=new URL(await link.getAttribute('href'),f.origin).href;
+  const sharedPage=await recipient.newPage();
+  await sharedPage.goto(sharedUrl);
+  await expect(sharedPage.getByText('A private invitation',{exact:true})).toHaveCount(0);
+  const authPost=async (path,data)=>{
+    const response=await recipient.request.post(f.origin+'/api/auth/'+path,{headers:{Origin:f.origin},data});
+    assert.equal(response.status(),200);
+  };
+  await authPost('sign-up/email',{name:'Test recipient',email,password});
+  const mail=await f.db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify' ORDER BY created_at DESC LIMIT 1").first();
+  const verification=await f.readCapturedMail(mail);
+  assert.equal(new URL(verification.url).origin,f.origin);
+  await sharedPage.goto(verification.url);
+  await authPost('sign-in/email',{email,password});
+  assert.equal((await recipient.request.get(f.origin+'/api/invitations/'+f.id)).status(),404);
+  const checkShared=async()=>{
+    assert.equal((await sharedPage.goto(sharedUrl)).status(),200);
+    await expect(sharedPage.getByText('A private invitation',{exact:true})).toBeVisible();
+    await expect(sharedPage.getByText('Private alternate entrance')).toHaveCount(0);
+    await expect.poll(()=>sharedPage.getByAltText('Synthetic garden cover').evaluate(img=>img.naturalWidth)).toBe(8);
+  };
+  await checkShared();
+  const description=f.page.locator('#editor [name=description]');
+  await description.fill('Only in the new draft');
+  await f.page.locator('#editor').getByRole('button',{name:'Save changes'}).click();
+  await expect(f.page.locator('#save-state')).toHaveText('Saved');
+  await checkShared();
+  await expect(sharedPage.getByText('Only in the new draft')).toHaveCount(0);
   const route = '/api/invitations/' + f.id;
   const checkout = f.page.locator('#checkout');
   await expect(checkout.getByText('Sandbox test only: ₹123.45. No real charge.')).toBeVisible();
+  const plan = checkout.getByLabel('TEST hosting plan');
+  assert.equal(await plan.evaluate(el=>el.checkValidity()),false);
+  await plan.selectOption({label:'14 days from payment confirmation'});
+  await expect(f.page.locator('#sandbox-price')).toContainText('New orders close');
   await checkout.getByLabel('Customer phone').fill('9000000000');
+  await plan.evaluate(el=>{el.selectedOptions[0].value='test-old';});
+  await checkout.getByRole('button', {name:'Continue to checkout'}).click();
+  await expect(f.page.locator('#studio-error')).toContainText('The offer changed');
+  await expect(plan).toHaveValue('');
+  assert.equal((await f.db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+  await plan.selectOption({label:'14 days from payment confirmation'});
   const creation = f.page.waitForResponse(response => response.url() === f.origin + route + '/orders' && response.request().method() === 'POST');
   await checkout.getByRole('button', { name: 'Continue to checkout' }).click();
   const createResponse = await creation;
@@ -276,6 +394,10 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   const order = await createResponse.json();
   assert.equal(order.status, 'active');
   assert.equal(order.amountPaisa, 12345);
+  await f.configure('test-garden-v2',19900,28,4);
+  const updatedCatalogue=await (await f.context.request.get(f.origin+'/api/templates')).json();
+  assert.equal(updatedCatalogue.sandboxPrice.amountPaisa,19900);
+  assert.equal(updatedCatalogue.hostingOffer.days,28);
   assert.equal(order.currency, 'INR');
   assert.equal(order.paymentMode, 'sandbox');
   await expect(f.page).toHaveURL(new RegExp('/__fixture/checkout\\?session=local_shv_'));
@@ -296,6 +418,9 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
     page.locator('main').evaluate(node => node.outerHTML), page.locator('style').first().textContent(),
   ]);
   const frozenParts = await parts(frozen);
+  const privateSource = await frozen.getByAltText('Synthetic garden cover').getAttribute('src');
+  assert.ok(privateSource.startsWith(route+'/uploads/'));
+  const originalBytes = await (await f.context.request.get(f.origin+privateSource)).body();
 
   const editing = f.privatePage.locator('#editor');
   await editing.getByLabel('Invitation title').fill('Private edit while payment was open');
@@ -332,15 +457,154 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await f.page.getByRole('button', { name: 'Check publishing status' }).click();
   await expect(guestLink).toHaveAttribute('href', f.origin + guestPath);
   assert.equal((await guest.goto(f.origin + guestPath)).status(), 200);
-  assert.deepEqual(await parts(guest), frozenParts);
+  const qrUrl=f.origin+route+'/qr';
+  await expect(f.page.getByRole('link',{name:'Download invitation QR'})).toHaveAttribute('href',route+'/qr');
+  assert.equal((await guestContext.request.get(qrUrl)).status(),401);
+  const qrResponse=await f.context.request.get(qrUrl+'?url=https://example.invalid');
+  assert.equal(qrResponse.status(),200);
+  assert.match(qrResponse.headers()['cache-control'],/no-store/);
+  assert.match(qrResponse.headers()['content-disposition'],/attachment/);
+  const scanner=await f.browser.newPage();
+  const pixels=await scanner.evaluate(async svg=>{
+    const image=new Image();
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=400;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0,400,400);
+    return Array.from(ctx.getImageData(0,0,400,400).data);
+  },await qrResponse.text());
+  await scanner.close();
+  assert.equal(jsQR(Uint8ClampedArray.from(pixels),400,400)?.data,f.origin+guestPath);
+  const publishedSource = await guest.getByAltText('Synthetic garden cover').getAttribute('src');
+  assert.ok(publishedSource.startsWith(f.origin+'/customers/'+f.id+'/'));
+  assert.equal((await guestContext.request.get(f.origin+privateSource)).status(),401);
+  assert.deepEqual(await (await guestContext.request.get(publishedSource)).body(),originalBytes);
+  const publishedParts = [frozenParts[0].replace(privateSource,publishedSource),frozenParts[1]];
+  assert.deepEqual(await parts(guest), publishedParts);
   await expect(guest.getByText('A private invitation', { exact: true })).toBeVisible();
   await expect(guest.getByText('Mehendi at home', { exact: true })).toBeVisible();
   await expect(guest.getByText('Private edit while payment was open', { exact: true })).toHaveCount(0);
   await expect(guest.getByText('Private rehearsal', { exact: true })).toHaveCount(0);
+  await expect(guest.getByText('Private alternate entrance')).toHaveCount(0);
+  const owner = f.page.locator('#editor');
+  const revised = 'After publication · updated invitation';
+  await owner.getByLabel('Invitation title').fill(revised);
+  await owner.getByRole('button', { name: 'Save changes' }).click();
+  await expect(owner.locator('#save-state')).toHaveText('Saved');
+  await guest.reload();
+  assert.deepEqual(await parts(guest), publishedParts);
+  const queued = f.page.waitForResponse(r => r.url() === f.origin + route + '/publish' && r.request().method() === 'POST');
+  await f.page.getByRole('button', { name: 'Republish saved changes' }).click();
+  assert.equal((await queued).status(), 202);
+  await guest.reload();
+  assert.deepEqual(await parts(guest), publishedParts);
+  assert.equal((await f.worker.fetch(f.origin + '/__fixture/run-publication', { method: 'POST' })).status, 200);
+  await guest.reload();
+  assert.equal(guest.url(), f.origin + guestPath);
+  await expect(guest.getByText(revised, { exact: true })).toBeVisible();
+  await expect(guest.getByText('Private alternate entrance')).toHaveCount(0);
+  await frozen.reload();
+  assert.deepEqual(await parts(frozen), frozenParts);
+  await expect.poll(()=>guest.getByAltText('Synthetic garden cover').evaluate(img=>img.naturalWidth)).toBe(8);
+  await checkShared();
+  const replay=await f.context.request.post(f.origin+route+'/publish',{
+    headers:{Origin:f.origin},data:(await queued).request().postDataJSON()});
+  assert.ok([200,202].includes(replay.status()));
+  await f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'});
+  await guest.reload();
+  await expect(guest.getByText(revised,{exact:true})).toBeVisible();
   assert.deepEqual(await guestContext.cookies(f.origin), []);
   assert.deepEqual(await (await f.worker.fetch(f.origin + '/__fixture/evidence')).json(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
   assert.equal(f.sdkLoads(), 1);
-  assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 1);
+  assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 2); // stale + valid
+  const terms=await f.db.prepare('SELECT hosting_days,paid_at FROM payment_orders WHERE id=?').bind(order.orderId).first();
+  assert.equal(terms.hosting_days,14);
+  const history=await records(f.db,new URLSearchParams({view:'orders',q:order.orderId}));
+  assert.equal(history.records.length,1);
+  const [original]=history.records;
+  assert.equal(original.amountPaisa,12345);
+  assert.equal(original.days,14);
+  assert.equal(original.entitled,1);
+  assert.equal(original.captures,1);
+  assert.equal(original.invitation,f.id);
+  assert.ok(!('payment_session_id' in original));
+  const jobs=await f.db.prepare("SELECT expires_at FROM publication_jobs WHERE invitation_id=? AND kind='live'").bind(f.id).all();
+  assert.ok(jobs.results.length>=2);
+  const cutoff=terms.paid_at+14*86400000;
+  for(const job of jobs.results)assert.equal(job.expires_at,cutoff);
+  const live=await f.db.prepare('SELECT l.generation,i.owner_id FROM publication_live l JOIN invitations i ON l.invitation_id=i.id WHERE i.id=?').bind(f.id).first();
+  const renewal={action:'renew',expected:8,target:f.id,reference:'test-renewal',payer:live.owner_id,
+    generation:live.generation,reason:'Synthetic renewal'};
+  await assert.rejects(changeCommerce(f.db,'operator',{...renewal,payer:'someone-else'}),{status:409});
+  const readGuest=()=>deliveryWorker.fetch(new Request(f.origin+guestPath),{PUBLISHED_HTML:f.publishedBucket});
+  const clock=t.mock.method(Date,'now',()=>cutoff-1);
+  assert.equal((await overview(f.db)).counts.expiredSites,0);
+  const hosting=async()=> (await records(f.db,new URLSearchParams({view:'hosting',q:f.id}))).records[0];
+  assert.equal((await hosting()).status,'live');
+  const beforeExpiry=await readGuest();
+  assert.equal(beforeExpiry.status,200);
+  await beforeExpiry.body.cancel();
+  clock.mock.mockImplementation(()=>cutoff);
+  assert.equal((await readGuest()).status,404);
+  assert.equal((await overview(f.db)).counts.expiredSites,1);
+  assert.equal((await hosting()).status,'expired');
+  clock.mock.restore();
+  const extended=await changeCommerce(f.db,'operator',renewal,cutoff);
+  assert.equal(extended.terms.until,cutoff+14*86400000);
+  await assert.rejects(changeCommerce(f.db,'operator',renewal,cutoff),{status:409});
+  // Only advance the fixture scheduler. The Worker clock remains real.
+  await f.db.prepare('UPDATE publication_jobs SET next_attempt_at=? WHERE invitation_id=? AND generation=?')
+    .bind(Date.now(),f.id,live.generation+1).run();
+  assert.equal((await f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'})).status,200);
+  const restoredClock=t.mock.method(Date,'now',()=>cutoff+1);
+  assert.equal((await overview(f.db)).counts.expiredSites,0);
+  assert.equal((await hosting()).deadline,extended.terms.until);
+  assert.equal((await hosting()).status,'live');
+  const restored=await readGuest();
+  assert.equal(restored.status,200);
+  assert.ok((await restored.text()).includes(revised));
+  restoredClock.mock.restore();
+  await changeCommerce(f.db,'operator',{action:'subscribe',expected:9,target:live.owner_id,
+    offer:'test-garden-v2',reference:'test-account',reason:'Synthetic subscription'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Active until');
+  await f.page.locator('#orders-load').click();
+  const purchases=f.page.locator('#account-orders');
+  await expect(purchases).toContainText(order.orderId);
+  await expect(purchases).toContainText('14 hosting days purchased');
+  await expect(purchases).toContainText('123.45');
+  await expect(purchases).toContainText('Publication live');
+  await f.page.locator('[data-action="close-account"]').click();
+  await expect(purchases).toBeEmpty();
+  await changeCommerce(f.db,'operator',{action:'suspend',expected:10,target:live.owner_id,reason:'Synthetic hold'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Suspended');
+  await f.page.locator('[data-action="close-account"]').click();
+  const stillPublished=await readGuest();
+  assert.equal(stillPublished.status,200);
+  await stillPublished.body.cancel();
+  await changeCommerce(f.db,'operator',{action:'cancel',expected:11,target:live.owner_id,reason:'Synthetic cancellation'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Cancelled');
+  const publishAction=action=>f.context.request.post(f.origin+route+'/'+action,{
+    headers:{Origin:f.origin},data:{idempotencyKey:crypto.randomUUID()}});
+  const runPublication=()=>f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'});
+  assert.equal((await publishAction('publish')).status(),202);
+  await runPublication();
+  const status=await (await f.context.request.get(f.origin+route+'/publication')).json();
+  assert.equal(status.hostingExpiresAt,extended.terms.until);
+  assert.equal(status.liveGeneration,live.generation+2);
+  assert.equal((await publishAction('unpublish')).status(),202);
+  assert.equal((await f.context.request.get(qrUrl)).status(),404);
+  const withdrawn={...renewal,expected:12,reference:'test-withdrawn',generation:status.liveGeneration};
+  await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
+  await runPublication();
+  assert.equal((await f.context.request.get(qrUrl)).status(),404);
+  assert.equal((await readGuest()).status,404);
+  await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM payment_orders').first()).n,1);
   assert.equal(f.backendWrites.filter(name => name === '/api/orders/' + order.orderId).length, 1);
   assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
   assert.equal((await f.db.prepare('SELECT count(*) AS n FROM entitlements WHERE order_id=?').bind(order.orderId).first()).n, 1);
@@ -428,7 +692,7 @@ test('a signed-out checkout return survives a captured password reset and rechec
 });
 
 test('unpaid return, explicit resume and pending confirmation preserve the same order through both cooldowns', { timeout: 120_000 }, async t => {
-  const f = await catalogueOwner(t, true);
+  const f = await catalogueOwner(t, true, false, true);
   const { page, db, origin } = f;
   const ownerEditor = page.locator('#editor');
   const checkout = page.locator('#checkout');
@@ -443,6 +707,7 @@ test('unpaid return, explicit resume and pending confirmation preserve the same 
   const stored = await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(f.id).first();
   const guestPath = '/i/' + stored.public_id + '/';
   const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(f.id).first()).n;
+  await page.locator('#hosting-plan').selectOption({label:'14 days from payment confirmation'});
   const createdResponse = postsTo(orders);
   await checkout.getByLabel('Customer phone').fill('9000000000');
   await newCheckout.click();
@@ -456,6 +721,10 @@ test('unpaid return, explicit resume and pending confirmation preserve the same 
   const providerPage = f.providerOrigin + '/__fixture/checkout?session=' + paymentSessionId;
 
   await expect(page).toHaveURL(providerPage);
+  await changeCommerce(db,'author',{action:'retire',expected:4,target:'test-garden-v1',reason:'Synthetic retirement'});
+  const retired=await (await f.context.request.get(origin+'/api/templates')).json();
+  assert.equal(retired.checkoutEnabled,false);
+  assert.equal(retired.resumeOnly,true);
   const unpaidCheck = postsTo(path);
   // This is a synthetic exit without payment, not a claim that real Cashfree returns on cancel.
   await page.getByRole('button', { name: 'Return without paying' }).click();

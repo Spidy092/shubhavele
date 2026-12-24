@@ -1518,6 +1518,7 @@ html:not(.js) [data-scratch-hint] {
 .lm-hero [data-replay], .lm-hero [data-flip], .lm-scene-caption { display: none !important; }
 .lm-scene-back { backface-visibility: hidden; }
 .round-date, .round-calendar, .round-rsvp { margin: 1rem auto; text-align: center; }
+.round-calendar { display: inline-flex; align-items: center; min-height: 24px; }
 .round-date summary, .round-rsvp summary { cursor: pointer; }
 .round-meet { text-align: center; padding: 3rem 1.25rem; }
 .round-meet h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); }

@@ -1,0 +1,8 @@
+---
+import Invitation from '../../../templates/mallige-morning/Invitation.astro';
+import { templates } from '../../../templates/shared/catalogue';
+
+const template = templates.find((entry) => entry.id === 'mallige-morning');
+if (!template) throw new Error('Missing mallige-morning catalogue entry');
+---
+<Invitation {template} />

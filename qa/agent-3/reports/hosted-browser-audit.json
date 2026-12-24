@@ -1,0 +1,472 @@
+{
+  "generated_at": "2026-12-24T10:25:02.582Z",
+  "screenshot_dir": "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/f9f936fa-026a-4461-bc45-68cf62fbc8eb/scratch/hosted-shots",
+  "results": [
+    {
+      "host": "pages-branch-alias",
+      "url": "https://integration-customer-studio.shubhavele.pages.dev/",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [
+        {
+          "tag": "A",
+          "text": "Sign in",
+          "href": "/app/",
+          "visible": true
+        }
+      ],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Sign in Every celebration starts with an invitation. Explore invitations Try Naadu editor 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock ",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "pages-branch-alias",
+      "url": "https://integration-customer-studio.shubhavele.pages.dev/app/",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 0,
+      "refreshOk": true,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now. Customer ",
+      "failedReqs": [
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        },
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": "net::ERR_ABORTED"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://integration-customer-studio.shubhavele.pages.d"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()",
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "pages-branch-alias",
+      "url": "https://integration-customer-studio.shubhavele.pages.dev/app/?template=naadu",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 0,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. NAADU · TRY BEFORE SIGNING IN Start your invitation Make your invitation on this device. It stays in this bro",
+      "failedReqs": [
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        },
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": "net::ERR_ABORTED"
+        },
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://integration-customer-studio.shubhavele.pages.d"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()",
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "pages-branch-alias",
+      "url": "https://integration-customer-studio.shubhavele.pages.dev/",
+      "fixed_deployment": false,
+      "viewport": "390x844",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [
+        {
+          "tag": "A",
+          "text": "Sign in",
+          "href": "/app/",
+          "visible": true
+        }
+      ],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Sign in Every celebration starts with an invitation. Explore invitations Try Naadu editor 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock ",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "pages-branch-alias",
+      "url": "https://integration-customer-studio.shubhavele.pages.dev/app/",
+      "fixed_deployment": false,
+      "viewport": "390x844",
+      "navStatus": 0,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now. Customer ",
+      "failedReqs": [
+        {
+          "url": "https://integration-customer-studio.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://integration-customer-studio.shubhavele.pages.d"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "pages-fixed-4ce8fec5",
+      "url": "https://4ce8fec5.shubhavele.pages.dev/",
+      "fixed_deployment": true,
+      "viewport": "1440x900",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [
+        {
+          "tag": "A",
+          "text": "Sign in",
+          "href": "/app/",
+          "visible": true
+        }
+      ],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Sign in Every celebration starts with an invitation. Explore invitations Try Naadu editor 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock ",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "pages-fixed-4ce8fec5",
+      "url": "https://4ce8fec5.shubhavele.pages.dev/app/",
+      "fixed_deployment": true,
+      "viewport": "1440x900",
+      "navStatus": 0,
+      "refreshOk": true,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now. Customer ",
+      "failedReqs": [
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        },
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": "net::ERR_ABORTED"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://4ce8fec5.shubhavele.pages.dev/app/\", waiting u"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()",
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "pages-fixed-4ce8fec5",
+      "url": "https://4ce8fec5.shubhavele.pages.dev/app/?template=naadu",
+      "fixed_deployment": true,
+      "viewport": "1440x900",
+      "navStatus": 0,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. NAADU · TRY BEFORE SIGNING IN Start your invitation Make your invitation on this device. It stays in this bro",
+      "failedReqs": [
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        },
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": "net::ERR_ABORTED"
+        },
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://4ce8fec5.shubhavele.pages.dev/app/?template=na"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()",
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "pages-fixed-4ce8fec5",
+      "url": "https://4ce8fec5.shubhavele.pages.dev/",
+      "fixed_deployment": true,
+      "viewport": "390x844",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [
+        {
+          "tag": "A",
+          "text": "Sign in",
+          "href": "/app/",
+          "visible": true
+        }
+      ],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Sign in Every celebration starts with an invitation. Explore invitations Try Naadu editor 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock ",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "pages-fixed-4ce8fec5",
+      "url": "https://4ce8fec5.shubhavele.pages.dev/app/",
+      "fixed_deployment": true,
+      "viewport": "390x844",
+      "navStatus": 0,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. We couldn’t check account availability. Sign-in, checkout and publishing are unavailable right now. Customer ",
+      "failedReqs": [
+        {
+          "url": "https://4ce8fec5.shubhavele.pages.dev/api/auth/capabilities",
+          "status": 404,
+          "ct": "text/html; charset=utf-8"
+        }
+      ],
+      "pageErrors": [
+        "goto: page.goto: Timeout 20000ms exceeded.\nCall log:\n  - navigating to \"https://4ce8fec5.shubhavele.pages.dev/app/\", waiting u"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ]
+    },
+    {
+      "host": "worker-staging",
+      "url": "https://shubhavele-customer-staging.bhaivatech.workers.dev/",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Every celebration starts with an invitation. Explore invitations 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock Hall 3D · Naadu · Royal N",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "worker-staging",
+      "url": "https://shubhavele-customer-staging.bhaivatech.workers.dev/app/",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 200,
+      "refreshOk": true,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable. S",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "worker-staging",
+      "url": "https://shubhavele-customer-staging.bhaivatech.workers.dev/app/?template=naadu",
+      "fixed_deployment": false,
+      "viewport": "1440x900",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. NAADU · TRY BEFORE SIGNING IN Start your invitation Make your invitation on this device. It stays in this bro",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "worker-staging",
+      "url": "https://shubhavele-customer-staging.bhaivatech.workers.dev/",
+      "fixed_deployment": false,
+      "viewport": "390x844",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Shubhavele · Digital invitations for life's celebrations",
+      "h1": "Every celebration\nstarts with an invitation.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [],
+      "adminControls": [],
+      "bodySnippet": "Skip to content Collection Save the Date How it works Every celebration starts with an invitation. Explore invitations 29 invitation templates Mysuru Royal · Lotus Lights · Mallige Morning · Marigold Courtyard · Petal Post · Silk & Kolam · Emerald Arch · Temple Doors · Sealed in Gold · Peacock Hall 3D · Naadu · Royal N",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "host": "worker-staging",
+      "url": "https://shubhavele-customer-staging.bhaivatech.workers.dev/app/",
+      "fixed_deployment": false,
+      "viewport": "390x844",
+      "navStatus": 200,
+      "refreshOk": null,
+      "overflowPx": 0,
+      "title": "Invitation studio | Shubhavele",
+      "h1": "Make it yours.",
+      "signInControls": [],
+      "registerControls": [],
+      "studioControls": [
+        {
+          "tag": "A",
+          "text": "Skip to studio",
+          "href": "#studio-main",
+          "visible": true
+        }
+      ],
+      "adminControls": [],
+      "bodySnippet": "Skip to studio Shubhavele Availability SHUBHAVELE INVITATION STUDIO Make it yours. Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information. This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable. S",
+      "failedReqs": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  ]
+}

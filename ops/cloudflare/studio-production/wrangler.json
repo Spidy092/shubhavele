@@ -1,0 +1,71 @@
+{
+  "name": "shubhavele-live-studio",
+  "main": "../../../studio-source/service/production-entry.mjs",
+  "account_id": "4221bce57ee90b1592e06889ad50381d",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "STUDIO_ENV": "production",
+    "AUTH_ORIGIN": "https://shubhavele.life",
+    "STUDIO_AUTH_UI": "enabled"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shubhavele-live-studio",
+      "database_id": "8406ffd1-a78a-4b4d-a89e-bf3e236cf32a",
+      "migrations_dir": "../../../studio-source/service/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PROOFS",
+      "bucket_name": "shubhavele-live-studio-proofs"
+    }
+  ],
+  "services": [
+    {
+      "binding": "IDENTITY",
+      "service": "shubhavele-live-application"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "https://shubhavele.life/desk",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/desk/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/activate",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/activate/",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/api/session",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/api/studio-activation/consume",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/api/studios/*",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/activate/activate.js",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    },
+    {
+      "pattern": "https://shubhavele.life/activate/style.css",
+      "zone_id": "96507a6ec6f27971c75c9f1ff2dc9d81"
+    }
+  ]
+}

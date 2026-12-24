@@ -8,19 +8,22 @@ test('woodland-birthday book opening, wooden countdown tiles, milestones and wis
 
   await page.goto('/invitations/woodland-birthday/', { waitUntil: 'domcontentloaded' });
 
-  // Book opening: tap "Turn the page" -> scene .opened, replay works, open button focuses #details-title.
   const scene = page.locator('#opening-scene');
+  const chapterArt = scene.locator('.wb-chapter-art');
+  await expect(chapterArt).toHaveCSS('position', 'absolute');
+  await expect(page.locator('[data-wb-lb-img]')).not.toHaveAttribute('src');
   await page.getByRole('button', { name: 'Turn the page' }).tap();
   await expect(scene).toHaveClass(/opened/);
+  await expect(chapterArt).toBeVisible();
+  await expect(page.locator('[data-open]')).toBeHidden();
 
-  await page.getByRole('button', { name: 'Back to cover' }).tap();
-  await expect(scene).not.toHaveClass(/opened/);
-
-  await expect(page.locator('[data-skip]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Turn the page' }).tap();
-  await expect(scene).toHaveClass(/opened/);
-  await page.getByRole('button', { name: 'View event details' }).tap();
-  await expect(page.locator('#details-title')).toBeFocused();
+  const galleryItem = page.locator('[data-wb-gallery-item]').first();
+  await galleryItem.tap();
+  const lightbox = page.getByRole('dialog', {name:'Enlarged artwork'});
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.locator('img')).toHaveAttribute('src', await galleryItem.getAttribute('data-full') ?? '');
+  await lightbox.getByRole('button', {name:'Close'}).tap();
+  await expect(lightbox).toBeHidden();
 
   // No wedding per-function RSVP or meal radios.
   await expect(page.locator('[data-rsvp]')).toHaveCount(0);

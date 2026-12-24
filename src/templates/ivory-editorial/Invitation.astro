@@ -14,7 +14,7 @@ const shortDate = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday:'s
 html,body{overflow-x:clip}.ivory :focus-visible{outline:3px solid var(--green);outline-offset:4px}</style>
 <div class="ivory" data-invitation data-wedding data-date={date}>
   <a class="iv-skip" href="#details">Skip to wedding details</a>
-  <audio data-audio data-music-autoplay="once" src="/audio/bollywood-romance.mp3" preload="metadata" loop></audio>
+  <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
   <button class="iv-music" type="button" data-music data-music-icon aria-label="Play music" aria-pressed="false" hidden>♪</button>
   {canEdit && <aside class="iv-editor-bar" data-iv-editor-bar hidden aria-label="Sample customisation">
     <p><strong>Ivory Editorial</strong><span data-iv-editor-status role="status">Interactive sample · not saved</span></p>

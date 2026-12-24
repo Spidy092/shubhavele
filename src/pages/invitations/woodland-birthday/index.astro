@@ -1,0 +1,8 @@
+---
+import Invitation from '../../../templates/woodland-birthday/Invitation.astro';
+import { templates } from '../../../templates/shared/catalogue';
+
+const template = templates.find((entry) => entry.id === 'woodland-birthday');
+if (!template) throw new Error('Missing woodland-birthday catalogue entry');
+---
+<Invitation {template} />

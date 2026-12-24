@@ -1,3 +1,4 @@
+import { hostingOffer } from './hosting-offer.mjs';
 // Cashfree Payments API (sandbox only). Keep credentials and payment verification server-side.
 import { initialPublicationStatement } from "./publication.mjs";
 
@@ -238,6 +239,8 @@ export async function createPaymentOrder(env, input, options = {}) {
   let entitled = await first(DB, entitlementSql, invitationId);
   if (entitled) throw problem(409, "INVITATION_ALREADY_ENTITLED");
   const now = requestClock(options);
+  const offer = hostingOffer(env, {currency:INR, amountPaisa:config.price});
+  if (offer?.key !== input.hostingOfferKey) throw problem(409, "hosting_offer_changed");
   let order = await first(DB, openOrderSql, invitationId);
   if (order && (order.expires_at <= now || order.state === "paid_pending")) {
     await reconcileOrder(env, order, options);
@@ -246,19 +249,26 @@ export async function createPaymentOrder(env, input, options = {}) {
     order = await first(DB, openOrderSql, invitationId);
   }
   if (!order) {
+    // Reconciliation can cross a sale boundary before insertion.
+    const saleTime = env.commerceSequence ? requestClock(options) : now;
     const orderId = "shv_" + crypto.randomUUID().replaceAll("-", "");
     await run(DB, `INSERT INTO payment_orders
-      (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at)
-      SELECT ?,i.id,r.id,?,?,?,?, 'creating',?,?
+      (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at${offer ? ',hosting_offer,hosting_days' : ''})
+      SELECT ?,i.id,r.id,?,?,?,?, 'creating',?,?${offer ? ',?,?' : ''}
       FROM invitations i JOIN revisions r ON r.invitation_id=i.id
       WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS
         (SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+      ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
+        AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'
+          AND COALESCE(json_extract(terms,'$.validFrom'),0)<=?
+          AND COALESCE(json_extract(terms,'$.validUntil'),9007199254740991)>?)` : ''}
       ON CONFLICT DO NOTHING`,
     orderId, config.price, INR, PROVIDER, crypto.randomUUID(), now, now + ORDER_DURATION_MS,
-    invitationId, ownerId, revisionId);
+    ...(offer ? [offer.key, offer.days] : []), invitationId, ownerId, revisionId, ...(env.commerceSequence ? [env.commerceSequence,env.commerceSequence,saleTime,saleTime] : []));
     order = await first(DB, openOrderSql, invitationId);
-    if (!order) throw problem(409, "INVITATION_ALREADY_ENTITLED");
+    if (!order) throw problem(409, env.commerceSequence ? "hosting_offer_changed" : "INVITATION_ALREADY_ENTITLED");
   }
+  if ((order.hosting_offer ?? undefined) !== offer?.key) throw problem(409, "hosting_offer_changed");
   if (order.revision_id !== revisionId) throw problem(409, "PAYMENT_ORDER_ALREADY_OPEN");
   if (order.state === "active" && order.expires_at > now) {
     return orderResult(order, await first(DB, entitlementSql, invitationId));
@@ -341,7 +351,8 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
               WHERE invitation_id=? AND id<>? AND state IN ('creating','active','paid_pending')
               AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=payment_orders.invitation_id)`,
       order.invitation_id, order.id),
-    initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now }),
+    initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now,
+      expiresAt: order.hosting_days == null ? null : now + order.hosting_days * 86400000 }),
   ];
   const companions = new Set();
   for (const candidate of discovered) if (matchingCapture(order, candidate)) companions.add(String(candidate.cf_payment_id));

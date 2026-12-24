@@ -6,6 +6,7 @@
     "test": "playwright test",
     "dev": "astro dev",
     "build": "astro build",
+    "build:customer-staging": "SHUBHAVELE_PAGES_SITE_TARGET=customer-staging astro build",
     "preview": "astro preview",
     "check": "astro check",
     "test:customer": "node --test tests/application.test.mjs tests/auth-workerd.integration.mjs tests/auth-email-retry.test.mjs tests/customer-invitations.test.mjs tests/payment-sandbox.test.mjs tests/payment-cron-diagnostics.workerd.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs tests/customer-journey.workerd.mjs tests/local-claim.test.mjs tests/template-version.test.mjs tests/paid-revision-pin.test.mjs tests/paid-revision-pin.workerd.mjs tests/dev03-design-source-inventory.test.mjs tests/woodland-birthday-parity.test.mjs",
@@ -23,6 +24,8 @@
     "@stylexjs/stylex": "^0.19.2",
     "astro": "^7.4.13",
     "better-auth": "1.7.30",
+    "jose": "6.3.1",
+    "uqr": "0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -31,6 +34,7 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
     "miniflare": "5.20261210.0",
     "typescript": "^6.0.3",
     "wrangler": "4.173.1"

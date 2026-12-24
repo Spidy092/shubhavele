@@ -17,7 +17,7 @@ assert set(order.values())==set(range(1,172))
 # Delivery and formal acceptance are independent. The immutable baseline has no live-queue columns.
 if 'delivery_state' in W[0]:
  delivery={'Unreconciled','Ready','In progress','Awaiting integration','Awaiting review','Testing',
-           'Failed verification','Blocked','Awaiting owner decision','Completed and verified'}
+           'Failed verification','Blocked','Awaiting owner decision','Explicitly deferred','Completed and verified'}
  implementation={'Unreconciled','Pending','Partial','Verified'}
  for row in W:
   assert row['delivery_state'] in delivery and row['local_implementation'] in implementation,row['id']
@@ -41,7 +41,7 @@ for s in AT:assert set(s['requirements'].split(';'))<=expected
 print('171 requirements and tickets, dependency order, 129 scenarios, 23 decisions OK')
 baseline='--baseline' in sys.argv
 activation='0003_owner_activation.sql'
-for label,path,n in [('application','workers/application/migrations',16),('photography','studio-source/service/migrations',12)]:
+for label,path,n in [('application','workers/application/migrations',17),('photography','studio-source/service/migrations',12)]:
  activation_contract=[]
  if label=='photography':
   assert (P(path)/activation).is_file()!=baseline,'Expected approved Studio activation migration on review checkout only'

@@ -58,6 +58,7 @@ async function openDraftFixture(page:Page){
   return {responses,unexpected,draft:()=>structuredClone(draft)};
 }
 
+test.use({hasTouch:true});
 for(const width of [320,390])test('the active section shows acknowledged and failed draft saves at '+width+' px',async({page})=>{
  test.setTimeout(60000);
  await page.setViewportSize({width,height:width===320?800:844});

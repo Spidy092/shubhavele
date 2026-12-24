@@ -1,0 +1,96 @@
+// Deployable candidate for an isolated, operator-approved TEST origin only.
+import { createPhotoStudioWorker } from "../worker.mjs";
+import { signInPage } from "../sign-in.mjs";
+import { directoryPilot } from "../directory-pilot.mjs";
+import { costingPilot } from "../costing-pilot.mjs";
+import { guestPilot } from "../guest-pilot.mjs";
+
+const studio = createPhotoStudioWorker({
+  signInPage,
+  directoryPilot,
+  costingPilot,
+  guestPilot,
+});
+const headers = {
+  "cache-control": "private, no-store",
+  "x-robots-tag": "noindex, nofollow",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+};
+export function createStudioEntry(acceptsOrigin) {
+  return {
+    async fetch(request, env) {
+      const url = new URL(request.url);
+      if (url.protocol !== "https:" || url.origin !== env.AUTH_ORIGIN || !acceptsOrigin(url, env))
+        return new Response(null, { status: 404, headers });
+      if (request.method === "GET" && url.pathname === "/desk/health") {
+        try {
+          if (!env.IDENTITY?.fetch || !env.PROOFS?.head || !env.DB)
+            throw Error("Missing binding");
+          const schema = await env.DB.prepare(
+            "SELECT name FROM sqlite_schema WHERE type IN ('table','view')",
+          ).all();
+          const names = new Set(schema.results.map((row) => row.name));
+          const checks = [
+            [
+              "required",
+              [
+                "photo_studios",
+                "photo_owner_activations",
+                "photo_team_operators",
+                "photo_proofs",
+              ],
+            ],
+            ["STUDIO_REQUESTS", ["photo_studio_requests"]],
+            ["STUDIO_BOOKINGS", ["photo_booking_history"]],
+            ["STUDIO_OPERATIONS", ["photo_workspace_events", "photo_paused"]],
+            ["STUDIO_DIRECTORY", ["photo_directory_cards"]],
+            ["STUDIO_GUEST_PILOT", ["photo_open_events", "photo_guest_visible"]],
+            [
+              "STUDIO_PROOF_ALLOWANCE",
+              ["photo_proof_allowances", "photo_proof_reservations"],
+            ],
+          ];
+          for (const [flag, tables] of checks) {
+            if (
+              (flag === "required" || env[flag] === "enabled") &&
+              tables.some((table) => !names.has(table))
+            )
+              throw Error("Schema unavailable");
+          }
+          if (env.STUDIO_REVIEW_NOTES === "enabled") {
+            const columns = await env.DB.prepare(
+              "PRAGMA table_info(photo_review_grants)",
+            ).all();
+            if (!columns.results.some((row) => row.name === "notes_json"))
+              throw Error("Notes schema unavailable");
+          }
+          await env.PROOFS.head("__diagnostic__/never-written");
+          const auth = await env.IDENTITY.fetch(
+            new Request(url.origin + "/api/auth/capabilities", {
+              redirect: "manual",
+            }),
+          );
+          if (!auth.ok) throw Error("Identity unavailable");
+          const config = await auth.json();
+          if (config.password !== true && config.google !== true)
+            throw Error("Sign-in unavailable");
+          return Response.json({ status: "ready" }, { headers });
+        } catch {
+          return Response.json(
+            { status: "unavailable" },
+            { status: 503, headers },
+          );
+        }
+      }
+      const response = await studio.fetch(request, env);
+      const protectedResponse = new Response(response.body, response);
+      protectedResponse.headers.set("x-robots-tag", "noindex, nofollow");
+      return protectedResponse;
+    },
+  };
+}
+
+export default createStudioEntry(
+  (url, env) => env.STUDIO_ENV === "isolated-test" && url.origin === env.STUDIO_TEST_ORIGIN,
+);

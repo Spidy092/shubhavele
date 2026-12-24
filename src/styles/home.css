@@ -327,8 +327,8 @@ html.js .faq-panel-inner {
 .site-footer { background: var(--stage); color: var(--pearl); padding-block: 1.35rem; }
 .site-footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.35rem; }
 .site-footer p, .site-footer .wrap>a:last-child, .site-footer .footer-links a { font-size: .88rem; }
-.site-footer .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
-.site-footer .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-footer .footer-links { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.site-footer .footer-links a { min-width: 0; max-width: 100%; display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (max-width: 1000px) {
   .invite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.3rem; }
@@ -906,4 +906,26 @@ html.js .faq-panel-inner {
 @media(max-width:640px){
   .save-date-feature-inner{grid-template-columns:1fr}
   .save-date-feature-image{aspect-ratio:1.6}
+}
+
+/* Keep account access and anonymous editing reachable above the catalogue. */
+.site-header nav { align-items: center; }
+.site-header nav .account-entry { min-height:44px; padding:0 1rem; border:1px solid #fff9; background:#17121ac9; color:var(--pearl); }
+.site-header nav .account-entry:hover { background:#17121a; }
+.hero-options { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin-top:1.8rem; }
+.hero-options .hero-action { margin-top:0; }
+.hero-options .editor-entry { background:#17121ac9; border-color:#fffb; color:var(--pearl); }
+.hero-options .editor-entry:hover { background:#17121a; }
+@media (max-width:620px) {
+  .site-header { flex-wrap:wrap; }
+  .site-header nav { display:contents; }
+  .site-header nav .account-entry { order:1; margin-left:auto; }
+  .site-header nav a:not(.account-entry) { order:2; justify-content:center; }
+  .site-header::after { content:""; flex-basis:100%; order:1; height:0; }
+  .site-header { row-gap:0; }
+  .hero-options { margin-top:1.2rem; gap:.6rem; }
+  .hero-options .hero-action { font-size:.87rem; padding-inline:.75rem; }
+}
+@media (max-width:390px) {
+  .hero-options .hero-action { flex:1 0 100%; }
 }

@@ -29,3 +29,43 @@ export async function discardProofPixels(project,proof){
  }finally{db.close();}
 }
 export async function deleteAlbumAssets(projectId){const db=await open();try{await new Promise((ok,bad)=>{const t=db.transaction('proof','readwrite');t.objectStore('proof').delete(IDBKeyRange.bound([String(projectId)],[String(projectId),[]]));t.oncomplete=ok;t.onerror=()=>bad(t.error);t.onabort=()=>bad(t.error);});}finally{db.close();}}
+
+// Renderers can observe an old localStorage mirror after another tab releases
+// its Web Lock. Compare archive digests inside one IndexedDB writer transaction.
+// Only browser contexts with synchronous local mirrors opt in to this adapter.
+export async function guardArchive(key,before,after,apply,read,conflict,restore) {
+ const sum=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).join('.');
+ const [previous,next]=await Promise.all([sum(before),sum(after)]);
+ const db=await new Promise((ok,bad)=>{
+  const open=indexedDB.open('shubhavele.album.archive-heads.v1',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('heads');
+  open.onsuccess=()=>ok(open.result);
+  open.onerror=()=>bad(open.error);
+ });
+ try{
+  await new Promise((ok,bad)=>{
+   const tx=db.transaction('heads','readwrite'),store=tx.objectStore('heads'),req=store.get(key);
+   let failure,applied=false;
+   req.onsuccess=()=>{
+    try{
+     if((req.result!==undefined&&req.result!==previous)||read()!==before)throw conflict();
+     try{apply()}catch(e){
+      // A mirror write can commit even when acknowledgement is lost.
+      if(read()!==after)throw e;
+      failure=e;
+     }
+     applied=true;store.put(next,key);
+    }catch(e){failure=e;tx.abort()}
+   };
+   tx.oncomplete=()=>failure?bad(failure):ok();
+   tx.onabort=()=>{
+    // The mirror is synchronous, but the digest transaction may still abort.
+    // Never undo a later writer or a different project.
+    if(applied){
+     try{if(read()===after)restore()}catch{bad(conflict());return}
+    }
+    bad(failure||tx.error||Error('Album archive transaction interrupted'))
+   };
+  });
+ }finally{db.close()}
+}

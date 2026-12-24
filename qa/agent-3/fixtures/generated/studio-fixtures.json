@@ -1,0 +1,43 @@
+{
+  "generatedFor": "agent3-synthetic-only",
+  "studios": [
+    {
+      "id": "st-synth-one",
+      "name": "Aurelia Frames (Synthetic)",
+      "owner": "owner-one",
+      "purchaseRef": "test-purchase-s1"
+    },
+    {
+      "id": "st-synth-two",
+      "name": "Deccan Lens (Synthetic)",
+      "owner": "owner-two",
+      "purchaseRef": "test-purchase-s2"
+    }
+  ],
+  "duplicateNamedClients": [
+    {
+      "studioId": "st-synth-one",
+      "clientId": "cli-1",
+      "name": "Rao Family"
+    },
+    {
+      "studioId": "st-synth-two",
+      "clientId": "cli-2",
+      "name": "Rao Family"
+    }
+  ],
+  "staff": [
+    {
+      "studioId": "st-synth-one",
+      "subject": "staff-active",
+      "role": "editor",
+      "active": true
+    },
+    {
+      "studioId": "st-synth-one",
+      "subject": "staff-revoked",
+      "role": "editor",
+      "active": false
+    }
+  ]
+}

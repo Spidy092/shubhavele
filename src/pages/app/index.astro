@@ -1,5 +1,5 @@
 ---
-import { resolvePublicBuild, customerPrimaryOrigin } from '../../lib/public-site-target.mjs';
+import { resolvePublicBuild, customerPrimaryOrigin, STAGING_TARGET } from '../../lib/public-site-target.mjs';
 import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
@@ -28,7 +28,11 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <div class="studio-wrap studio-header-row">
         <a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a>
         <nav aria-label="Studio" class="studio-nav">
-          <a href="/product-readiness/">Availability</a>
+          {publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}
+          {publicBuild.target === STAGING_TARGET && process.env.SHUBHAVELE_PRIVATE_PILOT === '1' && <>
+            <a href="/desk/" id="studio-entry">Photo Studio</a>
+            <a href="/admin/" id="admin-entry">Super Admin</a>
+          </>}
           <button type="button" data-action="account" id="show-account" hidden>Account</button>
           <button type="button" data-action="sign-out" id="sign-out" hidden>Sign out</button>
         </nav>
@@ -46,6 +50,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
 
       <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
+        {process.env.CF_PAGES_BRANCH === 'integration/customer-studio-qa-20261224' && <p>Customer sign-in needs the account service. Studio and Super Admin access are not connected to this preview. You can still edit a sample invitation below.</p>}
         <h2 id="locked-local-heading">Try an invitation without an account</h2>
         <p>Use sample details to edit Naadu and see a text preview on this device. Nothing is shared or published.</p>
         <div class="studio-actions">
@@ -89,6 +94,8 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
             </fieldset>
             <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
               <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
+              <button id="guest-undo-section" class="studio-button" type="button" hidden>Undo last removal</button>
+              <p id="guest-section-status" class="studio-small" role="status"></p>
             </fieldset>
             <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
           </form>
@@ -144,6 +151,17 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
         <div class="studio-row"><h2 id="account-heading">Your account</h2><button class="studio-button" type="button" data-action="close-account">Close</button></div>
         <p id="account-email"></p>
+        <section id="order-history" hidden>
+          <h3>TEST order history</h3>
+          <div class="studio-actions">
+            <button type="button" class="studio-button" id="orders-load">View orders</button>
+            <button type="button" class="studio-button" id="orders-back" hidden>Previous orders</button>
+            <button type="button" class="studio-button" id="orders-next" hidden>Next orders</button>
+          </div>
+          <p id="orders-message" role="status" class="studio-small"></p>
+          <ol id="account-orders" class="studio-small" style="overflow-wrap:anywhere"></ol>
+        </section>
+        <p id="subscription-status" role="status" hidden></p>
         <div class="studio-actions">
           <button class="studio-button" type="button" data-action="resend-account">Resend verification email</button>
           <button class="studio-button" type="button" data-action="link-google">Link Google</button>
@@ -285,6 +303,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
                 <form id="checkout" class="studio-form" hidden>
+                  <label id="hosting-choice" hidden>TEST hosting plan<select id="hosting-plan" disabled></select></label>
                   <p id="sandbox-price" class="studio-small"></p>
                   <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
                   <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>
@@ -321,7 +340,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
         </section>
       </div>
     </main>
-    <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p><a href="/product-readiness/">Availability</a></footer>
+    <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p>{publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}</footer>
     <LocalPrivacyChoices surface="customer-editor" />
   </body>
 </html>

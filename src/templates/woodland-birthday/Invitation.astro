@@ -9,6 +9,7 @@ const { date, opening, art, gallery, story, milestones } = template;
 
 const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
 const artSizes = '(max-width: 760px) calc(100vw - 40px), 440px';
+const sceneSizes = '(max-width: 497px) 45vw, 224px';
 const gallerySizes = '(max-width: 760px) calc(100vw - 40px), 320px';
 
 const localDate = new Intl.DateTimeFormat('sv-SE', {
@@ -94,7 +95,7 @@ const metaDescription = getTemplateMetaDescription(template);
             class="wb-cover-art"
             src={art.src}
             srcset={srcsetFor(art.src)}
-            sizes={artSizes}
+            sizes={sceneSizes}
             alt={art.alt}
             width="506"
             height="506"
@@ -106,8 +107,9 @@ const metaDescription = getTemplateMetaDescription(template);
               data-opening-art
               src={story.art.src}
               srcset={srcsetFor(story.art.src)}
-              sizes={artSizes}
+              sizes={sceneSizes}
               alt={story.art.alt}
+              fetchpriority="low"
               width="506"
               height="506"
             />
@@ -117,7 +119,7 @@ const metaDescription = getTemplateMetaDescription(template);
               <img
                 src={art.src}
                 srcset={srcsetFor(art.src)}
-                sizes={artSizes}
+                sizes={sceneSizes}
                 alt=""
                 width="506"
                 height="506"
@@ -497,7 +499,7 @@ const metaDescription = getTemplateMetaDescription(template);
       hidden
     >
       <button class="wb-lightbox-close" data-wb-lb-close type="button" aria-label="Close">✕</button>
-      <img data-wb-lb-img src={art.src} alt="" />
+      <img data-wb-lb-img alt="" />
       <p class="wb-lightbox-caption" data-wb-lb-caption></p>
     </div>
   </div>

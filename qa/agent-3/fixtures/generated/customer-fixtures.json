@@ -1,0 +1,68 @@
+{
+  "generatedFor": "agent3-synthetic-only",
+  "accounts": [
+    {
+      "id": "cust-alpha",
+      "email": "alpha.synthetic@example.invalid",
+      "verified": true,
+      "role": "personal"
+    },
+    {
+      "id": "cust-beta",
+      "email": "beta.synthetic@example.invalid",
+      "verified": true,
+      "role": "personal"
+    },
+    {
+      "id": "cust-unverified",
+      "email": "pending.synthetic@example.invalid",
+      "verified": false,
+      "role": "personal"
+    }
+  ],
+  "edgeCaseNames": [
+    {
+      "label": "english_standard",
+      "couple": "Ananya Rao & Karthik Hegde",
+      "venue": "Bengaluru Palace Courtyard"
+    },
+    {
+      "label": "kannada_script",
+      "couple": "ಅನನ್ಯ ರಾವ್ ಮತ್ತು ಕಾರ್ತಿಕ್ ಹೆಗ್ಡೆ",
+      "venue": "ಬೆಂಗಳೂರು ಅರಮನೆ ಆವರಣ"
+    },
+    {
+      "label": "mixed_script",
+      "couple": "Ananya (ಅನನ್ಯ) & Karthik (ಕಾರ್ತಿಕ್)",
+      "venue": "Mysuru ಮೈಸೂರು Heritage Hall"
+    },
+    {
+      "label": "very_long_name",
+      "couple": "Smt. Lakshminarayanamma Venkatasubramanya & Sri. Krishnamurthy Chandrasekharaiah-Chikkaballapura",
+      "venue": "Sri Venkateshwara Kalyana Mandapa, Hall 3, East Wing, Opposite Old Banyan Circle, Indiranagar"
+    },
+    {
+      "label": "special_chars_xss_probe",
+      "couple": "<script>alert(1)</script> & \"O'Brien\"",
+      "venue": "=CMD|' /C calc'!A0"
+    }
+  ],
+  "dstBoundaries": [
+    {
+      "zone": "America/New_York",
+      "skipped": "2026-03-08T02:30:00",
+      "repeated": "2026-11-01T01:30:00",
+      "overnightStartUtc": "2026-11-01T04:00:00Z",
+      "overnightEndUtc": "2026-11-01T08:00:00Z",
+      "expectedHours": 4
+    },
+    {
+      "zone": "Asia/Kolkata",
+      "skipped": null,
+      "repeated": null,
+      "overnightStartUtc": "2026-12-10T18:00:00Z",
+      "overnightEndUtc": "2026-12-11T04:00:00Z",
+      "expectedHours": 10
+    }
+  ]
+}

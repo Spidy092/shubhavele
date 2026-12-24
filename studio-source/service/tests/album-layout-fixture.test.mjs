@@ -160,3 +160,11 @@ test('rejects off-selection photos, locators, malformed crops and hidden fields;
  await f.approve(result);
  assert.throws(()=>f.run('UPDATE fixture_album_layout_approvals SET approved_at=?',stamp),/immutable/);
 });
+
+test('frozen frame transformations round-trip and invalid rotations stay out of storage',async t=>{
+ const f=await fixture(t),layout=structuredClone(f.visible),box=layout.spreads[0].left.boxes[0];
+ box.rotation=90;box.zoom=125;
+ assert.deepEqual((await f.save(0,layout)).layout,layout);
+ box.rotation=91;
+ await assert.rejects(f.save(1,layout),{code:'ALBUM_LAYOUT_INVALID'});
+});
