@@ -1,0 +1,160 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync,mkdirSync} from 'node:fs';
+import {dirname,extname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {hashPassword} from 'better-auth/crypto';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const root=fileURLToPath(new URL('..',import.meta.url)),origin='https://shubhavele.life';
+const owner='synthetic-exact-owner',other='synthetic-unrelated-account';
+const password='Synthetic-only-password-2026!';
+const schema=file=>JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json\nout=[];s=""\nfor l in sys.stdin:\n s+=l\n if sqlite3.complete_statement(s):out.append(s.strip());s=""\nassert not s.strip();print(json.dumps(out))'],{input:readFileSync(join(root,file)),encoding:'utf8'}));
+const migrate=async(db,files)=>{for(const path of files)for(const sql of schema(path))await db.prepare(sql).run();};
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+async function fixture(t) {
+ const [studio,auth,albumBundle]=await Promise.all([
+ build({entryPoints:[join(root,'studio-source/service/production-entry.mjs')],bundle:true,write:false,platform:'browser',format:'esm'}),
+ build({stdin:{contents:"import {handleAuth} from './workers/application/auth.mjs';export default {fetch(req,env){return handleAuth(req,env)}}",resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']}),
+ build({entryPoints:[join(root,'studio-source/album/desk-entry.mjs')],bundle:true,write:false,platform:'browser',format:'esm'})
+ ]);
+ const assetMap={'/desk/album/': [readFileSync(join(root,'studio-source/album/desk-entry.html'),'utf8'),'text/html'], '/desk/album/editor.js':[albumBundle.outputFiles[0].text,'text/javascript'], '/desk/album/style.css':[readFileSync(join(root,'studio-source/album/style.css'),'utf8'),'text/css']};
+ const egress=[];
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[
+ {name:'route',modules:true,script:"export default {fetch(req,env){return new URL(req.url).pathname.startsWith('/api/auth/')?env.AUTH.fetch(req):env.STUDIO.fetch(req)}}",compatibilityDate:'2026-12-10',serviceBindings:{AUTH:'identity',STUDIO:'studio'}},
+ {name:'identity',modules:true,script:auth.outputFiles[0].text,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{APP_ENV:'production',APP_ORIGIN:origin,AUTH_PRODUCTION_APPROVED:'true',BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),RESEND_API_KEY:'synthetic-no-external-mail',AUTH_FROM:'synthetic@example.invalid'},outboundService:'denied'},
+ {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled'},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
+ {name:'album-assets',modules:true,script:'const files='+JSON.stringify(assetMap)+';export default{fetch(req){const f=files[new URL(req.url).pathname];return f?new Response(f[0],{headers:{"content-type":f[1]}}):new Response(null,{status:404})}}',compatibilityDate:'2026-12-10',outboundService:'denied'},
+ {name:'denied',modules:true,script:'export default{fetch(req,env){return env.RECORD.fetch(req)}}',compatibilityDate:'2026-12-10',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}}
+ ]}));
+
+ const authDb=await mf.getD1Database('DB','identity'),studioDb=await mf.getD1Database('EVALUATION_STUDIO_DB','studio'),paidDb=await mf.getD1Database('DB','studio');
+ await migrate(authDb,['workers/application/migrations/0001_auth.sql']);
+ const normal=['studio-source/service/migrations/0001_photo_studio.sql','studio-source/service/migrations/0002_private_review.sql','studio-source/service/migrations/0003_owner_activation.sql','studio-source/service/proposed/0011_proof_allowance.sql','ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'];
+ await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql']);
+ for(const id of [owner,other]){
+  await authDb.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,id+'@example.invalid','Synthetic account',Date.now(),Date.now()).run();
+  await authDb.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(randomUUID(),id,'credential',id,await hashPassword(password),Date.now(),Date.now()).run();
+ }
+ await studioDb.prepare("INSERT INTO photo_studios VALUES('ordinary-fixture','Fictional Photography Studio','owner-evaluation:ordinary-fixture',?,'fixture','test')").bind(owner).run();
+ await studioDb.prepare("INSERT INTO photo_evaluation_grants(studio_id,owner_subject,granted_by,issued_at,expires_at,max_bytes,max_photos) VALUES('ordinary-fixture',?,'fixture',unixepoch(),unixepoch()+604800,1000000000,100)").bind(owner).run();
+ assert.equal((await studioDb.prepare('SELECT count(*) n FROM photo_verified_purchases').first()).n,0);
+ const requests=[],errors=[],external=[];
+ const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||undefined});
+ async function newPage(trial=false){
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+
+  await context.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());if(url.origin!==origin){external.push(url.origin);return route.abort();}
+   if(/^\/brand\/[A-Za-z0-9_.-]+$/.test(url.pathname)){
+    const f=join(root,'public',url.pathname);
+    const found=existsSync(f)?f:null;
+    if(found&&existsSync(found))return route.fulfill({status:200,body:readFileSync(found),contentType:types[extname(found)]||'application/octet-stream'});
+    return route.fulfill({status:404,body:''});
+   }
+   if(!/^\/(?:api|desk|activate|review)\//.test(url.pathname))return route.fulfill({status:404,body:''});
+   requests.push([req.method(),url.pathname]);const post=req.postDataBuffer();
+   const response=await mf.dispatchFetch(url,{method:req.method(),headers:await req.allHeaders(),redirect:'manual',...(post?{body:post}:{})});
+   const h=Object.fromEntries(response.headers);
+   // On this local synthetic sign-in, preserve the literal secure session cookie.
+   const cookie=response.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token='));
+   if(cookie){h['set-cookie']=cookie;assert.match(cookie,/;\s*Secure/i);assert.match(cookie,/;\s*HttpOnly/i);assert.match(cookie,/;\s*Path=\//i);assert.doesNotMatch(cookie,/;\s*Domain=/i)}
+   const raw=Buffer.from(await response.arrayBuffer());
+   return route.fulfill({status:response.status,headers:h,body:raw});
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));return page;
+ }
+ t.after(async()=>{await browser.close();await mf.dispose();assert.deepEqual(egress,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[])});
+ return {mf,authDb,studioDb,paidDb,newPage,requests,browser};
+}
+
+async function login(page,subject=owner){
+ await page.goto(origin+'/desk/sign-in/');
+ await page.locator('#password input[name=email]').fill(subject+'@example.invalid');
+ await page.locator('#password input[name=password]').fill(password);
+ await page.locator('#password button').click();
+}
+async function capture(page,name){
+ const dir=process.env.STUDIO_CAPTURE_DIR;
+ for(const w of [1440,768,390,360,320]){
+   await page.setViewportSize({width:w,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"document overflow at "+w);
+   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.studio-product main button:not([hidden]), .studio-product main select')].filter(e=>!e.closest('[hidden]')).every(e=>{const r=e.getBoundingClientRect();return r.width===0||r.height>=44&&r.right<=innerWidth+1&&r.left>=-1;})),"control bounds at "+w);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   if(dir){mkdirSync(dir,{recursive:true});await page.screenshot({path:join(dir,name+'-'+w+'.png'),fullPage:true});}
+ }
+}
+test('true owner evaluation: real native password session, fresh client/project/gallery, proof approval and protected album editor', {timeout:120000}, async t=>{
+ const x=await fixture(t),page=await x.newPage();
+ await login(page);await page.waitForURL(origin+'/desk/home/');
+ await page.getByText('Start your first project').waitFor();
+ assert.match(await page.locator('#evaluation-info').textContent(),/100 proof photos, 1 GB/);
+ assert.match(await page.locator('#workspace-usage').textContent(),/0 of 100 photos/);
+ await capture(page,'real-eval-empty-home');
+ await page.getByRole('link',{name:'Create your first project'}).click();
+ await page.waitForFunction(()=>!document.getElementById('studio-tools').hidden);
+ await page.locator('#new-client').fill('Synthetic client');await page.getByRole('button',{name:'Add client'}).click();
+ await page.getByText('Created client.',{exact:true}).waitFor();
+ await page.locator('#new-project').fill('Synthetic project');await page.getByRole('button',{name:'Add project'}).click();
+ await page.getByText('Created project.',{exact:true}).waitFor();
+ await page.locator('#new-gallery').fill('Synthetic gallery');await page.getByRole('button',{name:'Add gallery'}).click();
+ await page.getByText('Created gallery.',{exact:true}).waitFor();
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_clients').first()).n,1);
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_projects').first()).n,1);
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_galleries').first()).n,1);
+ assert.equal((await x.paidDb.prepare('SELECT count(*) n FROM photo_studios').first()).n,0);
+ const photos=await page.evaluate(()=>[0,1,2].map(i=>{const cv=document.createElement('canvas');cv.width=600;cv.height=420;const c=cv.getContext('2d');c.fillStyle=['#c7bb99','#728e82','#ab846f'][i];c.fillRect(0,0,600,420);c.fillStyle=['#30463a','#68705a','#70413e'][i];c.fillRect(100,66,400,289);c.fillStyle='#f7f4e8';c.font='bold 48px sans-serif';c.fillText('Sample '+(i+1),170,220);return cv.toDataURL('image/png').split(',')[1];}));
+ const inputs=photos.map((data,i)=>({name:'synthetic-sample-'+(i+1)+'.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')}));
+ await page.locator('#files').setInputFiles(inputs);await page.getByRole('button',{name:'Import proofs'}).click();
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3 proofs ready'));await page.waitForFunction(()=>document.querySelectorAll('#proof-grid img').length===3&&[...document.querySelectorAll('#proof-grid img')].every(i=>i.naturalWidth===600));
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_proofs').first()).n,3);assert.equal((await x.paidDb.prepare('SELECT count(*) n FROM photo_proofs').first()).n,0);
+ const usage=await page.evaluate(async()=>{const r=await fetch('/api/studios/ordinary-fixture/galleries?usage=1');return r.json()});
+ assert.equal(usage.allowance.storedPhotos,3);assert.equal(usage.allowance.limitPhotos,100);assert.equal(usage.allowance.limitBytes,1e9);
+ await capture(page,'real-eval-gallery');const galleryUrl=page.url();
+ await page.locator('#role').selectOption('couple');await page.getByRole('button',{name:'Create private evaluation review'}).click();
+ const link=page.getByRole('link',{name:'Open private evaluation review'});await link.waitFor();
+ await page.goto(await link.getAttribute('href'));
+ try {await page.locator('#grid .proof').first().waitFor({timeout:7000})}catch(e){throw Error('Real evaluation review did not open: '+await page.locator('#status').textContent()+'; requests '+JSON.stringify(x.requests.slice(-8)),{cause:e})}
+ await page.waitForFunction(()=>document.querySelectorAll('#grid .proof img').length===3);
+ await page.locator('#grid .proof').first().click();await page.getByText('1 of 3 selected').waitFor();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Approve final list'}).click();
+ await page.getByText('Approved. Your studio can now see this exact selection.').waitFor();
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_couple_final').first()).n,1);
+ await capture(page,'real-eval-approval');
+ await page.goto(origin+'/desk/home/');await page.getByRole('link',{name:'Open project Synthetic project'}).click();
+ const galleryId=(await x.studioDb.prepare('SELECT id FROM photo_galleries').first()).id;
+ await page.waitForFunction(()=>!document.getElementById('studio-tools').hidden);await page.locator('#gallery').selectOption(galleryId);
+ const albumLink=page.locator('#album-entry');await albumLink.waitFor();await albumLink.click();
+ await page.getByText(/approved. Match each original/).waitFor();
+ const approved=(await x.studioDb.prepare('SELECT picks_json FROM photo_couple_final').first()).picks_json;
+ const ids=JSON.parse(approved);const {createHash}=await import('node:crypto');const selected=inputs.filter(x=>ids.includes('sha256:'+createHash('sha256').update(x.buffer).digest('hex')));assert.equal(selected.length,1);
+ await page.locator('form input[type=file]').setInputFiles(selected);await page.getByRole('button',{name:'Match originals & open editor'}).click();
+ await page.getByText('Originals matched. Drafts and frozen proofs stay on this device.').waitFor();
+ await page.getByRole('button',{name:'+ Add spread'}).click();
+ await page.getByRole('button',{name:'Open spread 2'}).waitFor();
+ for(const spread of [1,2]){
+  await page.getByRole('button',{name:'Open spread '+spread}).click();
+  const sides=await page.locator('[data-input=side] option').evaluateAll(opts=>opts.map(o=>o.value));
+  for(const side of sides){
+   await page.locator('[data-input=side]').selectOption(side);
+   const frames=await page.locator('[data-input=frame] option').evaluateAll(opts=>opts.map(o=>o.value));
+   for(const frame of frames){await page.locator('[data-input=frame]').selectOption(frame);await page.locator('[data-input=photo]').selectOption(ids[0]);await page.waitForTimeout(150);}
+  }
+ }
+ await page.waitForFunction(()=>[...document.querySelectorAll('.al-stage img')].some(i=>i.naturalWidth>0));
+ await capture(page,'real-eval-album');
+ await page.getByRole('button',{name:'Make proof'}).click();
+ try{await page.getByRole('button',{name:'Proofs (1)'}).waitFor({timeout:10000})}catch(e){throw Error('Album freeze: '+await page.locator('.al-status').textContent(),{cause:e})}
+ await page.getByRole('button',{name:'Proofs (1)'}).click();
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF proof'}).click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/album-proof-r1\.pdf$/);
+ const pdfPath=await download.path();assert.equal(readFileSync(pdfPath).subarray(0,8).toString(),'%PDF-1.4');
+ await capture(page,'real-eval-album-proof');
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_album_offers').first()).n,0);
+ await x.studioDb.prepare('UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE owner_subject=?').bind(owner).run();
+ await page.goto(origin+'/desk/home/');await page.getByText('Your account has no active Studio workspace.',{exact:false}).waitFor();
+ assert.equal(await page.locator('#workspace-details').isVisible(),false);
+});
