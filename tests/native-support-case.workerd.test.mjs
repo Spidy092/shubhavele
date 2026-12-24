@@ -56,6 +56,7 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
  await t.test('off, password-only, wrong actor and invalid input do not disclose or mutate case',async()=>{
    assert.equal((await owner.req('case-a')).status,403);
    assert.equal((await other.req('case-a')).status,403);
+   assert.equal((await owner.req('case-a',null,env,{'sec-fetch-site':'cross-site'})).status,403);
    assert.equal((await owner.req('case-a',null,{...env,NATIVE_SUPPORT_CASE_ENABLED:'false'})).status,404);
    assert.equal((await owner.req('case-a',{...change(0,'review','review_started'),email:'private@example.invalid'})).status,400);
    assert.equal((await owner.req('case-a',change(0,'review','review_started'),env,{origin:'https://elsewhere.invalid'})).status,403);
@@ -93,6 +94,36 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
    await assert.rejects(DB.prepare("UPDATE native_support_case_events SET reason_code='tampered'").run(),/immutable/);
    await assert.rejects(DB.prepare("DELETE FROM native_support_case_events").run(),/immutable/);
  });
+ await t.test('statement clock rejects delayed writes after grant, proof, or session expiry and audits actual execution time',async()=>{
+   const before=await count(), start=Date.now(), expires=start+120;
+   await grant('case-d','case.transition',{name:'short-grant',issued:proof.issuedAt-1,expires});
+   // Capture the bind before the deadline but let the exact native statement execute after expiry.
+   let dispatched=false;
+   const delayed={prepare(sql){return {bind(...args){const stmt=DB.prepare(sql).bind(...args);dispatched=true;
+      return {async first(){while(Date.now()<=expires+10)await new Promise(r=>setTimeout(r,10));return stmt.first();}};
+   }}}};
+   assert.equal(await recordSupportCase(delayed,proof,'case-d',change(0,'review','review_started'),start),null);
+   assert.equal(dispatched,true);assert.equal(await count(),before);
+   // Set already-expired disposable records while simulating the captured dispatch clock.
+   const stamp=Date.now()-50;
+   await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(stamp,proof.sessionId).run();
+   assert.equal(await recordSupportCase(DB,{...proof,expiresAt:stamp},'case-b',null,stamp-1),null);
+   await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(proof.expiresAt,proof.sessionId).run();
+   const session=(await DB.prepare('SELECT expiresAt FROM session WHERE id=?').bind(proof.sessionId).first()).expiresAt;
+   await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(stamp,proof.sessionId).run();
+   assert.equal(await recordSupportCase(DB,proof,'case-b',null,stamp-1),null);
+   await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(session,proof.sessionId).run();
+   assert.equal(await count(),before);
+   // A delayed but still authorized read must be recorded at database execution time.
+   const realStart=Date.now(),finishAfter=realStart+80;
+   const slow={prepare(sql){return {bind(...args){const stmt=DB.prepare(sql).bind(...args);
+      return {async first(){while(Date.now()<=finishAfter)await new Promise(r=>setTimeout(r,10));return stmt.first();}};
+   }}}};
+   const read=await recordSupportCase(slow,proof,'case-b',null,realStart);assert.ok(read);
+   assert.ok(read.effectiveAt>=finishAfter,JSON.stringify(read));assert.equal(await count(),before+1);
+   assert.equal((await owner.req('case-b',null,env,{'sec-fetch-site':'cross-site'})).status,403);
+   assert.equal(await count(),before+1);
+ });
  await t.test('revoked case grant, newer grant than proof, revoked session, and collapsed audit storage fail closed',async()=>{
    await DB.prepare("UPDATE native_support_case_grants SET revoked_ms=? WHERE id='case-a-case.read'").bind(Date.now()).run();
    assert.equal((await owner.req('case-a')).status,403);
@@ -100,12 +131,12 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
    await grant('case-a','case.read',{name:'fresh-grant',issued:proof.issuedAt+1,expires:proof.expiresAt});
    assert.equal((await owner.req('case-a')).status,403);
    assert.equal(await recordSupportCase(DB,{...proof,expiresAt:Date.now()-1},'case-b',null),null);
-   assert.equal(await count(),4);
+   assert.equal(await count(),5);
    await DB.prepare("CREATE TRIGGER fixture_audit_fault BEFORE INSERT ON native_support_case_events BEGIN SELECT RAISE(ABORT,'fixture unavailable'); END").run();
    assert.equal((await owner.req('case-b')).status,503);
-   assert.equal(await count(),4);
+   assert.equal(await count(),5);
    await DB.prepare('DROP TRIGGER fixture_audit_fault').run();
    await owner.auth('sign-out',{});assert.equal(await recordSupportCase(DB,proof,'case-b',null),null);
-   assert.equal(await count(),4);
+   assert.equal(await count(),5);
  });
 });
