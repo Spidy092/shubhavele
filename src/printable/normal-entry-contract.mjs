@@ -2,6 +2,8 @@
 // Importing this contract does not register a route or enable billing.
 import {PRINTABLE_CANDIDATES,PRINTABLE_V1,exact} from './private-contract.mjs';
 export const PRINTABLE_ACCOUNT_PATH='/app/printable/';
+export const PRINTABLE_OWNER_EDITOR_PATH='/api/printable/editor/';
+export const PRINTABLE_OWNER_ORIGIN='https://shubhavele.life';
 export const PRINTABLE_API_PREFIX='/api/printable/';
 export const PRINTABLE_SIGN_IN_PATH='/app/';
 const LOOPBACK=new Set(['localhost','127.0.0.1','[::1]']);
@@ -22,5 +24,8 @@ export function checkedPrintableCapability(value){
   seen.add(actual.id);
  }
  // Price metadata is deliberately not a quote or purchase authorization.
- return {evaluation:'private-owner',evaluationExpiresMs:value.evaluationExpiresMs,ownerId:value.ownerId,privateDrafts:true,exportAvailable:false,accountPath:PRINTABLE_ACCOUNT_PATH};
+ const protectedEditor=value.delivery==='private-worker-v1';
+ if(protectedEditor&&(!value.ownerId||value.accountPath!==PRINTABLE_OWNER_EDITOR_PATH||typeof value.releaseFingerprint!=='string'||value.releaseFingerprint.length<324||value.releaseFingerprint.length>600))return null;
+ if(!protectedEditor&&(value.delivery!==undefined||value.releaseFingerprint!==undefined||value.accountPath!==undefined))return null;
+ return {evaluation:'private-owner',evaluationExpiresMs:value.evaluationExpiresMs,ownerId:value.ownerId,privateDrafts:true,exportAvailable:false,accountPath:protectedEditor?PRINTABLE_OWNER_EDITOR_PATH:PRINTABLE_ACCOUNT_PATH,releaseFingerprint:protectedEditor?value.releaseFingerprint:null};
 }

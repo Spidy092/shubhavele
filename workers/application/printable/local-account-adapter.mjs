@@ -1,3 +1,4 @@
+import {handlePrintableProduction} from './private-editor.mjs';
 import {getIdentity} from '../auth.mjs';
 import {handlePrintablePrivate} from './private-drafts.mjs';
 import {localPrintableOrigin,PRINTABLE_API_PREFIX} from '../../../src/printable/normal-entry-contract.mjs';
@@ -9,6 +10,7 @@ const deny=(status,error)=>new Response(JSON.stringify({error}),{status,headers:
  * remains authoritative. No production configuration invokes it. */
 export async function handlePrintableLocalAccount(request,env){
  const url=new URL(request.url);
+ const production=await handlePrintableProduction(request,env);if(production)return production;
  if(!url.pathname.startsWith(PRINTABLE_API_PREFIX)||env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.PRINTABLE_PRIVATE_DRAFTS!=='true'||env.APP_PRIMARY_HOST_TARGET!==undefined||!localPrintableOrigin(env.APP_ORIGIN)||!ownerScope(env.PRINTABLE_REVIEW_OWNER_ID))return null;
  const expiry=evaluationDeadline(env.PRINTABLE_REVIEW_EXPIRES_MS);
  if(expiry===null||expiry<=Date.now())return deny(403,'printable_evaluation_expired');
