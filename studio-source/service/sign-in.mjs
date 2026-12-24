@@ -5,40 +5,58 @@ export function signInPage(request, path, enabled, sections = {}) {
   const home = path === "/desk/home/";
   if (!script && !home && path !== "/desk/sign-in/") return null;
   const navigation = [
-    ["/desk/", "Gallery delivery and photo selection", true],
-    ["/desk/operations/", "Enquiries, bookings and staff", sections.operations],
-    [
-      "/desk/directory/",
-      "Studio profile, clients and projects",
-      sections.directory,
-    ],
-    ["/desk/events/", "Event QR and guest photo delivery", sections.events],
-    ["/desk/costing/", "Event costing", sections.costing],
-  ]
-    .filter(([, , shown]) => shown)
-    .map(([href, title]) => `<li><a href="${href}">${title}</a></li>`)
-    .join("");
+    ["/desk/home/", "Projects", true, "overview"],
+    ["/desk/", "Galleries", true, "gallery"],
+    ["/desk/operations/", "Enquiries, bookings and staff", sections.operations, "operations"],
+    ["/desk/directory/", "Studio profile, clients and projects", sections.directory, "directory"],
+    ["/desk/events/", "Event QR and guest photo delivery", sections.events, "events"],
+    ["/desk/costing/", "Event costing", sections.costing, "costing"],
+  ].filter(([, , shown]) => shown).map(([href, title,, module]) =>
+    `<li data-module="${module}"><a href="${href}"${home&&module==="overview"?' aria-current="page"':''}>${title}</a></li>`).join("");
   const title = home ? "Studio dashboard" : "Studio sign-in";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${title} · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
-  <body><main><header><small>SHUBHAVELE · PHOTOGRAPHY STUDIO</small><h1>${title}</h1></header>
-  <section><p role="status" id="notice" aria-live="polite">Checking shared account access…</p>
-  <div id="account" hidden>
-  <div id="workspaces" hidden><h2>Your Studio workspaces</h2><ul id="workspace-names"></ul>
-  <nav aria-label="Studio modules"><ul>${navigation}</ul></nav></div>
-  <a id="desk" href="/desk/" hidden>Open photographer desk</a>
-  <a id="overview" href="/desk/home/" hidden>Open Studio dashboard</a>
-  ${sections.operations ? '<a id="apply" href="/desk/operations/" hidden>Request Studio access</a>' : ""}
-  <a id="operator" href="/activate/team/" hidden>Manage Studio activation</a><button id="logout">Sign out</button></div>
-  <form id="password" hidden><label>Email<input type="email" name="email" autocomplete="username" required></label>
-  <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-  <button>Sign in</button></form>
-  <button id="google" hidden>Continue with Google</button>
-  <p><a href="/app/">Shared account setup, email verification and password recovery</a></p>
-  <button id="retry">Check Studio access</button>
-  <noscript><p>Enable JavaScript to sign in, or visit the shared Shubhavele account page.</p></noscript>
-  </section></main><script src="/desk/sign-in/client.js" defer></script></body></html>`;
+  <title>${title} | Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
+  <body class="studio-product"><a class="studio-skip" href="#studio-main">Skip to workspace</a>
+  <div class="studio-shell"><aside class="studio-rail">
+  <a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a>
+  <nav id="studio-nav" aria-label="Studio modules" hidden><ul>${navigation}</ul></nav>
+  <a class="studio-rail-account" href="/app/">My Shubhavele account</a>
+  </aside><main id="studio-main" class="studio-main" tabindex="-1">
+  <header class="studio-top"><div><h1>${title}</h1><p>${home?'Manage your clients, projects and gallery deliveries.':'Use your existing Shubhavele account to open your workspace.'}</p></div>
+  <a id="workspace-open" class="studio-secondary studio-primary" href="/desk/" hidden>Open gallery desk</a></header>
+  <p role="status" id="notice" class="studio-notice" aria-live="polite">Checking shared account access…</p>
+  <section id="account" hidden>
+    <div id="workspaces" hidden>
+      <div class="studio-workspace-bar"><div><h2>Your Studio workspaces</h2><ul id="workspace-names" class="studio-plain-list"></ul></div>
+      <label id="workspace-choice" hidden for="workspace-select">Switch workspace<select id="workspace-select"></select></label></div>
+      <p id="evaluation-info" class="studio-evaluation" hidden></p>
+      <section id="workspace-details" aria-labelledby="projects-heading" hidden>
+        <dl class="studio-counts"><div><dt>Clients</dt><dd id="count-clients"></dd></div><div><dt>Projects</dt><dd id="count-projects"></dd></div><div><dt>Galleries</dt><dd id="count-galleries"></dd></div></dl>
+        <p id="workspace-usage" class="studio-usage" hidden></p>
+        <div class="studio-section-head"><h2 id="projects-heading">Projects</h2><a class="studio-primary" id="new-project" href="/desk/">Create a project</a></div>
+        <label class="studio-project-search" id="search-label" hidden>Find a project or client<input id="project-search" type="search" placeholder="Search projects" autocomplete="off"></label><p id="project-search-status" role="status" hidden></p><div id="workspace-projects" role="list" class="studio-projects"></div>
+      </section>
+    </div>
+    <div class="studio-account-actions">
+      <a id="desk" class="studio-primary" href="/desk/" hidden>Open photographer desk</a>
+      <a id="overview" class="studio-primary" href="/desk/home/" hidden>Open Studio dashboard</a>
+      ${sections.operations ? '<a id="apply" href="/desk/operations/" hidden>Request Studio access</a>' : ""}
+      <a id="operator" href="/activate/team/" hidden>Manage Studio activation</a>
+      <button id="logout" class="studio-secondary">Sign out</button>
+    </div>
+  </section>
+  <section class="studio-signin-panel" id="signin-actions" hidden>
+    <a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a>
+    <form id="password" hidden><label>Email<input type="email" name="email" autocomplete="username" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <button>Sign in</button></form>
+    <button id="google" class="studio-secondary" hidden>Continue with Google</button>
+    <p><a href="/app/?entry=studio">Shared account setup, email verification and password recovery</a></p>
+  </section>
+  <div class="studio-account-actions"><button id="retry" class="studio-secondary">Check Studio access</button><a href="/app/">Account settings</a></div>
+  <noscript><p>Open the <a href="/app/?entry=studio">shared Shubhavele sign-in</a> to continue.</p></noscript>
+  </main></div><script src="/desk/sign-in/client.js" defer></script></body></html>`;
   return new Response(script ? "(" + client.toString() + ")()" : html, {
     headers: {
       "content-type":
@@ -48,7 +66,7 @@ export function signInPage(request, path, enabled, sections = {}) {
       "x-content-type-options": "nosniff",
       "x-robots-tag": "noindex, nofollow",
       "content-security-policy":
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
     },
   });
 }
@@ -61,16 +79,64 @@ function client() {
     account = $("account");
   const notice = (text) => {
     $("notice").textContent = text;
+    $("notice").classList.toggle("studio-notice-ready",text==="Your verified account is ready."||text==="Workspace ready.");
   };
-  let epoch = 0,
-    busy = false;
-  const fetchJson = async (path, body) => {
+  let epoch = 0, busy = false, currentSession = null, previousWorkspace = null;
+  const option = (name,id) => new Option(name,id);
+  const node = (tag,text) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);return el;};
+  const deskHref = (studio,project,start) => '/desk/?'+new URLSearchParams({studio,...(project?{client:project.clientId,project:project.id}:{}),...(start?{start}: {})});
+  const clearDetails = () => {
+    $("workspace-open").hidden=true;$("workspace-details").hidden=true;$("workspace-projects").replaceChildren();
+    $("project-search").value="";$("search-label").hidden=true;$("project-search-status").hidden=true;
+    $("workspace-usage").hidden=true;$("workspace-usage").textContent="";
+    for(const id of ["clients","projects","galleries"])$("count-"+id).textContent="";
+  };
+  async function loadWorkspace(ticket,studioId,session) {
+    clearDetails();
+    if (!studioId || !session.studios.some(item=>item.id===studioId)) return;
+    const base="/api/studios/"+encodeURIComponent(studioId);
+    const [clients,projects,galleries,usage] = await Promise.all([
+      ...["clients","projects","galleries"].map(kind=>fetchJson(base+"/"+kind,undefined,session.subject)),
+      fetchJson(base+"/galleries?usage",undefined,session.subject).catch(()=>null)
+    ]);
+    if(ticket!==epoch||currentSession!==session||$("workspace-select").value!==studioId)return;
+    if(!Array.isArray(clients.clients)||!Array.isArray(projects.projects)||!Array.isArray(galleries.galleries))throw Error("Workspace response unavailable");
+    const names=new Map(clients.clients.map(client=>[client.id,client.name]));
+    const galleryCounts=new Map();
+    for(const gallery of galleries.galleries)galleryCounts.set(gallery.projectId,(galleryCounts.get(gallery.projectId)||0)+1);
+    $("count-clients").textContent=clients.clients.length;$("count-projects").textContent=projects.projects.length;$("count-galleries").textContent=galleries.galleries.length;
+    $("workspace-open").href=deskHref(studioId);$("workspace-open").hidden=false;$("new-project").href=deskHref(studioId,null,"project");
+    const list=$("workspace-projects");
+    if(!projects.projects.length){
+      const empty=node("div");empty.className="studio-empty";empty.append(node("h3","Start your first project"),node("p","Add a client and create a project and gallery in the gallery desk."));
+      const a=node("a","Create your first project");a.className="studio-primary";a.href=deskHref(studioId,null,"project");empty.append(a);list.append(empty);
+    }else{
+      for(const project of projects.projects){
+        const row=node("article");row.className="studio-project-row";row.setAttribute("role","listitem");row.dataset.search=(project.name+" "+(names.get(project.clientId)||"")).toLocaleLowerCase();
+        const title=node("div");title.append(node("h3",project.name),node("p",names.get(project.clientId)||"Client unavailable"));
+        const n=galleryCounts.get(project.id)||0,more=node("span",n+" "+(n===1?"gallery":"galleries"));more.className="studio-project-count";
+        const a=node("a","Open project");a.href=deskHref(studioId,project);a.className="studio-text-action";a.setAttribute("aria-label","Open project "+project.name);
+        row.append(title,more,a);list.append(row);
+      }
+      $("search-label").hidden=false;
+    }
+    const allowance=usage?.allowance;
+    if(allowance && Number.isFinite(allowance.storedBytes)&&Number.isFinite(allowance.limitBytes)){
+      const mb=n=>n>=1000000000?Math.round(n/1000000000*100)/100+" GB":Math.round(n/1000000*10)/10+" MB";
+      $("workspace-usage").textContent="Proof storage: "+mb(allowance.storedBytes)+" of "+mb(allowance.limitBytes)
+        +(Number.isFinite(allowance.reservedBytes)&&allowance.reservedBytes>0?" · "+mb(allowance.reservedBytes)+" reserved":"")
+        +(Number.isFinite(allowance.storedPhotos)&&Number.isFinite(allowance.limitPhotos)?". "+allowance.storedPhotos+" of "+allowance.limitPhotos+" photos"+(Number.isFinite(allowance.reservedPhotos)&&allowance.reservedPhotos>0?" ("+allowance.reservedPhotos+" reserved)":"")+".":".");
+      $("workspace-usage").hidden=false;
+    }
+    $("workspace-details").hidden=false;
+  }
+  const fetchJson = async (path, body, subject) => {
     const response = await fetch(path, {
       method: body ? "POST" : "GET",
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      headers: body ? { "content-type": "application/json" } : undefined,
+      headers: {...(body ? { "content-type": "application/json" } : {}),...(subject?{"x-studio-context":encodeURIComponent(subject)}:{})},
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!response.ok)
@@ -80,7 +146,9 @@ function client() {
   const hide = () => {
     $("workspaces").hidden = $("overview").hidden = true;
     if ($("apply")) $("apply").hidden = true;
-    $("workspace-names").replaceChildren();
+    $("workspace-names").replaceChildren();$("workspace-select").replaceChildren();$("workspace-choice").hidden=true;
+    $("studio-nav").hidden=true;$("evaluation-info").hidden=true;$("evaluation-info").textContent="";
+    $("signin-actions").hidden=true;clearDetails();currentSession=null;
     account.hidden =
       form.hidden =
       google.hidden =
@@ -97,16 +165,29 @@ function client() {
     });
     if (ticket !== epoch) return;
     if (session) {
-      account.hidden = false;
+      currentSession=session;account.hidden = false;
+      $("studio-nav").hidden=!session.studios.length;
+      for(const item of $("studio-nav").querySelectorAll("[data-module]")){
+        item.hidden=!!session.evaluation&&["operations","directory","events","costing"].includes(item.dataset.module);
+      }
       $("desk").hidden = !session.studios.length || home;
       $("overview").hidden = !session.studios.length || home;
       if (home && session.studios.length) {
         $("workspaces").hidden = false;
-        for (const studio of session.studios) {
-          const li = document.createElement("li");
-          li.textContent = studio.name;
-          $("workspace-names").append(li);
+        const select=$("workspace-select");
+        if(session.studios.length>1){select.append(option("Choose a workspace",""));$("workspace-choice").hidden=false;}
+        for(const studio of session.studios)select.append(option(studio.name,studio.id));
+        const restored=previousWorkspace?.subject===session.subject&&session.studios.some(s=>s.id===previousWorkspace.id)?previousWorkspace.id:null;
+        select.value=restored||(session.studios.length===1?session.studios[0].id:"");
+        const chosen=session.studios.find(item=>item.id===select.value);
+        if(chosen)$("workspace-names").append(node("li",chosen.name));
+        else $("workspace-names").append(node("li","Choose a workspace to see its projects."));
+        const evaluation=session.evaluation;
+        if(evaluation?.offerVersion==="owner-evaluation-v1"&&Number.isFinite(evaluation.expiresAt)&&Number.isFinite(evaluation.maxBytes)&&Number.isFinite(evaluation.maxPhotos)){
+          $("evaluation-info").textContent="Evaluation access until "+new Date(evaluation.expiresAt*1000).toLocaleString()+". "+evaluation.maxPhotos+" proof photos, "+(evaluation.maxBytes/1e9)+" GB. Reviews are private to your signed-in account.";
+          $("evaluation-info").hidden=false;
         }
+        if(chosen){previousWorkspace={subject:session.subject,id:chosen.id};await loadWorkspace(ticket,chosen.id,session);}
       }
       $("operator").hidden = session.teamAdmin !== true;
       if ($("apply"))
@@ -117,8 +198,10 @@ function client() {
           ? "Your verified account is ready."
           : "Your account has no active Studio workspace. Open your team-issued activation link or contact the Shubhavele team.",
       );
-      return;
+      return session;
     }
+    previousWorkspace=null;
+    $("signin-actions").hidden=false;
     if (home) {
       notice("Sign in to check your Studio workspace access.");
       const link = document.createElement("a");
@@ -133,7 +216,7 @@ function client() {
     google.hidden = available.google !== true;
     notice(
       form.hidden && google.hidden
-        ? "Sign-in is unavailable on this origin. Ask the Shubhavele team for the approved TEST link."
+        ? "Sign-in is unavailable on this origin. Try again from your shared Shubhavele account."
         : "Use the verified Shubhavele account the team approved for Studio access.",
     );
   }
@@ -141,7 +224,7 @@ function client() {
     if (busy) return;
     const ticket = ++epoch;
     busy = true;
-    for (const control of document.querySelectorAll("button,input"))
+    for (const control of document.querySelectorAll("button,input,select"))
       control.disabled = true;
     notice("Checking access…");
     (async () => {
@@ -152,12 +235,29 @@ function client() {
       } finally {
         if (ticket === epoch) {
           busy = false;
-          for (const control of document.querySelectorAll("button,input"))
+          for (const control of document.querySelectorAll("button,input,select"))
             control.disabled = false;
         }
       }
     })();
   }
+  $("project-search").oninput=()=>{
+    const query=$("project-search").value.trim().toLocaleLowerCase();
+    let shown=0;for(const row of $("workspace-projects").querySelectorAll("[data-search]")){row.hidden=!row.dataset.search.includes(query);if(!row.hidden)shown++;}
+    const status=$("project-search-status");status.hidden=!query;
+    if(query)status.textContent=shown===0?"No projects match this search.":shown+" matching "+(shown===1?"project":"projects")+".";
+  };
+  $("workspace-select").onchange=()=>{
+    const session=currentSession,id=$("workspace-select").value;
+    if(!session)return;
+    $("workspace-names").replaceChildren();
+    const chosen=session.studios.find(item=>item.id===id);
+    $("workspace-names").append(node("li",chosen?.name||"Choose a workspace to see its projects."));
+    previousWorkspace=chosen?{subject:session.subject,id}:null;
+    run(async ticket=>{await loadWorkspace(ticket,id,session);notice(chosen?"Workspace ready.":"Choose a workspace.");},"Could not load projects. Check Studio access and retry.");
+  };
+  window.addEventListener("pagehide",()=>hide());
+  window.addEventListener("pageshow",event=>{if(event.persisted)run(refresh,"Could not check access. Try again.");});
   $("retry").onclick = () =>
     run(
       refresh,
@@ -168,22 +268,24 @@ function client() {
     const { email, password } = Object.fromEntries(new FormData(form));
     run(async (ticket) => {
       try {
-        await fetchJson("/api/auth/sign-in/email", {
+        const result=await fetchJson("/api/auth/sign-in/email", {
           email,
           password,
-          callbackURL: "/app/",
+          callbackURL: "/app/?entry=studio",
         });
+        if(result?.twoFactorRedirect===true){location.assign("/app/?entry=studio");return;}
       } finally {
         form.elements.password.value = "";
       }
-      await refresh(ticket);
+      const s=await refresh(ticket);
+      if(s?.studios?.length&&ticket===epoch)location.replace("/desk/home/");
     }, "Sign-in failed. Check your email and password, or use shared account recovery.");
   };
   google.onclick = () =>
     run(async (ticket) => {
       const { url } = await fetchJson("/api/auth/sign-in/social", {
         provider: "google",
-        callbackURL: "/app/",
+        callbackURL: "/app/?entry=studio",
       });
       if (ticket !== epoch) return;
       const destination = new URL(url);
@@ -221,7 +323,7 @@ function client() {
   });
   window.addEventListener("pageshow", () => {
     busy = false;
-    for (const control of document.querySelectorAll("button,input"))
+    for (const control of document.querySelectorAll("button,input,select"))
       control.disabled = false;
     $("retry").click();
   });

@@ -1,7 +1,157 @@
-const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photographer desk · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><main><header><small>SHUBHAVELE &nbsp;/&nbsp; PHOTOGRAPHER DESK</small><h1>Gallery delivery</h1><p>Create a client gallery, send private passes and retrieve the couple’s approved files.</p></header><p id="status" role="status" aria-live="polite">Checking studio access…</p><button id="reload-access" type="button">Refresh studio access</button><p id="team-entry" hidden><a href="/activate/team/">Manage studio owner activation</a></p><section id="workspace" hidden><label>Your studio <select id="studio"></select></label><div class="row" id="studio-tools" hidden><article><h2>1. Client & project</h2><label>Client <select id="client"></select></label><label>New client name <input id="new-client" maxlength="160"></label><button id="add-client">Add client</button><label>Project <select id="project"></select></label><label>New project name <input id="new-project" maxlength="160"></label><button id="add-project">Add project</button></article><article><h2>2. Private gallery</h2><label>Gallery <select id="gallery"></select></label><label>New gallery name <input id="new-gallery" maxlength="160"></label><button id="add-gallery">Add gallery</button><label>Ceremony for new photos (optional) <input id="ceremony" maxlength="120" placeholder="e.g. Mehendi"></label><label>Proof photographs <input type="file" id="files" accept="image/jpeg,image/png" multiple></label><label for="folder">Or choose a folder (up to 25 photographs)</label><input id="folder" type="file" webkitdirectory multiple><button id="upload">Import proofs</button><section id="import-feedback" aria-labelledby="import-feedback-title" hidden><h3 id="import-feedback-title">Files to check</h3><ul id="import-issues"></ul><p>Keep the originals. Follow the advice for each file. Existing previews are not replaced.</p></section><p>Only resized PNG proofs leave this browser. Original files stay with the studio. Re-select the same files to retry an interrupted upload.</p><output id="summary"></output></article><article><h2>3. Share & approve</h2><label>Pass type <select id="role"><option value="family">Family · suggestions</option><option value="couple">Couple · final approval</option></select></label><label>Expiry in hours <input id="hours" type="number" min="1" max="168" value="24"></label><button id="issue">Create review pass</button><label hidden id="outlabel">Private link · copy for the intended recipient<input id="out" readonly></label><button id="refresh">Refresh review status</button><div id="grants"></div><button id="export" disabled>Download approved file list</button><button id="csv" disabled>Download approved CSV</button></article></div></section></main><script src="/desk/client.js" defer></script></html>`;
+const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gallery delivery | Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
+<body class="studio-product studio-gallery"><a class="studio-skip" href="#studio-main">Skip to workspace</a><div class="studio-shell">
+<aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/" aria-current="page">Galleries</a></li><!--studio-extra-nav--></ul></nav><a class="studio-rail-account" href="/app/">My Shubhavele account</a></aside>
+<main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Gallery delivery</h1><p>Import proofs, review selections and export approved file lists.</p></div><button id="reload-access" type="button" class="studio-secondary">Refresh studio access</button></header><p id="status" class="studio-notice" role="status" aria-live="polite">Checking studio access…</p><p id="desk-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p><p id="team-entry" hidden><a href="/activate/team/">Manage studio owner activation</a></p>
+<section id="workspace" hidden><div class="studio-workspace-bar"><label>Your studio <select id="studio"></select></label><!--studio-quota--></div><p id="evaluation-notice" class="studio-evaluation" hidden></p>
+<div class="studio-work-grid" id="studio-tools" hidden>
+<article class="studio-context"><details id="studio-context-details" open><summary><strong>Client &amp; project</strong><span id="studio-context-current">Choose where to work</span></summary><label>Client <select id="client"></select></label><label>New client name <input id="new-client" maxlength="160"></label><button id="add-client" class="studio-secondary">Add client</button><label>Project <select id="project"></select></label><label>New project name <input id="new-project" maxlength="160"></label><button id="add-project" class="studio-secondary">Add project</button></details></article>
+<article class="studio-gallery-panel"><div class="studio-section-head"><h2>Private gallery</h2><a id="jump-import" class="studio-primary" href="#proof-import" hidden>Import photos</a></div><label>Gallery <select id="gallery"></select></label><details id="gallery-create" open><summary>Add a gallery</summary><label>New gallery name <input id="new-gallery" maxlength="160"></label><button id="add-gallery" class="studio-secondary">Add gallery</button></details>
+<div class="studio-section-head"><h3>Photos in this revision</h3><output id="summary"></output></div>
+<div id="proof-grid" class="studio-proof-grid" aria-label="Private proof photographs"></div>
+<div id="proof-pages" class="studio-account-actions" hidden><button type="button" class="studio-secondary" id="proof-prev">Previous photos</button><span id="proof-page-status" role="status"></span><button type="button" class="studio-secondary" id="proof-next">Next photos</button></div><div class="studio-import-heading" id="proof-import" tabindex="-1"><h3>Import photos</h3></div><div class="studio-file-tools"><label>Ceremony for new photos (optional) <input id="ceremony" maxlength="120" placeholder="e.g. Mehendi"></label><label>Proof photographs <input type="file" id="files" accept="image/jpeg,image/png" multiple></label><label for="folder">Or choose a folder (up to 25 photographs)</label><input id="folder" type="file" webkitdirectory multiple><button id="upload">Import proofs</button></div>
+<section id="import-feedback" aria-labelledby="import-feedback-title" hidden><h3 id="import-feedback-title">Files to check</h3><ul id="import-issues"></ul><p>Keep the originals. Follow the advice for each file. Existing previews are not replaced.</p></section>
+<p class="studio-hint">Only resized PNG proofs leave this browser. Original files stay with the studio. Re-select the same files to retry an interrupted upload.</p>
+</article>
+<article class="studio-review-panel"><h2>Review & approval</h2><p id="review-restriction" hidden>Evaluation review links work only while signed in to this account. Do not send links to clients.</p><label>Pass type <select id="role"><option value="family">Family suggestions</option><option value="couple">Couple final approval</option></select></label><label>Expiry in hours <input id="hours" type="number" min="1" max="168" value="24"></label><button id="issue">Create review pass</button><label hidden id="outlabel">Private link (copy for the intended recipient)<input id="out" readonly></label><a id="open-private-review" class="studio-primary" hidden>Open private evaluation review</a><button id="refresh" class="studio-secondary">Refresh review status</button><div id="grants"></div><div class="studio-account-actions"><button id="export" class="studio-secondary" disabled>Download approved file list</button><button id="csv" class="studio-secondary" disabled>Download approved CSV</button></div></article>
+</div></section></main></div><script src="/desk/client.js" defer></script></body></html>`;
 const css=`*{box-sizing:border-box}body{font:16px/1.4 system-ui;background:#f4f0e8;color:#25251f;margin:0}main{max-width:1200px;margin:auto;padding:clamp(16px,4vw,48px);overflow-wrap:anywhere}fieldset,section,form,select,input{min-width:0;max-width:100%}fieldset{border:1px solid #c4bdaf;margin:1em 0;padding:.75rem}small{letter-spacing:.13em;font-weight:700}h1,h2{font-family:Georgia,serif;font-weight:500}h1{font-size:clamp(2.4rem,6vw,4.5rem);line-height:1.05;margin:16px 0}h2{margin-top:0}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}article{background:#fffdf7;border:1px solid #c4bdaf;border-radius:10px;padding:18px;min-width:0}label{display:block;margin:12px 0 6px;font-weight:600}button,input,select{min-height:42px;font:inherit;padding:8px;border-radius:4px;border:1px solid #bdb4a6;background:white;color:inherit}input,select{display:block;width:100%}button{background:#244b39;color:white;border-color:#244b39;cursor:pointer;margin:4px 4px 4px 0;max-width:100%;overflow-wrap:anywhere}legend{overflow-wrap:anywhere}button:disabled{opacity:.45;cursor:not-allowed}p,output,#import-issues li{overflow-wrap:anywhere}#import-feedback{margin:.65rem 0;padding:.7rem;border-left:3px solid #8d581e;background:#fbf3e5}#import-feedback h3{margin:0;font-size:1rem}#import-issues{padding-left:1.25rem;margin:.35rem 0}#status{font-weight:600;min-height:1.5em}[hidden]{display:none!important}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #336fa4;outline-offset:2px}`;
+const productCSS=`
+/* Real Studio: approved product rail and contact-sheet workflow, not invitation art. */
+:root{--sp-rail:#203e35;--sp-rail-muted:#cbdacf;--sp-rail-active:#385d50;--sp-base:#f7f7f0;--sp-surface:#fff;--sp-ink:#243730;--sp-muted:#526359;--sp-line:#d9ddd4;--sp-control-line:#78897e;--sp-accent:#25483d;--sp-accent-hover:#173c2d;--sp-focus:#b46d20;--sp-warn:#f3e9d5;--sp-sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+html:has(.studio-product),.studio-product{overflow-x:clip}
+.studio-product{margin:0;color:var(--sp-ink);background:var(--sp-base);font:15px/1.55 var(--sp-sans)}
+.studio-product *{box-sizing:border-box;min-width:0}
+.studio-product a{color:var(--sp-accent);text-underline-offset:3px}
+.studio-product :focus-visible{outline:3px solid var(--sp-focus);outline-offset:3px}
+.studio-skip{position:fixed;top:-8rem;left:1rem;z-index:20;background:var(--sp-surface);padding:.75rem}.studio-skip:focus{top:.5rem}
+.studio-shell{display:grid;grid-template-columns:236px minmax(0,1fr);max-width:2080px;min-height:100vh;margin:auto}
+.studio-rail{position:sticky;top:0;height:100vh;background:var(--sp-rail);color:var(--sp-rail-muted);display:flex;flex-direction:column;padding:26px 18px;gap:24px;overflow-y:auto}
+.studio-product .studio-brand{color:var(--sp-surface);text-decoration:none;font-weight:650;font-size:19px;display:flex;gap:10px;align-items:center;line-height:1.25}
+.studio-brand small{display:block;font:400 13px var(--sp-sans);letter-spacing:normal;color:var(--sp-rail-muted);margin-top:4px}
+.studio-brand-mark{display:grid;place-items:center;background:var(--sp-surface);border-radius:8px;width:45px;height:45px;flex:none}
+.studio-brand-mark img{display:block;object-fit:contain}
+.studio-rail ul{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.studio-product .studio-rail nav a,.studio-product .studio-rail-account{display:flex;align-items:center;min-height:44px;padding:9px 12px;color:var(--sp-rail-muted);text-decoration:none;border-radius:5px;font-size:14px}
+.studio-product .studio-rail a[aria-current="page"],.studio-product .studio-rail nav a:hover{background:var(--sp-rail-active);color:var(--sp-surface)}
+.studio-rail-account{margin-top:auto}
+.studio-product .studio-main{max-width:1460px;width:100%;margin:0 auto;padding:clamp(18px,3.2vw,48px)}
+.studio-product h1,.studio-product h2,.studio-product h3{font-family:var(--sp-sans);line-height:1.25;letter-spacing:-.018em;overflow-wrap:anywhere}
+.studio-product h1{font-size:clamp(26px,2.55vw,38px);font-weight:680;margin:0}
+.studio-product h2{font-size:20px;font-weight:650;margin:0 0 14px}.studio-product h3{font-size:16px;font-weight:640;margin:0}
+.studio-top,.studio-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.studio-top{padding:0 0 22px;border-bottom:1px solid var(--sp-line)}
+.studio-top p,.studio-hint,.studio-project-row p,.studio-usage{margin:6px 0;color:var(--sp-muted)}
+.studio-notice,.studio-evaluation{border-radius:6px;background:var(--sp-surface);border:1px solid var(--sp-line);padding:12px 16px;margin:18px 0;overflow-wrap:anywhere}
+.studio-evaluation{background:var(--sp-warn);border-color:var(--sp-line);font-size:14px}
+.studio-product button,.studio-product input,.studio-product select{min-height:44px;border-radius:5px;border:1px solid var(--sp-line);font:inherit;margin:0;padding:9px 11px}
+.studio-product button,.studio-product .studio-primary{background:var(--sp-accent);color:var(--sp-surface);border:1px solid var(--sp-accent);font-weight:600;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border-radius:5px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+.studio-product button:hover,.studio-product .studio-primary:hover{background:var(--sp-accent-hover)}
+.studio-product .studio-secondary{background:var(--sp-surface);color:var(--sp-accent);border-color:var(--sp-line)}
+.studio-product .studio-secondary:hover{background:var(--sp-base)}
+.studio-product button:disabled{opacity:.5;cursor:not-allowed}
+.studio-product label{display:block;font-weight:600;margin:12px 0 7px;font-size:14px}
+.studio-product input,.studio-product select{background:var(--sp-surface);color:var(--sp-ink);margin-top:6px;width:100%;max-width:100%}
+.studio-workspace-bar{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--sp-surface);padding:20px;border:1px solid var(--sp-line);border-radius:7px}
+.studio-workspace-bar h2{margin:0 0 4px}.studio-plain-list{padding:0;margin:0;list-style:none;font-size:18px;overflow-wrap:anywhere;font-weight:600}
+.studio-workspace-bar label{margin:0;min-width:min(100%,228px)}
+.studio-counts{display:flex;flex-wrap:wrap;margin:20px 0 14px;border-block:1px solid var(--sp-line);background:var(--sp-surface);padding:18px 0}
+.studio-counts div{flex:1 1 120px;padding:0 22px;border-right:1px solid var(--sp-line)}.studio-counts div:last-child{border:0}
+.studio-counts dt{color:var(--sp-muted);font-size:14px}.studio-counts dd{font-size:28px;font-weight:680;margin:3px 0 0;font-variant-numeric:tabular-nums}
+.studio-section-head{margin:24px 0 12px}.studio-section-head h2{margin:0}
+.studio-text-action{font-weight:650;min-height:44px;display:inline-flex;align-items:center}
+.studio-projects{background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px}
+.studio-project-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,.3fr) auto;align-items:center;gap:18px;padding:19px 22px;border:0;border-bottom:1px solid var(--sp-line);border-radius:0;background:transparent}
+.studio-project-row:last-child{border-bottom:0}.studio-project-count{color:var(--sp-muted);white-space:nowrap}
+.studio-empty{padding:26px;display:grid;justify-items:start;gap:10px}.studio-empty p{margin:0;color:var(--sp-muted)}
+.studio-account-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0}
+.studio-signin-panel{max-width:520px;padding:24px;background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px;margin:18px 0}
+.studio-signin-panel form{display:grid;gap:8px;margin:18px 0}.studio-signin-panel .studio-primary{width:100%}
+.studio-work-grid{display:grid;grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr);grid-template-areas:"context gallery" "context review";gap:16px;margin-top:18px;align-items:start}
+.studio-work-grid>article{padding:22px;color:var(--sp-ink);background:var(--sp-surface);border:1px solid var(--sp-line);border-radius:7px}
+.studio-context{grid-area:context}.studio-gallery-panel{grid-area:gallery}.studio-review-panel{grid-area:review}
+.studio-file-tools{border-top:1px solid var(--sp-line);margin-top:20px;padding-top:6px}
+.studio-proof-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.studio-proof-tile{margin:0;display:grid;grid-template-rows:auto 1fr;gap:5px;min-width:0}
+.studio-proof-frame{aspect-ratio:4/3;background:var(--sp-base);display:grid;place-items:center;border:1px solid var(--sp-line);border-radius:4px;overflow:hidden;color:var(--sp-muted);font-size:12px;text-align:center;padding:4px}
+.studio-proof-frame img{width:100%;height:100%;object-fit:contain}
+.studio-proof-tile figcaption{font:13px/1.4 var(--sp-sans);overflow-wrap:anywhere}
+.studio-proof-tile small{font:12px/1.4 var(--sp-sans);letter-spacing:normal;display:block;color:var(--sp-muted)}
+.studio-proof-empty{grid-column:1/-1;color:var(--sp-muted);padding:18px 0;margin:0}
+#proof-page-status{color:var(--sp-muted);font-size:13px}
+@media(max-width:880px){
+ .studio-shell{grid-template-columns:minmax(0,1fr)}.studio-rail{position:static;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:8px 16px}
+ .studio-brand{flex:1 1 180px}.studio-rail nav{order:3;flex-basis:100%;min-width:0}.studio-rail nav ul{display:flex;gap:4px;flex-wrap:wrap}
+ .studio-product .studio-rail-account{margin:0;padding:6px;font-size:13px}.studio-rail nav a{padding:7px 10px;min-height:44px}
+ .studio-work-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"context" "gallery" "review"}
+}
+@media(max-width:480px){.studio-product .studio-main{padding:16px}.studio-top{padding-bottom:16px}.studio-workspace-bar,.studio-work-grid>article,.studio-signin-panel{padding:15px}
+ .studio-counts{padding:12px 0}.studio-counts div{flex:1 1 80px;padding:0 11px}.studio-counts dd{font-size:23px}.studio-project-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:14px}
+ .studio-project-row a{grid-column:1/-1}.studio-proof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studio-rail-account{display:none}
+}
+
+.studio-notice-ready{background:none!important;border:0!important;padding:0!important;margin:12px 0!important;font-size:14px;color:var(--sp-muted)}
+.studio-project-search{max-width:400px;margin-top:12px!important;margin-bottom:12px!important}
+#project-search-status{color:var(--sp-muted);font-size:14px}
+.studio-import-heading{padding-top:18px;border-top:1px solid var(--sp-line);margin-top:20px}.studio-product .studio-file-tools{border-top:0;padding-top:0;margin-top:12px}.studio-context summary,#gallery-create summary{font-weight:650;cursor:pointer;min-height:44px;padding:8px 0;overflow-wrap:anywhere}.studio-context summary strong{font-size:18px}.studio-context summary span{display:block;padding-left:17px;font-size:13px;font-weight:400;color:var(--sp-muted);margin-top:3px}.studio-gallery-panel .studio-section-head h2{margin-bottom:0}.studio-gallery-panel .studio-section-head{margin-bottom:12px}#gallery-create{margin-bottom:12px}
+.studio-product .studio-proof-grid+.studio-account-actions{margin-top:10px}
+.studio-product .studio-primary.studio-secondary{background:var(--sp-surface);color:var(--sp-accent);border-color:var(--sp-line)}
+.studio-product .studio-primary.studio-secondary:hover{background:var(--sp-base)}
+.studio-product input,.studio-product select,.studio-product button.studio-secondary:not(:disabled),.studio-product .studio-primary.studio-secondary{border-color:var(--sp-control-line)}
+/* Use an actual in-flow rail in the short viewport; avoid content-hidden skip link in page captures. */
+.studio-skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden;top:0}
+@media(max-width:700px){
+ .studio-rail{padding:12px 16px;gap:5px}
+ .studio-rail nav ul{display:flex;gap:5px;flex-wrap:wrap}
+ .studio-product .studio-rail nav a{padding:6px 11px}
+ .studio-product .studio-rail-account{font-size:12px;padding:0!important}
+ .studio-workspace-bar{padding:13px;gap:8px}.studio-workspace-bar h2{font-size:16px}.studio-plain-list{font-size:16px}
+ .studio-top{padding-bottom:14px;gap:9px}.studio-top p{margin:4px 0}
+ .studio-counts{margin-top:14px;margin-bottom:14px;padding-top:11px;padding-bottom:11px}
+ .studio-product .studio-main{padding:14px 16px}
+ .studio-section-head{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.studio-product *{scroll-behavior:auto!important}}
+`;
 function browser(){
  const $=id=>document.getElementById(id),say=t=>{$('status').textContent=t};let session,clients=[],projects=[],galleries=[],detail=null,approved=null,busy=false;
+ let proofEpoch=0,proofPage=0,proofUrls=[];
+ const pageSize=12;
+ const releaseProofUrls=()=>{for(const url of proofUrls)URL.revokeObjectURL(url);proofUrls=[];};
+ const clearProofs=()=>{proofEpoch++;releaseProofUrls();$('proof-grid').replaceChildren();$('proof-pages').hidden=true;};
+ async function previewProofs(){
+  clearProofs();if(!detail)return;
+  const stamp=proofEpoch,url=gal(),items=detail.latestRevision?.items||[],grid=$('proof-grid');
+  const count=Math.max(1,Math.ceil(items.length/pageSize));proofPage=Math.min(proofPage,count-1);
+  if(!items.length){const p=document.createElement('p');p.className='studio-proof-empty';p.textContent='No proof photos yet. Import your first photos above.';grid.append(p);return;}
+  $('proof-prev').disabled=proofPage===0;$('proof-next').disabled=proofPage===count-1;$('proof-pages').hidden=count<2;
+  $('proof-page-status').textContent='Page '+(proofPage+1)+' of '+count;
+  const tasks=items.slice(proofPage*pageSize,(proofPage+1)*pageSize).map(item=>{
+    const fig=document.createElement('figure');fig.className='studio-proof-tile';
+    const frame=document.createElement('div');frame.className='studio-proof-frame';frame.textContent='Loading proof…';
+    const caption=document.createElement('figcaption');caption.textContent=item.fileName;
+    if(item.ceremony){const name=document.createElement('small');name.textContent=item.ceremony;caption.append(name);}
+    fig.append(frame,caption);grid.append(fig);return {frame,item};
+  });
+  for(let i=0;i<tasks.length;i+=3){
+    if(proofEpoch!==stamp||gal()!==url)return;
+    await Promise.all(tasks.slice(i,i+3).map(async({frame,item})=>{
+      try{
+        const res=await fetch(url+'/proofs/'+encodeURIComponent(item.assetId),{credentials:'same-origin',cache:'no-store',redirect:'error',headers:context()});
+        if(!res.ok||res.headers.get('content-type')?.split(';')[0]!=='image/png'){await res.body?.cancel();throw Error('Unavailable');}
+        const blob=await res.blob();if(blob.size>4*1024*1024)throw Error('Unavailable');
+        if(stamp!==proofEpoch||gal()!==url)return;
+        const objectUrl=URL.createObjectURL(blob);proofUrls.push(objectUrl);const img=new Image();
+        img.alt='';img.decoding='async';img.src=objectUrl;img.onerror=()=>{if(stamp===proofEpoch)frame.textContent='Proof unavailable';};
+        frame.replaceChildren(img);
+      }catch{if(stamp===proofEpoch&&gal()===url)frame.textContent='Proof unavailable';}
+    }));
+  }
+ }
+ $('proof-prev').onclick=()=>{if(proofPage>0){proofPage--;void previewProofs();}};
+ $('proof-next').onclick=()=>{if(detail&&proofPage+1<Math.ceil((detail.latestRevision?.items.length||0)/pageSize)){proofPage++;void previewProofs();}};
+ window.addEventListener('pagehide',clearProofs);
+ window.addEventListener('pageshow',e=>{if(e.persisted)void act(connect);});
  const path=()=>'/api/studios/'+encodeURIComponent($('studio').value),gal=()=>path()+'/galleries/'+encodeURIComponent($('gallery').value);
  const context=()=>session?.subject?{'x-studio-context':encodeURIComponent(session.subject)}:{};
  const api=async(url,{method='GET',body,raw}={})=>{
@@ -18,17 +168,18 @@ function browser(){
   if(items.some(o=>o.id===old))el.value=old;
   else if(requireChoice){const choose=new Option('Choose a '+id,'');choose.disabled=true;el.prepend(choose);el.value='';}
  };
- function hidePass(){$('out').value='';$('outlabel').hidden=true;}
+ function hidePass(){$('out').value='';$('outlabel').hidden=true;$('open-private-review').hidden=true;$('open-private-review').removeAttribute('href');}
  function clearImportIssues(){$('import-issues').replaceChildren();$('import-feedback').hidden=true;}
  function clearInputs(){for(const id of ['new-client','new-project','new-gallery','ceremony','files','folder'])$(id).value='';clearImportIssues();}
- function clearReview(){if($('album-entry'))$('album-entry').hidden=true;detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
+ function clearReview(){clearProofs();$('jump-import').hidden=true;if($('album-entry')){$('album-entry').hidden=true;$('album-entry').removeAttribute('href');}detail=null;approved=null;$('summary').textContent='';$('grants').replaceChildren();$('csv').disabled=$('export').disabled=true;$('upload').disabled=true;}
  function clearStudio(){
+  $('studio-context-details').open=true;$('studio-context-current').textContent='Choose where to work';$('gallery-create').open=true;
   if($('proof-usage-status'))$('proof-usage-status').textContent='';
   $('studio-tools').hidden=true;clients=[];projects=[];galleries=[];
   for(const id of ['client','project','gallery'])options(id,[]);
   clearInputs();clearReview();hidePass();
  }
- function clearSession(){session=null;$('team-entry').hidden=true;$('workspace').hidden=true;options('studio',[]);clearStudio();}
+ function clearSession(){session=null;$('desk-sign-in').hidden=true;$('evaluation-notice').hidden=true;$('review-restriction').hidden=true;$('team-entry').hidden=true;$('workspace').hidden=true;options('studio',[]);clearStudio();}
  const preferred=(scope,kind,which,id)=>scope?scope[kind]:which===kind?id:null;
  async function load(which,id,scope=null){
   const sid=$('studio').value;if(!sid)return;
@@ -47,6 +198,10 @@ function browser(){
  }
  async function galleriesFor(which,id,scope=null){
   options('gallery',galleries.filter(g=>g.projectId===$('project').value),preferred(scope,'gallery',which,id),!!scope);
+  const client=clients.find(c=>c.id===$('client').value),project=projects.find(p=>p.id===$('project').value);
+  $('studio-context-current').textContent=[client?.name,project?.name].filter(Boolean).join(' · ')||'Choose where to work';
+  if(!project)$('studio-context-details').open=true;
+  $('gallery-create').open=!$('gallery').value||!matchMedia('(max-width:700px)').matches;
   await refresh();
  }
  async function refresh(){
@@ -55,11 +210,12 @@ function browser(){
   try{
    const [next,approval,grants]=await Promise.all([api(url),api(url+'/couple-approval'),api(url+'/grants')]);
    if(url!==gal())throw Error('Gallery selection changed. Refresh review status.');
-   detail=next;approved=approval.approval;$('upload').disabled=false;
+   detail=next;approved=approval.approval;$('upload').disabled=false;$('jump-import').hidden=false;void previewProofs();
    $('summary').textContent=detail.currentVersion?'Revision '+detail.currentVersion+' · '+detail.latestRevision.items.length+' photos':'No photos yet';
    $('csv').disabled=$('export').disabled=!approved;
    const album=$('album-entry');
-   if(album?.tagName==='A'&&approved?.version===next.currentVersion&&approved?.assetIds?.length){
+   if(album?.tagName==='A'&&approved?.version===next.currentVersion&&approved?.assetIds?.length
+     &&(!session?.evaluation||await api('/desk/album-capabilities').then(x=>x.albumEditor===true).catch(()=>false))&&url===gal()&&detail===next&&approved===approval.approval){
      album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
      album.hidden=false;
    }
@@ -83,7 +239,7 @@ function browser(){
  async function act(f){
   if(busy)return;busy=true;
   const ws=$('workspace'),reload=$('reload-access');ws.inert=true;reload.disabled=true;
-  try{return await f();}catch(e){if(e.status===401||e.status===403&&e.message==='Account changed. Refresh access.')clearSession();say(e.message);}
+  try{return await f();}catch(e){if(e.status===401||e.status===403&&e.message==='Account changed. Refresh access.')clearSession();if(e.status===401){$('desk-sign-in').hidden=false;say('Sign in to your verified Shubhavele account to open Studio.');}else say(e.message);}
   finally{busy=false;ws.inert=false;reload.disabled=false;}
  }
  for(const [label,plural] of [['client','clients'],['project','projects'],['gallery','galleries']])$('add-'+label).onclick=()=>act(async()=>{const input=$('new-'+label),name=input.value.trim();if(!name)throw Error('Enter a '+label+' name.');const body={name};if(label==='project'){body.clientId=$('client').value;if(!body.clientId)throw Error('Create a client first.')}if(label==='gallery'){body.projectId=$('project').value;if(!body.projectId)throw Error('Create a project first.')}const row=await api(path()+'/'+plural,{method:'POST',body});input.value='';hidePass();await load(label,row.id);say('Created '+label+'.')});
@@ -113,7 +269,9 @@ function browser(){
    const {allowance}=await api(path()+'/galleries?usage');
    if(studio!==$('studio').value)return;
    status.textContent=allowance
-     ? allowance.storedBytes+' bytes used, '+allowance.reservedBytes+' reserved, '+allowance.limitBytes+' allowed · '+allowance.offerVersion+' · ends '+new Date(allowance.expiresAt*1000).toLocaleString()
+     ? (Math.round(allowance.storedBytes/1000000*10)/10)+' MB used of '+(allowance.limitBytes/1000000)+' MB'
+       +(Number.isFinite(allowance.storedPhotos)&&Number.isFinite(allowance.limitPhotos)?'. '+allowance.storedPhotos+' of '+allowance.limitPhotos+' photos.':'')
+       +' Ends '+new Date(allowance.expiresAt*1000).toLocaleString()
      : 'Proof storage allowance unavailable.';
   }catch{status.textContent='Proof storage details are available to the active Studio owner.'}
  });
@@ -143,12 +301,18 @@ function browser(){
    if(!detail?.currentVersion)throw Error('Import photos first.');
    const g=await api(gal()+'/grants',{method:'POST',body:{version:detail.currentVersion,role:$('role').value,expiresInHours:Number($('hours').value)}});
    await refresh();
-   const field=$('out');field.value=new URL(g.reviewPath,location.origin).href;$('outlabel').hidden=false;
+   const url=new URL(g.reviewPath,location.origin);
+   if(url.origin!==location.origin||url.username||url.password||url.pathname!=='/review/')throw Error('Unexpected review link.');
+   if(session?.evaluation?.guestAccess===false){
+    const link=$('open-private-review');link.href=url.href;link.hidden=false;
+    say('Private evaluation review ready. Open it while signed in.');return link;
+   }
+   const field=$('out');field.value=url.href;$('outlabel').hidden=false;
    say('Pass created. Send it privately to the intended recipient.');return field;
   });
   // act() makes the desk inert until the status refresh finishes. Focus only
   // after that lock clears, and do not take focus from an unrelated control.
-  if(out&&(document.activeElement===document.body||document.activeElement===$('issue'))){out.focus();out.select();}
+  if(out&&(document.activeElement===document.body||document.activeElement===$('issue'))){out.focus();if(typeof out.select==='function')out.select();}
  };
  $('export').onclick=()=>downloadApproved(false);
  $('csv').onclick=()=>downloadApproved(true);
@@ -192,33 +356,53 @@ function browser(){
   if(!session?.studios?.length)throw Error('Your account has no active studio access. Ask the Shubhavele team.');
   // Only restored IDs freshly returned to the same verified subject are eligible.
   // A missing member of the old hierarchy must not imply a different target.
-  const scope=previous?.subject===session.subject?previous:null;
+  const initial=new URLSearchParams(location.search);
+  const deep=initial.getAll('studio').length===1?{studio:initial.get('studio'),client:initial.get('client')||'',project:initial.get('project')||'',gallery:initial.get('gallery')||''}:null;
+  const scope=previous?.subject===session.subject?previous:(previous?null:deep);
+  const trial=session.evaluation;
+  for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial;
+  const privateReview=trial?.guestAccess===false;
+  $('evaluation-notice').hidden=!trial;
+  if(trial)$('evaluation-notice').textContent='Evaluation access: '+trial.maxPhotos+' proof photos, '+(trial.maxBytes/1e9)+' GB; expires '+new Date(trial.expiresAt*1000).toLocaleString()+'. Use sample files only.';
+  $('review-restriction').hidden=!privateReview;
+  $('issue').textContent=privateReview?'Create private evaluation review':'Create review pass';
   options('studio',session.studios,scope?.studio,!!scope);
   $('workspace').hidden=false;
   if(!$('studio').value){say('Choose a studio you can access before continuing.');return;}
   await load(null,null,scope);
+  if(scope?.project&&$('project').value===scope.project&&matchMedia('(max-width:700px)').matches)$('studio-context-details').open=false;
   const missing=scope&&['client','project','gallery'].some(id=>scope[id]&&$(id).value!==scope[id]);
   say(missing?'The previous client, project or gallery selection is no longer available. Choose where to work before importing.':'Private studio connected.');
  }
  $('reload-access').onclick=()=>act(connect);
  $('refresh').onclick=()=>act(async()=>{await refresh();say('Review status refreshed.');});
  $('studio').onchange=()=>act(async()=>{clearStudio();say('Loading selected studio…');await load();say('Private studio connected.');});
- const switchScope=fn=>()=>act(async()=>{clearInputs();clearReview();hidePass();await fn();});
+ const switchScope=fn=>()=>act(async()=>{proofPage=0;clearInputs();clearReview();hidePass();await fn();});
  $('client').onchange=switchScope(projectsFor);
  $('project').onchange=switchScope(galleriesFor);
- $('gallery').onchange=switchScope(refresh);
- act(connect);
+ $('gallery').onchange=switchScope(async()=>{
+  if($('gallery').value&&matchMedia('(max-width:700px)').matches&&!$('new-gallery').value)$('gallery-create').open=false;
+  await refresh();
+ });
+ act(connect).then(()=>{
+  const start=new URLSearchParams(location.search);
+  if(start.getAll('start').length===1&&start.get('start')==='project'&&!$('studio-tools').hidden){
+   $('studio-context-details').open=true;($('client').value?$('new-project'):clients.length?$('client'):$('new-client')).focus();
+  }
+ });
 }
 const js='('+browser.toString()+')();';
 export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false){
- const shell=studioAuth?html.replace("</header>",'<a href="/desk/home/">Studio dashboard</a> <a href="/desk/sign-in/">Studio sign-in and account access</a></header>'):html;
- const content=quota?shell.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):shell;
- const links=costing?content.replace("</header>",'<a href="/desk/costing/">Event costing</a></header>'):content;
- const initial=albumEnabled?links.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):links;
- const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;
- const page=events?base.replace('</header>','<a href="/desk/events/">Guest releases</a></header>'):base;
- if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?page.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
-return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
+ const extra = (studioAuth?'<li><a href="/desk/sign-in/">Studio account</a></li>':'')
+   +(enabled?'<li data-commercial-module><a href="/desk/operations/">Studio access & calendar</a></li>':'')
+   +(directory?'<li data-commercial-module><a href="/desk/directory/">Studio directory</a></li>':'')
+   +(events?'<li data-commercial-module><a href="/desk/events/">Guest releases</a></li>':'')
+   +(costing?'<li data-commercial-module><a href="/desk/costing/">Event costing</a></li>':'');
+ const quotaBox=quota?'<div><button class="studio-secondary" id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></div>':'';
+ const shell=html.replace('<!--studio-extra-nav-->',extra).replace('<!--studio-quota-->',quotaBox);
+ const page=albumEnabled?shell.replace('Download approved file list</button>','Download approved file list</button><a id="album-entry" class="studio-primary" hidden>Design album from approved originals</a>'):shell;
+ if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css+productCSS]}[path];if(!pair)return null;
+return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
 
 function studioOffice() {
   const $ = (id) => document.getElementById(id),
