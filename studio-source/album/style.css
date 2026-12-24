@@ -52,3 +52,20 @@
 .al-entry #delivery h3{font-size:1rem;margin:.8rem 0 .4rem}
 @media(max-width:370px){.al-entry .al-inspect .al-ctrl{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.al-entry *, .al-entry *::before,.al-entry *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Print-lab candidate: a real approval-scoped export, not an order. */
+.al-print-panel{margin:16px 0;border:1px solid #d6d8ca;border-radius:12px;background:#f6f5ed;padding:14px;min-width:0;overflow-wrap:anywhere}
+.al-print-panel summary{font-weight:700;cursor:pointer;color:#213e32}
+.al-print-panel p{font-size:13px;line-height:1.6;margin:.7rem 0}
+.al-entry #delivery .al-print-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,198px),1fr));gap:12px;margin:0;max-width:none;align-items:start}
+.al-print-panel label{display:flex;flex-direction:column;gap:.35rem;align-items:flex-start;font-size:12px;font-weight:600;margin:0;min-width:0}
+.al-print-panel input:not([type=checkbox]),.al-print-panel select{max-width:100%;width:100%;min-width:0;box-sizing:border-box;border:1px solid #c7cabc;background:#fffefa;border-radius:6px;padding:.55rem;min-height:42px}
+.al-print-panel label:has(input[type=checkbox]){display:flex;flex-direction:row;gap:.6rem;grid-column:1/-1;line-height:1.5}
+.al-print-panel input[type=checkbox]{width:auto;min-height:0;accent-color:#244735}
+.al-print-panel button{min-height:42px;white-space:normal}
+.al-print-panel button:disabled{opacity:.5;cursor:not-allowed}
+.al-print-panel :focus-visible{outline:3px solid #b97c48;outline-offset:2px}
+.al-print-panel .al-print-status{font-weight:650;color:#33483a}
+.al-print-panel .al-print-findings{font-size:13px;max-height:16rem;overflow:auto;padding-inline-start:1.4rem}
+.al-print-panel .al-print-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.al-print-panel .al-print-actions label{width:100%}

@@ -2,17 +2,21 @@ import {activeBoxes,activePages,FORMATS} from './model.mjs';
 
 // Minimal PDF 1.4 writer: one RGB JPEG per A4-landscape viewing-proof page.
 // No external font, image server, print driver, or third-party library.
-export function pdfFromJpegs(pages) {
+export function pdfFromJpegs(pages,{labCandidate=false}={}) {
  if(!pages.length)throw Error('Cannot export an empty proof.');
  const bytes=s=>new TextEncoder().encode(s),chunks=[],offsets=[0];let length=0;
  const push=s=>{const a=typeof s==='string'?bytes(s):s;chunks.push(a);length+=a.length;};
  const obj=(n,run)=>{offsets[n]=length;push(n+' 0 obj\n');run();push('\nendobj\n');};
  push('%PDF-1.4\n%');push(new Uint8Array([0xf0,0xf0,0xf0,0xf0]));push('\n');
  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>push('<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>'));
- pages.forEach(({width,height,jpeg},i)=>{const id=3+i*3,img=id+1,content=id+2;
-  obj(id,()=>push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /PhotoProof '+img+' 0 R >> >> /Contents '+content+' 0 R >>'));
+ pages.forEach(({width,height,jpeg,boxes},i)=>{const id=3+i*3,img=id+1,content=id+2;
+  const media=labCandidate?boxes?.media:[0,0,841.89,595.28];
+  const validBox=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]>=0&&b[1]>=0&&b[2]>b[0]&&b[3]>b[1];
+  if(labCandidate&&(!validBox(media)||media[0]!==0||media[1]!==0||!validBox(boxes.trim)||!validBox(boxes.bleed)||boxes.trim[0]<boxes.bleed[0]||boxes.trim[1]<boxes.bleed[1]||boxes.trim[2]>boxes.bleed[2]||boxes.trim[3]>boxes.bleed[3]||boxes.bleed[2]>media[2]||boxes.bleed[3]>media[3]))throw Error('Invalid print geometry.');
+  const bounds='['+media.join(' ')+']'+(labCandidate?' /TrimBox ['+boxes.trim.join(' ')+'] /BleedBox ['+boxes.bleed.join(' ')+']':'');
+  obj(id,()=>push('<< /Type /Page /Parent 2 0 R /MediaBox '+bounds+' /Resources << /XObject << /PhotoProof '+img+' 0 R >> >> /Contents '+content+' 0 R >>'));
   obj(img,()=>{push('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');push(jpeg);push('\nendstream');});
-  const ops='q 841.89 0 0 595.28 0 0 cm /PhotoProof Do Q';obj(content,()=>push('<< /Length '+ops.length+' >>\nstream\n'+ops+'\nendstream'));
+  const ops='q '+media[2]+' 0 0 '+media[3]+' 0 0 cm /PhotoProof Do Q';obj(content,()=>push('<< /Length '+ops.length+' >>\nstream\n'+ops+'\nendstream'));
  });
  const xref=length;push('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(const x of offsets.slice(1))push(String(x).padStart(10,'0')+' 00000 n \n');
  push('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');return new Blob(chunks,{type:'application/pdf'});
