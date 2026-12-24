@@ -1,3 +1,4 @@
+import jsQR from 'jsqr';
 import {apply as changeCommerce,overview,records} from '../workers/application/commerce.mjs';
 import deliveryWorker from '../workers/delivery/index.mjs';
 import test from 'node:test';
@@ -104,7 +105,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   async function configure(version,amountPaisa,days,expected){
     for(const action of ['draft','submit','approve','activate']){
       await changeCommerce(db,action==='approve'?'reviewer':'author',{
-        expected:expected++,action,target:version,amountPaisa,days,subscriptionDays:30,reason:'Synthetic checkout'
+        expected:expected++,action,target:version,amountPaisa,days,subscriptionDays:30,validUntil:Date.UTC(2099,0,1),reason:'Synthetic checkout'
       });
     }
   }
@@ -378,11 +379,14 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   const plan = checkout.getByLabel('TEST hosting plan');
   assert.equal(await plan.evaluate(el=>el.checkValidity()),false);
   await plan.selectOption({label:'14 days from payment confirmation'});
-  const stale = await f.context.request.post(f.origin+route+'/orders',{
-    headers:{Origin:f.origin},data:{customerPhone:'9000000000',hostingOfferKey:'test-old'}});
-  assert.equal(stale.status(),409);
-  assert.equal((await f.db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+  await expect(f.page.locator('#sandbox-price')).toContainText('New orders close');
   await checkout.getByLabel('Customer phone').fill('9000000000');
+  await plan.evaluate(el=>{el.selectedOptions[0].value='test-old';});
+  await checkout.getByRole('button', {name:'Continue to checkout'}).click();
+  await expect(f.page.locator('#studio-error')).toContainText('The offer changed');
+  await expect(plan).toHaveValue('');
+  assert.equal((await f.db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+  await plan.selectOption({label:'14 days from payment confirmation'});
   const creation = f.page.waitForResponse(response => response.url() === f.origin + route + '/orders' && response.request().method() === 'POST');
   await checkout.getByRole('button', { name: 'Continue to checkout' }).click();
   const createResponse = await creation;
@@ -453,6 +457,26 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await f.page.getByRole('button', { name: 'Check publishing status' }).click();
   await expect(guestLink).toHaveAttribute('href', f.origin + guestPath);
   assert.equal((await guest.goto(f.origin + guestPath)).status(), 200);
+  const qrUrl=f.origin+route+'/qr';
+  await expect(f.page.getByRole('link',{name:'Download invitation QR'})).toHaveAttribute('href',route+'/qr');
+  assert.equal((await guestContext.request.get(qrUrl)).status(),401);
+  const qrResponse=await f.context.request.get(qrUrl+'?url=https://example.invalid');
+  assert.equal(qrResponse.status(),200);
+  assert.match(qrResponse.headers()['cache-control'],/no-store/);
+  assert.match(qrResponse.headers()['content-disposition'],/attachment/);
+  const scanner=await f.browser.newPage();
+  const pixels=await scanner.evaluate(async svg=>{
+    const image=new Image();
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=400;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0,400,400);
+    return Array.from(ctx.getImageData(0,0,400,400).data);
+  },await qrResponse.text());
+  await scanner.close();
+  assert.equal(jsQR(Uint8ClampedArray.from(pixels),400,400)?.data,f.origin+guestPath);
   const publishedSource = await guest.getByAltText('Synthetic garden cover').getAttribute('src');
   assert.ok(publishedSource.startsWith(f.origin+'/customers/'+f.id+'/'));
   assert.equal((await guestContext.request.get(f.origin+privateSource)).status(),401);
@@ -497,6 +521,15 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   assert.equal(f.backendWrites.filter(name => name === route + '/orders').length, 2); // stale + valid
   const terms=await f.db.prepare('SELECT hosting_days,paid_at FROM payment_orders WHERE id=?').bind(order.orderId).first();
   assert.equal(terms.hosting_days,14);
+  const history=await records(f.db,new URLSearchParams({view:'orders',q:order.orderId}));
+  assert.equal(history.records.length,1);
+  const [original]=history.records;
+  assert.equal(original.amountPaisa,12345);
+  assert.equal(original.days,14);
+  assert.equal(original.entitled,1);
+  assert.equal(original.captures,1);
+  assert.equal(original.invitation,f.id);
+  assert.ok(!('payment_session_id' in original));
   const jobs=await f.db.prepare("SELECT expires_at FROM publication_jobs WHERE invitation_id=? AND kind='live'").bind(f.id).all();
   assert.ok(jobs.results.length>=2);
   const cutoff=terms.paid_at+14*86400000;
@@ -537,7 +570,14 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
     offer:'test-garden-v2',reference:'test-account',reason:'Synthetic subscription'});
   await f.page.locator('#show-account').click();
   await expect(f.page.locator('#subscription-status')).toContainText('Active until');
+  await f.page.locator('#orders-load').click();
+  const purchases=f.page.locator('#account-orders');
+  await expect(purchases).toContainText(order.orderId);
+  await expect(purchases).toContainText('14 hosting days purchased');
+  await expect(purchases).toContainText('123.45');
+  await expect(purchases).toContainText('Publication live');
   await f.page.locator('[data-action="close-account"]').click();
+  await expect(purchases).toBeEmpty();
   await changeCommerce(f.db,'operator',{action:'suspend',expected:10,target:live.owner_id,reason:'Synthetic hold'});
   await f.page.locator('#show-account').click();
   await expect(f.page.locator('#subscription-status')).toContainText('Suspended');
@@ -557,9 +597,11 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   assert.equal(status.hostingExpiresAt,extended.terms.until);
   assert.equal(status.liveGeneration,live.generation+2);
   assert.equal((await publishAction('unpublish')).status(),202);
+  assert.equal((await f.context.request.get(qrUrl)).status(),404);
   const withdrawn={...renewal,expected:12,reference:'test-withdrawn',generation:status.liveGeneration};
   await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
   await runPublication();
+  assert.equal((await f.context.request.get(qrUrl)).status(),404);
   assert.equal((await readGuest()).status,404);
   await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
   assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM payment_orders').first()).n,1);

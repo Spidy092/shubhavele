@@ -126,7 +126,9 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
   await source.fill('test-earlier');
   await expect(author.locator('[name=amountPaisa]')).toBeDisabled();
   await source.fill('   ');
+  await author.locator('[name=validUntil]').fill('2099-06-01T12:30');
   await send(author,'draft');
+  await expect(author.locator('#history')).toContainText('2099-06-01T12:30:00.000Z');
   await send(author,'submit');
   const reviewer=await open('reviewer');
   await send(reviewer,'approve');
@@ -211,4 +213,62 @@ test('REQ-060: design review counts frozen versions and flags missing and incomp
   assert.deepEqual(records.find(row=>row.status==='Pinned'),
     {target:'naadu',template:1,schema:1,renderer:1,sites:2,expired:1,status:'Pinned'});
   assert.ok(!JSON.stringify(records).includes('secret'));
+});
+
+test('REQ-040: reviewed UTC sale window gates activation and grants without cutting existing terms',async t=>{
+  const {DB,env,call}=await fixture(t);
+  const now=Date.now(),validFrom=now+60000,validUntil=validFrom+60000;
+  for(const dates of [{validFrom,validUntil:validFrom},{validFrom:'future'},{validUntil:now},{validUntil:null}]){
+    await assert.rejects(apply(DB,'author',{...draft,...dates},now),{status:400});
+  }
+  await apply(DB,'author',{...draft,validFrom,validUntil},now);
+  await apply(DB,'author',{...draft,action:'submit',expected:1},now);
+  await apply(DB,'reviewer',{...draft,action:'approve',expected:2},now);
+  const activate={...draft,action:'activate',expected:3};
+  await assert.rejects(apply(DB,'author',activate,validFrom-1),{status:409});
+  await assert.rejects(apply(DB,'author',activate,validUntil),{status:409});
+  await apply(DB,'author',activate,validFrom);
+  assert.equal((await checkoutEnvironment(env,validFrom)).PAYMENT_PRICE_PAISA,'14000');
+  const grant={action:'subscribe',expected:4,target:'customer',reason:'Synthetic grant',offer:draft.target,reference:'test-window'};
+  await apply(DB,'support',grant,validUntil-1);
+  const expired=await checkoutEnvironment(env,validUntil);
+  assert.equal(expired.PAYMENT_PRICE_PAISA,undefined);
+  assert.equal(expired.retiredPrice,'14000');
+  await assert.rejects(apply(DB,'support',{...grant,expected:5,reference:'test-late'},validUntil),{status:409});
+  assert.equal((await subscription(DB,'customer',validUntil)).state,'active');
+  const copy=await apply(DB,'author',{...draft,source:draft.target,target:'test-replacement',expected:5},validUntil);
+  assert.equal(copy.terms.validUntil,undefined);
+  assert.equal((await call('customer',null,path+'?view=orders')).status,403);
+});
+
+test('REQ-042: customer history paginates only own purchases and never returns provider secrets',async t=>{
+  const {DB,call,env}=await fixture(t);
+  await DB.prepare("INSERT INTO invitations VALUES ('site','customer','public','naadu','{}',1,0,0)").run();
+  await DB.prepare("INSERT INTO revisions VALUES ('rev','site',1,'{}',0)").run();
+  await DB.batch(Array.from({length:11},(_,i)=>DB.prepare(`INSERT INTO payment_orders
+    (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,payment_session_id,created_at,expires_at)
+    VALUES (?,'site','rev',100,'INR','cashfree_sandbox',?,'expired','sensitive',?,999)`).bind('order'+i,'key'+i,i)));
+  const url='/api/account/orders';
+  const read=async(actor,suffix='')=>(await call(actor,null,url+suffix)).json();
+  assert.deepEqual(await read('other','?owner=customer'),{orders:[],more:false});
+  const page=await read('customer');
+  assert.equal(page.more,true);
+  assert.equal(page.orders.length,10);
+  assert.equal(page.orders[0].orderId,'order10');
+  assert.ok(!JSON.stringify(page).includes('sensitive'));
+  assert.equal((await read('customer','?page=1')).orders[0].orderId,'order0');
+  assert.equal((await call('customer',null,url+'?page=-1')).status,400);
+  env.TEST_COMMERCE='disabled';
+  assert.equal((await call('customer',null,url)).status,404);
+});
+
+test('REQ-055: QR download requires a verified invitation owner and a local environment',async t=>{
+  const {DB,call,env}=await fixture(t);
+  const id=crypto.randomUUID(),url='/api/invitations/'+id+'/qr';
+  await DB.prepare("INSERT INTO invitations VALUES (?,'customer',?,'naadu','{}',1,0,0)").bind(id,crypto.randomUUID()).run();
+  assert.equal((await call('other',null,url)).status,404);
+  const unverified=createApp({getIdentity:async()=>({id:'customer',emailVerified:false})});
+  assert.equal((await unverified.fetch(new Request(origin+url),env)).status,403);
+  env.AUTH_LOCAL_DEV='false';
+  assert.equal((await call('customer',null,url)).status,404);
 });

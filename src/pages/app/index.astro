@@ -150,6 +150,16 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
         <div class="studio-row"><h2 id="account-heading">Your account</h2><button class="studio-button" type="button" data-action="close-account">Close</button></div>
         <p id="account-email"></p>
+        <section id="order-history" hidden>
+          <h3>TEST order history</h3>
+          <div class="studio-actions">
+            <button type="button" class="studio-button" id="orders-load">View orders</button>
+            <button type="button" class="studio-button" id="orders-back" hidden>Previous orders</button>
+            <button type="button" class="studio-button" id="orders-next" hidden>Next orders</button>
+          </div>
+          <p id="orders-message" role="status" class="studio-small"></p>
+          <ol id="account-orders" class="studio-small" style="overflow-wrap:anywhere"></ol>
+        </section>
         <p id="subscription-status" role="status" hidden></p>
         <div class="studio-actions">
           <button class="studio-button" type="button" data-action="resend-account">Resend verification email</button>
