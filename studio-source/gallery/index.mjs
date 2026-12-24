@@ -41,9 +41,49 @@ export function mountGallery(root,ctx){
    });
  }
  function editableNote(p){
-    const txt=E('textarea',{'aria-label':'Couple’s note for '+p.name,maxlength:'500',rows:'2',placeholder:'Optional: crop or retouching request'});txt.value=state().notes[p.id]||'';
-    const live=E('span',{role:'status',class:'pg-note'});
-    return E('div',{class:'pg-proof-note'},[wrapLabel('Note for the studio',txt),btn('Save note',async()=>{try{await localLock(lock,async()=>{const s=state(),n=txt.value.trim();if(n)s.notes[p.id]=n;else delete s.notes[p.id];ctx.save(key,s)});live.textContent='Note saved. Included when this proof is approved.'}catch(e){live.textContent=e.message}},'pg-small'),live]);
+   let base=state().notes[p.id]||'',shownSaved=null,pending=false;
+   const txt=E('textarea',{'aria-label':'Couple’s note for '+p.name,maxlength:'500',rows:'2',placeholder:'Optional: crop or retouching request'});txt.value=base;
+   const live=E('span',{role:'status',class:'pg-note'});
+   const saved=E('p',{class:'pg-note','data-note-conflict-saved':''});
+   const draft=E('p',{class:'pg-note','data-note-conflict-draft':''});
+   const conflict=E('div',{class:'pg-note-conflict',hidden:''},[
+     E('strong',{text:'This note changed in another tab.'}),
+     E('p',{text:'Current saved note'}),saved,E('p',{text:'Your unsaved note'}),draft
+   ]);
+   const displayConflict=current=>{
+     shownSaved=current;saved.textContent=current||'No saved note.';draft.textContent=txt.value.trim()||'No note.';conflict.hidden=false;
+     live.textContent='No changes saved. Review both notes before replacing.';
+   };
+   const resetConflict=()=>{shownSaved=null;conflict.hidden=true};
+   txt.addEventListener('input',()=>{if(!conflict.hidden)draft.textContent=txt.value.trim()||'No note.'});
+   const busy=(next)=>{pending=next;save.disabled=keep.disabled=replace.disabled=next};
+   async function saveAgainst(expected){
+     if(pending)return;const typed=txt.value,n=typed.trim();busy(true);
+     try{
+       const result=await localLock(lock,async()=>{
+         const s=state(),current=s.notes[p.id]||'';
+         if(current!==expected)return {conflict:current};
+         if(n)s.notes[p.id]=n;else delete s.notes[p.id];ctx.save(key,s);return {saved:n};
+       });
+       if('conflict' in result){displayConflict(result.conflict);return}
+       base=result.saved;resetConflict();
+       // Never replace input that the couple changed during a delayed lock.
+       if(txt.value===typed)txt.value=base;
+       live.textContent=txt.value.trim()===base?'Note saved. Included when this proof is approved.':'Note saved. Newer text is not saved yet.';
+     }catch(e){live.textContent=e.message}finally{busy(false)}
+   }
+   const save=btn('Save note',()=>saveAgainst(base),'pg-small');
+   const keep=btn('Keep saved note',async()=>{
+     if(pending)return;const typed=txt.value;busy(true);
+     try{
+       const current=await localLock(lock,async()=>state().notes[p.id]||'');
+       base=current;resetConflict();
+       if(txt.value===typed){txt.value=current;live.textContent='Current saved note kept.'}else live.textContent='Current saved note kept. Newer text is not saved yet.';
+     }catch(e){live.textContent=e.message}finally{busy(false)}
+   },'pg-small');
+   const replace=btn('Replace saved note',()=>{if(shownSaved!==null)return saveAgainst(shownSaved)},'pg-small');
+   conflict.append(keep,replace);
+   return E('div',{class:'pg-proof-note'},[wrapLabel('Note for the studio',txt),save,live,conflict]);
  }
  function settings(){
    const current=state();const t=E('input',{type:'number',min:'1',max:String(LIMIT),value:current.target??'','aria-label':'Requested final photo count',placeholder:'No fixed count'});
