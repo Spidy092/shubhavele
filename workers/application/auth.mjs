@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter, hasNativeOperatorProof } from './operator-native-assurance.mjs';
+import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter, hasNativeOperatorProof, readNativeOperatorProof } from './operator-native-assurance.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
 import { AUTH_MAIL_TTL, drainAuthEmail, enqueueAuthEmail, processAuthEmail } from './auth-email.mjs';
 
@@ -201,8 +201,9 @@ export async function resolveNativeOperatorAssurance(request, env) {
   const cfg=settings(env);
   if(!nativeEnabled(env,cfg)||new URL(request.url).origin!==cfg.origin)return null;
   const session=await sessionFor(createAuth(env,cfg),request);
-  if(!await hasNativeOperatorProof(env,cfg,session))return null;
-  return {subject:session.user.id,sessionId:session.session.id};
+  const proof=await readNativeOperatorProof(env,cfg,session);
+  if(!proof)return null;
+  return {subject:session.user.id,sessionId:session.session.id,issuedAt:proof.issued_ms,expiresAt:proof.expires_ms};
 }
 
 function allowedRedirect(value, origin) {

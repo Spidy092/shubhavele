@@ -111,10 +111,14 @@ export async function nativeAfter({route,response,auth,env,input,ctx}){
  return response;
 }
 // Caller supplies ONLY a freshly server-resolved Better Auth session. No browser-supplied ID/token is authoritative.
-export async function hasNativeOperatorProof(env,cfg,session,now=Date.now()){
- if(!nativeEnabled(env,cfg)||session?.user?.emailVerified!==true||session.user.id!==env.OPERATOR_TOTP_OWNER_ID||!session.session?.id||!(new Date(session.session.expiresAt).getTime()>now))return false;
- return Boolean(await env.DB.prepare(`SELECT 1 AS ok FROM operator_native_proof p JOIN operator_native_subject o ON o.user_id=p.user_id AND o.epoch=p.epoch
+export async function readNativeOperatorProof(env,cfg,session,now=Date.now()){
+ if(!nativeEnabled(env,cfg)||session?.user?.emailVerified!==true||session.user.id!==env.OPERATOR_TOTP_OWNER_ID||!session.session?.id||!(new Date(session.session.expiresAt).getTime()>now))return null;
+ return await env.DB.prepare(`SELECT p.issued_ms,p.expires_ms FROM operator_native_proof p JOIN operator_native_subject o ON o.user_id=p.user_id AND o.epoch=p.epoch
   JOIN session s ON s.id=p.session_id AND s.userId=o.user_id JOIN user u ON u.id=o.user_id JOIN twoFactor t ON t.userId=u.id
   WHERE p.session_id=? AND o.user_id=? AND o.active=1 AND p.issued_ms<=? AND p.expires_ms>? AND u.emailVerified=1 AND u.twoFactorEnabled=1 AND t.verified=1`)
-  .bind(session.session.id,session.user.id,now,now).first());
+  .bind(session.session.id,session.user.id,now,now).first();
+}
+
+export async function hasNativeOperatorProof(env,cfg,session,now=Date.now()){
+ return Boolean(await readNativeOperatorProof(env,cfg,session,now));
 }

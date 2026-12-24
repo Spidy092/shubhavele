@@ -8,6 +8,8 @@ import { base32 } from '@better-auth/utils/base32';
 import { consumeAuthLimit } from '../workers/application/auth-security.mjs';
 import { handleAuth, resolveNativeOperatorAssurance } from '../workers/application/auth.mjs';
 import { hasNativeOperatorProof, nativeBefore, nativeAfter } from '../workers/application/operator-native-assurance.mjs';
+import { createApp } from '../workers/application/index.mjs';
+import { createOperatorAccessWorker } from '../workers/operator-access/index.mjs';
 const base='https://shubhavele.life', actor='fixture-owner', other='fixture-customer';
 async function ddl(db,path){
  const lines=(await fs.readFile(path,'utf8')).split(/\r?\n/);let buf='',tr=false;
@@ -19,10 +21,19 @@ async function ddl(db,path){
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
 const count=async(db,table)=>(await db.prepare('SELECT COUNT(*) AS n FROM '+table).first()).n;
 test('opt-in native TOTP assurance with the real password verifier, authenticator plugin and disposable D1',async t=>{
- const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'native',modules:true,compatibilityDate:'2026-12-01',script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}]}));
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'native',modules:true,compatibilityDate:'2026-12-01',script:'export default {fetch(){return new Response()}}',d1Databases:['DB','OP_DB']}]}));
  t.after(()=>mf.dispose());const DB=await mf.getD1Database('DB','native');
- await ddl(DB,'workers/application/migrations/0001_auth.sql');await ddl(DB,'workers/application/optional-migrations/operator-native-totp/0001.sql');
+ for(const name of (await fs.readdir('workers/application/migrations')).sort()) await ddl(DB,'workers/application/migrations/'+name);
+ const opDb=await mf.getD1Database('OP_DB','native');
+ for(const name of (await fs.readdir('workers/operator-access/migrations')).sort()) await ddl(opDb,'workers/operator-access/migrations/'+name);
+ await ddl(DB,'workers/application/optional-migrations/operator-native-totp/0001.sql');
  const env={DB,APP_ORIGIN:base,APP_ENV:'production',BETTER_AUTH_SECRET:crypto.randomUUID()+crypto.randomUUID(),AUTH_PRODUCTION_APPROVED:'true',AUTH_EMAIL_OUTBOX_KEY:crypto.randomUUID()+'f',RESEND_API_KEY:'fixture-no-email',AUTH_FROM:'fixture@example.test',OPERATOR_TOTP_ENABLED:'true',OPERATOR_TOTP_OWNER_ID:actor};
+ const app=createApp(), opWorker=createOperatorAccessWorker();
+ const operatorEnv={ DB:opDb,OPERATOR_NATIVE_DASHBOARD_ENABLED:'true',OPERATOR_NATIVE_OWNER_ID:actor };
+ const adminEnv={...env,SUPER_ADMIN_ENABLED:'true',OPERATOR_MFA_MODE:'native-owner',
+  APP_PRIMARY_HOST_TARGET:'apex-primary',OPERATOR_ACCESS:{fetch:req=>opWorker.fetch(req,operatorEnv)}};
+ const admin=(b,path='/admin/',opts={},overrides={})=>app.fetch(new Request(base+path,{
+   ...opts,headers:{cookie:[...b.jar].map(([k,v])=>k+'='+v).join('; '),accept:'text/html',origin:base,...opts.headers}}),{...adminEnv,...overrides});
  const cfg={password:true,secure:true,origin:base};
  const passwords={};const enrollmentKey=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
  for(const id of [actor,other]){
@@ -30,6 +41,8 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
   await DB.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,id+'@example.test','Fixture',Date.now(),Date.now()).run();
   await DB.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),id,'credential',id,await hashPassword(pw),Date.now(),Date.now()).run();
  }
+ await opDb.prepare("INSERT INTO operator_subjects(subject,role,active,mfa_enrolled_at,enrolled_by,created_at) VALUES(?,'super_admin',1,?,'fixture',?)").bind(actor,Date.now(),Date.now()).run();
+ await opDb.prepare("INSERT INTO operator_native_dashboard_scopes(subject,granted_by,granted_at) VALUES(?,'fixture',?)").bind(actor,Date.now()).run();
  await DB.prepare('INSERT INTO operator_native_subject(user_id,active,enrollment_digest,enrollment_expires_ms) VALUES(?,1,?,?)').bind(actor,await hash(enrollmentKey),Date.now()+60_000).run();
  function browser(){
   const jar=new Map();
@@ -72,6 +85,7 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    await DB.prepare('DELETE FROM auth_rate_windows').run(); // disposable fixture, reset the artificial exhaustion
    assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
    assert.equal(await count(DB,'operator_native_proof'),0);
+   assert.equal((await admin(owner)).status,403);
    assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.totp()})).status,403);
  });
  await t.test('credential challenge cannot cross a provisioning epoch change between password check and response',async()=>{
@@ -103,7 +117,9 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    assert.deepEqual((await owner.req('operator-capabilities')).data,{canEnroll:false,enrollmentPending:false,enrolled:true,hasFreshAssurance:true});
    assert.equal(await hasNativeOperatorProof(env,cfg,newSession),true);
    const fromJar=(b,url=base+'/admin/')=>new Request(url,{headers:{cookie:[...b.jar].map(([k,v])=>k+'='+v).join('; ')}});
-   assert.deepEqual(await resolveNativeOperatorAssurance(fromJar(owner),env),{subject:actor,sessionId:newSession.session.id});
+   const proof=await resolveNativeOperatorAssurance(fromJar(owner),env);
+   assert.equal(proof.subject,actor);assert.equal(proof.sessionId,newSession.session.id);
+   assert.equal(proof.expiresAt-proof.issuedAt,300000);
    assert.equal(await resolveNativeOperatorAssurance(fromJar(visitor),env),null);
    assert.equal(await resolveNativeOperatorAssurance(fromJar(owner,'https://other.example.test/admin/'),env),null);
    assert.equal(await resolveNativeOperatorAssurance(new Request(base+'/admin/'),env),null);
@@ -122,6 +138,39 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    await [first,second][responses.findIndex(r=>r.status===200)].req('sign-out',{});
    assert.equal(await count(DB,'auth_email_outbox'),0);
  });
+ await t.test('native owner dashboard is read-only, scope-bound, fresh and durably audited; no Access or enrollment bypass',async()=>{
+   assert.equal((await admin(visitor)).status,403);
+   assert.equal((await admin(browser(),'/api/super-admin/summary')).status,401);
+   assert.equal((await admin(owner,'/admin/',{}, {OPERATOR_MFA_MODE:'access'})).status,403);
+   assert.equal((await admin(owner,'/admin/',{}, {OPERATOR_MFA_MODE:'unknown'})).status,503);
+   assert.equal((await admin(owner,'/admin/',{}, {REQUIRE_CLOUDFLARE_ACCESS:'true'})).status,503);
+   const response=await admin(owner);assert.equal(response.status,200);
+   assert.match(response.headers.get('cache-control'),/no-store/);
+   const html=await response.text();assert.match(html,/Read-only owner summary/);
+   assert.doesNotMatch(html,/href="\/admin\/(customers|audit)\//);
+   assert.equal((await admin(owner,'/api/super-admin/summary')).status,200);
+   assert.equal((await opDb.prepare("SELECT COUNT(*) AS n FROM operator_audit_log WHERE reason='native_owner_proof_verified'").first()).n,2);
+   assert.equal(await count(opDb,'operator_grants'),0);
+   for(const path of ['/admin/customers/','/admin/audit/','/api/super-admin/customers','/api/super-admin/audit','/api/team/studios','/activate/team/'])assert.equal((await admin(owner,path)).status,403);
+   for(const path of ['/admin/mfa/verify','/admin/mfa/lock','/api/super-admin/operators/revoke','/api/team/studios'])assert.equal((await admin(owner,path,{method:'POST',body:'{}'})).status,403);
+   // An existing private Access grant is not a substitute for a native scope. No caller-supplied code/identity/receipt is accepted.
+   operatorEnv.OPERATOR_NATIVE_DASHBOARD_ENABLED='false';
+   assert.equal((await admin(owner)).status,403);
+   operatorEnv.OPERATOR_NATIVE_DASHBOARD_ENABLED='true';
+   await opDb.prepare("CREATE TRIGGER simulated_audit_failure BEFORE INSERT ON operator_audit_log WHEN NEW.reason='native_owner_proof_verified' BEGIN SELECT RAISE(ABORT,'fixture'); END;").run();
+   assert.equal((await admin(owner)).status,503);
+   await opDb.prepare('DROP TRIGGER simulated_audit_failure').run();
+   const proof=(await DB.prepare('SELECT issued_ms,expires_ms FROM operator_native_proof WHERE session_id=?').bind(newSession.session.id).first());
+   await opDb.prepare('UPDATE operator_native_dashboard_scopes SET granted_at=? WHERE subject=?').bind(proof.issued_ms+1,actor).run();
+   assert.equal((await admin(owner)).status,403);
+   await opDb.prepare('UPDATE operator_native_dashboard_scopes SET granted_at=? WHERE subject=?').bind(proof.issued_ms,actor).run();
+   await opDb.prepare('UPDATE operator_subjects SET active=0 WHERE subject=?').bind(actor).run();
+   assert.equal((await admin(owner)).status,403);
+   await opDb.prepare('UPDATE operator_subjects SET active=1 WHERE subject=?').bind(actor).run();
+   assert.equal((await admin(owner)).status,403);
+   assert.ok((await opDb.prepare('SELECT revoked_at FROM operator_native_dashboard_scopes WHERE subject=?').bind(actor).first()).revoked_at);
+   assert.equal((await opWorker.fetch(new Request('https://public.example/authorize-native-dashboard',{method:'POST',body:JSON.stringify({subject:actor,issuedAt:proof.issued_ms,expiresAt:proof.expires_ms})}),operatorEnv)).status,404);
+ });
  await t.test('unrelated sessions (including OAuth) and invalidated epochs cannot inherit assurance; deactivation and sign-out revoke',async()=>{
    const id=crypto.randomUUID();await DB.prepare('INSERT INTO session(id,expiresAt,token,createdAt,updatedAt,userId) VALUES(?,?,?,?,?,?)').bind(id,Date.now()+30_000,crypto.randomUUID(),Date.now(),Date.now(),actor).run();
    rotated={...newSession,session:{...newSession.session,id}};
@@ -129,6 +178,7 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    // Mutate only this fixture's DB: independently revoke on email and password changes while the login cookie is still valid.
    await DB.prepare('UPDATE user SET emailVerified=0 WHERE id=?').bind(actor).run();
    assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
+   assert.equal((await admin(owner,'/api/super-admin/summary')).status,401); // verified identity required
    await DB.prepare('UPDATE user SET emailVerified=1 WHERE id=?').bind(actor).run();
    assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
    const otpEpoch=(await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(actor).first()).epoch;

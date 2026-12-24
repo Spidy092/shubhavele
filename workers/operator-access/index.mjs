@@ -84,6 +84,40 @@ export function createOperatorAccessWorker({ nowFn = () => Date.now() } = {}) {
       const rawToken = extractSessionCookie(request.headers.get('cookie'));
       const sessionDigest = rawToken ? await sha256Hex(rawToken) : null;
 
+      // Service-binding only. The trusted application resolves the real Better Auth proof on each request.
+      // No cookie, code, reusable grant, or browser-supplied identity is accepted by this adapter.
+      if (request.method === 'POST' && url.pathname === '/authorize-native-dashboard') {
+        if (env.OPERATOR_NATIVE_DASHBOARD_ENABLED !== 'true' ||
+            !/^[A-Za-z0-9_-]{1,128}$/.test(env.OPERATOR_NATIVE_OWNER_ID || '')) {
+          return json({ error: 'operator_access_required' }, 403);
+        }
+        const body = await readJson(request);
+        const { subject, issuedAt, expiresAt } = body || {};
+        if (subject !== env.OPERATOR_NATIVE_OWNER_ID || !Number.isSafeInteger(issuedAt) ||
+            !Number.isSafeInteger(expiresAt) || issuedAt > now || expiresAt <= now || expiresAt - issuedAt > 5 * 60_000) {
+          return json({ error: 'operator_access_required' }, 403);
+        }
+        try {
+          // Scope and active subject are evaluated atomically by the same statement that records permission.
+          const result = await env.DB.prepare(`
+            INSERT INTO operator_audit_log(event_type,actor_subject,target_subject,action,reason,recorded_at)
+            SELECT 'authorize_allow',s.subject,s.subject,'dashboard.read','native_owner_proof_verified',?
+            FROM operator_subjects s JOIN operator_native_dashboard_scopes p ON p.subject=s.subject
+            WHERE s.subject=? AND s.role='super_admin' AND s.active=1 AND s.revoked_at IS NULL
+              AND s.mfa_enrolled_at IS NOT NULL AND s.mfa_enrolled_at<=? AND p.granted_at<=?
+              AND p.revoked_at IS NULL
+          `).bind(now,subject,issuedAt,issuedAt).run();
+          if (!result.success) return json({ error: 'operator_audit_unavailable' }, 503);
+          if (result.meta?.changes !== 1) {
+            await audit(env.DB,'authorize_deny',subject,subject,'dashboard.read','native_owner_scope_unavailable',now);
+            return json({ error: 'operator_access_required' }, 403);
+          }
+          return json({ subject, action: 'dashboard.read', expiresAt }, 200);
+        } catch {
+          return json({ error: 'operator_audit_unavailable' }, 503);
+        }
+      }
+
       if (request.method === 'POST' && url.pathname === '/authorize') {
         const body = await readJson(request);
         const subject = typeof body?.subject === 'string' && body.subject.length > 0 && body.subject.length <= 128 ? body.subject : null;
