@@ -9,6 +9,12 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
  const owner=env.STUDIO_EVALUATION_SUBJECT;
  if(typeof owner!=='string'||!owner.trim()||!request.headers.get('cookie'))return null;
  if(!/^\/(?:desk(?:\/|$)|api\/(?:session(?:\/|$)|team(?:\/|$)|studio-requests(?:\/|$)|studio-activation(?:\/|$)|studios(?:\/|$)|review(?:\/|$)|assignments(?:\/|$)|costing(?:\/|$)|directory(?:\/|$)|albums(?:\/|$)|events(?:\/|$))|review(?:\/|$)|albums(?:\/|$))/.test(url.pathname))return null;
+ const reviewEnabled=env.STUDIO_EVALUATION_REVIEW_ONLY==='enabled', apiReview=/^\/api\/review(?:\/|$)/.test(url.pathname);
+ const reviewPage=url.pathname==='/review/'||url.pathname==='/review';
+ const reviewAsset=['/review/client.js','/review/style.css'].includes(url.pathname);
+ if((apiReview||reviewPage)&&(!reviewEnabled||url.search!=='?evaluation=1'))return null;
+ if(reviewAsset&&(!reviewEnabled||url.search))return null;
+
  try {
    const actor=await identityResolver(request,env);
    if(actor?.subject!==owner)return null;
@@ -25,7 +31,7 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    const grant=await active();
    if(!grant)return null;
    if(request.method!=='GET'&&request.method!=='HEAD'&&(request.headers.get('origin')!==ORIGIN||request.headers.get('sec-fetch-site')==='cross-site'))return error(403);
-   if(/^\/api\/review(?:\/|$)/.test(url.pathname)){
+   if(apiReview){
      const token=/^Bearer (ps1_[a-f0-9]{64})$/.exec(request.headers.get('authorization')||'');
      if(!token)return error(401);
      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token[1]))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -34,6 +40,8 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    }
    // No self-service purchase, team or public event publishing in owner pilot.
    if(/^\/api\/(?:team|studio-requests|studio-activation|events)(?:\/|$)/.test(url.pathname))return error(404);
+   const createReview=request.method==='POST'&&/^\/api\/studios\/[^/]+\/galleries\/[^/]+\/grants$/.test(url.pathname);
+   if(createReview&&!reviewEnabled)return error(404);
    const shared=env.STUDIO_EVALUATION_SHARED_ALBUM_QUOTA==='enabled';
    if(shared){
      // This is an evaluation-only feature switch. Verify its own migration
@@ -56,13 +64,18 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/session'){
      const data=await result.json();
      if(data.subject!==owner||data.teamAdmin!==false||!Array.isArray(data.studios)||data.studios.length!==1||data.studios[0].id!==grant.studio_id)return error(503);
-     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false}}, {status:200,headers:result.headers});
+     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false,privateReview:reviewEnabled}}, {status:200,headers:result.headers});
    }
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/studios/'+grant.studio_id+'/galleries'&&url.searchParams.has('usage')){
      const data=await result.json();
      const counts=await db.prepare("SELECT (SELECT count(*) FROM photo_proofs WHERE studio_id=m.studio_id) AS storedPhotos,(SELECT count(*) FROM photo_proof_reservations WHERE studio_id=m.studio_id) AS reservedPhotos FROM photo_studio_memberships m WHERE m.studio_id=? AND m.subject=?").bind(grant.studio_id,owner).first();
      if(!data.allowance||!counts)return error(403);
      return Response.json({allowance:{...data.allowance,limitPhotos:grant.max_photos,...counts}}, {status:200,headers:result.headers});
+   }
+   if(createReview&&result.ok){
+     const data=await result.json();
+     if(!/^ps1_[a-f0-9]{64}$/.test(data.token||''))return error(503);
+     return Response.json({...data,reviewPath:'/review/?evaluation=1#review='+data.token},{status:result.status,headers:result.headers});
    }
    return result;
  } catch { return error(503); }
