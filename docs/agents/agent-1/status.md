@@ -14,3 +14,5 @@ Continue in /workspace/shubhavele on development/customer-platform. Base 1782343
 Agent 3 audit fixes and the full Studio queue reconciliation are recorded in the [independent retest handoff](../../phase0/evidence/agent-3-audit-remediation.md). Resume the 112-item Agent 1 queue with GUEST01 event status, scheduled offers, and renewal reminders.
 
 Shared integration cc1bfa2 combined 82b8540, e6bde6b and 83e9db7. Local customer suite 114 passed. Private pilot deployment and verification remain open. See deploy/customer-staging/PILOT.md.
+
+DEV-07 · 7fb730cca3569bed212fee438342c225664e0a60 keeps renewal warnings visible and distinguishes unknown save outcomes from confirmed changes followed by failed refresh. Local node --test tests/commerce-admin.test.mjs passed 2/2 including Chromium at five widths and network interruption fixtures. Acceptance remains open. Agent 4 owns integration, deployment and infrastructure. See integration-requests.md for TEST dependencies.

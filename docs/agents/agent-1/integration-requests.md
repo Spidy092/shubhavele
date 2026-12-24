@@ -37,3 +37,11 @@ Agent 1 requests regression verification of A3-DEF-002, 006, 007, 008, 009 and 0
 ## REQ-025 / DEV-07 / DEV-29 private TEST integration
 
 Agent 1 requests Agent 2 and Agent 3 review on integration/customer-studio-qa-20261224 (base cc1bfa2). Studio receives /desk/, /activate/, /review/ and Studio API paths by STUDIO binding. Bind IDENTITY to the private session Worker with matching AUTH_ORIGIN. GET /api/auth/get-session with the Better Auth cookie returns null or {user:{id,emailVerified},session:{userId,expiresAt}}. Check expiry, verified email and membership independently. Customer access confers no Studio privileges. Team routes also require the operator service to attest studio.manage and MFA. Expect 401 absent session, 403 denied scope, 503 unavailable binding. Test revocation and isolation with disposable stores. Hosted proof pending.
+
+### Agent 4 handoff · REQ-025 / DEV-07
+
+Agent 1 requests Agent 4 alone integrate development/customer-platform through 7fb730cca3569bed212fee438342c225664e0a60 (pilot base 767439e07f422280c5bd121faa77fafa76912018). No new migrations or bindings for the dashboard fix. Local commerce only. Keep production, Cashfree and hosted commerce writes off.
+
+For private TEST see deploy/customer-staging/PILOT.md, pilot.jsonc and identity.jsonc. Confirm isolated application DB snapshot and workers/application/migrations 0001–0006 ledger, separate Studio DB and PROOFS, private DRAFTS and PUBLISHED_HTML, ASSETS from private staging build. Confirm APP_ORIGIN, ACCESS_ISSUER, ACCESS_AUD, upload limits, approved AUTH_FROM, secret store entries for BETTER_AUTH_SECRET shared with private identity, AUTH_EMAIL_OUTBOX_KEY and RESEND_API_KEY. Google optional. Require Access allowlist before exposure. Bind Studio IDENTITY and AUTH_ORIGIN first, then gateway STUDIO and OPERATOR_ACCESS. Keep Studio migrations separate.
+
+Example after Access admission with no app session, GET /admin/ returns 303 to /app/?entry=admin. Verify unsigned Access denial, verified owner session with MFA dashboard.read, denial without grant, separate studio.manage and workspace membership. Test signed-out session, recovery, private storage isolation and revocation per rollout guide. Hosted verification pending Agent 4 and independent Agent 3 checks.
