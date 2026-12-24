@@ -97,3 +97,15 @@
   - Correction to `A3-DEF-002`: `x-robots-tag: noindex, nofollow` **IS** set on all tested routes. Open: `/robots.txt` leaks `.instabox.tech` sitemap, `/research/competitors/` serves HTTP 200, and **`A3-DEF-013`** (`/nonexistent-qa-check/` returns HTTP 200 soft 404).
 - **Customer reliability suite** (`qa/agent-3/customer/customer_reliability.test.mjs`): **`3/3` passed**.
 - **Exact `A3-ENV-002` repro:** HTTP + `<label><input type="file" webkitdirectory multiple></label>` hangs `setInputFiles(dir)` in both Chrome 158 & Chromium 159 (`about:blank` succeeds).
+
+---
+
+## Wave 6 Checkpoint — 2026-12-24 (UTC)
+
+- **Live customer-only production Worker (`2132a23`, deployed by Agent 4 as `b5e00d0a-0477-4be8-bd29-d4d3d712fdce`):** Non-destructive postflight verified PASS on `https://shubhavele.life` (`capabilities` `password:true,google:false`, `get-session` `null`, `live.shubhavele.life` host-fenced, `/api/templates` `checkoutEnabled:false`, `/admin/` `/desk/` `/desk/sign-in/` `/activate/` `/activate/team/` `/review/` `/research/competitors/` all `404 361B`, clean `robots.txt`/`sitemap.xml`, live `/app/` browser UI `Sign in` visible at 320/390/1440px with `0` overflow and CLS `0.0359–0.0512`). Manual owner email-inbox click-through remains unverified.
+- **Application completion branch pushed (`agent3/application-completion`, base `2132a23`, awaiting Agent 4 independent review):**
+  - `9c08e2d` — Production Super Admin + `OPERATOR_ACCESS` MFA Worker (disabled by default; Zero Trust optional; `tests/super-admin.workerd.test.mjs` `4/4 PASS`).
+  - `4c0b756` — Studio `desk.mjs` fixes for `A3-DEF-019` (`operations.browser.cjs` `1/1 PASS`) and `A3-ENV-002` (`worker-browser.cjs` `5/5 PASS`).
+  - `11ef966` — `tests/guest-naadu.spec.ts` WebKit `blob:http://127.0.0.1:` filter (`A3-DEF-014`, `3/3` browsers PASS) + `public/app/studio.css` `.studio-wordmark` `320px` 200% zoom fix (`0px` overflow).
+- **Defects summary (`docs/agents/agent-3/defects.csv`, 22 rows):** `16` Closed, `4` Fixed in branch awaiting Agent 4 review (`A3-DEF-014`, `A3-DEF-015`, `A3-DEF-019`, `A3-ENV-002`), `2` Open (`A3-DEF-016` P0 narrowed to Studio/Super Admin pending deploy; `A3-DEF-020` P3 clarified as `STUDIO_PROOF_ALLOWANCE=enabled` deploy requirement).
+- See [wave6-postflight-and-handoff.md](wave6-postflight-and-handoff.md) for full evidence.
