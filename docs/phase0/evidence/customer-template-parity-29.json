@@ -1,0 +1,1142 @@
+{
+  "sourceCommit": "1388791fc37ce9b24d42e05c75fae2c6b0bf8aee",
+  "registryBlob": "06c7c030f16d03da3a0021882eea4607e269c9c3",
+  "rendererBlob": "1cacc9024f2a23310874b96131db51d0af474658",
+  "themeBlob": "9d7db1a86366d849b96f08abd22a74b9cab65664",
+  "rows": [
+    {
+      "id": "bengaluru-in-bloom",
+      "name": "Bengaluru in Bloom",
+      "category": "wedding",
+      "demoSha": "ba6e84796ddd1df4ba2a89806622626edd1a73d2",
+      "sourceSha": "5b62e9cc9761cff795bca4d55c3c12ccd5e5ece1",
+      "opening": {
+        "type": "threshold",
+        "label": "Open invitation",
+        "duration": 1200
+      },
+      "scene": "The wedding of",
+      "declaredSceneInteractions": "Botanical Garden Gates, seal/lotus threshold, miniature scene and programme choreography; wishes",
+      "sourceMarkers": [
+        [
+          "data-bloom-open",
+          89
+        ],
+        [
+          "data-bloom-wishes",
+          212
+        ]
+      ],
+      "sourceRisk": "artistically authored Gate/Lotus/Seal/Miniature modules and generated fictional portraits; custom template parse with event/note model",
+      "hero": "/art/bengaluru-in-bloom.webp",
+      "heroRights": "Grouped registry entries: generated fictional artwork, commercial/likeness terms review.",
+      "sourceFormat": "custom parse",
+      "riskMarker": {
+        "line": 4,
+        "sourceKind": "custom/demo data model, not a literal"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "blush-minimal",
+      "name": "Blush Minimal",
+      "category": "wedding",
+      "demoSha": "a0367b585c173ed67d749df807150a8ce43b58cc",
+      "sourceSha": "9394f2337df248f67d947a806f010aa4bf7931d5",
+      "opening": {
+        "type": "jasmine",
+        "label": "Open the invitation",
+        "duration": 900,
+        "hint": "Tap to open the bloom",
+        "cardLine": "Saturday, 5 June 2027, Mumbai"
+      },
+      "scene": "The blush bloom",
+      "declaredSceneInteractions": "Bloom cover, unfurling petals and pointer drift, scroll-drawn stem, monogram, programme/dress palette",
+      "sourceMarkers": [
+        [
+          "data-bm-bloom-stage",
+          281
+        ],
+        [
+          "data-bm-petal",
+          84
+        ]
+      ],
+      "sourceRisk": "fixed date and sample couple caption/thanks",
+      "hero": "/art/blush-minimal.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 384,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "chandni-mahal-3d",
+      "name": "Chandni Mahal 3D",
+      "category": "wedding",
+      "demoSha": "382f82d93a37570a0eba52680759ca8976274291",
+      "sourceSha": "6d89a2f6db679a3d858aaa2860ea9a822854b3b1",
+      "opening": {
+        "type": "card-3d",
+        "label": "Open the invitation",
+        "duration": 900,
+        "hint": "Drag the card to tilt it — tap to open"
+      },
+      "scene": "The moonlit palace",
+      "declaredSceneInteractions": "Moonlit palace windows and rising moon, drag-tilt/spine leaf turn, three evening cards",
+      "sourceMarkers": [
+        [
+          "data-cm-card-stage",
+          133
+        ],
+        [
+          "data-cm-moon",
+          112
+        ]
+      ],
+      "sourceRisk": "fixed inside date and band note names",
+      "hero": "/art/chandni-mahal-3d.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 147,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "cinematic-night",
+      "name": "Cinematic Night",
+      "category": "wedding",
+      "demoSha": "01a753c821fe1a3d4c72c39ce47ce2bd67863a44",
+      "sourceSha": "4013cabfe7a259ea9e7730b2f1a551fc351521e3",
+      "opening": {
+        "type": "threshold",
+        "label": "Enter the premiere",
+        "duration": 1000,
+        "hint": "Tap to part the curtain",
+        "cardLine": "Sunday, 18 April 2027, Bengaluru"
+      },
+      "scene": "The premiere begins",
+      "declaredSceneInteractions": "Curtain premiere, film window, credit-roll close, timeline and dress",
+      "sourceMarkers": [
+        [
+          "data-curtain",
+          20
+        ],
+        [
+          "data-credit-roll",
+          30
+        ]
+      ],
+      "sourceRisk": "fixed hero names/time and closing names",
+      "hero": "/art/cinematic-night.webp",
+      "heroRights": "No exact hero-path registry row found; investigate provenance.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 22,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "classic-ivory",
+      "name": "Classic Ivory",
+      "category": "wedding",
+      "demoSha": "a612147eddb96ab6701f0fb23c777b28445d1047",
+      "sourceSha": "f0882d15d0a0f576df2ba6cb15753a2560bb13f8",
+      "opening": {
+        "type": "book",
+        "label": "Open the invitation",
+        "duration": 900,
+        "hint": "Tap to open the paper",
+        "cardLine": "Sunday, 25 April 2027, Kochi"
+      },
+      "scene": "The broadsheet front page",
+      "declaredSceneInteractions": "Ink-drawn broadsheet, drag corner page-peel, scroll page turns, stained-glass light",
+      "sourceMarkers": [
+        [
+          "data-ci-folio-stage",
+          172
+        ],
+        [
+          "data-ci-page",
+          256
+        ]
+      ],
+      "sourceRisk": "fixed dates and Kochi gathering text",
+      "hero": "/art/classic-ivory.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 99,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "deepa-muhurtham",
+      "name": "Deepa Muhurtham",
+      "category": "wedding",
+      "demoSha": "ccb5e0d4a2eef6b48775090a055f404398e2c308",
+      "sourceSha": "6dfe426bcd91f1f04da7e8729deda6c0fc179a44",
+      "opening": {
+        "type": "lamps",
+        "label": "Light the lamp",
+        "duration": 700
+      },
+      "scene": "A hand-drawn brass lamp lights a patterned courtyard, opening into a cream wedding invitation with a mango-leaf canopy.",
+      "declaredSceneInteractions": "Drag lamp/light entrance; event modal, clock, gallery, family lamp and petal blessing",
+      "sourceMarkers": [
+        [
+          "data-aa-drag",
+          58
+        ],
+        [
+          "data-aa-event-modal",
+          119
+        ]
+      ],
+      "sourceRisk": "template demo data and fixed gate/venue/story, owner-reference art must stay scoped",
+      "hero": "/art/deepa-muhurtham.webp",
+      "heroRights": "Project illustration; the current hero thumbnail incorporates the separately authorized reference ornaments. No reference photographs used.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 90,
+        "sourceKind": "custom/demo data model, not a literal"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "deepotsav",
+      "name": "Deepotsav",
+      "category": "wedding",
+      "demoSha": "6b407521fefed2086da483e334f8e1f2083dfc18",
+      "sourceSha": "ae83e2926c1dd20519d4b870f5df61feb0d0692e",
+      "opening": {
+        "type": "lamps",
+        "label": "Light the diyas",
+        "duration": 1000,
+        "hint": "Tap to light the first diya",
+        "cardLine": "Sunday, 14 February 2027, Varanasi"
+      },
+      "scene": "The ghats light up",
+      "declaredSceneInteractions": "Ghat lamps lit by tap/drag/focus, 18 diyas, sky monogram, fictional sample personaliser",
+      "sourceMarkers": [
+        [
+          "data-deep-scene",
+          52
+        ],
+        [
+          "data-diya",
+          54
+        ]
+      ],
+      "sourceRisk": "fixed hero names, 7 PM and monogram",
+      "hero": "/art/deepotsav.webp",
+      "heroRights": "No exact hero-path registry row found; investigate provenance.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 45,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "emerald-arch",
+      "name": "Emerald Arch",
+      "category": "wedding",
+      "demoSha": "c53e2da64b79a06c25895aece7452281736f6ecc",
+      "sourceSha": "2112815c19ae68302c177b0c8e99f89ee2390944",
+      "opening": {
+        "type": "peacock-arch",
+        "label": "Open the arch",
+        "duration": 900,
+        "hint": "Drag the arch panels apart"
+      },
+      "scene": "The peacock arch",
+      "declaredSceneInteractions": "Peacock arch gate, flip card, gold scratch, tilted carousel, blessing",
+      "sourceMarkers": [
+        [
+          "data-scratch-card",
+          307
+        ],
+        [
+          "data-ea-gallery-carousel",
+          470
+        ]
+      ],
+      "sourceRisk": "fixed year in graphic/date label and sample wishes",
+      "hero": "/art/emerald-arch.webp",
+      "heroRights": "Original procedural artwork; fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 206,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "ivory-editorial",
+      "name": "Ivory Editorial",
+      "category": "wedding",
+      "demoSha": "66b9084032125ffa0d242fa479ef441b81ed5b1e",
+      "sourceSha": "87b44c5e3bdac4a0b267e8ef402b4280d30cdd66",
+      "opening": {
+        "type": "book",
+        "label": "Open the issue",
+        "duration": 900,
+        "hint": "Tap to open the cover",
+        "cardLine": "Sunday, 7 March 2027, New Delhi"
+      },
+      "scene": "The wedding issue",
+      "declaredSceneInteractions": "Wedding-issue page peel, ink, ticker, editorial timeline/dress, sample personaliser",
+      "sourceMarkers": [
+        [
+          "data-page",
+          32
+        ],
+        [
+          "data-ticker",
+          35
+        ]
+      ],
+      "sourceRisk": "fixed hero date/venue, names and ticker",
+      "hero": "/art/ivory-editorial.webp",
+      "heroRights": "No exact hero-path registry row found; investigate provenance.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 30,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "kalyanam",
+      "name": "Kalyanam",
+      "category": "wedding",
+      "demoSha": "3c963aff227809c494cfc489ef9a7c034ccaf719",
+      "sourceSha": "7d5d750b36bd6cd46dd11845002bb742cdaa4f4f",
+      "opening": {
+        "type": "kolam",
+        "label": "Open the invitation",
+        "duration": 900,
+        "hint": "Tap to begin the arc"
+      },
+      "scene": "The wedding arc",
+      "declaredSceneInteractions": "Kolam gate and turmeric wash, gathered petals, Haldi arc and Muhurtham bloom",
+      "sourceMarkers": [
+        [
+          "data-ky-cover",
+          78
+        ],
+        [
+          "data-ky-muhurtham-bloom",
+          263
+        ]
+      ],
+      "sourceRisk": "fixed sample wishes and closing names",
+      "hero": "/art/kalyanam.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 380,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "kankotri",
+      "name": "Kankotri",
+      "category": "wedding",
+      "demoSha": "a1161ada3b556993ff5af46b2d0f68591e4baad8",
+      "sourceSha": "b8bf99aa0fc9ab6d4dd278e05944b9cbabfa1d84",
+      "opening": {
+        "type": "envelope",
+        "label": "Open the letter",
+        "duration": 720,
+        "hint": "Drag the fold, or tap to open",
+        "cardLine": "Sunday, 21 February 2027, Ahmedabad"
+      },
+      "scene": "The folded letter",
+      "declaredSceneInteractions": "Folded letter cover, drag fold, opening, itinerary and wish note",
+      "sourceMarkers": [
+        [
+          "data-kan-cover",
+          39
+        ],
+        [
+          "data-kan-open",
+          42
+        ]
+      ],
+      "sourceRisk": "fixed city and sample names in intro/wish",
+      "hero": "/art/kankotri-couple.webp",
+      "heroRights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 33,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "little-moon",
+      "name": "Little Moon",
+      "category": "baby-shower",
+      "demoSha": "9d204108ac96a0d97a8d43beba4c088864d7f197",
+      "sourceSha": "3750476b407f750f055823efdc5ac49ccc6cd3de",
+      "opening": {
+        "type": "clouds",
+        "label": "Lift the clouds",
+        "cover": "/art/little-moon-cloud-cover.webp",
+        "duration": 650
+      },
+      "scene": "The moon garden",
+      "declaredSceneInteractions": "Cloud lift, countdown stars, story milestones, midnight scratch, gallery lightbox",
+      "sourceMarkers": [
+        [
+          "data-opening-art",
+          89
+        ],
+        [
+          "data-scratch-card",
+          253
+        ]
+      ],
+      "sourceRisk": "demo child/family/venue and old demo contact/footer",
+      "hero": "/art/baby-shower.webp",
+      "heroRights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 461,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "lotus-lights",
+      "name": "Lotus Lights",
+      "category": "wedding",
+      "demoSha": "7a43cfbaaf6f8ce7fdfeb027e9b33d70d820e4b2",
+      "sourceSha": "5eb9c74648fa61f607b0eced2f9e1b502940c673",
+      "opening": {
+        "type": "lamps",
+        "label": "Light the lamps",
+        "duration": 1000,
+        "hint": "Tap to light, then drag to turn"
+      },
+      "scene": "Lotus at dusk",
+      "declaredSceneInteractions": "Lotus pond lamp lighting/flip, floating story cards, silver-aqua scratch, gallery then countdown",
+      "sourceMarkers": [
+        [
+          "data-ll-cover",
+          90
+        ],
+        [
+          "data-scratch-card",
+          191
+        ]
+      ],
+      "sourceRisk": "fixed sample wishes and named blessing",
+      "hero": "/art/lotus-lights.webp",
+      "heroRights": "Fictional demo art. Provenance unverified; review applicable terms and third-party resemblance before commercial distribution.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 423,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "mallige-morning",
+      "name": "Mallige Morning",
+      "category": "wedding",
+      "demoSha": "d6a4d7fda08d35816f78e6f1f3b9df8bdefd8fe6",
+      "sourceSha": "630dc7780f7d318a8ff3aed039569419ca8f426f",
+      "opening": {
+        "type": "jasmine",
+        "label": "Part the jasmine",
+        "duration": 1000,
+        "hint": "Brush the jasmine sideways"
+      },
+      "scene": "With love",
+      "declaredSceneInteractions": "Jasmine pull, morning dial, programme, gallery viewer, jasmine scratch and blessings",
+      "sourceMarkers": [
+        [
+          "data-mallige-pull",
+          66
+        ],
+        [
+          "data-mallige-dial",
+          82
+        ]
+      ],
+      "sourceRisk": "named scratch/wishes and sample floral note",
+      "hero": "/art/mallige-morning.webp",
+      "heroRights": "Fictional demo art. Provenance unverified; review applicable terms and third-party resemblance before commercial distribution.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 170,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "marigold-courtyard",
+      "name": "Marigold Courtyard",
+      "category": "wedding",
+      "demoSha": "24cc0ce00f5abdc32ad026fe8cf3bd17b7fe8444",
+      "sourceSha": "94dba6d75621b9eeeaf21d5dc12d06f0c489054a",
+      "opening": {
+        "type": "garlands",
+        "label": "Lift the marigolds",
+        "duration": 1000,
+        "hint": "Swipe up to lift the garlands"
+      },
+      "scene": "The marigold courtyard",
+      "declaredSceneInteractions": "Lift garland curtain, flip, sunburst countdown, scratch and lightbox",
+      "sourceMarkers": [
+        [
+          "data-mc-cover",
+          87
+        ],
+        [
+          "data-scratch-card",
+          247
+        ]
+      ],
+      "sourceRisk": "sample names/hashtag in wishes and closing",
+      "hero": "/art/marigold-courtyard.webp",
+      "heroRights": "Fictional demo art. Provenance unverified; review applicable terms and third-party resemblance before commercial distribution.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 529,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "midnight-groove",
+      "name": "Midnight Groove",
+      "category": "new-year",
+      "demoSha": "d3f640ab2974682ba13f75f95f0f5193cf6eff40",
+      "sourceSha": "69ec7d5738a007ab224318f432d87bf7a5ff7713",
+      "opening": {
+        "type": "vinyl",
+        "label": "Open invitation",
+        "duration": 1750
+      },
+      "scene": "New Year’s Eve",
+      "declaredSceneInteractions": "Vinyl sleeve/record choreography, programme track sequence, artist/event, fireworks and editable demo record",
+      "sourceMarkers": [
+        [
+          "data-groove",
+          34
+        ],
+        [
+          "data-motion-skip",
+          51
+        ]
+      ],
+      "sourceRisk": "custom Groove schema has host/artist/language/timed tracks and demo editor; not represented by canonical draft",
+      "hero": "/art/midnight-groove.webp",
+      "heroRights": "Grouped registry entries: generated fictional artwork, commercial/likeness terms review.",
+      "sourceFormat": "custom parse",
+      "riskMarker": {
+        "line": 17,
+        "sourceKind": "custom/demo data model, not a literal"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "mysuru-royal",
+      "name": "Mysuru Royal",
+      "category": "wedding",
+      "demoSha": "63b1fd459197a826feb98e0f68a6c436b681d120",
+      "sourceSha": "ce1ccd48c5d5976b568b0d1b27572c354a7e350b",
+      "opening": {
+        "type": "doors",
+        "label": "Enter the courtyard",
+        "duration": 850,
+        "hint": "Swipe across the doors"
+      },
+      "scene": "The courtyard",
+      "declaredSceneInteractions": "Palace gate doors, framed countdown, gold foil scratch, editorial programme, lightbox",
+      "sourceMarkers": [
+        [
+          "data-scene",
+          86
+        ],
+        [
+          "data-scratch-card",
+          153
+        ]
+      ],
+      "sourceRisk": "fixed venue fallback and sample programmeNotes",
+      "hero": "/art/wedding.webp",
+      "heroRights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 30,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "naadu",
+      "name": "Naadu",
+      "category": "wedding",
+      "demoSha": "188fa4837f66bf55aba4d88bb7e54f6f6dba7f18",
+      "sourceSha": "7622fd62eb92261dfbf57269a68a0dd7ee99a8ed",
+      "opening": {
+        "duration": 900,
+        "hint": "Tap the ticket to punch it",
+        "label": "Punch the ticket",
+        "type": "envelope"
+      },
+      "scene": "The blue train home",
+      "declaredSceneInteractions": "Punch ticket tear, scroll train, bus cord/date, chai sip, foil scratch and carousel/lightbox",
+      "sourceMarkers": [
+        [
+          "data-na-ticket-stage",
+          163
+        ],
+        [
+          "data-na-chai",
+          450
+        ]
+      ],
+      "sourceRisk": "fixed names/venues/dates/four events and bus pixels",
+      "hero": "/art/naadu.webp",
+      "heroRights": "Fictional demo artwork; original procedural art, no third-party source.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 250,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "nam-mane",
+      "name": "Nam Mane",
+      "category": "housewarming",
+      "demoSha": "bcc933f135977fb641e6898861adf816d81fa573",
+      "sourceSha": "6fcaf069c5f4097f875dddf00c2ac3a80e9687c1",
+      "opening": {
+        "type": "threshold",
+        "label": "Ring the doorbell",
+        "duration": 650
+      },
+      "scene": "The doorway",
+      "declaredSceneInteractions": "Teak doorway ring/open/flip, knocker countdown, brass scratch, home story/lightbox",
+      "sourceMarkers": [
+        [
+          "data-nm-cover",
+          82
+        ],
+        [
+          "data-scratch-card",
+          305
+        ]
+      ],
+      "sourceRisk": "sample names/home in wishes and blessing",
+      "hero": "/art/housewarming.webp",
+      "heroRights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 497,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "panna",
+      "name": "Panna",
+      "category": "wedding",
+      "demoSha": "034a1280189fc2f66009995ad4a9e9d61174f008",
+      "sourceSha": "c846c1349527e7b821ccaf56a5c65063e2756eaa",
+      "opening": {
+        "type": "card-3d",
+        "label": "Turn the emerald",
+        "hint": "Drag across the frame or use its controls.",
+        "duration": 250
+      },
+      "scene": "The emerald portrait",
+      "declaredSceneInteractions": "Emerald portrait turn with drag/controls, event and wish message",
+      "sourceMarkers": [
+        [
+          "data-panna-turn",
+          45
+        ],
+        [
+          "data-panna-stone",
+          40
+        ]
+      ],
+      "sourceRisk": "fixed sample names in gemstone message",
+      "hero": "/art/panna.webp",
+      "heroRights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 48,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "peacock-hall-3d",
+      "name": "Peacock Hall 3D",
+      "category": "wedding",
+      "demoSha": "8487a9068486c579c533401dd9ba43120abc4ed1",
+      "sourceSha": "05deee883e07b3bdedf232fd4540682bd7fb764e",
+      "opening": {
+        "type": "card-3d",
+        "label": "Open the peacock card",
+        "duration": 900,
+        "hint": "Drag to tilt and spin the card"
+      },
+      "scene": "The peacock hall",
+      "declaredSceneInteractions": "Interactive tilt/spin 3D card, gallery first, countdown ring, scratch and lightbox",
+      "sourceMarkers": [
+        [
+          "data-ph-card-stage",
+          122
+        ],
+        [
+          "data-ph-spin",
+          169
+        ]
+      ],
+      "sourceRisk": "fixed sample names in wish message",
+      "hero": "/art/peacock-hall-3d.webp",
+      "heroRights": "Original procedural artwork; fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 430,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "petal-post",
+      "name": "Petal Post",
+      "category": "wedding",
+      "demoSha": "0868560720461cf0e9c96db49c6fa9ee2756c3ae",
+      "sourceSha": "82e9f3120fb70f5324450ccfcf1f0c19496b2612",
+      "opening": {
+        "cardLine": "See you at the wedding",
+        "duration": 1000,
+        "hint": "Rub the gold foil to reveal the card",
+        "label": "Unseal the letter",
+        "type": "envelope"
+      },
+      "scene": "A letter sealed with love",
+      "declaredSceneInteractions": "Rose envelope flap and letter slide, book peel, venue scratch, postmark countdown and stamped photos",
+      "sourceMarkers": [
+        [
+          "data-pp-cover",
+          89
+        ],
+        [
+          "data-scratch-card",
+          251
+        ]
+      ],
+      "sourceRisk": "sample names/hashtag in postcards and closing",
+      "hero": "/art/petal-post.webp",
+      "heroRights": "Fictional demo art. Provenance unverified; review applicable terms and third-party resemblance before commercial distribution.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 545,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "rajdwar",
+      "name": "Rajdwar",
+      "category": "wedding",
+      "demoSha": "383be02e6fcba5e14464654eee03dfce11c09937",
+      "sourceSha": "3d5d7b66e7c278836ea8febd9a06f1afbe397a6c",
+      "opening": {
+        "type": "doors",
+        "label": "Walk through the gate",
+        "duration": 1000,
+        "hint": "Tap to enter the palace",
+        "cardLine": "Saturday, 20 November 2027, Jaipur"
+      },
+      "scene": "The palace gatehouse",
+      "declaredSceneInteractions": "3D palace doorway, drag step-through, scroll dusk-to-night and room transitions",
+      "sourceMarkers": [
+        [
+          "data-rj-gate-stage",
+          166
+        ],
+        [
+          "data-rj-walk-section",
+          218
+        ]
+      ],
+      "sourceRisk": "sample couple caption and palace fallback",
+      "hero": "/art/rajdwar.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 405,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "royal-nikah-emerald",
+      "name": "Royal Nikah Emerald",
+      "category": "wedding",
+      "demoSha": "c9a8eac39abdbac95f16590103e2d4da357a7ce9",
+      "sourceSha": "562cb6895cbd8d0b1da71e80733ec5058dc6faeb",
+      "opening": {
+        "type": "doors",
+        "label": "Open the invitation",
+        "duration": 900,
+        "hint": "Tap to open the arch"
+      },
+      "scene": "The emerald arch",
+      "declaredSceneInteractions": "Arch-door cover, gold calligraphy and monogram, lattice lighting by section, programme",
+      "sourceMarkers": [
+        [
+          "data-rne-arch-stage",
+          154
+        ],
+        [
+          "data-rne-lattice",
+          170
+        ]
+      ],
+      "sourceRisk": "fixed sample names in closing and venue",
+      "hero": "/art/royal-nikah-emerald.webp",
+      "heroRights": "Fictional demo art. No text in image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 422,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "sealed-in-gold",
+      "name": "Sealed in Gold",
+      "category": "wedding",
+      "demoSha": "290993fb9dd610861b4a1901ec1a3c091848388d",
+      "sourceSha": "c964a0e73c8ea4bf3fcd97579412afba67815ccd",
+      "opening": {
+        "type": "wax-seal",
+        "label": "Crack the gold seal",
+        "duration": 850,
+        "hint": "Rub the seal to crack it open"
+      },
+      "scene": "The gold seal",
+      "declaredSceneInteractions": "Wax-seal gatefold, crack/rub, crimson scratch, letters timeline and gold gallery",
+      "sourceMarkers": [
+        [
+          "data-sig-cover-open",
+          150
+        ],
+        [
+          "data-scratch-card",
+          223
+        ]
+      ],
+      "sourceRisk": "fixed sample names in scratch/wishes and prefilled wish",
+      "hero": "/art/sealed-in-gold.webp",
+      "heroRights": "Original procedural artwork; fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 219,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "silk-and-kolam",
+      "name": "Silk & Kolam",
+      "category": "wedding",
+      "demoSha": "057bdf8d673ba571c4f05acf11ae493c9706566a",
+      "sourceSha": "5c72307f3aca230aa0639f6efacbe120a75dcfca",
+      "opening": {
+        "duration": 1000,
+        "hint": "Drag to trace the kolam",
+        "label": "Trace the kolam",
+        "type": "kolam"
+      },
+      "scene": "The wedding doorstep",
+      "declaredSceneInteractions": "Trace kolam entrance, doorstep flip, drawn-step story, gold-on-wine scratch and swatch gallery",
+      "sourceMarkers": [
+        [
+          "data-sk-cover",
+          87
+        ],
+        [
+          "data-scratch-card",
+          275
+        ]
+      ],
+      "sourceRisk": "sample names/hashtag in notes",
+      "hero": "/art/silk-and-kolam.webp",
+      "heroRights": "Fictional demo art. Provenance unverified; review applicable terms and third-party resemblance before commercial distribution.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 626,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "temple-doors",
+      "name": "Temple Doors",
+      "category": "wedding",
+      "demoSha": "cb37713265c1031069f27b0654a38d65745e5860",
+      "sourceSha": "560e3e2ac95103fc0e8699e917f33728934bfde5",
+      "opening": {
+        "type": "temple-doors",
+        "label": "Part the temple doors",
+        "duration": 900,
+        "hint": "Drag the doors apart"
+      },
+      "scene": "The temple doors",
+      "declaredSceneInteractions": "Part temple doors/flip, story then venue, brass-sandstone muhurtham scratch and lightbox",
+      "sourceMarkers": [
+        [
+          "data-td-cover",
+          82
+        ],
+        [
+          "data-scratch-card",
+          295
+        ]
+      ],
+      "sourceRisk": "sample ceremony/venue schedules and footer",
+      "hero": "/art/temple-doors.webp",
+      "heroRights": "Original procedural artwork; fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 510,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "thiruvathira",
+      "name": "Thiruvathira",
+      "category": "wedding",
+      "demoSha": "a3c9de6ec7b8eec60cd92dbe321737d21d866c6b",
+      "sourceSha": "17e519d028d8eeb7d433996f1cbf447708040206",
+      "opening": {
+        "type": "envelope",
+        "label": "Pull the temple bell rope",
+        "hint": "Pull the rope to unroll the scroll",
+        "duration": 660
+      },
+      "scene": "A temple bell in Thrissur",
+      "declaredSceneInteractions": "Temple bell rope unroll, temple scroll, countdown, courtyard lightbox and wish",
+      "sourceMarkers": [
+        [
+          "data-thv-rope",
+          35
+        ],
+        [
+          "data-thv-gallery",
+          104
+        ]
+      ],
+      "sourceRisk": "fixed date/place/name text and gallery captions",
+      "hero": "/art/thiruvathira-couple.webp",
+      "heroRights": "Fictional demo artwork. Not an actual couple, venue photograph, or competitor image.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 33,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    },
+    {
+      "id": "woodland-birthday",
+      "name": "Woodland Birthday",
+      "category": "birthday",
+      "demoSha": "b123b1dacc66788660a0f1f866df363a38d6ed4d",
+      "sourceSha": "5efdb430065dd4d5a4bd28d54813177544a8c1b6",
+      "opening": {
+        "type": "book",
+        "label": "Turn the page",
+        "duration": 650
+      },
+      "scene": "The woodland",
+      "declaredSceneInteractions": "Book chapter opening, wood countdown, fox-trail milestones, leaf scratch and gallery/lightbox",
+      "sourceMarkers": [
+        [
+          "data-chapter-opening",
+          68
+        ],
+        [
+          "data-scratch-card",
+          296
+        ]
+      ],
+      "sourceRisk": "fixed child name, age, venue and sample birthday wishes",
+      "hero": "/art/birthday.webp",
+      "heroRights": "Review applicable OpenAI terms and third-party resemblance before commercial distribution. Fictional demo art.",
+      "sourceFormat": "standard template",
+      "riskMarker": {
+        "line": 378,
+        "sourceKind": "specific literal/legacy marker"
+      },
+      "genericRenderer": {
+        "v1": "static palette/ornament, canonical text/photos and visible sections",
+        "v4": "same static content plus enabled-only anchors when explicitly pinned",
+        "originalSceneParity": "not established; specific motion absent",
+        "activation": "no new scene version in main"
+      }
+    }
+  ]
+}
