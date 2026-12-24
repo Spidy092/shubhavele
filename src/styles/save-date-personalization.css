@@ -1,0 +1,25 @@
+/* Product controls remain separate from the original illustrated guest scene. */
+.svt-personalize{width:min(100%,860px);margin:0 auto 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.svt-personalize-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.svt-personalize .svt-edit-open{border-color:#d2b7ac;color:#ffdeb1;font-weight:700}
+.svt-reset{background:none;min-height:44px;color:#f6f2eb;border:0;text-decoration:underline;text-underline-offset:.22em;padding:8px 12px}
+.svt-edit-status{font-size:.78rem;color:#c9babb;line-height:1.45;margin:0}
+.svt-edit-dialog{width:min(100% - 24px,480px);max-height:calc(100dvh - 24px);padding:0;border:1px solid #927486;border-radius:12px;color:#f6f2eb;background:#241c26;box-shadow:0 12px 50px #0008;overflow:auto}
+.svt-edit-dialog::backdrop{background:#100c13c9}
+.svt-edit-dialog form{display:flex;flex-direction:column}
+.svt-edit-heading,.svt-edit-fields,.svt-edit-actions{padding:16px 20px}
+.svt-edit-heading h2{font-size:clamp(2.25rem,6vw,3rem);margin:6px 0 8px}
+.svt-edit-heading p:not(.svt-eyebrow){font-size:.83rem;color:#e2d6d2;line-height:1.5}
+.svt-edit-fields{display:grid;gap:6px;border-top:1px solid #765b68;border-bottom:1px solid #765b68}
+.svt-edit-fields label{font-size:.83rem;color:#f6f2eb;font-weight:650;line-height:1.4}
+.svt-edit-fields input{width:100%;min-width:0;min-height:44px;background:#1a131d;color:#f6f2eb;border:1px solid #bb9da3;border-radius:5px;padding:8px 10px;margin:0 0 4px;color-scheme:dark;font-family:'DM Sans Variable','Noto Sans Kannada',Arial,sans-serif}
+.svt-edit-fields input:focus-visible{outline:2px solid #ffd994;outline-offset:3px}
+.svt-edit-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;position:sticky;bottom:0;background:#241c26}
+.svt-edit-error{color:#ffc9b7;font-size:.83rem;overflow-wrap:anywhere}
+.svt-preview-city{margin:6px 0 0;color:#f6e0c8;font:500 .9rem/1.4 'DM Sans Variable','Noto Sans Kannada',Arial,sans-serif;overflow-wrap:anywhere}
+.svt-scene[data-svt-personalized] #wedding-date{font-family:'Cormorant Garamond Variable','Noto Sans Kannada',Georgia,serif}
+.svt-scene[data-svt-long-names] #wedding-date{font-size:clamp(1.65rem,3.7vw,2.65rem);line-height:1.12;letter-spacing:-.025em}
+.svt-scene[data-svt-personalized] [data-svt-art-names]{display:block;max-width:100%;font-family:'Cormorant Garamond Variable','Noto Sans Kannada',Georgia,serif;overflow-wrap:anywhere}
+.svt-scene[data-svt-art-small] [data-svt-art-names]{font-size:clamp(1.25rem,3.7vw,2.9rem)}
+.svt-scene[data-svt-art-compact] [data-svt-art-names]{display:none}
+@media(max-width:680px){.svt-personalize{margin-bottom:10px}.svt-edit-heading,.svt-edit-fields,.svt-edit-actions{padding:12px 14px}.svt-edit-actions>*{flex:1}}

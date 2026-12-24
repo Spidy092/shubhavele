@@ -3,8 +3,10 @@ import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
 import SaveDateRose from '../../components/SaveDateRose.astro';
 import SaveDateCinema from '../../components/SaveDateCinema.astro';
+import SaveDatePersonalization from '../../components/SaveDatePersonalization.astro';
 import { saveDates, saveDateExample, type SaveDateDesign } from '../../lib/save-dates';
 import '../../styles/save-date.css';
+import '../../styles/save-date-personalization.css';
 
 export function getStaticPaths() {
   return saveDates.map((design) => ({ params: { id: design.id }, props: { design } }));
@@ -26,6 +28,7 @@ const example = saveDateExample;
         <p class="svt-eyebrow">{design.category} · Save the Date</p>
         <h1>{design.name}</h1>
       </div>
+      <SaveDatePersonalization />
       <article class="svt-scene" data-save-date-scene data-duration={design.durationMs} aria-label={`${design.name} preview`}>
         <div class:list={['svt-art', { 'svt-art--cinema': design.art === 'bloom' }]} aria-hidden="true">
           {design.art === 'bloom' ? <SaveDateRose /> : <SaveDateCinema design={design} />}
@@ -34,7 +37,8 @@ const example = saveDateExample;
           <div class="svt-details">
             <p class="svt-eyebrow">Save the date</p>
             <h2 id="wedding-date" tabindex="-1">{example.first} <em>&amp;</em> {example.second}</h2>
-            <time datetime={example.date}>{example.dateLabel}</time>
+            <time datetime={example.date} data-svt-preview-date>{example.dateLabel}</time>
+            <p class="svt-preview-city" data-svt-preview-city hidden></p>
           </div>
           <p class="svt-description">{design.note}</p>
           <div class="svt-actions">
@@ -44,11 +48,14 @@ const example = saveDateExample;
           <p class="svt-sr" role="status" data-svt-status></p>
         </div>
       </article>
-      <p class="svt-footnote">Fictional sample · No sound · No account needed</p>
+      <p class="svt-footnote" data-svt-footnote>Fictional sample · No sound · No account needed</p>
     </main>
   </div>
   <script>
     import { wireSaveDate } from '../../lib/save-date-client';
+    import { wireSaveDatePersonalization } from '../../lib/save-date-personalization';
     wireSaveDate();
+    const root = document.querySelector<HTMLElement>('.svt-main');
+    if (root) wireSaveDatePersonalization(root);
   </script>
 </Base>
