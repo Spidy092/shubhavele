@@ -1,0 +1,27 @@
+# Customer journey checkpoint
+
+Customer writer on customer/test-journey-2466 from 2466b28. The two-person brief supersedes the legacy six-person allocation for customer editing. Reserve public/app/studio.js and tests/studio-section-context-retry.spec.ts for REQ-028/030/031. No shared API, storage, migrations or Studio changes. Studio writer retains studio-source. No independent review yet.
+
+Exercise a synthetic owner editing a hidden gallery. After interruption, retry a versioned PUT once on reconnect. Require acknowledgement before Saved, preserve conflicts and refuse automatic retry on denial. Roll back by reverting the client and test commit. No data migration.
+
+REQ-017/018 anonymous Naadu scope covers src/studio/guest-naadu.js, src/pages/app/index.astro and tests/guest-naadu.spec.ts. Check independent hidden text, last removal recovery, reload and claim. Revert the guest change to roll back. Existing claim format stays unchanged.
+
+## Execution register · development/customer-platform
+
+Continued on the dedicated development branch after 1fd5b3d. No migration, deployment, real payment, external email or change to production settings.
+
+| Commit | Local evidence | Remaining work |
+| --- | --- | --- |
+| 1fd5b3d | REQ-028/030/031. Chromium section context retry, duplicate, undo and reorder suites passed 23/23. Offline edits reconnected at 320, 360, 390, 768 and 1440 px. Mock API exercised dropped response, stale acknowledgement, denial and conflict. | In-tab only. Test durable recovery after browser termination, interrupted uploads and other authorized roles. |
+| bc9c1ba | REQ-017/018. Guest Naadu test passed with hidden copy, independent edit, removal, keyboard undo, preview, reload, account mismatch and lost claim response. Six storage warning tests passed. | Anonymous text only. Local photos remain temporary. Extend coverage to the other supported designs. |
+| c06e693 | REQ-033. Native local workerd journey passed with a post-publication PNG, rejected stale update, frozen preview, unchanged guest HTML until republish and a stable URL afterward. | Real hosted TEST and browser-to-Worker journey still open. |
+| 5d9e232 | Save feedback suite initially failed at 390 px because the fixture called tap without touch support. Enabled touch and reran both widths successfully. | Physical devices untested. |
+
+Astro built 42 pages. Check reported 0 errors and 0 warnings with 125 hints. Phase 0 passed 116 tests. Customer suite passed 113 after setting XDG_CONFIG_HOME to a writable directory for Miniflare. The extended journey was also run separately. Browser suites use synthetic endpoints. No combined 19-step hosted pass.
+
+## Resume
+
+1. Fetch origin, compare main and development/studio-photography, then read Agent 2's status and integration requests. No shared schema changes before coordination.
+2. Export ASTRO_TELEMETRY_DISABLED=1, XDG_CONFIG_HOME=/tmp/shub-config and PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium. Run npm run test:customer, npm run build and npm test -- tests/guest-naadu.spec.ts tests/guest-storage-warning.spec.ts tests/studio-section-*.spec.ts. Use PYTHONDONTWRITEBYTECODE=1 bash scripts/ph0/run.sh for registers.
+3. Connect the built anonymous editor to the existing local Worker journey with isolated bindings. Exercise photo reselection after claim, upload interruption and conflict recovery. Verify plan selection and simulated checkout without activating unapproved offers.
+4. TEST access blocker: the proxy rejected CONNECT twice (403) for shubhavele-customer-staging.bhaivatech.workers.dev from origin/test/customer-cloudflare at 3a5030c. Wrangler reports no authenticated session. Verify the authorized staging endpoint and access before deployment. Never use live bindings as fallback.

@@ -1,3 +1,7 @@
+## Customer editor and publication recovery
+
+[Agent 1 checkpoint](phase0/evidence/customer-journey-checkpoint.md) covers anonymous section recovery, interrupted saves and post-publication photo isolation. Hosted verification remains open.
+
 ## 2026-12-22 · Phase 0 review candidate
 
 [Development map](phase0/README.md) and [local evidence and blockers](phase0/16-readiness.md). No release approval.
