@@ -9,7 +9,7 @@ test('Naadu can edit and preview before sign-in; reload and claim retry preserve
  const send=(r:Route,data:unknown,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  await page.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url()),p=url.pathname;
-  if(url.hostname!=='127.0.0.1'&&url.protocol!=='about:')return r.abort();
+  if(url.hostname!=='127.0.0.1'&&url.protocol!=='about:'&&!(url.protocol==='blob:'&&url.pathname.startsWith('http://127.0.0.1:')))return r.abort();
   if(!p.startsWith('/api/'))return r.continue();
   if(req.method()!=='GET'&&!p.startsWith('/api/auth/'))mutations.push({p,d:req.postDataJSON()});
   if(p==='/api/auth/capabilities')return send(r,{google:false,password:true});

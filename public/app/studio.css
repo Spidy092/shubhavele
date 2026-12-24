@@ -3,7 +3,7 @@
 .studio-header{border-bottom:1px solid var(--line)}
 .studio-header-row,.studio-row,.studio-footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .studio-header-row{min-height:4.15rem}
-.studio-wordmark{display:inline-flex;align-items:center;gap:.4rem;font:600 clamp(1.7rem,3.2vw,2.3rem)/1 var(--serif);text-decoration:none}
+.studio-wordmark{display:inline-flex;align-items:center;gap:.4rem;font:600 clamp(1.35rem,3.2vw,2.3rem)/1 var(--serif);text-decoration:none;max-width:100%;overflow-wrap:anywhere}
 .studio-wordmark img{width:1.75rem;height:1.75rem;object-fit:contain}
 .studio-nav,.studio-actions,.studio-link-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}
 .studio-nav a,.studio-nav button,.studio-link-buttons button{display:inline-flex;align-items:center;min-height:44px;padding:.2rem .35rem;border:0;background:transparent;text-decoration:underline;text-underline-offset:.2em;color:var(--ink);font-size:.92rem}
