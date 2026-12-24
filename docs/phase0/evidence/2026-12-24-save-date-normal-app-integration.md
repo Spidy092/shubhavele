@@ -47,3 +47,15 @@ tests/navigation-release-lifecycle.workerd.test.mjs
 
 No existing requirement count is marked complete simply from this source commit.
 
+
+## Independent integration review follow-up
+
+The reviewer identified three client authority/recovery issues despite the server gate already failing closed. This still-unreleased candidate corrects them: revalidate the fixed continuation marker expiry at the exact navigation moment; require complete exact current capability pins, known template allowlist, art digests and private-only modes/flags before rendering editor account content, including when the same account loses the selected scope; check the same full fresh dashboard capability after awaited draft reads and clear/reload the design list if scope changes, rather than leave stale private links. No new business authority or live gate.
+
+Actual normal application browser regressions exercised:
+- a real existing account editor with selected Rose Post scope narrowed to another approved template while active; prior account names, preview and list concealed, same-account reapproval recovers the saved card without deleting it;
+- a practical dashboard scope change between first capability and actual saved-list read: only the fresh allowed First Flame tile appears, no prior Rose Post or private names;
+- a fixed continuation valid when the app initializes but expiring while actual capability response is held: no redirect, marker cleared, normal dashboard remains. This is a synthetic browser-clock test of expiry, not an external credential or route.
+Final author normal integration rerun **3/3 passed, 0 skips, 13.72s**, with all previous real password/session/owner/old route tests retained. Independent retest of corrected revision required. No changes to existing original app auth or invitation behavior.
+
+Final prior private lifecycle regression after these same corrections: **2/2 passed, 0 skips, 43.07s** (all seven original editor/guest pages, prior account outage and switch recovery, Kannada layout, frozen revision and no-JS retained).
