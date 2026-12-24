@@ -25,6 +25,8 @@ test(
           "directory-entry.mjs",
           "worker.mjs",
           "directory-pilot.mjs",
+          "costing-pilot.mjs",
+          "commercial-review.mjs",
           "review.mjs",
           "images.mjs",
           "recipient.mjs",
@@ -35,7 +37,7 @@ test(
           path: p,
           contents:
             p === "directory-entry.mjs"
-              ? "import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';export default createPhotoStudioWorker({directoryPilot});"
+              ? "import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';import {costingPilot} from './costing-pilot.mjs';export default createPhotoStudioWorker({directoryPilot,costingPilot});"
               : await fs.readFile(path.join(svc, p), "utf8"),
         })),
       );
@@ -52,6 +54,7 @@ test(
               bindings: {
                 STUDIO_REQUESTS: "enabled",
                 STUDIO_DIRECTORY: "enabled",
+                STUDIO_COSTING: "enabled",
                 STUDIO_BOOKINGS: "enabled",
                 STUDIO_OPERATIONS: "enabled",
                 AUTH_ORIGIN: "https://team-identity.fixture.invalid",
@@ -549,6 +552,66 @@ test(
       assert.equal(
         await applicant.getByLabel("Business name").inputValue(),
         "Fixture business",
+      );
+      await applicant.goto(origin + "/desk/");
+      await applicant.getByRole("link", { name: "Event costing" }).click();
+      await applicant.getByLabel("Currency code").fill("INR");
+      await applicant.getByLabel("Rate sheet reference").fill("Fixture terms");
+      await applicant.getByLabel("Overage treatment").fill("Hold for review");
+      const date = (day) =>
+        new Date(Date.now() + day * 86400000).toISOString().slice(0, 16);
+      await applicant.getByLabel("Valid from (UTC)").fill(date(-1));
+      await applicant.getByLabel("Valid until (UTC)").fill(date(1));
+      for (const rate of await applicant
+        .locator("#rates input[type=number]")
+        .all())
+        await rate.fill("0");
+      await applicant.getByLabel("Per concurrent gateway slot").fill("1000000");
+      await click(applicant, "Add event");
+      for (const event of await applicant.locator("#events fieldset").all()) {
+        await event.getByLabel("Start (UTC)").fill(date(2));
+        await event.getByLabel("End (UTC)").fill(date(3));
+        for (const field of await event.locator("input[type=number]").all())
+          await field.fill("1");
+      }
+      await click(applicant, "Calculate estimate");
+      await wait(applicant, "Estimated total INR 2.000000");
+      await wait(applicant, "2 simultaneous gateway slots");
+      for (const width of [320, 360, 390, 768, 1024, 1440]) {
+        await applicant.setViewportSize({ width, height: 850 });
+        assert.ok(
+          await applicant.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          String(width),
+        );
+      }
+      await applicant.getByLabel("Valid from (UTC)").fill(date(-3));
+      await applicant.getByLabel("Valid until (UTC)").fill(date(-2));
+      await click(applicant, "Calculate estimate");
+      await wait(applicant, "Check the dated rate sheet");
+      assert.equal(
+        await applicant
+          .getByRole("heading", { name: /Estimated total/ })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await helper.evaluate(
+          async (studio) =>
+            (
+              await fetch("/api/costing/" + studio, {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-studio-context": "helper",
+                },
+                body: "{}",
+              })
+            ).status,
+          studio,
+        ),
+        404,
       );
       assert.deepEqual(errors, []);
     } finally {

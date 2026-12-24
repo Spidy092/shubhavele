@@ -203,9 +203,10 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false){
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false){
  const content=quota?html.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):html;
- const initial=albumEnabled?content.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):content;
+ const links=costing?content.replace("</header>",'<a href="/desk/costing/">Event costing</a></header>'):content;
+ const initial=albumEnabled?links.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):links;
  const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;
  const page=events?base.replace('</header>','<a href="/desk/events/">Guest releases</a></header>'):base;
  if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?page.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):page],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
