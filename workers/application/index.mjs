@@ -12,6 +12,7 @@ import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
+import { handleSuperAdmin } from './admin.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const localQR=env=>env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
@@ -317,6 +318,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
  }
+ const adminResponse=await handleSuperAdmin(request,env,resolveIdentity);
+ if(adminResponse)return adminResponse;
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
  if(g&&read&&!request.headers.has('Cookie'))return g[2]?missing():html(genericPreview,request);

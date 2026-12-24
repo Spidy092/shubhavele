@@ -1,0 +1,14 @@
+# Template configuration for shubhavele-live-operator-access.
+# Service-binding-only private Worker — no public URL, no workers.dev, no preview URLs.
+# Agent 4: replace placeholders with the dedicated D1 database ID before deploying.
+name = "shubhavele-live-operator-access"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shubhavele-live-operator-access"
+database_id = "REPLACE_WITH_DEDICATED_OPERATOR_D1_ID"
+migrations_dir = "migrations"

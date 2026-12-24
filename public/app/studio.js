@@ -478,8 +478,9 @@ async function loadSession() {
   const entry = new URLSearchParams(location.search).get('entry');
   if (!guestNaadu && !returnedOrder && !initialInvite && ['admin','studio'].includes(entry)) {
     const destination = document.getElementById(entry + '-entry');
-    if (destination) {
-      location.replace(destination.href);
+    const targetHref = destination ? destination.href : (entry === 'admin' ? '/admin/' : null);
+    if (targetHref) {
+      location.replace(targetHref);
       return;
     }
   }
