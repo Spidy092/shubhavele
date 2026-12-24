@@ -19,10 +19,10 @@ CREATE TABLE photo_album_deliveries (
  recorded INTEGER NOT NULL DEFAULT(unixepoch())
 );
 CREATE TRIGGER photo_album_stop AFTER UPDATE OF active ON photo_studio_memberships WHEN NEW.active=0
-BEGIN UPDATE photo_album_offers SET closed=1 WHERE studio_id=NEW.studio_id AND owner=NEW.subject; END;
+BEGIN UPDATE photo_album_offers SET closed=1 WHERE studio_id=NEW.studio_id AND owner=NEW.subject AND closed=0; END;
 CREATE TRIGGER photo_album_fixed BEFORE UPDATE OF id,studio_id,gallery_id,version,edition,owner,recipient,storage_key,digest,until,created ON photo_album_offers
 BEGIN SELECT RAISE(ABORT,'Frozen proof'); END;
-CREATE TRIGGER photo_album_no_reopen BEFORE UPDATE OF closed ON photo_album_offers WHEN OLD.closed=1
+CREATE TRIGGER photo_album_no_reopen BEFORE UPDATE OF closed ON photo_album_offers WHEN OLD.closed=1 AND NEW.closed=0
 BEGIN SELECT RAISE(ABORT,'Access ended'); END;
 CREATE TRIGGER photo_album_decided BEFORE UPDATE ON photo_album_answers
 BEGIN SELECT RAISE(ABORT,'Frozen decision'); END;

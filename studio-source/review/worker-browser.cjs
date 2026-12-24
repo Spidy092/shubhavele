@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const albumUI=await require('./album-assets.cjs')();
  const mods=await Promise.all(['pilot.mjs','worker.mjs','album-pilot.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async p=>({type:'ESModule',path:p,contents:p==='pilot.mjs'?"import {createPhotoStudioWorker} from './worker.mjs';import {albumPilot} from './album-pilot.mjs';export default createPhotoStudioWorker({albumPilot});":await fs.readFile(path.join(svc,p),'utf8')})));
  worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS','ALBUM_FILES'],bindings:{STUDIO_ALBUM_PILOT:'enabled',STUDIO_REVIEW_NOTES:'enabled',AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{ALBUM_UI:albumUI,IDENTITY(req){const id={'s=client':'customer-album','s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
- const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0008_review_notes.sql','../proposed/0009_album_delivery.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
+ const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0004_studio_requests.sql','../proposed/0005_booking_history.sql','../proposed/0006_studio_operations.sql','../proposed/0008_review_notes.sql','../proposed/0009_album_delivery.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
  await db.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind('test-operator').run();await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('demo-sale','test-studio-owner').run();
  front=http.createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const p=req.url;paths.push(p);const bytes=Buffer.concat(chunks);const w=await worker.dispatchFetch('http://'+req.headers.host+p,{method:req.method,headers:req.headers,...(bytes.length?{body:bytes}:{})});res.writeHead(w.status,Object.fromEntries(w.headers.entries())).end(Buffer.from(await w.arrayBuffer()))}catch{res.writeHead(500).end('Test transport failed')}});
  await new Promise(r=>front.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+front.address().port;
@@ -162,6 +162,15 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  await field('side').selectOption('right');
  await field('photo').selectOption(manifest.records[0].assetId);
  await desk.locator('.al-stage .al-frame img').nth(1).waitFor();
+ await desk.locator('#lab summary').click();
+ for(const [k,v] of Object.entries({width:254,height:254,bleed:3,margin:6,gutter:8,ppi:300,colour:'Synthetic only',output:'Test fixture'}))
+   await desk.locator('#lab input[name='+k+']').fill(String(v));
+ await desk.getByRole('button',{name:'Check current spread'}).click();
+ await desk.locator('#lab').getByText(/Low resolution/).first().waitFor();
+ assert.equal(await desk.locator('[data-guide]').count(),2);
+ await checkWidths(desk);
+ await desk.locator('#lab summary').click();
+ await desk.locator('[data-guide]').first().waitFor({state:'detached'});
  await desk.locator('[data-act=freeze]').first().click();
  await desk.getByText('approved source selection · Gallery v'+manifest.revision,{exact:false}).first().waitFor();
  await desk.waitForFunction(()=>document.querySelector('[data-act=print]')?.disabled===false);
@@ -244,6 +253,13 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  await desk.locator('[data-act=portable]').first().click();
  await desk.getByText(/selection is no longer available/).first().waitFor();
  assert.deepEqual(exported,['album-proof-r1.pdf','album-proof-r2.pdf']);
+ // A previously closed proof must never prevent the Studio being suspended.
+ const pause=db.prepare('INSERT INTO photo_workspace_events(studio_id,revision,paused,actor) VALUES(?,?,?,?)');
+ await pause.bind(s.id,1,1,'test-operator').run();
+ assert.equal(await db.prepare("SELECT active FROM photo_studio_memberships WHERE studio_id=? AND subject='test-studio-owner'").bind(s.id).first('active'),0);
+ await pause.bind(s.id,2,0,'test-operator').run();
+ assert.equal(await db.prepare('SELECT COUNT(*) n FROM photo_album_offers WHERE studio_id=? AND closed=0').bind(s.id).first('n'),0);
+ await assert.rejects(db.prepare('UPDATE photo_album_offers SET closed=0 WHERE id=?').bind(two.id).run(),/Access ended/);
  console.log('PASS owner gallery to album: rejected wrong duplicate-name original, matched approved bytes and froze proof.');
  console.log('PASS actual /desk/ browser: verified synthetic session → create distinct client/project/gallery → select two same-filename PNGs → private derivative upload → issue couple pass → approve exact second file on separate device context → refresh studio desk → download approved JSON; SHA256 matches original selected bytes.');
  console.log('PASS local Chromium 320 / 390 / 393 / 1100px: provision purchased fixture, import duplicate-name proof bytes, family private suggestions, independent couple picks, server finalized exact IDs, losing couple sees authoritative list, pass stripped from URLs and not persisted, private pass entry, private images display, no third-party requests/page crashes.');

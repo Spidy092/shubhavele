@@ -132,7 +132,7 @@ export function makeContext(project,announce){const id=project.id,prefix='p:'+id
  // Do not pass internal response history to the album, gallery, invitation or export modules.
  const {briefRevisions:_privateBrief,...creativeProject}=project;
  return{
- project:creativeProject,load:(key,fallback)=>read(prefix+key,fallback),save:(key,v)=>{assertProject(id);write(prefix+key,v)},announce,
+ project:creativeProject,localAlbumMirror:true,load:(key,fallback)=>read(prefix+key,fallback),save:(key,v)=>{assertProject(id);write(prefix+key,v)},announce,
  listPhotos:async()=>(await record(id)).photos,
  async setPhotos(items){
   if(!Array.isArray(items)||new Set(items.map(v=>v.id)).size!==items.length||items.some(v=>!v||typeof v.id!=='string'||typeof v.name!=='string'||typeof v.src!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(v.src)))throw new Error('Each proof needs a unique ID, filename and a local JPEG, PNG or WebP image.');

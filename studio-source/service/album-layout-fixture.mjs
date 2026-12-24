@@ -1,6 +1,6 @@
 // Disposable Phase 5 implementation against the opt-in review schema.
 // No role defaults, live Worker route, external inputs, original bytes or media URLs.
-import {FORMATS,LAYOUTS,activePages} from '../album/model.mjs';
+import {frameAdjustment,FORMATS,LAYOUTS,activePages} from '../album/model.mjs';
 
 const fail=code=>Object.assign(new Error(code),{code});
 const id=(v,max=128)=>typeof v==='string'&&v.length>0&&v.length<=max&&v.trim()===v&&!/[\u0000-\u001f\u007f]/u.test(v);
@@ -28,10 +28,12 @@ function snapshot(layout,picks){
       const p=s[side];valid(keys(p,['layout','boxes'])&&typeof p.layout==='string'&&Object.hasOwn(LAYOUTS,p.layout)&&
         Array.isArray(p.boxes)&&p.boxes.length===LAYOUTS[p.layout].n);
       return [side,{layout:p.layout,boxes:Array.from(p.boxes,b=>{
-        valid(keys(b,['id','x','y'])&&typeof b.id==='string'&&
+        const extra=['rotation','zoom'].filter(k=>b&&Object.hasOwn(b,k));
+        valid(keys(b,['id','x','y',...extra])&&typeof b.id==='string'&&
           [b.x,b.y].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100));
         valid(b.id===''||selected.has(b.id),'ALBUM_LAYOUT_ASSET_OUTSIDE_PIN');
-        return {id:b.id,x:b.x,y:b.y};
+        try{frameAdjustment(b)}catch{valid(false)}
+        return {id:b.id,x:b.x,y:b.y,...Object.fromEntries(extra.map(k=>[k,b[k]]))};
       })}];
     });
     return {id:s.id,title:s.title,mode:s.mode,...Object.fromEntries(pages)};

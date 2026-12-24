@@ -2,8 +2,8 @@ import {encodeLayoutCard,newSpreadFromLayout,LAYOUT_CARD_MAX_BYTES} from './mode
 import {portableHTML} from './portable.mjs';
 import {applyOfflineReview,MAX_OFFLINE_RESPONSE_BYTES} from './model.mjs';
 import {renderPages} from "./pdf.mjs";
-import {album,spread,clone,LAYOUTS,FORMATS,activePages,activeBoxes,setLayout,setFrame,freezeProof,review,status,summary,move} from './model.mjs';
-import {saveProofPixels,loadProofPixels,discardProofPixels} from './media.mjs';
+import {restoreLayout,frameAdjustment,adjustFrame,album,spread,clone,LAYOUTS,FORMATS,activePages,activeBoxes,setLayout,setFrame,freezeProof,review,status,summary,move} from './model.mjs';
+import {guardArchive,saveProofPixels,loadProofPixels,discardProofPixels} from './media.mjs';
 const style=new URL('./style.css',import.meta.url).href;
 const E=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nice=(s,i)=>s.title||'Spread '+String(i+1).padStart(2,'0');
@@ -17,7 +17,9 @@ const formatLabels=Object.entries(FORMATS).map(([id,a])=>[id,a.label]);
 const reviewLabels={approved:'Approved locally',changes:'Changes requested',pending:'Not reviewed'};
 const thumb=(s,photos,{editing=false,sel=[],ratio=2,mark=true,photoAlt}={})=>{
  const tag=editing?'button':'div', pages=activePages(s).map(side=>'<div class="al-page al-'+E(s[side].layout)+'">'+activeBoxes(s[side]).map((b,i)=>{
-  const p=photos.get(b.id),url=imgsrc(p?.src);return '<'+tag+' class="al-frame" '+(editing?'type="button" data-act="frame" data-side="'+side+'" data-i="'+i+'" aria-label="'+E(side+' frame '+(i+1)+': '+(p?.name||'empty'))+'" data-selected="'+(sel[0]===side&&sel[1]===i?'yes':'no')+'"':'')+'>'+(url?'<img draggable="false" alt="'+E(photoAlt?photoAlt(side,i):(p?.name||''))+'" style="object-position:'+Number(b.x)+'% '+Number(b.y)+'%" src="'+E(url)+'">':'<span>'+(mark?(b.id?'Unavailable':'Empty'):'')+'</span>')+(editing&&sel[0]===side&&sel[1]===i?'<small>Edit frame</small>':'')+'</'+tag+'>';}).join('')+'</div>').join('');
+  const {zoom,rotation}=frameAdjustment(b);
+  const adjustment=zoom===100&&!rotation?'':' data-turn="'+rotation+'" data-scale="'+zoom+'"';
+  const p=photos.get(b.id),url=imgsrc(p?.src);return '<'+tag+' class="al-frame" '+(editing?'type="button" data-act="frame" data-side="'+side+'" data-i="'+i+'" aria-label="'+E(side+' frame '+(i+1)+': '+(p?.name||'empty'))+'" data-selected="'+(sel[0]===side&&sel[1]===i?'yes':'no')+'"':'')+'>'+(url?'<img'+adjustment+' draggable="false" alt="'+E(photoAlt?photoAlt(side,i):(p?.name||''))+'" style="--al-turn:'+rotation+'deg;--al-scale:'+(zoom/100)+';object-position:'+Number(b.x)+'% '+Number(b.y)+'%" src="'+E(url)+'">':'<span>'+(mark?(b.id?'Unavailable':'Empty'):'')+'</span>')+(editing&&sel[0]===side&&sel[1]===i?'<small>Edit frame</small>':'')+'</'+tag+'>';}).join('')+'</div>').join('');
  return '<div class="al-book" style="--al-ratio:'+Number(ratio)+'">'+pages+'</div>';
 };
 function fixtures(){return [['Jasmine','Morning','#bb9677','#5d796c'],['Courtyard','Ceremony','#a76649','#9faaa1'],['Silk','Portraits','#b98586','#7d5b7b'],['Dusk','Reception','#a38248','#586a73']].map(([name,ceremony,a,b],i)=>({id:'sample-'+i,name,ceremony,src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560"><rect width="800" height="560" fill="'+a+'"/><circle cx="570" cy="150" r="95" fill="#ffdea4"/><path d="M0 460 Q280 95 500 380 T800 160 V560H0Z" fill="'+b+'"/></svg>')}));}
@@ -41,16 +43,47 @@ export function mountAlbum(root,ctx={}) {
   if(banner)banner.hidden=false;
   return Object.assign(Error('This album changed in another tab. Your changes here were not saved.'),{code:conflictCode});
  }
+ let pendingSave=Promise.resolve();
  async function saveCurrent(next){
   const commit=async()=>{
    if(conflicted||identity(load())!==expected)throw changedInAnotherTab();
-   await save(next);expected=identity(next);
+   if(ctx.localAlbumMirror){
+    if(ctx.beforeAlbumSave)await ctx.beforeAlbumSave();
+    await guardArchive(lockKey,expected,identity(next),()=>save(next),()=>identity(load()),changedInAnotherTab,()=>save(JSON.parse(expected)));
+   }else await save(next);
+   expected=identity(next);
   };
-  // The load-and-save pair is serialized across cooperating tabs of this
-  // project. Without Web Locks, still reject a stale read, but it is not CAS.
-  return navigator.locks?.request?navigator.locks.request(lockKey,commit):commit();
+  if(navigator.locks?.request)return navigator.locks.request(lockKey,commit);
+  const request=pendingSave.then(commit);
+  pendingSave=request.catch(()=>{});
+  return request;
+ }
+ // Working layouts only. Never roll back frozen media, proof IDs or reviews.
+ const working=()=>JSON.stringify({title:state.title,format:state.format,spreads:state.spreads});
+ const past=[],future=[];
+ let latestDraft=working();
+ function remember(){
+  const now=working();
+  if(now===latestDraft)return;
+  past.push(latestDraft);if(past.length>30)past.shift();future.length=0;
+  latestDraft=now;
+  for(const action of ['undo','redo']){
+   const button=host.querySelector('[data-act="'+action+'"]');
+   if(button)button.disabled=action==='redo';
+  }
+ }
+ function step(undo){
+  const [from,to]=undo?[past,future]:[future,past];
+  if(!from.length||busy||conflicted||tab!=='edit')return;
+  to.push(latestDraft);latestDraft=from.pop();
+  Object.assign(state,JSON.parse(latestDraft));
+  cur=Math.min(cur,state.spreads.length-1);
+  persist();draw();
+  const next=host.querySelector('[data-act="'+(undo?'undo':'redo')+'"]');
+  if(!next.disabled)next.focus({preventScroll:true});
  }
  function persist(){
+  remember();
   const result=saveCurrent(clone(state));
   result.catch(err=>note(err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.'));
   return result;
@@ -60,7 +93,7 @@ export function mountAlbum(root,ctx={}) {
   if(!window.confirm('Reopen the saved album? Unsaved changes in this tab will be discarded. Copy anything you want to keep before continuing.'))return;
   const latest=load();
   if(!validAlbum(latest))throw Error('The saved album is no longer available. Return to Projects and reopen it there.');
-  state=latest;expected=identity(latest);conflicted=false;renderedReview=null;
+  state=latest;latestDraft=working();past.length=future.length=0;expected=identity(latest);conflicted=false;renderedReview=null;
   cur=Math.min(cur,state.spreads.length-1);note('Reopened the latest saved album.');
   if(tab==='proofs'&&state.proofs.length)await getRevision(shown()?.id||state.proofs.at(-1).id);
   else{if(!shown())rev='';draw();}
@@ -118,7 +151,7 @@ export function mountAlbum(root,ctx={}) {
    host.inert=true;locked=true;
    await saveCurrent(candidate);
    if(gone)return;
-   state=candidate;browse(i);
+   state=candidate;remember();browse(i);
    note('Added an empty spread. Choose this project’s photos for its frames.');
    host.inert=false;host.querySelector('[data-input="layout"]')?.focus({preventScroll:true});
   }catch(err){
@@ -264,11 +297,11 @@ export function mountAlbum(root,ctx={}) {
  // text may carry over to a different proof or spread.
  const pendingText=nextReview&&nextReview===renderedReview?reviewText():null;
  renderedReview=nextReview;
- const header='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Arrange the pages, freeze a proof and review the exact revision.</p></div><div class="al-tools">'+btn('edit','Layout desk',tab==='edit'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+btn('proofs','Proofs ('+state.proofs.length+')',tab==='proofs'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+'</div></div><div class="al-status" aria-live="polite">'+E(msg)+'</div>'+
+ const header='<div class="al-head"><div><div class="al-k">Print desk / Album design</div><h2>Album atelier</h2><p class="al-sub">Arrange the pages, freeze a proof and review the exact revision.</p></div><div class="al-tools">'+(tab==='edit'?btn('undo','Undo',past.length?'':'disabled')+btn('redo','Redo',future.length?'':'disabled'):'')+btn('edit','Layout desk',tab==='edit'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+btn('proofs','Proofs ('+state.proofs.length+')',tab==='proofs'?'class="al-primary" aria-pressed="true"':'aria-pressed="false"')+'</div></div><div class="al-status" aria-live="polite">'+E(msg)+'</div>'+
  '<div class="al-save-conflict" data-album-conflict '+(conflicted?'':'hidden')+'><p><strong>A newer copy is saved.</strong> Your unsaved edits are still in this tab. Copy anything you need before reopening.</p>'+btn('reopen-album','Reopen saved album')+'</div>';
  if(tab==='proofs'){host.innerHTML=header+(p?proofView(p):'<div class="al-empty"><div class="al-k">Proof archive</div><h3>No proof yet</h3><p>Choose a photo for every visible frame, then make a proof. The draft stays editable.</p>'+btn('edit','Open layout desk')+'</div>');if(pendingText)setReviewText(pendingText);if(wasInspecting)host.querySelector('[data-act=inspect]')?.focus({preventScroll:true});return;}
  const b=s[side].boxes[which],ratio=FORMATS[state.format].ratio;
- host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span>'+btn('inspect','Inspect spread')+'</div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,photoLabel(p)])],b.id)+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p>'+photoTray()+'</div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div><div class="al-bar"><div><h3>Reuse a spread layout</h3><p class="al-sub">Take only the frame arrangement to another project. Photos, crop positions, captions and reviews stay here. Adding a layout creates a new empty spread after this one.</p></div><div class="al-tools">'+btn('save-layout','Download layout only')+btn('open-layout','Add spread from layout…')+'<input type="file" accept=".json,application/json" data-layout-file hidden></div></div>';if(wasInspecting)host.querySelector('[data-act=inspect]')?.focus({preventScroll:true});}
+ host.innerHTML=header+'<div class="al-work"><div class="al-table"><div class="al-topline"><span>Working copy</span><span>'+E(FORMATS[state.format].label)+'</span>'+btn('inspect','Inspect spread')+'</div><div class="al-stage">'+thumb(s,photos,{editing:true,sel:[side,which],ratio})+'</div><div class="al-pager">'+btn('prev','← Previous',cur===0?'disabled':'')+'<b>'+E(nice(s,cur))+' / '+state.spreads.length+'</b>'+btn('next','Next →',cur===state.spreads.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Page inspector</h3>'+select('mode','Spread construction',[['pages','Design pages separately'],['panorama','Design entire spread']],s.mode)+select('side','Editing',activePages(s).map(x=>[x,x==='panorama'?'Entire spread':x==='left'?'Left page':'Right page']),side)+select('layout','Page layout',labels,s[side].layout)+select('frame','Selected frame',activeBoxes(s[side]).map((_,i)=>[String(i),'Frame '+(i+1)]),String(which))+select('photo','Photo for frame',[['','Choose a project photo'],...Array.from(photos.values(),p=>[p.id,photoLabel(p)])],b.id)+select('rotation','Photo rotation',[0,90,180,270].map(n=>[String(n),n+'°']),String(b.rotation||0))+select('zoom','Photo zoom',[100,110,125,150,175,200,250,300].map(n=>[String(n),n+'%']),String(b.zoom||100))+field('x','Crop focus · horizontal',b.x,'type="range" min="0" max="100"')+field('y','Crop focus · vertical',b.y,'type="range" min="0" max="100"')+'<p class="al-sub">'+E(sourceText())+'</p>'+photoTray()+'</div></div><div class="al-bar"><div><h3>Spread sequence</h3><p class="al-sub">Each spread can use a different layout.</p></div><div class="al-tools">'+btn('add','+ Add spread')+btn('copy','Duplicate')+btn('up','Move earlier',cur===0?'disabled':'')+btn('down','Move later',cur===state.spreads.length-1?'disabled':'')+btn('delete','Remove…',state.spreads.length===1?'disabled':'')+'</div></div><div class="al-strip">'+state.spreads.map((v,i)=>btn('go',thumb(v,photos,{ratio,mark:false})+'<span>'+E(nice(v,i))+'</span>','class="al-swatch" data-i="'+i+'" aria-current="'+(cur===i)+'" aria-label="Open spread '+(i+1)+'"')).join('')+'</div><div class="al-bar"><div><h3>Book details</h3><p class="al-sub">Freeze before sharing. Later edits never replace an earlier proof.</p></div><div class="al-tools">'+btn('freeze',busy?'Making proof…':'Make proof','class="al-primary" '+(busy?'disabled':''))+'</div></div><div class="al-foot">'+field('title','Album title',state.title,'maxlength="100"')+field('spreadtitle','Spread caption',s.title,'maxlength="100"')+select('format','Page proportion',formatLabels,state.format)+'</div><div class="al-bar"><div><h3>Reuse a spread layout</h3><p class="al-sub">Take only the frame arrangement to another project. Photos, crop positions, captions and reviews stay here. Adding a layout creates a new empty spread after this one.</p></div><div class="al-tools">'+btn('save-layout','Download layout only')+btn('open-layout','Add spread from layout…')+'<input type="file" accept=".json,application/json" data-layout-file hidden></div></div>';if(wasInspecting)host.querySelector('[data-act=inspect]')?.focus({preventScroll:true});}
  function proofView(p){
  const rs=p.snapshot.spreads;ri=Math.min(ri,rs.length-1);const s=rs[ri],sum=summary(p),ready=proofPhotos.size===Object.keys(p.assets).length,a=p.reviews[s.id]||[];
  const statuses=rs.map(v=>status(p,v.id)),changes=statuses.filter(v=>v==='changes').length,pending=statuses.filter(v=>v==='pending').length;
@@ -276,7 +309,7 @@ export function mountAlbum(root,ctx={}) {
    String(i),nice(v,i)+(v.title?' (spread '+(i+1)+')':'')+' · '+reviewLabels[statuses[i]]
  ]),String(ri))+'<p class="al-sub">'+changes+' '+(changes===1?'spread needs':'spreads need')+' changes · '+pending+' not reviewed</p></div>';
  const recovery=missingRevision===p.id?'<p>Some frozen proof images are unavailable. Open the working copy to make a new proof from the project photos. Previous approvals stay with this revision.</p>'+btn('edit','Open working copy'):'';
- return '<div class="al-bar"><div><div class="al-k">Proof archive</div><h3>'+E(p.snapshot.title)+'</h3><p class="al-sub">Frozen on this device · '+E(p.source==='approved'?'approved source selection'+galleryVersion(p.photoSelection):p.source==='sample'?'sample photos':'unapproved gallery selection')+' · '+sum.approved+'/'+sum.total+' spreads approved</p></div>'+select('revision','Version',state.proofs.map(v=>[v.id,'Revision '+v.number]),p.id)+'</div>'+reviewIndex+'<div class="al-work al-review-grid"><div class="al-table"><div class="al-topline"><span>Proof '+p.number+'</span><span>'+E(status(p,s.id))+'</span>'+btn('inspect','Inspect spread',ready?'':'disabled')+'</div><div class="al-stage">'+thumb(s,proofPhotos,{ratio:FORMATS[p.snapshot.format].ratio})+'</div><div class="al-pager">'+btn('rprev','← Previous',ri===0?'disabled':'')+'<b>'+E(nice(s,ri))+' / '+rs.length+'</b>'+btn('rnext','Next →',ri===rs.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Spread review</h3><p class="al-sub">Local review record. No invitation or message is sent.</p>'+field('reviewer','Reviewer name (optional)','','maxlength="80"')+'<label class="al-ctrl al-ctrl-text"><span>Comment on this spread</span><textarea data-input="comment" rows="3" maxlength="1000" placeholder="e.g. Move the portrait left"></textarea></label><div class="al-row">'+btn('approve','Approve spread','class="al-primary" '+(!ready?'disabled':''))+btn('changes','Request changes',!ready?'disabled':'')+btn('note','Add note',!ready?'disabled':'')+'</div><ul class="al-feed">'+a.map(r=>'<li><b>'+E(r.reviewer||'Local reviewer')+' · '+E(r.decision)+'</b><br>'+E(r.note)+'</li>').join('')+'</ul></div></div><div class="al-bar"><div><h3>Proof delivery</h3>'+recovery+'<p class="al-sub">A4 landscape viewing proof. Not a print lab master: no bleed, ICC profile or resolution certification.</p></div><div class="al-tools">'+btn('print','Download PDF proof',ready?'':'disabled')+btn('portable','Download client review',ready?'':'disabled')+btn('import','Import client response',ready?'':'disabled')+'<input type="file" accept=".json,application/json" data-import hidden><p class="al-sub">Client review is a private offline file with embedded photos. Send it only to your intended reviewer. Importing their response does not verify identity.</p>'+'</div></div>';}
+ return '<div class="al-bar"><div><div class="al-k">Proof archive</div><h3>'+E(p.snapshot.title)+'</h3><p class="al-sub">Frozen on this device · '+E(p.source==='approved'?'approved source selection'+galleryVersion(p.photoSelection):p.source==='sample'?'sample photos':'unapproved gallery selection')+' · '+sum.approved+'/'+sum.total+' spreads approved</p></div>'+select('revision','Version',state.proofs.map(v=>[v.id,'Revision '+v.number]),p.id)+'</div>'+reviewIndex+'<div class="al-work al-review-grid"><div class="al-table"><div class="al-topline"><span>Proof '+p.number+'</span><span>'+E(status(p,s.id))+'</span>'+btn('inspect','Inspect spread',ready?'':'disabled')+'</div><div class="al-stage">'+thumb(s,proofPhotos,{ratio:FORMATS[p.snapshot.format].ratio})+'</div><div class="al-pager">'+btn('rprev','← Previous',ri===0?'disabled':'')+'<b>'+E(nice(s,ri))+' / '+rs.length+'</b>'+btn('rnext','Next →',ri===rs.length-1?'disabled':'')+'</div></div><div class="al-inspect"><h3>Spread review</h3><p class="al-sub">Local review record. No invitation or message is sent.</p>'+field('reviewer','Reviewer name (optional)','','maxlength="80"')+'<label class="al-ctrl al-ctrl-text"><span>Comment on this spread</span><textarea data-input="comment" rows="3" maxlength="1000" placeholder="e.g. Move the portrait left"></textarea></label><div class="al-row">'+btn('approve','Approve spread','class="al-primary" '+(!ready?'disabled':''))+btn('changes','Request changes',!ready?'disabled':'')+btn('note','Add note',!ready?'disabled':'')+'</div><ul class="al-feed">'+a.map(r=>'<li><b>'+E(r.reviewer||'Local reviewer')+' · '+E(r.decision)+'</b><br>'+E(r.note)+'</li>').join('')+'</ul></div></div><div class="al-bar"><div><h3>Proof delivery</h3>'+recovery+'<p class="al-sub">A4 landscape viewing proof. Not a print lab master: no bleed, ICC profile or resolution certification.</p></div><div class="al-tools">'+btn('restore-layout','Restore as working copy',ready?'':'disabled')+btn('print','Download PDF proof',ready?'':'disabled')+btn('portable','Download client review',ready?'':'disabled')+btn('import','Import client response',ready?'':'disabled')+'<input type="file" accept=".json,application/json" data-import hidden><p class="al-sub">Client review is a private offline file with embedded photos. Send it only to your intended reviewer. Importing their response does not verify identity.</p>'+'</div></div>';}
  function browse(i){cur=i;side=activePages(state.spreads[cur])[0];which=0;draw();}
  function changed(){persist();draw();}
  function setValue(el){const name=el.dataset.input,v=el.value,s=state.spreads[cur],p=s[side];if(!name)return;
@@ -294,7 +327,10 @@ export function mountAlbum(root,ctx={}) {
   ri=next;draw();host.querySelector('[data-input="reviewspread"]')?.focus({preventScroll:true});return;
  }
  if(name==='side'){side=v;which=0;draw();return;}if(name==='frame'){which=Number(v);draw();return;}
- if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){if(v&&ctx.getAlbumSource){void placeFromPicker(el,v,s,side,which);return;}setFrame(p,which,v);}else if(name==='x'||name==='y'){
+ if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){if(v&&ctx.getAlbumSource){void placeFromPicker(el,v,s,side,which);return;}setFrame(p,which,v);}else if(name==='rotation'||name==='zoom'){
+   adjustFrame(p.boxes[which],name,Number(v));changed();
+   host.querySelector('[data-input="'+name+'"]')?.focus({preventScroll:true});return;
+ }else if(name==='x'||name==='y'){
   // Native range inputs fire change after each arrow key. Replacing one
   // here would drop its focus and stop repeated keyboard adjustments.
   const box=p.boxes[which];box[name]=Number(v);paintCrop(el);
@@ -315,6 +351,24 @@ export function mountAlbum(root,ctx={}) {
  if(reviewPending){note('Still saving this review. Try again in a moment.');return;}
  if(busy&&['freeze','print','portable'].includes(act))return;
  try{if(act==='inspect'){if(!busy)inspectSpread(el);}
+ else if(act==='undo'||act==='redo')step(act==='undo');
+ else if(act==='restore-layout'&&p&&!busy){
+  if(conflicted)throw changedInAnotherTab();
+  if(!mayLeaveReview('the restored layout')||!confirm('Replace the working layout with proof '+p.number+'? Frozen versions and their decisions stay unchanged.'))return;
+  host.inert=true;
+  try{
+   const source=await currentSource();
+   if(gone)return;
+   if(p.source!==source.mode||selectionKey(p.photoSelection)!==selectionKey(source.selection)||
+     Object.keys(p.assets).some(id=>!source.photos.has(id)))
+     throw Error('This proof uses a different selection or unavailable photos. Open the current gallery before restoring.');
+   const next={...clone(state),...restoreLayout(p.snapshot)};
+   await saveCurrent(next);
+   if(gone)return;
+   state=next;remember();useSource(source);tab='edit';browse(0);
+   note('Restored proof '+p.number+' into the working copy. Approvals remain on their original versions.');
+  }finally{host.inert=false}
+ }
  else if(act==='reopen-album'){await reopenSavedAlbum();}
  else if(act==='edit'){if(tab==='proofs'&&!mayLeaveReview('the layout desk'))return;tab='edit';draw();}
  else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}

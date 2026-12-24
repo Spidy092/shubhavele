@@ -100,9 +100,15 @@ async function api({
     if (request.headers.get("x-digest") !== digest)
       reject(400, "Proof bytes changed");
     await env.ALBUM_FILES.put(key, bytes);
-    const stored = await env.ALBUM_FILES.get(key);
-    if (!stored || (await hash(await stored.arrayBuffer())) !== digest)
-      reject(503, "Proof could not be verified");
+    try {
+      const stored = await env.ALBUM_FILES.get(key);
+      if (!stored || (await hash(await stored.arrayBuffer())) !== digest)
+        reject(503, "Proof could not be verified");
+    } catch (failure) {
+      // No database insert has been attempted for this fresh random key.
+      await env.ALBUM_FILES.delete(key);
+      throw failure;
+    }
     const result = await run(
       db,
       `INSERT INTO photo_album_offers(id,studio_id,gallery_id,version,edition,owner,recipient,storage_key,digest,until)

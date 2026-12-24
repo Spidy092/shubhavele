@@ -59,8 +59,20 @@ export async function renderPages(proof,drawBook,proofBlobs) {
   const factor=Math.min((c.width-112)/r.width,(c.height-206)/r.height),l=(c.width-r.width*factor)/2,t=101+(c.height-206-r.height*factor)/2;
   const fit=(text,x,y,max,font,color)=>{g.font=font;g.fillStyle=color;g.fillText(text,x,y,max);};fit(proof.snapshot.title,55,60,1180,'38px Georgia, serif','#29362e');fit('PROOF  '+String(proof.number).padStart(2,'0'),1410,55,210,'bold 23px sans-serif','#79513e');
   g.fillStyle='#fffdf8';g.fillRect(l,t,r.width*factor,r.height*factor);
-  for(const [i,img] of imgs.entries()){const f=frames[i],{naturalWidth:w,naturalHeight:h}=img;const scale=Math.max(f.width/w,f.height/h),sw=f.width/scale,sh=f.height/scale,pos=img.style.objectPosition.split(' ').map(x=>parseFloat(x)/100);
-   g.drawImage(img,(w-sw)*pos[0],(h-sh)*pos[1],sw,sh,l+(f.x-r.x)*factor,t+(f.y-r.y)*factor,f.width*factor,f.height*factor);}
+  for(const [i,img] of imgs.entries()){
+   const f=frames[i],{naturalWidth:w,naturalHeight:h}=img;
+   const angle=Number(img.dataset.turn||0),zoom=Number(img.dataset.scale||100)/100;
+   const fw=angle%180?f.height:f.width,fh=angle%180?f.width:f.height;
+   const scale=Math.max(fw/w,fh/h),sw=fw/scale,sh=fh/scale;
+   const pos=img.style.objectPosition.split(' ').map(x=>parseFloat(x)/100);
+   // First apply cover and focus, then magnify around the centre of the visible crop.
+   const x=(w-sw)*pos[0]+sw*(1-1/zoom)/2,y=(h-sh)*pos[1]+sh*(1-1/zoom)/2;
+   g.save();
+   g.translate(l+(f.x-r.x+f.width/2)*factor,t+(f.y-r.y+f.height/2)*factor);
+   g.rotate(angle*Math.PI/180);
+   g.drawImage(img,x,y,sw/zoom,sh/zoom,-fw*factor/2,-fh*factor/2,fw*factor,fh*factor);
+   g.restore();
+  }
   g.strokeStyle='#b8b2a5';g.lineWidth=1;g.strokeRect(l,t,r.width*factor,r.height*factor);
   fit('SPREAD '+(si+1)+' / '+proof.snapshot.spreads.length+'  ·  '+(s.title||'Untitled spread'),55,1130,1070,'bold 22px sans-serif','#3a493e');
   fit('A4 viewing proof  /  not a print-lab master',1095,1130,534,'19px sans-serif','#47584d');const blob=await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Page export failed.')),'image/jpeg',.93));

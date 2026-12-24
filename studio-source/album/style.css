@@ -34,3 +34,8 @@
 .al-inspection-scroll:focus-visible{outline:2px solid var(--a-copper);outline-offset:-2px}
 .al-inspection-art{width:100%;min-width:0;flex:none;margin-block:auto;padding-bottom:12px}
 @media(max-width:400px){.al-host .al-inspection{padding:10px;gap:8px}.al-inspection-head h3{font-size:19px}.al-inspection-head .al-k{font-size:10px}.al-inspection-head p,.al-inspection-toolbar p{font-size:11px}.al-inspection-scroll{padding:5px}.al-inspection-toolbar button{min-height:44px}}
+
+/* Rotated images cover the unrotated frame with the axes exchanged. */
+.al-frame:has(> img[data-turn]){container-type:size}
+.al-frame img[data-turn]{inset:50% auto auto 50%;transform:translate(-50%,-50%) rotate(var(--al-turn)) scale(var(--al-scale))}
+.al-frame img[data-turn="90"],.al-frame img[data-turn="270"]{width:100cqh;height:100cqw;max-width:none;max-height:none}

@@ -1,3 +1,5 @@
+import { mountLab } from "./lab.mjs";
+let disposeLab;
 // Entry point for the isolated private review build. Local originals stay on the device.
 import { mountAlbum } from "./index.js";
 
@@ -58,6 +60,7 @@ async function read() {
 }
 function close() {
   closed = true;
+  disposeLab?.();
   dispose?.();
   root.replaceChildren();
   document.querySelector("#delivery").replaceChildren();
@@ -113,8 +116,9 @@ form.onsubmit = async (event) => {
       beforeExport: verify,
       afterProofPDF: offerProof,
       load: () => JSON.parse(localStorage.getItem(key) || "null"),
-      save: async (_, next) => {
-        await verify();
+      localAlbumMirror: true,
+      beforeAlbumSave: verify,
+      save: (_, next) => {
         if (closed) fail();
         localStorage.setItem(key, JSON.stringify(next));
       },
@@ -126,6 +130,7 @@ form.onsubmit = async (event) => {
         };
       },
     });
+    disposeLab = mountLab(document.querySelector("#lab"), root, key);
     form.reset();
     form.hidden = true;
     status.textContent =
