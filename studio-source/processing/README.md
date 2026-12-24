@@ -31,3 +31,7 @@ and rescheduling of suppressed work are not evaluated. No deployment or live
 acceptance is implied.
 
 See [candidate coverage, synthetic evaluation and guest status](candidate-evaluation.md) for the private scan contract and test commands.
+
+## Independently reviewed processor dossier gate
+
+[Provider qualification evidence and current model/compute research](../../docs/phase0/evidence/2026-12-24-processor-qualification.md). The private contract pins exact artifact, runtime, configuration and independent evidence records; real processing always remains disabled. Run `node --test studio-source/processing/tests/processor-qualification.test.mjs`. No provider, model or real data is loaded by this contract.
