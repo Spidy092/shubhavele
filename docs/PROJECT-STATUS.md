@@ -1,3 +1,7 @@
+## 24 December 2026 · Google private owner pilot candidate
+
+Default-off explicit Google linking for one existing verified owner; 25/25 local authentication and operator regressions. No real OAuth completion or public Google release claimed. See [evidence and release conditions](phase0/evidence/2026-12-24-owner-google-pilot.md).
+
 ## 24 December 2026 · Integration preview navigation
 
 The previous Pages preview served the catalogue and Naadu guest editor. The account capabilities path returned the catalogue 404. Added homepage links to the established account and anonymous editor routes. No auth changes. Verify the customer Worker, Studio identity binding and operator access separately before claiming hosted login. Keep the private preview separate from production.
