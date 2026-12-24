@@ -36,7 +36,7 @@ async function localTlsServer(t) {
   return https.createServer({ key: await fs.readFile(key), cert: await fs.readFile(cert) });
 }
 
-async function catalogueOwner(t, withCheckout) {
+async function catalogueOwner(t, withCheckout, mediaJourney = false) {
   await fs.access(path.join(dist, 'index.html'));
   const server = withCheckout ? await localTlsServer(t) : http.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -49,6 +49,12 @@ async function catalogueOwner(t, withCheckout) {
   const providerOrigin = withCheckout ? 'https://localhost:' + port : null;
   const bindings = {
     APP_ORIGIN: origin,
+    ...(mediaJourney ? {
+      MAX_UPLOAD_BYTES: '1048576', MAX_IMAGE_DIMENSION: '2048', MAX_IMAGES_PER_INVITATION: '8',
+      PUBLIC_ASSET_ORIGIN: origin,
+      SHARED_PREVIEW_POLICY: JSON.stringify({scope:'preview',recipientVerification:'verified-email',
+        ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false}),
+    } : {}),
     APP_ENV: 'development',
     AUTH_LOCAL_DEV: 'true',
     AUTH_EMAIL_MODE: 'capture',
@@ -94,6 +100,7 @@ async function catalogueOwner(t, withCheckout) {
   }
   const worker = await mf.getWorker('catalogue-owner');
   const delivery = withCheckout ? await mf.getWorker('catalogue-delivery') : null;
+  const assets = await mf.getR2Bucket('PUBLIC_ASSETS', 'catalogue-owner');
   const backendWrites = [];
   let intentionallyAbandonedReturn = null, interceptedReturns = 0;
   server.on('request', async (req, res) => {
@@ -110,8 +117,13 @@ async function catalogueOwner(t, withCheckout) {
         return;
       }
       const name = url.pathname;
+      if (mediaJourney && requestOrigin === origin && name.startsWith('/customers/') && req.method === 'GET') {
+        const asset = await assets.get(name.slice(1));
+        if (!asset) return res.writeHead(404).end();
+        return res.writeHead(200, {'Content-Type':asset.httpMetadata.contentType}).end(Buffer.from(await asset.arrayBuffer()));
+      }
       const gateway = requestOrigin === providerOrigin && ['/__fixture/checkout', '/__fixture/pay', '/__fixture/return-unpaid'].includes(name);
-      const application = requestOrigin === origin && (name.startsWith('/api/') || name.startsWith('/preview/'));
+      const application = requestOrigin === origin && (name.startsWith('/api/') || name.startsWith('/preview/') || name.startsWith('/share-preview/'));
       const guest = requestOrigin === origin && delivery && name.startsWith('/i/');
       if (gateway || application || guest) {
         if (application && ['POST', 'PUT', 'DELETE'].includes(req.method)) backendWrites.push(name);
@@ -167,6 +179,12 @@ async function catalogueOwner(t, withCheckout) {
   const collection = page.locator('#collection');
   const card = collection.locator('article').filter({ has: page.getByRole('heading', { name: 'Naadu', exact: true }) });
   await expect(collection.locator('a[href^="/app/?template="]')).toHaveCount(1);
+  if (mediaJourney) {
+    await collection.locator('[data-filter="birthday"]').click();
+    await expect(card).toBeHidden();
+    await collection.locator('[data-filter="wedding"]').click();
+    await expect(card).toBeVisible();
+  }
   const entry = card.getByRole('link', { name: 'Customize Naadu' });
   await expect(entry).toHaveAttribute('href', '/app/?template=naadu');
   await entry.scrollIntoViewIfNeeded();
@@ -187,6 +205,18 @@ async function catalogueOwner(t, withCheckout) {
   await page.getByRole('button', { name: 'Add a ceremony' }).click();
   await page.getByLabel('Ceremony 2 name').fill('Private rehearsal');
   await page.getByLabel('Show ceremony 2').uncheck();
+  let sample;
+  if (mediaJourney) {
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 8;
+      canvas.getContext('2d').fillRect(0,0,8,8);
+      return canvas.toDataURL().split(',')[1];
+    });
+    sample = {name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+    await page.locator('#guest-local-photo-files').setInputFiles(sample);
+    await expect(page.locator('#guest-local-photo-list img')).toHaveCount(1);
+  }
   await page.locator('#guest-add-section').click();
   await page.getByLabel('Section 1 title', { exact: true }).fill('Arrival details');
   await page.getByLabel('Section 1 text', { exact: true }).fill('Meet at the garden gate');
@@ -248,6 +278,19 @@ async function catalogueOwner(t, withCheckout) {
   await expect(ownerEditor.getByLabel('Invitation title')).toHaveValue('A private invitation');
 
   const id = new URL(href, origin).searchParams.get('invitation');
+  if (mediaJourney) {
+    assert.equal(backendWrites.filter(name=>name.endsWith('/uploads')).length, 0);
+    await expect(page.locator('#guest-local-photo-list img')).toHaveCount(0);
+    const upload = page.waitForResponse(r=>r.url().endsWith('/uploads') && r.request().method()==='POST');
+    await page.locator('#cover-file').setInputFiles(sample);
+    assert.equal((await upload).status(),201);
+    await expect(page.locator('#cover-upload-feedback')).toContainText('Image added');
+    await ownerEditor.locator('[name=coverImageAlt]').fill('Synthetic garden cover');
+    await ownerEditor.getByRole('button',{name:'Save changes'}).click();
+    await expect(ownerEditor.locator('#save-state')).toHaveText('Saved');
+    await page.reload();
+    await expect(ownerEditor.locator('[name=coverImageAlt]')).toHaveValue('Synthetic garden cover');
+  }
   const preview = origin + '/preview/' + id + '/';
   const unsigned = await (withCheckout ? worker.fetch(preview) : fetch(preview));
   assert.equal(unsigned.status, 401, 'signed-out visitor cannot open the private preview');
@@ -281,7 +324,42 @@ test('choose Naadu from the real catalogue, preview without signing in, claim an
   t => catalogueOwner(t, false));
 
 test('real catalogue to cross-site synthetic checkout return and frozen signed-out publication', { timeout: 120_000 }, async t => {
-  const f = await catalogueOwner(t, true);
+  const f = await catalogueOwner(t, true, true);
+  const recipient = await f.browser.newContext({ignoreHTTPSErrors:true});
+  await recipient.route('**/*',r=>new URL(r.request().url()).origin===f.origin?r.continue():r.abort());
+  const email='recipient@example.test', password='Synthetic recipient password 77!';
+  await f.page.locator('#share-preview [name=memberEmails]').fill(email);
+  await f.page.locator('#share-preview button').click();
+  const link=f.page.getByRole('link',{name:'Open shareable preview'});
+  await expect(link).toBeVisible();
+  const sharedUrl=new URL(await link.getAttribute('href'),f.origin).href;
+  const sharedPage=await recipient.newPage();
+  await sharedPage.goto(sharedUrl);
+  await expect(sharedPage.getByText('A private invitation',{exact:true})).toHaveCount(0);
+  const authPost=async (path,data)=>{
+    const response=await recipient.request.post(f.origin+'/api/auth/'+path,{headers:{Origin:f.origin},data});
+    assert.equal(response.status(),200);
+  };
+  await authPost('sign-up/email',{name:'Test recipient',email,password});
+  const mail=await f.db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify' ORDER BY created_at DESC LIMIT 1").first();
+  const verification=await f.readCapturedMail(mail);
+  assert.equal(new URL(verification.url).origin,f.origin);
+  await sharedPage.goto(verification.url);
+  await authPost('sign-in/email',{email,password});
+  assert.equal((await recipient.request.get(f.origin+'/api/invitations/'+f.id)).status(),404);
+  const checkShared=async()=>{
+    assert.equal((await sharedPage.goto(sharedUrl)).status(),200);
+    await expect(sharedPage.getByText('A private invitation',{exact:true})).toBeVisible();
+    await expect(sharedPage.getByText('Private alternate entrance')).toHaveCount(0);
+    await expect.poll(()=>sharedPage.getByAltText('Synthetic garden cover').evaluate(img=>img.naturalWidth)).toBe(8);
+  };
+  await checkShared();
+  const description=f.page.locator('#editor [name=description]');
+  await description.fill('Only in the new draft');
+  await f.page.locator('#editor').getByRole('button',{name:'Save changes'}).click();
+  await expect(f.page.locator('#save-state')).toHaveText('Saved');
+  await checkShared();
+  await expect(sharedPage.getByText('Only in the new draft')).toHaveCount(0);
   const route = '/api/invitations/' + f.id;
   const checkout = f.page.locator('#checkout');
   await expect(checkout.getByText('Sandbox test only: ₹123.45. No real charge.')).toBeVisible();
@@ -313,6 +391,9 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
     page.locator('main').evaluate(node => node.outerHTML), page.locator('style').first().textContent(),
   ]);
   const frozenParts = await parts(frozen);
+  const privateSource = await frozen.getByAltText('Synthetic garden cover').getAttribute('src');
+  assert.ok(privateSource.startsWith(route+'/uploads/'));
+  const originalBytes = await (await f.context.request.get(f.origin+privateSource)).body();
 
   const editing = f.privatePage.locator('#editor');
   await editing.getByLabel('Invitation title').fill('Private edit while payment was open');
@@ -349,7 +430,12 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await f.page.getByRole('button', { name: 'Check publishing status' }).click();
   await expect(guestLink).toHaveAttribute('href', f.origin + guestPath);
   assert.equal((await guest.goto(f.origin + guestPath)).status(), 200);
-  assert.deepEqual(await parts(guest), frozenParts);
+  const publishedSource = await guest.getByAltText('Synthetic garden cover').getAttribute('src');
+  assert.ok(publishedSource.startsWith(f.origin+'/customers/'+f.id+'/'));
+  assert.equal((await guestContext.request.get(f.origin+privateSource)).status(),401);
+  assert.deepEqual(await (await guestContext.request.get(publishedSource)).body(),originalBytes);
+  const publishedParts = [frozenParts[0].replace(privateSource,publishedSource),frozenParts[1]];
+  assert.deepEqual(await parts(guest), publishedParts);
   await expect(guest.getByText('A private invitation', { exact: true })).toBeVisible();
   await expect(guest.getByText('Mehendi at home', { exact: true })).toBeVisible();
   await expect(guest.getByText('Private edit while payment was open', { exact: true })).toHaveCount(0);
@@ -361,12 +447,12 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await owner.getByRole('button', { name: 'Save changes' }).click();
   await expect(owner.locator('#save-state')).toHaveText('Saved');
   await guest.reload();
-  assert.deepEqual(await parts(guest), frozenParts);
+  assert.deepEqual(await parts(guest), publishedParts);
   const queued = f.page.waitForResponse(r => r.url() === f.origin + route + '/publish' && r.request().method() === 'POST');
   await f.page.getByRole('button', { name: 'Republish saved changes' }).click();
   assert.equal((await queued).status(), 202);
   await guest.reload();
-  assert.deepEqual(await parts(guest), frozenParts);
+  assert.deepEqual(await parts(guest), publishedParts);
   assert.equal((await f.worker.fetch(f.origin + '/__fixture/run-publication', { method: 'POST' })).status, 200);
   await guest.reload();
   assert.equal(guest.url(), f.origin + guestPath);
@@ -374,6 +460,14 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   await expect(guest.getByText('Private alternate entrance')).toHaveCount(0);
   await frozen.reload();
   assert.deepEqual(await parts(frozen), frozenParts);
+  await expect.poll(()=>guest.getByAltText('Synthetic garden cover').evaluate(img=>img.naturalWidth)).toBe(8);
+  await checkShared();
+  const replay=await f.context.request.post(f.origin+route+'/publish',{
+    headers:{Origin:f.origin},data:(await queued).request().postDataJSON()});
+  assert.ok([200,202].includes(replay.status()));
+  await f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'});
+  await guest.reload();
+  await expect(guest.getByText(revised,{exact:true})).toBeVisible();
   assert.deepEqual(await guestContext.cookies(f.origin), []);
   assert.deepEqual(await (await f.worker.fetch(f.origin + '/__fixture/evidence')).json(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
   assert.equal(f.sdkLoads(), 1);
