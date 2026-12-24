@@ -90,7 +90,7 @@ test('DEV-07: scoped access, concurrent edits, pinned subscriptions, expiry and 
 });
 
 test('DEV-07: dashboard author and reviewer use separate sessions on five widths',async t=>{
-  const {call}=await fixture(t);
+  const {call,DB}=await fixture(t);
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE});
   t.after(()=>browser.close());
   async function open(actor){
@@ -117,6 +117,12 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
     await expect(page.locator('#history li').first()).toContainText(' · '+action+' · ');
   };
   for(const key of ['amountPaisa','days','subscriptionDays'])await author.locator('[name='+key+']').fill(String(draft[key]));
+  const source=author.locator('[name=source]');
+  await source.fill('   ');
+  await expect(author.locator('[name=amountPaisa]')).toBeEnabled();
+  await source.fill('test-earlier');
+  await expect(author.locator('[name=amountPaisa]')).toBeDisabled();
+  await source.fill('   ');
   await send(author,'draft');
   await send(author,'submit');
   const reviewer=await open('reviewer');
@@ -125,6 +131,23 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
   await expect(author.locator('#history li')).toHaveCount(3);
   await send(author,'activate');
   await expect(author.locator('#current')).toContainText('INR 140.00');
+  const grant=await call('support',{action:'subscribe',target:'customer',expected:4,
+    reason:'Synthetic grant',offer:draft.target,reference:'test-ui-grant'});
+  assert.equal(grant.status,200);
+  await DB.prepare('INSERT INTO commerce_events VALUES (6,?,?,?,?,?,?,?)')
+    .bind('renew','support','Fixture summary','site:fixture-site','test-ui-renewal',
+      JSON.stringify({until:Date.UTC(2027,0,15)}),Date.now()).run();
+  const support=await open('support');
+  const action=support.locator('[name=action]');
+  const target=support.locator('[name=target]');
+  for (const operation of ['subscribe','cancel','suspend','restore']) {
+    await action.selectOption(operation);
+    await target.fill('  customer  ');
+    await expect(support.locator('#summary')).toContainText('subscribe · Term ends');
+  }
+  await action.selectOption('renew');
+  await target.fill('fixture-site');
+  await expect(support.locator('#summary')).toContainText('renew · Term ends 2027-01-15');
   for(const width of [320,360,390,768,1440]){
     await author.setViewportSize({width,height:850});
     assert.ok(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
