@@ -57,6 +57,13 @@ async function fixture(t) {
     return route.fulfill({status:404,body:''});
    }
    if(!/^\/(?:api|desk|activate|review)\//.test(url.pathname))return route.fulfill({status:404,body:''});
+   // Cloudflare route matching includes query strings. Trial review uses
+   // only /review/* and /api/review/*; the unmarked paid base is unchanged.
+   // Emulate the different application fallback on a nonmatching marked URL.
+   if(url.searchParams.has('evaluation')&&/^\/(?:review|api\/review)(?:\/|$)/.test(url.pathname)
+       && !['/review/','/api/review/'].some(prefix=>url.pathname.startsWith(prefix)))
+     return route.fulfill({status:404,body:'Unmatched application route'});
+
    requests.push([req.method(),url.pathname]);const post=req.postDataBuffer();
    const response=await mf.dispatchFetch(url,{method:req.method(),headers:await req.allHeaders(),redirect:'manual',...(post?{body:post}:{})});
    const h=Object.fromEntries(response.headers);
@@ -120,6 +127,7 @@ test('true owner evaluation: real native password session, fresh client/project/
  await page.goto(await link.getAttribute('href'));
  try {await page.locator('#grid .proof').first().waitFor({timeout:7000})}catch(e){throw Error('Real evaluation review did not open: '+await page.locator('#status').textContent()+'; requests '+JSON.stringify(x.requests.slice(-8)),{cause:e})}
  await page.waitForFunction(()=>document.querySelectorAll('#grid .proof img').length===3);
+ assert.ok(x.requests.some(([method,path])=>method==='GET'&&path==='/api/review/'));assert.ok(!x.requests.some(([method,path])=>method==='GET'&&path==='/api/review'));
  await page.locator('#grid .proof').first().click();await page.getByText('1 of 3 selected').waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Approve final list'}).click();
  await page.getByText('Approved. Your studio can now see this exact selection.').waitFor();

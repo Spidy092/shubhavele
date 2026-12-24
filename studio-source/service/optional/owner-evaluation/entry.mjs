@@ -13,6 +13,7 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
  const reviewPage=url.pathname==='/review/'||url.pathname==='/review';
  const reviewAsset=['/review/client.js','/review/style.css'].includes(url.pathname);
  if((apiReview||reviewPage)&&(!reviewEnabled||url.search!=='?evaluation=1'))return null;
+ if(apiReview&&url.pathname==='/api/review')return null; // canonical evaluation base is /api/review/
  if(reviewAsset&&(!reviewEnabled||url.search))return null;
 
  try {
@@ -58,7 +59,15 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    // A named hosted album recipient must differ from this owner. Keep the
    // real Studio album editor, but never inherit the paid delivery bucket or
    // create inaccessible hosted review links in an owner-only grant.
-   const result=await studio.fetch(request,{...env,DB:db,PROOFS:proofs,ALBUM_FILES:undefined,
+   // Normalize only the authenticated, marked root GET after scope checks.
+   // All paid/unmarked and nested paths keep the existing worker contract.
+   let downstream=request;
+   if(apiReview&&url.pathname==='/api/review/'){
+     if(request.method!=='GET')return error(405);
+     const internal=new URL(url);internal.pathname='/api/review';
+     downstream=new Request(internal,{method:'GET',headers:request.headers,redirect:'manual'});
+   }
+   const result=await studio.fetch(downstream,{...env,DB:db,PROOFS:proofs,ALBUM_FILES:undefined,
      STUDIO_ALBUM_PILOT:'disabled',STUDIO_SHARED_ALBUM_QUOTA:shared?'enabled':'disabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_GUEST_PILOT:'disabled'});
    if(!await active())return error(403);
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/session'){
