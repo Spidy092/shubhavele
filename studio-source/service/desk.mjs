@@ -3,7 +3,14 @@ const css=`*{box-sizing:border-box}body{font:16px/1.4 system-ui;background:#f4f0
 function browser(){
  const $=id=>document.getElementById(id),say=t=>{$('status').textContent=t};let session,clients=[],projects=[],galleries=[],detail=null,approved=null,busy=false;
  const path=()=>'/api/studios/'+encodeURIComponent($('studio').value),gal=()=>path()+'/galleries/'+encodeURIComponent($('gallery').value);
- const api=async(url,{method='GET',body,raw}={})=>{const r=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:raw?{'Content-Type':'image/png'}:(body?{'Content-Type':'application/json'}:{}),body:raw??(body?JSON.stringify(body):undefined)});let data;try{data=await r.json()}catch{}if(!r.ok){const e=Error(data?.error||'Studio unavailable');e.status=r.status;throw e}return data};
+ const context=()=>session?.subject?{'x-studio-context':encodeURIComponent(session.subject)}:{};
+ const api=async(url,{method='GET',body,raw}={})=>{
+  const headers={...(url==='/api/session'?{}:context()),...(raw?{'Content-Type':'image/png'}:body?{'Content-Type':'application/json'}:{})};
+  const r=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers,body:raw??(body?JSON.stringify(body):undefined)});
+  let data;try{data=await r.json()}catch{}
+  if(!r.ok){const e=Error(data?.error||'Studio unavailable');e.status=r.status;throw e}
+  return data;
+ };
  const options=(id,items,preferred,requireChoice=false)=>{
   const el=$(id),old=preferred??el.value;el.replaceChildren();
   if(!items.length){el.append(new Option('None yet',''));return}
@@ -76,7 +83,7 @@ function browser(){
  async function act(f){
   if(busy)return;busy=true;
   const ws=$('workspace'),reload=$('reload-access');ws.inert=true;reload.disabled=true;
-  try{return await f();}catch(e){if(e.status===401)clearSession();say(e.message);}
+  try{return await f();}catch(e){if(e.status===401||e.status===403&&e.message==='Account changed. Refresh access.')clearSession();say(e.message);}
   finally{busy=false;ws.inert=false;reload.disabled=false;}
  }
  for(const [label,plural] of [['client','clients'],['project','projects'],['gallery','galleries']])$('add-'+label).onclick=()=>act(async()=>{const input=$('new-'+label),name=input.value.trim();if(!name)throw Error('Enter a '+label+' name.');const body={name};if(label==='project'){body.clientId=$('client').value;if(!body.clientId)throw Error('Create a client first.')}if(label==='gallery'){body.projectId=$('project').value;if(!body.projectId)throw Error('Create a project first.')}const row=await api(path()+'/'+plural,{method:'POST',body});input.value='';hidePass();await load(label,row.id);say('Created '+label+'.')});
@@ -91,7 +98,7 @@ function browser(){
    return {assetId:'sha256:'+hash,fileName:f.name,proof}}finally{im.close()}}
  async function storedProofReadable(url){
   try{
-   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',headers:context()});
    if(!response.ok||response.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase()!=='image/png'){
     await response.body?.cancel();return false;
    }
@@ -203,8 +210,9 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false){
- const content=quota?html.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):html;
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false){
+ const shell=studioAuth?html.replace("</header>",'<a href="/desk/home/">Studio dashboard</a> <a href="/desk/sign-in/">Studio sign-in and account access</a></header>'):html;
+ const content=quota?shell.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):shell;
  const links=costing?content.replace("</header>",'<a href="/desk/costing/">Event costing</a></header>'):content;
  const initial=albumEnabled?links.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):links;
  const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;

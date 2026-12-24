@@ -6,7 +6,7 @@ const base='/api/studios/studio-1/galleries/gallery-1',assetId='sha256:'+'a'.rep
 const approvedItem={assetId,fileName:'original.jpg',ceremony:'Mehendi'};
 const laterItem={assetId,fileName:'renamed.jpg',ceremony:'Reception'};
 const approval={version:7,assetIds:[assetId],approvedAt:'2026-12-22T11:00:00.000Z'};
-async function scene(exact,{switchStudio=false}={}){
+async function scene(exact,{switchStudio=false, accountChanged=false}={}){
  const js=await deskPage(new Request('https://desk.invalid/desk/client.js'),'/desk/client.js').text();
  const nodes=new Map(), downloads=[], requests=[];
  class Option{constructor(name,value){this.name=name;this.value=value;}}
@@ -16,7 +16,7 @@ async function scene(exact,{switchStudio=false}={}){
    append(...x){for(const option of x){if(!this.children.length&&option instanceof Option)this.value=option.value;this.children.push(option);}}
   });return nodes.get(id);
  }
- let race=false,blob,expired=false;
+ let race=false,blob,expired=false,changed=false;
  const replies={
   '/api/session':{subject:'synthetic-user',studios:[{id:'studio-1',name:'Studio A'},{id:'studio-2',name:'Studio B'}]},
   '/api/studios/studio-1/clients':{clients:[{id:'client-1',name:'Fictional client'}]},
@@ -28,6 +28,10 @@ async function scene(exact,{switchStudio=false}={}){
   document:{getElementById:node,createElement(tag){return tag==='a'?{click(){downloads.push(this.download);}}:node(tag);}},
   async fetch(path,opts){
    requests.push([path,opts.method,opts.credentials,opts.cache]);
+   if(path.startsWith('/api/studios/')){
+    assert.equal(opts.headers['x-studio-context'],'synthetic-user');
+    if(changed)return Response.json({error:'Account changed. Refresh access.'},{status:403});
+   }
    if(path==='/api/session'&&expired)return Response.json({error:'Sign in again'},{status:401});
    if(path.startsWith('/api/studios/studio-2/'))return Response.json({error:'Studio unavailable'},{status:404});
    if(path===base+'/revisions/7')return exact;
@@ -37,6 +41,14 @@ async function scene(exact,{switchStudio=false}={}){
  });
  for(let i=0;i<50&&node('workspace').inert;i++)await new Promise(resolve=>setImmediate(resolve));
  assert.equal(node('export').disabled,false);
+ if(accountChanged){
+  changed=true;
+  await node('refresh').onclick();
+  assert.equal(node('workspace').hidden,true);
+  assert.equal(node('export').disabled,true);
+  assert.equal(node('status').textContent,'Account changed. Refresh access.');
+  return;
+ }
  if(switchStudio){
   node('out').value='/review/synthetic-pass';node('outlabel').hidden=false;
   node('files').value='selected-original.png';node('ceremony').value='Mehendi';
@@ -72,4 +84,8 @@ test('Desk does not download when the exact approved item is denied, missing, or
 
 test('Desk clears the previous studio before a denied switch and clears access when the session ends',async()=>{
  await scene(null,{switchStudio:true});
+});
+
+test('Desk binds requests to the account used to open the workspace and clears it on account change',async()=>{
+ await scene(null,{accountChanged:true});
 });
