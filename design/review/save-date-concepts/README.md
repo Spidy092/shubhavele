@@ -1,6 +1,6 @@
 # Save-the-Date stories 08–15: original visual concept review
 
-**Stage:** original storyboard studies only. No public catalogue, renderer registry, pricing, payment, guest data, audio, publishing, or domain change. The seven previously existing standalone designs are separate; this adds eight concept directions toward the owner target of fifteen, not eight completed products. The selected style and final artwork must be independently reviewed and approved before integrating customer editors and a version-pinned publication path.
+**Stage:** original storyboard studies only. No public catalogue, renderer registry, pricing, payment, guest data, audio, publishing, or domain change. The seven previously existing standalone designs are separate; this adds eight concept directions toward the owner target of fifteen, not eight completed public products. The selected style and final artwork must be independently reviewed and approved before integrating customer editors and a version-pinned publication path.
 
 ## Storyboard and motion
 
@@ -27,7 +27,7 @@ Reviewed cultural inspiration from official UNESCO and Karnataka cultural/touris
 
 Reference product behaviors: [Paperless Post](https://www.paperlesspost.com/cards/category/save-the-dates) and [Canva](https://www.canva.com/create/save-the-date-cards/) demonstrate the importance of recognizable design selection and personalizable details. These new studies focus on our own story-specific guest interactions; no competitor scene, source, recording or artwork was copied, and superiority is not claimed without independent comparison.
 
-Artwork is authored directly in original SVG. No external fonts, image requests, audio, tracking, remote dependencies or borrowed animation clips. Names and date are fictional (Asha & Kiran, 24 April 2027). The original design directions are not final commissioned graphics; the vector style is intentional for a low-bandwidth storyboard review. The user can assess which directions deserve final art. Existing approved invitation designs are untouched.
+Artwork is authored directly in original SVG. No remote fonts, image requests, audio, tracking, remote dependencies or borrowed animation clips. Names and date are fictional (Asha & Kiran, 24 April 2027). The original design directions are not final commissioned graphics; the vector style is intentional for a low-bandwidth storyboard review. The user can assess which directions deserve final art. Existing approved invitation designs are untouched.
 
 ## Actual browser evidence
 
@@ -47,3 +47,13 @@ Independent approval still pending. Author ran actual Chromium locally: **2/2 na
 
 Independent reviewer should assess art, cultural sensitivity, text contrast/readability and intentional motion against UX-01, and compare against actual original and competitor products rather than deeming concept artwork final. After approval, wire structured editable text, optional details, validated date/locale, exact saved/revision semantics, real renderer registry, shared preview/persistence, and published invitation bytes; then run actual editor-to-guest acceptance including disabled/reduced-motion/no-JavaScript states. Do not replace existing artwork or enable payment/hosting on these review files.
 
+
+## Independent visual refinement and actual editable comparison
+
+The visual reviewer identified gesture discoverability, small date text, and discontinuous first/final poses. This correction makes each illustration directly tappable as well as preserving the keyboard-accessible action button and skip. The date is at least 13px at the tested mobile widths; Puppet Prologue has an enlarged stage inscription plaque, and long names that cannot be fitted legibly use a larger art date with complete names and location outside the illustration. The frames now have story-specific resting poses: sunrise below the horizon, tops separated, loom panel folded, steam absent, kites lowered and ribbon folded, closed curtains, paper tucked under the press, and mist-heavy cascade. Each scene animates from that resting pose to a persistent settled state; no generic autoplay, remote resource, or abrupt reset after the reveal. Replay repeats the intentional gesture.
+
+The board now has a genuine local personalisation form: change names, date and location once and compare all eight unique scene compositions. Direct guest text is updated safely as text, validated and readable without JavaScript in the default sample; unsaved personal data never leaves the browser. This is not a saved account draft, final visual art approval, hosted publication, or charge. No blanket claim of global originality or superiority is made.
+
+Existing Noto Sans Kannada WOFF2 is included locally to actually render culturally appropriate names offline (same existing PR51 font source, OFL-1.1; [licence included](./NotoSansKannada-LICENSE.txt)); no external font request. Existing art remains original SVG, silent. Short Kannada initials/names fit at least six of eight artwork layouts at 390px, and long names are preserved in full in details across all eight at 320/390 without overlap or horizontal overflow. Date legibility is checked. [Full long-name article](./long-hampi-article.webp) shows the readable guest text beneath the date-only artwork, not an omission of the couple's names.
+
+Final actual native Chromium: **4/4 tests passed, zero skipped, 16.14 seconds**. In addition to the original responsiveness, replay, keyboard, reduced motion, and no-JS behavior, tests compare computed initial, mid-motion and final scene poses for all eight, including start continuity and post-settle persistence, tap the illustration directly, test short/long Kannada personalisation and verify scoped comparison-form axe has zero violations. [Refined mobile art](./mobile-contact-sheet.webp), [long-name artwork fallback](./long-kannada-contact-sheet.webp), [desktop editable review](./desktop.webp). Author captures were visually inspected; final creative acceptance still requires independent review. No public registration or new live route.
