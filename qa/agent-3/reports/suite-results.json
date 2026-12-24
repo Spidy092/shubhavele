@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-12-24T09:35:00Z",
+  "integration_commit": "7b6bff227544ef0bfa7923f33b109f602a1f3d04",
+  "integration_tree": "21724f74132e898d4b682a80ce7ec89c96f399ae",
+  "runs": [
+    {
+      "suite": "scripts/ph0/run.sh (registers, Python, 96 Node, 10 identity)",
+      "status": "pass",
+      "total": 106,
+      "passed": 106,
+      "failed": 0,
+      "environment": "local integration, Node 22.23.5",
+      "notes": "Also passed check.py, test_progress.py, progress.py (171 reqs, 129 scenarios)."
+    },
+    {
+      "suite": "npm run check (astro check)",
+      "status": "pass",
+      "total": 539,
+      "passed": 539,
+      "failed": 0,
+      "environment": "local integration",
+      "notes": "0 errors, 0 warnings, 124 hints across 539 files."
+    },
+    {
+      "suite": "npm run build",
+      "status": "pass",
+      "total": 42,
+      "passed": 42,
+      "failed": 0,
+      "environment": "local integration (non-CF_PAGES)",
+      "notes": "42 pages built in 3.20s; 0 broken links across 944 checked."
+    },
+    {
+      "suite": "npm run test:customer (unit + workerd)",
+      "status": "pass",
+      "total": 114,
+      "passed": 114,
+      "failed": 0,
+      "environment": "local integration, Miniflare/workerd",
+      "notes": "0 skipped, 0 cancelled."
+    },
+    {
+      "suite": "commerce-admin.test.mjs + hosting-offer.test.mjs",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "Includes 5-width dashboard check & offer retirement during checkout."
+    },
+    {
+      "suite": "studio-auth/context/project-read/primary-origin (workerd)",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "environment": "local integration, Miniflare/workerd",
+      "notes": "Cross-agent REQ-025/026/091 boundary checks passed."
+    },
+    {
+      "suite": "npm run test:customer:browser (no-JS renderer)",
+      "status": "pass",
+      "total": 145,
+      "passed": 145,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "145 template/viewport combinations with JS disabled."
+    },
+    {
+      "suite": "catalogue-owner-browser + owner-editor-deep-links",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "environment": "local integration, Chrome 158 + workerd",
+      "notes": "92.5s end-to-end customer owner, cooldown, AT-C04, deep link checks."
+    },
+    {
+      "suite": "Playwright customer & section specs (guest-naadu, section-*, branding, catalogue-empty)",
+      "status": "pass",
+      "total": 43,
+      "passed": 43,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "Confirms EDITOR01 pointer layout fix, offline retry, duplicate, drag, undo."
+    },
+    {
+      "suite": "studio-source/service npm test",
+      "status": "pass",
+      "total": 94,
+      "passed": 94,
+      "failed": 0,
+      "environment": "local integration, Miniflare/workerd",
+      "notes": "0 skipped, 0 failed."
+    },
+    {
+      "suite": "studio-source operations.browser.cjs + guest.browser.cjs",
+      "status": "pass",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "QR decode with jsQR, calendar DST/recovery, directory paging, tenant isolation."
+    },
+    {
+      "suite": "studio-source gallery/scale.browser.cjs (100/1k/5k/10k)",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "10k metadata rows: 24 imgs rendered, 26.7ms mount, 32ms filter, 6.13MB heap."
+    },
+    {
+      "suite": "studio-source qa/private-operations.browser.cjs",
+      "status": "pass",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "environment": "local integration, Chrome 158",
+      "notes": "Offline SQLite spool resume + handover keeping paid term."
+    },
+    {
+      "suite": "studio-source qa/run.cjs",
+      "status": "partial",
+      "total": 2,
+      "passed": 0,
+      "failed": 2,
+      "environment": "local integration, Chrome 158",
+      "notes": "album failed (A3-DEF-001 stale exact selector); invitations failed (A3-ENV-001 missing tesseract). Viewports 320/390/1440 & project separation passed."
+    },
+    {
+      "suite": "studio-source review/worker-browser.cjs",
+      "status": "fail",
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "environment": "local integration, Chrome 158",
+      "notes": "A3-ENV-002: timeout 15s on #folder webkitdirectory setInputFiles (both parallel and isolated)."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/recovery/validate_migrations.py",
+      "status": "partial",
+      "total": 40,
+      "passed": 37,
+      "failed": 3,
+      "environment": "local SQLite 3.50.6",
+      "notes": "Caught A3-DEF-003 (0006 photo_paused parity), A3-DEF-004 (0010 UPDATE bypass), A3-DEF-005 (FK=ON dump restore)."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/recovery/camera_sync_sim.mjs",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "environment": "local Node 22.23.5",
+      "notes": "Synthetic simulator only; no hardware camera certified."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/integration/commerce_adversarial.test.mjs",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "environment": "local Node 22.23.5 + node:sqlite",
+      "notes": "Verified prod origin rejection, maker-checker, duplicate ref 409, and repro'd A3-DEF-006."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/visual/template_audit.mjs (37 designs)",
+      "status": "partial",
+      "total": 37,
+      "passed": 29,
+      "failed": 8,
+      "environment": "local preview, Chrome 158",
+      "notes": "0 overflow (320-1440), 0 page errors, 0 missing skip links. 6 designs abort 3MB MP3 (A3-DEF-010); 2 lightbox placeholder <img> lack src until opened."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/accessibility/axe_and_perf_audit.mjs (10 routes)",
+      "status": "pass",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "environment": "local preview, Chrome 158, 390x844",
+      "notes": "0 axe-core WCAG 2.1 A/AA violations. Perf: A3-DEF-009 CLS > 0.10 on mallige-morning (0.1942) & woodland-birthday (0.1374)."
+    },
+    {
+      "suite": "Agent 3: qa/agent-3/integration/check_config_isolation.py",
+      "status": "partial",
+      "total": 12,
+      "passed": 10,
+      "failed": 2,
+      "environment": "local integration",
+      "notes": "0 P0 failures. Node 22 vs CI 24 warning (A3-ENV-001) + .env.example literal check."
+    }
+  ]
+}

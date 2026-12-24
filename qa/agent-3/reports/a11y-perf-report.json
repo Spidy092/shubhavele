@@ -1,0 +1,224 @@
+{
+  "generated_at": "2026-12-24T09:33:05.015Z",
+  "note": "Local static preview over 127.0.0.1 with reduced motion. Not a hosted Lighthouse/CrUX or full manual screen-reader certification.",
+  "summary": {
+    "routes_audited": 10,
+    "routes_with_axe_violations": 0,
+    "total_axe_violation_rules": 0,
+    "violations_by_impact": {}
+  },
+  "accessibility": [
+    {
+      "route": "/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 27,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/app/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 18,
+      "incompleteCount": 0
+    },
+    {
+      "route": "/save-the-date/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 21,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/product-readiness/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 15,
+      "incompleteCount": 0
+    },
+    {
+      "route": "/invitations/naadu/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 31,
+      "incompleteCount": 3
+    },
+    {
+      "route": "/invitations/mallige-morning/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 31,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/invitations/woodland-birthday/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 28,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/invitations/little-moon/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 29,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/invitations/nam-mane/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 29,
+      "incompleteCount": 1
+    },
+    {
+      "route": "/invitations/midnight-groove/",
+      "viewport": "390x844",
+      "violations": [],
+      "passesCount": 20,
+      "incompleteCount": 1
+    }
+  ],
+  "performance": [
+    {
+      "route": "/",
+      "viewport": "390x844",
+      "ttfbMs": 5,
+      "domContentLoadedMs": 260,
+      "loadMs": 294,
+      "fcpMs": 256,
+      "lcpMs": 256,
+      "cls": 0.0265,
+      "domNodes": 635,
+      "resourceCount": 14,
+      "transferBytes": 559338,
+      "scriptCount": 4
+    },
+    {
+      "route": "/app/",
+      "viewport": "390x844",
+      "ttfbMs": 5,
+      "domContentLoadedMs": 299,
+      "loadMs": 308,
+      "fcpMs": 304,
+      "lcpMs": 304,
+      "cls": 0.096,
+      "domNodes": 323,
+      "resourceCount": 8,
+      "transferBytes": 358064,
+      "scriptCount": 2
+    },
+    {
+      "route": "/save-the-date/",
+      "viewport": "390x844",
+      "ttfbMs": 11,
+      "domContentLoadedMs": 85,
+      "loadMs": 118,
+      "fcpMs": 168,
+      "lcpMs": 244,
+      "cls": 0.0008,
+      "domNodes": 128,
+      "resourceCount": 13,
+      "transferBytes": 1062046,
+      "scriptCount": 2
+    },
+    {
+      "route": "/product-readiness/",
+      "viewport": "390x844",
+      "ttfbMs": 1,
+      "domContentLoadedMs": 61,
+      "loadMs": 96,
+      "fcpMs": 112,
+      "lcpMs": 112,
+      "cls": 0.019,
+      "domNodes": 29,
+      "resourceCount": 4,
+      "transferBytes": 180438,
+      "scriptCount": 0
+    },
+    {
+      "route": "/invitations/naadu/",
+      "viewport": "390x844",
+      "ttfbMs": 1,
+      "domContentLoadedMs": 514,
+      "loadMs": 546,
+      "fcpMs": 372,
+      "lcpMs": 372,
+      "cls": 0.0859,
+      "domNodes": 460,
+      "resourceCount": 14,
+      "transferBytes": 1197791,
+      "scriptCount": 3
+    },
+    {
+      "route": "/invitations/mallige-morning/",
+      "viewport": "390x844",
+      "ttfbMs": 1,
+      "domContentLoadedMs": 425,
+      "loadMs": 503,
+      "fcpMs": 480,
+      "lcpMs": 480,
+      "cls": 0.1942,
+      "domNodes": 438,
+      "resourceCount": 12,
+      "transferBytes": 1229636,
+      "scriptCount": 2
+    },
+    {
+      "route": "/invitations/woodland-birthday/",
+      "viewport": "390x844",
+      "ttfbMs": 1,
+      "domContentLoadedMs": 448,
+      "loadMs": 451,
+      "fcpMs": 304,
+      "lcpMs": 304,
+      "cls": 0.1374,
+      "domNodes": 325,
+      "resourceCount": 13,
+      "transferBytes": 1250886,
+      "scriptCount": 3
+    },
+    {
+      "route": "/invitations/little-moon/",
+      "viewport": "390x844",
+      "ttfbMs": 3,
+      "domContentLoadedMs": 433,
+      "loadMs": 448,
+      "fcpMs": 620,
+      "lcpMs": 620,
+      "cls": 0.0019,
+      "domNodes": 326,
+      "resourceCount": 14,
+      "transferBytes": 1356736,
+      "scriptCount": 3
+    },
+    {
+      "route": "/invitations/nam-mane/",
+      "viewport": "390x844",
+      "ttfbMs": 2,
+      "domContentLoadedMs": 517,
+      "loadMs": 520,
+      "fcpMs": 748,
+      "lcpMs": 748,
+      "cls": 0.0572,
+      "domNodes": 417,
+      "resourceCount": 13,
+      "transferBytes": 1226392,
+      "scriptCount": 3
+    },
+    {
+      "route": "/invitations/midnight-groove/",
+      "viewport": "390x844",
+      "ttfbMs": 5,
+      "domContentLoadedMs": 461,
+      "loadMs": 479,
+      "fcpMs": 504,
+      "lcpMs": 504,
+      "cls": 0.0891,
+      "domNodes": 522,
+      "resourceCount": 12,
+      "transferBytes": 1310486,
+      "scriptCount": 2
+    }
+  ]
+}

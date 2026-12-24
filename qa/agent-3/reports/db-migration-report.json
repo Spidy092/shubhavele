@@ -1,0 +1,245 @@
+{
+  "generated_at": "2026-12-24T09:29:42.628230+00:00",
+  "integration_root": "/home/antigravity/Spidy092/shubhavele-integration",
+  "summary": {
+    "total_checks": 40,
+    "passed": 37,
+    "failed": 3
+  },
+  "databases": [
+    {
+      "database": "application",
+      "migrations": [
+        "0001_auth.sql",
+        "0002_invitations.sql",
+        "0003_payments.sql",
+        "0004_publication.sql",
+        "0005_hosting.sql",
+        "0006_commerce.sql"
+      ],
+      "table_count": 17,
+      "results": [
+        {
+          "test": "app migration applied: 0001_auth.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app migration applied: 0002_invitations.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app migration applied: 0003_payments.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app migration applied: 0004_publication.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app migration applied: 0005_hosting.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app migration applied: 0006_commerce.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "app schema integrity_check",
+          "passed": true,
+          "detail": "17 tables"
+        },
+        {
+          "test": "app 0005_hosting: reject hosting_days=0",
+          "passed": true,
+          "detail": "CHECK constraint failed: hosting_days BETWEEN 1 AND 36500"
+        },
+        {
+          "test": "app 0005_hosting: reject hosting_days=36501",
+          "passed": true,
+          "detail": "CHECK constraint failed: hosting_days BETWEEN 1 AND 36500"
+        },
+        {
+          "test": "app 0003_payments: reject unauthorized provider value",
+          "passed": true,
+          "detail": "CHECK constraint failed: provider = 'cashfree_sandbox'"
+        },
+        {
+          "test": "app 0006_commerce: reject duplicate reference",
+          "passed": true,
+          "detail": "UNIQUE constraint failed: commerce_events.reference"
+        },
+        {
+          "test": "app 0006_commerce: reject invalid JSON terms",
+          "passed": true,
+          "detail": "CHECK constraint failed: json_valid(terms)"
+        },
+        {
+          "test": "app 0006_commerce: reject unknown action",
+          "passed": true,
+          "detail": "CHECK constraint failed: action IN ('draft','submit','approve','activate','retire','subscribe','cancel','suspend','restore','renew')"
+        },
+        {
+          "test": "application: dump/restore raw order (FK=ON)",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "application: dump/restore round-trip with FK=OFF during load (17 tables)",
+          "passed": true,
+          "detail": "integrity=[('ok',)], fk_errors=[], mismatches=[]"
+        }
+      ]
+    },
+    {
+      "database": "studio",
+      "approved_migrations": [
+        "0001_photo_studio.sql",
+        "0002_private_review.sql",
+        "0003_owner_activation.sql"
+      ],
+      "proposed_migrations": [
+        "0004_studio_requests.sql",
+        "0005_booking_history.sql",
+        "0006_studio_operations.sql",
+        "0007_guest.sql",
+        "0008_review_notes.sql",
+        "0009_album_delivery.sql",
+        "0010_directory.sql"
+      ],
+      "table_count": 26,
+      "results": [
+        {
+          "test": "studio approved migration applied: 0001_photo_studio.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio approved migration applied: 0002_private_review.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio approved migration applied: 0003_owner_activation.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0004_studio_requests.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0005_booking_history.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0006_studio_operations.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0007_guest.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0008_review_notes.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0009_album_delivery.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio proposed migration applied: 0010_directory.sql",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "test": "studio 0004: reject duplicate pending request",
+          "passed": true,
+          "detail": "UNIQUE constraint failed: photo_studio_requests.applicant"
+        },
+        {
+          "test": "studio 0004: reject modifying withdrawn request",
+          "passed": true,
+          "detail": "Request is immutable"
+        },
+        {
+          "test": "studio 0004: reject deleting request history",
+          "passed": true,
+          "detail": "Request history is immutable"
+        },
+        {
+          "test": "studio 0005: reject cancelled booking without reason",
+          "passed": true,
+          "detail": "CHECK constraint failed: (state='cancelled')=(reason IS NOT NULL)"
+        },
+        {
+          "test": "studio 0005: reject deleting booking history",
+          "passed": true,
+          "detail": "Booking history is immutable"
+        },
+        {
+          "test": "studio 0005: reject mutating booking history",
+          "passed": true,
+          "detail": "Booking history is immutable"
+        },
+        {
+          "test": "studio 0006: pause at revision 1 marks studio paused",
+          "passed": true,
+          "detail": "photo_paused row=('s1',)"
+        },
+        {
+          "test": "studio 0006: pause deactivates all active members",
+          "passed": true,
+          "detail": "active=[]"
+        },
+        {
+          "test": "studio 0006: reject new member insert while paused",
+          "passed": true,
+          "detail": "Workspace suspended"
+        },
+        {
+          "test": "studio 0006: resume restores previously active members, keeps staff2 revoked",
+          "passed": true,
+          "detail": "active_after_resume=['owner1', 'staff1']"
+        },
+        {
+          "test": "studio 0006 ADVERSARIAL: photo_paused view reflects actual paused=1 even when max(revision) is even (2)",
+          "passed": false,
+          "detail": "EXPECTED s2 in photo_paused (latest row paused=1, rev=2); GOT None -- BUG: view uses max(revision)%2=1 instead of latest paused column!"
+        },
+        {
+          "test": "studio 0010: reject cross-tenant client card insert",
+          "passed": true,
+          "detail": "Directory target unavailable"
+        },
+        {
+          "test": "studio 0010 ADVERSARIAL: reject UPDATE repointing directory card to foreign studio_id",
+          "passed": false,
+          "detail": "BUG: photo_card_target trigger only fires BEFORE INSERT, not BEFORE UPDATE; UPDATE succeeded and created cross-tenant card ('s2','client','c1')!"
+        },
+        {
+          "test": "studio: dump/restore raw order (FK=ON)",
+          "passed": false,
+          "detail": "Requires FK=OFF / ordered restore: no such table: main.photo_projects"
+        },
+        {
+          "test": "studio: dump/restore round-trip with FK=OFF during load (26 tables)",
+          "passed": true,
+          "detail": "integrity=[('ok',)], fk_errors=[], mismatches=[]"
+        }
+      ]
+    }
+  ]
+}

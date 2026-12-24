@@ -1,0 +1,50 @@
+[
+  {
+    "volume": 100,
+    "genMs": 3,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 100,
+    "persistedToDisk": true,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  },
+  {
+    "volume": 1000,
+    "genMs": 11,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 1000,
+    "persistedToDisk": true,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  },
+  {
+    "volume": 2500,
+    "genMs": 29,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 2500,
+    "persistedToDisk": true,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  },
+  {
+    "volume": 5000,
+    "genMs": 33,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 5000,
+    "persistedToDisk": true,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  },
+  {
+    "volume": 10000,
+    "genMs": 48,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 10000,
+    "persistedToDisk": false,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  },
+  {
+    "volume": 25000,
+    "genMs": 126,
+    "duplicateFilenameCount": 6,
+    "uniqueDigests": 25000,
+    "persistedToDisk": false,
+    "note": "metadata-only synthetic records; no full-resolution images"
+  }
+]
