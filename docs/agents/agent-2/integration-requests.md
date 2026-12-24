@@ -23,3 +23,7 @@ Local policy examples at eafc34f have no shared side effects. Agent 1 remains th
 ## DEV-10, DEV-12 and DEV-13
 
 The local private rehearsal through 9bab639 uses proposed 0008 and 0009. Keep STUDIO_REVIEW_NOTES, STUDIO_ALBUM_PILOT and ALBUM_FILES absent outside the disposable fixture. Please confirm the authoritative project-to-client account relationship, authorized reviewers, approval withdrawal policy, expiry, licensed PDF delivery and retention before hosted integration. Manual recipient selection and the synthetic PDF envelope do not meet production controls.
+
+## Booking recovery and directory
+
+8186a4d updates the isolated booking desk. 8bd54d3 adds private owner metadata in proposed Studio 0010. Directory archive changes discovery within the organizer and preserves existing bookings and access. Before hosted integration, confirm the profile fields and retention rules, the project-to-site relationship, and the approved Studio roles allowed to manage client records.

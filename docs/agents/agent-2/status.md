@@ -11,3 +11,9 @@ Read the [canonical queue](../../../studio-source/agent-2/queue.csv) for deliver
 See [20 journey results](../../../studio-source/agent-2/journeys.md). Reconcile 943b0bd and 485917d for nested selection exports, 5107ebb for manual guest requests, f9f4471 for intake recovery and activation replacement, and 8771b26 for owner rename and tenant isolation. Local service tests passed 92/92. No changes to acceptance counts or hosted status.
 
 Through 9bab639 the isolated service passed 93/93, zero skipped. See the [handover](../../../studio-source/agent-2/HANDOVER.md) for 1145228 private notes, 9d3b761 missing proof checks and 9bab639 client correction, approval and exact PDF delivery. Local implementation advanced. All three DEV rows remain open.
+
+## Album recovery, private operations and directory
+
+97b887e adds Album layout controls, concurrent save rejection and two isolated browser rehearsals for capture recovery and handover. The expanded calendar journey at 8186a4d recovered committed writes after lost responses. 8bd54d3 adds the owner-only directory with stale-edit and tenant isolation checks. See the [handover](../../../studio-source/agent-2/HANDOVER.md) and [20 journeys](../../../studio-source/agent-2/journeys.md). No formal acceptance state changed.
+
+ea6a25d limits the private event owner view to a selected guest request and 12 previews per page. Chromium passed with two guests and 13 proofs. Latest service suite passed 94 tests with zero failures or skips.
