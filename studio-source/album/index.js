@@ -398,7 +398,7 @@ export function mountAlbum(root,ctx={}) {
   note('Private offline review downloaded. It includes the images; return responses as JSON.');
  }
  else if(act==='import'&&p){host.querySelector('[data-import]').click();}
- else if(act==='print'&&p&&!busy){busy=true;note('Preparing frozen proof pages…');const blob=await renderPages(p,(s,frozenPhotos)=>thumb(s,frozenPhotos,{ratio:FORMATS[p.snapshot.format].ratio}),proofBlobs);if(ctx.beforeExport)await ctx.beforeExport();if(gone)return;download(blob,'album-proof-r'+p.number+'.pdf');note('PDF proof downloaded. Open it to print.');}
+ else if(act==='print'&&p&&!busy){busy=true;note('Preparing frozen proof pages…');const blob=await renderPages(p,(s,frozenPhotos)=>thumb(s,frozenPhotos,{ratio:FORMATS[p.snapshot.format].ratio}),proofBlobs);if(ctx.beforeExport)await ctx.beforeExport();if(gone)return;download(blob,'album-proof-r'+p.number+'.pdf');if(ctx.afterProofPDF)await ctx.afterProofPDF(blob,p.number);note('PDF proof downloaded. Open it to print.');}
  }catch(err){note(err?.message||'Album action failed.');}finally{if(act==='freeze'||act==='print'||act==='portable'){busy=false;safe();}}}
  async function change(e){
   try{
