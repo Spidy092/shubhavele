@@ -55,6 +55,11 @@ function browser(){
      album.href='/desk/album/#'+new URLSearchParams({studio:$('studio').value,project:next.projectId,gallery:next.id,revision:String(approved.version)});
      album.hidden=false;
    }
+   for(const note of approved?.notes||[]){
+     const row=document.createElement('p');
+     row.textContent='Retouching · '+note.assetId+' · '+note.text;
+     $('grants').append(row);
+   }
    for(const g of grants.grants){
     const row=document.createElement('p');
     row.textContent=g.role+' · v'+g.version+' · '+(g.revoked?'revoked':g.expiresAt<Date.now()/1000?'expired':new Date(g.expiresAt*1000).toLocaleString());

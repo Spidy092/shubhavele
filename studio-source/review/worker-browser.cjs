@@ -8,8 +8,8 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  try{
  const albumUI=await require('./album-assets.cjs')();
  const mods=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async p=>({type:'ESModule',path:p,contents:await fs.readFile(path.join(svc,p),'utf8')})));
- worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{ALBUM_UI:albumUI,IDENTITY(req){const id={'s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
- const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
+ worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:mods,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_REVIEW_NOTES:'enabled',AUTH_ORIGIN:'https://identity.example.test'},serviceBindings:{ALBUM_UI:albumUI,IDENTITY(req){const id={'s=team':'test-operator','s=owner':'test-studio-owner'}[req.headers.get('cookie')];return Response.json(id?{user:{id,emailVerified:true},session:{userId:id,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}},outboundService:'offline'},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
+ const db=await worker.getD1Database('DB',name);for(const f of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0008_review_notes.sql']){const sql=await fs.readFile(path.join(svc,'migrations',f),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))}
  await db.prepare('INSERT INTO photo_team_operators VALUES(?,1)').bind('test-operator').run();await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('demo-sale','test-studio-owner').run();
  front=http.createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const p=req.url;paths.push(p);const bytes=Buffer.concat(chunks);const w=await worker.dispatchFetch('http://'+req.headers.host+p,{method:req.method,headers:req.headers,...(bytes.length?{body:bytes}:{})});res.writeHead(w.status,Object.fromEntries(w.headers.entries())).end(Buffer.from(await w.arrayBuffer()))}catch{res.writeHead(500).end('Test transport failed')}});
  await new Promise(r=>front.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+front.address().port;
@@ -106,7 +106,19 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  assert(!await desk.locator('#export').isEnabled());
  await desk.locator('#role').selectOption('couple');await desk.locator('#issue').click();await desk.waitForFunction(()=>document.querySelector('#outlabel').hidden===false&&document.querySelector('#out').value.includes('#review='));
  const sent=new URL(await desk.locator('#out').inputValue());assert.equal(sent.origin,base);assert.equal(sent.pathname,'/review/');const generatedToken=new URLSearchParams(sent.hash.slice(1)).get('review');
- const recipient=await entry({token:generatedToken},393);await recipient.locator('.proof').nth(1).click();await recipient.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');recipient.once('dialog',d=>d.accept());await recipient.locator('#approve').click();await recipient.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
+ const recipient=await entry({token:generatedToken},393);await recipient.locator('.proof').nth(1).click();await recipient.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');const staleNotes=await entry({token:generatedToken},390);
+ await staleNotes.getByLabel('Photo note').waitFor();
+ const noteText='Reduce glare <test> · ಬೆಳಕು';
+ await recipient.getByLabel('Photo note').fill(noteText);
+ assert.equal(await recipient.locator('#approve').isDisabled(),true);
+ await recipient.getByRole('button',{name:'Save note'}).click();
+ await recipient.getByText('Note saved').waitFor();
+ staleNotes.once('dialog',d=>d.accept());
+ await staleNotes.locator('#approve').click();
+ await staleNotes.getByText('Review the latest retouching notes before approval').waitFor();
+ assert.equal(await staleNotes.getByLabel('Photo note').inputValue(),noteText);
+ await staleNotes.close();
+ recipient.once('dialog',d=>d.accept());await recipient.locator('#approve').click();await recipient.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
  async function checkWidths(page) {
    for(const width of [320,360,390,768,1024,1440]){
      await page.setViewportSize({width,height:830});
@@ -117,6 +129,7 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  await checkWidths(recipient);
  await checkWidths(desk);
  await desk.locator('#refresh').click();await desk.waitForFunction(()=>!document.querySelector('#export').disabled);
+ await desk.locator('#grants').getByText(noteText,{exact:false}).waitFor();
  const [download]=await Promise.all([desk.waitForEvent('download'),desk.locator('#export').click()]);const manifest=JSON.parse(await fs.readFile(await download.path(),'utf8'));assert.equal(manifest.records.length,1);assert.equal(manifest.records[0].fileName,'=SUM(1,2).png');assert.equal(manifest.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(originals[1]).digest('hex'));assert(!paths.some(p=>p.includes('ps1_')));assert.deepEqual(errs,[]);assert(await desk.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const [csvDownload]=await Promise.all([desk.waitForEvent('download'),desk.locator('#csv').click()]);
  const csv=await fs.readFile(await csvDownload.path(),'utf8');

@@ -35,7 +35,13 @@ export async function studioReview(request,env,parts,actor,h){
  if(action==='couple-approval'&&[6,7].includes(parts.length)&&method==='GET'){
  const gallery=await h.requireGallery(db,sid,gid,actor);
  const chosen=parts.length===7?Number(aid):gallery.currentVersion;if(!Number.isSafeInteger(chosen)||chosen<0)h.notFound();
- return h.json({approval:approvedDto(await one(db,`SELECT f.* FROM photo_couple_final f WHERE studio_id=? AND gallery_id=? AND version=? AND ${match}`,sid,gid,chosen,sid,actor))});
+ const notes=env.STUDIO_REVIEW_NOTES==='enabled';
+ const row=await one(db,`SELECT f.*${notes?',g.notes_json':''} FROM photo_couple_final f
+ JOIN photo_review_grants g ON g.id=f.grant_id AND g.studio_id=f.studio_id AND g.gallery_id=f.gallery_id AND g.version=f.version
+ WHERE f.studio_id=? AND f.gallery_id=? AND f.version=? AND ${match}`,sid,gid,chosen,sid,actor);
+ const approval=approvedDto(row);
+ if(notes&&approval)approval.notes=JSON.parse(row.notes_json).filter(n=>approval.assetIds.includes(n.assetId));
+ return h.json({approval});
  }
  if(action==='proofs'&&parts.length===7){
  h.assetId(aid);await h.requireGallery(db,sid,gid,actor);
@@ -63,10 +69,26 @@ export async function recipientReview(request,env,parts,h){
  const approval=approvedDto(await one(db,'SELECT * FROM photo_couple_final WHERE studio_id=? AND gallery_id=? AND version=?',g.studio_id,g.gallery_id,g.version));
  const familyCounts={};if(g.role==='couple'){const rows=await list(db,`SELECT p.value AS assetId,COUNT(*) AS n FROM photo_review_grants g,json_each(g.picks_json) p WHERE g.studio_id=? AND g.gallery_id=? AND g.version=? AND g.role='family' AND ${scope} GROUP BY p.value`,g.studio_id,g.gallery_id,g.version);for(const r of rows)Object.defineProperty(familyCounts,r.assetId,{value:r.n,enumerable:true})}
  if(!await one(db,`SELECT 1 ok FROM photo_review_grants g WHERE g.id=? AND ${scope}`,g.id))h.notFound();
- return h.json({name:g.name,role:g.role,version:g.version,items:revision.map(({assetId,fileName,ceremony})=>({assetId,fileName,...(ceremony?{ceremony}:{}),hasProof:proofs.has(assetId)})),edition:g.edition,selectedAssetIds:JSON.parse(g.picks_json),familyCounts,locked:!!approval,approval:g.role==='couple'?approval:null});
+ const notes=env.STUDIO_REVIEW_NOTES==='enabled'&&g.role==='couple'&&!approval?JSON.parse(g.notes_json):null;
+ return h.json({...(notes?{notes}:{}),name:g.name,role:g.role,version:g.version,items:revision.map(({assetId,fileName,ceremony})=>({assetId,fileName,...(ceremony?{ceremony}:{}),hasProof:proofs.has(assetId)})),edition:g.edition,selectedAssetIds:JSON.parse(g.picks_json),familyCounts,locked:!!approval,approval:g.role==='couple'?approval:null});
  }
  if(method==='GET'&&parts.length===4&&parts[2]==='proofs'){
  if(!ids.has(parts[3]))h.notFound();return proofRead(env,await one(db,`SELECT p.storage_key FROM photo_proofs p JOIN photo_review_grants g ON p.studio_id=g.studio_id AND p.gallery_id=g.gallery_id WHERE g.id=? AND p.asset_id=? AND ${scope}`,g.id,parts[3]),h);
+ }
+ if(env.STUDIO_REVIEW_NOTES==='enabled'&&parts.length===3&&parts[2]==='note'&&method==='PUT'){
+   if(g.role!=='couple')h.reject(403,'Only the couple can add retouching notes');
+   const b=await h.jsonBody(request),exp=assertEdition(b,h);
+   if(exp!==g.edition)h.reject(409,'The selection changed. Check the saved notes.');
+   if(!ids.has(b.assetId)||!JSON.parse(g.picks_json).includes(b.assetId))h.reject(400,'Select the photo first');
+   if(typeof b.text!=='string'||b.text.length>500||/[\u0000-\u0008\u000b-\u001f]/u.test(b.text))h.reject(400,'Enter up to 500 characters');
+   const notes=JSON.parse(g.notes_json).filter(n=>n.assetId!==b.assetId);
+   if(b.text.trim())notes.push({assetId:b.assetId,text:b.text.trim()});
+   const serialized=JSON.stringify(notes);
+   if(serialized.length>50000)h.reject(400,'Shorten the retouching notes');
+   const res=await run(db,`UPDATE photo_review_grants AS g SET notes_json=?,edition=edition+1
+     WHERE g.id=? AND g.edition=? AND ${scope} AND ${notFinal}`,serialized,g.id,exp);
+   if(!res.meta.changes)h.reject(409,'Review changed. Check the saved notes.');
+   return h.json({edition:exp+1,notes});
  }
  if(parts.length===3&&parts[2]==='picks'&&method==='PUT'){
  const b=await h.jsonBody(request),exp=assertEdition(b,h),selection=b.selectedAssetIds;
@@ -76,6 +98,11 @@ export async function recipientReview(request,env,parts,h){
  }
  if(parts.length===3&&parts[2]==='approve'&&method==='POST'){
  if(g.role!=='couple')h.reject(403,'Only the couple can approve');const b=await h.jsonBody(request),exp=assertEdition(b,h);
+ if(g.notes_json && g.notes_json!=='[]'){
+   const active=JSON.parse(g.notes_json).filter(n=>JSON.parse(g.picks_json).includes(n.assetId));
+   if(active.length && (env.STUDIO_REVIEW_NOTES!=='enabled'||JSON.stringify(active)!==JSON.stringify(b.notes)))
+     h.reject(409,'Review the latest retouching notes before approval');
+ }
  if(!JSON.parse(g.picks_json).length)h.reject(400,'Choose at least one photo');
  const missing=await one(db,`SELECT j.value FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM photo_proofs p WHERE p.studio_id=? AND p.gallery_id=? AND p.asset_id=j.value) LIMIT 1`,g.picks_json,g.studio_id,g.gallery_id);
  if(missing)h.reject(409,'Ask the studio to upload a preview for every selected photo before approving.');

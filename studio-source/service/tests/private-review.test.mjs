@@ -7,13 +7,13 @@ const base='https://photos.example.test', dig=(x)=>Buffer.from(x), place='photo-
 let mf,db,bucket;
 before(async()=>{
  const modules=await Promise.all(['worker.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'].map(async(path)=>({type:'ESModule',path,contents:await readFile(new URL('../'+path,import.meta.url),'utf8')})));
- mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:place,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{AUTH_ORIGIN:'https://accounts.example.test'},serviceBindings:{IDENTITY(request){
+ mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:place,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_REVIEW_NOTES:'enabled',AUTH_ORIGIN:'https://accounts.example.test'},serviceBindings:{IDENTITY(request){
  assert.equal(request.url,'https://accounts.example.test/api/auth/get-session');assert.equal(request.method,'GET');assert.equal(request.headers.has('x-test-session'),false);
  const cookie=request.headers.get('cookie')||'',who=({team:'operator-id',a:'photographer-a',b:'photographer-b',personal:'fixture-personal-client',pending:'unconfirmed'})[cookie.slice(2)];
  return Response.json(who?{user:{id:who,emailVerified:who!=='unconfirmed'},session:{userId:who,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null);
  }},outboundService:'no-egress'},{name:'no-egress',compatibilityDate:'2026-12-01',modules:true,script:"export default {fetch(r,e){return e.SINK.fetch(r)}}",serviceBindings:{SINK(r){calls.push(r.url);return new Response('No network',{status:502})}}}]}));
  db=await mf.getD1Database('DB',place);bucket=await mf.getR2Bucket('PROOFS',place);
- for(const file of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql']){if(file==='0003_owner_activation.sql')for(const [id,active] of [['legacy-active',1],['legacy-revoked',0]]){
+ for(const file of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0008_review_notes.sql']){if(file==='0003_owner_activation.sql')for(const [id,active] of [['legacy-active',1],['legacy-revoked',0]]){
    await db.prepare('INSERT INTO photo_studios VALUES(?,?,?,?,?,?)').bind(id,id,id,'photographer-b','operator-id','fixture').run();
    await db.prepare('INSERT INTO photo_studio_memberships VALUES(?,?,?,?,?)').bind(id,'photographer-b',active,'operator-id','fixture').run();
  }const sql=await readFile(new URL('../migrations/'+file,import.meta.url),'utf8');const stmts=sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean);await db.batch(stmts.map(q=>db.prepare(q)))}
@@ -287,4 +287,29 @@ test('relative source labels stay private and malformed folder paths cannot crea
  const response=await req('/api/review',{token});
  assert.equal(response.content.items[0].sourcePath,undefined);
  assert.ok(!JSON.stringify(response.content).includes('camera-private'));
+});
+
+test('retouching notes stay private to the current couple pass and approved Studio, with no stale consent',async()=>{
+ const [left,right]=await Promise.all([tree('first-notes'),tree('second-notes')]);
+ const [first,second,family]=await Promise.all([left.grant('couple'),right.grant('couple'),left.grant('family')]);
+ for(const {token} of [first,second])await req('/api/review/picks',{token,method:'PUT',body:{expectedEdition:0,selectedAssetIds:['A']}});
+ const note=(pass,text,status,expectedEdition=1,assetId='A')=>req('/api/review/note',{token:pass.token,method:'PUT',body:{expectedEdition,assetId,text},status});
+ await note(family,'hidden',403);
+ await note(first,'not picked',400,1,'B');
+ await note(first,'x'.repeat(501),400);
+ await Promise.all([note(first,'reduce glare',200),note(second,'leave unchanged',200)]);
+ await note(first,'stale overwrite',409);
+ assert.equal((await req('/api/review',{token:second.token})).content.notes[0].text,'leave unchanged');
+ assert.equal((await req('/api/review',{token:family.token})).content.notes,undefined);
+ await req(left.gal+'/proofs/A',{who:'a',method:'PUT',raw:png(),status:201});
+ const approve=(notes,status)=>req('/api/review/approve',{token:first.token,method:'POST',body:{expectedEdition:2,notes},status});
+ await approve([],409);
+ const notes=[{assetId:'A',text:'reduce glare'}];
+ await approve(notes,201);
+ await note(first,'late edit',409,2);
+ assert.deepEqual((await req(left.gal+'/couple-approval',{who:'a'})).content.approval.notes,notes);
+ await req(left.gal+'/couple-approval',{who:'b',status:404});
+ assert.equal((await req(right.gal+'/couple-approval',{who:'a'})).content.approval,null);
+ await req(right.gal+'/grants/'+second.id,{who:'a',method:'DELETE'});
+ await note(second,'revoked',404,2);
 });
