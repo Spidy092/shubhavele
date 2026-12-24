@@ -36,10 +36,18 @@ test('holds the 12 exact owner-approved prices and bases in integer paise', () =
     ['printable-invitation','one-time',19900],['animated-save-the-date','one-time',29900],
     ['standard-invitation','one-time',79900],['premium-invitation','one-time',129900],
     ['signature-invitation','one-time',169900],['studio-trial','trial',0],
-    ['studio-starter','monthly',49900],['studio-growth','monthly',99900],['studio-pro','monthly',149900],
+    ['studio-starter','monthly',49900],['studio-pro','monthly',99900],['studio-business','monthly',149900],
     ['event-photos-2000','per-event',44900],['event-photos-5000','per-event',79900],
     ['event-photos-10000','per-event',149900],
   ]);
+});
+
+test('holds the exact approved Studio tier labels and excludes the unapproved Growth name', () => {
+  assert.deepEqual(catalog.offers.filter(x=>x.family==='studio').map(x=>[x.id,x.reviewLabel]), [
+    ['studio-trial','Studio trial'],['studio-starter','Studio Starter'],
+    ['studio-pro','Studio Pro'],['studio-business','Studio Business'],
+  ]);
+  assert.throws(()=>command(catalog,'studio-growth'),/unknown/i);
 });
 
 test('keeps approved caps exact and leaves unknown limits unset, never unlimited', () => {
@@ -102,19 +110,19 @@ test('seeds the existing private authorized ledger as drafts only; replay is ide
 
 test('operator can edit the imported draft without changing reference or active price', t => {
   const {book,editor} = fixture(t);
-  const request = command(catalog,'standard-invitation');
+  const request = command(catalog,'studio-pro');
   book.draft(editor,request);
   const {product,reason,version} = request;
   const edited = book.edit(editor,{product,reason,version,operation:'fixture-market-edit',
-    expectedRevision:1,amountPaisa:82500}).draft;
-  assert.equal(edited.amountPaisa,82500);
+    expectedRevision:1,amountPaisa:105000}).draft;
+  assert.equal(edited.amountPaisa,105000);
   assert.equal(edited.revision,2);
   assert.equal(edited.reviewDigest,null);
-  assert.equal(command(catalog,'standard-invitation').amountPaisa,79900);
+  assert.equal(command(catalog,'studio-pro').amountPaisa,99900);
   book.draft(editor,request);
   const {versions,active} = book.list(editor,{product,reason,operation:'fixture-market-read'});
   assert.equal(active,null);
-  assert.equal(versions[0].amountPaisa,82500);
+  assert.equal(versions[0].amountPaisa,105000);
 });
 
 test('the fixture does not bypass authorization or allow quoting an imported draft', t => {

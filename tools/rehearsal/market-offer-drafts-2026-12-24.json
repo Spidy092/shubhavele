@@ -110,8 +110,8 @@
       "seatCount": null
     },
     {
-      "id": "studio-growth",
-      "reviewLabel": "Studio Growth",
+      "id": "studio-pro",
+      "reviewLabel": "Studio Pro",
       "family": "studio",
       "billingBasis": "monthly",
       "amountPaisa": 99900,
@@ -124,8 +124,8 @@
       "seatCount": null
     },
     {
-      "id": "studio-pro",
-      "reviewLabel": "Studio Pro",
+      "id": "studio-business",
+      "reviewLabel": "Studio Business",
       "family": "studio",
       "billingBasis": "monthly",
       "amountPaisa": 149900,
