@@ -6,3 +6,5 @@ Continue in /workspace/shubhavele on development/customer-platform. Base 1782343
 - c7caabe migrates ownership. Run python3 scripts/ph0/progress.py for the 112/59 split. Agent 1 has 95 partial and 17 pending in the register. No additional formal acceptance claimed.
 - 9a3db17 covers preview boundary and credit races.
 - Studio remote agent2/studio 0d5429a responded. Separate review checkout /workspace/a1-studio-review at 0ffc744. Also monitor development/studio-photography. See integration-requests.md.
+
+36f92b6 added explicit local TEST offer selection and fixed-term publication. See the checkpoint for verification and pending operational work.

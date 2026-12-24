@@ -43,3 +43,11 @@ Working directory /workspace/shubhavele, development/customer-platform. Customer
 - Hosted proxy still rejected CONNECT twice, Wrangler unauthenticated. The staging gateway at 3a5030c explicitly denies writes. No remote ledger or live binding verification.
 
 Next implement REQ-040/041/042 explicit TEST selection, versioned operator review and stale quote rejection. Record the API before changes. Pin offer and duration with the original order, feed verified expiry to initialPublicationStatement, then test REQ-057 expiry and authorized renewal independently of subscription rights. Keep unapproved terms disabled. Follow with durable offline recovery, inventory matrix and remaining register queue. Continue tracking both Studio branches.
+
+## 36f92b6 · REQ-040/042/057 local hosting term
+
+Step 26 now exercised in the same 35-step fixture. Run node --test --test-name-pattern='real catalogue to cross-site' tests/catalogue-owner-browser.test.mjs after npm run build. The required selector starts blank. A stale key returns 409 with no order. The verified synthetic payment pins 14 fixture days from confirmation on the original job and republication. One entitlement and one provider order survive replay. This is a single configurable local offer. No commercial duration approved.
+
+Local results: Chromium journey passed, 42 pages built, npm run check passed, npm run test:customer 114 passed, node --test tests/hosting-offer.test.mjs 2 passed, bash scripts/ph0/run.sh 117 passed after reconciling the schema contract. Earlier 38 editor tests predate this change.
+
+Apply 0005 only to isolated application D1 before opting in. See docs/agents/agent-1/integration-requests.md for rollback. No hosted changes. Next bridge the isolated reviewed pricing ledger to offer versions, add subscription grants and authorized renewal, test expiry and restoration with a controlled clock. Continue durable recovery and full browser regression. Acceptance remains open.
