@@ -6,7 +6,7 @@ import {hashPassword} from 'better-auth/crypto';
 import {createOTP} from '@better-auth/utils/otp';
 import {base32} from '@better-auth/utils/base32';
 import {handleAuth,resolveNativeOperatorAssurance} from '../workers/application/auth.mjs';
-import {handleNativeSupportCase,recordSupportCase} from '../workers/application/support-case.mjs';
+import {handleNativeSupportCase,recordSupportCase,recordSupportCaseHistory} from '../workers/application/support-case.mjs';
 const base='https://shubhavele.life',actor='fixture-operator',visitor='fixture-visitor';
 async function ddl(db,path) {
  let buf='',trigger=false;
@@ -94,6 +94,27 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
    await assert.rejects(DB.prepare("UPDATE native_support_case_events SET reason_code='tampered'").run(),/immutable/);
    await assert.rejects(DB.prepare("DELETE FROM native_support_case_events").run(),/immutable/);
  });
+ await t.test('case history is same-statement audited, ordered and minimal; empty, wrong case, metadata and mutation denied',async()=>{
+   const meta={'sec-fetch-site':'same-origin'},before=await count();
+   for(const wrong of ['case-c/history','case-d/history','nonexistent/history'])assert.equal((await owner.req(wrong,null,env,meta)).status,403);
+   assert.equal((await other.req('case-a/history',null,env,meta)).status,403);
+   assert.equal((await owner.req('case-a/history',null,{...env,NATIVE_SUPPORT_CASE_ENABLED:'false'},meta)).status,404);
+   for(const h of [{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'},{'sec-fetch-site':''},{'sec-fetch-site':'same-origin','sec-purpose':'prefetch'},{'sec-fetch-site':'same-origin',origin:'https://other.invalid'}])
+      assert.equal((await owner.req('case-a/history',null,env,h)).status,403);
+   assert.equal((await owner.req('case-a/history?case=case-b',null,env,meta)).status,404);
+   assert.equal((await owner.req('case-a/history',change(0,'review','review_started'),env,meta)).status,405);
+   assert.equal(await count(),before);
+   const filled=await owner.req('case-a/history',null,env,meta);assert.equal(filled.status,200);assert.match(filled.headers.get('cache-control'),/no-store/);
+   const data=await filled.json();assert.deepEqual(Object.keys(data).sort(),['events','observedAt','revision','state']);assert.equal(data.revision,3);assert.equal(data.state,'closed');
+   assert.deepEqual(data.events.map(({revision,from,to,reason})=>[revision,from,to,reason]),[[1,'open','review','review_started'],[2,'review','escalated','studio_referral'],[3,'escalated','closed','resolution_recorded']]);
+   for(const e of data.events){assert.deepEqual(Object.keys(e).sort(),['at','from','reason','revision','to']);assert.ok(e.at<=data.observedAt);}
+   assert.doesNotMatch(JSON.stringify(data),/target-case|studio-a|authority-|fixture-operator|grant-reference/);
+   const empty=await owner.req('case-b/history',null,env,meta);assert.equal(empty.status,200);
+   const emptyData=await empty.json();assert.deepEqual(emptyData.events,[]);assert.equal(emptyData.revision,0);assert.equal(emptyData.state,'open');
+   const events=(await DB.prepare("SELECT case_id,action,reason_code,previous_state,result_state,previous_revision,result_revision FROM native_support_case_events WHERE reason_code='case_history_viewed' ORDER BY case_id").all()).results;
+   assert.deepEqual(events.map(e=>[e.case_id,e.action,e.reason_code,e.previous_state,e.result_state,e.previous_revision,e.result_revision]),[['case-a','case.read','case_history_viewed','closed','closed',3,3],['case-b','case.read','case_history_viewed','open','open',0,0]]);
+   assert.equal(await count(),before+2);
+ });
  await t.test('statement clock rejects delayed writes after grant, proof, or session expiry and audits actual execution time',async()=>{
    const before=await count(), start=Date.now(), expires=start+120;
    await grant('case-d','case.transition',{name:'short-grant',issued:proof.issuedAt-1,expires});
@@ -104,14 +125,20 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
    }}}};
    assert.equal(await recordSupportCase(delayed,proof,'case-d',change(0,'review','review_started'),start),null);
    assert.equal(dispatched,true);assert.equal(await count(),before);
+   const startHistory=Date.now(),historyExpires=startHistory+120;
+   await grant('case-d','case.read',{name:'history-short-grant',issued:proof.issuedAt-1,expires:historyExpires});
+   const delayedHistory={prepare(sql){return {bind(...args){const stmt=DB.prepare(sql).bind(...args);return {async first(){while(Date.now()<=historyExpires+10)await new Promise(r=>setTimeout(r,10));return stmt.first();}};}}}};
+   assert.equal(await recordSupportCaseHistory(delayedHistory,proof,'case-d',startHistory),null);assert.equal(await count(),before);
    // Set already-expired disposable records while simulating the captured dispatch clock.
    const stamp=Date.now()-50;
    await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(stamp,proof.sessionId).run();
    assert.equal(await recordSupportCase(DB,{...proof,expiresAt:stamp},'case-b',null,stamp-1),null);
+   assert.equal(await recordSupportCaseHistory(DB,{...proof,expiresAt:stamp},'case-b',stamp-1),null);
    await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(proof.expiresAt,proof.sessionId).run();
    const session=(await DB.prepare('SELECT expiresAt FROM session WHERE id=?').bind(proof.sessionId).first()).expiresAt;
    await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(stamp,proof.sessionId).run();
    assert.equal(await recordSupportCase(DB,proof,'case-b',null,stamp-1),null);
+   assert.equal(await recordSupportCaseHistory(DB,proof,'case-b',stamp-1),null);
    await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(session,proof.sessionId).run();
    assert.equal(await count(),before);
    // A delayed but still authorized read must be recorded at database execution time.
@@ -127,16 +154,19 @@ test('case-only rights with real native password/TOTP proof and atomic D1 event 
  await t.test('revoked case grant, newer grant than proof, revoked session, and collapsed audit storage fail closed',async()=>{
    await DB.prepare("UPDATE native_support_case_grants SET revoked_ms=? WHERE id='case-a-case.read'").bind(Date.now()).run();
    assert.equal((await owner.req('case-a')).status,403);
+   assert.equal((await owner.req('case-a/history',null,env,{'sec-fetch-site':'same-origin'})).status,403);
    await assert.rejects(DB.prepare("UPDATE native_support_case_grants SET revoked_ms=NULL WHERE id='case-a-case.read'").run(),/cannot be rewritten/);
    await grant('case-a','case.read',{name:'fresh-grant',issued:proof.issuedAt+1,expires:proof.expiresAt});
    assert.equal((await owner.req('case-a')).status,403);
+   assert.equal((await owner.req('case-a/history',null,env,{'sec-fetch-site':'same-origin'})).status,403);
    assert.equal(await recordSupportCase(DB,{...proof,expiresAt:Date.now()-1},'case-b',null),null);
-   assert.equal(await count(),5);
+   assert.equal(await count(),7);
    await DB.prepare("CREATE TRIGGER fixture_audit_fault BEFORE INSERT ON native_support_case_events BEGIN SELECT RAISE(ABORT,'fixture unavailable'); END").run();
    assert.equal((await owner.req('case-b')).status,503);
-   assert.equal(await count(),5);
+   assert.equal((await owner.req('case-b/history',null,env,{'sec-fetch-site':'same-origin'})).status,503);
+   assert.equal(await count(),7);
    await DB.prepare('DROP TRIGGER fixture_audit_fault').run();
-   await owner.auth('sign-out',{});assert.equal(await recordSupportCase(DB,proof,'case-b',null),null);
-   assert.equal(await count(),5);
+   await owner.auth('sign-out',{});assert.equal(await recordSupportCase(DB,proof,'case-b',null),null);assert.equal(await recordSupportCaseHistory(DB,proof,'case-b'),null);
+   assert.equal(await count(),7);
  });
 });
