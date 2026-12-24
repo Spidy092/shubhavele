@@ -4,6 +4,7 @@ import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
+import '../../styles/save-date-account.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
 const publicBuild = resolvePublicBuild(process.env);
@@ -23,6 +24,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
     <link rel="stylesheet" href="/app/studio.css" />
     <script is:inline src="/app/studio.js" type="module"></script>
     <script>import "../../studio/guest-naadu.js";</script>
+    <script>import "../../studio/save-date-entry.mjs";</script>
   </head>
   <body>
     <a class="skip" href="#studio-main">Skip to studio</a>
@@ -182,6 +184,14 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
 
       <div id="workspace" class="studio-layout" hidden>
         <aside class="studio-side">
+          <section id="save-date-account" class="studio-card" aria-labelledby="save-date-account-title" hidden>
+            <p class="eyebrow">Save the Date</p><h2 id="save-date-account-title">Your Save the Dates</h2>
+            <p class="studio-small">Create and reopen private date cards. Each design has its own illustrated reveal. Sharing, publishing and payment are not available here.</p>
+            <ul class="save-date-template-grid" data-save-date-templates></ul>
+            <h3>Saved cards</h3><p class="studio-small" data-save-date-status role="status"></p>
+            <ul class="save-date-saved-list" data-save-date-drafts></ul>
+            <button class="studio-button" type="button" data-save-date-retry hidden>Retry loading saved cards</button>
+          </section>
           <section class="studio-card" aria-labelledby="invite-list-title">
             <h2 id="invite-list-title">Your invitations</h2>
             <ul class="studio-invite-list" id="invite-list"></ul>
