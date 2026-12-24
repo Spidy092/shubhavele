@@ -15,3 +15,7 @@ The private Album rehearsal at b0a344c consumes approved Studio revisions. ALBUM
 ## DEV-08, DEV-25, REQ-103, REQ-108, REQ-112 and REQ-119
 
 Local policy examples at eafc34f have no shared side effects. Agent 1 remains the source of verified purchasing and entitlement data. Please review a read-only projection containing Studio ID, verified owner, purchase reference, current status, exact offer version, expiry, feature allowances and a separate licensed asset version list. Missing or stale scope denies. Trial conversion requires a verified Studio purchase. A customer hosting offer alone does not authorize a Studio. Agent 1 retains the application transfer transaction and permission epoch. Require a current sender and verified receiver, pinned manifest, URL, paid term and live source and destination rights at acceptance. No order or publication endpoint was changed.
+
+## Guest delivery and review
+
+5107ebb is local only. Keep STUDIO_GUEST_PILOT absent. Review proposed 0007 separately from the shared database. The account must be verified through the existing identity service. Please confirm the signed-in guest return path, event lifetime, abuse limits, expiry, deletion and independent Studio owner authorization policy before hosted testing. QR links identify events only. No camera, biometric consent or publication is implied. Existing private review passes remain a distinct authority. The current 20-journey evidence is linked from [status](status.md).

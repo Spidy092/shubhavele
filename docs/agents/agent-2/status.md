@@ -5,3 +5,7 @@ Branch agent2/studio. Both 58b72bc and 0ffc744 preserved and pushed. Verified or
 ## Local integration update
 
 Read the [canonical queue](../../../studio-source/agent-2/queue.csv) for delivery states and the [execution record](../../../studio-source/agent-2/HANDOVER.md) for evidence. The 59 assignments include 57 partial and two deferred pending. Delivery has 24 awaiting owner decisions, 19 blocked, 11 awaiting integration, three in progress and two deferred. No formal acceptance. Agent 1 can reconcile 5659994 (Studio operations), eafc34f (policy and recovery rehearsals) and b0a344c (private album). No shared register, hosted resource or Agent 1 file was edited.
+
+## Browser evidence through 485917d
+
+See [20 journey results](../../../studio-source/agent-2/journeys.md). Reconcile 943b0bd and 485917d for nested selection exports, 5107ebb for manual guest requests, f9f4471 for intake recovery and activation replacement, and 8771b26 for owner rename and tenant isolation. Local service tests passed 92/92. No changes to acceptance counts or hosted status.
