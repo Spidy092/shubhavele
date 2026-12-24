@@ -1,3 +1,7 @@
+## 24 December 2026 · Private market offer drafts
+
+[Owner-approved amounts and caps, verified market observations, and R2 cost model](phase0/research/market-offer-drafts-2026-12-24.md). The 12 offers are recorded privately. The existing SQLite price rehearsal imported 11 editable paid drafts, with no active prices, and kept the trial out of checkout (8/8 focused local tests). This does not add a hosted Super Admin pricing screen or approve unconfirmed event storage, retention, tax or activation.
+
 ## 24 December 2026 · Integration preview navigation
 
 The previous Pages preview served the catalogue and Naadu guest editor. The account capabilities path returned the catalogue 404. Added homepage links to the established account and anonymous editor routes. No auth changes. Verify the customer Worker, Studio identity binding and operator access separately before claiming hosted login. Keep the private preview separate from production.

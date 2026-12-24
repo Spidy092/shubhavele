@@ -1,6 +1,6 @@
 # Editable pricing: owner direction, 23 December 2026
 
-Owner asked that Shubhavele pricing be editable and informed by current competitor research. This approves building the mechanism and drafts, **not any final amount, tax treatment, entitlement, duration, refund promise, or role grant**. Link to the dated pricing report; competitors never automatically set Shubhavele prices.
+Owner asked that Shubhavele pricing be editable and informed by current competitor research. On 23 December this direction approved building the mechanism and drafts, **not any amount, tax treatment, entitlement, duration, refund promise, or role grant**. On 24 December the owner approved the specific amounts and limits in the [private draft decision](../research/market-offer-drafts-2026-12-24.md), not public display, checkout, or any unspecified terms. Link to the dated pricing report; competitors never automatically set Shubhavele prices.
 
 Record these add-on requirements separately from original 171 IDs; linked to original payment/entitlement catalogue, DEV-15, REQ-041, REQ-104 and REQ-123, without changing formal acceptance denominators.
 
