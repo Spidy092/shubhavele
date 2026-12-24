@@ -15,6 +15,7 @@ import { boundedBody, imageInfo } from './media.mjs';
 import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
+import { handlePrintableLocalAccount } from './printable/local-account-adapter.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const localQR=env=>env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
@@ -339,6 +340,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  // Dedicated, independently gated private Save-the-Date lifecycle; no shared renderer or checkout changes.
  const saveDatePrivate=await handleSaveDatePrivate(request,env);if(saveDatePrivate)return saveDatePrivate;
+ // Explicit local owner-evaluation lease only; never part of generic checkout/hosting.
+ const printablePrivate=await handlePrintableLocalAccount(request,env);if(printablePrivate)return printablePrivate;
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
   env=await commerce.checkoutEnvironment(env);

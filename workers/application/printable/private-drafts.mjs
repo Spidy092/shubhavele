@@ -6,9 +6,9 @@ const fail=(status,code)=>{throw Object.assign(Error(code),{status,code})};
 const enabled=e=>{try{return e.PRINTABLE_PRIVATE_DRAFTS==='true'&&e.APP_ENV==='development'&&e.AUTH_LOCAL_DEV==='true'&&['localhost','127.0.0.1','[::1]'].includes(new URL(e.APP_ORIGIN).hostname)&&Boolean(e.DB)}catch{return false}};
 const vld=v=>Number.isSafeInteger(v)&&v>0;
 const clock="CAST(unixepoch('subsec')*1000 AS INTEGER)";
-const fence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.userId WHERE s.id=? AND s.userId=? AND u.emailVerified=1 AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) END)>${clock})`;
+const fence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.userId WHERE s.id=? AND s.userId=? AND u.emailVerified=1 AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) END)>${clock} AND (? IS NULL OR (u.id=? AND ?>${clock})))`;
 const bind=(e,q,...a)=>e.DB.prepare(q).bind(...a);
-const fargs=s=>[s.sessionId,s.id];
+const fargs=s=>[s.sessionId,s.id,s.evaluationOwnerId??null,s.evaluationOwnerId??null,s.evaluationExpiresMs??null];
 async function session(req,e){
  const cookie=req.headers.get('cookie');if(!cookie)return null;
  const r=await handleAuth(new Request(e.APP_ORIGIN+'/api/auth/get-session?disableCookieCache=true',{headers:{cookie}}),e);
@@ -47,12 +47,14 @@ async function update(req,e,s,id){
  return json(201,dto(await owned(e,s,id,b.version+1)));
 }
 // Optional local-only adapter. No shared application routing or live configuration changes.
-export async function handlePrintablePrivate(req,e){
+export async function handlePrintablePrivate(req,e,{ownerEvaluation}={}){
  const u=new URL(req.url),p=u.pathname;if(!p.startsWith(PREFIX))return null;
  try{
   if(!enabled(e))fail(404,'not_found');
   if(u.origin!==e.APP_ORIGIN||req.headers.get('sec-fetch-site')==='cross-site'||(['POST','PUT'].includes(req.method)&&req.headers.get('origin')!==e.APP_ORIGIN))fail(403,'invalid_origin');
+  if(ownerEvaluation!==undefined&&(!exact(ownerEvaluation,['ownerId','expiresMs'])||typeof ownerEvaluation.ownerId!=='string'||!ownerEvaluation.ownerId||!vld(ownerEvaluation.expiresMs)||ownerEvaluation.expiresMs<=Date.now()))fail(403,'printable_evaluation_expired');
   const s=await session(req,e);
+  if(ownerEvaluation&&s){if(s.id!==ownerEvaluation.ownerId)fail(403,'printable_evaluation_not_granted');s.evaluationOwnerId=ownerEvaluation.ownerId;s.evaluationExpiresMs=ownerEvaluation.expiresMs;}
   if(p===PREFIX+'capabilities'&&req.method==='GET'){if(s)await enforce(e,s);return json(200,{ownerId:s?.id||null,privateDrafts:true,exportAvailable:false,candidates:PRINTABLE_CANDIDATES})}
   await enforce(e,s);
   if(p===PREFIX+'drafts/claim'&&req.method==='POST')return await claim(req,e,s);

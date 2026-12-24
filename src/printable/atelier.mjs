@@ -73,7 +73,7 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
     activeId=row.id;accountVersion=row.version;
     try{await refreshAccountList();if(!alive)return;}
     catch(e){
-     if(e.status===401||e.message==='account_changed'){resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Account session changed; sign in again to recover the saved card.');return;}
+     if(e.status===401||e.message==='account_changed'||(e.message==='printable_evaluation_not_granted'||e.message==='printable_evaluation_expired')){resetAccountDraft();clearAccountList();ownerId=null;setStatus('#pa-save-state','Save confirmed. Account session changed; sign in again to recover the saved card.');return;}
      setStatus('#pa-save-state','Account draft saved · version '+row.version+'. Saved card list unavailable; use Check account to refresh.'+(beforeVersion===renderVersion?'':' Current edits are not saved.'));return;
     }
     setStatus('#pa-save-state',beforeVersion===renderVersion?'Account draft saved · version '+row.version+'.':'Saved earlier version '+row.version+'; current edits are not saved.');
@@ -87,7 +87,8 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClien
    }
   }catch(e){
    if(!alive)return;
-   if(e.status===401||e.message==='account_changed'){resetAccountDraft();ownerId=null;$('#pa-account-list').replaceChildren(new Option('Choose a saved card',''));setStatus('#pa-save-state','Account session changed. Sign in again to recover saved cards.');}
+   if(e.message==='printable_evaluation_not_granted'&&ownerId===null&&activeId===null){setStatus('#pa-save-state','This account does not have printable evaluation access. Your unsaved preview remains in this tab.');}
+   else if(e.status===401||e.message==='account_changed'||(e.message==='printable_evaluation_not_granted'||e.message==='printable_evaluation_expired')){resetAccountDraft();ownerId=null;$('#pa-account-list').replaceChildren(new Option('Choose a saved card',''));setStatus('#pa-save-state',e.message==='printable_evaluation_not_granted'?'This account does not have printable evaluation access. The previous account card is closed.':'Account session changed. Sign in again to recover saved cards.');}
    else setStatus('#pa-save-state',e.status===409?'A different version was saved. Recover the latest explicit version; your current tab has not been overwritten.':'Account draft unavailable. Your unsaved preview remains in this tab.');
   }finally{accountBusy=false;if(alive)syncAccount();}
  }

@@ -7,6 +7,7 @@ import '../../styles/base.css';
 import '../../styles/save-date-account.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
+import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
 const publicBuild = resolvePublicBuild(process.env);
 const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
 const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
@@ -52,6 +53,11 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <p id="studio-boot" class="studio-notice" role="status">Opening the studio…</p>
       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+      {printableLocalBuild(process.env) && <section id="printable-account-entry" class="studio-card" aria-labelledby="printable-account-entry-title" hidden>
+        <p class="eyebrow">Paper collection</p><h2 id="printable-account-entry-title">Printable invitations</h2>
+        <p>Choose a private illustrated card and preview it before saving to the authorized account. Pricing, checkout and print exports are not available.</p>
+        <a class="studio-button studio-primary" data-printable-link>Open printable cards</a>
+      </section>}
 
       <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
         {process.env.CF_PAGES_BRANCH === 'integration/customer-studio-qa-20261224' && <p>Customer sign-in needs the account service. Studio and Super Admin access are not connected to this preview. You can still edit a sample invitation below.</p>}
