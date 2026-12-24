@@ -25,7 +25,9 @@ test('portable album has a useful 320px static fallback and only offers review a
   const ctx=await b.newContext({javaScriptEnabled,offline:true,viewport:{width:320,height:690},acceptDownloads:true});
   await ctx.route('**/*',r=>{if(r.request().url().startsWith('file:'))return r.continue();outbound.push(r.request().url());return r.abort()});
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);return page;
+  if(process.env.STUDIO_OFFLINE_HTML==='memory') await page.setContent(await fs.readFile(file,'utf8'));
+  else await page.goto(url);
+  return page;
  }
  async function fits(page){
   const width=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,

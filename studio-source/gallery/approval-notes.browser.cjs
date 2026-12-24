@@ -3,13 +3,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),path=require('node:path'),os=require('node:os'),fs=require('node:fs/promises');
 const {serve,png,dl,digest,noOverflow}=require('../qa/lib.cjs');
 
-test('Gallery shows the exact retouching note before approval and rejects a note that changed in another tab',{timeout:90000},async()=>{
+for(const width of [320,360,390,768,1440]) test(width+'px Gallery shows the exact retouching note before approval and rejects a note that changed in another tab',{timeout:90000},async()=>{
  const {server,url}=await serve(path.resolve(__dirname,'..'));
  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'gallery-approval-notes-')),outgoing=[],errors=[];
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||chromium.executablePath(),args:['--no-sandbox','--disable-dev-shm-usage']});
-  for(const width of [320,360,390,768,1440]){
+  {
    const ctx=await browser.newContext({viewport:{width,height:820},acceptDownloads:true});
    try{
     ctx.setDefaultTimeout(7000);

@@ -110,7 +110,8 @@ test('studio worktable preserves the exact two-spread review and export across a
   browser=await chromium.launch(browserOpts);
   const offline=await browser.newContext({offline:true,viewport:{width:320,height:740},acceptDownloads:true});
   await watch(offline);const couple=await offline.newPage();couple.on('pageerror',e=>errors.push(e.message));
-  await couple.goto(pathToFileURL(html).href);
+  if(process.env.STUDIO_OFFLINE_HTML==='memory') await couple.setContent(await fs.readFile(html,'utf8'));
+  else await couple.goto(pathToFileURL(html).href);
   assert.ok(await couple.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await couple.locator('article[data-page]').count(),2);
   const pixels=await couple.locator('article img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{

@@ -143,7 +143,8 @@ test('Worktable proof media and offline replies stay with the exact client proje
   await watch(offline);
   const recipient=await offline.newPage();recipient.on('pageerror',err=>errors.push(err.message));
   for(const [p,decision] of [[a,'changes'],[b,'approved']]){
-   await recipient.goto(pathToFileURL(p.html.path).href);
+   if(process.env.STUDIO_OFFLINE_HTML==='memory') await recipient.setContent(await fs.readFile(p.html.path,'utf8'));
+   else await recipient.goto(pathToFileURL(p.html.path).href);
    assert.equal(await recipient.locator('article[data-page]').count(),1);
    assert.ok((await recipient.locator('article img').first().getAttribute('src'))===p.frozen);
    await recipient.locator('article select').selectOption(decision);

@@ -114,3 +114,21 @@ test('peer resumes same pinned source without duplicate chunks; late grant revoc
  assert.equal((await withHandle(path,x=>peer.append(actor,reference,x,{maxChunks:8}))).status,'ready');
  const db=new DatabaseSync(r.dbFile,{readOnly:true});try{assert.deepEqual(db.prepare('SELECT atByte FROM resume_chunk ORDER BY atByte').all().map(x=>x.atByte),[0,4,8,12]);}finally{db.close();}
 });
+test('five process restarts preserve offline chunks until local receipt and still retain the original',async t=>{
+ const bytes=Buffer.from("123456789012345678901234");
+ const r=await rig(t),path=await r.produce(reference,bytes);const module=new URL('../resumable-local-spool.mjs',import.meta.url).href;
+ const jr=new URL('../local-capture-journal.mjs',import.meta.url).href;
+ const script=`import {openResumableLocalSpool} from ${JSON.stringify(module)};import {openLocalCaptureJournal} from ${JSON.stringify(jr)};import {open} from 'node:fs/promises';const [j,file,path,ref]=process.argv.slice(1),r=JSON.parse(ref),h=await open(path,'r'),journal=openLocalCaptureJournal(j);const s=openResumableLocalSpool({file,journal,authorize:()=>true,readPolicy:scope=>({...scope,open:true,maxReservedBytes:100,maxSourceBytes:100,chunkBytes:4}),submitCapture:()=>{throw Error('not sending')}});const result=await s.append({},r,h,{maxChunks:1});process.stdout.write(JSON.stringify(result));process.exit(0);`;
+ for(let i=1;i<=5;i++){
+ const child=spawnSync(process.execPath,['--input-type=module','-e',script,r.jdir,r.dbFile,path,JSON.stringify(reference)],{encoding:'utf8'});assert.equal(child.status,0,child.stderr);
+ assert.equal(JSON.parse(child.stdout).receivedBytes,4*i);
+ }
+ const q=r.spoolOpen();
+ assert.deepEqual(q.status(actor,reference),{status:'collecting',localAction:'keep-original',receivedBytes:20,totalBytes:bytes.length});
+ let appended=await withHandle(path,h=>q.append(actor,reference,h,{maxChunks:1}));assert.equal(appended.receivedBytes,24);
+ assert.equal(appended.status,'ready');
+ const result=await q.feed(actor,r.pairId,reference);assert.equal(result.status,'sink-confirmed');assert.equal(result.localAction,'keep-original');
+ assert.equal((await q.feed(actor,r.pairId,reference)).status,'sink-confirmed');
+ const [p]=await readdir(r.dest);assert.deepEqual(await readFile(join(r.dest,p,'original')),bytes);assert.deepEqual(await readFile(path),bytes);
+ const db=new DatabaseSync(r.dbFile,{readOnly:true});try{assert.deepEqual(db.prepare('SELECT atByte FROM resume_chunk ORDER BY atByte').all().map(x=>x.atByte),[0,4,8,12,16,20]);}finally{db.close();}
+});
