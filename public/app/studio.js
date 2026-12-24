@@ -426,6 +426,14 @@ async function loadSession() {
     tell('error', 'Verify your email to create or edit invitations.');
     return;
   }
+  const entry = new URLSearchParams(location.search).get('entry');
+  if (!guestNaadu && !returnedOrder && !initialInvite && ['admin','studio'].includes(entry)) {
+    const destination = document.getElementById(entry + '-entry');
+    if (destination) {
+      location.replace(destination.href);
+      return;
+    }
+  }
   accountPanel(false);
   try { await loadInvites(); }
   catch (e) { tell('error', publicError(e, 'Your invitations couldn’t be loaded.')); }
