@@ -3,7 +3,12 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 const css=`#notes{overflow-wrap:anywhere}#notes textarea,#notes select{display:block;max-width:100%;font:inherit;padding:.4rem;margin:.5rem 0}#notes textarea{width:100%}*{box-sizing:border-box}body{margin:0;background:#f4f0e8;color:#25251f;font:16px/1.45 system-ui}main{max-width:1100px;margin:auto;padding:24px}header{padding:20px 0;border-bottom:1px solid #bab4a8}small{font-size:.72rem;letter-spacing:.14em;font-weight:700;color:#5c4d34}h1{font:clamp(2rem,7vw,4.4rem)/1.1 Georgia,serif;margin:.4em 0 .1em}#controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}button{font:inherit;color:inherit;cursor:pointer;padding:.6em 1em;border:1px solid #6b685e;background:#fffdf7;border-radius:6px}button:focus-visible,#tally:focus-visible{outline:3px solid #1e5982;outline-offset:2px}button:disabled,button[aria-disabled=true]{opacity:.7;cursor:not-allowed}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:16px}.proof{position:relative;display:grid;grid-template-rows:auto 1fr auto;text-align:left;padding:0;overflow:hidden}.proof[aria-pressed=true]{outline:3px solid #23573e}.proof[aria-pressed=true]:focus-visible{outline-color:#1e5982;box-shadow:inset 0 0 0 2px #23573e}.proof img,.empty{width:100%;aspect-ratio:4/3;object-fit:contain;background:#ded9cc}.empty{display:grid;place-items:center;color:#575445}.label{padding:10px;overflow-wrap:anywhere}.mark{padding:0 10px 10px;color:#294f3a;font-weight:650}.family{font-size:.85em}#status{min-height:1.5em;font-weight:600}#preview-note{color:#684321;flex-basis:100%}[hidden]{display:none!important}@media(max-width:500px){main{padding:16px}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.proof{font-size:.88rem}}`;
 function browser(){
  const $=s=>document.getElementById(s),message=s=>{$('status').textContent=s};let token='',data,busy=false,epoch=0,controller,objectURLs=new Set(),observer,retrying=false;
- try{const fragment=new URLSearchParams(location.hash.slice(1)),key=fragment.get('review');if(location.hash)history.replaceState(null,'',location.pathname);if(key&&/^ps1_[0-9a-f]{64}$/.test(key))token=key;}catch{}
+ // Evaluation is a deliberately separate owner-authenticated lane; the
+ // normal bearer-only recipient never sends the Studio account cookie.
+ const evaluation=location.search==='?evaluation=1';
+ const reviewPath=path=>'/api/review'+path+(evaluation?'?evaluation=1':'');
+ const credentials=evaluation?'same-origin':'omit';
+ try{const fragment=new URLSearchParams(location.hash.slice(1)),key=fragment.get('review');if(location.hash)history.replaceState(null,'',location.pathname+(evaluation?'?evaluation=1':''));if(key&&/^ps1_[0-9a-f]{64}$/.test(key))token=key;}catch{}
  // Opening another private pass in the same tab must discard the previous gallery and re-authorize.
  window.addEventListener('hashchange',()=>{if(location.hash)location.reload()});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -12,7 +17,7 @@ function browser(){
  async function call(path,method='GET',body){
   const reviewRead=path===''&&method==='GET';
   let r;
-  try{r=await fetch('/api/review'+path,{method,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+  try{r=await fetch(reviewPath(path),{method,cache:'no-store',credentials,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
   catch(e){if(!reviewRead)throw e;throw Object.assign(Error('Could not reach the private review.'),{temporaryReviewRead:true});}
   let v;try{v=await r.json()}catch{v={}}
   if(!r.ok){const e=new Error(v.error||'Review unavailable');e.status=r.status;e.temporaryReviewRead=reviewRead&&r.status>=500;throw e}
@@ -41,7 +46,7 @@ function browser(){
   const t=tiles.get(id);if(stamp!==epoch||!t||t.loading||t.state==='ready'||t.state==='missing')return;
   const signal=controller.signal,wasUnavailable=t.state==='unavailable';t.loading=true;t.pic.textContent='Loading proof…';let url,shown=false;
   try{
-   const r=await fetch('/api/review/proofs/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',signal});
+   const r=await fetch(reviewPath('/proofs/'+encodeURIComponent(id)),{headers:{Authorization:'Bearer '+token},credentials,cache:'no-store',signal});
    if(!r.ok||r.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase()!=='image/png'){await r.body?.cancel();throw Error()}
    const blob=await r.blob();if(stamp!==epoch)return;
    url=URL.createObjectURL(blob);objectURLs.add(url);
@@ -125,9 +130,9 @@ const picks=new Set(data.selectedAssetIds),active=document.activeElement;let mov
  if(moved||(hidden&&active===retry))(hidden?tally:retry).focus({preventScroll:true});}
  async function save(id){if(dirty()){message('Save or discard your note before changing photos.');return}if(busy||data.locked)return;const ids=new Set(data.selectedAssetIds);if(!ids.has(id)&&unavailable(tiles.get(id)))return;busy=true;update();ids.has(id)?ids.delete(id):ids.add(id);message('Saving…');try{const r=await call('/picks','PUT',{expectedEdition:data.edition,selectedAssetIds:[...ids]});data.edition=r.edition;data.selectedAssetIds=r.selectedAssetIds;renderNotes();message('Saved')}catch(e){await reload();message(e.status===409?'Another device changed these picks. Showing the current selection.':e.message)}finally{busy=false;if(data)update()}}
  async function approve(){if(dirty()||busy||data.locked||!data.selectedAssetIds.length||blockedPicks()||!confirm('Finalize these '+data.selectedAssetIds.length+' photos? Your studio will receive this exact selection and it cannot be edited.'))return;busy=true;update();try{await call('/approve','POST',{expectedEdition:data.edition,...(data.notes?{notes:data.notes.filter(n=>data.selectedAssetIds.includes(n.assetId))}:{})});await reload();message('Approved. Your studio can now see this exact selection.')}catch(e){await reload();message(e.message)}finally{busy=false;if(data)update()}}
- function render(){const marker=reviewFocus();clean();const stamp=epoch;tiles.clear();$('name').textContent=data.name;$('purpose').textContent=data.role==='family'?'Suggest your favorites. The couple decides the final list.':'Choose the photos for the album. Only the couple can finalize this gallery.';
+ function render(){const marker=reviewFocus();clean();const stamp=epoch;tiles.clear();$('name').textContent=data.name;$('purpose').textContent=(evaluation?'Private evaluation · only your signed-in Studio account. ':'')+(data.role==='family'?'Suggest your favorites. The couple decides the final list.':'Choose the photos for the album. Only the couple can finalize this gallery.');
  const ctrl=$('controls');ctrl.replaceChildren();const tally=el('strong');tally.id='tally';tally.tabIndex=-1;ctrl.append(tally);if(data.role==='couple'){const a=el('button','Approve final list');a.id='approve';a.onclick=approve;ctrl.append(a)}
- const close=el('button','Close private review');close.id='review-close';close.onclick=()=>{token='';clean();location.replace('/review/')};ctrl.append(close);
+ const close=el('button','Close private review');close.id='review-close';close.onclick=()=>{token='';clean();location.replace(evaluation?'/desk/':'/review/')};ctrl.append(close);
  const retry=el('button','Retry unavailable previews');retry.id='retry-previews';retry.hidden=true;retry.onclick=retryPreviews;ctrl.append(retry);
  const note=el('span');note.id='preview-note';note.setAttribute('role','status');ctrl.append(note);
  observer=new IntersectionObserver(items=>{for(const hit of items)if(hit.isIntersecting){observer.unobserve(hit.target);loadPhoto(hit.target.dataset.id,stamp)}},{rootMargin:'120px'});
@@ -155,8 +160,10 @@ const picks=new Set(data.selectedAssetIds),active=document.activeElement;let mov
    // Only a temporary metadata-read failure can reuse the current in-memory
    // pass. The server still authorizes every retry; there is no write replay.
    if(token&&e.temporaryReviewRead){reviewReadRetry();return;}
-   token='';$('name').textContent='Private review unavailable';$('purpose').textContent='Ask your photographer for a current link.';
-   message(e.message);gate();
+   token='';$('name').textContent='Private review unavailable';$('purpose').textContent=evaluation?'Open Studio with the approved account and create a current private evaluation review.':'Ask your photographer for a current link.';
+   message(e.message);
+   if(evaluation){const a=el('a','Return to your Studio');a.href='/desk/';$('controls').replaceChildren(a);return;}
+   gate();
    if(wasRetry)$('review-pass').focus();
   }
  }
