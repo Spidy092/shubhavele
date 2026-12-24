@@ -1,7 +1,8 @@
 # Agent 1 · customer platform
 
-Dedicated worktree /workspace/shubhavele on development/customer-platform, based on main 2466b28. Earlier branch customer/test-journey-2466 ends at 1fd5b3d and is included here. Agent 2 should use a separate Studio checkout. No Agent 2 coordination files or development/studio-photography remote branch were visible at the last check. Review pending.
+Continue in /workspace/shubhavele on development/customer-platform. Base 1782343. See [checkpoint](../../phase0/evidence/customer-journey-checkpoint.md) for test commands and next steps. Production untouched.
 
-I own the customer app, shared auth, application migrations, payments, publishing, global configuration and central registers. No shared interface changes in this batch. Studio business logic, migrations and storage adapters remain with Agent 2.
-
-[Execution record and resume steps](../../phase0/evidence/customer-journey-checkpoint.md). Seven customer requirements covered by edits or targeted tests, zero newly accepted. Hosted TEST blocked at network access. Production unchanged. Local checkout and same-link guest republish passed at 3114d78. Drag cancellation passed at 3720dd8.
+- 230605e extends the single-session browser journey through authenticated media, verified recipient preview, payment simulation and publication retry.
+- c7caabe migrates ownership. Run python3 scripts/ph0/progress.py for the 112/59 split. Agent 1 has 95 partial and 17 pending in the register. No additional formal acceptance claimed.
+- 9a3db17 covers preview boundary and credit races.
+- Studio remote agent2/studio 0d5429a responded. Separate review checkout /workspace/a1-studio-review at 0ffc744. Also monitor development/studio-photography. See integration-requests.md.
