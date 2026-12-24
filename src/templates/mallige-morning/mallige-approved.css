@@ -1,5 +1,5 @@
-@font-face{font-family:Fraunces;src:url("/fonts/mallige/fraunces-latin.woff2") format('woff2');font-weight:400 700;font-display:swap}
-@font-face{font-family:Karla;src:url("/fonts/mallige/karla-latin.woff2") format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Fraunces;src:url("/fonts/mallige/fraunces-latin.woff2") format('woff2');font-weight:400 700;font-display:optional}
+@font-face{font-family:Karla;src:url("/fonts/mallige/karla-latin.woff2") format('woff2');font-weight:400 700;font-display:optional}
 .mallige-morning{--dark:#182b17;--leaf:#2f4a29;--lime:#e2e7a5;--linen:#f6f0da;--serif:Fraunces,Georgia,serif;--sans:Karla,system-ui,sans-serif}
 .mallige-morning *{box-sizing:border-box}
 .mallige-morning{margin:0;color:var(--dark);background:var(--linen);font:600 1rem/1.48 var(--sans)}
@@ -9,6 +9,8 @@
 .mallige-morning button,.mallige-morning input{font:inherit}
 .mallige-morning button{cursor:pointer}
 .mallige-morning [hidden]{display:none!important}
+/* Reserve the control's space until the opening is wired. */
+.mallige-morning .hero-controls [data-mallige-pull][hidden]{display:inline-flex!important;visibility:hidden}
 .mallige-morning :focus-visible{outline:2px solid currentColor;outline-offset:5px}
 .mallige-morning h2:focus:not(:focus-visible){outline:none}
 .mallige-morning .small{font-size:.79rem;font-weight:700;text-transform:uppercase;letter-spacing:.14em}

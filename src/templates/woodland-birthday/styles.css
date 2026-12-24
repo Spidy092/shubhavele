@@ -185,7 +185,9 @@ html.js .wb-rv.in {
   display: block;
 }
 
-.wb-chapter-art {
+.wb-scene > .wb-chapter-art {
+  position: absolute;
+  inset: 0;
   display: none;
 }
 
@@ -223,8 +225,6 @@ html.js .wb-rv.in {
 
 [data-opening-ready] [data-scene="book"] .wb-chapter-art {
   display: block;
-  position: absolute;
-  inset: 0;
 }
 
 [data-opening-ready] [data-scene="book"].opened .layer-left {
