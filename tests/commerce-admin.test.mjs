@@ -148,6 +148,21 @@ test('DEV-07: dashboard author and reviewer use separate sessions on five widths
   await action.selectOption('renew');
   await target.fill('fixture-site');
   await expect(support.locator('#summary')).toContainText('renew · Term ends 2027-01-15');
+  await expect(support.locator('#summary')).toContainText('Expired links will become public again');
+  for (const saved of [false,true]) {
+    await author.route('**/api/admin/commerce',route =>
+      saved && route.request().method()==='POST' ? route.fulfill({json:{sequence:7}}) : route.abort());
+    await author.locator('[name=action]').selectOption('retire');
+    await author.locator('[name=target]').fill(draft.target);
+    await author.locator('[name=reason]').fill('Test network failure');
+    const confirm=author.getByRole('button',{name:'Confirm change'});
+    await confirm.click();
+    await expect(author.locator('#notice')).toContainText(saved?'Change recorded. Refresh failed':'Save status unknown');
+    await expect(confirm).toBeDisabled();
+    await author.unroute('**/api/admin/commerce');
+    await author.locator('#refresh').click();
+    await expect(confirm).toBeEnabled();
+  }
   for(const width of [320,360,390,768,1440]){
     await author.setViewportSize({width,height:850});
     assert.ok(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -25,8 +25,8 @@ function preview() {
   const lookupTarget = action === 'renew' ? 'site:' + rawTarget :
     ['subscribe','cancel','suspend','restore'].includes(action) ? 'account:' + rawTarget : rawTarget;
   const match = rawTarget ? state?.events.find(row=>row.target === lookupTarget) : undefined;
-  $('summary').textContent = match ? match.action + ' · ' + describe(match) :
-    action === 'renew' ? 'Extends the original purchased term. Expired links will become public again.' : '';
+  $('summary').textContent = [(match ? match.action + ' · ' + describe(match) : ''),
+    action === 'renew' ? 'Extends the original purchased term. Expired links will become public again.' : ''].filter(Boolean).join(' · ');
   form.querySelector('button').disabled = busy || !state;
 }
 async function request(body) {
@@ -34,10 +34,14 @@ async function request(body) {
   busy = true;
   preview();
   $('notice').textContent = 'Checking records…';
+  let recorded = false;
+  let uncertain = Boolean(body);
   try {
     if (body) {
       const result = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      uncertain = result.status >= 500;
       if (!result.ok) throw new Error(result.status === 409 ? 'Records changed or reference already used.' : 'Change refused. Check permissions and terms.');
+      recorded = true;
       form.reset();
     }
     const response = await fetch(endpoint,{cache:'no-store'});
@@ -56,7 +60,9 @@ async function request(body) {
     state = null;
     $('history').replaceChildren();
     $('current').textContent = $('counts').textContent = '';
-    $('notice').textContent = error.message + ' Refresh records before retrying.';
+    $('notice').textContent = recorded ? 'Change recorded. Refresh failed. Reload records without resubmitting.' :
+      uncertain ? 'Save status unknown. Refresh and check history before retrying.' :
+      error.message + ' Refresh records before retrying.';
   } finally {busy=false;preview();}
 }
 form.addEventListener('input',preview);
