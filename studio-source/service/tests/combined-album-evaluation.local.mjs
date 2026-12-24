@@ -18,7 +18,8 @@ const count=async(db,t)=>(await db.prepare('SELECT count(*) n FROM '+t).first())
 test('normal live Studio entry, explicit private trial and paid isolation with native D1/R2',async t=>{
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'trial',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response()}}',d1Databases:['PAID','EVAL','EXPIRY','CORRUPT'],r2Buckets:['PROOFS','EVAL_PROOFS','ALBUM_PAID']}]}));t.after(()=>mf.dispose());
  const paid=await mf.getD1Database('PAID','trial'),db=await mf.getD1Database('EVAL','trial'),expiry=await mf.getD1Database('EXPIRY','trial'),corrupt=await mf.getD1Database('CORRUPT','trial');
- for(const d of [paid,db,expiry,corrupt])for(const p of ['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql','migrations/0003_owner_activation.sql','proposed/0011_proof_allowance.sql','../../ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql','proposed/0009_album_delivery.sql','optional/hosted-album/0013_shared_album_storage.sql'])await ddl(d,p);
+ for(const d of [paid,db,expiry,corrupt])for(const p of ['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql','migrations/0003_owner_activation.sql','proposed/0011_proof_allowance.sql','../../ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'])await ddl(d,p);
+ for(const d of [db,expiry,corrupt])for(const p of ['proposed/0009_album_delivery.sql','optional/hosted-album/0013_shared_album_storage.sql'])await ddl(d,p);
  await ddl(db,'optional/owner-evaluation/0015_evaluation.sql');
  await ddl(db,'optional/hosted-album/0016_refresh_evaluation_album_views.sql');
  const view=(await db.prepare("SELECT sql FROM sqlite_schema WHERE name='photo_album_history'").first()).sql;assert.match(view,/JOIN photo_studio_memberships/);assert.doesNotMatch(view,/photo_evaluation_membership_records/);
@@ -33,11 +34,11 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
  assert.equal(await count(db,'photo_studio_memberships'),1);
  await assert.rejects(exec(db,'INSERT INTO photo_verified_purchases VALUES(?,?,1)','fake',owner),/cannot record purchases/);
  const proofs=await mf.getR2Bucket('PROOFS','trial'),evalProofs=await mf.getR2Bucket('EVAL_PROOFS','trial');
- const IDENTITY={fetch:async r=>{const cookie=r.headers.get('cookie');const u=cookie==='owner'?owner:cookie==='other'?other:null;
+ const IDENTITY={fetch:async r=>{const cookie=r.headers.get('cookie');const u=cookie==='owner'?owner:cookie==='other'?other:cookie==='paid'?'paid-fixture':null;
  if(!u)return new Response(null,{status:401});
  return Response.json({user:{id:u,emailVerified:true},session:{userId:u,expiresAt:new Date(Date.now()+3600000).toISOString()}});
  }};
- const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_ALBUM_PILOT:'enabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
+ const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'disabled',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_ALBUM_PILOT:'disabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
  const call=(path,data=null,cookie='owner',e=env,method=data?'POST':'GET')=>production.fetch(new Request(base+path,{method,headers:{cookie,origin:base,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),e);
  const route='/api/studios/'+sid;
  await t.test('the existing Studio home and session use real route, nonowner and paid path are isolated',async()=>{
@@ -146,6 +147,22 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   assert.doesNotMatch(await response.text(),/B private/);
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);
   assert.equal(await count(paid,'photo_studios'),0);
+ });
+ await t.test('shared migration is required only for evaluation and ordinary paid allowance works without it',async()=>{
+  const view=(await db.prepare("SELECT sql FROM sqlite_schema WHERE name='photo_studio_shared_storage'").first()).sql;
+  await db.prepare('DROP VIEW photo_studio_shared_storage').run();
+  assert.equal((await call('/api/session')).status,503);
+  await db.prepare(view).run();
+  assert.equal((await call('/api/session')).status,200);
+  const tstamp=Math.floor(Date.now()/1000),pid='legacy-paid-fixture',powner='paid-fixture';
+  await exec(paid,'INSERT INTO photo_verified_purchases VALUES(?,?,1)','fixture-only-purchase',powner);
+  await exec(paid,'INSERT INTO photo_studios VALUES(?,?,?,?,?,?)',pid,'Fictional paid studio','fixture-only-purchase',powner,'fixture',new Date().toISOString());
+  await exec(paid,'UPDATE photo_owner_activations SET generation=1,issued_by=?,issued_at=?,expires_at=?,used_at=? WHERE studio_id=?','fixture',tstamp,tstamp+86400,tstamp,pid);
+  await exec(paid,'INSERT INTO photo_proof_allowances(studio_id,offer_version,max_bytes,expires_at) VALUES(?,?,?,?)',pid,'fixture-legacy-plan',500000,tstamp+3600);
+  const old=await call('/api/studios/'+pid+'/galleries?usage=1',null,'paid');
+  assert.equal(old.status,200,await old.clone().text());
+  assert.equal((await old.json()).allowance.limitBytes,500000);
+  assert.equal(await paid.prepare("SELECT name FROM sqlite_schema WHERE name='photo_studio_shared_storage'").first(),null);
  });
  await t.test('revocation denies normal UI APIs and cannot be reactivated',async()=>{
   await exec(db,'UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id=?',sid);
