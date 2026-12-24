@@ -13,6 +13,7 @@ import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
 import { handleSuperAdmin } from './admin.mjs';
+import { handleOperatorPricing } from './operator-pricing.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const localQR=env=>env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
@@ -318,6 +319,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
  }
+ const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
+ if(pricingResponse)return pricingResponse;
  const adminResponse=await handleSuperAdmin(request,env,resolveIdentity);
  if(adminResponse)return adminResponse;
  safeMutation(request,env);

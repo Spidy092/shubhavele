@@ -4,6 +4,7 @@
 // Preserves mandatory Cloudflare Access edge identity verification and email matching (70695d8).
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { resolveNativeOperatorAssurance } from './auth.mjs';
+import {handleNativeWorkbench,nativeWorkbenchLinks} from './native-workbench.mjs';
 
 const jwksCache = new Map();
 const escapeHtml = (value) =>
@@ -198,7 +199,7 @@ async function queryCustomers(db, url) {
   return { page, limit, q, customers: rows.results };
 }
 
-function renderDashboardHtml(summary, { studioLinked, userLabel, native = false }) {
+function renderDashboardHtml(summary, { studioLinked, userLabel, native = false, scopedTools = [] }) {
   const rows = [
     ['Total customers', summary.customers],
     ['Verified customers', summary.verifiedCustomers],
@@ -216,7 +217,7 @@ function renderDashboardHtml(summary, { studioLinked, userLabel, native = false 
     'Super Admin',
     `<p class="meta">Shubhavele · MFA-verified operator console</p>
 <h1>Super Admin</h1>
-<p class="meta">Signed in as ${escapeHtml(userLabel)}. ${native ? 'Read-only owner summary. Fresh verification expires after five minutes; this mode cannot access customer records or perform administrative changes.' : 'All reads and actions require active session-bound MFA grants.'}</p>
+<p class="meta">Signed in as ${escapeHtml(userLabel)}. ${native ? 'Read-only owner summary. Fresh verification expires after five minutes; other tools require separate, exact permissions.' : 'All reads and actions require active session-bound MFA grants.'}</p>
 <section aria-labelledby="summary-h">
   <h2 id="summary-h">Operational summary</h2>
   <dl>${rows}</dl>
@@ -224,6 +225,7 @@ function renderDashboardHtml(summary, { studioLinked, userLabel, native = false 
 <section aria-label="Administrative views">
   <nav>
     ${native ? "" : '<a href="/admin/customers/">Customer directory</a><a href="/admin/audit/">Operator audit log</a>'}
+    ${native && scopedTools.length ? '<a href="/admin/tools/">Scoped operator tools</a>'+scopedTools.map(x=>'<a href="'+escapeHtml(x.href)+'">'+escapeHtml(x.title)+'</a>').join('') : ''}
     ${!native && studioLinked ? '<a href="/activate/team/">Studio administration</a>' : ''}
     <a href="/api/super-admin/summary">Summary JSON</a>
     <a href="/app/">Account and sign out</a>
@@ -313,6 +315,8 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
       env.APP_ORIGIN !== 'https://shubhavele.life' || env.APP_ENV !== 'production') {
     return json({ error: 'operator_mode_unavailable' }, 503);
   }
+  const workbench=await handleNativeWorkbench(request,env,resolveIdentity);
+  if(workbench)return workbench;
   if (!['GET','HEAD'].includes(request.method)) return json({ error: 'operator_access_required' }, 403);
   if (!page && !summary) return json({ error: 'operator_access_required' }, 403);
   const wantsHtml = page && (request.headers.get('accept') || '').includes('text/html');
@@ -339,7 +343,7 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
     if (!stillValid || stillValid.subject !== proof.subject || stillValid.sessionId !== proof.sessionId ||
         stillValid.issuedAt !== proof.issuedAt || stillValid.expiresAt !== proof.expiresAt) return denied();
     const data = await readSummary(env.DB);
-    return page ? renderDashboardHtml(data, { native: true, studioLinked: false, userLabel: user.email || user.id }) : json(data);
+    return page ? renderDashboardHtml(data, { native: true, studioLinked: false, userLabel: user.email || user.id, scopedTools: nativeWorkbenchLinks(env) }) : json(data);
   } catch {
     return json({ error: 'operator_service_unavailable' }, 503);
   }

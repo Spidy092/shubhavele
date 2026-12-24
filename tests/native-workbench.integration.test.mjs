@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {hashPassword} from 'better-auth/crypto';
+import {createOTP} from '@better-auth/utils/otp';
+import {base32} from '@better-auth/utils/base32';
+import {chromium} from 'playwright';
+import {createApp} from '../workers/application/index.mjs';
+const ORIGIN='https://shubhavele.life', owner='fixture-native-owner', visitor='fixture-visitor';
+const app=createApp();
+async function ddl(db,path){
+ let buf='',trigger=false;
+ for(const line of (await fs.readFile(path,'utf8')).split(/\r?\n/)){
+  const s=line.trim();if(!s||s.startsWith('--'))continue;buf+=s+'\n';
+  if(/^CREATE TRIGGER\b/i.test(s))trigger=true;
+  if(s.endsWith(';')&&(!trigger||/\bEND;$/i.test(s))){await db.prepare(buf).run();buf='';trigger=false;}
+ }assert.equal(buf,'');
+}
+const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),n=>n.toString(16).padStart(2,'0')).join('');
+test('actual app native owner tools independently authorize audited same-D1 operations and usable responsive forms',async t=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'app',modules:true,compatibilityDate:'2026-12-01',script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}]}));
+ t.after(()=>mf.dispose());const DB=await mf.getD1Database('DB','app');
+ for(const p of ['migrations/0001_auth.sql','optional-migrations/operator-native-totp/0001.sql','optional-migrations/native-support-case/0001.sql','optional-migrations/native-template-lifecycle/0001.sql','optional-migrations/native-pricing/0001.sql'])await ddl(DB,'workers/application/'+p);
+ let dashboardCalls=0;
+ const env={DB,APP_ORIGIN:ORIGIN,APP_ENV:'production',APP_PRIMARY_HOST_TARGET:'apex-primary',
+   BETTER_AUTH_SECRET:crypto.randomUUID()+crypto.randomUUID(),AUTH_PRODUCTION_APPROVED:'true',
+   AUTH_EMAIL_OUTBOX_KEY:crypto.randomUUID()+crypto.randomUUID(),RESEND_API_KEY:'fixture-do-not-send',AUTH_FROM:'fixture@example.invalid',
+   OPERATOR_TOTP_ENABLED:'true',OPERATOR_TOTP_OWNER_ID:owner,OPERATOR_MFA_MODE:'native-owner',SUPER_ADMIN_ENABLED:'true',
+   NATIVE_SUPPORT_CASE_ENABLED:'true',NATIVE_TEMPLATE_REVIEW_ENABLED:'true',OPERATOR_PRICING_UI_ENABLED:'true',
+   OPERATOR_ACCESS:{fetch:async()=>{dashboardCalls++;return new Response(null,{status:403});}}};
+ const password='Temporary fictional test password 9!',setup=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
+ for(const who of [owner,visitor]){
+   await DB.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(who,who+'@example.invalid','Fictional account',Date.now(),Date.now()).run();
+   await DB.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),who,'credential',who,await hashPassword(password),Date.now(),Date.now()).run();
+ }
+ await DB.prepare('INSERT INTO operator_native_subject(user_id,active,enrollment_digest,enrollment_expires_ms) VALUES(?,1,?,?)').bind(owner,await digest(setup),Date.now()+60000).run();
+ const makeUser=()=>{
+  const jar=new Map();
+  const cookie=()=>[...jar].map(([k,v])=>k+'='+v).join('; ');
+  const send=(path,opts={},e=env)=>app.fetch(new Request(ORIGIN+path,{method:opts.method||'GET',headers:{cookie:cookie(),origin:ORIGIN,'sec-fetch-site':'same-origin','cf-connecting-ip':'192.0.2.77',...opts.headers},body:opts.body}),e);
+  const auth=async(path,data)=>{
+   const r=await send('/api/auth/'+path,{method:data?'POST':'GET',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
+   for(const c of r.headers.getSetCookie()){const pair=c.split(';')[0],i=pair.indexOf('=');if(pair.slice(i+1))jar.set(pair.slice(0,i),pair.slice(i+1));else jar.delete(pair.slice(0,i));}
+   return {status:r.status,data:await r.json()};
+  };
+  const post=(path,body,header={})=>send(path,{method:'POST',headers:{'content-type':'application/json',...header},body:JSON.stringify(body)});
+  return {jar,cookie,send,auth,post};
+ };
+ const a=makeUser(),b=makeUser(),anon=makeUser();
+ const login=(user,who)=>user.auth('sign-in/email',{email:who+'@example.invalid',password});
+ assert.equal((await login(a,owner)).status,200);assert.equal((await login(b,visitor)).status,200);
+ const count=async table=>(await DB.prepare('SELECT COUNT(*) n FROM '+table).first()).n;
+ const stats=()=>Promise.all(['native_support_case_events','native_template_events','operator_native_pricing_audit'].map(count));
+ const grant=async(kind,id,action,opts={})=>{
+  const epoch=(await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(owner).first()).epoch;
+  const table=kind==='support'?'native_support_case_grants':'native_template_candidate_grants',key=kind==='support'?'case_id':'candidate_id';
+  await DB.prepare('INSERT INTO '+table+'(id,'+key+',subject,action,epoch,granted_by,authority_ref,issued_ms,expires_ms) VALUES(?,?,?,?,?,?,?,?,?)').bind(id+'-'+action,id,owner,action,epoch,'fixture-grantor','fixture-authority',opts.issued??Date.now()-1000,Date.now()+120000).run();
+ };
+ for(const [id,cat,studio] of [['case-a','wrong-match','studio-fixture'],['case-read-only','orders',null],['case-unassigned','access',null],['case-write-only','orders',null]]){
+  await DB.prepare('INSERT INTO native_support_cases(id,category,target_ref,accountable_studio_ref,authority_ref,opened_ms) VALUES(?,?,?,?,?,?)').bind(id,cat,'target-'+id,studio,'authority-ref',Date.now()).run();
+ }
+ for(const id of ['candidate-a','candidate-unassigned','candidate-write-only'])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
+ await t.test('disabled, signed out, password-only owner and ordinary visitor cannot open scoped tools',async()=>{
+  for(const path of ['/admin/tools/','/admin/support/','/admin/template-reviews/','/admin/pricing/']){
+    assert.notEqual((await anon.send(path)).status,200);assert.notEqual((await b.send(path)).status,200);assert.notEqual((await a.send(path)).status,200);
+  }
+  assert.notEqual((await a.send('/admin/support/',{}, {...env,NATIVE_SUPPORT_CASE_ENABLED:'false'})).status,200);
+  assert.deepEqual(await stats(),[0,0,0]);
+ });
+ const en=await a.auth('two-factor/enable',{password,enrollmentKey:setup});assert.equal(en.status,200);
+ const otp=createOTP(base32.decode(new URL(en.data.totpURI).searchParams.get('secret')));
+ assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
+ await grant('support','case-a','case.read');await grant('support','case-a','case.transition');await grant('support','case-read-only','case.read');
+ await grant('template','candidate-a','template.read');await grant('template','candidate-a','template.review.request');await grant('template','candidate-write-only','template.review.request');await grant('support','case-write-only','case.transition');
+ await DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,'pricing.read','fictional-grantor',?)").bind(owner,Date.now()).run();
+ await a.auth('sign-out',{});a.jar.clear();assert.equal((await login(a,owner)).data.twoFactorRedirect,true);assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
+ await t.test('hub and selected scopes work without dashboard.read, no enumeration or implied edit/release permissions',async()=>{
+  assert.equal((await a.send('/admin/')).status,403);assert.equal(dashboardCalls,1);
+  const hub=await a.send('/admin/tools/');assert.equal(hub.status,200);const body=await hub.text();for(const p of ['/admin/pricing/','/admin/support/','/admin/template-reviews/'])assert.ok(body.includes(p));
+  const before=await stats();
+  const page=await a.send('/admin/support/');assert.equal(page.status,200);assert.doesNotMatch(await page.text(),/case-a|case-unassigned/);
+  assert.equal((await a.send('/admin/support/?case=case-unassigned')).status,403);
+  assert.equal((await a.send('/admin/template-reviews/?candidate=candidate-unassigned')).status,403);
+  assert.equal((await a.send('/admin/support/?case=case-a',{}, {...env,NATIVE_SUPPORT_CASE_ENABLED:'false'})).status,404);
+  assert.equal((await a.send('/admin/template-reviews/?candidate=candidate-a',{}, {...env,NATIVE_TEMPLATE_REVIEW_ENABLED:'false'})).status,404);
+  assert.equal((await a.send('/admin/pricing/',{}, {...env,OPERATOR_PRICING_UI_ENABLED:'false'})).status,404);
+  assert.deepEqual(await stats(),before);
+  const s=await a.send('/admin/support/?case=case-read-only');assert.equal(s.status,200);assert.match(await s.text(),/target-case-read-only/);
+  assert.equal((await a.post('/api/super-admin/support/cases/case-read-only',{expectedRevision:0,state:'review',reason:'review_started'})).status,403);
+  const template=await a.send('/admin/template-reviews/?candidate=candidate-a');assert.equal(template.status,200);assert.match(await template.text(),/fictional-evidence/);
+  assert.equal((await a.post('/api/super-admin/template-reviews/candidate-a',{expectedRevision:0,decision:'release'})).status,403);
+  const price=await a.send('/admin/pricing/');assert.equal(price.status,200);assert.match(await price.text(),/Private draft catalogue/);
+  assert.equal(dashboardCalls,1);
+ });
+ await t.test('write-only direct API returns a minimal receipt, never record metadata; pricing read scope does not edit',async()=>{
+   const before=await stats(),casePath='/api/super-admin/support/cases/case-write-only',templatePath='/api/super-admin/template-reviews/candidate-write-only';
+   assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(templatePath)).status,403);
+   const c=await a.post(casePath,{expectedRevision:0,state:'review',reason:'review_started'});assert.equal(c.status,200);assert.deepEqual(await c.json(),{recorded:true,revision:1});
+   const q=await a.post(templatePath,{expectedRevision:0,decision:'submit'});assert.equal(q.status,200);assert.deepEqual(await q.json(),{recorded:true,revision:1});
+   assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(templatePath)).status,403);
+   const form=new URLSearchParams({offerId:'printable-invitation',expectedRevision:'1',operation:crypto.randomUUID(),reason:'owner-adjustment',price:'200.00'});
+   const price=await a.send('/admin/pricing/revise',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:String(form)});
+   assert.equal(price.status,403);assert.deepEqual(await stats(),[before[0]+1,before[1]+1,before[2]]);
+ });
+ await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
+  const before=await stats();
+  for(const path of ['/admin/support/?case=case-a','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
+   for(const h of [{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'},{'sec-fetch-site':''},{'sec-purpose':'prefetch'}])
+     assert.equal((await a.send(path,{headers:h})).status,403,path+' '+JSON.stringify(h));
+  }
+  assert.equal((await a.send('/admin/support/?case=case-a&case=case-read-only')).status,400);
+  assert.equal((await a.send('/admin/support/?case=bad%40example.invalid')).status,400);
+  assert.equal((await a.send('/admin/support/record',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'id=case-a&id=case-read-only&expectedRevision=0&state=review&reason=review_started'})).status,400);
+  assert.equal((await a.post('/api/super-admin/support/cases/case-a',{expectedRevision:0,state:'review',reason:'review_started',subject:owner})).status,400);
+  assert.equal((await a.post('/api/super-admin/template-reviews/candidate-a',{expectedRevision:0,decision:'publish'})).status,400);
+  assert.deepEqual(await stats(),before);
+  assert.equal((await a.send('/admin/tools/',{}, {...env,REQUIRE_CLOUDFLARE_ACCESS:'true'})).status,503);
+ });
+ await t.test('browser navigates actual rendered workbench, support and template forms at five sizes; audit enforces action grants',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.SHUBHAVELE_TEST_CHROMIUM,headless:true,args:['--no-sandbox']});
+  t.after(()=>browser.close());const ctx=await browser.newContext();t.after(()=>ctx.close());
+  let unexpected=0,errors=0;
+  await ctx.route('**/*',async route=>{
+   const r=route.request(),u=new URL(r.url());
+   if(u.origin!==ORIGIN){unexpected++;return route.abort();}
+   const h={...r.headers(),cookie:a.cookie(),'cf-connecting-ip':'192.0.2.77','sec-fetch-site':'same-origin',origin:ORIGIN};
+   // CDP-intercepted requests omit actual browser-generated metadata; explicit boundary cases above cover missing/cross/hostile.
+   const res=await app.fetch(new Request(r.url(),{method:r.method(),headers:h,body:r.postData()??undefined}),env);
+   return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+  });
+  const p=await ctx.newPage();p.on('pageerror',()=>errors++);
+  const baseBefore=await stats();
+  for(const width of [320,360,390,768,1440]){
+   await p.setViewportSize({width,height:900});
+   await p.goto(ORIGIN+'/admin/tools/');
+   assert.equal(await p.getByRole('heading',{name:'Operator tools',exact:true}).count(),1);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/hub-'+width+'.png',fullPage:true});
+   if(width===320){await p.keyboard.press('Tab');assert.equal(await p.locator(':focus').textContent(),'Skip to operator tools');await p.keyboard.press('Enter');assert.equal(new URL(p.url()).hash,'#main');}
+   await p.getByRole('link',{name:'Open support cases →'}).click();
+   await p.getByRole('textbox',{name:'Case reference'}).fill('case-a');await p.getByRole('button',{name:'Open assigned record'}).click();
+   assert.equal(await p.getByRole('heading',{name:'Support case',exact:true}).count(),1);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/support-'+width+'.png',fullPage:true});
+   await p.getByRole('link',{name:'Operator tools',exact:true}).click();await p.getByRole('link',{name:'Open template reviews →'}).click();
+   await p.getByRole('textbox',{name:'Candidate reference'}).fill('candidate-a');await p.getByRole('button',{name:'Open assigned record'}).click();
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/template-'+width+'.png',fullPage:true});
+  }
+  assert.deepEqual(await stats(),[baseBefore[0]+5,baseBefore[1]+5,baseBefore[2]]);
+  await p.getByRole('button',{name:'Request review',exact:true}).click();
+  assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
+  assert.doesNotMatch(await p.locator('main').innerText(),/fictional-evidence/);
+  await p.getByRole('link',{name:'Open the latest record'}).click();
+  assert.match(await p.locator('main').innerText(),/submitted · revision 1/);
+  await p.getByRole('button',{name:'Record review complete'}).click();
+  assert.equal(await p.getByRole('heading',{name:'Access not confirmed'}).count(),1);
+  await p.getByRole('link',{name:'Operator tools',exact:true}).click();await p.getByRole('link',{name:'Open support cases →'}).click();
+  await p.getByRole('textbox',{name:'Case reference'}).fill('case-a');await p.getByRole('button',{name:'Open assigned record'}).click();
+  await p.getByRole('button',{name:'Record review started',exact:true}).click();assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
+  assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a/);
+  await p.getByRole('link',{name:'Open the latest record'}).click();assert.match(await p.locator('main').innerText(),/review · revision 1/);
+  assert.equal(await p.getByRole('button',{name:'Record Studio referral',exact:true}).count(),1);
+  assert.equal(await p.getByRole('button',{name:'Record confirmed resolution'}).count(),0);
+  assert.equal(unexpected,0);assert.equal(errors,0);
+ });
+ await t.test('signout invalidates all scoped access and no extra admin rights are minted',async()=>{
+   await a.auth('sign-out',{});a.jar.clear();const baseline=await stats();
+   for(const path of ['/admin/tools/','/admin/pricing/','/admin/support/?case=case-a','/admin/template-reviews/?candidate=candidate-a'])assert.notEqual((await a.send(path)).status,200);
+   assert.deepEqual(await stats(),baseline);
+   assert.equal(dashboardCalls,1);
+ });
+});
+
