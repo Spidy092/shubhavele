@@ -8,10 +8,38 @@ test('private worker release is absent by default and requires exact bounded man
  for(const invalid of [{...m,mode:'public'},{...m,startsAt:Date.now()+1000},{...m,expiresAt:Date.now()-1},{...m,expiresAt:Date.now()+8*86400000},{...m,pins:{...m.pins,renderer:2}},{...m,templateIds:m.templateIds.slice(0,1)},{...m,templateIds:[...m.templateIds.slice(0,-1),m.templateIds[0]]},{...m,assets:{...m.assets,display:{bytes:100,sha256:sha}}},{...m,assets:{...m.assets,script:{bytes:1e7,sha256:sha}}}])assert.equal(printablePrivateRelease({...env0,PRINTABLE_PRIVATE_RELEASE:JSON.stringify(invalid)}),null);
  assert.equal(printablePrivateRelease({...env0,APP_ORIGIN:'https://live.shubhavele.life',PRINTABLE_PRIVATE_RELEASE:JSON.stringify(m)}),null);
 });
+test('private artifact build refuses a concurrent output alias replacement during the actual build',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'shv-private-output-race-'));const destination=path.join(dir,'output'),moved=path.join(dir,'original-directory'),sink=path.join(root,'.printable-synthetic-output-sink-'+uuid());
+ await fs.mkdir(sink,{mode:0o700});t.after(async()=>{await fs.rm(dir,{recursive:true,force:true});await fs.rm(sink,{recursive:true,force:true});});
+ // Deterministic concurrent change during actual stylesheet read after the
+ // output directory has been opened, not a sleep-based watcher. No public,
+ // dist, real media, or external path is involved.
+ const read=fs.readFile;let swapped=false;
+ fs.readFile=async function(file,...args){
+  if(!swapped&&typeof file==='string'&&file===path.join(root,'src/styles/base.css')){swapped=true;await fs.rename(destination,moved);await fs.symlink(sink,destination,'dir');}
+  return read.call(this,file,...args);
+ };
+ try{await assert.rejects(buildPrintablePrivateEditor(destination),/private_artifact_output_changed/);}
+ finally{fs.readFile=read;}
+ assert.equal(swapped,true);assert.equal((await fs.lstat(destination)).isSymbolicLink(),true);
+ assert.deepEqual(await fs.readdir(sink),[]);assert.deepEqual(await fs.readdir(moved),[]);
+});
+test('descriptor-anchored write never follows a substituted output alias after its boundary check',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'shv-private-write-race-')),destination=path.join(dir,'output'),moved=path.join(dir,'original-directory'),sink=path.join(root,'.printable-synthetic-write-sink-'+uuid());
+ await fs.mkdir(sink,{mode:0o700});t.after(async()=>{await fs.rm(dir,{recursive:true,force:true});await fs.rm(sink,{recursive:true,force:true});});
+ const open=fs.open;let swapped=false;
+ fs.open=async function(file,...args){
+  if(!swapped&&typeof file==='string'&&/^\/proc\/self\/fd\/\d+\/[a-f0-9]{64}$/.test(file)){swapped=true;await fs.rename(destination,moved);await fs.symlink(sink,destination,'dir');}
+  return open.call(this,file,...args);
+ };
+ try{await assert.rejects(buildPrintablePrivateEditor(destination),/private_artifact_output_changed/);}
+ finally{fs.open=open;}
+ assert.equal(swapped,true);assert.deepEqual(await fs.readdir(sink),[]);assert.deepEqual(await fs.readdir(moved),[],'only our created file must be cleaned through pinned descriptor');
+});
 async function ddl(db,file){let b='',trigger=false;for(const line of(await fs.readFile(file,'utf8')).split(/\r?\n/)){const s=line.trim();if(!s||s.startsWith('--'))continue;b+=line+'\n';if(/^CREATE TRIGGER/i.test(s))trigger=true;if(s.endsWith(';')&&(!trigger||/^END;$/i.test(s))){await db.prepare(b).run();b='';trigger=false}}assert.equal(b,'',file)}
 const run=(db,q,...a)=>db.prepare(q).bind(...a).run();
 test('actual normal production-shaped worker, native owner, exact private artifacts and browser restoration',{timeout:120000},async t=>{
- const localDir=await fs.mkdtemp(path.join(os.tmpdir(),'shv-private-editor-'));t.after(()=>fs.rm(localDir,{recursive:true,force:true}));const publicAlias=path.join(localDir,'public-alias');await fs.symlink(path.join(root,'public'),publicAlias,'dir');await assert.rejects(buildPrintablePrivateEditor(publicAlias),/private_artifact_output_must_be_empty_directory/);await assert.rejects(buildPrintablePrivateEditor(path.join(publicAlias,'never-created-private-art')),/private_artifact_output_must_be_outside_checkout/);await assert.rejects(fs.stat(path.join(root,'public','never-created-private-art')),{code:'ENOENT'});const occupied=path.join(localDir,'occupied');await fs.mkdir(occupied);await fs.writeFile(path.join(occupied,'keep'),'previous artifact');await assert.rejects(buildPrintablePrivateEditor(occupied),/private_artifact_output_must_be_empty_directory/);assert.equal(await fs.readFile(path.join(occupied,'keep'),'utf8'),'previous artifact');const assets=await buildPrintablePrivateEditor(path.join(localDir,'private'));const repeated=await buildPrintablePrivateEditor(path.join(localDir,'repeat'));assert.deepEqual(repeated,assets);assert.deepEqual(assets,PRINTABLE_EDITOR_ASSETS_V1);
+ const localDir=await fs.mkdtemp(path.join(os.tmpdir(),'shv-private-editor-'));t.after(()=>fs.rm(localDir,{recursive:true,force:true}));const publicAlias=path.join(localDir,'public-alias');await fs.symlink(path.join(root,'public'),publicAlias,'dir');await assert.rejects(buildPrintablePrivateEditor(publicAlias),/private_artifact_output_must_be_empty_directory/);await assert.rejects(buildPrintablePrivateEditor(path.join(publicAlias,'never-created-private-art')),/private_artifact_output_must_be_outside_checkout/);await assert.rejects(fs.stat(path.join(root,'public','never-created-private-art')),{code:'ENOENT'});const occupied=path.join(localDir,'occupied');await fs.mkdir(occupied);await fs.writeFile(path.join(occupied,'keep'),'previous artifact');await assert.rejects(buildPrintablePrivateEditor(occupied),/private_artifact_output_must_be_empty_directory/);assert.equal(await fs.readFile(path.join(occupied,'keep'),'utf8'),'previous artifact');const assets=await buildPrintablePrivateEditor(path.join(localDir,'private'));const repeated=await buildPrintablePrivateEditor(path.join(localDir,'repeat'));assert.equal((await fs.stat(path.join(localDir,'private'))).mode&0o777,0o700);for(const a of Object.values(assets))assert.equal((await fs.stat(path.join(localDir,'private',a.sha256))).mode&0o777,0o600);assert.equal((await fs.stat(path.join(localDir,'private','asset-manifest.json'))).mode&0o777,0o600);assert.deepEqual(repeated,assets);assert.deepEqual(assets,PRINTABLE_EDITOR_ASSETS_V1);
  const owner='synthetic-printable-owner',other='synthetic-other-owner',password='Synthetic local fixture password! 123',localOrigin='http://localhost:4321';
  const wrapper="import {createApp} from './workers/application/index.mjs';const app=createApp();export default{fetch(req,env,ctx){const h=new Headers(req.headers),prod=h.get('x-fixture-production'),cfg=h.get('x-fixture-release'),revoke=h.get('x-fixture-revoke');for(const k of ['x-fixture-production','x-fixture-release','x-fixture-revoke'])h.delete(k);if(prod&&h.has('origin'))h.set('origin','https://shubhavele.life');let DRAFTS=env.DRAFTS;if(revoke){const real=env.DRAFTS;DRAFTS={async get(key){const obj=await real.get(key);await env.DB.prepare('DELETE FROM session WHERE userId=?').bind(revoke).run();return obj}}}return app.fetch(new Request(req,{headers:h}),{...env,DRAFTS,...(prod?{APP_ENV:'production',APP_ORIGIN:'https://shubhavele.life',APP_PRIMARY_HOST_TARGET:'apex-primary',AUTH_PRODUCTION_APPROVED:'true',AUTH_LOCAL_DEV:'false',RESEND_API_KEY:'fixture-never-called',AUTH_FROM:'Fixture <fixture@example.invalid>',PRINTABLE_PRIVATE_RELEASE:cfg||undefined}:{})},ctx)}}";
  const bundled=await build({stdin:{contents:wrapper,resolveDir:root,sourcefile:'private-test-entry.mjs'},bundle:true,write:false,format:'esm',platform:'neutral',target:'es2022',conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*']});
