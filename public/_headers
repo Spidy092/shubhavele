@@ -7,3 +7,10 @@
 
 /invitations/*
   Referrer-Policy: strict-origin
+
+/app/operator-mfa/*
+  Cache-Control: private, no-store
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive
+  X-Content-Type-Options: nosniff

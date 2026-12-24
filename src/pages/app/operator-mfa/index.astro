@@ -1,0 +1,57 @@
+---
+// No font import here: Astro may inline its CSS, which violates the strict setup CSP.
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'" />
+  <title>Operator security | Shubhavele</title>
+  <link rel="stylesheet" href="/app/operator-mfa.css" />
+  <script>import "../../../studio/operator-mfa.mjs";</script>
+</head>
+<body>
+  <a class="skip" href="#operator-main">Skip to operator security</a>
+  <header class="mast"><a href="/app/" class="brand"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a><a href="/app/">Return to account</a></header>
+  <main id="operator-main" tabindex="-1">
+    <p class="eyebrow">Restricted operator access</p>
+    <h1>Protect your account.</h1>
+    <p class="intro">Super Admin requires a verified account, a fresh authenticator code and a separately approved permission.</p>
+    <section class="card" aria-labelledby="operator-heading">
+      <h2 id="operator-heading" tabindex="-1">Checking your access</h2>
+      <p role="status" id="operator-status">Checking the security service…</p>
+      <noscript><p>JavaScript is needed to use the authenticator setup. No access is granted without confirming a code.</p></noscript>
+      <form id="operator-enroll" method="post" hidden autocomplete="off">
+        <p>Use the one-time setup key provided privately by an authorized operator. Do not share it or your password in chat.</p>
+        <label>One-time setup key <input type="password" name="enrollmentKey" required minlength="32" maxlength="128" autocomplete="off" /></label>
+        <label>Account password <input type="password" name="password" required maxlength="128" autocomplete="current-password" /></label>
+        <button type="submit">Start authenticator setup</button>
+      </form>
+      <section id="operator-qr" hidden aria-labelledby="operator-qr-heading">
+        <h3 id="operator-qr-heading">Scan with your authenticator app</h3>
+        <p>Use a TOTP authenticator on your phone. The code below is a private setup secret, not a sign-in code. Keep it off shared screens.</p>
+        <canvas id="operator-qr-canvas" role="img" aria-label="Private authenticator setup QR code"></canvas>
+        <p class="manual-label">Cannot scan? Enter this setup secret in your authenticator manually:</p>
+        <output id="operator-manual-key" aria-label="Authenticator setup secret"></output>
+      </section>
+      <form id="operator-confirm" method="post" hidden autocomplete="off">
+        <label>Six-digit authenticator code <input type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" /></label>
+        <button type="submit">Confirm authenticator</button>
+      </form>
+      <div class="actions" id="operator-confirm-actions" hidden>
+        <button type="button" class="secondary" id="operator-stop">Hide setup details</button>
+      </div>
+      <div class="actions" id="operator-reauth" hidden>
+        <button id="operator-reauth-button" type="button">Sign out and verify again</button>
+        <p>Use your email and password, then your authenticator. This does not change your account or published invitations.</p>
+      </div>
+      <div class="actions" id="operator-enter" hidden><a class="button" href="/admin/">Open Super Admin</a><p>Your permission is still checked on the server.</p></div>
+      <p id="operator-error" role="alert" hidden></p>
+    </section>
+    <p class="footnote">Authenticator setup details stay on this page and are cleared when you leave or finish. New setup keys must be issued privately; this screen does not offer a bypass or backup-code elevation.</p>
+  </main>
+</body>
+</html>

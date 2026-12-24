@@ -136,6 +136,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
           <label id="email-field">Email<input name="email" type="email" autocomplete="email" autocapitalize="none" required maxlength="254" /></label>
           <label id="password-field">Password<input name="password" type="password" autocomplete="current-password" required maxlength="128" aria-describedby="password-help" /></label>
           <p id="password-help" class="studio-small" hidden>Use at least 12 characters.</p>
+          <label id="totp-field" hidden>Authenticator code<input name="totpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" disabled /></label>
           <button type="submit" class="studio-button studio-primary" id="auth-submit">Sign in</button>
         </form>
         <button class="studio-button" type="button" data-action="google" id="google-sign-in">Continue with Google</button>
@@ -165,6 +166,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
         <div class="studio-actions">
           <button class="studio-button" type="button" data-action="resend-account">Resend verification email</button>
           <button class="studio-button" type="button" data-action="link-google">Link Google</button>
+          <button class="studio-button" type="button" data-action="operator-mfa" id="operator-mfa-entry" hidden>Operator security</button>
         </div>
         <details>
           <summary>Change a password</summary>
