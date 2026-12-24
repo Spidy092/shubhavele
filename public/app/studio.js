@@ -30,7 +30,9 @@ const founderEntry = params.getAll('entry').length === 1 && params.get('entry') 
   && !preferredTemplate && !returnedOrder && !initialInvite;
 const studioEntry = params.getAll('entry').length === 1 && params.get('entry') === 'studio'
   && !preferredTemplate && !returnedOrder && !initialInvite;
-const studioContinuation = founderEntry ? '?entry=founder-qa' : studioEntry ? '?entry=studio' : '';
+const adminEntry = params.getAll('entry').length === 1 && params.get('entry') === 'admin'
+  && !preferredTemplate && !returnedOrder && !initialInvite;
+const studioContinuation = founderEntry ? '?entry=founder-qa' : studioEntry ? '?entry=studio' : adminEntry ? '?entry=admin' : '';
 
 function guestSession() {
   const panel = $('guest-workspace');
@@ -521,18 +523,10 @@ async function loadSession() {
   try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
-  const entry = new URLSearchParams(location.search).get('entry');
-  if (!guestNaadu && !returnedOrder && !initialInvite && ['admin','studio'].includes(entry)) {
-    if (entry === 'admin' && ownerCapability && operator.hasFreshAssurance !== true) {
-      location.replace('/app/operator-mfa/');
-      return;
-    }
-    const destination = document.getElementById(entry + '-entry');
-    const targetHref = destination ? destination.href : (entry === 'admin' ? '/admin/' : null);
-    if (targetHref) {
-      location.replace(targetHref);
-      return;
-    }
+  if (adminEntry) {
+    // Fixed, allowlisted destinations only; sign-in never grants admin access.
+    location.replace(ownerCapability && operator.hasFreshAssurance !== true ? '/app/operator-mfa/' : '/admin/');
+    return;
   }
   accountPanel(false);
   try { await loadInvites(); }
@@ -2135,7 +2129,7 @@ document.addEventListener('click', (event) => {
       await authRequest('sign-out', {});
       location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
     } else if (action === 'resend-account' && state.user?.email) {
-      await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : '/app/' });
+      await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
     } else if (action === 'open-invite' && id) await selectInvitation(id);
     else if (action === 'conflict-reload') await resolveConflict('reload');

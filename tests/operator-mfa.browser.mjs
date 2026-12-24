@@ -3,9 +3,10 @@
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile,stat } from 'node:fs/promises';
+import { readFile,stat,mkdir } from 'node:fs/promises';
 import { resolve,extname,join } from 'node:path';
-const root=resolve(process.argv[2]||'dist');
+const root=resolve(process.argv[2]||'dist'),screens=process.env.SHV_ADMIN_ENTRY_SCREEN_DIR;
+if(screens)await mkdir(screens,{recursive:true});
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.woff2':'font/woff2','.webp':'image/webp'};
 const host=createServer(async(req,res)=>{
  try{
@@ -30,7 +31,7 @@ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CH
 const fixtureSecret='JBSWY3DPEHPK3PXP',fixtureKey='x'.repeat(48),fixturePassword='FictionalPassword!123';
 const owner={id:'fictional-owner',email:'owner@example.test',emailVerified:true,name:'Fictional owner'};
 const customer={id:'fictional-customer',email:'customer@example.test',emailVerified:true,name:'Fictional customer'};
-async function fixture(viewport,session=null,enabled=true){
+async function fixture(viewport,session=null,enabled=true,google=false){
  const ctx=await browser.newContext({viewport}),page=await ctx.newPage();
  let pending=false,enrolled=false,fresh=false,challenge=false;
  const seen=[],outside=[],pageErrors=[];
@@ -45,7 +46,7 @@ async function fixture(viewport,session=null,enabled=true){
   if(!path.startsWith('/api/'))return route.continue();
   const body=route.request().method()==='POST'?route.request().postDataJSON():undefined;
   seen.push({path,body});
-  if(path==='/api/auth/capabilities')return json(route,{password:true,google:false});
+  if(path==='/api/auth/capabilities')return json(route,{password:true,google});
   if(path==='/api/templates')return json(route,{templates:[]});
   if(path==='/api/invitations')return json(route,[]);
   if(path==='/api/auth/get-session')return json(route,session?{user:session}:null);
@@ -56,6 +57,8 @@ async function fixture(viewport,session=null,enabled=true){
    assert.deepEqual(body,{password:fixturePassword,enrollmentKey:fixtureKey});
    pending=true;return json(route,{totpURI:'otpauth://totp/Shubhavele:fixture?secret='+fixtureSecret+'&issuer=Shubhavele'});
   }
+  if(path==='/api/auth/sign-in/social')return json(route,{error:'Fixture does not contact Google'},503);
+  if(path==='/api/auth/request-password-reset'||path==='/api/auth/send-verification-email'||path==='/api/auth/reset-password')return json(route,{success:true});
   if(path==='/api/auth/sign-out'){session=null;fresh=false;challenge=false;return json(route,{success:true});}
   if(path==='/api/auth/sign-in/email'){
    assert.equal(body.password,fixturePassword);
@@ -84,6 +87,7 @@ try{
    assert.equal(await page.locator('#operator-confirm').isVisible(),false);
    assert.equal(await page.locator('#operator-qr').isVisible(),false);
    await check();
+   if(screens)await page.screenshot({path:join(screens,'mfa-unavailable-'+width+'.png'),fullPage:true});
   }finally{await ctx.close();}
  }
  console.log('PASS locked setup at 320/360/390/768/1440');
@@ -91,6 +95,7 @@ try{
  try{
   await page.goto(base+'/app/operator-mfa/');
   await page.getByRole('heading',{name:'Set up an authenticator'}).waitFor();
+  if(screens)await page.screenshot({path:join(screens,'mfa-setup-before-secret-390.png'),fullPage:true});
   await page.getByLabel('One-time setup key').fill(fixtureKey);
   await page.getByLabel('Account password').fill(fixturePassword);
   await page.getByRole('button',{name:'Start authenticator setup'}).click();
@@ -146,6 +151,7 @@ try{
   await page.waitForURL('**/admin/');
   await check();
   assert.equal(seen.some(e=>e.path.includes('backup')),false);
+  assert.ok(seen.filter(e=>e.path==='/api/auth/sign-in/email').every(e=>e.body.callbackURL==='/app/?entry=admin'));
  }finally{await ctx.close();}
  console.log('PASS owner enrollment, hidden secret, invalid/retry, password challenge, back and explicit admin destination');
  const ordinary=await fixture({width:360,height:800},null,false);
@@ -160,4 +166,28 @@ try{
   await ordinary.check();
  }finally{await ordinary.ctx.close();}
  console.log('PASS ordinary customer sign-in unchanged');
+ const recovery=await fixture({width:390,height:844},null,false,true);
+ try{
+  const p=recovery.page;
+  await p.goto(base+'/app/?entry=admin');
+  await Promise.all([p.waitForResponse(r=>r.url().endsWith('/api/auth/sign-in/social')),p.getByRole('button',{name:'Continue with Google'}).click()]);
+  assert.equal(recovery.seen.find(e=>e.path==='/api/auth/sign-in/social').body.callbackURL,'/app/?entry=admin');
+  await p.getByRole('button',{name:'Forgot password?'}).click();
+  await p.getByLabel('Email',{exact:true}).fill(owner.email);
+  await p.locator('#auth-submit').click();
+  await p.waitForFunction(()=>document.querySelector('#auth-result')?.textContent.includes('check your inbox'));
+  assert.equal(recovery.seen.find(e=>e.path==='/api/auth/request-password-reset').body.redirectTo,'/app/?mode=reset&entry=admin');
+  await p.goto(base+'/app/?entry=admin&mode=reset&token=fixture-recovery-token');
+  await p.getByLabel('Password',{exact:true}).fill(fixturePassword);
+  await p.locator('#auth-submit').click();
+  await p.waitForURL('**/app/?entry=admin');
+  assert.equal((new URL(p.url())).search,'?entry=admin');
+  await p.goto(base+'/app/?entry=admin&entry=admin&return=https://untrusted.example.test');
+  await Promise.all([p.waitForResponse(r=>r.url().endsWith('/api/auth/sign-in/social')),p.getByRole('button',{name:'Continue with Google'}).click()]);
+  assert.equal(recovery.seen.filter(e=>e.path==='/api/auth/sign-in/social').at(-1).body.callbackURL,'/app/');
+  await recovery.check();
+ }finally{await recovery.ctx.close();}
+ console.log('PASS fixed admin sign-in/Google/reset continuation; duplicate input cannot redirect');
+
 }finally{await browser.close();await new Promise(done=>host.close(done));}
+
