@@ -1,0 +1,181 @@
+{
+  "kind": "shubhavele-save-date-retained-assets",
+  "pins": {
+    "schema": 1,
+    "template": 1,
+    "renderer": 1,
+    "sourceRef": "649889157acaca3c871dce74c4b4525ba97fd2b0"
+  },
+  "assets": [
+    {
+      "key": "save-date-assets/v1/017fab69b4be8ffc08ca312823327989ade6dc3d948f0afa125e12ec2e5e7ca1",
+      "sha256": "017fab69b4be8ffc08ca312823327989ade6dc3d948f0afa125e12ec2e5e7ca1",
+      "mime": "font/woff2",
+      "bytes": 21168,
+      "sourcePath": "/_astro/cormorant-garamond-cyrillic-wght-normal.BWCqVJN0.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/34bf66abc80e683d140f2109f703a546662f932a285ee4ef69cf4462e6df34dd",
+      "sha256": "34bf66abc80e683d140f2109f703a546662f932a285ee4ef69cf4462e6df34dd",
+      "mime": "font/woff2",
+      "bytes": 27736,
+      "sourcePath": "/_astro/noto-sans-kannada-kannada-400-normal.Bsa1cm6S.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/415488ce9f2290000c05395474d2ea662911d6bab6b6baa67f23a62025eb3f8b",
+      "sha256": "415488ce9f2290000c05395474d2ea662911d6bab6b6baa67f23a62025eb3f8b",
+      "mime": "image/webp",
+      "bytes": 96090,
+      "sourcePath": "/art/save-date-blossom-passage.webp"
+    },
+    {
+      "key": "save-date-assets/v1/6252e819a7665ae512c2d046308a9016ada63c06d0d8f96984c4b29f6c9e1bd2",
+      "sha256": "6252e819a7665ae512c2d046308a9016ada63c06d0d8f96984c4b29f6c9e1bd2",
+      "mime": "font/woff2",
+      "bytes": 11220,
+      "sourcePath": "/_astro/cormorant-garamond-vietnamese-wght-normal.CDLFB6hb.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/6f2f5c3b1abc3d0bb035a927f66a90ca873f94fc31c4966c8d024142c2036e55",
+      "sha256": "6f2f5c3b1abc3d0bb035a927f66a90ca873f94fc31c4966c8d024142c2036e55",
+      "mime": "font/woff2",
+      "bytes": 39260,
+      "sourcePath": "/_astro/cormorant-garamond-latin-wght-italic.C-nL33vl.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/733317bf1b5e906509f7e7f41b2c8202f3546ea76c9de9165028c0cfbc27c454",
+      "sha256": "733317bf1b5e906509f7e7f41b2c8202f3546ea76c9de9165028c0cfbc27c454",
+      "mime": "image/webp",
+      "bytes": 135034,
+      "sourcePath": "/art/save-date-rose-backwaters.webp"
+    },
+    {
+      "key": "save-date-assets/v1/8377aba08f88a58436d2aab91b654e9bcadeb63acf23252a55776535a9f3248a",
+      "sha256": "8377aba08f88a58436d2aab91b654e9bcadeb63acf23252a55776535a9f3248a",
+      "mime": "font/woff",
+      "bytes": 39828,
+      "sourcePath": "/_astro/noto-sans-kannada-kannada-400-normal.iJYWxeFc.woff"
+    },
+    {
+      "key": "save-date-assets/v1/9255346514f2fbad79926285d7a8267a95727913b3f292c070d1128176adc319",
+      "sha256": "9255346514f2fbad79926285d7a8267a95727913b3f292c070d1128176adc319",
+      "mime": "image/webp",
+      "bytes": 80208,
+      "sourcePath": "/art/save-date-first-flame.webp"
+    },
+    {
+      "key": "save-date-assets/v1/9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+      "sha256": "9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+      "mime": "font/woff2",
+      "bytes": 36932,
+      "sourcePath": "/_astro/dm-sans-latin-wght-normal.Xz1IZZA0.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/a44fbf4fdd459e02f95e241cea569b6e74949c5aabf8d7b983b1b05063f070ce",
+      "sha256": "a44fbf4fdd459e02f95e241cea569b6e74949c5aabf8d7b983b1b05063f070ce",
+      "mime": "image/webp",
+      "bytes": 134482,
+      "sourcePath": "/art/save-date-wingbeat.webp"
+    },
+    {
+      "key": "save-date-assets/v1/a4d7cf345b8091e1d2c8c5c8fa3bd0f9bb9d00bc8988185471db398ddb5ae4c4",
+      "sha256": "a4d7cf345b8091e1d2c8c5c8fa3bd0f9bb9d00bc8988185471db398ddb5ae4c4",
+      "mime": "font/woff2",
+      "bytes": 23416,
+      "sourcePath": "/_astro/cormorant-garamond-cyrillic-ext-wght-normal.Bg62sWL9.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/a5d38fe99f930275684999b462c7123faa063d9e44e73b4b241723d884aa0f49",
+      "sha256": "a5d38fe99f930275684999b462c7123faa063d9e44e73b4b241723d884aa0f49",
+      "mime": "font/woff2",
+      "bytes": 18228,
+      "sourcePath": "/_astro/dm-sans-latin-ext-wght-normal.BOFOeGcA.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/ae25de0507a445fd9e953e90432ae75b1ee2eccb48370a6ced4934551eb56fc3",
+      "sha256": "ae25de0507a445fd9e953e90432ae75b1ee2eccb48370a6ced4934551eb56fc3",
+      "mime": "font/woff2",
+      "bytes": 25184,
+      "sourcePath": "/_astro/cormorant-garamond-cyrillic-ext-wght-italic.1rG_WyvK.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/b8ecb4ae898cd9ccae2f2d18fd364f6593bb67776060f9b5d833cec65d34d112",
+      "sha256": "b8ecb4ae898cd9ccae2f2d18fd364f6593bb67776060f9b5d833cec65d34d112",
+      "mime": "font/woff2",
+      "bytes": 11516,
+      "sourcePath": "/_astro/cormorant-garamond-vietnamese-wght-italic.1M78L1Br.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/bf14e09f291044372be13a79976e66acbae26271f8439ef530de8e8efbb5025d",
+      "sha256": "bf14e09f291044372be13a79976e66acbae26271f8439ef530de8e8efbb5025d",
+      "mime": "image/webp",
+      "bytes": 72082,
+      "sourcePath": "/art/save-date-silver-tide.webp"
+    },
+    {
+      "key": "save-date-assets/v1/cb13c04533ee98c94e49a053b9f4d39bf616fd7ba6360d71aead92a78dc571f7",
+      "sha256": "cb13c04533ee98c94e49a053b9f4d39bf616fd7ba6360d71aead92a78dc571f7",
+      "mime": "font/woff2",
+      "bytes": 21300,
+      "sourcePath": "/_astro/cormorant-garamond-cyrillic-wght-italic.C5ZlGLFt.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/cd5bf126b2c84ab41b254a6a9a1ffb5c326a0f9f82c22fb4704daa31c9aaa415",
+      "sha256": "cd5bf126b2c84ab41b254a6a9a1ffb5c326a0f9f82c22fb4704daa31c9aaa415",
+      "mime": "font/woff2",
+      "bytes": 34392,
+      "sourcePath": "/_astro/cormorant-garamond-latin-ext-wght-italic.PWzi_-0y.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/cfa9a397d86f66c5c51775a2500a712d5f632a04f0c5eca6930dfaf612d4566d",
+      "sha256": "cfa9a397d86f66c5c51775a2500a712d5f632a04f0c5eca6930dfaf612d4566d",
+      "mime": "font/woff2",
+      "bytes": 33736,
+      "sourcePath": "/_astro/cormorant-garamond-latin-ext-wght-normal.ltf1AbuM.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/d449f081a844a0117d0beb7f21388af1cf02529e7bbd45460928e50d543f8c33",
+      "sha256": "d449f081a844a0117d0beb7f21388af1cf02529e7bbd45460928e50d543f8c33",
+      "mime": "image/webp",
+      "bytes": 61848,
+      "sourcePath": "/art/save-date-golden-coordinates.webp"
+    },
+    {
+      "key": "save-date-assets/v1/d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+      "sha256": "d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+      "mime": "font/woff2",
+      "bytes": 37640,
+      "sourcePath": "/_astro/cormorant-garamond-latin-wght-normal.CUoBjw-S.woff2"
+    },
+    {
+      "key": "save-date-assets/v1/d9d661289092cf1d247e60b5bdf9e10065f446fe8435afc9a32451dfce98c095",
+      "sha256": "d9d661289092cf1d247e60b5bdf9e10065f446fe8435afc9a32451dfce98c095",
+      "mime": "image/webp",
+      "bytes": 141530,
+      "sourcePath": "/art/save-date-monsoon-plume.webp"
+    }
+  ],
+  "licenses": [
+    {
+      "package": "@fontsource-variable/cormorant-garamond",
+      "version": "5.3.0",
+      "licence": "OFL-1.1",
+      "filename": "fontsource-variable-cormorant-garamond-OFL.txt",
+      "sha256": "732f37009943e7f4378cf37113c9bcc4716af002a8583511aa91ed5d37683e73"
+    },
+    {
+      "package": "@fontsource-variable/dm-sans",
+      "version": "5.3.0",
+      "licence": "OFL-1.1",
+      "filename": "fontsource-variable-dm-sans-OFL.txt",
+      "sha256": "6fbd040a29c2037a765dfb9f2561e9965b5c95c6dcb5dce516089d63d5f17af7"
+    },
+    {
+      "package": "@fontsource/noto-sans-kannada",
+      "version": "5.3.0",
+      "licence": "OFL-1.1",
+      "filename": "fontsource-noto-sans-kannada-OFL.txt",
+      "sha256": "9c599f3447330d7339871ffeb177d9f4c87a5bf4ead932b8705ae055990adf96"
+    }
+  ]
+}
