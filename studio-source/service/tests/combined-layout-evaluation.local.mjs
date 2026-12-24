@@ -21,7 +21,8 @@ const count=async(db,t)=>(await db.prepare('SELECT count(*) n FROM '+t).first())
 test('normal live Studio entry, explicit private trial and paid isolation with native D1/R2',async t=>{
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'trial',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response()}}',d1Databases:['PAID','EVAL','EXPIRY','CORRUPT'],r2Buckets:['PROOFS','EVAL_PROOFS','ALBUM_PAID']}]}));t.after(()=>mf.dispose());
  const paid=await mf.getD1Database('PAID','trial'),db=await mf.getD1Database('EVAL','trial'),expiry=await mf.getD1Database('EXPIRY','trial'),corrupt=await mf.getD1Database('CORRUPT','trial');
- for(const d of [paid,db,expiry,corrupt])for(const p of ['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql','migrations/0003_owner_activation.sql','proposed/0011_proof_allowance.sql','../../ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql','proposed/0009_album_delivery.sql','optional/hosted-album/0013_shared_album_storage.sql'])await ddl(d,p);
+ for(const d of [paid,db,expiry,corrupt])for(const p of ['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql','migrations/0003_owner_activation.sql','proposed/0011_proof_allowance.sql','../../ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'])await ddl(d,p);
+ for(const d of [db,expiry,corrupt])for(const p of ['proposed/0009_album_delivery.sql','optional/hosted-album/0013_shared_album_storage.sql'])await ddl(d,p);
  await ddl(db,'optional/owner-evaluation/0015_evaluation.sql');
  await ddl(db,'optional/hosted-album/0016_refresh_evaluation_album_views.sql');
  await ddl(db,'optional/hosted-album-layout/0017_hosted_album_layout.sql');
@@ -29,7 +30,6 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
  await ddl(expiry,'optional/owner-evaluation/0015_evaluation.sql');
  await ddl(expiry,'optional/hosted-album/0016_refresh_evaluation_album_views.sql');
  await ddl(expiry,'optional/hosted-album-layout/0017_hosted_album_layout.sql');
- await ddl(paid,'optional/hosted-album-layout/0017_hosted_album_layout.sql');
  await ddl(corrupt,'optional/owner-evaluation/0015_evaluation.sql');
  await exec(db,'INSERT INTO photo_studios VALUES(?,?,?,?,?,?)',sid,'Normal evaluation workspace','owner-evaluation:'+sid,owner,'approved-fixture',new Date().toISOString());
  const now=Math.floor(Date.now()/1000);
@@ -39,17 +39,17 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
  assert.equal(await count(db,'photo_studio_memberships'),1);
  await assert.rejects(exec(db,'INSERT INTO photo_verified_purchases VALUES(?,?,1)','fake',owner),/cannot record purchases/);
  const proofs=await mf.getR2Bucket('PROOFS','trial'),evalProofs=await mf.getR2Bucket('EVAL_PROOFS','trial');
- const IDENTITY={fetch:async r=>{const cookie=r.headers.get('cookie');const u=cookie==='owner'?owner:cookie==='other'?other:null;
+ const IDENTITY={fetch:async r=>{if(new URL(r.url).pathname==='/api/auth/capabilities')return Response.json({password:true,google:false});const cookie=r.headers.get('cookie');const u=cookie==='owner'?owner:cookie==='other'?other:null;
  if(!u)return new Response(null,{status:401});
  return Response.json({user:{id:u,emailVerified:true},session:{userId:u,expiresAt:new Date(Date.now()+3600000).toISOString()}});
  }};
- const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_HOSTED_ALBUM_LAYOUT:'enabled',STUDIO_ALBUM_PILOT:'enabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
+ const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'disabled',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_HOSTED_ALBUM_LAYOUT:'disabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',STUDIO_ALBUM_PILOT:'disabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
  const call=(path,data=null,cookie='owner',e=env,method=data?'POST':'GET')=>production.fetch(new Request(base+path,{method,headers:{cookie,origin:base,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),e);
  const route='/api/studios/'+sid;
  await t.test('the existing Studio home and session use real route, nonowner and paid path are isolated',async()=>{
   const home=await call('/desk/home/');assert.equal(home.status,200);
   const session=await (await call('/api/session')).json();assert.equal(session.studios[0].id,sid);
-  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false});
+  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false,privateReview:true});
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);
   assert.equal((await call(route+'/clients',null,'other')).status,404);
   assert.equal((await (await call('/api/session',null,'owner',{...env,STUDIO_OWNER_EVALUATION:'disabled'})).json()).studios.length,0);
@@ -95,7 +95,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const falseToken='ps1_'+('f'.repeat(64));
   const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1});
   assert.equal(pass.status,201);const token=(await pass.json()).token;
-  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
+  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review/?evaluation=1',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
   assert.equal((await review('owner',token)).status,200);
   assert.equal((await review('other',token)).status,404);
   assert.equal((await review('owner',falseToken)).status,404);
@@ -107,7 +107,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
    assert.equal((await call('/desk/album/')).status,200);
    const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'couple',expiresInHours:1});
    assert.equal(pass.status,201);const token=(await pass.json()).token;
-   const review=(path,data,method)=>production.fetch(new Request(base+path,{method,headers:{cookie:'owner',authorization:'Bearer '+token,origin:base,'content-type':'application/json'},body:JSON.stringify(data)}),env);
+   const review=(path,data,method)=>production.fetch(new Request(base+path+'?evaluation=1',{method,headers:{cookie:'owner',authorization:'Bearer '+token,origin:base,'content-type':'application/json'},body:JSON.stringify(data)}),env);
    assert.equal((await review('/api/review/picks',{expectedEdition:0,selectedAssetIds:[ASSET]},'PUT')).status,200);
    assert.equal((await review('/api/review/approve',{expectedEdition:1},'POST')).status,201);
    // Actual normal owner-only account can persist the approved layout but cannot create named external review.
@@ -118,8 +118,19 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
    assert.equal(saved.status,200,await saved.clone().text());assert.equal((await saved.json()).head.revision,1);
    const opened=await production.fetch(new Request(lp,{headers:{cookie:'owner','x-studio-context':owner}}),env);
    assert.equal((await opened.json()).head.layout.title,'Private evaluation layout');
-   assert.equal(await count(paid,'photo_hosted_album_layouts'),0);
+   assert.equal(await paid.prepare("SELECT name FROM sqlite_schema WHERE name='photo_hosted_album_layouts'").first(),null);
    const outside=await production.fetch(new Request(lp,{headers:{cookie:'other','x-studio-context':other}}),env);assert.equal(outside.status,404);
+   const disabled={...env,STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'disabled'};
+   const noLayout=await (await call('/desk/album-capabilities',null,'owner',disabled)).json();assert.equal(noLayout.albumLayout,undefined);
+   assert.equal((await production.fetch(new Request(lp,{headers:{cookie:'owner','x-studio-context':owner}}),disabled)).status,404);
+   // 0017 is required by the explicit evaluation flag; paid DB is intentionally unchanged.
+   const trigger=(await db.prepare("SELECT sql FROM sqlite_schema WHERE name='photo_hosted_album_link_fresh'").first()).sql;
+   await db.prepare('DROP TRIGGER photo_hosted_album_link_fresh').run();
+   assert.equal((await call('/api/session')).status,503);
+   await db.prepare(trigger).run();
+   assert.equal((await call('/api/session')).status,200);
+   assert.equal((await call('/desk/health',null,'other')).status,200);
+
    const used=(await db.prepare('SELECT bytes_used FROM photo_studio_shared_storage WHERE studio_id=?').bind(sid).first()).bytes_used;
    const spare=1e9-used;
    await exec(db,'INSERT INTO photo_album_reservations(storage_key,studio_id,gallery_id,version,actor,offer_version,byte_size,digest) VALUES(?,?,?,?,?,?,?,?)','synthetic-inflight',sid,gallery.id,1,owner,'owner-evaluation-v1',spare,'a'.repeat(64));
@@ -157,7 +168,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass))),x=>x.toString(16).padStart(2,'0')).join('');
   await exec(corrupt,'INSERT INTO photo_review_grants(id,token_digest,studio_id,gallery_id,version,role,created_by,expires_at) VALUES(?,?,?,?,?,?,?,?)','b-pass',digest,two,'b-gallery',1,'family',other,n+3600);
   assert.equal(await count(corrupt,'photo_studio_memberships'),2);
-  const response=await production.fetch(new Request(base+'/api/review',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
+  const response=await production.fetch(new Request(base+'/api/review/?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
   assert.equal(response.status,503);
   assert.doesNotMatch(await response.text(),/B private/);
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);

@@ -14,7 +14,7 @@ function r2(f){const a=read(f);if(!Array.isArray(a)||!a.length)fail('Incomplete 
 if(cfg.name!=='shubhavele-live-studio'||cfg.vars?.STUDIO_ENV!=='production'||cfg.vars?.AUTH_ORIGIN!==origin||cfg.workers_dev!==false||cfg.preview_urls!==false)fail('Wrong production Worker manifest');
 if(!cfg.d1_databases?.some(x=>x.binding==='DB'&&x.database_name==='shubhavele-live-studio')||!cfg.d1_databases?.some(x=>x.binding==='FOUNDER_STUDIO_DB')||!cfg.r2_buckets?.some(x=>x.binding==='PROOFS')||!cfg.services?.some(x=>x.binding==='IDENTITY'&&x.service==='shubhavele-live-application'))fail('Existing paid/founder/identity binding absent');
 if(cfg.d1_databases.some(x=>x.binding==='EVALUATION_STUDIO_DB')||cfg.r2_buckets.some(x=>x.binding==='EVALUATION_STUDIO_PROOFS')||cfg.assets)fail('Evaluation/asset configuration already present; review exact current release instead');
-if(cfg.vars.STUDIO_SHARED_ALBUM_QUOTA==='enabled'||cfg.vars.STUDIO_ALBUM_PILOT==='enabled'||cfg.r2_buckets.some(x=>x.binding==='ALBUM_FILES'))fail('Paid hosted album already changed; stop to review current release');
+if(cfg.vars.STUDIO_SHARED_ALBUM_QUOTA==='enabled'||cfg.vars.STUDIO_HOSTED_ALBUM_LAYOUT==='enabled'||cfg.vars.STUDIO_ALBUM_PILOT==='enabled'||cfg.r2_buckets.some(x=>x.binding==='ALBUM_FILES'))fail('Paid hosted album already changed; stop to review current release');
 const bD=d1(beforeD1),aD=d1(afterD1),bR=r2(beforeR2),aR=r2(afterR2);
 if(bD.length>=10||bD.some(x=>x.name===name)||aD.length!==bD.length+1||!bD.every(x=>aD.some(y=>y.name===x.name&&y.id===x.id)))fail('D1 inventory not one new resource');
 if(bR.some(x=>x.name===bucket)||aR.length!==bR.length+1||!bR.every(x=>aR.some(y=>y.name===x.name&&y.storageClass===x.storageClass)))fail('R2 inventory not one new resource');
@@ -29,9 +29,11 @@ cfg.r2_buckets.push({binding:'EVALUATION_STUDIO_PROOFS',bucket_name:bucket});
 cfg.assets={directory:'./private-album-assets',binding:'ALBUM_UI',run_worker_first:true,not_found_handling:'none'};
 cfg.vars.STUDIO_OWNER_EVALUATION='disabled';
 cfg.vars.STUDIO_EVALUATION_SHARED_ALBUM_QUOTA='disabled';
+cfg.vars.STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT='disabled';
 cfg.vars.STUDIO_EVALUATION_REVIEW_ONLY='disabled';
 cfg.vars.STUDIO_ALBUM_EDITOR='enabled';
 cfg.vars.STUDIO_SHARED_ALBUM_QUOTA='disabled';
+cfg.vars.STUDIO_HOSTED_ALBUM_LAYOUT='disabled';
 cfg.vars.STUDIO_ALBUM_PILOT='disabled';
 if(mode==='on'){
  const owner=process.env.SHUBHAVELE_VERIFIED_OWNER_SUBJECT??'';
@@ -39,6 +41,7 @@ if(mode==='on'){
  cfg.vars.STUDIO_EVALUATION_SUBJECT=owner;
  cfg.vars.STUDIO_OWNER_EVALUATION='enabled';
  cfg.vars.STUDIO_EVALUATION_SHARED_ALBUM_QUOTA='enabled';
+ cfg.vars.STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT='enabled';
  cfg.vars.STUDIO_EVALUATION_REVIEW_ONLY='enabled';
  // Only after independent zone route ownership verified, exact source review and owner-private browser tests.
  for(const path of ['/review/*','/api/review/*'])cfg.routes.push({pattern:origin+path,zone_id:zone});

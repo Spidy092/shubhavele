@@ -56,6 +56,16 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
      const history=result.results.find(r=>r.name==='photo_album_history')?.sql??'';
      if(!/JOIN photo_studio_memberships\b/.test(history)||/photo_evaluation_membership_records/.test(history))return error(503);
    }
+   const hostedLayout=env.STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT==='enabled';
+   if(hostedLayout){
+     // Layout metadata belongs to this same active evaluation tenant only;
+     // global paid DB may deliberately lack optional migration 0017.
+     if(!shared)return error(503);
+     const expected={photo_hosted_album_layouts:'table',photo_hosted_album_offer_links:'table',photo_hosted_album_review_events:'table',
+       photo_hosted_album_final_fresh:'trigger',photo_hosted_album_delivery_fresh:'trigger',photo_hosted_album_link_fresh:'trigger'};
+     const metadata=await db.prepare("SELECT name,type FROM sqlite_schema WHERE name IN ("+Object.keys(expected).map(()=>'?').join(',')+")").bind(...Object.keys(expected)).all();
+     if(!Array.isArray(metadata?.results)||metadata.results.length!==Object.keys(expected).length||metadata.results.some(r=>expected[r.name]!==r.type))return error(503);
+   }
    // A named hosted album recipient must differ from this owner. Keep the
    // real Studio album editor, but never inherit the paid delivery bucket or
    // create inaccessible hosted review links in an owner-only grant.
@@ -68,7 +78,7 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
      downstream=new Request(internal,{method:'GET',headers:request.headers,redirect:'manual'});
    }
    const result=await studio.fetch(downstream,{...env,DB:db,PROOFS:proofs,ALBUM_FILES:undefined,
-     STUDIO_ALBUM_PILOT:'disabled',STUDIO_SHARED_ALBUM_QUOTA:shared?'enabled':'disabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_GUEST_PILOT:'disabled'});
+     STUDIO_ALBUM_PILOT:'disabled',STUDIO_SHARED_ALBUM_QUOTA:shared?'enabled':'disabled',STUDIO_HOSTED_ALBUM_LAYOUT:hostedLayout?'enabled':'disabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_GUEST_PILOT:'disabled'});
    if(!await active())return error(403);
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/session'){
      const data=await result.json();
