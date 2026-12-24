@@ -1,6 +1,7 @@
 // Real Studio production routes, separate private trial DB and R2 bindings.
 // This routes to the *same* Studio worker. No sample UI, simulated purchase or
 // browser-selected DB, user or entitlement. Public customers remain unchanged.
+import {evaluationEventPath,evaluationEventReady,evaluationEventRecords} from './event-records.mjs';
 const ORIGIN='https://shubhavele.life';
 const error=(status)=>new Response(JSON.stringify({error:'Studio evaluation unavailable'}),{status,headers:{'content-type':'application/json','cache-control':'private, no-store','x-robots-tag':'noindex, nofollow'}});
 export async function routeOwnerEvaluation(request,env,studio,identityResolver) {
@@ -40,7 +41,12 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
      if(!scoped)return error(404);
    }
    // No self-service purchase, team or public event publishing in owner pilot.
-   if(/^\/api\/(?:team|studio-requests|studio-activation|events|assignments|costing)(?:\/|$)/.test(url.pathname))return error(404);
+   if(/^\/api\/(?:team|studio-requests|studio-activation|assignments|costing)(?:\/|$)/.test(url.pathname))return error(404);
+   const eventRecordsEnabled=env.STUDIO_EVALUATION_EVENT_RECORDS_ONLY==='enabled';
+   const eventRecords=eventRecordsEnabled&&await evaluationEventReady(db);
+   const eventPath=evaluationEventPath(url.pathname);
+   if(eventPath&&!eventRecords)return error(eventRecordsEnabled?503:404);
+   if(eventPath&&url.pathname.startsWith('/api/')&&request.headers.get('x-studio-context')!==encodeURIComponent(owner))return error(403);
    const createReview=request.method==='POST'&&/^\/api\/studios\/[^/]+\/galleries\/[^/]+\/grants$/.test(url.pathname);
    if(createReview&&!reviewEnabled)return error(404);
    // Opt-in normal owner-only operations. Keep the existing gallery/album
@@ -60,7 +66,7 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    if(directoryPath&&!directory)return error(directoryEnabled?503:404);
    if((bookingsPath||renamePath)&&!bookings)return error(bookingsEnabled?503:404);
    if((directoryPath||bookingsPath||renamePath)&&url.pathname.startsWith('/api/')&&request.headers.get('x-studio-context')!==encodeURIComponent(owner))return error(403);
-   if(url.pathname==='/desk/health'&&((directoryEnabled&&!directory)||(bookingsEnabled&&!bookings)))return error(503);
+   if(url.pathname==='/desk/health'&&((directoryEnabled&&!directory)||(bookingsEnabled&&!bookings)||(eventRecordsEnabled&&!eventRecords)))return error(503);
    const shared=env.STUDIO_EVALUATION_SHARED_ALBUM_QUOTA==='enabled';
    if(shared){
      // This is an evaluation-only feature switch. Verify its own migration
@@ -89,6 +95,11 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    // create inaccessible hosted review links in an owner-only grant.
    // Normalize only the authenticated, marked root GET after scope checks.
    // All paid/unmarked and nested paths keep the existing worker contract.
+   if(eventPath){
+     const response=await evaluationEventRecords(request,db,grant,owner);
+     if(!await active())return error(403);
+     return response;
+   }
    let downstream=request;
    if(apiReview&&url.pathname==='/api/review/'){
      if(request.method!=='GET')return error(405);
@@ -106,13 +117,13 @@ export async function routeOwnerEvaluation(request,env,studio,identityResolver) 
    const result=await studio.fetch(downstream,{...env,DB:db,PROOFS:proofs,ALBUM_FILES:undefined,
      STUDIO_DIRECTORY:directory?'enabled':'disabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:directory?'enabled':'disabled',
      STUDIO_BOOKINGS:bookings?'enabled':'disabled',STUDIO_EVALUATION_BOOKINGS_SCOPE:bookings?'enabled':'disabled',
-     STUDIO_OPERATIONS:'disabled',STUDIO_REQUESTS:'disabled',STUDIO_COSTING:'disabled',
+     STUDIO_OPERATIONS:'disabled',STUDIO_REQUESTS:'disabled',STUDIO_COSTING:'disabled',STUDIO_EVALUATION_EVENT_RECORDS_SCOPE:eventRecords?'enabled':'disabled',
      STUDIO_ALBUM_PILOT:'disabled',STUDIO_SHARED_ALBUM_QUOTA:shared?'enabled':'disabled',STUDIO_HOSTED_ALBUM_LAYOUT:hostedLayout?'enabled':'disabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_GUEST_PILOT:'disabled'});
    if(!await active())return error(403);
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/session'){
      const data=await result.json();
      if(data.subject!==owner||data.teamAdmin!==false||!Array.isArray(data.studios)||data.studios.length!==1||data.studios[0].id!==grant.studio_id)return error(503);
-     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false,privateReview:reviewEnabled,...(directory?{directory:true}:{}),...(bookings?{bookings:true}:{})}}, {status:200,headers:result.headers});
+     return Response.json({...data,evaluation:{offerVersion:'owner-evaluation-v1',maxBytes:grant.max_bytes,maxPhotos:grant.max_photos,expiresAt:grant.expires_at,guestAccess:false,publicEvents:false,privateReview:reviewEnabled,...(directory?{directory:true}:{}),...(bookings?{bookings:true}:{}),...(eventRecords?{eventRecords:true}:{})}}, {status:200,headers:result.headers});
    }
    if(request.method==='GET'&&result.ok&&url.pathname==='/api/studios/'+grant.studio_id+'/galleries'&&url.searchParams.has('usage')){
      const data=await result.json();

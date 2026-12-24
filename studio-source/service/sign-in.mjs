@@ -9,7 +9,7 @@ export function signInPage(request, path, enabled, sections = {}) {
     ["/desk/", "Galleries", true, "gallery"],
     ["/desk/operations/", sections.bookingsOnly?"Bookings":"Enquiries, bookings and staff", sections.operations, "operations", sections.bookingsOnly?"Bookings &amp; calendar":null],
     ["/desk/directory/", sections.directoryOnly?"Directory":"Studio profile, clients and projects", sections.directory, "directory",sections.directoryOnly?"Studio profile, clients and projects":null],
-    ["/desk/events/", "Event QR and guest photo delivery", sections.events, "events"],
+    ["/desk/events/", sections.eventRecords?"Events":"Event QR and guest photo delivery", sections.events, "events",sections.eventRecords?"Event workspace":null],
     ["/desk/costing/", "Event costing", sections.costing, "costing"],
   ].filter(([, , shown]) => shown).map(([href, title,, module,aria]) =>
     `<li data-module="${module}"><a href="${href}"${aria?' aria-label="'+aria+'"':''}${home&&module==="overview"?' aria-current="page"':''}>${title}</a></li>`).join("");
@@ -168,7 +168,7 @@ function client() {
       currentSession=session;account.hidden = false;
       $("studio-nav").hidden=!session.studios.length;
       for(const item of $("studio-nav").querySelectorAll("[data-module]")){
-        item.hidden=!!session.evaluation&&({operations:session.evaluation.bookings!==true,directory:session.evaluation.directory!==true,events:true,costing:true}[item.dataset.module]===true);
+        item.hidden=!!session.evaluation&&({operations:session.evaluation.bookings!==true,directory:session.evaluation.directory!==true,events:session.evaluation.eventRecords!==true,costing:true}[item.dataset.module]===true);
       }
       $("desk").hidden = !session.studios.length || home;
       $("overview").hidden = !session.studios.length || home;
