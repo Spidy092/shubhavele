@@ -246,10 +246,24 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const revised=await downloadBytes('Download review PDF');
  assert.notDeepEqual(revised,firstPDF);
  assert.deepEqual(revised,await fs.readFile(await secondFile.path()));
+ await album.route('**/api/albums/*/decide',async route=>{
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+ },{times:1});
  await byButton(album,'Approve this proof').click();
+ await album.getByText('Decision confirmed after reconnecting.').waitFor();
  await album.getByText('Approved',{exact:true}).waitFor();
  assert.equal(await byButton(album,'Download approved album').count(),0);
  assert.equal(await offerStatus(album,'customer-album',two,'decide','changes'),409);
+ const replay=await album.evaluate(async row=>{
+   const response=await fetch('/api/albums/'+row.id+'/decide',{method:'POST',
+     headers:{'content-type':'application/json','x-studio-context':encodeURIComponent('customer-album')},
+     body:JSON.stringify({digest:row.digest,decision:'approved',feedback:''})});
+   return {status:response.status,body:await response.json()};
+ },two);
+ assert.deepEqual(replay,{status:200,body:{saved:true,replayed:true}});
+
  await byButton(desk,'Refresh proof history').click();
  await byButton(desk,'Deliver approved PDF').click();
  await desk.getByText(/Proof 2 .*delivered/).waitFor();
