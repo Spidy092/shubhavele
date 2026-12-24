@@ -161,3 +161,17 @@ test('newer choice wins and older decode may not replace it', async () => {
   assert.equal((await old).status, 'superseded');
   assert.deepEqual([...registered.keys()], [current.previews[0].url]);
 });
+
+test('previews retain the inspected bytes even when the original file handle becomes unavailable',async()=>{
+  const {ledger,registered}=setup();
+  const original=png();
+  const expected=await original.arrayBuffer();
+  original.slice=()=>{throw new Error('file input was cleared');};
+  const result=await ledger.select([original]);
+  assert.equal(result.status,'selected');
+  const preview=registered.get(result.previews[0].url);
+  assert.notEqual(preview,original);
+  assert.deepEqual(await preview.arrayBuffer(),expected);
+  ledger.discard();
+  assert.equal(registered.size,0);
+});

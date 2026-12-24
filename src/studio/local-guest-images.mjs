@@ -186,12 +186,13 @@ export function createLocalImageSelection({
           fail('DIMENSIONS_TOO_LARGE', i);
         }
         if ((pixels += area) > cap.totalPixels) fail('TOTAL_PIXELS_TOO_LARGE', i);
-        checked.push({ file, ...meta });
+        // Preview precisely the bytes we inspected, independent of the file input's lifetime.
+        checked.push({ file:new Blob([raw],{type:meta.type}), ...meta });
       }
 
       const next = [];
       for (const [i, { file, ...meta }] of checked.entries()) {
-        const url = urlApi.createObjectURL(file.slice(0, file.size, meta.type));
+        const url = urlApi.createObjectURL(file);
         task.urls.add(url);
         let decoded;
         try { decoded = await decode(url, task.controller.signal); } catch { fail('DECODE_FAILED', i); }

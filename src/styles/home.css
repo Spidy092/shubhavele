@@ -327,8 +327,8 @@ html.js .faq-panel-inner {
 .site-footer { background: var(--stage); color: var(--pearl); padding-block: 1.35rem; }
 .site-footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.35rem; }
 .site-footer p, .site-footer .wrap>a:last-child, .site-footer .footer-links a { font-size: .88rem; }
-.site-footer .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
-.site-footer .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-footer .footer-links { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.site-footer .footer-links a { min-width: 0; max-width: 100%; display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (max-width: 1000px) {
   .invite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.3rem; }
