@@ -1,3 +1,7 @@
+## Customer commerce and hosting
+
+[Local verification at 25ba631](phase0/evidence/customer-journey-checkpoint.md) covers reviewed pricing, account subscription controls, retired checkout recovery and hosting expiry and renewal. Hosted access, commercial approvals and production activation remain open.
+
 ## Customer editor and publication recovery
 
 [Agent 1 checkpoint](phase0/evidence/customer-journey-checkpoint.md) covers anonymous section recovery, interrupted saves and post-publication photo isolation. Hosted verification remains open.

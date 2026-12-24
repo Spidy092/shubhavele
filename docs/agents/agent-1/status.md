@@ -8,3 +8,5 @@ Continue in /workspace/shubhavele on development/customer-platform. Base 1782343
 - Studio remote agent2/studio 0d5429a responded. Separate review checkout /workspace/a1-studio-review at 0ffc744. Also monitor development/studio-photography. See integration-requests.md.
 
 36f92b6 added explicit local TEST offer selection and fixed-term publication. See the checkpoint for verification and pending operational work.
+
+25ba631 adds the local administrator commerce dashboard, reviewed offers, account subscriptions and fixed-term hosting renewal. [Verification and next actions](../../phase0/evidence/customer-journey-checkpoint.md). Latest Studio comparison b0a344c passed 30 isolated checks. No Studio changes or hosted acceptance.
