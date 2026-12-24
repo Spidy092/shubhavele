@@ -1,4 +1,5 @@
 import {handleAuth} from '../auth.mjs';
+import {printablePrivateRelease} from './release-gate.mjs';
 import {PRINTABLE_V1,PRINTABLE_CANDIDATES,uuid,exact,freezePrintable,validatePrintable} from '../../../src/printable/private-contract.mjs';
 const PREFIX='/api/printable/', headers={'cache-control':'private, no-store, max-age=0','x-robots-tag':'noindex,nofollow,noarchive','x-content-type-options':'nosniff','referrer-policy':'no-referrer','cross-origin-resource-policy':'same-origin'};
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
@@ -16,6 +17,14 @@ async function session(req,e){
  const j=await r.json(),u=j?.user,s=j?.session;
  if(u?.emailVerified!==true||typeof u.id!=='string'||typeof s?.id!=='string'||s.userId!==u.id||!Number.isFinite(Date.parse(s.expiresAt))||Date.parse(s.expiresAt)<=Date.now())return null;
  return {id:u.id,sessionId:s.id};
+}
+export async function requirePrintableNativeOwner(req,e,scope,expectedSessionId=null){
+ const gate=printablePrivateRelease(e);
+ if(!gate||gate.ownerId!==scope.ownerId||gate.expiresAt!==scope.expiresMs)return null;
+ const s=await session(req,e);
+ if(!s||s.id!==scope.ownerId||(expectedSessionId!==null&&s.sessionId!==expectedSessionId))return null;
+ s.evaluationOwnerId=scope.ownerId;s.evaluationExpiresMs=scope.expiresMs;
+ return (await bind(e,'SELECT 1 AS ok WHERE '+fence,...fargs(s)).first())?.ok?s:null;
 }
 async function enforce(e,s){if(!s||!(await bind(e,'SELECT 1 AS ok WHERE '+fence,...fargs(s)).first())?.ok)fail(401,'verified_sign_in_required')}
 async function body(req){
@@ -50,10 +59,12 @@ async function update(req,e,s,id){
 export async function handlePrintablePrivate(req,e,{ownerEvaluation}={}){
  const u=new URL(req.url),p=u.pathname;if(!p.startsWith(PREFIX))return null;
  try{
-  if(!enabled(e))fail(404,'not_found');
+  const gate=printablePrivateRelease(e),isProduction=Boolean(gate&&ownerEvaluation?.ownerId===gate.ownerId&&ownerEvaluation?.expiresMs===gate.expiresAt);
+  if(!enabled(e)&&!isProduction)fail(404,'not_found');
   if(u.origin!==e.APP_ORIGIN||req.headers.get('sec-fetch-site')==='cross-site'||(['POST','PUT'].includes(req.method)&&req.headers.get('origin')!==e.APP_ORIGIN))fail(403,'invalid_origin');
   if(ownerEvaluation!==undefined&&(!exact(ownerEvaluation,['ownerId','expiresMs'])||typeof ownerEvaluation.ownerId!=='string'||!ownerEvaluation.ownerId||!vld(ownerEvaluation.expiresMs)||ownerEvaluation.expiresMs<=Date.now()))fail(403,'printable_evaluation_expired');
   const s=await session(req,e);
+  if(isProduction&&!s)fail(401,'verified_sign_in_required');
   if(ownerEvaluation&&s){if(s.id!==ownerEvaluation.ownerId)fail(403,'printable_evaluation_not_granted');s.evaluationOwnerId=ownerEvaluation.ownerId;s.evaluationExpiresMs=ownerEvaluation.expiresMs;}
   if(p===PREFIX+'capabilities'&&req.method==='GET'){if(s)await enforce(e,s);return json(200,{ownerId:s?.id||null,privateDrafts:true,exportAvailable:false,candidates:PRINTABLE_CANDIDATES})}
   await enforce(e,s);

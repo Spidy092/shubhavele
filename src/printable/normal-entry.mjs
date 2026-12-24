@@ -1,8 +1,8 @@
 import {mountPrintableAtelier} from './atelier.mjs';
 import {printablePrivateClient} from './private-client.mjs';
-import {checkedPrintableCapability,localPrintableOrigin,PRINTABLE_ACCOUNT_PATH} from './normal-entry-contract.mjs';
+import {checkedPrintableCapability,localPrintableOrigin,PRINTABLE_ACCOUNT_PATH,PRINTABLE_OWNER_EDITOR_PATH,PRINTABLE_OWNER_ORIGIN} from './normal-entry-contract.mjs';
 export async function mountPrintableAccountEntry({root,notice,fontUrls,brandUrl,client=printablePrivateClient(),origin=location.origin,pathname=location.pathname}){
- let dispose=null,closed=false,deadline=null,lastOwner=undefined,timer=0,periodic=0,generation=0,pending=null,verified=-1;
+ let dispose=null,closed=false,deadline=null,lastOwner=undefined,releaseFingerprint=undefined,timer=0,periodic=0,generation=0,pending=null,verified=-1;
  const retry=document.createElement('button');retry.type='button';retry.textContent='Recheck printable access';retry.className='studio-button';retry.hidden=true;notice.after(retry);
  const readyText='Private printable preview: no paid quote, payment, print order or public download.';
  const unavailableError=()=>Object.assign(Error('printable_evaluation_expired'),{status:403});
@@ -37,8 +37,8 @@ export async function mountPrintableAccountEntry({root,notice,fontUrls,brandUrl,
    // A changed owner, exact design pin or lease never silently transfers the
    // existing account card. Truly anonymous local preview may become the
    // verified named owner after sign-in.
-   if(!checked||(deadline!==null&&deadline!==checked.evaluationExpiresMs)||(lastOwner!==undefined&&lastOwner!==null&&lastOwner!==checked.ownerId)){unavailable();throw unavailableError();}
-   deadline=checked.evaluationExpiresMs;lastOwner=checked.ownerId;clearTimeout(timer);
+   if(!checked||checked.accountPath!==pathname||(releaseFingerprint!==undefined&&releaseFingerprint!==checked.releaseFingerprint)||(deadline!==null&&deadline!==checked.evaluationExpiresMs)||(lastOwner!==undefined&&lastOwner!==null&&lastOwner!==checked.ownerId)){unavailable();throw unavailableError();}
+   deadline=checked.evaluationExpiresMs;lastOwner=checked.ownerId;releaseFingerprint=checked.releaseFingerprint;clearTimeout(timer);
    timer=setTimeout(unavailable,Math.max(0,Math.min(deadline-Date.now(),2147483647)));
    verified=current;show();return value;
   })().finally(()=>{if(pending===task)pending=null;});
@@ -51,7 +51,7 @@ export async function mountPrintableAccountEntry({root,notice,fontUrls,brandUrl,
  // Listen before the child atelier registers its focus refresh, so an existing
  // in-flight capability can never validate a new account/navigation epoch.
  window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visibility);window.addEventListener('guest-session',refresh);window.addEventListener('pagehide',invalidate);window.addEventListener('pageshow',pageShow);retry.addEventListener('click',refresh);
- if(pathname!==PRINTABLE_ACCOUNT_PATH||!localPrintableOrigin(origin))return unavailable();
+ if(!((pathname===PRINTABLE_ACCOUNT_PATH&&localPrintableOrigin(origin))||(pathname===PRINTABLE_OWNER_EDITOR_PATH&&origin===PRINTABLE_OWNER_ORIGIN)))return unavailable();
  try{
   await capabilities();
   dispose=await mountPrintableAtelier(root,{fontUrls,brandUrl,privateClient:guarded});
