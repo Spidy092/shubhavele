@@ -108,3 +108,12 @@ class RequirementDependenciesTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class OwnershipTest(unittest.TestCase):
+    def test_swapped_assignments_fail_even_when_counts_match(self):
+        from progress import read, ownership
+        work = read('work', 'id')
+        self.assertEqual([112, 59], [r['assigned'] for r in ownership(work).values()])
+        work['REQ-077']['assigned'], work['REQ-078']['assigned'] = 'Agent 2', 'Agent 1'
+        with self.assertRaises(SystemExit):
+            ownership(work)
