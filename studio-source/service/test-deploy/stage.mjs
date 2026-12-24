@@ -1,13 +1,14 @@
 // Build an isolated TEST handoff locally. This command performs no remote writes.
 import { spawnSync } from "node:child_process";
+import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const [destination, ...extra] = process.argv.slice(2);
-if (!destination || extra.length)
-  throw Error("Usage: node stage.mjs <new-local-package-directory>");
+const [destination, mode, ...extra] = process.argv.slice(2);
+if (!destination || (mode && mode !== "--album") || extra.length)
+  throw Error("Usage: node stage.mjs <new-local-package-directory> [--album]");
 const folder = resolve(destination);
 mkdirSync(folder, { mode: 0o700 });
 const wrangler = resolve(here, "../../../node_modules/.bin/wrangler");
@@ -53,10 +54,29 @@ for (const [directory, files] of [
       resolve(migrations, file),
     );
 }
-const config = readFileSync(template, "utf8").replace(
+let config = readFileSync(template, "utf8").replace(
   'main = "./entry.mjs"',
   'main = "./entry.js"',
 );
+if (mode === "--album") {
+  const assets = resolve(folder, "private-album-assets", "desk", "album");
+  mkdirSync(assets, { recursive: true });
+  const source = resolve(here, "../../album");
+  copyFileSync(
+    resolve(source, "desk-entry.html"),
+    resolve(assets, "index.html"),
+  );
+  copyFileSync(resolve(source, "style.css"), resolve(assets, "style.css"));
+  await build({
+    entryPoints: [resolve(source, "desk-entry.mjs")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    outfile: resolve(assets, "editor.js"),
+  });
+  config +=
+    '\n[assets]\ndirectory = "./private-album-assets"\nbinding = "ALBUM_UI"\nrun_worker_first = true\n';
+}
 writeFileSync(resolve(folder, "wrangler.template.toml"), config, {
   flag: "wx",
 });

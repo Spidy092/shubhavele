@@ -6,6 +6,7 @@ const { resolve } = require("node:path");
 const { build } = require("esbuild");
 const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
 const { chromium } = require("playwright");
+const { png } = require("../../qa/lib.cjs");
 
 const root = resolve(__dirname, "../../..");
 const origin = "https://localhost:8788";
@@ -49,6 +50,7 @@ test(
           external: ["node:*", "cloudflare:*"],
         })
       ).outputFiles[0].text;
+    const albumAssets = await require("../../review/album-assets.cjs")();
     const [studio, identity] = await Promise.all([
       pack(`import studio from './studio-source/service/test-deploy/entry.mjs';
      export default {fetch(request,env){
@@ -69,7 +71,7 @@ test(
         workers: [
           {
             ...make("studio-test", studio),
-            d1Databases: ["DB"],
+            d1Databases: { DB: "studio-test-db" },
             r2Buckets: ["PROOFS"],
             bindings: {
               STUDIO_ENV: "isolated-test",
@@ -80,12 +82,15 @@ test(
               STUDIO_BOOKINGS: "enabled",
               STUDIO_OPERATIONS: "enabled",
             },
-            serviceBindings: { IDENTITY: "test-identity" },
+            serviceBindings: {
+              IDENTITY: "test-identity",
+              ALBUM_UI: albumAssets,
+            },
           },
           {
             ...make("test-identity", identity),
             compatibilityFlags: ["nodejs_compat"],
-            d1Databases: ["DB"],
+            d1Databases: { DB: "shared-identity-test-db" },
             r2Buckets: ["DRAFTS"],
             bindings: fixture,
           },
@@ -120,6 +125,18 @@ test(
       "../proposed/0005_booking_history.sql",
       "../proposed/0006_studio_operations.sql",
     ]);
+    assert.equal(
+      await db
+        .prepare("SELECT name FROM sqlite_schema WHERE name='session'")
+        .first(),
+      null,
+    );
+    assert.equal(
+      await authDb
+        .prepare("SELECT name FROM sqlite_schema WHERE name='photo_studios'")
+        .first(),
+      null,
+    );
     const health = await locals.dispatchFetch(origin + "/desk/health");
     assert.deepEqual(await health.json(), { status: "ready" });
     assert.equal(health.headers.get("x-robots-tag"), "noindex, nofollow");
@@ -266,6 +283,65 @@ test(
     await page.goto(origin + activationPath);
     await page.getByRole("button", { name: "Activate my studio" }).click();
     await page.getByText(/Your Photo Studio is active/).waitFor();
+    const privateProof = png(7);
+    const asset = await page.evaluate(
+      async ({ id, bytes }) => {
+        const base = "/api/studios/" + id;
+        const post = async (path, body) => {
+          const response = await fetch(path, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (!response.ok) throw Error(path + " " + response.status);
+          return response.json();
+        };
+        const client = await post(base + "/clients", {
+          name: "Synthetic client",
+        });
+        const project = await post(base + "/projects", {
+          name: "Synthetic event",
+          clientId: client.id,
+        });
+        const gallery = await post(base + "/galleries", {
+          name: "Private gallery",
+          projectId: project.id,
+        });
+        const path = base + "/galleries/" + gallery.id;
+        await post(path + "/revisions", {
+          expectedVersion: 0,
+          items: [{ assetId: "sample-proof", fileName: "sample.png" }],
+        });
+        const imagePath = path + "/proofs/sample-proof";
+        const response = await fetch(imagePath, {
+          method: "PUT",
+          headers: { "content-type": "image/png" },
+          body: new Uint8Array(bytes),
+        });
+        if (!response.ok) throw Error("Failed proof upload " + response.status);
+        const echoed = await fetch(imagePath);
+        if (!echoed.ok || echoed.headers.get("content-type") !== "image/png")
+          throw Error("Private proof unavailable");
+        return { imagePath };
+      },
+      { id, bytes: [...privateProof] },
+    );
+    const bucket = await locals.getR2Bucket("PROOFS", "studio-test");
+    const listed = await bucket.list();
+    assert.equal(listed.objects.length, 1);
+    const saved = await bucket.get(listed.objects[0].key);
+    assert.ok(saved.size > 0);
+    assert.equal((await call(asset.imagePath)).status, 401);
+    assert.equal((await call("/desk/album/")).status, 401);
+    assert.equal(
+      await page.evaluate(async () => {
+        const asset = await fetch("/desk/album/");
+        return (
+          asset.ok && asset.headers.get("cache-control") === "private, no-store"
+        );
+      }),
+      true,
+    );
     await page.getByRole("link", { name: "Open studio desk" }).click();
     await page.getByText("Private studio connected.").waitFor();
     await page
@@ -297,6 +373,33 @@ test(
     );
     await signIn(owner.email);
     await page.getByRole("link", { name: "Open Studio dashboard" }).click();
+    await page.getByText("Verified Studio", { exact: true }).waitFor();
+    const paused = await call(
+      "/api/team/workspaces",
+      { studioId: id, revision: 0 },
+      operatorCookie,
+    );
+    assert.equal(paused.status, 200);
+    await page.reload();
+    await page.getByText(/no active Studio workspace/).waitFor();
+    assert.equal(
+      await page.evaluate(
+        async (path) => (await fetch(path)).status,
+        asset.imagePath,
+      ),
+      404,
+    );
+    assert.equal(
+      await page.evaluate(async () => (await fetch("/desk/album/")).status),
+      404,
+    );
+    const restored = await call(
+      "/api/team/workspaces",
+      { studioId: id, revision: 1 },
+      operatorCookie,
+    );
+    assert.equal(restored.status, 200);
+    await page.reload();
     await page.getByText("Verified Studio", { exact: true }).waitFor();
     await authDb
       .prepare('UPDATE "session" SET "expiresAt"=0 WHERE "userId"=?')
