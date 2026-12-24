@@ -26,8 +26,8 @@ function makePng() {
   };
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', Buffer.from([0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0])),
-    chunk('IDAT', deflateSync(Buffer.from(Array.from({length:16},(_,y)=>[0,...Array.from({length:16},(_,x)=>[40+x*10,55+y*11,145-(x+y)*2]).flat()]).flat()))),
+    chunk('IHDR', Buffer.from([0, 0, 2, 0, 0, 0, 2, 0, 8, 2, 0, 0, 0])),
+    chunk('IDAT', deflateSync(Buffer.from(Array.from({length:512},(_,y)=>[0,...Array.from({length:512},(_,x)=>[40+Math.floor(x/8),55+Math.floor(y/8),145-Math.floor((x+y)/16)]).flat()]).flat()))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -356,6 +356,11 @@ test('normal Studio hosted album layout revisions and exact frame review through
     }
     await first.context.close();await second.context.close();
   });
+  if(process.env.STUDIO_HOSTED_LAYOUT_BROWSER==='1'){
+    const printLayout=structuredClone(head.layout);
+    for(const side of ['left','right'])printLayout.spreads[0][side].boxes[0].zoom=160;
+    const approvedLayout=await saved(printLayout,head.revision);assert.equal(approvedLayout.status,200);head=(await approvedLayout.json()).head;
+  }
   const pdf=Buffer.from(await pdfFromJpegs([{width:1,height:1,jpeg:Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDpqKKK+ZPYP//Z','base64')}]).arrayBuffer());
   const dig=createHash('sha256').update(pdf).digest('hex');
   const offer=(edition=0,token='tok-owner',recipient='cust-1',extra={})=>call('/api/albums/'+galleryId,{method:'PUT',token,rawBody:pdf,
@@ -423,6 +428,55 @@ test('normal Studio hosted album layout revisions and exact frame review through
   const delivered=await call('/api/albums/'+album.id+'/deliver',{method:'POST',token:'tok-owner',headers:{'x-studio-context':'owner-1'},body:{digest:dig}});assert.equal(delivered.status,200);
   assert.deepEqual(Buffer.from(await (await call('/api/albums/'+album.id+'/delivery',{token:'tok-customer',headers:{'x-studio-context':'cust-1'}})).arrayBuffer()),pdf);
 
+  let stalePrint;
+  if(process.env.STUDIO_HOSTED_LAYOUT_BROWSER==='1')await t.test('real owner lab export from exact approved hosted layout, original bytes and verified PDF boxes',async()=>{
+    const resolver=process.env.STUDIO_BROWSER_DEPENDENCIES?createRequire(path.resolve(process.env.STUDIO_BROWSER_DEPENDENCIES,'package.json')):createRequire(import.meta.url);
+    const {chromium}=resolver('playwright');
+    const server=createServer(async(req,res)=>{try{
+      const h={...req.headers};if(h.origin===local)h.origin=ORIGIN;
+      const chunks=[];for await(const c of req)chunks.push(c);
+      const response=await call(req.url,{method:req.method,token:'tok-owner',headers:h,...(req.method==='POST'||req.method==='PUT'?{rawBody:Buffer.concat(chunks)}:{})});
+      res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
+    }catch{res.writeHead(500);res.end();}});
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const local='http://127.0.0.1:'+server.address().port;
+    t.after(()=>{server.closeAllConnections();server.close()});
+    const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM_PATH||undefined,args:['--no-sandbox']});t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width:390,height:850},acceptDownloads:true});
+    await page.route('**/*',r=>new URL(r.request().url()).origin===local?r.continue():r.abort());
+    await page.goto(local+'/desk/album/#studio='+studioId+'&project='+projectId+'&gallery='+galleryId+'&revision=1');
+    await page.getByLabel('Approved originals').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:png});
+    await page.getByRole('button',{name:'Match originals & open editor'}).click();
+    await page.getByLabel('Photo zoom').waitFor();assert.equal(await page.getByLabel('Photo zoom').inputValue(),'160');
+    await page.getByText('Lab-size PDF candidate',{exact:true}).click();
+    const panel=page.locator('.al-print-panel');
+    const fields={name:'Synthetic lab profile',width:'30',height:'30',bleed:'2',inside:'1',margin:'2',gutter:'1',ppi:'600',colour:'sRGB'};
+    for(const [name,value] of Object.entries(fields))await panel.locator('[name="'+name+'"]').fill(value);
+    await panel.locator('[name=output]').selectOption('pages');
+    await panel.locator('[name=acknowledged]').check();
+    await panel.getByRole('button',{name:'Prepare and check candidate'}).click();
+    await panel.getByText(/below required 600/).first().waitFor();
+    assert.equal(await panel.getByRole('button',{name:'Download lab-review PDF'}).count(),0);
+    await panel.locator('[name=ppi]').fill('120');
+    await panel.getByRole('button',{name:'Prepare and check candidate'}).click();
+    await panel.getByText(/Prepared 2 pages/).waitFor();
+    assert.equal(await panel.getByRole('button',{name:'Download lab-review PDF'}).isDisabled(),true);
+    await panel.getByLabel(/I will inspect/).check();
+    const [pdfDownload]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Download lab-review PDF'}).click()]);
+    const candidate=await fs.readFile(await pdfDownload.path());assert.match(candidate.toString('latin1'),/\/TrimBox \[/);assert.match(candidate.toString('latin1'),/\/BleedBox \[/);assert.doesNotMatch(candidate.toString('latin1'),/\/OutputIntent/);
+    const [manifestDownload]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Download version & profile manifest'}).click()]);
+    const manifest=JSON.parse(await fs.readFile(await manifestDownload.path(),'utf8'));
+    assert.equal(manifest.approval.layoutSha256,head.layoutSha256);assert.equal(manifest.approval.proofPdfSha256,dig);assert.equal(manifest.pdfSha256,createHash('sha256').update(candidate).digest('hex'));
+    assert.equal(manifest.approval.sourceVersion,1);assert.equal(manifest.pages.length,2);assert.ok(manifest.pages.every(p=>p.width===156&&p.height===161));
+    for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:850});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+    if(process.env.STUDIO_LAYOUT_CAPTURE_DIR){
+      await page.screenshot({path:path.join(process.env.STUDIO_LAYOUT_CAPTURE_DIR,'lab-candidate-desktop.png'),fullPage:true});
+      await page.setViewportSize({width:390,height:850});await page.screenshot({path:path.join(process.env.STUDIO_LAYOUT_CAPTURE_DIR,'lab-candidate-mobile.png'),fullPage:true});
+      await fs.writeFile(path.join(process.env.STUDIO_LAYOUT_CAPTURE_DIR,'lab-candidate.pdf'),candidate);
+      await fs.writeFile(path.join(process.env.STUDIO_LAYOUT_CAPTURE_DIR,'lab-candidate.json'),JSON.stringify(manifest,null,2));
+    }
+    stalePrint={page,panel};
+  });
+
   // A gallery proof cannot spend bytes already occupied by the album, including while album feature is disabled.
   const g2=await (await call('/api/studios/'+studioId+'/galleries',{method:'POST',token:'tok-owner',body:{projectId,name:'Reception'}})).json();
   assert.equal((await call('/api/studios/'+studioId+'/galleries/'+g2.id+'/revisions',{method:'POST',token:'tok-owner',body:{expectedVersion:0,items:[{assetId:'img-002',fileName:'img-002.png'}]}})).status,201);
@@ -436,6 +490,7 @@ test('normal Studio hosted album layout revisions and exact frame review through
   if(competing[0].status===201)assert.equal(revoked.status,404);
   const currentOffer=competing[0].status===201?await competing[0].json():album;
   const newer=await saved({...head.layout,title:'Third design'},head.revision);assert.equal(newer.status,200);
+  if(stalePrint){let downloads=0;stalePrint.page.on('download',()=>downloads++);await stalePrint.panel.getByRole('button',{name:'Download lab-review PDF'}).click();await stalePrint.panel.getByText(/A current, exact named-client-approved layout|This selection is no longer available|Approval changed/).waitFor();assert.equal(downloads,0);await stalePrint.page.close();}
   assert.equal((await call('/api/albums/'+currentOffer.id+'/layout-review',{token:'tok-customer',headers:clientHeaders})).status,404);
   assert.equal((await call('/api/albums/'+currentOffer.id+'/decide',{method:'POST',token:'tok-customer',headers:clientHeaders,body:{digest:dig,decision:'changes',feedback:'Stale'}})).status,409);
   const history=await(await call('/api/albums/'+album.id+'/layout-review',{token:'tok-owner',headers:actorHeaders})).json();assert.equal(history.events.length,2+browserNotes);assert.equal(history.isCurrent,false);

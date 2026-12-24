@@ -1,4 +1,6 @@
 import { mountLab } from "./lab.mjs";
+import { approvalPin } from "./print-export.mjs";
+import { mountPrintPanel } from "./print-panel.mjs";
 let disposeLab;
 // Entry point for the isolated private review build. Local originals stay on the device.
 import { mountAlbum } from "./index.js";
@@ -23,6 +25,7 @@ const base =
 const urls = [];
 let actor,
   initial,
+  matchedOriginals=null,
   hosted=false, hostedReview=false, hostedHead=null, archive=null, localExpected=null, localKey=null,
   dispose,
   closed = false;
@@ -65,6 +68,7 @@ function close() {
   closed = true;
   disposeLab?.();
   dispose?.();
+  matchedOriginals=null;
   root.replaceChildren();
   document.querySelector("#delivery").replaceChildren();
   form.reset();
@@ -183,7 +187,9 @@ form.onsubmit = async (event) => {
         };
       },
     });
+    matchedOriginals=sources;
     disposeLab = mountLab(document.querySelector("#lab"), root, key);
+    if(hosted&&hostedReview)await offerProof();
     form.reset();
     form.hidden = true;
     status.textContent =
@@ -357,6 +363,20 @@ async function offerProof(blob, number, proofSnapshot) {
                 const item=document.createElement("li");item.textContent=(event.side?event.side+" frame "+(event.frameIndex+1)+": ":"")+event.decision+(event.note?" · "+event.note:"");list.append(item);
               }
               if(!list.children.length){const none=document.createElement("li");none.textContent="No feedback yet.";list.append(none);}
+            }
+            if(row.current&&row.decision==="approved"&&evidence.isCurrent&&evidence.isOwner&&evidence.decision==="approved"){
+              if(!matchedOriginals)add("p","Match approved originals to prepare a lab-size candidate.");
+              else {
+                const getPin=async()=>{
+                  await verify();
+                  const latest=await api(path+"?version="+revision);
+                  const exact=latest.find(x=>x.id===row.id);
+                  const proof=await api("/api/albums/"+encodeURIComponent(row.id)+"/layout-review");
+                  const head=await readHead();
+                  return {...approvalPin(proof,head,exact),sourceVersion:revision,sourceApprovedAt:initial.approvedAt};
+                };
+                mountPrintPanel(box,{getPin,originals:matchedOriginals,format:evidence.layout.format,key:localKey});
+              }
             }
           }
         }catch{add("p","Spread feedback could not be loaded. Refresh proof history to retry.");}
