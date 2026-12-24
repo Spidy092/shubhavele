@@ -1,0 +1,224 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {crc32,deflateSync} from 'node:zlib';
+import {randomUUID} from 'node:crypto';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const svc=fileURLToPath(new URL('..',import.meta.url)),root=path.resolve(svc,'../..');
+const owner='fixture-event-owner',other='fixture-event-other-owner',guest='fixture-guest-one',guest2='fixture-guest-two',staff='fixture-staff',emptyOwner='fixture-empty-owner';
+const sid='fixture-event-studio',otherSid='fixture-other-studio',name='events-fixture';
+const title='ಕನ್ನಡ ವಿವಾಹ · Fictional wedding weekend and family reception';
+const proofIds=['fixture-proof-1','fixture-proof-2','fixture-proof-3','fixture-pending-4'];
+function png(i){
+ const chunk=(kind,data)=>{const content=Buffer.concat([Buffer.from(kind),data]),n=Buffer.alloc(4),crc=Buffer.alloc(4);n.writeUInt32BE(data.length);crc.writeUInt32BE(crc32(content));return Buffer.concat([n,content,crc]);};
+ const hdr=Buffer.alloc(13);hdr.writeUInt32BE(120,0);hdr.writeUInt32BE(90,4);hdr[8]=8;hdr[9]=2;
+ const raw=Buffer.concat(Array.from({length:90},(_,y)=>Buffer.from([0,...Array.from({length:120},(_,x)=>[40+i*40+(x%25),70+(y%45),100+i*20]).flat()])));
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',hdr),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
+}
+const statements=p=>JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json\nout=[];s=""\nfor l in sys.stdin:\n s+=l\n if sqlite3.complete_statement(s):out.append(s.strip());s=""\nassert not s.strip();print(json.dumps(out))'],{input:readFileSync(path.join(svc,p)),encoding:'utf8'}));
+async function migrate(db,files){for(const f of files)for(const q of statements(f))await db.prepare(q).run();}
+async function fixture(t){
+ const bundle=await build({stdin:{contents:"import {createPhotoStudioWorker} from './worker.mjs';import {guestPilot} from './guest-pilot.mjs';export default createPhotoStudioWorker({guestPilot});",resolveDir:svc},bundle:true,platform:'browser',format:'esm',write:false});
+ const worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[
+  {name,compatibilityDate:'2026-12-10',modules:true,script:bundle.outputFiles[0].text,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_GUEST_PILOT:'enabled',AUTH_ORIGIN:'https://fixture.invalid',STUDIO_ENV:'isolated-test'},serviceBindings:{IDENTITY(req){const actor=req.headers.get('cookie')?.match(/(?:^|;\s*)fixture=([^;]+)/)?.[1];return Response.json([owner,other,guest,guest2,staff,emptyOwner].includes(actor)?{user:{id:actor,emailVerified:true},session:{userId:actor,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null);}},outboundService:'offline'},
+  {name:'offline',compatibilityDate:'2026-12-10',modules:true,script:'export default{fetch(){return new Response(null,{status:503})}}'}
+ ]}));
+ const db=await worker.getD1Database('DB',name),bucket=await worker.getR2Bucket('PROOFS',name);
+ await migrate(db,['migrations/0001_photo_studio.sql','migrations/0002_private_review.sql']);
+ for(const [id,actor,label] of [[sid,owner,'Fictional Event Studio'],[otherSid,other,'Other private fixture studio'],['fixture-empty-studio',emptyOwner,'Empty fictional Studio']]){
+  await db.prepare('INSERT INTO photo_verified_purchases VALUES(?,?,1)').bind('synthetic-purchase-'+id,actor).run();
+  await db.prepare('INSERT INTO photo_studios VALUES(?,?,?,?,?,?)').bind(id,label,'synthetic-purchase-'+id,actor,'fixture','fixture').run();
+  await db.prepare('INSERT INTO photo_studio_memberships VALUES(?,?,1,?,?)').bind(id,actor,'fixture','fixture').run();
+ }
+ await db.prepare('INSERT INTO photo_studio_memberships VALUES(?,?,1,?,?)').bind(sid,staff,'fixture','fixture').run();
+ await migrate(db,['migrations/0003_owner_activation.sql','proposed/0004_studio_requests.sql','proposed/0005_booking_history.sql','proposed/0006_studio_operations.sql','proposed/0007_guest.sql']);
+ const origin=(await worker.ready).origin;
+ const req=(actor,url,{method='GET',body,png:bytes,context=actor}={})=>fetch(origin+url,{method,headers:{cookie:'fixture='+actor,origin,...(context?{'x-studio-context':encodeURIComponent(context)}:{}),...(body?{'content-type':'application/json'}:{}),...(bytes?{'content-type':'image/png'}:{})},...(body?{body:JSON.stringify(body)}:{}),...(bytes?{body:bytes}:{})});
+ const json=async(r,status=200)=>{assert.equal(r.status,status,await r.clone().text());return r.json()};
+ const post=(actor,url,body,status=201)=>req(actor,url,{method:'POST',body}).then(r=>json(r,status));
+ const createGallery=async(actor,studio,withProofs)=>{
+  const base='/api/studios/'+studio,client=await post(actor,base+'/clients',{name:'Fictional client'}),project=await post(actor,base+'/projects',{name:'Fictional project',clientId:client.id}),gallery=await post(actor,base+'/galleries',{name:title,projectId:project.id});
+  await post(actor,base+'/galleries/'+gallery.id+'/revisions',{expectedVersion:0,items:proofIds.map((assetId,i)=>({assetId,fileName:'synthetic-'+(i+1)+'.png',ceremony:'Reception'}))});
+  if(withProofs)for(let i=0;i<3;i++){const r=await req(actor,base+'/galleries/'+gallery.id+'/proofs/'+proofIds[i],{method:'PUT',png:png(i)});assert.equal(r.status,201,await r.text());}
+  return gallery;
+ };
+ const gallery=await createGallery(owner,sid,true),foreignGallery=await createGallery(other,otherSid,false);
+ const event=await post(owner,'/api/events',{gallery:gallery.id,version:1,minutes:60});
+ const closed=await post(owner,'/api/events',{gallery:gallery.id,version:1,minutes:30});
+ await post(owner,'/api/events/'+closed.code+'/close',{},200);
+ const expired=await post(owner,'/api/events',{gallery:gallery.id,version:1,minutes:30});
+ await db.prepare('UPDATE photo_events SET until=unixepoch()-1 WHERE code=?').bind(expired.code).run();
+ const foreign=await post(other,'/api/events',{gallery:foreignGallery.id,version:1,minutes:60});
+ for(const actor of [guest,guest2])await post(actor,'/api/events/'+event.code+'/request',{notice:'manual-photo-request-v1'},200);
+ const mine=await json(await req(guest,'/api/events/'+event.code+'/mine')),mine2=await json(await req(guest2,'/api/events/'+event.code+'/mine'));
+ // A newer gallery revision must not alter the old event's pinned revision.
+ await post(owner,'/api/studios/'+sid+'/galleries/'+gallery.id+'/revisions',{expectedVersion:1,items:[{assetId:'fixture-new-proof',fileName:'new-synthetic.png',ceremony:'Reception'}]});
+ const newProof=await req(owner,'/api/studios/'+sid+'/galleries/'+gallery.id+'/proofs/fixture-new-proof',{method:'PUT',png:png(4)});assert.equal(newProof.status,201,await newProof.text());
+ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--renderer-process-limit=2']});
+ const errors=[],outside=[];
+ async function visit(actor=owner,width=390,pathName='/desk/events/'){
+  const context=await browser.newContext({viewport:{width,height:850},reducedMotion:'reduce'});await context.addCookies([{name:'fixture',value:actor,url:origin}]);
+  await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin&&u.protocol!=='blob:'&&u.protocol!=='data:'){outside.push(u.origin);return r.abort();}if(u.pathname==='/brand/brand-symbol.webp')return r.fulfill({status:200,contentType:'image/webp',path:path.join(root,'public/brand/brand-symbol.webp')});return r.continue();});
+  const page=await context.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.goto(origin+pathName);return page;
+ }
+ t.after(async()=>{await browser.close();await worker.dispose();assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);});
+ return {db,bucket,origin,req,json,post,visit,event,closed,expired,foreign,gallery,mine,mine2};
+}
+async function capture(page,prefix,widths=[320,360,390,768,1440]){
+ const dir=process.env.STUDIO_EVENT_CAPTURE_DIR;
+ if(dir)await fs.mkdir(dir,{recursive:true});
+ for(const width of widths){
+  await page.setViewportSize({width,height:850});
+  await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflow '+prefix+' '+width);
+  const outOfBounds=await page.evaluate(()=>[...document.querySelectorAll('main button:not(:disabled),main select,main a.studio-primary,main a.studio-text-action')].filter(el=>!el.closest('[hidden]')).map(el=>{const r=el.getBoundingClientRect();return {label:el.textContent,rect:{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right}};}).filter(({rect:r})=>r.width>0&&(r.height<44||r.x<0||r.right>innerWidth+1)));
+  assert.deepEqual(outOfBounds,[],'control bounds '+prefix+' '+width);
+  if(width===390){
+   const controls=prefix==='event-history'?[page.locator('#event-new-jump'),page.getByRole('button',{name:/Manage event/}).first()]:[page.getByRole('link',{name:'Find a guest request'})];
+   for(const control of controls){const box=await control.boundingBox();assert.ok(box&&box.y>=0&&box.y+box.height<=850,'first action outside mobile viewport '+prefix+' '+JSON.stringify(box));}
+  }
+  if(dir)await page.screenshot({path:path.join(dir,prefix+'-'+width+'.png'),fullPage:true});
+ }
+}
+test('actual optional owner event desk, private manual release and genuine states', {timeout:120000}, async t=>{
+ const x=await fixture(t),page=await x.visit();
+
+ const wait=async message=>{await page.getByText(message,{exact:false}).first().waitFor();await page.locator('#event-content:not([inert])').waitFor({state:'attached'});};
+ const card=code=>page.locator('.event-card[data-code="'+code+'"]');
+ const press=(label)=>page.getByRole('button',{name:label,exact:true}).click();
+ await wait("Owner workspace verified");
+ await card(x.event.code).waitFor();
+ assert.equal(await page.locator('.event-card').count(),3);
+ assert.equal(await card(x.foreign.code).count(),0);
+ assert.equal(await card(x.event.code).locator('.event-state').textContent(),'Open');
+ assert.equal(await card(x.closed.code).locator('.event-state').textContent(),'Closed');
+ assert.equal(await card(x.expired.code).locator('.event-state').textContent(),'Expired');
+ assert.match(await card(x.event.code).innerText(),/3 \/ 4\s*Proof records/);
+ assert.match(await card(x.event.code).innerText(),/2\s*Active requests/);
+ assert.match(await card(x.event.code).innerText(),/Latest gallery revision 2 is separate/);
+ assert.equal(await page.locator('#event-gallery option:checked').getAttribute('value'),x.gallery.id);
+ assert.match(await page.locator('#event-gallery option:checked').textContent(),/v2$/);
+ await capture(page,'event-history');await page.route('**/api/events?historyState=closed',r=>r.abort('failed'),{times:1});await page.locator('#event-filter').selectOption('closed');await wait('Connection or response unavailable.');assert.equal(await page.locator('#event-filter').inputValue(),'');assert.equal(await page.locator('.event-card').count(),3);await page.setViewportSize({width:390,height:850});await page.getByRole('button',{name:'New event',exact:true}).click();assert.equal(await page.locator('#create-title').evaluate(e=>document.activeElement===e),true);
+ await page.locator('#event-filter').selectOption('closed');await wait('Event records refreshed.');
+ assert.equal(await page.locator('.event-card').count(),1);assert.equal(await card(x.closed.code).count(),1);
+ await page.locator('#event-filter').selectOption('');await wait('Event records refreshed.');
+ await card(x.event.code).getByRole('button',{name:/Manage event/}).click();
+ await page.getByRole('img',{name:'Event QR'}).waitFor();await wait('No request selected.');await page.getByRole('link',{name:'Find a guest request'}).click();assert.equal(await page.locator('#event-guest-request').evaluate(e=>document.activeElement===e),true);
+ assert.equal(await page.getByLabel('Guest request code').inputValue(),'');
+ assert.equal(await page.locator('.event-proof').count(),0);
+ assert.equal((await x.req(other,'/api/events/'+x.event.code+'/manage?explicit=1')).status,404);
+ assert.equal((await x.req(staff,'/api/events/'+x.event.code+'/manage?explicit=1')).status,404);
+ assert.equal((await x.req(owner,'/api/events',{context:'wrong-account'})).status,403);
+ const explicit=await x.json(await x.req(owner,'/api/events/'+x.event.code+'/manage?explicit=1'));assert.equal(explicit.ticket,null);assert.deepEqual(explicit.assets,[]);
+ const invalidHistory=await x.req(owner,'/api/events?historyState=open&historyState=expired');assert.equal(invalidHistory.status,400);
+ const guestPage=await x.visit(guest,390,'/photos/#'+x.event.code);
+ await guestPage.getByText('No photos have been released yet.',{exact:false}).waitFor();
+ await page.getByLabel('Guest request code').fill(randomUUID());await press('Find request');await wait('No active request matches that code.');
+ assert.equal(await page.locator('.event-proof').count(),0);
+ await page.getByLabel('Guest request code').fill(x.mine.request.ticket);await press('Find request');
+ await wait('Request '+x.mine.request.ticket);
+ await page.waitForFunction(()=>document.querySelectorAll('.event-proof-frame img').length===3&&[...document.querySelectorAll('.event-proof-frame img')].every(img=>img.complete&&img.naturalWidth===120));
+ assert.equal(await page.locator('.event-proof').count(),3);assert.equal(await page.locator('[data-asset=fixture-new-proof]').count(),0);
+ assert.match(await page.locator('[data-asset=fixture-proof-1]').innerText(),/synthetic-1.png/);
+ assert.equal(await page.getByRole('button',{name:'Release '+proofIds[0]}).isDisabled(),true);
+ await capture(page,'event-request-before-verification');
+ await page.getByRole('checkbox',{name:'I verified this request code directly with the guest.'}).check();
+ // Typed but unsubmitted guest code must never leave old release actions usable.
+ await page.getByLabel('Guest request code').fill(x.mine2.request.ticket);
+ await wait('Request code changed.');
+ assert.equal(await page.getByRole('button',{name:'Release '+proofIds[0]}).isVisible(),false);
+ await page.getByLabel('Guest request code').fill(x.mine.request.ticket);
+ assert.equal(await page.getByRole('button',{name:'Release '+proofIds[0]}).isDisabled(),true);
+ await page.getByRole('checkbox',{name:'I verified this request code directly with the guest.'}).check();
+ const releaseOne=page.getByRole('button',{name:'Release '+proofIds[0]});
+ await page.getByRole('checkbox',{name:'Allow download of '+proofIds[0]}).check();
+ await releaseOne.click();
+ await wait("Proof release saved.");
+ let grants=await x.db.prepare('SELECT * FROM photo_guest_releases WHERE ticket=?').bind(x.mine.request.ticket).all();
+ assert.equal(grants.results.length,1);assert.equal(grants.results[0].asset,proofIds[0]);assert.equal(grants.results[0].download,1);
+ let mine=await x.json(await x.req(guest,'/api/events/'+x.event.code+'/mine'));assert.deepEqual(mine.photos.map(p=>p.asset),[proofIds[0]]);
+ const mine2=await x.json(await x.req(guest2,'/api/events/'+x.event.code+'/mine'));assert.deepEqual(mine2.photos,[]);
+ assert.equal((await x.req(guest2,'/api/events/'+x.event.code+'/view/'+proofIds[0])).status,404);
+ assert.equal((await x.req(guest,'/api/events/'+x.event.code+'/download/'+proofIds[0])).status,200);
+ await guestPage.getByRole('button',{name:'Refresh access'}).click();await guestPage.getByRole('button',{name:'Download '+proofIds[0]}).waitFor();
+ await capture(page,'event-manage-released');
+ await page.getByRole('button',{name:'Disable download '+proofIds[0]}).click();await wait('Download permission disabled.');
+ assert.equal((await x.req(guest,'/api/events/'+x.event.code+'/download/'+proofIds[0])).status,404);
+ assert.equal((await x.req(guest,'/api/events/'+x.event.code+'/view/'+proofIds[0])).status,200);
+ // If stored bytes disappear, owner can still revoke an actual prior grant.
+ const missing=await x.db.prepare('SELECT storage_key FROM photo_proofs WHERE asset_id=? AND gallery_id=?').bind(proofIds[0],x.gallery.id).first();
+ await x.bucket.delete(missing.storage_key);
+ await press('Refresh access');await wait('Event access refreshed.');
+ await page.locator('[data-asset='+proofIds[0]+']').getByText('Proof unavailable.',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Suppress '+proofIds[0]}).click();await wait('Proof access suppressed.');
+ mine=await x.json(await x.req(guest,'/api/events/'+x.event.code+'/mine'));assert.deepEqual(mine.photos,[]);
+ // A real committed release whose response is lost must not be repeated.
+ await page.getByRole('checkbox',{name:'I verified this request code directly with the guest.'}).check();
+ await page.route('**/api/events/'+x.event.code+'/release',async route=>{const r=await route.fetch();assert.equal(r.status(),200);await route.abort('failed');},{times:1});
+ await page.getByRole('button',{name:'Release '+proofIds[1]}).click();await wait('Could not confirm this change.');
+ grants=await x.db.prepare('SELECT * FROM photo_guest_releases WHERE ticket=?').bind(x.mine.request.ticket).all();assert.equal(grants.results.length,2);assert.equal(grants.results.find(g=>g.asset===proofIds[1]).download,0);
+ await press('Refresh access');await wait('Event access refreshed.');
+ assert.equal(await page.locator('[data-asset='+proofIds[1]+']').getByText('View only',{exact:true}).isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'Release '+proofIds[1]}).count(),0);
+ await x.post(guest,'/api/events/'+x.event.code+'/withdraw',{},200);
+ await press('Refresh access');await wait('No active request matches that code.');
+ assert.equal(await page.locator('.event-proof').count(),0);
+ assert.equal((await x.req(guest,'/api/events/'+x.event.code+'/view/'+proofIds[1])).status,404);
+ await press('Close event');await wait('Event closed.');
+ assert.equal(await card(x.event.code).locator('.event-state').textContent(),'Closed');
+ assert.equal(await page.getByRole('img',{name:'Event QR'}).count(),0);
+ assert.equal((await x.req(guest2,'/api/events/'+x.event.code+'/view/'+proofIds[1])).status,404);
+ // A committed create with lost acknowledgement is not automatically replayed.
+ const before=(await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n;
+ await page.locator('#event-minutes').fill('45');
+ await page.route('**/api/events',async route=>{if(route.request().method()!=='POST')return route.continue();const r=await route.fetch();assert.equal(r.status(),201);await route.abort('failed');},{times:1});
+ await press('Create event');await wait('Could not confirm event creation.');
+ assert.equal(await page.locator('#event-create-button').isDisabled(),true);
+ assert.equal((await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n,before+1);
+ await press('Refresh access');await wait('Owner workspace verified.');
+ assert.equal(await page.locator('.event-card[data-code]').count(),4);
+ const created=await x.db.prepare('SELECT code,version FROM photo_events WHERE owner=? AND closed=0 AND until>unixepoch()').bind(owner).first();assert.equal(created.version,2);
+ assert.match(await card(created.code).innerText(),/1 \/ 1\s*Proof records/);
+ assert.equal((await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n,before+1);
+ // An event expiring during a managed session clears its QR and controls.
+ await x.db.prepare('UPDATE photo_events SET until=unixepoch()+5 WHERE code=?').bind(created.code).run();
+ await card(created.code).getByRole('button',{name:/Manage event/}).click();
+ await page.getByRole('img',{name:'Event QR'}).waitFor();
+ await page.waitForFunction(id=>!document.querySelector('#event-manage img')&&[...document.querySelectorAll('.event-card')].some(r=>r.dataset.code===id&&r.querySelector('.event-state').textContent==='Expired'),created.code,{timeout:12000});
+ // Page the actual persistent ledger, preserving the status filter and no duplicates.
+ await x.db.batch(Array.from({length:27},(_,i)=>x.db.prepare('INSERT INTO photo_events(code,studio_id,gallery_id,version,owner,until) VALUES(?,?,?,?,?,unixepoch()-?)').bind(randomUUID(),sid,x.gallery.id,1,owner,i+1)));
+ await page.locator('#event-filter').selectOption('expired');await wait('Event records refreshed.');
+ assert.equal(await page.locator('.event-card').count(),25);
+ await press('Load earlier events');await wait('Earlier event records loaded.');
+ assert.equal(await page.locator('.event-card').count(),29);
+ const ids=await page.locator('.event-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.code));assert.equal(new Set(ids).size,29);
+ assert.equal(await page.getByRole('button',{name:'Load earlier events'}).isVisible(),false);
+ // Recheck same-browser account changes and revocation; no stale owner cards/ticket.
+ await page.context().addCookies([{name:'fixture',value:other,url:x.origin}]);
+ await press('Refresh access');await wait('Owner workspace verified.');
+ assert.equal(await card(x.foreign.code).count(),1);assert.equal(await card(x.event.code).count(),0);
+ assert.equal(await page.locator('#event-minutes').inputValue(),'');
+ const empty=await x.visit(emptyOwner);await empty.getByText('Save a gallery revision in the gallery desk before creating an event.',{exact:false}).waitFor();assert.equal(await empty.locator('#event-create-button').isVisible(),false);
+ const inactive=await x.visit(staff);await inactive.getByText('Event releases require an active Studio owner account.',{exact:false}).waitFor();
+ const signedOut=await x.visit('no-account');await signedOut.getByRole('link',{name:'Sign in to your account'}).waitFor();
+ const active=await x.post(owner,'/api/events',{gallery:x.gallery.id,version:2,minutes:60});assert.equal((await x.req(owner,'/api/events/'+active.code+'/manage?explicit=1')).status,200);
+ await x.db.prepare('UPDATE photo_studio_memberships SET active=0 WHERE studio_id=? AND subject=?').bind(sid,owner).run();
+ const revoked=await x.visit(owner);await revoked.getByText('Event releases require an active Studio owner account.',{exact:false}).waitFor();
+ assert.equal((await x.req(owner,'/api/events/'+active.code+'/manage?explicit=1')).status,404);
+});
+
+test('existing optional feature remains hidden when flag is off',async()=>{
+ const {createPhotoStudioWorker}=await import('../worker.mjs'),{guestPilot}=await import('../guest-pilot.mjs');
+ const studio=createPhotoStudioWorker({guestPilot});
+ for(const route of ['/desk/events/','/desk/events/app.js','/desk/events/style.css','/photos/','/photos/app.js']){
+  const response=await studio.fetch(new Request('https://fixture.invalid'+route),{STUDIO_GUEST_PILOT:'disabled'});
+  assert.equal(response.status,404,route);
+ }
+});
