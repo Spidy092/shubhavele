@@ -15,3 +15,53 @@
 @media(prefers-reduced-motion:reduce){.deep-sky-dot,.deep-animated .deep-sky-dot.lit{animation:none;opacity:1}.deep-glow{opacity:.55}}
 @media(min-width:701px){.deep-sky{top:56%}}
 @media(prefers-reduced-motion:reduce){.deep-diya i,.deep-diya.lit i{animation:none;opacity:1;transform:rotate(45deg) scale(1);box-shadow:0 0 10px var(--gold)}}
+
+/* The studio controls live outside the artwork and preserve the original
+   ghat choreography. The source demo uses a fixed Y&A dot constellation;
+   a personalised view puts its actual graphemes into a new glowing sky. */
+.deep-editor-bar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.65rem clamp(1rem,4vw,4rem);border-bottom:1px solid #5b422d;background:#151a30;color:var(--cream);font:500 .82rem/1.35 'DM Sans Variable',Arial,sans-serif;position:relative;z-index:2}
+.deep-editor-bar p{display:grid;gap:.2rem;margin:0;min-width:0}
+.deep-editor-bar p strong{color:var(--marigold)}
+.deep-editor-bar p span{color:#dccfb4;font-weight:400}
+.deep-editor-bar button,.deep-editor-actions button{border:1px solid var(--marigold);background:var(--night);color:var(--cream);font:650 .88rem/1.2 'DM Sans Variable',Arial,sans-serif;padding:.65rem .85rem;min-height:44px}
+.deep-editor-bar button{flex-shrink:0}
+.deep-editor-dialog{color:var(--cream);background:#151a30;border:1px solid var(--marigold);padding:0;width:min(calc(100% - 2rem),38rem);max-height:calc(100dvh - 2rem);overflow:hidden;overscroll-behavior:contain}
+.deep-editor-dialog::backdrop{background:rgb(13 18 38 / .78)}
+.deep-editor-dialog form{display:grid;grid-template-rows:minmax(0,1fr) auto;max-height:calc(100dvh - 2rem - 2px);font:400 .95rem/1.45 'DM Sans Variable',Arial,sans-serif}
+.deep-editor-fields{overflow-y:auto;overscroll-behavior:contain;padding:clamp(1rem,4vw,2rem);min-height:0}
+.deep-editor-dialog header{margin-bottom:1.4rem}
+.deep-editor-dialog .deep-editor-kicker{color:var(--marigold);font-size:.7rem;font-weight:700;letter-spacing:.11em;margin:0 0 .5rem}
+.deep-editor-dialog h2{font-size:clamp(2.4rem,6vw,3.65rem);line-height:1;margin:0 0 .7rem}
+.deep-editor-dialog header p:last-child,.deep-editor-programme>p{text-wrap:pretty;color:#dccfb4}
+.deep-editor-dialog fieldset{margin:0 0 1.2rem;border:1px solid #756851;padding:.9rem;min-width:0}
+.deep-editor-dialog legend{font-weight:700;color:var(--marigold);padding:0 .35rem}
+.deep-editor-dialog .deep-editor-event{margin:1rem 0 0}
+.deep-editor-dialog .deep-editor-event legend{font-size:.88rem}
+.deep-editor-dialog label{display:grid;gap:.4rem;font-size:.85rem;font-weight:650;min-width:0;margin:.45rem 0}
+.deep-editor-dialog input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:.55rem .65rem;border:1px solid #a8997f;border-radius:0;background:#faf1de;color:#1b1820;font:400 1rem/1.25 'DM Sans Variable',Arial,sans-serif}
+.deep-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.deep-editor-actions{display:flex;gap:.65rem;flex-wrap:wrap;justify-content:flex-start;background:#151a30;padding:1rem;border-top:1px solid #756851}
+.deep-editor-actions button{flex:1 1 auto}
+.deep-editor-actions .deep-editor-primary{background:var(--marigold);color:var(--night)}
+.deep-editor-error{border-left:3px solid #ffb8a0;padding:.5rem;color:#ffb8a0;margin:1rem 0}
+.deep-sample-note{font-size:.83rem;line-height:1.4;margin-bottom:1rem;font-weight:650;color:var(--marigold)}
+.deep h1 [data-deep-first],.deep h1 [data-deep-second]{color:inherit;overflow-wrap:anywhere}
+.deep[data-deep-personalised] .deep-hero{display:flex;flex-direction:column;align-items:center;min-height:max(800px,100svh);height:auto}
+.deep[data-deep-personalised] .deep-hero-content{width:min(100%,65rem);min-width:0;overflow-wrap:anywhere;padding-bottom:.75rem}
+.deep[data-deep-personalised] h1{max-width:100%;font-size:clamp(2rem,4.1vw,4.4rem);line-height:1.08;text-wrap:pretty}
+.deep[data-deep-personalised] h1 [data-deep-first],.deep[data-deep-personalised] h1 [data-deep-second]{display:block;text-wrap:balance}
+.deep[data-deep-personalised] h1>span:not([data-deep-first],[data-deep-second]){display:block;font-size:.7em;line-height:1;margin:.18em 0}
+.deep[data-deep-personalised] .deep-sky{position:relative;top:auto;left:auto;transform:none;display:grid;place-items:center;height:112px;margin:0 auto;flex-shrink:0;z-index:2}
+.deep-sky-personalised{font:600 clamp(2.8rem,10vw,5.5rem)/1.06 'Cormorant Garamond Variable','Noto Sans Kannada',Georgia,serif;color:#fff1b8;letter-spacing:.04em;text-shadow:0 0 6px var(--cream),0 0 22px var(--gold)}
+.deep[data-deep-personalised] .deep-scene{position:relative;bottom:auto;width:min(90%,900px);min-height:250px;height:250px;flex:1 0 250px;margin:0 auto 2.5rem}
+.deep[data-deep-personalised] .deep-hint{bottom:1rem}
+@media(prefers-reduced-motion:no-preference){.deep-sky-personalised{animation:deep-personalised-sky 2.3s ease-in-out infinite alternate}@keyframes deep-personalised-sky{to{text-shadow:0 0 2px var(--cream),0 0 12px var(--gold);opacity:.85}}}
+@media(prefers-reduced-motion:reduce){.deep-sky-personalised{animation:none;opacity:1}}
+@media(max-width:700px){.deep[data-deep-personalised] .deep-hero{min-height:max(700px,100svh)}.deep[data-deep-personalised] h1{font-size:clamp(1.55rem,7.2vw,2.65rem);line-height:1.12}.deep-editor-dialog fieldset{padding:.65rem}.deep[data-deep-personalised] .deep-scene{width:100%;min-height:220px;flex-basis:220px}}
+@media(max-width:480px){.deep-editor-grid{grid-template-columns:1fr;gap:0}.deep-editor-bar{padding:.55rem .75rem;gap:.5rem}.deep-editor-bar button{padding:.65rem .55rem;font-size:.8rem}}
+
+/* Preserve full non-Latin words rather than guessing an orthographic initial. */
+.deep[data-deep-expanded-monogram] .deep-mono,.deep[data-deep-expanded-monogram] .deep-footer>p{font-family:'Cormorant Garamond Variable','Noto Sans Kannada',serif;font-size:clamp(1.6rem,5vw,2.7rem);overflow-wrap:anywhere}
+.deep[data-deep-expanded-monogram] .deep-sky{height:auto;min-height:112px;padding:.65rem 0}
+.deep[data-deep-expanded-monogram] .deep-sky-personalised{font-size:clamp(1.45rem,6.5vw,2.9rem);max-width:100%;overflow-wrap:anywhere;text-wrap:balance;letter-spacing:0}
+.deep[data-deep-personalised] h1{font-family:'Cormorant Garamond Variable','Noto Sans Kannada',serif}

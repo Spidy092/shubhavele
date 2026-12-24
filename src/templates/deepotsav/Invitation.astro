@@ -16,6 +16,9 @@ const skyRows = [
   '0010000111010100010',
 ];
 const skyDots = skyRows.flatMap((row, y) => [...row].flatMap((cell, x) => cell === '1' ? [{x, y}] : []));
+const coupleNames = template.title.split(' & ');
+const weddingIndex = events.findIndex(event => event.label === 'Wedding');
+const canEdit = coupleNames.length === 2 && weddingIndex >= 0 && events.length === 3;
 const shortDate = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Kolkata' }).format(new Date(`${day}T00:00:00+05:30`));
 ---
 <Base title={`${template.title} | Deepotsav | Shubhavele`} description={getTemplateMetaDescription(template)} image={art.src} imageAlt={art.alt} templateName={template.name} demo>
@@ -27,19 +30,24 @@ html, body { overflow-x: clip; } .deep :focus-visible { outline: 3px solid var(-
   <a class="deep-skip" href="#details">Skip to wedding details</a>
   <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
   <button class="deep-music" type="button" data-music data-music-icon aria-label="Play music" aria-pressed="false" hidden>♪</button>
-  <main>
+  {canEdit && <aside class="deep-editor-bar" data-deep-editor-bar hidden aria-label="Sample customisation">
+    <p><strong>Deepotsav</strong><span data-deep-editor-status role="status">Interactive sample · not saved</span></p>
+    <button type="button" data-deep-edit-open aria-haspopup="dialog">Personalise sample</button>
+  </aside>}
+  <main id="main">
     <section class="deep-hero" aria-labelledby="deep-title">
       <img class="deep-hero-art" src={art.src} srcset="/art/deepotsav-small.webp 380w, /art/deepotsav.webp 506w" sizes="100vw" alt={art.alt} width="506" height="506" />
       <div class="deep-shade" aria-hidden="true"></div>
       <canvas class="deep-sparks" data-sparks aria-hidden="true"></canvas>
       <div class="deep-hero-content">
-        <p class="deep-mono">Y &amp; A</p>
-        <div class="deep-countdown" role="timer" aria-label="Countdown to wedding"><span><b data-cd-days>--</b> days</span><span><b data-cd-hours>--</b> hours</span><span><b data-cd-mins>--</b> minutes</span><span><b data-cd-secs>--</b> seconds</span></div>
-        <h1 id="deep-title" data-event-title>Yash Thakur <span>&amp;</span> Anika Desai</h1>
+        <p class="deep-mono" data-deep-monogram>Y &amp; A</p>
+        <div class="deep-countdown" role="timer" aria-label="Countdown to wedding"><span><b data-deep-cd-days>--</b> days</span><span><b data-deep-cd-hours>--</b> hours</span><span><b data-deep-cd-mins>--</b> minutes</span><span><b data-deep-cd-secs>--</b> seconds</span></div>
+        <h1 id="deep-title" data-event-title><span data-deep-first>Yash Thakur</span> <span>&amp;</span> <span data-deep-second>Anika Desai</span></h1>
         <p class="deep-date"><time datetime={date} data-event-date>{formatDate(date)}, 7:00 PM IST</time><br />Wedding · <span data-event-venue>{template.venue}</span></p>
       </div>
       <div class="deep-sky" aria-hidden="true">
         {skyDots.map(({x, y}) => <i class="deep-sky-dot" data-sky-diya style={`--col:${x};--row:${y}`}></i>)}
+        <span class="deep-sky-personalised" data-deep-sky-monogram hidden></span>
       </div>
       <div class="deep-scene" data-scene="lamps" data-deep-scene tabindex="0" role="group" aria-label="Ghat lamps. Drag across the scene or focus here to light the diyas.">
         <div class="deep-glow" aria-hidden="true"></div>
@@ -47,24 +55,63 @@ html, body { overflow-x: clip; } .deep :focus-visible { outline: 3px solid var(-
       </div>
       <p class="deep-hint">Tap to light the first diya · drag across the ghats</p>
     </section>
-    <section id="details" class="deep-section deep-details">
+    <section id="details" tabindex="-1" class="deep-section deep-details">
       <div><h2>Gather by the ghats</h2><p>Diya by diya, the evening begins. Join us beside the water as our families come together.</p>
-      <div class="deep-events">{events.map((event) => <article><h3>{event.label}</h3><p>{shortDate(event.date)} · {formatTime(event.time).toUpperCase()} IST<br />{event.venue}<br />Dress: {event.dressCode}</p></article>)}</div>
-      <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(template.venue ?? '')}`}>Directions ↗</a></div>
+      <div class="deep-events">{events.map((event, index) => <article data-deep-event={index}><h3>{event.label}</h3><p><time data-deep-event-date datetime={`${event.date}T${event.time}:00+05:30`}>{shortDate(event.date)} · {formatTime(event.time).toUpperCase()} IST</time><br /><span data-deep-event-venue>{event.venue}</span><br />Dress: <span data-deep-event-dress>{event.dressCode}</span></p></article>)}</div>
+      <a data-deep-directions href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(template.venue ?? '')}`}>Directions ↗</a><p data-deep-fiction hidden>Directions are disabled for personalised sample details. The pictured ghats illustrate the original sample venue.</p></div>
       {gallery?.[0] && <figure><img src={gallery[0].src} alt={gallery[0].alt} width="900" height="600" loading="lazy" /></figure>}
     </section>
-    {story && <section class="deep-section deep-story"><figure><img src={story.art.src} alt={story.art.alt} width="800" height="1000" loading="lazy" /></figure><div><h2>Meet the couple</h2><h3>{story.title}</h3><p>{story.body}</p><div class="deep-milestones">{milestones.map((m) => <article><h3>{m.title}</h3><p>{m.body}</p></article>)}</div></div></section>}
-    <section class="deep-section deep-dress"><h2>Colours for the celebrations</h2><div>{events.map((event) => <p><strong>{event.label}</strong><br />{event.dressCode}</p>)}</div></section>
-    <section class="deep-section deep-close"><p>With a blessing from the ghats</p><h2>Thank you for sharing our light.</h2><p>{families?.groom} · {families?.bride}</p></section>
+    {story && <section class="deep-section deep-story"><figure><img src={story.art.src} alt={story.art.alt} width="800" height="1000" loading="lazy" /></figure><div><p data-deep-fiction hidden class="deep-sample-note">Illustrative story and artwork from the original sample</p><h2>Meet the couple</h2><h3>{story.title}</h3><p>{story.body}</p><div class="deep-milestones">{milestones.map((m) => <article><h3>{m.title}</h3><p>{m.body}</p></article>)}</div></div></section>}
+    <section class="deep-section deep-dress"><h2>Colours for the celebrations</h2><div>{events.map((event, index) => <p><strong>{event.label}</strong><br /><span data-deep-dress={index}>{event.dressCode}</span></p>)}</div></section>
+    <section class="deep-section deep-close"><p>With a blessing from the ghats</p><h2>Thank you for sharing our light.</h2><p data-deep-fiction hidden class="deep-sample-note">Illustrative family sign-off</p><p>{families?.groom} · {families?.bride}</p></section>
   </main>
-  <footer class="deep-footer"><p>Y &amp; A</p><a href="/">Made with Shubhavele</a><div><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a> <a href="tel:+918861331340">+91 88613 31340</a> <button type="button" data-share hidden>Share invitation</button></div></footer>
+  <footer class="deep-footer"><p data-deep-monogram>Y &amp; A</p><a href="/">Made with Shubhavele</a><div><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a> <a href="tel:+918861331340">+91 88613 31340</a> <button type="button" data-share hidden>Share invitation</button><span data-deep-fiction hidden>Personalised sample cannot be shared.</span></div></footer>
+  {canEdit && <dialog class="deep-editor-dialog" data-deep-dialog aria-labelledby="deep-editor-heading" aria-describedby="deep-editor-guidance">
+    <form method="dialog" data-deep-editor autocomplete="off" data-wedding-index={weddingIndex}>
+      <div class="deep-editor-fields">
+      <header>
+        <p class="deep-editor-kicker">THE GHATS / SAMPLE</p>
+        <h2 id="deep-editor-heading">Light up your names</h2>
+        <p id="deep-editor-guidance">Try fictional details. Only this tab changes. Nothing is saved, uploaded or published. The original story, family names and art remain examples.</p>
+      </header>
+      <fieldset>
+        <legend>Cover names</legend>
+        <div class="deep-editor-grid">
+          <label>First person's name<input required maxlength="80" name="first" value={coupleNames[0]} autofocus /></label>
+          <label>Second person's name<input required maxlength="80" name="second" value={coupleNames[1]} /></label>
+        </div>
+      </fieldset>
+      <fieldset class="deep-editor-programme">
+        <legend>The celebrations</legend>
+        <p>Dates and times use India Standard Time. The Wedding entry sets the cover date, venue and countdown. Edit each event on its own.</p>
+        {events.map((event, index) => <fieldset class="deep-editor-event">
+          <legend>{event.label}</legend>
+          <div class="deep-editor-grid">
+            <label>Date<input type="date" required name={`date-${index}`} value={event.date} /></label>
+            <label>Time (IST)<input type="time" required name={`time-${index}`} value={event.time} /></label>
+          </div>
+          <label>Venue<input required maxlength="160" name={`venue-${index}`} value={event.venue} /></label>
+          <label>Dress code<input maxlength="100" name={`dress-${index}`} value={event.dressCode ?? ''} /></label>
+        </fieldset>)}
+      </fieldset>
+      <p class="deep-editor-error" data-deep-editor-error role="alert" hidden></p>
+      </div>
+      <footer class="deep-editor-actions">
+        <button type="submit" class="deep-editor-primary">Update preview</button>
+        <button type="button" data-deep-editor-cancel>Cancel</button>
+        <button type="button" data-deep-editor-reset>Restore original sample</button>
+      </footer>
+    </form>
+  </dialog>}
 </div>
 </Base>
 <script>
+import { wireDeepotsavPreview } from './personalization';
 import { wireInvitation, createTextKeepOut } from '../shared/invitation-client';
 const root = document.querySelector<HTMLElement>('.deep');
 if (root) {
   wireInvitation(root);
+  wireDeepotsavPreview(root);
   const scene = root.querySelector<HTMLElement>('[data-deep-scene]');
   const diyas = [...root.querySelectorAll<HTMLElement>('[data-diya]')];
   const skyDots = [...root.querySelectorAll<HTMLElement>('[data-sky-diya]')];
