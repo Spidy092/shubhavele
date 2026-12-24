@@ -38,3 +38,6 @@ CREATE TRIGGER operator_native_factor_changed AFTER UPDATE OF secret,verified ON
 WHEN OLD.secret<>NEW.secret OR OLD.verified<>NEW.verified BEGIN UPDATE operator_native_subject SET epoch=epoch+1 WHERE user_id=NEW.userId; END;
 CREATE TRIGGER operator_native_password_changed AFTER UPDATE OF password ON account
 WHEN OLD.password IS NOT NEW.password BEGIN UPDATE operator_native_subject SET epoch=epoch+1 WHERE user_id=NEW.userId; END;
+CREATE TRIGGER operator_native_identity_changed AFTER UPDATE OF email,emailVerified,twoFactorEnabled ON user
+WHEN OLD.email IS NOT NEW.email OR OLD.emailVerified IS NOT NEW.emailVerified OR OLD.twoFactorEnabled IS NOT NEW.twoFactorEnabled
+BEGIN UPDATE operator_native_subject SET epoch=epoch+1 WHERE user_id=NEW.id; END;

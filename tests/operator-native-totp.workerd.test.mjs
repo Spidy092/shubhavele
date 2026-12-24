@@ -5,8 +5,9 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { hashPassword } from 'better-auth/crypto';
 import { createOTP } from '@better-auth/utils/otp';
 import { base32 } from '@better-auth/utils/base32';
-import { handleAuth } from '../workers/application/auth.mjs';
-import { hasNativeOperatorProof } from '../workers/application/operator-native-assurance.mjs';
+import { consumeAuthLimit } from '../workers/application/auth-security.mjs';
+import { handleAuth, resolveNativeOperatorAssurance } from '../workers/application/auth.mjs';
+import { hasNativeOperatorProof, nativeBefore, nativeAfter } from '../workers/application/operator-native-assurance.mjs';
 const base='https://shubhavele.life', actor='fixture-owner', other='fixture-customer';
 async function ddl(db,path){
  const lines=(await fs.readFile(path,'utf8')).split(/\r?\n/);let buf='',tr=false;
@@ -32,32 +33,54 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
  await DB.prepare('INSERT INTO operator_native_subject(user_id,active,enrollment_digest,enrollment_expires_ms) VALUES(?,1,?,?)').bind(actor,await hash(enrollmentKey),Date.now()+60_000).run();
  function browser(){
   const jar=new Map();
-  return {jar,async req(path,data,e=env){
-   const hdr={cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),origin:base,'cf-connecting-ip':'192.0.2.55'};
+  return {jar,async req(path,data,e=env,ip='192.0.2.55'){
+   const hdr={cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),origin:base,'cf-connecting-ip':ip};
    if(data)hdr['content-type']='application/json';
    const res=await handleAuth(new Request(base+'/api/auth/'+path,{method:data?'POST':'GET',headers:hdr,body:data?JSON.stringify(data):undefined}),e);
    for(const item of res.headers.getSetCookie()){const pair=item.split(';')[0],i=pair.indexOf('=');if(pair.slice(i+1))jar.set(pair.slice(0,i),pair.slice(i+1));else jar.delete(pair.slice(0,i));}
-   return {status:res.status,data:await res.json()};
+   return {status:res.status,data:await res.json(),cacheControl:res.headers.get('cache-control')};
   }};
  }
  const login=(b,id)=>b.req('sign-in/email',{email:id+'@example.test',password:passwords[id]});
- const owner=browser(),visitor=browser();let authenticator,newSession,rotated,consumed;
+ let owner=browser();const visitor=browser();let authenticator,newSession,rotated,consumed;
  await t.test('native routes locked without explicit opt-in; customers cannot enroll',async()=>{
    assert.equal((await owner.req('two-factor/enable',{}, {...env,OPERATOR_TOTP_ENABLED:undefined})).status,404);
+   assert.equal((await owner.req('operator-capabilities')).status,404);
+   assert.equal((await owner.req('operator-capabilities',undefined,{...env,OPERATOR_TOTP_ENABLED:undefined})).status,404);
    assert.equal((await login(visitor,other)).status,200);
+   assert.equal((await visitor.req('operator-capabilities')).status,404);
    assert.equal((await visitor.req('two-factor/enable',{password:passwords[other],enrollmentKey})).status,403);
    assert.equal((await count(DB,'twoFactor')),0);
  });
  await t.test('subject-specific single-use enrollment requires password and an independent enrollment key',async()=>{
    assert.equal((await login(owner,actor)).status,200);
+   const cap=await owner.req('operator-capabilities');assert.equal(cap.status,200);assert.match(cap.cacheControl,/no-store/);
+   assert.deepEqual(cap.data,{canEnroll:true,enrollmentPending:false,enrolled:false,hasFreshAssurance:false});
    assert.equal((await owner.req('two-factor/enable',{password:passwords[actor],enrollmentKey:'x'.repeat(48)})).status,403);
    const en=await owner.req('two-factor/enable',{password:passwords[actor],enrollmentKey});
    assert.equal(en.status,200);assert.ok(en.data.totpURI);assert.equal(en.data.backupCodes,undefined);
+   assert.deepEqual((await owner.req('operator-capabilities')).data,{canEnroll:false,enrollmentPending:true,enrolled:false,hasFreshAssurance:false});
    authenticator=createOTP(base32.decode(new URL(en.data.totpURI).searchParams.get('secret')));
    assert.equal((await owner.req('two-factor/enable',{password:passwords[actor],enrollmentKey})).status,403);
+   // Exhaust only the fixture's owner-scoped budget, then switch network identity.
+   for(let i=0;i<5;i++)assert.equal((await consumeAuthLimit(DB,env.BETTER_AUTH_SECRET,'operator-native:confirm-enrollment:subject',actor,5)).allowed,true);
+   for(const ip of ['192.0.2.60','198.51.100.70']){
+     const throttled=await owner.req('two-factor/verify-totp',{code:await authenticator.totp()},env,ip);
+     assert.equal(throttled.status,429);
+   }
+   assert.equal((await DB.prepare('SELECT verified FROM twoFactor WHERE userId=?').bind(actor).first()).verified,0);
+   await DB.prepare('DELETE FROM auth_rate_windows').run(); // disposable fixture, reset the artificial exhaustion
    assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
    assert.equal(await count(DB,'operator_native_proof'),0);
    assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.totp()})).status,403);
+ });
+ await t.test('credential challenge cannot cross a provisioning epoch change between password check and response',async()=>{
+   const route='sign-in/email',input={email:actor+'@example.test'},ctx=await nativeBefore({route,input,env,cfg});
+   assert.ok(Number.isSafeInteger(ctx.credentialEpoch));
+   await DB.prepare('UPDATE operator_native_subject SET epoch=epoch+1 WHERE user_id=?').bind(actor).run();
+   const response=Response.json({twoFactorRedirect:true},{headers:{'set-cookie':'__Secure-better-auth.two_factor=fixture-only; Secure; HttpOnly'}});
+   await nativeAfter({route,input,env,ctx,response});
+   assert.equal(await count(DB,'operator_native_challenge'),0);
  });
  await t.test('only a fresh password challenge and valid TOTP issue a receipt for the resulting authenticated session',async()=>{
    await owner.req('sign-out',{});owner.jar.clear();
@@ -69,10 +92,21 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    const good=await authenticator.totp(),wrong=good==='123456'?'654321':'123456';
    assert.ok((await owner.req('two-factor/verify-totp',{code:wrong})).status>=400);
    assert.equal(await count(DB,'operator_native_proof'),0);
-   consumed=await authenticator.totp();const done=await owner.req('two-factor/verify-totp',{code:consumed,trustDevice:false});
+   consumed=await authenticator.totp();
+   const sameChallenge=browser();for(const [k,v] of owner.jar)sameChallenge.jar.set(k,v);
+   const tabs=[owner,sameChallenge], competing=await Promise.all(tabs.map(b=>b.req('two-factor/verify-totp',{code:consumed,trustDevice:false})));
+   assert.equal(competing.filter(r=>r.status===200).length,1);
+   assert.equal(competing.filter(r=>r.status>=400&&r.status<500).length,1);
+   const win=competing.findIndex(r=>r.status===200);owner=tabs[win];const done=competing[win];
    assert.equal(done.status,200);assert.equal(done.data.token,undefined);
    newSession=(await owner.req('get-session')).data;
+   assert.deepEqual((await owner.req('operator-capabilities')).data,{canEnroll:false,enrollmentPending:false,enrolled:true,hasFreshAssurance:true});
    assert.equal(await hasNativeOperatorProof(env,cfg,newSession),true);
+   const fromJar=(b,url=base+'/admin/')=>new Request(url,{headers:{cookie:[...b.jar].map(([k,v])=>k+'='+v).join('; ')}});
+   assert.deepEqual(await resolveNativeOperatorAssurance(fromJar(owner),env),{subject:actor,sessionId:newSession.session.id});
+   assert.equal(await resolveNativeOperatorAssurance(fromJar(visitor),env),null);
+   assert.equal(await resolveNativeOperatorAssurance(fromJar(owner,'https://other.example.test/admin/'),env),null);
+   assert.equal(await resolveNativeOperatorAssurance(new Request(base+'/admin/'),env),null);
    assert.equal(await count(DB,'operator_native_challenge'),0);
    assert.equal(await hasNativeOperatorProof(env,cfg,(await visitor.req('get-session')).data),false);
    assert.equal(await hasNativeOperatorProof(env,cfg,newSession,Date.now()+301_000),false);
@@ -92,8 +126,28 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    const id=crypto.randomUUID();await DB.prepare('INSERT INTO session(id,expiresAt,token,createdAt,updatedAt,userId) VALUES(?,?,?,?,?,?)').bind(id,Date.now()+30_000,crypto.randomUUID(),Date.now(),Date.now(),actor).run();
    rotated={...newSession,session:{...newSession.session,id}};
    assert.equal(await hasNativeOperatorProof(env,cfg,rotated),false);
+   // Mutate only this fixture's DB: independently revoke on email and password changes while the login cookie is still valid.
+   await DB.prepare('UPDATE user SET emailVerified=0 WHERE id=?').bind(actor).run();
+   assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
+   await DB.prepare('UPDATE user SET emailVerified=1 WHERE id=?').bind(actor).run();
+   assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
+   const otpEpoch=(await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(actor).first()).epoch;
+   await DB.prepare('UPDATE user SET twoFactorEnabled=0 WHERE id=?').bind(actor).run();
+   await DB.prepare('UPDATE user SET twoFactorEnabled=1 WHERE id=?').bind(actor).run();
+   assert.equal((await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(actor).first()).epoch,otpEpoch+2);
+   assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
+   const epoch=(await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(actor).first()).epoch;
+   const future=Date.now()+180000;t.mock.method(Date,'now',()=>future); // advance a synthetic OTP window, no wait or real device
+   owner=browser();assert.equal((await login(owner,actor)).data.twoFactorRedirect,true);
+   assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.totp()})).status,200);
+   newSession=(await owner.req('get-session')).data;
+   assert.equal(await hasNativeOperatorProof(env,cfg,newSession),true);
+   await DB.prepare("UPDATE account SET password=? WHERE providerId='credential' AND userId=?").bind(await hashPassword(crypto.randomUUID()+'!Q'),actor).run();
+   assert.equal((await owner.req('get-session')).data.user.id,actor);
+   assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
+   assert.equal((await DB.prepare('SELECT epoch FROM operator_native_subject WHERE user_id=?').bind(actor).first()).epoch,epoch+1);
    await DB.prepare('UPDATE operator_native_subject SET active=0 WHERE user_id=?').bind(actor).run();assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
    await DB.prepare('UPDATE operator_native_subject SET active=1 WHERE user_id=?').bind(actor).run();assert.equal(await hasNativeOperatorProof(env,cfg,newSession),false);
-   await owner.req('sign-out',{});assert.equal(await count(DB,'operator_native_proof'),0);
+   await owner.req('sign-out',{});assert.equal((await DB.prepare('SELECT COUNT(*) AS n FROM operator_native_proof WHERE session_id=?').bind(newSession.session.id).first()).n,0);
  });
 });
