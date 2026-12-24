@@ -3,8 +3,8 @@
     "id": "ST-01",
     "title": "Sign in & select workspace",
     "status": "SOURCE VERIFIED",
-    "route": "/desk/sign-in/ \u2192 /desk/home/",
-    "requirements": "REQ-091, 094, 115, 127 \u00b7 DEV-08",
+    "route": "/desk/sign-in/ → /desk/home/",
+    "requirements": "REQ-091, 094, 115, 127 · DEV-08",
     "goal": "Open the correct authorized Studio without treating customer registration as staff access.",
     "implementationBoundary": "Verified normal sign-in and workspace source; Google/provider callback and live trial are separate release checks. Workspace switching must re-key all cached data."
   },
@@ -13,16 +13,16 @@
     "title": "Studio overview",
     "status": "SOURCE VERIFIED",
     "route": "/desk/home/",
-    "requirements": "REQ-092, 096, 114, 115 \u00b7 DEV-09, 15",
-    "goal": "Prioritize today\u2019s bookings, proof decisions, and next actions instead of a decorative dashboard.",
+    "requirements": "REQ-092, 096, 114, 115 · DEV-09, 15",
+    "goal": "Prioritize today’s bookings, proof decisions, and next actions instead of a decorative dashboard.",
     "implementationBoundary": "Current native dashboard supports real client/project/gallery counts, search and project creation, not these expanded booking/stage metrics; this board adds those proposed elements. All values fictional."
   },
   {
     "id": "ST-03",
     "title": "Client directory",
     "status": "PARTIAL / GATED",
-    "route": "/desk/directory/ \u00b7 browser-local client tools",
-    "requirements": "REQ-092, 093, 096, 107 \u00b7 DEV-09",
+    "route": "/desk/directory/ · browser-local client tools",
+    "requirements": "REQ-092, 093, 096, 107 · DEV-09",
     "goal": "Find each client and their own projects without implicitly granting account access.",
     "implementationBoundary": "Normal desk has real client creation. Directory, archive/search and broader records are partial/conditional; no real contact or active access grant in the design."
   },
@@ -32,15 +32,15 @@
     "status": "PARTIAL / GATED",
     "route": "Proposed client detail within /desk/directory/",
     "requirements": "REQ-092, 093, 094, 101, 107, 109",
-    "goal": "Manage one client\u2019s information, project history and explicitly scoped access.",
+    "goal": "Manage one client’s information, project history and explicitly scoped access.",
     "implementationBoundary": "Workspace ownership and verified client approver must be independently authorized. Client-visible records exclude wholesale prices, team notes and unrelated projects."
   },
   {
     "id": "ST-05",
     "title": "Enquiries and booking pipeline",
     "status": "PARTIAL / GATED",
-    "route": "/desk/operations/ \u00b7 optional booking pilot",
-    "requirements": "DEV-09 \u00b7 REQ-096, 104, 107, 114",
+    "route": "/desk/operations/ · optional booking pilot",
+    "requirements": "DEV-09 · REQ-096, 104, 107, 114",
     "goal": "Manage enquiries as a compact production workflow without pretending lead records are confirmed bookings.",
     "implementationBoundary": "Optional operations/booking source exists; complete hosted booking, notifications, conflict and cancellation acceptance are still pending."
   },
@@ -48,8 +48,8 @@
     "id": "ST-06",
     "title": "Calendar and scheduling conflict",
     "status": "PARTIAL / GATED",
-    "route": "/desk/operations/ \u00b7 proposed integrated calendar",
-    "requirements": "DEV-09 \u00b7 REQ-096, 114",
+    "route": "/desk/operations/ · proposed integrated calendar",
+    "requirements": "DEV-09 · REQ-096, 114",
     "goal": "Show event functions, crew capacity and explicit booking conflicts before changing a commitment.",
     "implementationBoundary": "Fixture dates/people. Calendar and timezone UX proposed; no automatic cancellation or reassignment. Explain and require confirmation for conflict resolution."
   },
@@ -58,7 +58,7 @@
     "title": "Project queue",
     "status": "PARTIAL / GATED",
     "route": "/desk/home/ source; richer project queue proposed",
-    "requirements": "REQ-027, 092, 096, 107, 115 \u00b7 DEV-09",
+    "requirements": "REQ-027, 092, 096, 107, 115 · DEV-09",
     "goal": "See every authorized project, filter by deliverable/stage/date, and open the exact selected record.",
     "implementationBoundary": "Search/open/create currently tested on real /desk/home. Stage/filter/assigned-work integration is proposed and requires actual backend records."
   },
@@ -85,16 +85,16 @@
     "title": "Invitations and Save the Dates",
     "status": "PARTIAL / GATED",
     "route": "Proposed Studio Invitations area; browser-local studio-source/invites/",
-    "requirements": "REQ-027, 096, 103, 110, 111, 115, 116 \u00b7 DEV-11",
+    "requirements": "REQ-027, 096, 103, 110, 111, 115, 116 · DEV-11",
     "goal": "Track invitation websites, Save the Dates and print/static cards per client project.",
     "implementationBoundary": "Show only licensed and reviewed templates in the actual product. Design titles and sample details here are fictional wireframe placeholders."
   },
   {
     "id": "ST-11",
-    "title": "Invitation editor \u00b7 content and design",
+    "title": "Invitation editor · content and design",
     "status": "PARTIAL / GATED",
     "route": "Proposed actual Studio authoring route; original customer designs / browser-local Studio editor",
-    "requirements": "REQ-023, 027\u2013035, 090, 097, 099, 110, 116 \u00b7 DEV-04, 05",
+    "requirements": "REQ-023, 027–035, 090, 097, 099, 110, 116 · DEV-04, 05",
     "goal": "Let studio designers edit real fields, sections, ceremony counts and motion without flattening the template.",
     "implementationBoundary": "All controls proposed at product level; actual per-template parity, optional effects and sections must be tested. Duplication starts hidden and gets new ID; hidden content excluded from guest navigation; drafts and publishing remain distinct."
   },
@@ -103,7 +103,7 @@
     "title": "Static invitation and stationery editor",
     "status": "PARTIAL / GATED",
     "route": "Browser-local studio-source/invites/; hosted exact proof path pending",
-    "requirements": "DEV-11 \u00b7 REQ-103, 110, 111, 112, 121",
+    "requirements": "DEV-11 · REQ-103, 110, 111, 112, 121",
     "goal": "Create professional printable JPG/PNG/PDF cards using editable name, date, photo and approved layout.",
     "implementationBoundary": "Local stationery workflow exists; high-resolution/print final export claims require actual approved version, rights and lab specification. No actual downloaded artwork in this wireframe."
   },
@@ -120,8 +120,8 @@
     "id": "ST-14",
     "title": "Gallery list & contact sheet",
     "status": "SOURCE VERIFIED",
-    "route": "/desk/ \u00b7 private native proof service",
-    "requirements": "DEV-10, DEV-12 \u00b7 REQ-023, 092, 093, 097, 109",
+    "route": "/desk/ · private native proof service",
+    "requirements": "DEV-10, DEV-12 · REQ-023, 092, 093, 097, 109",
     "goal": "Choose exact authorized project and gallery, browse proof photographs and see current revision.",
     "implementationBoundary": "Actual normal /desk and contact sheet verified native synthetic with D1/R2 and scope revocation. Gallery filtering and selection badges beyond existing contact sheet are proposed extensions."
   },
@@ -130,7 +130,7 @@
     "title": "Import photos & recover interrupted uploads",
     "status": "SOURCE VERIFIED",
     "route": "/desk/ import workflows, proof allowance guarded",
-    "requirements": "DEV-12 \u00b7 LIVE-03, LIVE-04, DEV-20",
+    "requirements": "DEV-12 · LIVE-03, LIVE-04, DEV-20",
     "goal": "Keep originals, import only allowed proofs, show each failure and a retry without creating duplicate files.",
     "implementationBoundary": "Native synthetic upload/preview failure recovery and quota gate exist. Camera and real network testing are separate. Batch counters and progress here are illustrative."
   },
@@ -138,8 +138,8 @@
     "id": "ST-16",
     "title": "Couple/family selection and retouching",
     "status": "PARTIAL / GATED",
-    "route": "/review/ \u00b7 scoped paid bearer; owner-eval route separately gated",
-    "requirements": "DEV-10, DEV-12 \u00b7 REQ-097, 098, 099, 100, 109",
+    "route": "/review/ · scoped paid bearer; owner-eval route separately gated",
+    "requirements": "DEV-10, DEV-12 · REQ-097, 098, 099, 100, 109",
     "goal": "Compare permitted photos, separate family suggestions from final selection, approve exact file IDs.",
     "implementationBoundary": "Normal paid proof review/selection locally tested; private owner-evaluation requires exact marked authenticated review and server gate. No real client share. Family suggestions cannot become couple approval."
   },
@@ -148,7 +148,7 @@
     "title": "Approved selection & handoff into Album",
     "status": "PARTIAL / GATED",
     "route": "/desk/ approval export; /desk/album/ capability-gated",
-    "requirements": "DEV-12, DEV-13 \u00b7 REQ-097, 099, 100, 107",
+    "requirements": "DEV-12, DEV-13 · REQ-097, 099, 100, 107",
     "goal": "Pass exact frozen approved original IDs to album layout without losing selected files or retouch notes.",
     "implementationBoundary": "Native export/frozen selection exists; album editor requires readiness and exact current approval. Original files remain local until explicitly permitted. Never reconstruct missing photos."
   },
@@ -156,8 +156,8 @@
     "id": "ST-18",
     "title": "Album spread editor",
     "status": "PARTIAL / GATED",
-    "route": "/desk/album/ \u00b7 local original matching, hosted integration default-off",
-    "requirements": "DEV-13 \u00b7 REQ-097, 098, 099, 110, 112, 121",
+    "route": "/desk/album/ · local original matching, hosted integration default-off",
+    "requirements": "DEV-13 · REQ-097, 098, 099, 110, 112, 121",
     "goal": "Design unique cover, single pages and different two-page spreads from the approved photo pool.",
     "implementationBoundary": "Browser-local spread editor/layout and original matching exist; hosted capability depends on integrated readiness and appropriate permissions. Draft collaboration, precise comments and print-grade delivery require independent verification."
   },
@@ -166,7 +166,7 @@
     "title": "Private album proof and revision feedback",
     "status": "PARTIAL / GATED",
     "route": "/albums/ named recipient proof route; external review disabled for owner eval",
-    "requirements": "DEV-14 \u00b7 REQ-097, 098, 099, 100, 109",
+    "requirements": "DEV-14 · REQ-097, 098, 099, 100, 109",
     "goal": "Review the actual frozen album proof by spread with precise comments, change request or approval.",
     "implementationBoundary": "Named album proof path is default-off/gated; external shares for owner evaluation disabled. This visual shows desired client review, not a working hosted public proof."
   },
@@ -175,7 +175,7 @@
     "title": "Album output, PDF proof & delivery",
     "status": "PARTIAL / GATED",
     "route": "Album local PDF and lab planning; hosted screen proof gating",
-    "requirements": "DEV-13, DEV-14 \u00b7 REQ-099, 105, 108, 112",
+    "requirements": "DEV-13, DEV-14 · REQ-099, 105, 108, 112",
     "goal": "Generate approved-version outputs and show real lab specifications rather than promise any print format.",
     "implementationBoundary": "Existing local PDF/screenshots are not proof of final print quality. Do not expose client originals, pass or payments beyond approved rights."
   },
@@ -184,7 +184,7 @@
     "title": "Live Photos event setup and operating mode",
     "status": "PARTIAL / GATED",
     "route": "/desk/events/ optional release source; capture/processing local",
-    "requirements": "LIVE-01, 02, 04 \u00b7 DEV-16\u201319, DEV-24\u201326",
+    "requirements": "LIVE-01, 02, 04 · DEV-16–19, DEV-24–26",
     "goal": "Choose verified local, hybrid or laptop-free source path with consent and cost guardrails.",
     "implementationBoundary": "Modes are requirements, not certified hardware. Camera cannot be promised to upload directly to R2. Secure supported gateway, device heartbeat, exact event context and free/paid authorization required."
   },
@@ -193,7 +193,7 @@
     "title": "Event-day capture console",
     "status": "PARTIAL / GATED",
     "route": "Local capture ledger / optional hosted release; proposed integrated console",
-    "requirements": "LIVE-02\u201305, 13 \u00b7 DEV-16, 19, 20, 25, 26",
+    "requirements": "LIVE-02–05, 13 · DEV-16, 19, 20, 25, 26",
     "goal": "Monitor actual capture, verified storage, processing, release and exceptions separately.",
     "implementationBoundary": "Live operational data illustrated, not measured. Local capture and synthetic recovery exist; end-to-end physical hardware/network and laptop-free delivery remain unverified."
   },
@@ -202,7 +202,7 @@
     "title": "Processing, consent & manual release",
     "status": "PARTIAL / GATED",
     "route": "Synthetic processing/release adapters; real biometric off",
-    "requirements": "LIVE-05, 07\u201312 \u00b7 DEV-18\u201324",
+    "requirements": "LIVE-05, 07–12 · DEV-18–24",
     "goal": "Keep indexing, candidate matches, consent, manual review and guest release separate.",
     "implementationBoundary": "Model weights/licensing and consent/ground-truth accuracy not accepted. Manual alternatives remain usable without a selfie."
   },
@@ -211,16 +211,16 @@
     "title": "Guest QR & access administration",
     "status": "PARTIAL / GATED",
     "route": "/desk/events/ optional; guest route requires separate grant",
-    "requirements": "LIVE-05, 06, 07, 10, 11, 12 \u00b7 DEV-22, 23",
+    "requirements": "LIVE-05, 06, 07, 10, 11, 12 · DEV-22, 23",
     "goal": "Prepare event-scoped QR, private access and expiry settings with clear release controls.",
     "implementationBoundary": "No live QR, link, biometric query or public release created. Actual QR and release settings depend on entitlement, consent and reviewed routes."
   },
   {
     "id": "ST-25",
-    "title": "Guest photo access \u00b7 manual first",
+    "title": "Guest photo access · manual first",
     "status": "PROPOSED",
     "route": "Proposed scoped event guest portal; no live QR",
-    "requirements": "LIVE-06\u201312 \u00b7 DEV-21\u201323",
+    "requirements": "LIVE-06–12 · DEV-21–23",
     "goal": "Let a guest access only authorized photos; use a manual route without requiring a selfie.",
     "implementationBoundary": "Depicts intended guest UX; actual physical-device, authorization, face accuracy and consent withdrawal must pass independent field tests."
   },
@@ -228,8 +228,8 @@
     "id": "ST-26",
     "title": "Team roles & project assignments",
     "status": "PARTIAL / GATED",
-    "route": "/desk/operations/ staff source optional \u00b7 platform approval boundary",
-    "requirements": "REQ-093, 094, 109, 127 \u00b7 DEV-08, 09",
+    "route": "/desk/operations/ staff source optional · platform approval boundary",
+    "requirements": "REQ-093, 094, 109, 127 · DEV-08, 09",
     "goal": "Show only authorized staff controls, project-scoped assignment and revocation consequences.",
     "implementationBoundary": "Platform-only creation and purchase/approved evaluation boundary remain. Delegation scope and operator authority require approved policy; never imply arbitrary team member creation."
   },
@@ -247,7 +247,7 @@
     "title": "Usage, allowance, plans and platform billing",
     "status": "PARTIAL / GATED",
     "route": "/desk/ quota usage, proposed Studio billing UI",
-    "requirements": "REQ-104, 105, 106, 112, 123 \u00b7 DEV-15, LIVE-04, DEV-25",
+    "requirements": "REQ-104, 105, 106, 112, 123 · DEV-15, LIVE-04, DEV-25",
     "goal": "Show verifiable storage and limits, expiry, reservations, and payer-only platform obligations.",
     "implementationBoundary": "Owner approved example 7-day 1 GB/100-photo limited evaluation; actual counters from server only. Do not promise unlimited or a charge. Studio own retail client pricing remains separate from platform billing."
   },
@@ -265,7 +265,7 @@
     "title": "Project delivery, hosting and handover",
     "status": "PARTIAL / GATED",
     "route": "Proposed delivery/custody queue; approved export/source boundaries",
-    "requirements": "REQ-102, 105, 107\u2013109, 113, 119\u2013120",
+    "requirements": "REQ-102, 105, 107–109, 113, 119–120",
     "goal": "Deliver only approved versions, preserve paid site terms and transfer exact scoped custody when accepted.",
     "implementationBoundary": "Controlled transfer/continuity proposed; actual payment/publication, retention and handover rules separately verified. Archiving is not deletion or cancellation of paid guest hosting."
   },
@@ -283,18 +283,26 @@
     "title": "Event cost estimate and quote",
     "status": "PARTIAL / GATED",
     "route": "/desk/costing/ optional; proposed reviewed cost and quote flow",
-    "requirements": "DEV-15, DEV-25 \u00b7 LIVE-04, REQ-104, 106",
+    "requirements": "DEV-15, DEV-25 · LIVE-04, REQ-104, 106",
     "goal": "Estimate actual storage/compute/transfer/support before accepting a live-photo booking.",
     "implementationBoundary": "Costing pilot/source exists; actual market pricing, provider usage, storage/biometric costs and retail pricing require real reviewed inputs."
   },
   {
     "id": "ST-33",
-    "title": "Mobile first \u00b7 four core journeys",
-    "status": "PROPOSED"
+    "title": "Mobile first · four core journeys",
+    "status": "PROPOSED",
+    "route": "Cross-cutting mobile compositions for normal Studio /desk/home/, /desk/, proposed invitation and scoped album review; no new route.",
+    "requirements": "UX-01.C, D, E, F, H; REQ-115, REQ-118; Phase 0 experience §08",
+    "goal": "Show the four core Studio journeys on a narrow viewport with context and primary actions prioritized.",
+    "implementationBoundary": "Existing normal /desk/home and /desk were tested at five widths in synthetic native evidence. The additional mobile navigation, invitation editor and album review patterns are proposed; preserve explicit access, keyboard and 44px touch targets. No deployed feature assumed."
   },
   {
     "id": "ST-34",
     "title": "Shared failure, empty and recovery states",
-    "status": "PROPOSED"
+    "status": "PROPOSED",
+    "route": "Cross-cutting applicable loading, empty, network, validation, denied, stale/conflict, quota, provider-pending and no-match states; no new route.",
+    "requirements": "UX-01.A, C, D, E, F, I; REQ-028, REQ-031, REQ-036, REQ-099, REQ-105, REQ-109; LIVE-02–LIVE-13; Phase 0 experience §08",
+    "goal": "Present an honest recoverable next action for every applicable failure state without losing entered work or creating misleading success.",
+    "implementationBoundary": "These are wireframe state examples, not executed formal acceptance tests. Verify server-backed authorization, retry, saving, revocation, quota, provider and guest outcomes for each actual surface."
   }
 ]
