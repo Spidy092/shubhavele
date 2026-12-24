@@ -65,6 +65,7 @@
 .studio-link-list li{margin-top:.55rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
 .studio-link-list a{min-height:44px;display:inline-flex;align-items:center}
 .studio-product-actions>div{border-top:1px solid var(--line);padding-top:1rem}
+a[href="/product-readiness/"]{display:inline-flex;align-items:center;min-height:24px}
 .studio-footer{border-top:1px solid var(--line);padding-block:1rem;color:var(--muted);font-size:.9rem}
 @media(max-width:760px){.studio-layout{grid-template-columns:minmax(0,1fr)}.studio-side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:440px){.studio-side,.studio-fields{grid-template-columns:minmax(0,1fr)}.studio-header-row{gap:.15rem}.studio-nav a,.studio-nav button{padding-inline:.2rem}.studio-card{padding:.85rem}.studio-add-section{grid-template-columns:minmax(0,1fr)}.studio-wrap{width:calc(100% - 1.25rem)}}

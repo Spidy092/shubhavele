@@ -17,11 +17,14 @@ function preview() {
   for (const label of form.querySelectorAll('[data-for]')) {
     const input = label.querySelector('input');
     label.hidden = input.disabled = !label.dataset.for.split(' ').includes(action);
-    const copying = action === 'draft' && field('source').value !== '' && input.name !== 'source';
+    const copying = action === 'draft' && field('source').value.trim() !== '' && input.name !== 'source';
     if (copying && label.dataset.for === 'draft') input.disabled = true;
     input.required = !input.disabled && !['subscriptionDays','source'].includes(input.name);
   }
-  const match = state?.events.find(row=>row.target === field('target').value);
+  const rawTarget = field('target').value.trim();
+  const lookupTarget = action === 'renew' ? 'site:' + rawTarget :
+    ['subscribe','cancel','suspend','restore'].includes(action) ? 'account:' + rawTarget : rawTarget;
+  const match = rawTarget ? state?.events.find(row=>row.target === lookupTarget) : undefined;
   $('summary').textContent = match ? match.action + ' · ' + describe(match) :
     action === 'renew' ? 'Extends the original purchased term. Expired links will become public again.' : '';
   form.querySelector('button').disabled = busy || !state;
@@ -61,6 +64,8 @@ form.addEventListener('submit',event=>{
   event.preventDefault();
   if (!state || busy) return;
   const data=Object.fromEntries(new FormData(form));
+  data.target = data.target.trim();
+  if ("source" in data) data.source = data.source.trim();
   for(const name of ['days','amountPaisa','subscriptionDays','generation'])
     if(name in data)data[name]=data[name] ? Number(data[name]) : null;
   void request({...data,expected:state.sequence});

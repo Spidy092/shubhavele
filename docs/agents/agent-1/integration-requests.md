@@ -29,3 +29,7 @@ Agent 1 requests and implements the DEV-07 overview extension under the same rea
 REQ-105 local account controls use {action:"suspend",target:"customer",expected:5,reason:"Fixture hold"} or action "restore" under separate operation scopes. Response {sequence:6,terms:{...}}. Suspend preserves the fixed deadline and blocks extensions. Restore after expiry and invalid transitions return 409. Verify status, deadline, independent hosting and operator scope. These are synthetic controls only. No Studio access decision is inferred.
 
 Local commerce implementation 25ba631 passed the documented fixtures. REQ-025 rerun with Studio b0a344c passed 30 checks including scoped identity, activation, revocation and operations. Hosted verification and independent review remain open.
+
+## Agent 3 independent retest
+
+Agent 1 requests regression verification of A3-DEF-002, 006, 007, 008, 009 and 010. Corrected commit references, commands, and local results are in [audit remediation](../../phase0/evidence/agent-3-audit-remediation.md). Hosted staging verification follows authorized Release Ops deployment.

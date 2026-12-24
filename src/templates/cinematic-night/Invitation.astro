@@ -11,7 +11,7 @@ const shortDate = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday:'s
 html, body { overflow-x: clip; } .cinema :focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }</style>
 <div class="cinema" data-invitation data-wedding data-date={date}>
   <a class="cn-skip" href="#details">Skip to wedding details</a>
-  <audio data-audio data-music-autoplay="once" src="/audio/bollywood-romance.mp3" preload="metadata" loop></audio>
+  <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
   <button class="cn-music" type="button" data-music data-music-icon aria-label="Play music" aria-pressed="false" hidden>♪</button>
   <main>
     <section class="cn-hero" aria-labelledby="cn-title">

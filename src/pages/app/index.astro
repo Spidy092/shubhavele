@@ -1,5 +1,5 @@
 ---
-import { resolvePublicBuild, customerPrimaryOrigin } from '../../lib/public-site-target.mjs';
+import { resolvePublicBuild, customerPrimaryOrigin, STAGING_TARGET } from '../../lib/public-site-target.mjs';
 import LocalPrivacyChoices from '../../components/LocalPrivacyChoices.astro';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
@@ -28,7 +28,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <div class="studio-wrap studio-header-row">
         <a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a>
         <nav aria-label="Studio" class="studio-nav">
-          <a href="/product-readiness/">Availability</a>
+          {publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}
           <button type="button" data-action="account" id="show-account" hidden>Account</button>
           <button type="button" data-action="sign-out" id="sign-out" hidden>Sign out</button>
         </nav>
@@ -326,7 +326,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
         </section>
       </div>
     </main>
-    <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p><a href="/product-readiness/">Availability</a></footer>
+    <footer class="studio-wrap studio-footer"><p>Shubhavele invitation studio</p>{publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}</footer>
     <LocalPrivacyChoices surface="customer-editor" />
   </body>
 </html>

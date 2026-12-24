@@ -8,15 +8,20 @@ interface Props {
 }
 
 const layouts = import.meta.glob<AstroComponentFactory>(
-  '../../templates/*/Invitation.astro',
+  [
+    '../../templates/*/Invitation.astro',
+    '!../../templates/mallige-morning/Invitation.astro',
+    '!../../templates/woodland-birthday/Invitation.astro',
+  ],
   { eager: true, import: 'default' },
 );
 
 export function getStaticPaths() {
-  return templates.map((template) => ({
-    params: { id: template.id },
-    props: { template },
-  }));
+  return templates.filter(({ id }) => !['mallige-morning', 'woodland-birthday'].includes(id))
+    .map((template) => ({
+      params: { id: template.id },
+      props: { template },
+    }));
 }
 
 const { template } = Astro.props;
