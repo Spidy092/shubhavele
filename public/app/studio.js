@@ -563,7 +563,7 @@ const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const createMemory = new Map();
 let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
 let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
-let scopeMask=null, scopeCheck=null;
+let scopeMask=null, scopeCheck=null, scopeEpoch=0;
 const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id : null;
 // On return to an ordinary signed-in dashboard, protect the previous account
 // while checking the current cookie. A same-account return keeps unsaved input
@@ -578,7 +578,7 @@ function scopeControls() {
   if(!$('customer-scope-check')){
     const box=element('div','','studio-notice');box.id='customer-scope-check';box.hidden=true;
     const note=element('p');note.id='customer-scope-status';note.setAttribute('role','status');box.append(note);
-    const retry=element('button','Retry account check','studio-button');retry.type='button';retry.id='customer-scope-retry';retry.hidden=true;retry.addEventListener('click',()=>void revalidateDashboardScope());box.append(retry);$('studio-boot').after(box);
+    const retry=element('button','Retry account check','studio-button');retry.type='button';retry.id='customer-scope-retry';retry.hidden=true;retry.addEventListener('click',()=>void revalidateDashboardScope({renew:true}));box.append(retry);$('studio-boot').after(box);
   }
   return {box:$('customer-scope-check'),note:$('customer-scope-status'),retry:$('customer-scope-retry')};
 }
@@ -595,29 +595,37 @@ function unmaskCustomerScope(restoreFocus=true) {
   }
   show($('customer-scope-check'),false);
 }
-async function revalidateDashboardScope() {
+async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
-  if(scopeCheck)return scopeCheck;
+  if(renew)scopeEpoch++;
+  const epoch=scopeEpoch;
+  if(scopeCheck?.epoch===epoch)return scopeCheck.promise;
   maskCustomerScope();
+  const current=()=>epoch===scopeEpoch&&verifiedOwner()===owner;
   const job=(async()=>{
     try{
       const result=await api('/api/auth/get-session');
-      if(verifiedOwner()!==owner){unmaskCustomerScope(false);return false;}
+      if(epoch!==scopeEpoch)return false;
+      if(!current()){unmaskCustomerScope(false);return false;}
       if(result?.user?.id===owner&&result.user.emailVerified===true){unmaskCustomerScope(true);return true;}
       clearCustomerDraftView();show($('workspace'),false);unmaskCustomerScope(false);
-      await loadSession(result??null);tell('status','Your account changed. Only the current account is shown.');return false;
+      await loadSession(result??null);if(epoch===scopeEpoch)tell('status','Your account changed. Only the current account is shown.');return false;
     }catch(error){
-      if(verifiedOwner()!==owner){unmaskCustomerScope(false);return false;}
-      if(error instanceof ApiError&&error.status===401){clearCustomerDraftView();show($('workspace'),false);unmaskCustomerScope(false);await loadSession(null);tell('status','Sign in again to continue.');return false;}
+      if(epoch!==scopeEpoch)return false;
+      if(!current()){unmaskCustomerScope(false);return false;}
+      if(error instanceof ApiError&&error.status===401){clearCustomerDraftView();show($('workspace'),false);unmaskCustomerScope(false);await loadSession(null);if(epoch===scopeEpoch)tell('status','Sign in again to continue.');return false;}
       const {box,note,retry}=scopeControls();note.textContent='Could not verify your account. Your previous work is kept hidden until the check succeeds.';retry.hidden=false;show(box,true);return false;
     }
-  })();scopeCheck=job;
-  try{return await job;}finally{if(scopeCheck===job)scopeCheck=null;}
+  })();scopeCheck={epoch,promise:job};
+  try{return await job;}finally{if(scopeCheck?.promise===job)scopeCheck=null;}
 }
-function dashboardScopeEvent(){if(verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry)void revalidateDashboardScope();}
+const ordinaryVerifiedDashboard=()=>verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry;
+function dashboardScopeEvent(){if(ordinaryVerifiedDashboard())void revalidateDashboardScope({renew:true});}
+function dashboardScopePause(){if(ordinaryVerifiedDashboard()){scopeEpoch++;maskCustomerScope();}}
 window.addEventListener('focus',dashboardScopeEvent);
+window.addEventListener('pagehide',dashboardScopePause);
 window.addEventListener('pageshow',event=>{if(event.persisted)dashboardScopeEvent();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dashboardScopeEvent();else if(verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry)maskCustomerScope();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dashboardScopeEvent();else dashboardScopePause();});
 function newCreateIntentId() {
   const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
   const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
@@ -737,7 +745,7 @@ async function loadInvites() {
     state.invites=items; inviteListStatus='ready'; renderInvites(); return true;
   } catch(error) {
     if (owner!==verifiedOwner()||generation!==inviteListRequest)return false;
-    if(error?.data?.error==='invitation_account_changed'||error?.status===401){state.invites=[];maskCustomerScope();void revalidateDashboardScope();}
+    if(error?.data?.error==='invitation_account_changed'||error?.status===401){state.invites=[];maskCustomerScope();void revalidateDashboardScope({renew:true});}
     inviteListStatus='error';renderInvites();throw error;
   }
 }
@@ -800,6 +808,7 @@ async function createInvite(event) {
   let pending=pendingCreate(owner);
   const templateId=pending?.templateId||plain(getForm(event.currentTarget).templateId);
   if(!pending&&!state.templates.some(t=>t.id===templateId))return;
+  const createFocused=document.activeElement===$('create-submit');
   createInFlight=true;createNotice='Checking this draft attempt…';clearNotices();renderTemplateSelect();
   try {
     if(state.uploading||!(await ensureSaved())||!sameOwner()){createNotice=pending?'Finish saving the open invitation, then check this same draft attempt.':'Finish saving the open invitation before starting a new draft.';return;}
@@ -826,7 +835,7 @@ async function createInvite(event) {
     if(!sameOwner())return;
     // A readback may refresh the list, but never guess which draft belongs to
     // this attempt. Only a receipt for the same stable intent resolves it.
-    if(pending){const verified=await revalidateDashboardScope();if(verified&&sameOwner()){try{await loadInvites();}catch{/* inline list retry */}}}
+    if(pending){const verified=await revalidateDashboardScope({renew:true});if(verified&&sameOwner()){try{await loadInvites();}catch{/* inline list retry */}}}
     if(!sameOwner())return;
     const code=plain(error?.data?.error);
     createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
@@ -834,7 +843,7 @@ async function createInvite(event) {
       :'This draft attempt could not be confirmed. Check and open the same draft to recover it; this will not start another.';
   }finally{
     createInFlight=false;
-    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();}
+    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();if(createFocused&&pendingCreate(owner)&&!$('create-submit').disabled&&(document.activeElement===document.body||document.activeElement===$('create-submit')))$('create-submit').focus({preventScroll:true});}
     else {createNotice='';renderTemplateSelect();}
   }
 }
