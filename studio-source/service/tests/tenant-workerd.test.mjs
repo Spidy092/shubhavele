@@ -381,4 +381,25 @@ test('owner calendar serializes overlapping crew, retains terms and custody thro
   assert.equal(history[0].reason,'Changed plans');
   assert.ok(history.every(x=>x.details.terms===body.terms && x.projectId===project.id));
   await req(base+'/'+key,{who:'staff',expected:404});
+  await save('empty',{...body,crew:[]},400);
+  await save('bad-zone',{...body,timeZone:'Not/AZone'},400);
+  const overnight={...body,starts:ends+3600000,ends:ends+86400000,timeZone:'Asia/Kolkata'};
+  const night=await save('night',overnight,201);
+  assert.equal(night.details.timeZone,'Asia/Kolkata');
+  await save('night',overnight,409);
+  // Simulate a dense week without hundreds of HTTP round trips.
+  await db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<101)
+    INSERT INTO photo_booking_history(studio_id,project_id,booking_id,revision,state,starts,ends,crew,details,actor)
+    SELECT ?,?,'entry-'||n,1,'enquiry',?,?, '[]','{"ceremony":"Sample"}','fixture-alice' FROM seq`)
+    .bind(id,project.id,starts,ends).run();
+  const firstPage=await req(calendar,{who}),secondPage=await req(calendar+'&offset=100',{who});
+  assert.equal(firstPage.length,100);
+  assert.equal(new Set([...firstPage,...secondPage].map(r=>r.id)).size,103);
+  await db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<103)
+    INSERT INTO photo_booking_history(studio_id,project_id,booking_id,revision,state,starts,ends,crew,details,actor)
+    SELECT ?,?,'entry-1',n,'enquiry',?,?, '[]','{"ceremony":"Sample"}','fixture-alice' FROM seq`)
+    .bind(id,project.id,starts,ends).run();
+  const revisions=await req(base+'/entry-1',{who});
+  assert.equal(revisions.length,100);
+  assert.deepEqual((await req(base+'/entry-1?before='+revisions.at(-1).revision,{who})).map(r=>r.revision),[3,2,1]);
 });

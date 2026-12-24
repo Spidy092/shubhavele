@@ -170,5 +170,602 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path){if(request.method!=='GET')return null;const pair={'/desk/':['text/html',html],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
+export function deskPage(request,path,enabled=false){if(request.method!=='GET')return null;const pair={...(enabled?officePages:{}),'/desk/':['text/html',enabled?html.replace('</header>','<a href="/desk/operations/">Studio access & calendar</a></header>'):html],'/desk/client.js':['application/javascript',js],'/desk/style.css':['text/css',css]}[path];if(!pair)return null;
 return new Response(pair[1],{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
+
+function studioOffice() {
+  const $ = (id) => document.getElementById(id),
+    root = $("office"),
+    status = $("message");
+  let studio = "",
+    session,
+    busy = false,
+    epoch = 0;
+  const say = (text) => (status.textContent = text);
+  const node = (tag, text) => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    return e;
+  };
+  function button(parent, label, run) {
+    const el = node("button", label);
+    el.type = "button";
+    el.onclick = () => act(run);
+    parent.append(el);
+    return el;
+  }
+  async function api(url, body, method = body ? "POST" : "GET") {
+    const generation = epoch;
+    const res = await fetch("/api/" + url, {
+      method,
+      cache: "no-store",
+      redirect: "error",
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(session && url!=="session"?{"x-studio-context":encodeURIComponent(session.subject)}:{}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = res.status === 204 ? {} : await res.json();
+    if (generation !== epoch) throw Error("Access changed");
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403 || res.status === 404)
+        root.replaceChildren();
+      const conflicts = data.conflicts
+        ?.map((x) => x.ceremony + " · " + new Date(x.starts).toLocaleString())
+        .join(", ");
+      throw Error(
+        conflicts
+          ? "Staff conflict with " + conflicts + ". Change the time or crew."
+          : data.error || "Refresh access and retry.",
+      );
+    }
+    return data;
+  }
+  async function act(fn) {
+    if (busy) return;
+    busy = true;
+    root.inert = true;
+    say("Checking…");
+    const current = epoch;
+    try {
+      const msg = await fn();
+      if (current === epoch) say(msg || "");
+    } catch (e) {
+      if (current === epoch)
+        say(
+          e instanceof TypeError
+            ? "Connection lost. Refresh before repeating a change."
+            : e.message,
+        );
+    } finally {
+      if (current === epoch) {
+        root.inert = false;
+        busy = false;
+      }
+    }
+  }
+  function form(parent, markup, submit) {
+    const f = document.createElement("form");
+    f.innerHTML = markup;
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      act(() => submit(Object.fromEntries(new FormData(f))));
+    };
+    parent.append(f);
+    return f;
+  }
+  const mine = "studio-requests",
+    queue = "team/studio-requests";
+  async function intake() {
+    const list = await api(mine);
+    const area = $("requests");
+    area.replaceChildren(node("h2", "Studio access"));
+    if (list.length) {
+      const latest = list[0];
+      area.append(node("p", latest.name + " · " + latest.state));
+      if (latest.state === "pending") {
+        button(area, "Withdraw request", async () => {
+          await api(mine + "/" + latest.id, { state: "withdrawn" });
+          await intake();
+          return "Request withdrawn.";
+        });
+        return;
+      }
+      if (list.length>1) {
+        const previous=node("details",""); previous.append(node("summary","Application history"));
+        for(const row of list.slice(1)) previous.append(node("p",row.name+" · "+row.state+" · "+new Date(row.submittedAt*1000).toLocaleDateString()));
+        area.append(previous);
+      }
+      if (latest.state === "approved" && !session.studios.some(x=>x.id===latest.studioId))
+        area.append(
+          node(
+            "p",
+            "Use the private link from the team to activate your Studio. If it expired, ask the team for a replacement.",
+          ),
+        );
+    }
+    let target=area;
+    if(session.studios.length) {
+      target=node("details","");target.append(node("summary","Request another Studio"));area.append(target);
+    }
+    form(
+      target,
+      '<label>Studio name<input name="name" required maxlength="160"></label><button>Request Studio access</button>',
+      async (body) => {
+        await api(mine, body);
+        await intake();
+        return "Request received. The team will review your purchase.";
+      },
+    );
+  }
+  async function operator(after = 0) {
+    const [rows, spaces] = await Promise.all([
+      api(queue + "?after=" + after),
+      api("team/workspaces"),
+    ]);
+    const team = $("team");
+    team.replaceChildren(node("h2", "Purchase review"));
+    if (!rows.length) team.append(node("p", "No requests waiting."));
+    for (const row of rows) {
+      const block = node("section", "");
+      team.append(block);
+      block.append(
+        node("h3", row.name),
+        node("p", "Verified account · " + row.applicant),
+      );
+      const f = form(
+        block,
+        '<label>Verified purchase reference<input name="reference" required maxlength="200"></label><button>Approve purchase</button>',
+        async ({ reference }) => {
+          const prepared = await api("team/studios", {
+            purchaseReference: reference,
+            name: row.name,
+            ownerSubject: row.applicant,
+          });
+          await api(queue + "/" + row.id, {
+            state: "approved",
+            studioId: prepared.id,
+          });
+          await operator();
+          const panel = $("issue");
+          panel.replaceChildren(node("p", row.name + " · " + row.applicant));
+          button(panel, "Issue 24-hour link", async () => {
+            const result = await api(
+              "team/studios/" + prepared.id + "/activation",
+              { expectedGeneration: 0 },
+            );
+            const input = node("input", "");
+            input.readOnly = true;
+            input.setAttribute("aria-label", "Private activation link");
+            input.value = new URL(result.activationPath, location.origin).href;
+            panel.replaceChildren(input);
+            button(panel, "Hide link", () => panel.replaceChildren());
+            input.focus();
+            input.select();
+            return "Share privately with the verified owner. No message was sent.";
+          });
+          return "Purchase verified. Issue the link below.";
+        },
+      );
+      button(f, "Decline request", async () => {
+        await api(queue + "/" + row.id, { state: "declined" });
+        await operator();
+        return "Request declined.";
+      });
+    }
+    if (rows.length === 50)
+      button(team, "Next requests", () => operator(rows.at(-1).id));
+    if (after) button(team, "First requests", () => operator());
+    const controls = $("controls");
+    controls.replaceChildren(node("h2", "Workspace access"));
+    for (const s of spaces) {
+      const paused = s.revision % 2;
+      controls.append(node("p", s.name + " · " + s.owner));
+      button(
+        controls,
+        paused ? "Restore workspace" : "Suspend workspace",
+        async () => {
+          if (
+            !confirm(
+              (paused
+                ? "Restore eligible memberships for "
+                : "Suspend access and revoke review links and project invitations for ") +
+                s.name +
+                "?",
+            )
+          )
+            return;
+          await api("team/workspaces", {
+            studioId: s.id,
+            revision: s.revision,
+          });
+          await operator();
+          return "Workspace access updated.";
+        },
+      );
+    }
+  }
+  async function start() {
+    root.replaceChildren();
+    session = await api("session");
+    root.innerHTML =
+      '<div id="issue"></div><div class="row"><article id="team" hidden></article><article id="controls" hidden></article><article id="requests" hidden></article><article id="assigned" hidden></article></div><div id="workspace"></div>';
+    if (session.teamAdmin) {
+      $("team").hidden = $("controls").hidden = false;
+      await operator();
+    } else {
+      $("requests").hidden = false;
+      await intake();
+    }
+    const assigned = await api("assignments");
+    if (assigned.length) {
+      const box = $("assigned");
+      box.hidden = false;
+      box.append(node("h2", "My projects"));
+      for (const a of assigned) {
+        box.append(node("p", a.studio + " · " + (a.project||"Project invitation")));
+        if (!a.accepted)
+          button(box, "Accept project", async () => {
+            await api("assignments", { id: a.id });
+            await start();
+            return "Project accepted.";
+          });
+        else box.append(node("strong", "Assigned · view only"));
+      }
+    }
+    if (!session.studios.length) return;
+    const workspace = $("workspace");
+    workspace.innerHTML =
+      '<label>Workspace<select id="choose"></select></label><div id="planning"></div>';
+    for (const s of session.studios) $("choose").add(new Option(s.name, s.id));
+    if (session.studios.some((s) => s.id === studio))
+      $("choose").value = studio;
+    $("choose").onchange = () => act(plan);
+    await plan();
+  }
+  async function plan() {
+    studio = $("choose").value;
+    const area = $("planning");
+    area.replaceChildren();
+    const base = "studios/" + encodeURIComponent(studio) + "/",
+      grants = "assignments/" + encodeURIComponent(studio);
+    const [{ clients }, { projects }] = await Promise.all([
+      api(base + "clients"),
+      api(base + "projects"),
+    ]);
+    const staff = await api(grants).catch((e) => {
+      if (e.message !== "Not found") throw e;
+      return null;
+    });
+    if (!staff || staff.access==="staff") {
+      area.append(node("p", "Open Gallery delivery for your Studio work."));
+      return;
+    }
+    area.innerHTML = `<div class="row"><article><h2>Clients & projects</h2><form id="newclient"><label>New client<input name="name" required maxlength="160"></label><button>Add client</button></form>
+   <label>Client<select id="client"></select></label><form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button>Add project</button></form>
+   <label>Project<select id="project"></select></label></article>
+   <article id="crew"><h2>Project team</h2><p>Invite a verified account to view this project. Invitations expire after 24 hours.</p>
+   <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
+   <div class="row"><article><h2>Calendar</h2><label>View<select id="range"><option value="month">Monthly</option><option value="week">Week from date</option><option value="day">Daily</option><option value="upcoming">Next 90 days</option></select></label><label id="date-row" hidden>Start date<input id="date" type="date"></label><label id="month-row">Month<input id="month" type="month" required></label>
+   <label>Search ceremonies or projects<input type="search" id="search"></label><div id="agenda"></div>
+   <button id="more" hidden type="button">More ceremonies</button><button id="new" type="button">New ceremony</button></article><article id="editor"></article></div>`;
+    const select = (id, rows) =>
+      $(id).replaceChildren(...rows.map((x) => new Option(x.name, x.id)));
+    const client = $("client"),
+      project = $("project");
+    function people() {
+      $("people").replaceChildren();
+      for (const a of staff.assignments.filter(
+        (x) => x.projectId === project.value,
+      )) {
+        $("people").append(
+          node(
+            "p",
+            a.recipient +
+              " · " +
+              (a.accepted
+                ? "Accepted"
+                : a.created * 1000 + 86400000 <= Date.now()
+                  ? "Expired"
+                  : "Invited"),
+          ),
+        );
+        button($("people"), "Remove access", async () => {
+          await api(grants, { remove: a.id });
+          staff.assignments = staff.assignments.filter((x) => x.id !== a.id);
+          people();
+          return "Project access removed.";
+        });
+      }
+    }
+    function pick() {
+      select(
+        "project",
+        projects.filter((p) => p.clientId === client.value),
+      );
+      people();
+      $("newproject").querySelector("button").disabled = !client.value;
+      $("invite").querySelector("button").disabled = !project.value;
+    }
+    function submit(id, fn) {
+      $(id).onsubmit = (e) => {
+        e.preventDefault();
+        act(() => fn(Object.fromEntries(new FormData($(id)))));
+      };
+    }
+    submit("newclient", async (body) => {
+      const row = await api(base + "clients", body);
+      clients.push(row);
+      select("client", clients);
+      client.value = row.id;
+      pick();
+      $("newclient").reset();
+      return "Client saved.";
+    });
+    submit("newproject", async (body) => {
+      const p = await api(base + "projects", {
+        ...body,
+        clientId: client.value,
+      });
+      projects.push(p);
+      pick();
+      project.value = p.id;
+      people();
+      $("newproject").reset();
+      edit();
+      return "Project saved.";
+    });
+    submit("invite", async (body) => {
+      await api(grants, { ...body, projectId: project.value });
+      staff.assignments = (await api(grants)).assignments;
+      people();
+      $("invite").reset();
+      return "Invitation available in the recipient’s Studio desk.";
+    });
+    select("client", clients);
+    pick();
+    client.onchange = pick;
+    project.onchange = people;
+    const month = $("month"),
+      agenda = $("agenda"),
+      editor = $("editor");
+    const local = (ms) =>
+      new Date(ms - new Date(ms).getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    month.value = local(Date.now()).slice(0, 7);
+    let rows = [];
+    function render() {
+      agenda.replaceChildren();
+      for (const row of rows) {
+        const label =
+          row.details.ceremony +
+          " · " +
+          (projects.find((p) => p.id === row.projectId)?.name || "") +
+          " · " +
+          row.state;
+        if (!label.toLowerCase().includes($("search").value.toLowerCase()))
+          continue;
+        const day = node("section", "");
+        agenda.append(day);
+        day.append(
+          node(
+            "p",
+            wall(row.starts,row.details.timeZone).replace('T',' ')+' – '+wall(row.ends,row.details.timeZone).replace('T',' ')+' '+(row.details.timeZone||'local'),
+          ),
+        );
+        button(day, label, () => historyFor(row.id));
+      }
+      if (!agenda.children.length)
+        agenda.append(node("p", "No matching ceremonies in this period."));
+    }
+    $('date').value=local(Date.now()).slice(0,10);
+    async function calendar(more=false) {
+      const range=$('range').value;
+      $('date-row').hidden=!['week','day'].includes(range);
+      $('month-row').hidden=range!=='month';
+      const from=range==='upcoming'?new Date():new Date((range==='month'?month.value+'-01':$('date').value)+'T00:00');
+      if(!Number.isFinite(from.getTime()))throw Error('Choose a date.');
+      const to=new Date(from);
+      if(range==='month')to.setMonth(from.getMonth()+1);
+      else to.setDate(from.getDate()+({week:7,day:1,upcoming:90})[range]);
+      if(!more){rows=[];agenda.replaceChildren();}
+      const page=await api(base+'bookings?from='+from.getTime()+'&to='+to.getTime()+'&offset='+rows.length);
+      rows.push(...page);$('more').hidden=page.length<100;render();
+    }
+    $('range').onchange=$('date').onchange=()=>act(()=>calendar());
+    $('more').onclick=()=>act(()=>calendar(true));
+    month.onchange = () => act(calendar);
+    $("search").oninput = render;
+    async function historyFor(id) {
+      const history = await api(base + "bookings/" + id);
+      edit(history[0]);
+      const list = node("section", "");
+      editor.append(list, node("p", ""));
+      list.append(node("h3", "Booking history"));
+      function append(items) {
+        for (const r of items)
+          list.append(
+            node(
+              "p",
+              "#" +
+                r.revision +
+                " · " +
+                r.state +
+                " · " +
+                new Date(r.starts).toLocaleString() +
+                " · " +
+                r.actor +
+                (r.reason ? " · " + r.reason : ""),
+            ),
+          );
+        if (items.length === 100) {
+          const older = button(list, "Earlier changes", async () => {
+            const next = await api(
+              base + "bookings/" + id + "?before=" + items.at(-1).revision,
+            );
+            older.remove();
+            append(next);
+          });
+        }
+      }
+      append(history);
+    }
+    function wall(ms,zone){
+      let parts;
+      try {parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ms);}
+      catch {throw Error('Use a time zone such as Asia/Kolkata.');}
+      const t=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+      return t.year+'-'+t.month+'-'+t.day+'T'+t.hour+':'+t.minute;
+    }
+    function instant(value,zone){
+      const stamp=Date.parse(value+'Z'),candidates=new Set();
+      for(const sample of [stamp-86400000,stamp,stamp+86400000]){
+        const ms=stamp+sample-Date.parse(wall(sample,zone)+'Z');
+        if(wall(ms,zone)===value)candidates.add(ms);
+      }
+      if(candidates.size!==1)throw Error('The time is skipped or repeated in this zone. Choose an unambiguous time.');
+      return [...candidates][0];
+    }
+    function edit(row) {
+      const key = row?.id || crypto.randomUUID(),
+        path = base + "bookings/" + key;
+      editor.replaceChildren(
+        node("h2", row ? row.details.ceremony : "New ceremony"),
+      );
+      if (!projects.length) {
+        editor.append(node("p", "Create a client and project first."));
+        return;
+      }
+      if (row && ["cancelled", "delivered"].includes(row.state)) {
+        editor.append(node("p", "Booking " + row.state));
+        return;
+      }
+      const f = form(
+        editor,
+        `<label>Booking project<select name="projectId" required></select></label>
+       <label>Ceremony<input name="ceremony" required maxlength="160"></label>
+       <label>Event time zone<input name="timeZone" required></label><p></p><label>Starts<input name="starts" type="datetime-local" required></label>
+       <label>Ends<input name="ends" type="datetime-local" required></label>
+       <fieldset><legend>Photographers</legend></fieldset>
+       <label>Status<select name="state"></select></label>
+       <label>Location<input name="location"></label><label>Deliverables<input name="deliverables"></label>
+       <label>Agreed terms<input name="terms"></label><label>Internal notes<input name="notes"></label>
+       <button>Save ceremony</button>`,
+        async (data) => {
+          const starts=instant(data.starts,data.timeZone),ends=instant(data.ends,data.timeZone);
+          if (
+            ends <= starts ||
+            wall(starts,data.timeZone) !== data.starts ||
+            wall(ends,data.timeZone) !== data.ends
+          )
+            throw Error("Check the local start and end times.");
+          const crew = new FormData(f).getAll("crew");
+          if (data.state === "confirmed" && !crew.length)
+            throw Error("Choose a photographer.");
+          const body = {
+            ...data,
+            starts,
+            ends,
+            crew,
+            expectedRevision: row?.revision || 0,
+          };
+
+          const saved = await api(path, body);
+          $('range').value='month';
+          month.value = local(saved.starts).slice(0, 7);
+          $("search").value = "";
+          await calendar();
+          await historyFor(key);
+          return "Ceremony saved.";
+        },
+      );
+      f.querySelector("p").textContent = "Use the local time at the venue.";
+      f.elements.timeZone.value=Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const fields = f.elements;
+      for (const p of projects)
+        fields.projectId.add(
+          new Option(
+            p.name + " · " + clients.find((c) => c.id === p.clientId)?.name,
+            p.id,
+          ),
+        );
+      fields.projectId.value = row?.projectId || project.value;
+      fields.projectId.disabled = !!row;
+      for (const state of ["enquiry", "tentative", "confirmed"].slice(
+        row?.state === "confirmed" ? 2 : row?.state === "tentative" ? 1 : 0,
+      ))
+        fields.state.add(new Option(state, state));
+      for (const m of staff.members) {
+        const label = node(
+          "label",
+          m.subject === session.subject ? "Me" : m.subject,
+        );
+        const c = node("input", "");
+        c.type = "checkbox";
+        c.name = "crew";
+        c.value = m.subject;
+        c.checked = row
+          ? row.crew.includes(m.subject)
+          : m.subject === session.subject;
+        label.prepend(c);
+        f.querySelector("fieldset").append(label);
+      }
+      if (row) {
+        for (const [k, v] of Object.entries(row.details))
+          if (fields.namedItem(k)) fields.namedItem(k).value = v;
+        fields.starts.value = wall(row.starts,fields.timeZone.value);
+        fields.ends.value = wall(row.ends,fields.timeZone.value);
+        form(
+          editor,
+          '<label>Cancellation reason<input name="reason" required maxlength="500"></label><button>Cancel booking</button>',
+          async (data) => {
+            if (!confirm("Cancel this booking and release the crew?")) return;
+            await api(path, {
+              ...data,
+              state: "cancelled",
+              expectedRevision: row.revision,
+            });
+            await calendar();
+            await historyFor(key);
+            return "Booking cancelled.";
+          },
+        );
+        if (row.state === "confirmed")
+          button(editor, "Mark delivered", async () => {
+            if (!confirm("Record delivery and close this booking?")) return;
+            await api(path, {
+              state: "delivered",
+              expectedRevision: row.revision,
+            });
+            await calendar();
+            await historyFor(key);
+            return "Delivery recorded.";
+          });
+      }
+    }
+    $("new").onclick = () => {
+      edit();
+      editor.querySelector("input")?.focus();
+    };
+    edit();
+    await calendar();
+  }
+  function clear() {
+    epoch++;
+    busy = false;
+    root.replaceChildren();
+    session = null;
+    say("Refresh to verify access.");
+  }
+  window.addEventListener("pagehide", clear);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) act(start);
+  });
+  $("refresh").onclick = () => act(start);
+  act(start);
+}
+
+const officePages={
+ '/desk/operations/':['text/html',`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio access & calendar · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/operations.css"><main><small>SHUBHAVELE / STUDIO</small><h1>Studio desk</h1><nav><a href="/desk/">Gallery delivery</a> · <a href="/activate/team/">Team activation & recovery</a></nav><button id="refresh">Refresh access</button><p id="message" role="status"></p><div id="office"></div></main><script src="/desk/operations.js"></script></html>`],
+ '/desk/operations.js':['application/javascript','('+studioOffice.toString()+')();'],
+ '/desk/operations.css':['text/css',`a{color:#244b39;text-underline-offset:.2em}nav{margin-bottom:1em}article,fieldset,section,form,select,input{min-width:0;max-width:100%}main{overflow-wrap:anywhere}fieldset{border:1px solid #c4bdaf;margin:1em 0}input[type=checkbox]{display:inline;width:1.25em;min-height:1.25em;vertical-align:middle;margin-right:.7em;accent-color:#244b39}section{border-top:1px solid #c4bdaf;padding:1rem 0}button{max-width:100%;overflow-wrap:anywhere}button:hover{background:#163625}#message:not(:empty){background:#fffdf7;border-left:4px solid #714036;padding:12px}#message:empty,#issue:empty,.row:empty{display:none}#agenda{font-variant-numeric:tabular-nums}#agenda p{margin:0 0 .4rem}#workspace{margin-top:2rem}button:focus-visible,a:focus-visible{outline:3px solid #80344a;outline-offset:3px}`]
+};

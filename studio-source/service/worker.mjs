@@ -196,7 +196,7 @@ async function provision(db, actor, request, confirmPurchase) {
 async function studioRequests(db, actor, request, url, path, team) {
   const method = request.method;
   const operator = 'EXISTS (SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)';
-  const fields = 'id,name,state,submitted_at AS submittedAt,decided_at AS decidedAt';
+  const fields = 'id,name,state,submitted_at AS submittedAt,decided_at AS decidedAt,studio_id AS studioId';
   if (path.length === 0 && method === 'GET') {
     if (!team) return json(await all(db, `SELECT ${fields} FROM photo_studio_requests
       WHERE applicant=? ORDER BY id DESC LIMIT 20`, actor));
@@ -241,6 +241,66 @@ async function studioRequests(db, actor, request, url, path, team) {
 }
 
 // Owner-only scheduling pilot. Crew assignment conveys no access to the project.
+// Account-bound invitations never create a full Studio membership.
+async function operations(db, actor, request, parts, team) {
+  const get = request.method === 'GET';
+  if (!get && request.method !== 'POST') notFound();
+  const body = get ? null : await jsonBody(request);
+  if (team) {
+    if (parts.length !== 3) notFound();
+    if (get) return json(await all(db, `SELECT s.id,s.name,s.owner_subject AS owner,
+      COALESCE((SELECT MAX(revision) FROM photo_workspace_events e WHERE e.studio_id=s.id),0) AS revision
+      FROM photo_studios s JOIN photo_owner_activations a ON a.studio_id=s.id
+      WHERE a.used_at IS NOT NULL AND a.revoked_at IS NULL ORDER BY s.name,s.id`));
+    const current = version(body.revision,true);
+    const result = await first(db,`INSERT INTO photo_workspace_events(studio_id,revision,paused,actor)
+      SELECT s.id,?,?,? FROM photo_studios s JOIN photo_owner_activations a ON s.id=a.studio_id
+      WHERE s.id=? AND a.used_at IS NOT NULL AND a.revoked_at IS NULL
+      AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)
+      AND COALESCE((SELECT MAX(revision) FROM photo_workspace_events WHERE studio_id=s.id),0)=?
+      RETURNING revision`,current+1,(current+1)%2,actor,name(body.studioId,'studio'),actor,current);
+    if (!result) reject(409,'Refresh workspace status');
+    return json(result);
+  }
+  const valid = `revoked IS NULL AND (accepted IS NOT NULL OR created+86400>unixepoch())
+    AND EXISTS(SELECT 1 FROM photo_studio_memberships m WHERE m.subject=issuer
+      AND m.studio_id=photo_assignments.studio_id AND m.active=1)`;
+  if (parts.length===2) {
+    if (get) return json(await all(db,`SELECT id,accepted,
+      (SELECT name FROM photo_studios WHERE id=studio_id) AS studio,
+      CASE WHEN accepted IS NOT NULL THEN (SELECT name FROM photo_projects p WHERE p.id=project_id AND p.studio_id=photo_assignments.studio_id) END AS project
+      FROM photo_assignments WHERE recipient=? AND ${valid}`,actor));
+    const accepted = await first(db,`UPDATE photo_assignments SET accepted=unixepoch()
+      WHERE id=? AND recipient=? AND accepted IS NULL AND ${valid} RETURNING id`,version(body.id),actor);
+    return json(accepted ?? notFound());
+  }
+  if(parts.length!==3) notFound();
+  const studio = parts[2];
+  const owner = `EXISTS(SELECT 1 FROM photo_studios s WHERE s.id=? AND s.owner_subject=? AND ${member('s.id')})`;
+  const args = [studio,actor,actor];
+  if(!await first(db,`SELECT 1 WHERE ${owner}`,...args)) {
+    if(get){await requireMembership(db,studio,actor);return json({access:'staff'});}
+    notFound();
+  }
+  if(get) return json({
+    members:await all(db,`SELECT subject FROM photo_studio_memberships WHERE studio_id=? AND active=1 AND ${owner}`,studio,...args),
+    assignments:await all(db,`SELECT id,recipient,project_id AS projectId,accepted,created FROM photo_assignments
+      WHERE studio_id=? AND revoked IS NULL AND ${owner}`,studio,...args)
+  });
+  if(body.remove) {
+    const row=await first(db,`UPDATE photo_assignments SET revoked=unixepoch()
+      WHERE id=? AND studio_id=? AND revoked IS NULL AND ${owner} RETURNING id`,version(body.remove),studio,...args);
+    return json(row ?? notFound());
+  }
+  const recipient=subject(body.recipient);
+  if(recipient===actor) reject(400,'Select another account');
+  const row=await first(db,`INSERT INTO photo_assignments(studio_id,project_id,recipient,issuer)
+    SELECT studio_id,id,?,? FROM photo_projects WHERE studio_id=? AND id=? AND ${owner}
+    ON CONFLICT DO NOTHING RETURNING id`,recipient,actor,studio,name(body.projectId,'project'),...args);
+  if(!row) reject(409,'Check the project and remove any prior invitation first');
+  return json(row,201);
+}
+
 async function bookings(db, actor, request, url, studio, id) {
   const authority = `EXISTS (SELECT 1 FROM photo_studios s WHERE s.id=? AND s.owner_subject=? AND ${member('s.id')})`;
   const auth = [studio,actor,actor];
@@ -259,10 +319,10 @@ async function bookings(db, actor, request, url, studio, id) {
     const from = version(Number(url.searchParams.get('from')));
     const to = version(Number(url.searchParams.get('to')));
     if (to <= from) reject(400,'Invalid calendar interval');
+    const offset=version(Number(url.searchParams.get('offset')??0),true);
     const rows = await all(db, `SELECT ${columns} FROM photo_current_bookings
-      WHERE studio_id=? AND starts<? AND ends>? AND ${authority} ORDER BY starts,booking_id LIMIT 101`,
-      studio,to,from,...auth);
-    if (rows.length > 100) reject(413,'Narrow the calendar interval');
+      WHERE studio_id=? AND starts<? AND ends>? AND ${authority} ORDER BY starts,booking_id LIMIT 100 OFFSET ?`,
+      studio,to,from,...auth,offset);
     return json(rows.map(decode));
   }
   if (request.method !== 'POST' || !id) notFound();
@@ -284,12 +344,18 @@ async function bookings(db, actor, request, url, studio, id) {
   const ends = terminal ? previous.ends : version(body.ends);
   if (starts >= ends || ends > 8640000000000000) reject(400,'Invalid event interval');
   const crew = terminal ? JSON.parse(previous.crew) : body.crew;
+  if (state==='confirmed' && !crew?.length) reject(400,'Choose a photographer');
   if (!Array.isArray(crew) || crew.length>100 || new Set(crew).size!==crew.length) reject(400,'Invalid crew');
   for (const person of crew) subject(person);
   const details = previous ? JSON.parse(previous.details) : {};
   if (!terminal) {
     for (const key of ['ceremony','location','notes','deliverables','terms','depositReference']) {
-      if (body[key] !== undefined) details[key] = name(body[key],key,1000);
+      if (body[key] === '' && key!=='ceremony') delete details[key];
+      else if (body[key] !== undefined) details[key] = name(body[key],key,1000);
+    }
+    if (body.timeZone !== undefined) {
+      try { details.timeZone=name(body.timeZone,'time zone',100); new Intl.DateTimeFormat('en',{timeZone:details.timeZone}); }
+      catch { reject(400,'Invalid time zone'); }
     }
     if (!details.ceremony) reject(400,'Ceremony required');
   }
@@ -329,6 +395,7 @@ async function addMember(db, studioId, actor, request) {
     INSERT INTO photo_studio_memberships (studio_id,subject,active,updated_by,updated_at)
     SELECT id,?,1,?,? FROM photo_studios WHERE id=?
       AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)
+      AND EXISTS(SELECT 1 FROM photo_studio_memberships own WHERE own.studio_id=photo_studios.id AND own.subject=photo_studios.owner_subject AND own.active=1)
       AND NOT EXISTS(SELECT 1 FROM photo_owner_activations a WHERE a.studio_id=photo_studios.id AND (a.used_at IS NULL OR a.revoked_at IS NOT NULL))
     ON CONFLICT (studio_id,subject) DO NOTHING
   `, assignee, actor, new Date().toISOString(), studioId, actor);
@@ -347,8 +414,10 @@ async function addMember(db, studioId, actor, request) {
 async function revokeMember(db, studioId, actor, assignee) {
   subject(assignee);
   const [membership,activation]=await db.batch([
-    statement(db,`UPDATE photo_studio_memberships SET active=0,updated_by=?,updated_at=?
-      WHERE studio_id=? AND subject=? AND active=1 AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)`,actor,new Date().toISOString(),studioId,assignee,actor),
+    statement(db,`UPDATE photo_studio_memberships SET active=0,
+      updated_by=CASE WHEN active=1 THEN ? ELSE updated_by END,
+      updated_at=CASE WHEN active=1 THEN ? ELSE updated_at END
+      WHERE studio_id=? AND subject=? AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)`,actor,new Date().toISOString(),studioId,assignee,actor),
     statement(db,`UPDATE photo_owner_activations SET revoked_at=unixepoch(),revoked_by=?,token_digest=NULL
       WHERE studio_id=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM photo_studios WHERE id=? AND owner_subject=?)
       AND EXISTS(SELECT 1 FROM photo_team_operators WHERE subject=? AND active=1)`,actor,studioId,studioId,assignee,actor),
@@ -520,7 +589,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
     async fetch(request, env) {
       try {
         const url = new URL(request.url);
-        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled'); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -532,6 +601,9 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         const db = env?.DB;
         if (!db) reject(503, 'Photo Studio is unavailable');
         const actor = identity.subject;
+        const expectedActor=request.headers.get('x-studio-context');
+        if(expectedActor!==null && expectedActor!==encodeURIComponent(actor))reject(403,'Account changed. Refresh access.');
+        if (env.STUDIO_OPERATIONS==='enabled' && parts[1]==='assignments') return await operations(db,actor,request,parts,false);
         if (parts.length === 2 && parts[1] === 'session' && method === 'GET') return await session(db, identity);
         if(parts.length===3 && parts[1]==='studio-activation' && parts[2]==='consume' && method==='POST'){
           return await consumeActivation(db,actor,await jsonBody(request),{json,reject});
@@ -545,6 +617,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
           if (env.STUDIO_REQUESTS === 'enabled' && parts[2] === 'studio-requests') {
             return await studioRequests(db, actor, request, url, parts.slice(3), true);
           }
+          if (env.STUDIO_OPERATIONS==='enabled' && parts[2]==='workspaces') return await operations(db,actor,request,parts,true);
           if (parts[2] !== 'studios') notFound();
           if (parts.length === 3 && method === 'POST') return await provision(db, actor, request, confirmPurchase);
           if(parts.length===5 && parts[4]==='activation'){
@@ -552,6 +625,8 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
             if(method==='POST')return await issueActivation(db,parts[3],actor,await jsonBody(request),{json,reject});
           }
           if (parts[4] === 'members') {
+            const paused = env.STUDIO_OPERATIONS==='enabled' && !!await first(db,'SELECT 1 FROM photo_paused WHERE studio_id=?',parts[3]);
+            if (paused && method==='POST') reject(409,'Workspace suspended');
             if (parts.length === 5 && method === 'POST') return await addMember(db, parts[3], actor, request);
             if (parts.length === 6 && method === 'DELETE') return await revokeMember(db, parts[3], actor, parts[5]);
           }

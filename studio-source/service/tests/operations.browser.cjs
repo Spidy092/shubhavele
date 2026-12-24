@@ -1,0 +1,297 @@
+// Ordinary operator session changes against a disposable local Workerd/D1.
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { test } = require("node:test");
+const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
+const { chromium } = require("playwright");
+
+const subject = "fixture-team-operator",
+  owner = "fixture-verified-studio-owner",
+  purchase = "fixture-verified-purchase";
+const label = "Fixture Purchased Studio",
+  name = "fixture-team-access",
+  svc = path.resolve(__dirname, "..");
+test(
+  "Studio access, assignments, calendar and workspace recovery in Chromium",
+  {
+    timeout: 90000,
+  },
+  async () => {
+    let worker, browser;
+    try {
+      const modules = await Promise.all(
+        [
+          "worker.mjs",
+          "review.mjs",
+          "images.mjs",
+          "recipient.mjs",
+          "desk.mjs",
+          "owner-activation.mjs",
+        ].map(async (p) => ({
+          type: "ESModule",
+          path: p,
+          contents: await fs.readFile(path.join(svc, p), "utf8"),
+        })),
+      );
+      worker = new Miniflare(
+        convertV4MiniflareOptions({
+          host: "127.0.0.1",
+          workers: [
+            {
+              name,
+              compatibilityDate: "2026-12-01",
+              modules,
+              d1Databases: ["DB"],
+              r2Buckets: ["PROOFS"],
+              bindings: {
+                STUDIO_REQUESTS: "enabled",
+                STUDIO_BOOKINGS: "enabled",
+                STUDIO_OPERATIONS: "enabled",
+                AUTH_ORIGIN: "https://team-identity.fixture.invalid",
+              },
+              outboundService: "offline",
+              serviceBindings: {
+                IDENTITY(req) {
+                  const subject = req.headers.get("cookie")?.split("=")[1];
+                  const authorized = subject && subject !== "no-session";
+                  return Response.json(
+                    authorized
+                      ? {
+                          user: { id: subject, emailVerified: true },
+                          session: {
+                            userId: subject,
+                            expiresAt: new Date(
+                              Date.now() + 3600000,
+                            ).toISOString(),
+                          },
+                        }
+                      : null,
+                  );
+                },
+              },
+            },
+            {
+              name: "offline",
+              compatibilityDate: "2026-12-01",
+              modules: true,
+              script:
+                'export default {fetch(){return new Response("offline",{status:503})}}',
+            },
+          ],
+        }),
+      );
+      const db = await worker.getD1Database("DB", name);
+      for (const file of [
+        "0001_photo_studio.sql",
+        "0002_private_review.sql",
+        "0003_owner_activation.sql",
+        "../proposed/0004_studio_requests.sql",
+        "../proposed/0005_booking_history.sql",
+        "../proposed/0006_studio_operations.sql",
+      ]) {
+        const sql = await fs.readFile(
+          path.join(svc, "migrations", file),
+          "utf8",
+        );
+        const statements = sql
+          .replace(/^\s*--.*$/gm, "")
+          .split(/;[ \t]*(?:\r?\n|$)/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+        await db.batch(statements.map((sql) => db.prepare(sql)));
+      }
+      await db.batch([
+        db
+          .prepare("INSERT INTO photo_team_operators VALUES(?,1)")
+          .bind(subject),
+        db
+          .prepare("INSERT INTO photo_verified_purchases VALUES(?,?,1)")
+          .bind(purchase, owner),
+      ]);
+      const origin = (await worker.ready).origin;
+      browser = await chromium.launch({
+        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+        args: [
+          "--no-sandbox",
+          "--disable-dev-shm-usage",
+          "--renderer-process-limit=2",
+        ],
+      });
+      const errors = [];
+      async function visit(id) {
+        const ctx = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+        });
+        await ctx.addCookies([{ name: "synthetic", value: id, url: origin }]);
+        const p = await ctx.newPage();
+        p.setDefaultTimeout(6000);
+        p.on("dialog", (d) => d.accept());
+        p.on("pageerror", (e) => errors.push(e.message));
+        p.on("response", (r) => {
+          if (r.status() >= 500) errors.push(r.url());
+        });
+        await p.goto(origin + "/desk/operations/");
+        return p;
+      }
+      const applicant = await visit(owner);
+      const click = (p, name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      const wait = (p, text) =>
+        p.getByText(text, { exact: false }).first().waitFor();
+      const request = async (p, url) =>
+        p.evaluate(async (url) => (await fetch(url)).status, url);
+      const noSession = await visit("no-session");
+      assert.equal(await request(noSession, "/api/session"), 401);
+      await applicant.getByLabel("Studio name").fill(label);
+      await click(applicant, "Request Studio access");
+      await wait(applicant, "Request received");
+      const op = await visit(subject);
+      await op.getByLabel("Verified purchase reference").fill(purchase);
+      await click(op, "Approve purchase");
+      await click(op, "Issue 24-hour link");
+      const link = await op.getByLabel("Private activation link").inputValue();
+      await applicant.goto(link);
+      await click(applicant, "Activate my studio");
+      await wait(applicant, "Studio is active");
+      await applicant.goto(origin + "/desk/");
+      await applicant.getByText("Studio access & calendar").click();
+      await applicant.getByLabel("New client").fill("Family");
+      await click(applicant, "Add client");
+      await wait(applicant, "Client saved");
+      await applicant.getByLabel("New project").fill("Wedding");
+      await click(applicant, "Add project");
+      await wait(applicant, "Project saved");
+      await applicant.getByLabel("Account ID").fill("helper");
+      await click(applicant, "Invite to project");
+      await wait(applicant, "Invitation available");
+      const helper = await visit("helper");
+      await click(helper, "Accept project");
+      await wait(helper, "Assigned · view only");
+      const studio = await applicant.locator("#choose").inputValue();
+      assert.equal(
+        await request(helper, "/api/studios/" + studio + "/clients"),
+        404,
+      );
+      assert.equal(await request(helper, "/api/team/workspaces"), 403);
+      await click(applicant, "Remove access");
+      await wait(applicant, "Project access removed");
+      await helper.reload();
+      await helper.getByLabel("Studio name").waitFor();
+      await helper.locator("#office:not([inert])").waitFor();
+      assert.equal(await helper.getByText("Assigned · view only").count(), 0);
+      const fill = async (name, value) =>
+        applicant.locator('#editor [name="' + name + '"]').fill(value);
+      async function ceremony(title) {
+        await fill("ceremony", title);
+        await fill("starts", "2031-02-01T12:00");
+        await fill("ends", "2031-02-01T13:00");
+        await applicant
+          .locator("#editor select[name=state]")
+          .selectOption("confirmed");
+        await click(applicant, "Save ceremony");
+      }
+      await ceremony("Wedding morning");
+      await wait(applicant, "Ceremony saved");
+      await click(applicant, "New ceremony");
+      await ceremony("Lunch");
+      await wait(applicant, "Staff conflict with Wedding morning");
+      await fill("starts", "2031-02-01T13:00");
+      await fill("ends", "2031-02-01T14:00");
+      await click(applicant, "Save ceremony");
+      await wait(applicant, "Ceremony saved");
+      await fill("ends", "2031-02-01T14:30");
+      await click(applicant, "Save ceremony");
+      await wait(applicant, "#2 · confirmed");
+      await fill("reason", "Postponed");
+      await click(applicant, "Cancel booking");
+      await wait(applicant, "#3 · cancelled");
+      for (const width of [320, 360, 390, 768, 1024, 1440]) {
+        await applicant.setViewportSize({ width, height: 850 });
+        assert.equal(
+          await applicant.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          true,
+          "overflow " + width,
+        );
+        await applicant.screenshot({
+          path: "/tmp/studio-office-" + width + ".png",
+          fullPage: true,
+        });
+      }
+      const teamPath = "/api/team/studios/" + studio + "/members";
+      const grant = async () =>
+        op.evaluate(
+          async (url) =>
+            (
+              await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ subject: "employee" }),
+              })
+            ).status,
+          teamPath,
+        );
+      assert.equal(await grant(), 200);
+      const employee = await visit("employee");
+      await wait(employee, "Open Gallery delivery");
+      const pauseWrite = applicant.waitForRequest(
+        (r) => r.url().endsWith("/clients") && r.method() === "POST",
+      );
+      let resume;
+      const gate = new Promise((r) => (resume = r));
+      await applicant.route(
+        "**/clients",
+        async (route) => {
+          await gate;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      await applicant.getByLabel("New client").fill("Never inserted");
+      await click(applicant, "Add client");
+      await pauseWrite;
+      await op.reload();
+      await click(op, "Suspend workspace");
+      await wait(op, "Restore workspace");
+      resume();
+      await wait(applicant, "Not found");
+      assert.equal(
+        await request(applicant, "/api/studios/" + studio + "/clients"),
+        404,
+      );
+      assert.equal(
+        await op.evaluate(
+          async (url) =>
+            (await fetch(url + "/employee", { method: "DELETE" })).status,
+          teamPath,
+        ),
+        204,
+      );
+      assert.equal(await grant(), 409);
+      await click(op, "Restore workspace");
+      await wait(op, "Suspend workspace");
+      assert.equal(
+        await request(applicant, "/api/studios/" + studio + "/clients"),
+        200,
+      );
+      assert.equal(
+        await request(employee, "/api/studios/" + studio + "/clients"),
+        404,
+      );
+      assert.equal(
+        await db
+          .prepare(
+            "SELECT count(*) AS n FROM photo_clients WHERE name='Never inserted'",
+          )
+          .first("n"),
+        0,
+      );
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      await worker?.dispose();
+    }
+  },
+);
