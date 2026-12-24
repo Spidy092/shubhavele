@@ -1,5 +1,6 @@
 // Separate protected Shubhavele operator pricing surface. No public route or activation.
 import {resolveNativeOperatorAssurance} from './auth.mjs';
+import {executeNativePricing} from './pricing/index.mjs';
 const ROOT='/admin/pricing/', EDIT=ROOT+'revise';
 const ORIGIN='https://shubhavele.life';
 const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,46}$/.test(x);
@@ -52,11 +53,15 @@ export function createOperatorPricingHandler(resolveProof=resolveNativeOperatorA
  return async function handle(request,env,resolveIdentity){
  const url=new URL(request.url), path=url.pathname;
  if(path!==ROOT&&path!==ROOT.slice(0,-1)&&path!==EDIT)return null;
- const disabled=env.SUPER_ADMIN_ENABLED!=='true'||env.OPERATOR_PRICING_UI_ENABLED!=='true'||env.OPERATOR_MFA_MODE!=='native-owner'||env.OPERATOR_TOTP_ENABLED!=='true'||env.REQUIRE_CLOUDFLARE_ACCESS==='true'||env.APP_ENV!=='production'||env.APP_ORIGIN!==ORIGIN||env.AUTH_LOCAL_DEV||env.TEST_COMMERCE||env.AUTH_EMAIL_MODE||!env.OPERATOR_ACCESS?.fetch;
+ const disabled=env.SUPER_ADMIN_ENABLED!=='true'||env.OPERATOR_PRICING_UI_ENABLED!=='true'||env.OPERATOR_MFA_MODE!=='native-owner'||env.OPERATOR_TOTP_ENABLED!=='true'||env.REQUIRE_CLOUDFLARE_ACCESS==='true'||env.APP_ENV!=='production'||env.APP_ORIGIN!==ORIGIN||env.AUTH_LOCAL_DEV||env.TEST_COMMERCE||env.AUTH_EMAIL_MODE||!env.DB?.batch;
  if(disabled||url.origin!==ORIGIN)return message('Not available','Pricing management is not available.',404);
  const writing=path===EDIT;
  if((writing&&request.method!=='POST')||(!writing&&!['GET','HEAD'].includes(request.method)))return message('Method unavailable','This action is not available.',405);
- if(writing&&(request.headers.get('origin')!==ORIGIN||url.search))return message('Access denied','Return to the pricing page before saving.',403);
+ if(writing&&(request.headers.get('origin')!==ORIGIN||url.search||['cross-site','same-site'].includes(request.headers.get('sec-fetch-site'))))return message('Access denied','Return to the pricing page before saving.',403);
+ // Prevent cross-origin navigation and speculative requests from producing privileged audit rows/data.
+ if(!writing){const site=request.headers.get('sec-fetch-site'), origin=request.headers.get('origin');
+  if(!['same-origin','none'].includes(site)||(origin!==null&&origin!==ORIGIN)||request.headers.get('purpose')==='prefetch'||request.headers.get('sec-purpose')?.includes('prefetch'))return message('Access denied','Open pricing directly from your signed-in Shubhavele account.',403);
+ }
  const offer=url.searchParams.get('offer'), before=url.searchParams.get('before');
  const keys=[...url.searchParams.keys()];
  if(new Set(keys).size!==keys.length||keys.some(k=>!['offer','before'].includes(k))||(offer!==null&&!id(offer))||(before!==null&&(!offer||!int(before))))return message('Invalid request','Open the latest pricing catalogue and try again.',400);
@@ -67,7 +72,7 @@ export function createOperatorPricingHandler(resolveProof=resolveNativeOperatorA
   const proof=await resolveProof(request,env);
   if(!proof||proof.subject!==user.id||!positive(proof.issuedAt)||!positive(proof.expiresAt)||proof.issuedAt>Date.now()||proof.expiresAt<=Date.now()||proof.expiresAt-proof.issuedAt>300000)return message('Verify your identity','A fresh password and authenticator verification is required to manage pricing.',403,'<p><a href="/app/operator-mfa/">Verify owner identity</a></p>');
   const proxy=async(command)=>{
-   const res=await env.OPERATOR_ACCESS.fetch(new Request('https://operator.internal/native-pricing',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:proof.subject,issuedAt:proof.issuedAt,expiresAt:proof.expiresAt,...command})}));
+   const res=await executeNativePricing(env,proof,command);
    if(!sameProof(proof,await resolveProof(request,env)))return {status:401};
    if(![200,201].includes(res.status))return {status:res.status};
    return {status:res.status,body:await res.json()};
