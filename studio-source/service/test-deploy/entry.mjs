@@ -6,6 +6,7 @@ import { costingPilot } from "../costing-pilot.mjs";
 import { guestPilot } from "../guest-pilot.mjs";
 import { hostedAlbumPilot, hostedAlbumEnvironment, hostedAlbumReady, hostedAlbumEditorReady } from "../optional/hosted-album/adapter.mjs";
 import { sessionFromBinding } from "../worker.mjs";
+import { handleHostedAlbumLayout, hostedAlbumLayoutReady } from "../optional/hosted-album-layout/entry.mjs";
 
 const studio = createPhotoStudioWorker({
   signInPage,
@@ -73,6 +74,7 @@ export function createStudioEntry(acceptsOrigin) {
               throw Error("Shared album accounting must remain enabled");
             if (env.STUDIO_ALBUM_EDITOR === "enabled" && !await hostedAlbumEditorReady(env))
               throw Error("Album editor assets unavailable");
+            if (env.STUDIO_HOSTED_ALBUM_LAYOUT === "enabled" && !await hostedAlbumLayoutReady(env)) throw Error("Hosted layout unavailable");
             if (env.STUDIO_ALBUM_PILOT === "enabled") {
               if (!await hostedAlbumReady(env)) throw Error("Album review unavailable");
               await env.ALBUM_FILES.head("__diagnostic__/never-written");
@@ -103,10 +105,13 @@ export function createStudioEntry(acceptsOrigin) {
             return Response.json({albumEditor:false,albumReview:false},{status:403,headers});
           const editor=env.STUDIO_ENV==="production" ? await hostedAlbumEditorReady(env) : !!env.ALBUM_UI?.fetch;
           const ready=editor&&(env.STUDIO_ENV==="production" ? await hostedAlbumReady(env) : env.STUDIO_ALBUM_PILOT==="enabled" && !!env.ALBUM_FILES);
-          return Response.json({albumEditor:editor,albumReview:ready},{headers});
+          return Response.json({albumEditor:editor,albumReview:ready,...(env.STUDIO_HOSTED_ALBUM_LAYOUT==="enabled"?{albumLayout:editor&&await hostedAlbumLayoutReady(env)}:{})},{headers});
         } catch { return Response.json({albumEditor:false,albumReview:false},{status:503,headers}); }
       }
-      const response = await studio.fetch(request, await hostedAlbumEnvironment(env));
+      const effective=await hostedAlbumEnvironment(env);
+      const layout=await handleHostedAlbumLayout(request,effective);
+      if(layout)return layout;
+      const response = await studio.fetch(request, effective);
       const protectedResponse = new Response(response.body, response);
       protectedResponse.headers.set("x-robots-tag", "noindex, nofollow");
       return protectedResponse;
