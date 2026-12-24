@@ -28,7 +28,8 @@ function png({ type = 'image/png', width = 2, height = 1, animated = false } = {
     chunk('IDAT', deflateSync(Buffer.alloc(7))), chunk('IEND')], { type });
 }
 const jpegHeader = () => new Blob([new Uint8Array([
-  255, 216, 255, 192, 0, 11, 8, 0, 1, 0, 2, 1, 1, 17, 0, 255, 217
+  255, 216, 255, 192, 0, 11, 8, 0, 1, 0, 2, 1, 1, 17, 0,
+  255, 218, 0, 8, 1, 1, 0, 0, 63, 0, 42, 255, 217
 ])], { type: 'image/jpeg' });
 function webpHeader(animated = false) {
   const content = animated ? Buffer.concat([Buffer.from('VP8X'), Buffer.from([10, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0])])
@@ -174,4 +175,19 @@ test('previews retain the inspected bytes even when the original file handle bec
   assert.deepEqual(await preview.arrayBuffer(),expected);
   ledger.discard();
   assert.equal(registered.size,0);
+});
+
+test('JPEG requires primary EOI after an actual scan, not an embedded APP marker or truncated header', async () => {
+  const {ledger,registered}=setup();
+  const actual=new Uint8Array(await jpegHeader().arrayBuffer());
+  const accepted=await ledger.select([jpegHeader()]);
+  const previous=accepted.previews[0].url;
+  await assert.rejects(ledger.select([new Blob([actual.slice(0,-2)],{type:'image/jpeg'})]),expectCode('INVALID_IMAGE',0));
+  const falseMarker=new Uint8Array([255,225,0,6,255,216,255,217]);
+  await assert.rejects(ledger.select([new Blob([actual.slice(0,2),falseMarker,actual.slice(2,-2)],{type:'image/jpeg'})]),expectCode('INVALID_IMAGE',0));
+  await assert.rejects(ledger.select([new Blob([actual.slice(0,15),new Uint8Array([255,217])],{type:'image/jpeg'})]),expectCode('INVALID_IMAGE',0));
+  assert.deepEqual([...registered.keys()],[previous]);
+  const entropy=new Uint8Array([1,255,0,4,255,208,5,255,217,0,255,0]);
+  const replacement=await ledger.select([new Blob([actual.slice(0,-3),entropy],{type:'image/jpeg'})]);
+  assert.equal(replacement.status,'selected');assert.equal(registered.size,1);assert.ok(!registered.has(previous));
 });
