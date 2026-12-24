@@ -62,7 +62,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
  }
  for(const id of ['candidate-a','candidate-unassigned','candidate-write-only'])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
  await t.test('disabled, signed out, password-only owner and ordinary visitor cannot open scoped tools',async()=>{
-  for(const path of ['/admin/tools/','/admin/support/','/admin/template-reviews/','/admin/pricing/']){
+  for(const path of ['/admin/tools/','/admin/support/','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/admin/template-reviews/','/admin/pricing/']){
     assert.notEqual((await anon.send(path)).status,200);assert.notEqual((await b.send(path)).status,200);assert.notEqual((await a.send(path)).status,200);
   }
   assert.notEqual((await a.send('/admin/support/',{}, {...env,NATIVE_SUPPORT_CASE_ENABLED:'false'})).status,200);
@@ -96,21 +96,25 @@ test('actual app native owner tools independently authorize audited same-D1 oper
  await t.test('write-only direct API returns a minimal receipt, never record metadata; pricing read scope does not edit',async()=>{
    const before=await stats(),casePath='/api/super-admin/support/cases/case-write-only',templatePath='/api/super-admin/template-reviews/candidate-write-only';
    assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(templatePath)).status,403);
+   assert.equal((await a.send(casePath+'/history')).status,403);assert.equal((await a.send('/admin/support/history?case=case-write-only')).status,403);
    const c=await a.post(casePath,{expectedRevision:0,state:'review',reason:'review_started'});assert.equal(c.status,200);assert.deepEqual(await c.json(),{recorded:true,revision:1});
    const q=await a.post(templatePath,{expectedRevision:0,decision:'submit'});assert.equal(q.status,200);assert.deepEqual(await q.json(),{recorded:true,revision:1});
-   assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(templatePath)).status,403);
+   assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(casePath+'/history')).status,403);assert.equal((await a.send(templatePath)).status,403);
    const form=new URLSearchParams({offerId:'printable-invitation',expectedRevision:'1',operation:crypto.randomUUID(),reason:'owner-adjustment',price:'200.00'});
    const price=await a.send('/admin/pricing/revise',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:String(form)});
    assert.equal(price.status,403);assert.deepEqual(await stats(),[before[0]+1,before[1]+1,before[2]]);
  });
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
-  for(const path of ['/admin/support/?case=case-a','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
+  for(const path of ['/admin/support/?case=case-a','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
    for(const h of [{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'},{'sec-fetch-site':''},{'sec-purpose':'prefetch'}])
      assert.equal((await a.send(path,{headers:h})).status,403,path+' '+JSON.stringify(h));
   }
   assert.equal((await a.send('/admin/support/?case=case-a&case=case-read-only')).status,400);
   assert.equal((await a.send('/admin/support/?case=bad%40example.invalid')).status,400);
+  assert.equal((await a.send('/admin/support/history')).status,400);assert.equal((await a.send('/admin/support/history?case=case-a&case=case-read-only')).status,400);
+  assert.equal((await a.send('/admin/support/history?case=case-unassigned')).status,403);
+  assert.equal((await a.post('/api/super-admin/support/cases/case-a/history',{expectedRevision:0,state:'review',reason:'review_started'})).status,405);
   assert.equal((await a.send('/admin/support/record',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'id=case-a&id=case-read-only&expectedRevision=0&state=review&reason=review_started'})).status,400);
   assert.equal((await a.post('/api/super-admin/support/cases/case-a',{expectedRevision:0,state:'review',reason:'review_started',subject:owner})).status,400);
   assert.equal((await a.post('/api/super-admin/template-reviews/candidate-a',{expectedRevision:0,decision:'publish'})).status,400);
@@ -143,12 +147,20 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.equal(await p.getByRole('heading',{name:'Support case',exact:true}).count(),1);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/support-'+width+'.png',fullPage:true});
+   await p.getByRole('link',{name:'Review case history →'}).click();
+   assert.equal(await p.getByRole('heading',{name:'Case history',exact:true}).count(),1);
+   assert.equal(await p.getByRole('heading',{name:'No workflow steps recorded yet',exact:true}).count(),1);
+   assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a|studio-fixture|authority-ref|fixture-owner/);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.ok(await p.getByRole('link',{name:'Refresh history'}).evaluate(e=>e.getBoundingClientRect().height>=44));
+   if(width===320){await p.keyboard.press('Tab');assert.equal(await p.locator(':focus').textContent(),'Skip to operator tools');await p.keyboard.press('Enter');assert.equal(new URL(p.url()).hash,'#main');}
+   if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/history-empty-'+width+'.png',fullPage:true});
    await p.getByRole('link',{name:'Operator tools',exact:true}).click();await p.getByRole('link',{name:'Open template reviews →'}).click();
    await p.getByRole('textbox',{name:'Candidate reference'}).fill('candidate-a');await p.getByRole('button',{name:'Open assigned record'}).click();
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/template-'+width+'.png',fullPage:true});
   }
-  assert.deepEqual(await stats(),[baseBefore[0]+5,baseBefore[1]+5,baseBefore[2]]);
+  assert.deepEqual(await stats(),[baseBefore[0]+10,baseBefore[1]+5,baseBefore[2]]);
   await p.getByRole('button',{name:'Request review',exact:true}).click();
   assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
   assert.doesNotMatch(await p.locator('main').innerText(),/fictional-evidence/);
@@ -163,11 +175,22 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   await p.getByRole('link',{name:'Open the latest record'}).click();assert.match(await p.locator('main').innerText(),/review · revision 1/);
   assert.equal(await p.getByRole('button',{name:'Record Studio referral',exact:true}).count(),1);
   assert.equal(await p.getByRole('button',{name:'Record confirmed resolution'}).count(),0);
+  const beforeHistory=await stats();
+  await p.getByRole('link',{name:'Review case history →'}).click();
+  for(const width of [320,360,390,768,1440]){
+   await p.setViewportSize({width,height:900});
+   assert.equal(await p.getByRole('heading',{name:'Review started',exact:true}).count(),1);
+   assert.match(await p.locator('main').innerText(),/Open → In review/);
+   assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a|studio-fixture|authority-ref|fixture-owner/);
+   assert.equal(await p.locator('.timeline li').count(),1);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/history-recorded-'+width+'.png',fullPage:true});
+  }
+  assert.deepEqual(await stats(),[beforeHistory[0]+1,beforeHistory[1],beforeHistory[2]]);
   assert.equal(unexpected,0);assert.equal(errors,0);
  });
  await t.test('signout invalidates all scoped access and no extra admin rights are minted',async()=>{
    await a.auth('sign-out',{});a.jar.clear();const baseline=await stats();
-   for(const path of ['/admin/tools/','/admin/pricing/','/admin/support/?case=case-a','/admin/template-reviews/?candidate=candidate-a'])assert.notEqual((await a.send(path)).status,200);
+   for(const path of ['/admin/tools/','/admin/pricing/','/admin/support/?case=case-a','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/admin/template-reviews/?candidate=candidate-a'])assert.notEqual((await a.send(path)).status,200);
    assert.deepEqual(await stats(),baseline);
    assert.equal(dashboardCalls,1);
  });

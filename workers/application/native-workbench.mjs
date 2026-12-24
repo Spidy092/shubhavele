@@ -5,7 +5,7 @@ import {handleNativeSupportCase,nativeSupportEnabled,validSupportTransition} fro
 import {handleNativeTemplateReview,nativeTemplateReviewEnabled} from './template-lifecycle-review.mjs';
 
 const ORIGIN='https://shubhavele.life', HUB='/admin/tools/', SUPPORT='/admin/support/', TEMPLATE='/admin/template-reviews/';
-const CASE_API='/api/super-admin/support/cases/', TEMPLATE_API='/api/super-admin/template-reviews/';
+const CASE_API='/api/super-admin/support/cases/', TEMPLATE_API='/api/super-admin/template-reviews/', HISTORY=SUPPORT+'history';
 const ID=/^[A-Za-z0-9_-]{1,128}$/;
 const safeId=x=>typeof x==='string'&&ID.test(x);
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,7 +18,7 @@ h1,h2,h3,p{margin:0}h1{font:500 clamp(2rem,5vw,3.2rem)/1.13 Georgia,serif;margin
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:.6rem;padding:clamp(.8rem,3vw,1.6rem);margin:1.4rem 0;min-width:0}.lookup{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap}.lookup label{flex:1 1 16rem;min-width:0;font-weight:650}
 input{font:inherit;color:var(--ink);background:white;border:1px solid #9d797e;border-radius:.3rem;width:100%;min-height:44px;display:block;margin-top:.3rem;padding:.5rem .65rem}
 button{font:inherit;font-weight:650;min-height:44px;max-width:100%;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:.35rem;padding:.5rem .85rem;cursor:pointer;white-space:normal;text-align:center}button:hover{background:#58192a}button.secondary{background:white;color:var(--accent)}button.secondary:hover{background:var(--tint)}
-ul.tools{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.tools li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem;align-items:center;border-bottom:1px solid var(--line);padding:1.1rem 0}.tools h2{font:650 1.12rem system-ui}.tools p{color:var(--muted);font-size:.94rem;margin:.25rem 0}.tools a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.badge{display:inline-block;font-weight:650;background:var(--tint);padding:.15rem .55rem;border-radius:.25rem;font-size:.83rem;color:var(--ink)}dl{display:grid;grid-template-columns:minmax(6rem,.65fr) minmax(0,1.35fr);gap:.65rem 1rem;margin:1rem 0}dt{font-size:.88rem;color:var(--muted)}dd{margin:0;min-width:0;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.mono{font-family:ui-monospace,monospace;font-size:.83rem;font-weight:400;word-break:break-all}.actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}.actions form{margin:0}.actions>*{min-width:0}.foot{font-size:.9rem;color:var(--muted);margin-top:2rem}@media(max-width:420px){.tools li{grid-template-columns:1fr}.lookup button{width:100%}dl{grid-template-columns:1fr;gap:.2rem}dd{margin-bottom:.6rem}.actions form,.actions button{width:100%}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}`;
+ul.tools{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.tools li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem;align-items:center;border-bottom:1px solid var(--line);padding:1.1rem 0}.tools h2{font:650 1.12rem system-ui}.tools p{color:var(--muted);font-size:.94rem;margin:.25rem 0}.tools a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.badge{display:inline-block;font-weight:650;background:var(--tint);padding:.15rem .55rem;border-radius:.25rem;font-size:.83rem;color:var(--ink)}dl{display:grid;grid-template-columns:minmax(6rem,.65fr) minmax(0,1.35fr);gap:.65rem 1rem;margin:1rem 0}dt{font-size:.88rem;color:var(--muted)}dd{margin:0;min-width:0;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.mono{font-family:ui-monospace,monospace;font-size:.83rem;font-weight:400;word-break:break-all}.actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}.actions form{margin:0}.actions>*{min-width:0}.foot{font-size:.9rem;color:var(--muted);margin-top:2rem}@media(max-width:420px){.tools li{grid-template-columns:1fr}.lookup button{width:100%}dl{grid-template-columns:1fr;gap:.2rem}dd{margin-bottom:.6rem}.actions form,.actions button{width:100%}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.history-head{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;margin-bottom:.8rem}.history-head a,.history-link{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.timeline{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}.timeline li{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:.85rem;padding:1.05rem 0;border-bottom:1px solid var(--line)}.history-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}.timeline .revision{display:grid;place-items:center;align-self:start;width:2.7rem;height:2.7rem;background:var(--tint);color:var(--ink);border:1px solid var(--line);border-radius:50%;font-size:.82rem;font-weight:700}.timeline h3{font-size:1.05rem;line-height:1.4;margin:.05rem 0 .2rem}.timeline .change{font-size:.95rem;font-weight:650}.timeline time{display:block;color:var(--muted);font-size:.85rem}.empty-history{padding:1.1rem 0;max-width:48ch}.history-note{font-size:.9rem;color:var(--muted)}@media(max-width:420px){.timeline li{gap:.6rem;grid-template-columns:2.7rem minmax(0,1fr)}.timeline .revision{width:2.35rem;height:2.35rem}}`;
 const page=(title,body,status=200)=>new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>${escape(title)} · Shubhavele</title><style>${styles}</style></head><body><a class="skip" href="#main">Skip to operator tools</a><header class="mast"><div class="mast-inner"><a class="brand" href="${HUB}">Shubhavele<small>Operator workspace</small></a><nav aria-label="Operator navigation"><a href="/app/">Account</a><a href="/app/operator-mfa/">Owner verification</a><a href="${HUB}" aria-current="location">Operator tools</a><a href="/admin/">Summary</a></nav></div></header><main id="main" tabindex="-1">${body}<p class="foot">Private owner workspace · Shubhavele · All scoped actions remain separately authorized.</p></main></body></html>`,{status,headers});
 const failure=(title,description,status,back=HUB)=>page(title,`<h1>${escape(title)}</h1><p>${escape(description)}</p><p><a href="${escape(back)}">Return to the workbench</a> · <a href="/app/operator-mfa/">Verify owner identity</a></p>`,status);
 const denied=(back=HUB)=>failure('Access not confirmed','This record or action is not available. Verify your identity again and confirm the exact permission and latest revision before retrying. No successful change is confirmed.',403,back);
@@ -66,12 +66,35 @@ function renderRecord(kind,row){
  const support=kind==='support',root=support?SUPPORT:TEMPLATE;
  const detail=support?[['Case reference',row.id,true],['Category',row.category],['Target reference',row.targetRef,true],['Accountable studio',row.accountableStudioRef??'Not assigned',true]]:
  [['Candidate reference',row.id,true],['Template',row.templateId],['Version',row.templateVersion],['Schema version',row.schemaVersion],['Renderer version',row.rendererVersion],['Intent',row.intent],['Source commit',row.sourceCommit,true],['Manifest digest',row.manifestSha256,true],['Evidence reference',row.evidenceRef,true]];
- return page(support?'Support case':'Template review',`<p><a href="${root}">← Open another ${support?'case':'candidate'}</a></p><h1>${support?'Support case':'Template review'}</h1><span class="badge">${escape(row.state)} · revision ${escape(row.revision)}</span><section class="panel"><h2>Recorded details</h2>${fields([...detail,['Recorded at',formatTime(row.effectiveAt)]])}</section><section class="panel"><h2>Next workflow step</h2><div class="notice">${support?'A case workflow record does not issue a refund, send a message, transfer a project, retrieve a photo or resolve the underlying customer problem. Record only verified actions.':'This records a request or decision, not publishing or retiring a template. Check rights, source, design QA, and paid invitation compatibility separately.'}</div>${actions(root,row.id,row.revision,support?supportOperations(row):templateOperations(row))}</section>`);
+ return page(support?'Support case':'Template review',`<p><a href="${root}">← Open another ${support?'case':'candidate'}</a></p><h1>${support?'Support case':'Template review'}</h1><span class="badge">${escape(row.state)} · revision ${escape(row.revision)}</span><section class="panel"><h2>Recorded details</h2>${fields([...detail,['Recorded at',formatTime(row.effectiveAt)]])}</section>${support?`<section class="panel"><h2>Workflow history</h2><p class="muted">Review previously recorded workflow steps for this assigned case.</p><a class="history-link" href="${HISTORY}?case=${escape(row.id)}">Review case history →</a></section>`:''}<section class="panel"><h2>Next workflow step</h2><div class="notice">${support?'A case workflow record does not issue a refund, send a message, transfer a project, retrieve a photo or resolve the underlying customer problem. Record only verified actions.':'This records a request or decision, not publishing or retiring a template. Check rights, source, design QA, and paid invitation compatibility separately.'}</div>${actions(root,row.id,row.revision,support?supportOperations(row):templateOperations(row))}</section>`);
 }
 function validRow(kind,row,id){
  if(!row||Object.keys(row).some(k=>!(kind==='support'?['id','category','targetRef','accountableStudioRef','state','revision','effectiveAt']:['id','templateId','templateVersion','schemaVersion','rendererVersion','intent','sourceCommit','manifestSha256','evidenceRef','state','revision','effectiveAt']).includes(k))||row.id!==id||!Number.isSafeInteger(row.revision)||row.revision<0||!Number.isSafeInteger(row.effectiveAt))return false;
  if(kind==='support')return ['orders','publishing','access','refund','abuse','studio-dispute','wrong-match','removal'].includes(row.category)&&safeId(row.targetRef)&&(row.accountableStudioRef===null||safeId(row.accountableStudioRef))&&['open','review','escalated','closed'].includes(row.state);
  return safeId(row.templateId)&&safeId(row.evidenceRef)&&[row.templateVersion,row.schemaVersion,row.rendererVersion].every(n=>Number.isSafeInteger(n)&&n>0)&&['release','retirement'].includes(row.intent)&&typeof row.sourceCommit==='string'&&/^[a-f0-9]{40}$/.test(row.sourceCommit)&&typeof row.manifestSha256==='string'&&/^[a-f0-9]{64}$/.test(row.manifestSha256)&&['draft','submitted','reviewed','rejected','release-requested','retirement-requested'].includes(row.state);
+}
+const historyState={open:'Open',review:'In review',escalated:'Escalated',closed:'Closed'};
+const historyReason={review_started:'Review started',technical_escalation:'Technical escalation recorded',studio_referral:'Studio referral recorded',resolution_recorded:'Resolution recorded'};
+function validHistory(row){
+ if(!row||Object.keys(row).sort().join(',')!=='events,observedAt,revision,state'||!Object.hasOwn(historyState,row.state)||
+   !Number.isSafeInteger(row.revision)||row.revision<0||row.revision>3||!Number.isSafeInteger(row.observedAt)||row.observedAt<=0||
+   row.observedAt>=8640000000000000||!Array.isArray(row.events)||row.events.length!==row.revision)return false;
+ let prior='open',last=0;
+ for(let i=0;i<row.events.length;i++){
+  const e=row.events[i];
+  if(!e||Object.keys(e).sort().join(',')!=='at,from,reason,revision,to'||e.revision!==i+1||e.from!==prior||
+   !Object.hasOwn(historyState,e.to)||!Object.hasOwn(historyReason,e.reason)||!Number.isSafeInteger(e.at)||e.at<=0||e.at<last||e.at>row.observedAt)return false;
+  const step=e.from==='open'&&e.to==='review'&&e.reason==='review_started'||
+   e.from==='review'&&e.to==='escalated'&&['technical_escalation','studio_referral'].includes(e.reason)||
+   ['review','escalated'].includes(e.from)&&e.to==='closed'&&e.reason==='resolution_recorded';
+  if(!step)return false;prior=e.to;last=e.at;
+ }
+ return row.state===prior;
+}
+function renderHistory(id,row){
+ const list=row.events.length?`<ol class="timeline" aria-label="Recorded workflow steps">${row.events.map(e=>`<li><span class="revision"><span class="history-sr-only">Revision </span>${String(e.revision).padStart(2,'0')}</span><div><h3>${escape(historyReason[e.reason])}</h3><p class="change">${escape(historyState[e.from])} → ${escape(historyState[e.to])}</p><time datetime="${new Date(e.at).toISOString()}">${escape(formatTime(e.at))}</time></div></li>`).join('')}</ol>`:
+  '<div class="empty-history"><h3>No workflow steps recorded yet</h3><p class="muted">This assigned case has not moved from Open. The timeline will show recorded changes when they occur.</p></div>';
+ return page('Case history',`<p><a class="history-link" href="${SUPPORT}?case=${escape(id)}">← Open current case</a></p><h1>Case history</h1><span class="badge">${escape(historyState[row.state])} · revision ${escape(row.revision)}</span><p class="muted">Only the recorded workflow steps of this assigned case are shown. Case history never includes customer data, actor identifiers or private evidence.</p><section class="panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title">Recorded workflow history</h2><a href="${HISTORY}?case=${escape(id)}">Refresh history</a></div>${list}<p class="history-note">Checked ${escape(formatTime(row.observedAt))}. This read is audited and does not change the case state.</p></section><p class="notice">A workflow step is not a refund, payment, publication, transfer or customer-data change. No underlying remediation is performed here.</p>`);
 }
 async function parseForm(request,kind){
  if(!request.body||(request.headers.get('content-type')||'').split(';')[0].toLowerCase()!=='application/x-www-form-urlencoded')return null;
@@ -87,7 +110,7 @@ async function parseForm(request,kind){
 }
 export async function handleNativeWorkbench(request,env,resolveIdentity=getIdentity){
  const url=new URL(request.url),path=url.pathname;
- const isHub=[HUB,HUB.slice(0,-1)].includes(path),sApi=path.startsWith(CASE_API),tApi=path.startsWith(TEMPLATE_API),support=[SUPPORT,SUPPORT.slice(0,-1),SUPPORT+'record'].includes(path),template=[TEMPLATE,TEMPLATE.slice(0,-1),TEMPLATE+'record'].includes(path);
+ const isHub=[HUB,HUB.slice(0,-1)].includes(path),sApi=path.startsWith(CASE_API),tApi=path.startsWith(TEMPLATE_API),support=[SUPPORT,SUPPORT.slice(0,-1),SUPPORT+'record',HISTORY].includes(path),template=[TEMPLATE,TEMPLATE.slice(0,-1),TEMPLATE+'record'].includes(path);
  if(!isHub&&!sApi&&!tApi&&!support&&!template)return null;
  const isSupport=sApi||support,kind=isSupport?'support':'template',root=isSupport?SUPPORT:TEMPLATE,api=isSupport?CASE_API:TEMPLATE_API,handler=isSupport?handleNativeSupportCase:handleNativeTemplateReview;
  const isApi=sApi||tApi;
@@ -116,7 +139,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
    const links=nativeWorkbenchLinks(env);
    return page('Operator tools',`<h1>Operator tools</h1><p class="muted">A fresh owner verification opens this workbench. Each record and operation still needs its own independently authorized permission.</p>${links.length?linkList(links):'<div class="notice">No scoped operator controls are enabled here yet. The summary retains its own read permission.</div>'}`);
   }
-  const writing=path===root+'record';
+  const writing=path===root+'record',viewingHistory=path===HISTORY;
   if(writing&&request.method!=='POST'||!writing&&request.method!=='GET')return err(405,'Method unavailable','Open an assigned record before continuing.');
   let id,command=null;
   if(writing){
@@ -125,14 +148,16 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   }else{
    const key=isSupport?'case':'candidate',keys=[...url.searchParams.keys()];id=url.searchParams.get(key);
    if(keys.length>1||keys.some(k=>k!==key)||(id!==null&&!safeId(id)))return err(400,'Invalid reference','Use the assigned opaque record reference, not a URL, email or name.');
+   if(id===null&&viewingHistory)return err(400,'Assigned case required','Open an assigned support case before viewing history.');
    if(id===null)return page(isSupport?'Support cases':'Template reviews',`<h1>${isSupport?'Support cases':'Template reviews'}</h1><p class="muted">Open only an explicitly assigned reference. This page does not enumerate records or search names, guests or projects.</p><section class="panel"><h2>Open an assigned record</h2>${referenceSearch(root,key,isSupport?'Case reference':'Candidate reference')}</section>`);
   }
   const forwarded=new Headers(request.headers);forwarded.delete('content-length');
   if(writing)forwarded.set('content-type','application/json');
-  const response=await handler(new Request(ORIGIN+api+id,{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
+  const response=await handler(new Request(ORIGIN+api+id+(viewingHistory?'/history':''),{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
   if(!response||response.status===503)return unavailable(root);
   if(response.status!==200)return denied(root);
   const data=await response.json();
+  if(viewingHistory)return validHistory(data)?renderHistory(id,data):unavailable(root);
   if(!validRow(kind,data,id))return unavailable(root);
   // A transition grant does not create read authority; do not render record metadata on mutation.
   if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p><p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
