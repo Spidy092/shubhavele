@@ -36,9 +36,9 @@ test('diyas light in sequence without input, then respond to drag and scroll', a
   expect(errors).toEqual([]);
   await expect(page.locator('.deep-mono')).toBeInViewport();
   await expect(page.locator('.deep-countdown')).toBeInViewport();
-  const seconds = await page.locator('[data-cd-secs]').textContent();
+  const seconds = await page.locator('[data-deep-cd-secs]').textContent();
   await page.waitForTimeout(1200);
-  expect(await page.locator('[data-cd-secs]').textContent()).not.toBe(seconds);
+  expect(await page.locator('[data-deep-cd-secs]').textContent()).not.toBe(seconds);
   await expect(page.locator('[data-event-date]')).toContainText('Sunday, 14 February 2027');
   await expect(page.locator('.deep-events')).toContainText('Sat, 13 Feb 2027');
   await expect(page.locator('.deep-events')).toContainText('Sun, 14 Feb 2027');
