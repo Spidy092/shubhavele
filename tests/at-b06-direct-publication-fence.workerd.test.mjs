@@ -64,7 +64,7 @@ export default {async fetch(request,env,ctx){
 }};
 `;
 
-test('direct owner native publication: newer unpublish wins a late CAS and final entitlement read can stop a selected revision', { timeout: 90_000 }, async t => {
+for (const laterAction of ['unpublish', 'publish']) test('direct owner native publication: newer ' + laterAction + ' wins a late CAS and final entitlement read can stop a selected revision', { timeout: 90_000 }, async t => {
   const bindings = {
     APP_ORIGIN: origin, APP_ENV: 'development', AUTH_LOCAL_DEV: 'true', AUTH_EMAIL_MODE: 'capture',
     BETTER_AUTH_SECRET: randomBytes(36).toString('hex'), AUTH_EMAIL_OUTBOX_KEY: randomBytes(36).toString('hex'),
@@ -205,32 +205,46 @@ test('direct owner native publication: newer unpublish wins a late CAS and final
   const aStillLive = await publicRead();
   assert.equal(await aStillLive.text(), html);
   const staleRun = run('live-cas');
-  let tombstone;
+  let winningObject, winningHtml, latestDraft = b;
+  const assertWinning = async () => {
+    if(laterAction === 'unpublish') return unavailable();
+    const response = await publicRead({ headers: { 'If-None-Match': etag } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('etag'), winningObject.httpEtag);
+    assert.equal(await response.text(), winningHtml);
+  };
   try {
     assert.equal(await waitFor(first, 'stale B'), etag, 'the paused request already intends a conditional write based on A');
     const [, pendingB] = await jobs();
     assert.equal(pendingB.work_state, 'running');
     assert.ok(pendingB.lease_until > Date.now(), 'do not age or steal the working lease');
-    const unpublish = await json(await post(path + '/unpublish', { idempotencyKey: 'owner-current-take-offline' }), 202);
-    assert.deepEqual(unpublish, { generation: 3, kind: 'tombstone' });
+    if(laterAction === 'publish') latestDraft = await save(b, 'Fictional winning generation D');
+    const newer = await json(await post(path + '/' + laterAction, { idempotencyKey: 'owner-current-' + laterAction }), 202);
+    const winningKind = laterAction === 'publish' ? 'live' : 'tombstone';
+    assert.deepEqual(newer, { generation: 3, kind: winningKind });
     await run();
-    const offline = await status();
-    assert.equal(offline.liveGeneration, 3);
-    assert.equal(offline.state, 'unpublished');
-    tombstone = await bucket.head(liveKey);
-    assert.equal(tombstone.customMetadata.kind, 'tombstone');
-    assert.equal(tombstone.customMetadata.generation, '3');
-    await unavailable();
+    const current = await status();
+    assert.equal(current.liveGeneration, 3);
+    assert.equal(current.state, laterAction === 'publish' ? 'live' : 'unpublished');
+    winningObject = await bucket.head(liveKey);
+    assert.equal(winningObject.customMetadata.kind, winningKind);
+    assert.equal(winningObject.customMetadata.generation, '3');
+    if(laterAction === 'publish'){
+      winningHtml = await (await publicRead()).text();
+      assert.ok(winningHtml.includes(latestDraft.draft.title));
+      assert.ok(!winningHtml.includes(nameB));
+    }
+    await assertWinning();
   } finally { first.release.resolve(); }
   await staleRun;
   assert.deepEqual(await evidence(), { staleConditionalRejected: 1, staleWriteSucceeded: 0, withheldEntitlementLiveAttempts: 0 });
-  assert.equal((await bucket.head(liveKey)).etag, tombstone.etag);
-  await unavailable();
+  assert.equal((await bucket.head(liveKey)).etag, winningObject.etag);
+  await assertWinning();
   assert.deepEqual((await jobs()).map(j => [j.generation, j.kind, j.work_state]),
-    [[1, 'live', 'done'], [2, 'live', 'superseded'], [3, 'tombstone', 'done']]);
-  assert.deepEqual(await rows('entitlements'), rights, 'taking the site offline did not revoke its real paid record');
+    [[1, 'live', 'done'], [2, 'live', 'superseded'], [3, laterAction === 'publish' ? 'live' : 'tombstone', 'done']]);
+  assert.deepEqual(await rows('entitlements'), rights, 'newer owner action did not revoke its synthetic paid record');
 
-  const c = await save(b, nameC);
+  const c = await save(latestDraft, nameC);
   assert.deepEqual(await json(await post(path + '/publish', { idempotencyKey: 'owner-select-later-C' }), 202),
     { generation: 4, kind: 'live' });
   const jobC = (await jobs()).at(-1);
@@ -244,7 +258,7 @@ test('direct owner native publication: newer unpublish wins a late CAS and final
     // There is no refund, operator action, or product retention rule in this test.
     withheld = await db.prepare('DELETE FROM entitlements WHERE invitation_id=? AND order_id=?').bind(empty.id, order.orderId).run();
     assert.equal(withheld.meta.changes, 1);
-    await unavailable();
+    await assertWinning();
   } finally { second.release.resolve(); }
   await stopBeforePromote;
   assert.equal(withheld.meta.changes, 1);
@@ -253,8 +267,8 @@ test('direct owner native publication: newer unpublish wins a late CAS and final
   assert.equal(fenced.work_state, 'retry');
   assert.equal(fenced.last_error, 'entitlement-required');
   assert.deepEqual(await evidence(), { staleConditionalRejected: 1, staleWriteSucceeded: 0, withheldEntitlementLiveAttempts: 0 });
-  assert.equal((await bucket.head(liveKey)).etag, tombstone.etag);
-  await unavailable();
+  assert.equal((await bucket.head(liveKey)).etag, winningObject.etag);
+  await assertWinning();
   await db.prepare('INSERT INTO entitlements(invitation_id,order_id,granted_at) VALUES (?,?,?)')
     .bind(rights[0].invitation_id, rights[0].order_id, rights[0].granted_at).run();
   assert.deepEqual(await rows('payment_orders'), paidRows);
@@ -262,5 +276,5 @@ test('direct owner native publication: newer unpublish wins a late CAS and final
   assert.deepEqual(await rows('entitlements'), rights);
   assert.deepEqual(await provider(), providerBefore);
   assert.deepEqual(await json(await request(path), 200), c);
-  await unavailable();
+  await assertWinning();
 });
