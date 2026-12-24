@@ -1,3 +1,5 @@
+import {apply as changeCommerce,overview} from '../workers/application/commerce.mjs';
+import deliveryWorker from '../workers/delivery/index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -36,7 +38,7 @@ async function localTlsServer(t) {
   return https.createServer({ key: await fs.readFile(key), cert: await fs.readFile(cert) });
 }
 
-async function catalogueOwner(t, withCheckout, mediaJourney = false) {
+async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = mediaJourney) {
   await fs.access(path.join(dist, 'index.html'));
   const server = withCheckout ? await localTlsServer(t) : http.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -49,10 +51,10 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false) {
   const providerOrigin = withCheckout ? 'https://localhost:' + port : null;
   const bindings = {
     APP_ORIGIN: origin,
+    ...(commerce ? { TEST_COMMERCE:'enabled' } : {}),
     ...(mediaJourney ? {
       MAX_UPLOAD_BYTES: '1048576', MAX_IMAGE_DIMENSION: '2048', MAX_IMAGES_PER_INVITATION: '8',
       PUBLIC_ASSET_ORIGIN: origin,
-      TEST_HOSTING_OFFER: JSON.stringify({version:'test-garden-v1',days:14}),
       SHARED_PREVIEW_POLICY: JSON.stringify({scope:'preview',recipientVerification:'verified-email',
         ownerCounts:false,pendingReserves:true,replacements:false,clock:'issuance',replenish:false}),
     } : {}),
@@ -99,6 +101,15 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false) {
     const sql = (await fs.readFile(path.join(migrations, file), 'utf8')).replace(/^\s*--.*$/gm, '');
     await db.batch(sql.split(';').map(text => text.trim()).filter(Boolean).map(text => db.prepare(text)));
   }
+  async function configure(version,amountPaisa,days,expected){
+    for(const action of ['draft','submit','approve','activate']){
+      await changeCommerce(db,action==='approve'?'reviewer':'author',{
+        expected:expected++,action,target:version,amountPaisa,days,subscriptionDays:30,reason:'Synthetic checkout'
+      });
+    }
+  }
+  if(commerce) await configure('test-garden-v1',12345,14,0);
+  const publishedBucket = await mf.getR2Bucket('PUBLISHED_HTML','catalogue-owner');
   const worker = await mf.getWorker('catalogue-owner');
   const delivery = withCheckout ? await mf.getWorker('catalogue-delivery') : null;
   const assets = await mf.getR2Bucket('PUBLIC_ASSETS', 'catalogue-owner');
@@ -310,7 +321,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false) {
   assert.equal(original.text, 'Meet at the garden gate');
   assert.equal(backendWrites.filter(name => name.endsWith('/claim-local')).length, 1);
   assert.ok(!backendWrites.some(name => /\/(?:orders|publish)\/?$/.test(name)));
-  return { page, context, browser, worker, db, origin, providerOrigin, id, href, privatePage, backendWrites,
+  return { page, context, browser, worker, db, configure, publishedBucket, origin, providerOrigin, id, href, privatePage, backendWrites,
     sdkLoads: () => sdkLoads, readCapturedMail: message => readAuthEmail(bindings, message),
     leaveCheckoutReturnUnloaded(orderId) {
       assert.ok(withCheckout);
@@ -379,6 +390,10 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   const order = await createResponse.json();
   assert.equal(order.status, 'active');
   assert.equal(order.amountPaisa, 12345);
+  await f.configure('test-garden-v2',19900,28,4);
+  const updatedCatalogue=await (await f.context.request.get(f.origin+'/api/templates')).json();
+  assert.equal(updatedCatalogue.sandboxPrice.amountPaisa,19900);
+  assert.equal(updatedCatalogue.hostingOffer.days,28);
   assert.equal(order.currency, 'INR');
   assert.equal(order.paymentMode, 'sandbox');
   await expect(f.page).toHaveURL(new RegExp('/__fixture/checkout\\?session=local_shv_'));
@@ -484,7 +499,65 @@ test('real catalogue to cross-site synthetic checkout return and frozen signed-o
   assert.equal(terms.hosting_days,14);
   const jobs=await f.db.prepare("SELECT expires_at FROM publication_jobs WHERE invitation_id=? AND kind='live'").bind(f.id).all();
   assert.ok(jobs.results.length>=2);
-  for(const job of jobs.results)assert.equal(job.expires_at,terms.paid_at+14*86400000);
+  const cutoff=terms.paid_at+14*86400000;
+  for(const job of jobs.results)assert.equal(job.expires_at,cutoff);
+  const live=await f.db.prepare('SELECT l.generation,i.owner_id FROM publication_live l JOIN invitations i ON l.invitation_id=i.id WHERE i.id=?').bind(f.id).first();
+  const renewal={action:'renew',expected:8,target:f.id,reference:'test-renewal',payer:live.owner_id,
+    generation:live.generation,reason:'Synthetic renewal'};
+  await assert.rejects(changeCommerce(f.db,'operator',{...renewal,payer:'someone-else'}),{status:409});
+  const readGuest=()=>deliveryWorker.fetch(new Request(f.origin+guestPath),{PUBLISHED_HTML:f.publishedBucket});
+  const clock=t.mock.method(Date,'now',()=>cutoff-1);
+  assert.equal((await overview(f.db)).counts.expiredSites,0);
+  const beforeExpiry=await readGuest();
+  assert.equal(beforeExpiry.status,200);
+  await beforeExpiry.body.cancel();
+  clock.mock.mockImplementation(()=>cutoff);
+  assert.equal((await readGuest()).status,404);
+  assert.equal((await overview(f.db)).counts.expiredSites,1);
+  clock.mock.restore();
+  const extended=await changeCommerce(f.db,'operator',renewal,cutoff);
+  assert.equal(extended.terms.until,cutoff+14*86400000);
+  await assert.rejects(changeCommerce(f.db,'operator',renewal,cutoff),{status:409});
+  // Only advance the fixture scheduler. The Worker clock remains real.
+  await f.db.prepare('UPDATE publication_jobs SET next_attempt_at=? WHERE invitation_id=? AND generation=?')
+    .bind(Date.now(),f.id,live.generation+1).run();
+  assert.equal((await f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'})).status,200);
+  const restoredClock=t.mock.method(Date,'now',()=>cutoff+1);
+  assert.equal((await overview(f.db)).counts.expiredSites,0);
+  const restored=await readGuest();
+  assert.equal(restored.status,200);
+  assert.ok((await restored.text()).includes(revised));
+  restoredClock.mock.restore();
+  await changeCommerce(f.db,'operator',{action:'subscribe',expected:9,target:live.owner_id,
+    offer:'test-garden-v2',reference:'test-account',reason:'Synthetic subscription'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Active until');
+  await f.page.locator('[data-action="close-account"]').click();
+  await changeCommerce(f.db,'operator',{action:'suspend',expected:10,target:live.owner_id,reason:'Synthetic hold'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Suspended');
+  await f.page.locator('[data-action="close-account"]').click();
+  const stillPublished=await readGuest();
+  assert.equal(stillPublished.status,200);
+  await stillPublished.body.cancel();
+  await changeCommerce(f.db,'operator',{action:'cancel',expected:11,target:live.owner_id,reason:'Synthetic cancellation'});
+  await f.page.locator('#show-account').click();
+  await expect(f.page.locator('#subscription-status')).toContainText('Cancelled');
+  const publishAction=action=>f.context.request.post(f.origin+route+'/'+action,{
+    headers:{Origin:f.origin},data:{idempotencyKey:crypto.randomUUID()}});
+  const runPublication=()=>f.worker.fetch(f.origin+'/__fixture/run-publication',{method:'POST'});
+  assert.equal((await publishAction('publish')).status(),202);
+  await runPublication();
+  const status=await (await f.context.request.get(f.origin+route+'/publication')).json();
+  assert.equal(status.hostingExpiresAt,extended.terms.until);
+  assert.equal(status.liveGeneration,live.generation+2);
+  assert.equal((await publishAction('unpublish')).status(),202);
+  const withdrawn={...renewal,expected:12,reference:'test-withdrawn',generation:status.liveGeneration};
+  await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
+  await runPublication();
+  assert.equal((await readGuest()).status,404);
+  await assert.rejects(changeCommerce(f.db,'operator',withdrawn),{status:409});
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM payment_orders').first()).n,1);
   assert.equal(f.backendWrites.filter(name => name === '/api/orders/' + order.orderId).length, 1);
   assert.equal(f.backendWrites.filter(name => name === '/api/webhooks/cashfree').length, 0);
   assert.equal((await f.db.prepare('SELECT count(*) AS n FROM entitlements WHERE order_id=?').bind(order.orderId).first()).n, 1);
@@ -572,7 +645,7 @@ test('a signed-out checkout return survives a captured password reset and rechec
 });
 
 test('unpaid return, explicit resume and pending confirmation preserve the same order through both cooldowns', { timeout: 120_000 }, async t => {
-  const f = await catalogueOwner(t, true);
+  const f = await catalogueOwner(t, true, false, true);
   const { page, db, origin } = f;
   const ownerEditor = page.locator('#editor');
   const checkout = page.locator('#checkout');
@@ -587,6 +660,7 @@ test('unpaid return, explicit resume and pending confirmation preserve the same 
   const stored = await db.prepare('SELECT public_id FROM invitations WHERE id=?').bind(f.id).first();
   const guestPath = '/i/' + stored.public_id + '/';
   const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(f.id).first()).n;
+  await page.locator('#hosting-plan').selectOption({label:'14 days from payment confirmation'});
   const createdResponse = postsTo(orders);
   await checkout.getByLabel('Customer phone').fill('9000000000');
   await newCheckout.click();
@@ -600,6 +674,10 @@ test('unpaid return, explicit resume and pending confirmation preserve the same 
   const providerPage = f.providerOrigin + '/__fixture/checkout?session=' + paymentSessionId;
 
   await expect(page).toHaveURL(providerPage);
+  await changeCommerce(db,'author',{action:'retire',expected:4,target:'test-garden-v1',reason:'Synthetic retirement'});
+  const retired=await (await f.context.request.get(origin+'/api/templates')).json();
+  assert.equal(retired.checkoutEnabled,false);
+  assert.equal(retired.resumeOnly,true);
   const unpaidCheck = postsTo(path);
   // This is a synthetic exit without payment, not a claim that real Cashfree returns on cancel.
   await page.getByRole('button', { name: 'Return without paying' }).click();

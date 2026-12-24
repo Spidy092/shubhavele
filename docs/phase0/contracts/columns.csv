@@ -192,3 +192,11 @@ photography,photo_team_operators,active,INTEGER,1,,0
 photography,photo_verified_purchases,purchase_reference,TEXT,0,,1
 photography,photo_verified_purchases,owner_subject,TEXT,1,,0
 photography,photo_verified_purchases,active,INTEGER,1,,0
+application,commerce_events,seq,INTEGER,0,,1
+application,commerce_events,action,TEXT,1,,0
+application,commerce_events,actor,TEXT,1,,0
+application,commerce_events,reason,TEXT,1,,0
+application,commerce_events,target,TEXT,1,,0
+application,commerce_events,reference,TEXT,0,,0
+application,commerce_events,terms,TEXT,1,,0
+application,commerce_events,created_at,INTEGER,1,,0

@@ -41,7 +41,7 @@ for s in AT:assert set(s['requirements'].split(';'))<=expected
 print('171 requirements and tickets, dependency order, 129 scenarios, 23 decisions OK')
 baseline='--baseline' in sys.argv
 activation='0003_owner_activation.sql'
-for label,path,n in [('application','workers/application/migrations',16),('photography','studio-source/service/migrations',12)]:
+for label,path,n in [('application','workers/application/migrations',17),('photography','studio-source/service/migrations',12)]:
  activation_contract=[]
  if label=='photography':
   assert (P(path)/activation).is_file()!=baseline,'Expected approved Studio activation migration on review checkout only'

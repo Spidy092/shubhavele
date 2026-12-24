@@ -268,7 +268,23 @@ async function authSubmit(e) {
     }
   });
 }
+let subscriptionRequest = 0;
 function accountPanel(visible) {
+  const request = ++subscriptionRequest;
+  const user = state.user;
+  const status = $('subscription-status');
+  status.textContent = '';
+  show(status, false);
+  if (visible && user?.emailVerified && state.features.testSubscriptionsEnabled) {
+    void api('/api/subscription').then(data => {
+      if (request !== subscriptionRequest || state.user !== user) return;
+      const label = data.state === 'active' ? 'Active until ' + new Date(data.until).toUTCString()
+        : data.state === 'suspended' ? 'Suspended' : data.state === 'scheduled' ? 'Scheduled'
+        : data.state === 'expired' ? 'Expired' : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
+      status.textContent = 'TEST subscription · ' + label + '. Invitation hosting is separate.';
+      show(status, true);
+    }).catch(() => {});
+  }
   show($('account'), visible);
   if (visible) $('account').focus();
   else $('show-account').focus();
@@ -464,6 +480,8 @@ async function loadCatalogue() {
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
+    state.features.resumeOnly = data?.resumeOnly === true;
+    state.features.testSubscriptionsEnabled = data?.testSubscriptionsEnabled === true;
     state.features.hostingOffer = data?.hostingOffer;
     if (data?.hostingOffer) {
       const plan = $('hosting-plan');
@@ -1551,11 +1569,12 @@ function renderPublication() {
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
-  show($('checkout-disabled'), Boolean(inv) && !state.features.checkoutEnabled && !paid);
   const resume = matches && resumableCheckout(state.order);
+  const available = state.features.checkoutEnabled || (resume && state.features.resumeOnly);
+  show($('checkout-disabled'), Boolean(inv) && !available && !paid);
   const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
-  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && state.features.checkoutEnabled && !state.returnedPaymentPhase
+  show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && available && !state.returnedPaymentPhase
     && !paid && !state.paymentCheckNeedsRetry);
   checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
   const selectPlan = Boolean(!resume && state.features.hostingOffer);
@@ -1588,6 +1607,9 @@ function renderPublication() {
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
     : p?.state === 'unpublished' ? 'Your invitation is not public.'
     : p?.entitled && !live ? 'Payment is confirmed. You do not need to pay again.' : '';
+  if (live && !state.publicationUncertain && p.hostingExpiresAt) {
+    status.textContent += ' Hosting ends ' + formatTime(p.hostingExpiresAt) + '.';
+  }
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
   if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
@@ -1682,9 +1704,10 @@ async function checkout(event) {
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
-    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || !state.features.checkoutEnabled || state.publication?.entitled
+    if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
     const resume = resumableCheckout(prior);
+    if (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly)) return;
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
     if (state.inv !== inv) return;

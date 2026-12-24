@@ -1,3 +1,4 @@
+import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
 import { currentTemplatePins } from './template-version.mjs';
@@ -304,11 +305,13 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
+  env=await commerce.checkoutEnvironment(env);
   const quote=payments.sandboxCheckoutQuote(env);
-  const issues=quote?checkoutStorageIssues(env):[];
+  const resumeOnly=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
+  const issues=quote||resumeOnly?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?quote:null;
-  return asJSON({templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
-   ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,paymentCheckEnabled:!!quote&&!issues.includes('DB')});
+  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+   ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
  }
  safeMutation(request,env);
  const g=path.match(new RegExp('^/share-preview/('+ID+')(?:/media/('+ID+'))?/?$'));
@@ -327,6 +330,17 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  }
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
+ if(commerce.enabled(env)){
+  if(path==='/api/subscription' && read && identity.emailVerified===true)
+   return asJSON(await commerce.subscription(env.DB,owner));
+  if(path==='/api/admin/commerce' || path==='/api/admin/commerce/dashboard'){
+   if(!read && (method!=='POST'||path.endsWith('/dashboard')))return missing();
+   const input=read?null:await json(request);
+   await commerce.authorize(request,env,identity,read?'read':input.action);
+   if(path.endsWith('/dashboard'))return commerce.dashboard();
+   return asJSON(read?await commerce.overview(env.DB):await commerce.apply(env.DB,owner,input));
+  }
+ }
  if(woodland){
   if(identity.emailVerified!==true)return missing();
   const row=await ownInvitation(env,woodland[1],owner);
@@ -428,8 +442,10 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    }
    const issues=await recordedCheckoutIssues(env,order);
    if(issues.length)blockUnconfiguredCheckout(issues);
+   if(commerce.enabled(env))env={...env,PAYMENT_PRICE_PAISA:String(order.amountPaisa)};
    return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
   }
+  env=await commerce.checkoutEnvironment(env);
   const offer=hostingOffer(env,payments.sandboxCheckoutQuote(env));
   if(offer?.key!==hostingOfferKey)fail(409,'hosting_offer_changed');
   payments.assertSandboxCheckoutConfigured(env);

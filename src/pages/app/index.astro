@@ -146,6 +146,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
       <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
         <div class="studio-row"><h2 id="account-heading">Your account</h2><button class="studio-button" type="button" data-action="close-account">Close</button></div>
         <p id="account-email"></p>
+        <p id="subscription-status" role="status" hidden></p>
         <div class="studio-actions">
           <button class="studio-button" type="button" data-action="resend-account">Resend verification email</button>
           <button class="studio-button" type="button" data-action="link-google">Link Google</button>

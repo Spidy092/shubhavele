@@ -256,11 +256,12 @@ export async function createPaymentOrder(env, input, options = {}) {
       FROM invitations i JOIN revisions r ON r.invitation_id=i.id
       WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS
         (SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+      ${env.commerceSequence ? "AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))" : ''}
       ON CONFLICT DO NOTHING`,
     orderId, config.price, INR, PROVIDER, crypto.randomUUID(), now, now + ORDER_DURATION_MS,
-    ...(offer ? [offer.key, offer.days] : []), invitationId, ownerId, revisionId);
+    ...(offer ? [offer.key, offer.days] : []), invitationId, ownerId, revisionId, ...(env.commerceSequence ? [env.commerceSequence] : []));
     order = await first(DB, openOrderSql, invitationId);
-    if (!order) throw problem(409, "INVITATION_ALREADY_ENTITLED");
+    if (!order) throw problem(409, env.commerceSequence ? "hosting_offer_changed" : "INVITATION_ALREADY_ENTITLED");
   }
   if ((order.hosting_offer ?? undefined) !== offer?.key) throw problem(409, "hosting_offer_changed");
   if (order.revision_id !== revisionId) throw problem(409, "PAYMENT_ORDER_ALREADY_OPEN");
