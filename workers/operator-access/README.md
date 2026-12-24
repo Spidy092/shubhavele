@@ -1,44 +1,55 @@
 # `workers/operator-access` — Production `OPERATOR_ACCESS` Service
 
-Private service-binding-only Worker (`workers_dev = false`, `preview_urls = false`). It enforces session-bound, MFA-verified operator authorization for Super Admin (`/admin/`, `/api/super-admin/*`) and Studio team administration (`/activate/team/*`, `/api/team/*`).
+Private service-binding-only Worker (`workers_dev = false`, `preview_urls = false`). It enforces session-bound, MFA-verified operator authorization for Super Admin (`/admin/`, `/admin/customers/`, `/admin/audit/`, `/admin/mfa/`, `/api/super-admin/*`) and Studio team administration (`/activate/team/*`, `/api/team/*`).
 
 ## Security Properties
 
 - **Dedicated D1 database** (never reuse `shubhavele-live-app` or `shubhavele-live-studio`).
 - **No default operators, no default passwords, no open registration.**
-- **Session-token SHA-256 digest binding** (`operator_grants.session_digest`): stolen/replayed grant IDs or raw cookies without matching active grant fail closed (`403`).
-- **Mandatory MFA enrollment & verification** (`operator_subjects.mfa_enrolled_at IS NOT NULL` and `operator_grants.mfa_verified = 1`).
-- **Immutable append-only audit log** (`operator_audit_log` protected by `BEFORE UPDATE` and `BEFORE DELETE` triggers). Zero raw cookies, tokens, emails, or passwords stored.
+- **Mandatory Cloudflare Access edge identity + email cross-check** (`ACCESS_ISSUER` / `ACCESS_AUD` from `70695d8`): `user.email` must match the verified Access JWT `email` claim (`operator_identity_mismatch` `403`).
+- **Self-contained RFC 6238 TOTP MFA** (`totp.mjs`, additive `migrations/0002_totp_mfa.sql`, zero dependencies, Web Crypto HMAC-SHA1, 6 digits, 30s step, `±1` skew):
+  - Secrets stored **encrypted at rest** with AES-256-GCM using Worker secret `OPERATOR_TOTP_KEY` (32-byte base64).
+  - **Atomic replay protection** via compare-and-set on `operator_mfa_state.last_totp_step`.
+  - **Brute-force lockout** (5 failed attempts → 15-minute lockout).
+  - **Atomic grant mint + audit commit** (fails closed with `503 operator_audit_unavailable` if audit write fails).
+  - Mints **30-minute session-digest-bound grants** strictly limited to `operator_subject_scopes`.
+- **Fail-closed audit & atomic revocation** (`70695d8`): allowed reads stop (`503`) if audit write fails; revocation commits grant/subject deactivation and audit record in one `DB.batch`.
+- **Immutable append-only audit log** (`operator_audit_log` protected by `BEFORE UPDATE` and `BEFORE DELETE` triggers). Zero raw cookies, tokens, emails, TOTP secrets, or passwords stored.
 - **Internal hostname check:** accepts `https://operator.internal/*` only via Cloudflare Worker service binding.
 
-## Bindings Required (Agent 4 Deployment)
+## Bindings & Secrets Required (Agent 4 Deployment)
 
-| Binding | Type | Notes |
-|---|---|---|
-| `DB` | D1 database | Dedicated `shubhavele-live-operator-access` database (apply `migrations/0001_operator_access.sql`) |
+On `shubhavele-live-operator-access` (see `wrangler.template.toml`):
+- D1 binding `DB` → dedicated `shubhavele-live-operator-access` (apply `migrations/0001_operator_access.sql` and `migrations/0002_totp_mfa.sql`)
+- Secret `OPERATOR_TOTP_KEY` → random 32-byte key, base64-encoded (`openssl rand -base64 32`)
 
 On `shubhavele-live-application`:
 - Service binding `OPERATOR_ACCESS` → `shubhavele-live-operator-access`
 - Var `SUPER_ADMIN_ENABLED = "true"` (leave unset to keep `/admin/` disabled as `404`)
-- Mandatory: `ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and `ACCESS_AUD` for the dedicated operator Access application, with a verified MFA-required policy and **no bypass/service-token allow path**. Protect all administrative routes including Studio team administration. The Worker verifies issuer, audience, token type and email against the independently verified application session; the JWT alone does not attest to the MFA policy.
-- Optional: service binding `STUDIO` → `shubhavele-live-studio` (to enable Studio team administration delegation)
+- Required vars `ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and `ACCESS_AUD` (per `70695d8` mandatory edge JWT check)
+- Route patterns: `https://shubhavele.life/admin`, `https://shubhavele.life/admin/*`, `https://shubhavele.life/api/super-admin/*` (plus `/activate/team/*`, `/api/team/*` when `STUDIO` is attached)
+- Optional: service binding `STUDIO` → `shubhavele-live-studio` (requires active `user.id` in Studio's `photo_team_operators` table as well; both Workers fail closed independently)
 
-## Operator Provisioning Procedure (Out-of-Band by Agent 4 / Owner)
+## Operator Enrollment Procedure (Out-of-Band by Agent 4 / Owner)
 
 1. Owner signs up and verifies email via `https://shubhavele.life/app/`.
 2. Agent 4 independently confirms the immutable Better Auth `user.id` with the owner.
-3. Independently verify fresh MFA for this operator **and this session** against the dedicated Access policy before recording enrollment or issuing any grant. Do not collect or paste raw session cookies into chat or shell history. If authentic MFA evidence cannot be tied to this session, or the policy is not configured and independently verified, do not issue grants or enable the console. Enroll in `operator_subjects` (with verified MFA timestamp `mfa_enrolled_at` in UTC epoch ms):
+3. Encrypt a Base32 TOTP secret via stdin (never pass plaintext secrets as CLI args):
+   `OPERATOR_TOTP_KEY="<b64-key>" node workers/operator-access/encrypt-totp-secret.mjs`
+4. Enroll subject, explicit allowed scopes, and encrypted MFA secret in `shubhavele-live-operator-access`:
    ```sql
    INSERT INTO operator_subjects (subject, role, active, mfa_enrolled_at, enrolled_by, created_at)
-   VALUES ('<USER_ID>', 'super_admin', 1, <MFA_ENROLLED_EPOCH_MS>, '<PROVISIONER>', <NOW_EPOCH_MS>);
-   ```
-4. Issue short-lived, action-specific, session-bound grant (compute SHA-256 hex digest of the active Better Auth session cookie token — never log the raw token):
-   ```sql
-   INSERT INTO operator_grants (id, subject, action, session_digest, mfa_verified, issued_by, issued_at, expires_at)
-   VALUES ('<UUID>', '<USER_ID>', 'dashboard.read', '<SHA256_HEX>', 1, '<PROVISIONER>', <NOW_MS>, <EXPIRES_MS>);
-   ```
-   Repeat for explicitly approved actions (`customer.read`, `audit.read`, `studio.manage`, `operator.revoke`). The `session_digest` is the lowercase hex SHA-256 of the exact cookie value sent in `__Secure-better-auth.session_token` (or `better-auth.session_token`).
-   For Studio team operations (`/activate/team/*`, `/api/team/*`), the operator's Better Auth `user.id` must also be active in `shubhavele-live-studio`'s `photo_team_operators` table; both services fail closed independently.
-5. **Revocation / Recovery:** Set `operator_grants.revoked = 1` (and `operator_subjects.active = 0, revoked_at = <NOW_MS>` for full deactivation), call `POST https://operator.internal/revoke` with a valid `operator.revoke` grant, or call `POST /api/super-admin/operators/revoke` with `{ "target": "<USER_ID>", "revokeSubject": true, "reason": "..." }` from an active operator session. Re-enrolling requires fresh MFA verification.
+   VALUES ('<USER_ID>', 'super_admin', 1, <NOW_EPOCH_MS>, '<PROVISIONER>', <NOW_EPOCH_MS>);
 
-Rollback: disable the application flag, restore the prior application Worker version/configuration, and remove the new routes/bindings where applicable. Preserve the dedicated operator database and audit history; do not roll back production customer tables. Confirm ordinary sign-in is unchanged and administrative calls cannot reach the new handler. Verify the MFA policy (https://developers.cloudflare.com/cloudflare-one/access-controls/policies/mfa-requirements/) separately from the application token (https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/).
+   INSERT INTO operator_subject_scopes (subject, action, granted_by, granted_at) VALUES
+     ('<USER_ID>', 'dashboard.read', '<PROVISIONER>', <NOW_EPOCH_MS>),
+     ('<USER_ID>', 'customer.read', '<PROVISIONER>', <NOW_EPOCH_MS>),
+     ('<USER_ID>', 'audit.read', '<PROVISIONER>', <NOW_EPOCH_MS>),
+     ('<USER_ID>', 'studio.manage', '<PROVISIONER>', <NOW_EPOCH_MS>),
+     ('<USER_ID>', 'operator.revoke', '<PROVISIONER>', <NOW_EPOCH_MS>);
+
+   INSERT INTO operator_mfa_state (subject, totp_secret_enc, updated_at)
+   VALUES ('<USER_ID>', 'v1:<IV_B64>:<CT_B64>', <NOW_EPOCH_MS>);
+   ```
+5. Owner visits `https://shubhavele.life/admin/` (through Cloudflare Access) → signs in via `/app/?entry=admin` → redirected to `/admin/mfa/` → enters 6-digit authenticator code → receives 30-minute session-bound grants for enrolled scopes only.
+6. **Lock / Revocation:** Click **Lock admin session** (`POST /admin/mfa/lock`) to drop session grants atomically, or call `POST /api/super-admin/operators/revoke` (`{ "target": "<USER_ID>", "revokeSubject": true, "reason": "..." }`) with an active `operator.revoke` grant.
