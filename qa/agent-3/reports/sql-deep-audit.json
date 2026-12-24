@@ -1,0 +1,95 @@
+{
+  "generated_at": "2026-12-24T09:39:38.530732+00:00",
+  "summary": {
+    "total": 17,
+    "passed": 14,
+    "failed": 3
+  },
+  "results": [
+    {
+      "check": "0004: reject applicant self-approval",
+      "passed": true,
+      "detail": "CHECK constraint failed: state='pending' OR (state='withdrawn')=(applicant=decided_by)"
+    },
+    {
+      "check": "0004: reject approved request without studio_id",
+      "passed": true,
+      "detail": "CHECK constraint failed: (state='approved')=(studio_id IS NOT NULL)"
+    },
+    {
+      "check": "0005: reject booking with ends <= starts",
+      "passed": true,
+      "detail": "CHECK constraint failed: ends>starts"
+    },
+    {
+      "check": "0005: reject booking with non-array crew JSON",
+      "passed": true,
+      "detail": "CHECK constraint failed: json_valid(crew) AND json_type(crew)='array'"
+    },
+    {
+      "check": "0006 ADVERSARIAL: rev 1 paused=1 then rev 3 paused=0 marks s2 unpaused",
+      "passed": false,
+      "detail": "photo_paused row=('s2',) -- BUG: rev 3 is odd so max(revision)%2=1 falsely treats paused=0 as paused!"
+    },
+    {
+      "check": "0007: active event exposes released proof to guest1",
+      "passed": true,
+      "detail": "1 visible proof expected"
+    },
+    {
+      "check": "0007: expired event hidden from photo_open_events",
+      "passed": true,
+      "detail": "expired event must not be open"
+    },
+    {
+      "check": "0007: suppressed proof immediately hidden from photo_guest_visible",
+      "passed": true,
+      "detail": "suppressed must hide"
+    },
+    {
+      "check": "0007: withdrawn guest request hides all proofs",
+      "passed": true,
+      "detail": "withdrawn must hide"
+    },
+    {
+      "check": "0008: reject updating notes_json after photo_couple_final",
+      "passed": true,
+      "detail": "Approved notes are immutable"
+    },
+    {
+      "check": "0009: reject owner==recipient self-offer",
+      "passed": true,
+      "detail": "CHECK constraint failed: owner<>recipient"
+    },
+    {
+      "check": "0009: reject mutating frozen album offer digest",
+      "passed": true,
+      "detail": "Frozen proof"
+    },
+    {
+      "check": "0009: reject mutating frozen album answer",
+      "passed": true,
+      "detail": "Frozen decision"
+    },
+    {
+      "check": "0009 ADVERSARIAL: reject DELETE of photo_album_deliveries audit row",
+      "passed": false,
+      "detail": "Note: no BEFORE DELETE trigger on photo_album_deliveries (application must prevent deletes)"
+    },
+    {
+      "check": "0009 ADVERSARIAL: reject DELETE of photo_album_answers audit row",
+      "passed": false,
+      "detail": "Note: no BEFORE DELETE trigger on photo_album_answers (application must prevent deletes)"
+    },
+    {
+      "check": "0009: reject reopening closed album offer",
+      "passed": true,
+      "detail": "Access ended"
+    },
+    {
+      "check": "0007: deactivating owner closes open events",
+      "passed": true,
+      "detail": "EV1 closed flag should be 1"
+    }
+  ]
+}

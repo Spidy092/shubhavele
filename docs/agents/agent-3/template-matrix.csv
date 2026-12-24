@@ -1,0 +1,38 @@
+id,group,category,route,http_status,lang,has_h1,has_skip_link,noscript_text_len,broken_images,missing_alt_images,page_errors,console_errors,failed_requests,overflow_320,overflow_360,overflow_390,overflow_768,overflow_1440,status,issues
+bengaluru-in-bloom,pilot,wedding,/invitations/bengaluru-in-bloom/,200,en,true,true,1697,0,0,0,0,0,0,0,0,0,0,pass,
+blush-minimal,pilot,wedding,/invitations/blush-minimal/,200,en,true,true,2400,0,0,0,0,0,0,0,0,0,0,pass,
+chandni-mahal-3d,pilot,wedding,/invitations/chandni-mahal-3d/,200,en,true,true,2590,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+cinematic-night,pilot,wedding,/invitations/cinematic-night/,200,en,true,true,1448,0,0,0,0,0,0,0,0,0,0,pass,
+classic-ivory,pilot,wedding,/invitations/classic-ivory/,200,en,true,true,3121,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+deepa-muhurtham,pilot,wedding,/invitations/deepa-muhurtham/,200,en,true,true,2858,0,0,0,0,0,0,0,0,0,0,pass,
+deepotsav,pilot,wedding,/invitations/deepotsav/,200,en,true,true,1423,0,0,0,0,0,0,0,0,0,0,pass,
+emerald-arch,pilot,wedding,/invitations/emerald-arch/,200,en,true,true,3962,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+ivory-editorial,pilot,wedding,/invitations/ivory-editorial/,200,en,true,true,1506,0,0,0,0,0,0,0,0,0,0,pass,
+kalyanam,pilot,wedding,/invitations/kalyanam/,200,en,true,true,2574,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+kankotri,pilot,wedding,/invitations/kankotri/,200,en,true,true,1664,0,0,0,0,0,0,0,0,0,0,pass,
+lotus-lights,pilot,wedding,/invitations/lotus-lights/,200,en,true,true,2663,0,0,0,0,0,0,0,0,0,0,pass,
+mallige-morning,pilot,wedding,/invitations/mallige-morning/,200,en,true,true,2709,0,0,0,0,0,0,0,0,0,0,pass,
+marigold-courtyard,pilot,wedding,/invitations/marigold-courtyard/,200,en,true,true,3081,0,0,0,0,0,0,0,0,0,0,pass,
+mysuru-royal,pilot,wedding,/invitations/mysuru-royal/,200,en,true,true,2898,0,0,0,0,0,0,0,0,0,0,pass,
+naadu,pilot,wedding,/invitations/naadu/,200,en,true,true,5392,0,0,0,0,0,0,0,0,0,0,pass,
+panna,pilot,wedding,/invitations/panna/,200,en,true,true,1347,0,0,0,0,0,0,0,0,0,0,pass,
+peacock-hall-3d,pilot,wedding,/invitations/peacock-hall-3d/,200,en,true,true,3273,0,0,0,0,0,0,0,0,0,0,pass,
+petal-post,pilot,wedding,/invitations/petal-post/,200,en,true,true,3341,0,0,0,0,0,0,0,0,0,0,pass,
+rajdwar,pilot,wedding,/invitations/rajdwar/,200,en,true,true,2480,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+royal-nikah-emerald,pilot,wedding,/invitations/royal-nikah-emerald/,200,en,true,true,2404,0,0,0,0,1,0,0,0,0,0,issue,failed_req:http://127.0.0.1:37813/audio/bollywood-romance.mp3 (net::ERR_ABORTED)
+sealed-in-gold,pilot,wedding,/invitations/sealed-in-gold/,200,en,true,true,3402,0,0,0,0,0,0,0,0,0,0,pass,
+silk-and-kolam,pilot,wedding,/invitations/silk-and-kolam/,200,en,true,true,3489,0,0,0,0,0,0,0,0,0,0,pass,
+temple-doors,pilot,wedding,/invitations/temple-doors/,200,en,true,true,2918,0,0,0,0,0,0,0,0,0,0,pass,
+thiruvathira,pilot,wedding,/invitations/thiruvathira/,200,en,true,true,1612,1,0,0,0,0,0,0,0,0,0,issue,broken_images:
+little-moon,pilot,baby-shower,/invitations/little-moon/,200,en,true,true,2770,0,0,0,0,0,0,0,0,0,0,pass,
+nam-mane,pilot,housewarming,/invitations/nam-mane/,200,en,true,true,3035,0,0,0,0,0,0,0,0,0,0,pass,
+woodland-birthday,pilot,birthday,/invitations/woodland-birthday/,200,en,true,true,2646,0,0,0,0,0,0,0,0,0,0,pass,
+midnight-groove,additional-review,new-year,/invitations/midnight-groove/,200,en,true,true,163,0,0,0,0,0,0,0,0,0,0,pass,
+rose-post,save-the-date,save-the-date,/save-the-date/rose-post/,200,en,true,true,293,0,0,0,0,0,0,0,0,0,0,pass,
+first-flame,save-the-date,save-the-date,/save-the-date/first-flame/,200,en,true,true,265,0,0,0,0,0,0,0,0,0,0,pass,
+monsoon-plume,save-the-date,save-the-date,/save-the-date/monsoon-plume/,200,en,true,true,273,0,0,0,0,0,0,0,0,0,0,pass,
+blossom-passage,save-the-date,save-the-date,/save-the-date/blossom-passage/,200,en,true,true,272,0,0,0,0,0,0,0,0,0,0,pass,
+wingbeat,save-the-date,save-the-date,/save-the-date/wingbeat/,200,en,true,true,270,0,0,0,0,0,0,0,0,0,0,pass,
+silver-tide,save-the-date,save-the-date,/save-the-date/silver-tide/,200,en,true,true,279,0,0,0,0,0,0,0,0,0,0,pass,
+golden-coordinates,save-the-date,save-the-date,/save-the-date/golden-coordinates/,200,en,true,true,282,0,0,0,0,0,0,0,0,0,0,pass,
+vikram-kavya,bespoke-demo,wedding,/invitations/vikram-kavya/,200,en,true,true,1047,1,0,0,0,0,0,0,0,0,0,issue,broken_images:

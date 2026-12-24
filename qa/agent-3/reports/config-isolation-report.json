@@ -1,0 +1,84 @@
+{
+  "generated_at": "2026-12-24T09:32:34.124781+00:00",
+  "integration_root": "/home/antigravity/Spidy092/shubhavele-integration",
+  "summary": {
+    "total": 12,
+    "passed": 10,
+    "failed": 2,
+    "failed_p0": 0
+  },
+  "checks": [
+    {
+      "check": "app wrangler workers_dev=false",
+      "passed": true,
+      "severity": "P1",
+      "detail": "workers/application/wrangler.toml"
+    },
+    {
+      "check": "delivery wrangler workers_dev=false",
+      "passed": true,
+      "severity": "P1",
+      "detail": "workers/delivery/wrangler.toml"
+    },
+    {
+      "check": "TEST_COMMERCE absent from app wrangler.toml",
+      "passed": true,
+      "severity": "P0",
+      "detail": "Must stay local-only opt-in"
+    },
+    {
+      "check": "STUDIO flags absent from app wrangler.toml",
+      "passed": true,
+      "severity": "P0",
+      "detail": "Must stay absent from shared worker"
+    },
+    {
+      "check": "distinct R2 buckets in app wrangler.toml",
+      "passed": true,
+      "severity": "P0",
+      "detail": "buckets=['shubhavele-private-drafts-dev', 'shubhavele-published-html-dev', 'shubhavele-public-assets-dev']"
+    },
+    {
+      "check": "no studio database binding in app wrangler.toml",
+      "passed": true,
+      "severity": "P0",
+      "detail": "App and Studio DBs stay isolated"
+    },
+    {
+      "check": "studio-source absent from public/",
+      "passed": true,
+      "severity": "P0",
+      "detail": "found=0"
+    },
+    {
+      "check": "studio-source absent from dist/",
+      "passed": true,
+      "severity": "P0",
+      "detail": "found=0"
+    },
+    {
+      "check": "local dist includes /research/competitors/ (documented expected for non-CF_PAGES apex)",
+      "passed": true,
+      "severity": "info",
+      "detail": "exists=True; guarded by resolvePublicBuild(CF_PAGES) in astro.config.mjs"
+    },
+    {
+      "check": "local Node version matches CI pin",
+      "passed": false,
+      "severity": "P3",
+      "detail": "CI=24.24.0, local=22.23.5"
+    },
+    {
+      "check": "no live secret patterns in src/public/workers/studio-source",
+      "passed": true,
+      "severity": "P0",
+      "detail": "hits=[]"
+    },
+    {
+      "check": "env.example free of real credentials",
+      "passed": false,
+      "severity": "info",
+      "detail": ".env.example checked"
+    }
+  ]
+}
