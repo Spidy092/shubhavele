@@ -33,13 +33,13 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
  if(!u)return new Response(null,{status:401});
  return Response.json({user:{id:u,emailVerified:true},session:{userId:u,expiresAt:new Date(Date.now()+3600000).toISOString()}});
  }};
- const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled'};
+ const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled'};
  const call=(path,data=null,cookie='owner',e=env,method=data?'POST':'GET')=>production.fetch(new Request(base+path,{method,headers:{cookie,origin:base,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),e);
  const route='/api/studios/'+sid;
  await t.test('the existing Studio home and session use real route, nonowner and paid path are isolated',async()=>{
   const home=await call('/desk/home/');assert.equal(home.status,200);
   const session=await (await call('/api/session')).json();assert.equal(session.studios[0].id,sid);
-  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false});
+  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false,privateReview:true});
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);
   assert.equal((await call(route+'/clients',null,'other')).status,404);
   assert.equal((await (await call('/api/session',null,'owner',{...env,STUDIO_OWNER_EVALUATION:'disabled'})).json()).studios.length,0);
@@ -84,11 +84,21 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   assert.equal((await call('/api/studio-requests',{name:'Not allowed'})).status,404);
   const falseToken='ps1_'+('f'.repeat(64));
   const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1});
-  assert.equal(pass.status,201);const token=(await pass.json()).token;
-  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
+  assert.equal(pass.status,201);const grantResult=await pass.json();const token=grantResult.token;assert.equal(grantResult.reviewPath,'/review/?evaluation=1#review='+token);
+  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
   assert.equal((await review('owner',token)).status,200);
   assert.equal((await review('other',token)).status,404);
   assert.equal((await review('owner',falseToken)).status,404);
+  assert.equal((await call('/review/?evaluation=1')).status,200);
+  assert.equal((await call('/review/?evaluation=1',null,'other')).status,404);
+  assert.equal((await call('/review/client.js')).status,200);
+  assert.equal((await call('/review/client.js',null,'other')).status,404);
+  assert.equal((await call('/review/?evaluation=1&evaluation=1')).status,404);
+  const disabled={...env,STUDIO_EVALUATION_REVIEW_ONLY:'disabled'};
+  assert.equal((await (await call('/api/session',null,'owner',disabled)).json()).evaluation.privateReview,false);
+  assert.equal((await call('/review/?evaluation=1',null,'owner',disabled)).status,404);
+  assert.equal((await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1},'owner',disabled)).status,404);
+
 
  });
  await t.test('statement-time lapse removes evaluation coverage without a cron',async()=>{
@@ -118,7 +128,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass))),x=>x.toString(16).padStart(2,'0')).join('');
   await exec(corrupt,'INSERT INTO photo_review_grants(id,token_digest,studio_id,gallery_id,version,role,created_by,expires_at) VALUES(?,?,?,?,?,?,?,?)','b-pass',digest,two,'b-gallery',1,'family',other,n+3600);
   assert.equal(await count(corrupt,'photo_studio_memberships'),2);
-  const response=await production.fetch(new Request(base+'/api/review',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
+  const response=await production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
   assert.equal(response.status,503);
   assert.doesNotMatch(await response.text(),/B private/);
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);

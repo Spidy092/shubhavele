@@ -38,13 +38,13 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
  if(!u)return new Response(null,{status:401});
  return Response.json({user:{id:u,emailVerified:true},session:{userId:u,expiresAt:new Date(Date.now()+3600000).toISOString()}});
  }};
- const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'disabled',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_ALBUM_PILOT:'disabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
+ const env={STUDIO_ENV:'production',AUTH_ORIGIN:base,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_EVALUATION_SUBJECT:owner,DB:paid,PROOFS:proofs,EVALUATION_STUDIO_DB:db,EVALUATION_STUDIO_PROOFS:evalProofs,IDENTITY,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_SHARED_ALBUM_QUOTA:'disabled',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_ALBUM_PILOT:'disabled',ALBUM_FILES:await mf.getR2Bucket('ALBUM_PAID','trial'),ALBUM_UI:{fetch:()=>Promise.resolve(new Response('<h1>Album design</h1>',{headers:{'content-type':'text/html'}}))}};
  const call=(path,data=null,cookie='owner',e=env,method=data?'POST':'GET')=>production.fetch(new Request(base+path,{method,headers:{cookie,origin:base,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),e);
  const route='/api/studios/'+sid;
  await t.test('the existing Studio home and session use real route, nonowner and paid path are isolated',async()=>{
   const home=await call('/desk/home/');assert.equal(home.status,200);
   const session=await (await call('/api/session')).json();assert.equal(session.studios[0].id,sid);
-  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false});
+  assert.deepEqual(session.evaluation,{offerVersion:'owner-evaluation-v1',maxBytes:1e9,maxPhotos:100,expiresAt:now+604800,guestAccess:false,publicEvents:false,privateReview:true});
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);
   assert.equal((await call(route+'/clients',null,'other')).status,404);
   assert.equal((await (await call('/api/session',null,'owner',{...env,STUDIO_OWNER_EVALUATION:'disabled'})).json()).studios.length,0);
@@ -89,11 +89,21 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   assert.equal((await call('/api/studio-requests',{name:'Not allowed'})).status,404);
   const falseToken='ps1_'+('f'.repeat(64));
   const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1});
-  assert.equal(pass.status,201);const token=(await pass.json()).token;
-  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
+  assert.equal(pass.status,201);const grantResult=await pass.json();const token=grantResult.token;assert.equal(grantResult.reviewPath,'/review/?evaluation=1#review='+token);
+  const review=async(cookie,bearer)=>production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie,authorization:'Bearer '+bearer}}),env);
   assert.equal((await review('owner',token)).status,200);
   assert.equal((await review('other',token)).status,404);
   assert.equal((await review('owner',falseToken)).status,404);
+  assert.equal((await call('/review/?evaluation=1')).status,200);
+  assert.equal((await call('/review/?evaluation=1',null,'other')).status,404);
+  assert.equal((await call('/review/client.js')).status,200);
+  assert.equal((await call('/review/client.js',null,'other')).status,404);
+  assert.equal((await call('/review/?evaluation=1&evaluation=1')).status,404);
+  const disabled={...env,STUDIO_EVALUATION_REVIEW_ONLY:'disabled'};
+  assert.equal((await (await call('/api/session',null,'owner',disabled)).json()).evaluation.privateReview,false);
+  assert.equal((await call('/review/?evaluation=1',null,'owner',disabled)).status,404);
+  assert.equal((await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'family',expiresInHours:1},'owner',disabled)).status,404);
+
 
  });
  await t.test('combined shared album reservation and trial photo cap, paid album bucket never inherited',async()=>{
@@ -101,8 +111,8 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
    assert.deepEqual(capability,{albumEditor:true,albumReview:false});
    assert.equal((await call('/desk/album/')).status,200);
    const pass=await call(route+'/galleries/'+gallery.id+'/grants',{version:1,role:'couple',expiresInHours:1});
-   assert.equal(pass.status,201);const token=(await pass.json()).token;
-   const review=(path,data,method)=>production.fetch(new Request(base+path,{method,headers:{cookie:'owner',authorization:'Bearer '+token,origin:base,'content-type':'application/json'},body:JSON.stringify(data)}),env);
+   assert.equal(pass.status,201);const grantResult=await pass.json();const token=grantResult.token;assert.equal(grantResult.reviewPath,'/review/?evaluation=1#review='+token);
+   const review=(path,data,method)=>production.fetch(new Request(base+path+'?evaluation=1',{method,headers:{cookie:'owner',authorization:'Bearer '+token,origin:base,'content-type':'application/json'},body:JSON.stringify(data)}),env);
    assert.equal((await review('/api/review/picks',{expectedEdition:0,selectedAssetIds:['example-a']},'PUT')).status,200);
    assert.equal((await review('/api/review/approve',{expectedEdition:1},'POST')).status,201);
    const used=(await db.prepare('SELECT bytes_used FROM photo_studio_shared_storage WHERE studio_id=?').bind(sid).first()).bytes_used;
@@ -142,7 +152,7 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass))),x=>x.toString(16).padStart(2,'0')).join('');
   await exec(corrupt,'INSERT INTO photo_review_grants(id,token_digest,studio_id,gallery_id,version,role,created_by,expires_at) VALUES(?,?,?,?,?,?,?,?)','b-pass',digest,two,'b-gallery',1,'family',other,n+3600);
   assert.equal(await count(corrupt,'photo_studio_memberships'),2);
-  const response=await production.fetch(new Request(base+'/api/review',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
+  const response=await production.fetch(new Request(base+'/api/review?evaluation=1',{headers:{cookie:'owner',authorization:'Bearer '+pass}}),{...env,EVALUATION_STUDIO_DB:corrupt});
   assert.equal(response.status,503);
   assert.doesNotMatch(await response.text(),/B private/);
   assert.equal((await (await call('/api/session',null,'other')).json()).studios.length,0);
@@ -163,6 +173,18 @@ test('normal live Studio entry, explicit private trial and paid isolation with n
   assert.equal(old.status,200,await old.clone().text());
   assert.equal((await old.json()).allowance.limitBytes,500000);
   assert.equal(await paid.prepare("SELECT name FROM sqlite_schema WHERE name='photo_studio_shared_storage'").first(),null);
+  const paidBase='/api/studios/'+pid;
+  const pc=await (await call(paidBase+'/clients',{name:'Synthetic paid client'},'paid')).json();
+  const pp=await (await call(paidBase+'/projects',{name:'Paid project',clientId:pc.id},'paid')).json();
+  const pg=await (await call(paidBase+'/galleries',{name:'Paid gallery',projectId:pp.id},'paid')).json();
+  assert.equal((await call(paidBase+'/galleries/'+pg.id+'/revisions',{expectedVersion:0,items:[{assetId:'p-fixture',fileName:'p.png'}]},'paid')).status,201);
+  const pass=await (await call(paidBase+'/galleries/'+pg.id+'/grants',{version:1,role:'family',expiresInHours:1},'paid')).json();
+  assert.match(pass.token,/^ps1_/);
+  const recipient=(query,e)=>production.fetch(new Request(base+'/api/review'+query,{headers:{authorization:'Bearer '+pass.token}}),e);
+  const denied=await recipient('',env);assert.equal(denied.status,404);
+  const oldMode={...env,STUDIO_EVALUATION_REVIEW_ONLY:'disabled'};
+  assert.equal((await recipient('',oldMode)).status,200);
+  assert.equal((await recipient('?evaluation=1',oldMode)).status,404);
  });
  await t.test('revocation denies normal UI APIs and cannot be reactivated',async()=>{
   await exec(db,'UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id=?',sid);

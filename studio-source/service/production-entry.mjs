@@ -5,6 +5,8 @@ import { sessionFromBinding } from "./worker.mjs";
 import { routeOwnerEvaluation } from "./optional/owner-evaluation/entry.mjs";
 
 const productionOrigin = "https://shubhavele.life";
+const reviewPath=path=>/^\/(?:review|api\/review)(?:\/|$)/.test(path);
+const hiddenReview=()=>new Response(null,{status:404,headers:{'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
 
 const studio = createStudioEntry(
   (url, env) => env.STUDIO_ENV === "production" && url.origin === productionOrigin,
@@ -16,8 +18,13 @@ export default {
     if (url.pathname === '/desk/founder-qa/' || url.pathname.startsWith('/desk/founder-qa/')) {
       return founderRequest(request,env,sessionFromBinding);
     }
+    const review=reviewPath(url.pathname);
+    if(review&&url.searchParams.has('evaluation')&&(url.search!=='?evaluation=1'||env.STUDIO_EVALUATION_REVIEW_ONLY!=='enabled'))return hiddenReview();
     const evaluation=await routeOwnerEvaluation(request,env,studio,sessionFromBinding);
     if(evaluation)return evaluation;
+    // Only enable when these routes are newly attached for owner evaluation.
+    // No anonymous or previously dormant paid bearer fallback.
+    if(review&&env.STUDIO_EVALUATION_REVIEW_ONLY==='enabled')return hiddenReview();
     return studio.fetch(request,env);
   },
 };
