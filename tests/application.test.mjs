@@ -362,3 +362,23 @@ test('staging storage misconfiguration stops a stale new checkout but leaves rec
  assert.deepEqual(requests,['/pg/orders/'+recordedId,'/pg/orders/'+recordedId+'/payments']);
  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM payment_orders WHERE invitation_id=?').bind(row.id).first('n'),1);
 }));
+
+test('REQ-023: final slot race, exact one-hour boundary and no credit after withdrawal', t=>runtime(async({req})=>{
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const issue=key=>submit(req,row.id,key,[viewer.email]);
+ const first=await (await issue('boundary-first')).json();
+ const second=await (await issue('boundary-second')).json();
+ const race=await Promise.all([issue('boundary-third'),issue('boundary-fourth')]);
+ assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+ assert.equal((await req('/api/invitations/'+row.id+'/previews/'+second.id,{method:'DELETE'})).status,200);
+ assert.equal((await req(second.url,{user:'v'})).status,404);
+ const clock=t.mock.method(Date,'now',()=>first.expiresAt-1);
+ const last=await req(first.url,{user:'v'});
+ assert.equal(last.status,200);
+ await last.body.cancel();
+ clock.mock.mockImplementation(()=>first.expiresAt);
+ assert.equal((await req(first.url,{user:'v'})).status,404);
+ assert.equal((await issue('boundary-fifth')).status,409);
+ assert.deepEqual(await (await issue('boundary-first')).json(),first);
+}));
