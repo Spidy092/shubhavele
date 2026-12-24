@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T09:49:04.174Z",
+  "generated_at": "2026-12-24T10:25:21.929Z",
   "browser": "159.0.8154.6",
   "a11y_and_audio": [
     {
@@ -8,7 +8,7 @@
       "stops_without_visible_ring": 0,
       "zoom_200_overflow_px": 7,
       "audio_elements": [],
-      "js_heap_mb": 0.95,
+      "js_heap_mb": 1.02,
       "contrast_violations": []
     },
     {
@@ -17,7 +17,7 @@
       "stops_without_visible_ring": 0,
       "zoom_200_overflow_px": 0,
       "audio_elements": [],
-      "js_heap_mb": 8.45,
+      "js_heap_mb": 8.46,
       "contrast_violations": []
     },
     {
@@ -32,7 +32,7 @@
           "autoplay": false
         }
       ],
-      "js_heap_mb": 11.56,
+      "js_heap_mb": 11.59,
       "contrast_violations": []
     },
     {
@@ -47,7 +47,7 @@
           "autoplay": false
         }
       ],
-      "js_heap_mb": 9.62,
+      "js_heap_mb": 9.65,
       "contrast_violations": []
     },
     {
@@ -62,7 +62,7 @@
           "autoplay": false
         }
       ],
-      "js_heap_mb": 16.41,
+      "js_heap_mb": 9.86,
       "contrast_violations": []
     },
     {
@@ -77,45 +77,45 @@
           "autoplay": false
         }
       ],
-      "js_heap_mb": 14.94,
+      "js_heap_mb": 13.02,
       "contrast_violations": []
     }
   ],
   "low_bandwidth_slow4g": [
     {
       "route": "/",
-      "wallMs": 3029,
-      "fcpMs": 1172,
-      "lcpMs": 1172,
-      "cls": 0.0168,
+      "wallMs": 3059,
+      "fcpMs": 1316,
+      "lcpMs": 1316,
+      "cls": 0.0462,
       "imgKB": 289.5,
       "audioKB": 0
     },
     {
       "route": "/app/",
-      "wallMs": 2143,
-      "fcpMs": 508,
-      "lcpMs": 508,
-      "cls": 0.096,
+      "wallMs": 2170,
+      "fcpMs": 588,
+      "lcpMs": 588,
+      "cls": 0.0994,
       "imgKB": 87.4,
       "audioKB": 0
     },
     {
       "route": "/invitations/mallige-morning/",
-      "wallMs": 6480,
-      "fcpMs": 5496,
-      "lcpMs": 5496,
-      "cls": 0.0108,
+      "wallMs": 3052,
+      "fcpMs": 1344,
+      "lcpMs": 1344,
+      "cls": 0,
       "imgKB": 260.3,
       "audioKB": 0
     },
     {
       "route": "/invitations/woodland-birthday/",
-      "wallMs": 6573,
-      "fcpMs": 5532,
-      "lcpMs": 5532,
-      "cls": 0.0002,
-      "imgKB": 345,
+      "wallMs": 2689,
+      "fcpMs": 1396,
+      "lcpMs": 2236,
+      "cls": 0.005,
+      "imgKB": 262.9,
       "audioKB": 0
     }
   ]
