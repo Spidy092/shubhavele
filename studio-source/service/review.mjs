@@ -73,6 +73,7 @@ export async function studioReview(request,env,parts,actor,h){
  h.assetId(aid);await h.requireGallery(db,sid,gid,actor);
  if(method==='GET')return proofRead(env,()=>one(db,`SELECT storage_key FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=? AND ${match}`,sid,gid,aid,sid,actor),h);
  if(method!=='PUT')return null;if(!env.PROOFS)h.reject(503,'Private proof storage unavailable');
+ if(env.STUDIO_ENV==='production' && env.STUDIO_PROOF_ALLOWANCE!=='enabled')h.reject(503,'Studio proof uploads are unavailable. Keep the original.');
  const key='proofs/'+crypto.randomUUID(),canWrite=await one(db,`SELECT 1 ok FROM photo_gallery_revisions r,json_each(r.items_json) j WHERE r.studio_id=? AND r.gallery_id=? AND json_extract(j.value,'$.assetId')=? AND ${match} LIMIT 1`,sid,gid,aid,sid,actor);
  if(!canWrite)h.reject(404,'Add the photo to a gallery revision first');
  const old=await one(db,'SELECT 1 ok FROM photo_proofs WHERE studio_id=? AND gallery_id=? AND asset_id=?',sid,gid,aid);

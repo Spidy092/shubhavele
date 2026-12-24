@@ -8,14 +8,15 @@
   "vars": {
     "STUDIO_ENV": "production",
     "AUTH_ORIGIN": "https://shubhavele.life",
-    "STUDIO_AUTH_UI": "enabled"
+    "STUDIO_AUTH_UI": "enabled",
+    "STUDIO_PROOF_ALLOWANCE": "enabled"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "shubhavele-live-studio",
       "database_id": "8406ffd1-a78a-4b4d-a89e-bf3e236cf32a",
-      "migrations_dir": "../../../studio-source/service/migrations"
+      "migrations_dir": "./migrations"
     }
   ],
   "r2_buckets": [
