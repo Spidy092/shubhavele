@@ -134,6 +134,9 @@ test(
           viewport: { width: 390, height: 844 },
         });
         await ctx.addCookies([{ name: "synthetic", value: id, url: origin }]);
+        // Match the real same-origin Pages-owned original brand asset without
+        // making any external request from this disposable Worker test.
+        await ctx.route("**/brand/brand-symbol.webp",route=>route.fulfill({status:200,contentType:"image/webp",path:path.resolve(svc,"../../public/brand/brand-symbol.webp")}));
         const p = await ctx.newPage();
         p.setDefaultTimeout(6000);
         p.on("dialog", (d) => d.accept());
@@ -273,6 +276,11 @@ test(
       await click(applicant, "New ceremony");
       await ceremony("Lunch");
       await wait(applicant, "Staff conflict with Wedding morning");
+      await wait(applicant,"Unsaved booking changes.");
+      applicant.removeAllListeners("dialog");applicant.once("dialog",dialog=>dialog.dismiss());
+      await click(applicant,"New ceremony");await wait(applicant,"Unsaved booking kept.");
+      assert.equal(await applicant.locator('#editor input[name=ceremony]').inputValue(),"Lunch");
+      applicant.on("dialog",dialog=>dialog.accept());
       await fill("starts", "2031-02-01T13:00");
       await fill("ends", "2031-02-01T14:00");
       await click(applicant, "Save ceremony");
@@ -313,8 +321,14 @@ test(
         0,
       );
       await applicant.getByLabel("Booking status").selectOption("");
+      const captureDir=process.env.STUDIO_OFFICE_CAPTURE_DIR||"/tmp";
+      await fs.mkdir(captureDir,{recursive:true});
+      assert.match(await applicant.locator("#office-open-gallery").getAttribute("href"),/studio=/);
+      await applicant.waitForFunction(()=>document.querySelector(".studio-brand img").naturalWidth>0);
       for (const width of [320, 360, 390, 768, 1024, 1440]) {
         await applicant.setViewportSize({ width, height: 850 });
+        assert.ok(await applicant.evaluate(()=>document.querySelector(".office-calendar-layout").getBoundingClientRect().top<document.querySelector(".office-context-layout").getBoundingClientRect().top),"Schedule first after selecting a real project");
+        assert.ok(await applicant.evaluate(()=>[...document.querySelectorAll(".studio-main button")].filter(el=>!el.closest("[hidden]")).every(el=>{const r=el.getBoundingClientRect();return !r.width||r.height>=44&&r.left>=0&&r.right<=innerWidth+1})),"Office action bounds");
         assert.equal(
           await applicant.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -322,10 +336,9 @@ test(
           true,
           "overflow " + width,
         );
-        await applicant.screenshot({
-          path: "/tmp/studio-office-" + width + ".png",
-          fullPage: true,
-        });
+        await applicant.evaluate(()=>window.scrollTo(0,0));await applicant.mouse.move(1380,1);
+        await applicant.screenshot({path:path.join(captureDir,"studio-office-"+width+".png"),fullPage:true});
+        if(width===390)await applicant.screenshot({path:path.join(captureDir,"office-first-390.png")});
       }
       assert.equal(
         await db
@@ -535,7 +548,26 @@ test(
       await stale.getByLabel("Internal notes").fill("Obsolete draft");
       await click(stale, "Save record");
       await wait(stale, "A newer edit exists.");
+      assert.equal(await stale.getByLabel("Internal notes").inputValue(),"Obsolete draft");
+      await wait(stale,"Unsaved changes.");
+      stale.once("dialog",dialog=>dialog.dismiss());await click(stale,"Reload saved record");
+      await wait(stale,"Unsaved edits kept.");assert.equal(await stale.getByLabel("Internal notes").inputValue(),"Obsolete draft");
+      stale.once("dialog",dialog=>dialog.accept());await click(stale,"Reload saved record");
+      await stale.waitForFunction(()=>Array.from(document.querySelectorAll("textarea")).some(x=>x.value==="Fixture notes"));
       await stale.close();
+      // Confirmed PUT followed by a failed list read must preserve acknowledged
+      // revision + editor fields, not ask a user to repeat a completed save.
+      const revised=await db.prepare("SELECT revision FROM photo_directory_cards WHERE studio_id=? AND kind='project' AND target=?").bind(studio,projectId).first();
+      const savedNote="Fixture notes after acknowledged save";
+      await applicant.getByLabel("Internal notes").fill(savedNote);
+      await applicant.route(url=>url.pathname==="/api/directory/"+studio+"/project"&&url.searchParams.has("q"),route=>route.abort("failed"),{times:1});
+      await click(applicant,"Save record");await wait(applicant,"Record saved. Directory refresh failed.");
+      assert.equal(await applicant.getByLabel("Internal notes").inputValue(),savedNote);
+      const record=await db.prepare("SELECT revision,json_extract(details,'$.notes') note FROM photo_directory_cards WHERE studio_id=? AND kind='project' AND target=?").bind(studio,projectId).first();
+      assert.equal(record.revision,revised.revision+1);assert.equal(record.note,savedNote);
+      await click(applicant,"Reload saved record");await applicant.waitForFunction(()=>document.querySelector(".directory-editor").textContent.includes("No unsaved changes."));
+      assert.equal(await applicant.getByLabel("Internal notes").inputValue(),savedNote);
+      await applicant.getByLabel("Internal notes").fill("Fixture notes");await click(applicant,"Save record");await wait(applicant,"Record saved.");
       for (const width of [320, 360, 390, 768, 1024, 1440]) {
         await applicant.setViewportSize({ width, height: 850 });
         assert.ok(
@@ -545,9 +577,22 @@ test(
           String(width),
         );
       }
+      assert.equal(await applicant.locator(".directory-record-button[aria-current=true]").textContent(),"Wedding");
+      assert.match(await applicant.locator(".directory-record-meta").textContent(),/Awaiting approval/);
+      await applicant.waitForFunction(()=>document.querySelector(".studio-brand img").naturalWidth>0);
+      for(const width of [320,360,390,768,1440]){
+        await applicant.setViewportSize({width,height:850});
+        assert.ok(await applicant.evaluate(()=>[...document.querySelectorAll(".directory-editor textarea")].every(el=>el.getBoundingClientRect().width>=el.parentElement.getBoundingClientRect().width-1)),"Natural full-width multiline fields");
+        assert.ok(await applicant.evaluate(()=>document.querySelector(".directory-check").getBoundingClientRect().height>=44),"Archive touch target");
+        assert.ok(await applicant.evaluate(()=>[...document.querySelectorAll(".studio-main button")].filter(el=>!el.closest("[hidden]")).every(el=>{const r=el.getBoundingClientRect();return !r.width||r.height>=44&&r.left>=0&&r.right<=innerWidth+1})),"Directory action bounds");
+        await applicant.evaluate(()=>window.scrollTo(0,0));await applicant.mouse.move(1380,1);
+        await applicant.screenshot({path:path.join(captureDir,"studio-directory-"+width+".png"),fullPage:true});
+        if(width===390)await applicant.screenshot({path:path.join(captureDir,"directory-first-390.png")});
+      }
       await applicant.getByLabel("Archive project").check();
       await click(applicant, "Save record");
       await wait(applicant, "No matching records.");
+      await wait(applicant,"Record saved.");await applicant.waitForFunction(()=>!document.querySelector("#directory").inert);
       await applicant.getByLabel("Project status").selectOption("Archived");
       await click(applicant, "Wedding");
       assert.equal(
@@ -556,6 +601,7 @@ test(
       );
       await applicant.getByLabel("Archive project").uncheck();
       await click(applicant, "Save record");
+      await wait(applicant,"Record saved.");await applicant.waitForFunction(()=>!document.querySelector("#directory").inert);
       await applicant.getByLabel("Project status").selectOption("");
       await applicant
         .getByRole("button", { name: "Wedding", exact: true })
@@ -575,6 +621,8 @@ test(
       await click(applicant, "Save record");
       await wait(applicant, "Record saved.");
       await applicant.reload();
+      await applicant.getByLabel("Record type").waitFor();
+      await applicant.locator("#directory:not([inert])").waitFor();
       await applicant.getByLabel("Record type").selectOption("studio");
       assert.equal(
         await applicant.getByLabel("Business name").inputValue(),
@@ -640,6 +688,14 @@ test(
         ),
         404,
       );
+      // A genuine server-created Unicode project exercises long-name layout,
+      // rather than injecting fictitious DOM-only values.
+      const longName="ಕನ್ನಡ ವಿವಾಹ ಆಹ್ವಾನ · International wedding weekend and family celebration programme";
+      await applicant.goto(origin+"/desk/operations/");await applicant.getByLabel("New project").fill(longName);
+      await click(applicant,"Add project");await wait(applicant,"Project saved.");
+      await applicant.goto(origin+"/desk/directory/");await applicant.getByLabel("Search names").fill("ಕನ್ನಡ");
+      await click(applicant,"Search directory");const long=applicant.getByRole("button",{name:longName,exact:true});await long.waitFor();
+      for(const width of [320,390]){await applicant.setViewportSize({width,height:850});assert.ok(await applicant.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const box=await long.boundingBox();assert.ok(box.width<=width&&box.height>=44);await applicant.evaluate(()=>window.scrollTo(0,0));await applicant.screenshot({path:path.join(captureDir,"directory-long-"+width+".png"),fullPage:true});}
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();
