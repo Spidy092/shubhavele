@@ -3,8 +3,8 @@ const get=(id)=>document.getElementById(id);
 const show=(id,yes)=>{get(id).hidden=!yes;};
 const heading=get('operator-heading'),status=get('operator-status'),error=get('operator-error');
 const enroll=get('operator-enroll'),confirm=get('operator-confirm'),canvas=get('operator-qr-canvas'),secret=get('operator-manual-key');
-const panels=['operator-enroll','operator-confirm','operator-confirm-actions','operator-reauth','operator-enter'];
-let inFlight=false,alive=true,capability=null,lifecycle=0;
+const panels=['operator-enroll','operator-confirm','operator-confirm-actions','operator-reauth','operator-enter','operator-recovery','operator-unavailable'];
+let inFlight=false,alive=true,capability=null,lifecycle=0,refreshing=false;
 class RequestError extends Error{constructor(status){super('Operator request failed');this.status=status;}}
 async function request(route,data){
   const version=lifecycle;
@@ -27,7 +27,8 @@ function note(title,text){heading.textContent=title;status.textContent=text;}
 function issue(text){error.textContent=text;error.hidden=!text;}
 function validCaps(value){return value&&['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every(key=>typeof value[key]==='boolean');}
 async function refresh({focus=false}={}){
-  hide();capability=null;
+  if(refreshing)return;
+  refreshing=true;hide();capability=null;
   try{
     const result=await request('operator-capabilities');
     if(!alive)return;
@@ -48,12 +49,14 @@ async function refresh({focus=false}={}){
       note('Set up an authenticator','You have been approved to set up a one-time authenticator. Enter the private setup key and your password.');
       show('operator-enroll',true);
     }else{
-      note('Setup not yet approved','An authorized operator must issue a private, one-time setup key. No administrator access has been granted.');
+      note('Setup not yet approved','An authorized operator must issue a private, one-time setup key before you can proceed. When you have received it privately, check your setup again. No administrator access has been granted.');
+      show('operator-recovery',true);
     }
   }catch(e){
     if(!alive)return;
-    note('Operator access unavailable',e instanceof RequestError&&e.status===404?'Sign in to an approved operator account first, or return to your invitations.':'The security service could not be reached. Return to your account and try again.');
-  }
+    note('Operator access unavailable',e instanceof RequestError&&e.status===404?'Sign in to the approved operator account, or return to your normal account.':'The security service could not be reached. Try again in a moment.');
+    show('operator-unavailable',true);
+  }finally{refreshing=false;}
   if(focus)heading.focus();
 }
 function renderQR(uri){
@@ -126,6 +129,7 @@ get('operator-reauth-button').addEventListener('click',async()=>{
   catch{issue('Sign-out could not be confirmed. Try again before starting a new sign-in.');}
   finally{button.disabled=false;inFlight=false;}
 });
+for(const id of ['operator-retry','operator-unavailable-retry'])get(id).addEventListener('click',()=>{if(!inFlight&&alive&&!refreshing)void refresh({focus:true});});
 window.addEventListener('pagehide',()=>{lifecycle++;alive=false;capability=null;hide();});
-window.addEventListener('pageshow',event=>{if(event.persisted){alive=true;inFlight=false;void refresh();}});
+window.addEventListener('pageshow',event=>{if(event.persisted){alive=true;inFlight=false;refreshing=false;void refresh();}});
 void refresh();

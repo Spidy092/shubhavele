@@ -9,17 +9,18 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'" />
-  <title>Operator security | Shubhavele</title>
+  <title>Super Admin security | Shubhavele</title>
   <link rel="stylesheet" href="/app/operator-mfa.css" />
   <script>import "../../../studio/operator-mfa.mjs";</script>
 </head>
 <body>
   <a class="skip" href="#operator-main">Skip to operator security</a>
-  <header class="mast"><a href="/app/" class="brand"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a><a href="/app/">Return to account</a></header>
+  <header class="mast"><a href="/" class="brand"><img src="/brand/brand-symbol.webp" width="34" height="34" alt="" />Shubhavele</a><a href="/admin/">Back to Super Admin</a></header>
   <main id="operator-main" tabindex="-1">
-    <p class="eyebrow">Restricted operator access</p>
+    <p class="eyebrow">Platform administration / Security</p>
     <h1>Protect your account.</h1>
-    <p class="intro">Super Admin requires a verified account, a fresh authenticator code and a separately approved permission.</p>
+    <p class="intro">Set up your authenticator once, then use a fresh password and authenticator check to verify each admin session. Permissions are checked separately.</p>
+    <ol class="steps" aria-label="Admin access requirements"><li>Verified account</li><li aria-current="step">Authenticator</li><li>Approved permission</li></ol>
     <section class="card" aria-labelledby="operator-heading">
       <h2 id="operator-heading" tabindex="-1">Checking your access</h2>
       <p role="status" id="operator-status">Checking the security service…</p>
@@ -50,8 +51,10 @@
       </div>
       <div class="actions" id="operator-enter" hidden><a class="button" href="/admin/">Open Super Admin</a><a href="/admin/tools/">Open scoped operator tools</a><p>Each permission is still checked separately on the server.</p></div>
       <p id="operator-error" role="alert" hidden></p>
+      <nav class="actions recovery" id="operator-recovery" aria-label="Security recovery" hidden><button type="button" class="secondary" id="operator-retry">Check setup again</button><a href="/app/">Return to account</a></nav>
+      <nav class="actions recovery" id="operator-unavailable" aria-label="Account recovery" hidden><button type="button" class="secondary" id="operator-unavailable-retry">Try again</button><a href="/app/?entry=admin">Sign in to your account</a></nav>
     </section>
-    <p class="footnote">Authenticator setup details stay on this page and are cleared when you leave or finish. New setup keys must be issued privately; this screen does not offer a bypass or backup-code elevation.</p>
+    <p class="footnote">Setup details are cleared when you leave or finish. Keep your password, private setup key and authenticator codes out of chat. A lost setup secret requires a new privately issued key; this screen cannot bypass verification.</p>
   </main>
 </body>
 </html>

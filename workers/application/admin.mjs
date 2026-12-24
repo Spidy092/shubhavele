@@ -3,7 +3,8 @@
 // and OPERATOR_ACCESS service binding is attached. Zero dev bypasses or default passwords.
 // Preserves mandatory Cloudflare Access edge identity verification and email matching (70695d8).
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { resolveNativeOperatorAssurance } from './auth.mjs';
+import { handleAuth, resolveNativeOperatorAssurance } from './auth.mjs';
+import { renderAdminEntry } from './admin-entry.mjs';
 import {handleNativeWorkbench,nativeWorkbenchLinks} from './native-workbench.mjs';
 
 const jwksCache = new Map();
@@ -311,41 +312,66 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
   const url = new URL(request.url);
   const page = url.pathname === '/admin' || url.pathname === '/admin/';
   const summary = url.pathname === '/api/super-admin/summary';
+  const accept = request.headers.get('accept') || '';
+  // The actual document is HTML by default; the API and explicit JSON callers keep their contract.
+  const wantsHtml = page && ['GET','HEAD'].includes(request.method) &&
+    (!accept.includes('application/json') || accept.includes('text/html'));
+  const entry = state => renderAdminEntry(state,{head:request.method==='HEAD'});
+  const unavailable = (error='operator_service_unavailable') =>
+    wantsHtml ? entry('temporary-unavailable') : json({error},503);
   if (env.OPERATOR_TOTP_ENABLED !== 'true' || env.REQUIRE_CLOUDFLARE_ACCESS === 'true' ||
       env.APP_ORIGIN !== 'https://shubhavele.life' || env.APP_ENV !== 'production') {
-    return json({ error: 'operator_mode_unavailable' }, 503);
+    return unavailable('operator_mode_unavailable');
   }
   const workbench=await handleNativeWorkbench(request,env,resolveIdentity);
   if(workbench)return workbench;
   if (!['GET','HEAD'].includes(request.method)) return json({ error: 'operator_access_required' }, 403);
   if (!page && !summary) return json({ error: 'operator_access_required' }, 403);
-  const wantsHtml = page && (request.headers.get('accept') || '').includes('text/html');
   try {
     const user = await resolveIdentity(request, env);
     if (!user?.emailVerified) {
-      if (wantsHtml) return Response.redirect(env.APP_ORIGIN + '/app/?entry=admin', 303);
+      if (wantsHtml) return entry(user?'verify-email':'sign-in');
       return json({ error: 'verified_login_required' }, 401);
     }
     const owner = user.id === env.OPERATOR_TOTP_OWNER_ID;
-    const denied = () => wantsHtml ? renderDeniedHtml({ native: true, owner }) : json({ error: 'operator_access_required' }, 403);
+    const denied = (state='restricted') => wantsHtml ? entry(state) : json({ error: 'operator_access_required' }, 403);
     if (!owner) return denied();
     const proof = await resolveNativeOperatorAssurance(request, env);
-    if (!proof || proof.subject !== user.id) return denied();
+    if (!proof || proof.subject !== user.id) {
+      if(!wantsHtml)return denied();
+      // Only the verified, configured owner may receive these boolean setup states.
+      // Use the same existing native capability service, not a client-supplied ID or privilege.
+      const capsResponse=await handleAuth(new Request(env.APP_ORIGIN+'/api/auth/operator-capabilities',{
+        method:'GET',headers:request.headers,redirect:'manual'
+      }),env);
+      if(capsResponse.status===404)return denied('owner-unavailable');
+      if(capsResponse.status!==200)return unavailable();
+      const caps=await capsResponse.json();
+      if(!caps||!['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every(k=>typeof caps[k]==='boolean'))return unavailable();
+      if(caps.enrolled)return denied('fresh-verification');
+      if(caps.enrollmentPending)return denied('setup-pending');
+      return denied(caps.canEnroll?'setup-ready':'setup-required');
+    }
     const resp = await env.OPERATOR_ACCESS.fetch(new Request('https://operator.internal/authorize-native-dashboard', {
       method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ subject: proof.subject, issuedAt: proof.issuedAt, expiresAt: proof.expiresAt }),
     }));
-    if (resp.status !== 200) return resp.status === 403 ? denied() : json({ error: 'operator_service_unavailable' }, 503);
+    const sameProof = current => current && current.subject===proof.subject && current.sessionId===proof.sessionId &&
+      current.issuedAt===proof.issuedAt && current.expiresAt===proof.expiresAt;
+    if (resp.status!==200) {
+      if(resp.status!==403)return unavailable();
+      if(wantsHtml && sameProof(await resolveNativeOperatorAssurance(request,env)))return denied('scope-pending');
+      return denied();
+    }
     const granted = await resp.json();
     if (granted?.subject !== user.id || granted?.action !== 'dashboard.read' || granted?.expiresAt !== proof.expiresAt) return denied();
     // The app and audit store are separate D1 services. Recheck the live app receipt after the audit.
     const stillValid = await resolveNativeOperatorAssurance(request, env);
-    if (!stillValid || stillValid.subject !== proof.subject || stillValid.sessionId !== proof.sessionId ||
-        stillValid.issuedAt !== proof.issuedAt || stillValid.expiresAt !== proof.expiresAt) return denied();
+    if (!sameProof(stillValid)) return denied();
     const data = await readSummary(env.DB);
     return page ? renderDashboardHtml(data, { native: true, studioLinked: false, userLabel: user.email || user.id, scopedTools: nativeWorkbenchLinks(env) }) : json(data);
   } catch {
-    return json({ error: 'operator_service_unavailable' }, 503);
+    return unavailable();
   }
 }
 
