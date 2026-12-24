@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {normalizeInvitation,renderInvitationHtml} from '../workers/shared/invitations.mjs';
 
+test.use({hasTouch:true});
 const id='synthetic-owner-32-sections', detail='/api/invitations/'+id;
 const imageId='875155f3-f1a8-4dfd-93cb-5878c6077b25';
 const src='sample-source';
@@ -35,6 +36,7 @@ async function openDraftFixture(page:Page){
     if(path===detail+'/publication')return reply({state:'not-published',entitled:false});
     if(path===detail&&req.method()==='PUT'){
       const sent=req.postDataJSON();
+      if(sent.version===version-1)return reply({id,error:'version_conflict',version,draft},409);
       if(sent.version!==version){
         unexpected.push('draft version '+sent.version+' expected '+version);
         return reply({error:'version_conflict',version,draft},409);
@@ -43,6 +45,8 @@ async function openDraftFixture(page:Page){
       const gate=new Promise<number>(done=>{replyWith=done;});
       responses.push({draft:sent.draft,version:sent.version,replyWith});
       const status=await gate;
+      if(status===0){draft=sent.draft;version++;return route.abort('connectionreset');}
+      if(status===202)return reply({id,version,draft});
       if(status===409)return reply({error:'version_conflict',version:version+1,draft},status);
       if(status!==200)return reply({error:'fixture_save_failure'},status);
       draft=normalizeInvitation(sent.draft,{templateId:'classic-ivory'});version++;
@@ -149,4 +153,39 @@ test('an invalid local field clears a previous transient retry offer without sen
  await expect(page.locator('#map-link-error')).toBeVisible();
  expect(api.responses).toHaveLength(1);
  expect(api.unexpected).toEqual([]);
+});
+
+for (const width of [320,360,390,768,1440]) test('offline edit retries once on reconnect at '+width, async ({page})=>{
+  await page.setViewportSize({width,height:850});
+  const api=await openDraftFixture(page);
+  await page.context().setOffline(true);
+  await rowId(page,'private-copy').locator('[data-action="section-up"]').press('Enter');
+  await expect(page.locator('#draft-save-failure-message')).toContainText('offline');
+  expect(api.responses).toHaveLength(0);
+  await page.context().setOffline(false);
+  await expect.poll(()=>api.responses.length).toBe(1);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(save(page)).toHaveText('Saving…');
+  api.responses[0].replyWith(200);
+  await expect(save(page)).toHaveText('Saved');
+  expect(api.draft().sections[30].id).toBe('private-copy');
+  expect(api.responses).toHaveLength(1);
+  expect(api.unexpected).toEqual([]);
+});
+
+for (const status of [0,202,403,409]) test('reconnect after save response '+status,async({page})=>{
+  const api=await openDraftFixture(page);
+  await rowId(page,'private-copy').locator('[data-action="section-up"]').press('Enter');
+  await expect.poll(()=>api.responses.length).toBe(1);
+  api.responses[0].replyWith(status);
+  const label=status===409?'Resolve conflict':'Not saved';
+  await expect(save(page)).toHaveText(label);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  if(status===202){
+    await expect.poll(()=>api.responses.length).toBe(2);
+    api.responses[1].replyWith(200);
+  }
+  await expect(save(page)).toHaveText(status===0||status===202?'Saved':label);
+  expect(api.responses).toHaveLength(status===202?2:1);
+  expect(api.unexpected).toEqual([]);
 });

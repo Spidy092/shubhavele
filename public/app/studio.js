@@ -589,6 +589,12 @@ function touch() {
   clearTimeout(state.timer);
   if (!state.saveConflict) state.timer = setTimeout(() => { void flushDraft(); }, 650);
 }
+// Keep pending edits in this tab. A new selection gets a new invitation object.
+window.addEventListener('online', () => {
+  const inv = state.inv;
+  if (inv?.retryOwner && inv.retryOwner === state.user?.id && state.user.emailVerified &&
+      state.dirty && !state.flight && !state.saveConflict) void flushDraft();
+});
 async function flushDraft() {
   clearTimeout(state.timer);
   if (!state.inv) return true;
@@ -600,6 +606,14 @@ async function flushDraft() {
   if (!state.dirty) return true;
   if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv, owner = state.user?.id;
+  if (!navigator.onLine) {
+    inv.retryOwner = owner;
+    setSave('Not saved', { sectionRetry: true });
+    setDraftSaveFailure('You’re offline. Keep this tab open. We’ll retry when you reconnect.');
+    return false;
+  }
+  const retrying = inv.retryOwner === owner && Boolean(owner);
+  delete inv.retryOwner;
   const sent = clone(inv.draft);
   const sentJSON = JSON.stringify(sent);
   const retry = $('draft-save-retry');
@@ -607,8 +621,18 @@ async function flushDraft() {
   setSave('Saving…');
   const job = (async () => {
     try {
-      const updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
-      if (updated?.id !== inv.id || !Number.isInteger(Number(updated.version))) throw new ApiError(502, {});
+      let updated;
+      try {
+        updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
+      } catch (error) {
+        // The original PUT may have committed just before the connection dropped.
+        // Only the identical next server revision can acknowledge this retry.
+        const current = error instanceof ApiError && error.status === 409 && error.data;
+        if (!retrying || current?.error !== 'version_conflict' || current.id !== inv.id ||
+            current.version !== inv.version + 1 || JSON.stringify(current.draft) !== sentJSON) throw error;
+        updated = current;
+      }
+      if (updated?.id !== inv.id || !Number.isSafeInteger(updated.version) || updated.version !== inv.version + 1) throw new ApiError(502, {});
       if (state.inv !== inv) return true;
       inv.version = Number(updated.version);
       const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
@@ -633,7 +657,9 @@ async function flushDraft() {
       } else {
         const status = error instanceof ApiError ? error.status : 0;
         // Only transient failures can be retried here; validation, access and rate limits need a different action.
-        setSave('Not saved', { sectionRetry: status === 0 || status === 408 || (status >= 500 && status <= 599) });
+        const transient = status === 0 || status === 408 || (status >= 500 && status <= 599);
+        if (transient) inv.retryOwner = owner;
+        setSave('Not saved', { sectionRetry: transient });
         const message = status === 400 || status === 422
           ? 'Changes couldn’t be saved. Check the invitation fields and try again.'
           : [401, 403, 429].includes(status) ? publicError(error) : 'Changes couldn’t be saved. Try again.';
