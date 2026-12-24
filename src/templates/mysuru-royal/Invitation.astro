@@ -508,10 +508,9 @@ const metaDescription = getTemplateMetaDescription(template);
     </button>
 
     <!-- Lightbox dialog -->
-    <div
+    <dialog
       class="mr-lightbox"
       data-mr-lightbox
-      role="dialog"
       aria-modal="true"
       aria-label="Enlarged artwork"
       hidden
@@ -519,12 +518,13 @@ const metaDescription = getTemplateMetaDescription(template);
       <button class="mr-lightbox-close" data-mr-lb-close type="button" aria-label="Close">✕</button>
       <img data-mr-lb-img src={art.src} alt="" />
       <p class="mr-lightbox-caption" data-mr-lb-caption></p>
-    </div>
+    </dialog>
   </div>
 </Base>
 
 <script>
   import { wireInvitation } from '../shared/invitation-client';
+  import { bindGalleryDialog } from '../shared/gallery-dialog';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -534,41 +534,23 @@ const metaDescription = getTemplateMetaDescription(template);
     const musicFab = root.querySelector<HTMLButtonElement>('[data-mr-music-fab]');
 
     /* ---------- Gallery lightbox ---------- */
-    const lightbox = root.querySelector<HTMLElement>('[data-mr-lightbox]');
+    const lightbox = root.querySelector<HTMLDialogElement>('[data-mr-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-mr-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-mr-lb-caption]');
     const lbClose = root.querySelector<HTMLButtonElement>('[data-mr-lb-close]');
-    let lastGalleryTrigger: HTMLElement | null = null;
-
-    const closeLightbox = () => {
-      if (!lightbox || lightbox.hidden) return;
-      lightbox.hidden = true;
-      lastGalleryTrigger?.focus({ preventScroll: true });
-      lastGalleryTrigger = null;
-    };
+    const galleryModal = bindGalleryDialog(lightbox, lbClose);
 
     const openLightbox = (trigger: HTMLElement) => {
-      if (!lightbox || !lbImg) return;
+      if (!lightbox || lightbox.open || !lbImg) return;
       const img = trigger.querySelector('img');
-      lastGalleryTrigger = trigger;
       lbImg.src = trigger.dataset.full ?? '';
       lbImg.alt = img?.alt ?? '';
       if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
-      lightbox.hidden = false;
-      lbClose?.focus({ preventScroll: true });
+      galleryModal.open(trigger);
     };
 
     root.querySelectorAll<HTMLElement>('[data-mr-gallery-item]').forEach((trigger) => {
       trigger.addEventListener('click', () => openLightbox(trigger));
-    });
-    lbClose?.addEventListener('click', closeLightbox);
-    lightbox?.addEventListener('click', (event) => {
-      if (event.target === lightbox) closeLightbox();
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
-        closeLightbox();
-      }
     });
 
     /* ---------- Floating music button visibility (direct [data-music]) ---------- */
