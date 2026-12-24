@@ -82,8 +82,28 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  // Exercise the photographer's actual interface against the same Worker. No authentication bypass is exposed in it.
  const own=await browser.newContext({viewport:{width:393,height:830},acceptDownloads:true});await own.addCookies([{name:'s',value:'owner',url:base,httpOnly:true,sameSite:'Strict'}]);const desk=await own.newPage();desk.setDefaultTimeout(15000);desk.on('pageerror',e=>errs.push(e.message));await desk.goto(base+'/desk/');await desk.waitForFunction(()=>document.querySelector('#status').textContent==='Private studio connected.');
  for(const [kind,text]of [['client','Second test household'],['project','Temple evening'],['gallery','Photographer E2E']]){await desk.locator('#new-'+kind).fill(text);await desk.locator('#add-'+kind).click();await desk.waitForFunction(([k,txt])=>document.querySelector('#'+k+' option:checked')?.text===txt&&!document.querySelector('#workspace').inert&&!document.querySelector('#studio-tools').hidden,[kind,text])}
- const originals=[png(20),png(35)];await desk.locator('#files').setInputFiles(originals.map(buffer=>({name:'=SUM(1,2).png',mimeType:'image/png',buffer})));await desk.locator('#upload').click();
- await desk.waitForFunction(()=>document.querySelector('#status').textContent.includes('2 proofs ready'));assert(!await desk.locator('#export').isEnabled());
+ const source = await fs.mkdtemp(path.join(require('node:os').tmpdir(),'studio-proof-'));
+ const originals=[];
+ let chosenPath;
+ try{
+   for(const [folder,id] of [['Morning',20],['Evening',35]]){
+     await fs.mkdir(path.join(source,folder));
+     await fs.writeFile(path.join(source,folder,'=SUM(1,2).png'),png(id));
+   }
+   await desk.locator('#folder').setInputFiles(source);
+   const relative=await desk.locator('#folder').evaluate(el=>Array.from(el.files,f=>f.webkitRelativePath));
+   assert.equal(relative.length,2);
+   for(const name of relative){
+     assert.ok([path.basename(source)+'/Morning/=SUM(1,2).png',path.basename(source)+'/Evening/=SUM(1,2).png'].includes(name));
+     originals.push(await fs.readFile(path.join(path.dirname(source),name)));
+   }
+   chosenPath=relative[1];
+   await desk.locator('#upload').click();
+   await desk.waitForFunction(()=>document.querySelector('#status').textContent.includes('2 proofs ready'));
+ }finally{
+   await fs.rm(source,{recursive:true,force:true});
+ }
+ assert(!await desk.locator('#export').isEnabled());
  await desk.locator('#role').selectOption('couple');await desk.locator('#issue').click();await desk.waitForFunction(()=>document.querySelector('#outlabel').hidden===false&&document.querySelector('#out').value.includes('#review='));
  const sent=new URL(await desk.locator('#out').inputValue());assert.equal(sent.origin,base);assert.equal(sent.pathname,'/review/');const generatedToken=new URLSearchParams(sent.hash.slice(1)).get('review');
  const recipient=await entry({token:generatedToken},393);await recipient.locator('.proof').nth(1).click();await recipient.waitForFunction(()=>document.querySelector('#status').textContent==='Saved');recipient.once('dialog',d=>d.accept());await recipient.locator('#approve').click();await recipient.waitForFunction(()=>document.querySelector('#tally').textContent.includes('Finalized'));
@@ -100,7 +120,8 @@ const {chromium}=require('playwright'),{png}=require('../qa/lib.cjs');
  const [download]=await Promise.all([desk.waitForEvent('download'),desk.locator('#export').click()]);const manifest=JSON.parse(await fs.readFile(await download.path(),'utf8'));assert.equal(manifest.records.length,1);assert.equal(manifest.records[0].fileName,'=SUM(1,2).png');assert.equal(manifest.records[0].sourceSHA256,require('node:crypto').createHash('sha256').update(originals[1]).digest('hex'));assert(!paths.some(p=>p.includes('ps1_')));assert.deepEqual(errs,[]);assert(await desk.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const [csvDownload]=await Promise.all([desk.waitForEvent('download'),desk.locator('#csv').click()]);
  const csv=await fs.readFile(await csvDownload.path(),'utf8');
- assert.ok(csv.includes(manifest.records[0].assetId)&&csv.includes('sourcePath'));
+ assert.equal(manifest.records[0].sourcePath,chosenPath);
+ assert.ok(csv.includes(manifest.records[0].assetId)&&csv.includes(chosenPath));
  assert.ok(csv.includes("\"'=SUM(1,2).png\""));
  await desk.locator('#grants button').first().click();
  await desk.getByText('Pass revoked.').waitFor();
