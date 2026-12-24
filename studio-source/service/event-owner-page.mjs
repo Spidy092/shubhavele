@@ -14,8 +14,8 @@ const css=`
 .studio-events .event-state{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;border:1px solid var(--sp-control-line);color:var(--sp-accent);background:#e6eee5;font-size:12px;font-weight:650;white-space:nowrap}
 .studio-events .event-state[data-state=expired]{background:#f4ead8;color:#75490d}.studio-events .event-state[data-state=closed],.studio-events .event-state[data-state=pending]{background:#f0eee8;color:var(--sp-muted)}
 .studio-events .event-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:8px}
-.studio-events .event-metrics>div{padding:9px 10px;border-radius:6px;background:#edf1e9;min-width:0}.studio-events .event-metrics dt{font-size:12px;color:var(--sp-muted);line-height:1.3}
-.studio-events .event-metrics dd{margin:0 0 2px;font-size:20px;font-weight:680;font-variant-numeric:tabular-nums;word-break:break-word}
+.studio-events .event-metrics>div{display:flex;flex-direction:column;padding:9px 10px;border-radius:6px;background:#edf1e9;min-width:0}.studio-events .event-metrics dt{font-size:12px;color:var(--sp-muted);line-height:1.3}
+.studio-events .event-metrics dd{order:-1;margin:0 0 2px;font-size:20px;font-weight:680;font-variant-numeric:tabular-nums;word-break:break-word}
 .studio-events .event-warning{padding:11px;border-radius:7px;background:#f7edd7;border:1px solid #c9b788;color:#4e391d;font-size:13px}
 .studio-events .event-panel form{display:grid;gap:8px}.studio-events .event-panel form label{margin:4px 0}
 .studio-events .event-panel button,.studio-events .event-panel .studio-primary{min-height:44px;max-width:100%;width:auto;white-space:normal;overflow-wrap:anywhere;text-align:center}
@@ -102,7 +102,7 @@ function ownerClient(){
  function metrics(parent,row){
   const dl=node(parent,"dl",undefined,"event-metrics");
   for(const [value,label] of [[row.proofRecords+" / "+row.revisionItems,"Proof records"],[row.activeRequests,"Active requests"],[row.visibleGrants,"Visible grants"]]){
-   const cell=node(dl,"div");node(cell,"dd",value);node(cell,"dt",label);
+   const cell=node(dl,"div");node(cell,"dt",label);node(cell,"dd",value);
   }
   return dl;
  }

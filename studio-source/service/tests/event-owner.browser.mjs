@@ -100,8 +100,7 @@ test('actual optional owner event desk, private manual release and genuine state
  assert.equal(await card(x.event.code).locator('.event-state').textContent(),'Open');
  assert.equal(await card(x.closed.code).locator('.event-state').textContent(),'Closed');
  assert.equal(await card(x.expired.code).locator('.event-state').textContent(),'Expired');
- assert.match(await card(x.event.code).innerText(),/3 \/ 4\s*Proof records/);
- assert.match(await card(x.event.code).innerText(),/2\s*Active requests/);
+ assert.deepEqual(await card(x.event.code).locator('.event-metrics>div').evaluateAll(nodes=>nodes.map(n=>[...n.children].map(child=>[child.tagName,child.textContent]))),[[['DT','Proof records'],['DD','3 / 4']],[['DT','Active requests'],['DD','2']],[['DT','Visible grants'],['DD','0']]]);
  assert.match(await card(x.event.code).innerText(),/Latest gallery revision 2 is separate/);
  assert.equal(await page.locator('#event-gallery option:checked').getAttribute('value'),x.gallery.id);
  assert.match(await page.locator('#event-gallery option:checked').textContent(),/v2$/);
@@ -185,7 +184,7 @@ test('actual optional owner event desk, private manual release and genuine state
  await press('Refresh access');await wait('Owner workspace verified.');
  assert.equal(await page.locator('.event-card[data-code]').count(),4);
  const created=await x.db.prepare('SELECT code,version FROM photo_events WHERE owner=? AND closed=0 AND until>unixepoch()').bind(owner).first();assert.equal(created.version,2);
- assert.match(await card(created.code).innerText(),/1 \/ 1\s*Proof records/);
+ assert.equal(await card(created.code).locator('.event-metrics>div').first().locator('dd').textContent(),'1 / 1');
  assert.equal((await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n,before+1);
  // An event expiring during a managed session clears its QR and controls.
  await x.db.prepare('UPDATE photo_events SET until=unixepoch()+5 WHERE code=?').bind(created.code).run();
