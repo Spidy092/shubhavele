@@ -32,7 +32,6 @@ for (const width of [320,360,390,768,1440]) test('native pointer reorder preserv
  await page.goto('/app/?invitation='+id);
  await expect(page.getByRole('heading',{name:'Edit invitation'})).toBeVisible();
  const card=page.locator('[data-section="move"]');
- const down=card.locator('[data-action="section-down"]');
  const up=card.locator('[data-action="section-up"]');
  const controls=page.locator('#section-list > [data-section]');
  async function order(){
@@ -52,7 +51,20 @@ for (const width of [320,360,390,768,1440]) test('native pointer reorder preserv
  await up.focus(); await page.keyboard.press('Enter');
  expect(await order()).toEqual(['first','move','third','fourth']);
  const prev=await order();
- await grip.dragTo(page.locator('#sections-title'));
+ // Initiate the drag before scrolling toward the off-screen heading.
+ await grip.evaluate(node=>node.scrollIntoView({block:"center",behavior:"instant"}));
+ const box=await grip.boundingBox();
+ if(!box)throw new Error('Drag handle missing');
+ const x=box.x+box.width/2, y=box.y+box.height/2;
+ await page.mouse.move(x,y);
+ await page.mouse.down();
+ await page.mouse.move(x,y-22,{steps:5});
+ const outside=page.locator('#sections-title');
+ await outside.evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}));
+ const target=await outside.boundingBox();
+ if(!target)throw new Error('Drop target missing');
+ await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:8});
+ await page.mouse.up();
  await expect(page.locator('#section-move-status')).toContainText('Order unchanged.');
  expect(await order()).toEqual(prev);
  await dest.evaluate(target=>{const dataTransfer=new DataTransfer();dataTransfer.setData('text/plain','move');target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));});
