@@ -606,7 +606,7 @@ async function sessionFromBinding(request,env) {
 }
 const confirmedPurchase=async(db,ref,owner)=>!!await first(db,'SELECT 1 ok FROM photo_verified_purchases WHERE purchase_reference=? AND owner_subject=? AND active=1',ref,owner);
 const reviewHelpers={requireGallery,jsonBody,reject,notFound,json,assetId};
-export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot, directoryPilot, costingPilot } = {}) {
+export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot, directoryPilot, costingPilot, signInPage } = {}) {
   return {
     async fetch(request, env) {
       try {
@@ -625,7 +625,11 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if(albums && request.method==="GET"){const page=albums.page(url.pathname);if(page)return page;}
         const events = env?.STUDIO_GUEST_PILOT==="enabled" && guestPilot;
         if(events && request.method==="GET"){const page=events.page(url.pathname);if(page)return page;}
-        const recipientPage=activationPage(request,url.pathname)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled',!!env?.ALBUM_UI?.fetch,!!events,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing); if(recipientPage)return recipientPage;
+        const studioAuth = !!signInPage && env?.STUDIO_AUTH_UI==='enabled' && url.origin===env.AUTH_ORIGIN && !!env?.IDENTITY?.fetch;
+        const operations = env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled';
+        const signIn = signInPage?.(request,url.pathname,studioAuth,{operations,directory:!!directory,events:!!events,costing:!!costing});
+        if(signIn)return signIn;
+        const recipientPage=activationPage(request,url.pathname,studioAuth)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,operations,!!env?.ALBUM_UI?.fetch,!!events,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing,studioAuth); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();

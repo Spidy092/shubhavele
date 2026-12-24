@@ -203,8 +203,9 @@ function browser(){
  act(connect);
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false){
- const content=quota?html.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):html;
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false){
+ const shell=studioAuth?html.replace("</header>",'<a href="/desk/home/">Studio dashboard</a> <a href="/desk/sign-in/">Studio sign-in and account access</a></header>'):html;
+ const content=quota?shell.replace('</header>','<button id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></header>'):shell;
  const links=costing?content.replace("</header>",'<a href="/desk/costing/">Event costing</a></header>'):content;
  const initial=albumEnabled?links.replace('Download approved file list</button>','Download approved file list</button><p><a id="album-entry" hidden>Design album from approved originals</a></p>'):links;
  const base=directory?initial.replace("</header>",'<a href="/desk/directory/">Studio directory</a></header>'):initial;
