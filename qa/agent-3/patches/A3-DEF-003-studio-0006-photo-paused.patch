@@ -1,0 +1,18 @@
+--- a/studio-source/service/proposed/0006_studio_operations.sql
++++ b/studio-source/service/proposed/0006_studio_operations.sql
+@@ -5,8 +5,13 @@
+  actor TEXT NOT NULL, recorded INTEGER NOT NULL DEFAULT(unixepoch()),
+  PRIMARY KEY(studio_id,revision)
+ );
+-CREATE VIEW photo_paused AS SELECT studio_id FROM photo_workspace_events
+- GROUP BY studio_id HAVING max(revision)%2=1;
++CREATE VIEW photo_paused AS
++ SELECT e.studio_id FROM photo_workspace_events e
++ WHERE e.paused=1
++   AND e.revision=(
++     SELECT max(latest.revision) FROM photo_workspace_events latest
++     WHERE latest.studio_id=e.studio_id
++   );
+ CREATE TABLE photo_paused_members (
+  studio_id TEXT NOT NULL, subject TEXT NOT NULL,
+  PRIMARY KEY(studio_id,subject),

@@ -60,3 +60,16 @@
 3. Test `review/worker-browser.cjs` with Playwright bundled Chromium / Node 24 to resolve `A3-ENV-002`.
 4. Pull latest Agent 1 & Agent 2 branch updates, re-run targeted regressions for `A3-DEF-001`..`010`, and independently retest each reported fix before closing.
 5. Prepare proposed minimal patches (kept separate inside `qa/agent-3/patches/`) for `A3-DEF-001`, `A3-DEF-003`, `A3-DEF-004`, `A3-DEF-006`, and `A3-DEF-007` if helpful for Agents 1 & 2.
+
+## Wave 2 Additions (9ad69fe → current)
+
+- Verified remote tips unchanged (`main` `2466b28`, Agent 1 `89a72b3`, Agent 2 `e64d431`).
+- **9-viewport responsive + CLS source attribution** (`qa/agent-3/visual/responsive_cls_probe.mjs`): 9 routes × 9 viewports (`320, 360, 390, 412, 768, 1024, 1280, 1440, 1920px`) = **81 checks, 0 overflow, 0 first-Tab focus issues**; 36 baseline PNG screenshots captured outside `public/`.
+  - Pinpointed `A3-DEF-009` CLS sources: `DIV.title-block` on `/invitations/mallige-morning/` (`0.162–0.1942`) and `IMG.wb-chapter-art` on `/invitations/woodland-birthday/` (`0.1374–0.1446`).
+  - Added `A3-DEF-012` (P3 WCAG 2.2 AA touch targets < 24px: `/app/` `Availability` `71×22px`; `Add to calendar` `119×21px` on `woodland-birthday`, `little-moon`, `nam-mane`).
+- **Deep Studio SQL audit** (`qa/agent-3/recovery/sql_adversarial_deep.py`): **14/17 passed** on unpatched integration; confirmed `A3-DEF-003` ALSO leaves `rev 1 paused=1 -> rev 3 paused=0` stuck paused, and added `A3-DEF-011` (`0009` `photo_album_deliveries`/`photo_album_answers` missing `BEFORE DELETE` triggers).
+- **4 minimal proposed patches created and verified** under `qa/agent-3/patches/` (all 4 pass `git apply --check` against `7b6bff2`; A1/A2 branches untouched):
+  - `A3-DEF-001-qa-albums.patch`
+  - `A3-DEF-003-studio-0006-photo-paused.patch` + `A3-DEF-004-studio-0010-update-trigger.patch` (proven in temp copy: `validate_migrations.py` **39/40**, `sql_adversarial_deep.py` **15/17**)
+  - `A3-DEF-006-007-commerce-js.patch` (proven BEFORE/AFTER in real Chrome 158)
+- **Narrowed `A3-ENV-002`**: standalone `<input multiple webkitdirectory>` with identical 2-subdir `=SUM(1,2).png` succeeds immediately in Chrome 158 + Playwright 1.65.1, isolating the timeout to the Desk page interaction inside `worker-browser.cjs`.
