@@ -45,15 +45,15 @@ async function readJson(request) {
   }
 }
 
-async function audit(db, eventType, actorSubject, targetSubject, action, reason, now) {
+function auditStatement(db, eventType, actorSubject, targetSubject, action, reason, now) {
+  return db.prepare('INSERT INTO operator_audit_log (event_type, actor_subject, target_subject, action, reason, recorded_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(eventType, actorSubject ?? null, targetSubject ?? null, action ?? null, String(reason).slice(0, 120), now);
+}
+async function audit(...args) {
   try {
-    await db
-      .prepare('INSERT INTO operator_audit_log (event_type, actor_subject, target_subject, action, reason, recorded_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(eventType, actorSubject ?? null, targetSubject ?? null, action ?? null, String(reason).slice(0, 120), now)
-      .run();
-  } catch {
-    // Authorization remains fail-closed even if audit write throws downstream.
-  }
+    const result = await auditStatement(...args).run();
+    return result.success === true;
+  } catch { return false; }
 }
 
 async function verifyGrant(db, { subject, action, sessionDigest, now }) {
@@ -63,10 +63,10 @@ async function verifyGrant(db, { subject, action, sessionDigest, now }) {
        FROM operator_grants g
        JOIN operator_subjects s ON s.subject = g.subject
        WHERE g.subject = ? AND g.action = ? AND g.session_digest = ?
-         AND g.revoked = 0 AND g.mfa_verified = 1 AND g.expires_at > ?
-         AND s.active = 1 AND s.revoked_at IS NULL AND s.mfa_enrolled_at IS NOT NULL`,
+         AND g.revoked = 0 AND g.mfa_verified = 1 AND g.issued_at <= ? AND g.expires_at > ?
+         AND s.active = 1 AND s.revoked_at IS NULL AND s.mfa_enrolled_at <= g.issued_at`,
     )
-    .bind(subject, action, sessionDigest, now)
+    .bind(subject, action, sessionDigest, now, now)
     .first();
   return row ?? null;
 }
@@ -97,7 +97,9 @@ export function createOperatorAccessWorker({ nowFn = () => Date.now() } = {}) {
           await audit(env.DB, 'authorize_deny', subject, subject, action, 'grant_missing_expired_revoked_or_no_mfa', now);
           return json({ error: 'operator_access_required' }, 403);
         }
-        await audit(env.DB, 'authorize_allow', subject, subject, action, 'grant_verified', now);
+        if (!await audit(env.DB, 'authorize_allow', subject, subject, action, 'grant_verified', now)) {
+          return json({ error: 'operator_audit_unavailable' }, 503);
+        }
         return json({ subject, action, mfaVerified: true, expiresAt: Number(grant.expires_at) }, 200);
       }
 
@@ -133,8 +135,9 @@ export function createOperatorAccessWorker({ nowFn = () => Date.now() } = {}) {
         if (revokeSubject) {
           stmts.push(env.DB.prepare('UPDATE operator_subjects SET active = 0, revoked_at = ? WHERE subject = ?').bind(now, target));
         }
-        await env.DB.batch(stmts);
-        await audit(env.DB, revokeSubject ? 'subject_revoked' : 'grant_revoked', actor, target, 'operator.revoke', reason, now);
+        stmts.push(auditStatement(env.DB, revokeSubject ? 'subject_revoked' : 'grant_revoked', actor, target, 'operator.revoke', reason, now));
+        try { await env.DB.batch(stmts); }
+        catch { return json({ error: 'operator_change_not_committed' }, 503); }
         return json({ revoked: true, target, subjectDeactivated: revokeSubject }, 200);
       }
 

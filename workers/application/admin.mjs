@@ -33,7 +33,7 @@ export function superAdminEnabled(env) {
 
 async function verifyAccessJwt(request, env) {
   // If Cloudflare Access issuer/audience are configured, enforce RS256 app token strictly.
-  if (!env.ACCESS_ISSUER && !env.ACCESS_AUD) return env.REQUIRE_CLOUDFLARE_ACCESS === 'true' ? false : true;
+  if (!env.ACCESS_ISSUER || !env.ACCESS_AUD) return null;
   const issuer = env.ACCESS_ISSUER;
   const token = request.headers.get('cf-access-jwt-assertion');
   if (!token || !env.ACCESS_AUD || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)) return false;
@@ -45,7 +45,7 @@ async function verifyAccessJwt(request, env) {
       algorithms: ['RS256'],
       requiredClaims: ['exp', 'sub', 'email'],
     });
-    return payload.type === 'app';
+    return payload.type === 'app' && typeof payload.email === 'string' && payload.email && typeof payload.sub === 'string' && payload.sub ? payload : null;
   } catch {
     return false;
   }
@@ -65,6 +65,7 @@ export async function authorizeOperator(request, env, user, action) {
         body: JSON.stringify({ subject: user.id, action }),
       }),
     );
+    if (resp.status === 503) return json({ error: 'operator_service_unavailable' }, 503);
     if (resp.status !== 200) return json({ error: 'operator_access_required' }, 403);
     const grant = await resp.json();
     if (
@@ -232,7 +233,8 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
   if (!isAdminPath) return null;
   if (!superAdminEnabled(env)) return null;
   if (url.origin !== env.APP_ORIGIN) return json({ error: 'not_found' }, 404);
-  if (!(await verifyAccessJwt(request, env))) return json({ error: 'access_required' }, 403);
+  const edgeIdentity = await verifyAccessJwt(request, env);
+  if (!edgeIdentity) return json({ error: 'access_required' }, 403);
 
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && request.headers.get('origin') !== env.APP_ORIGIN) {
@@ -240,6 +242,9 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
   }
 
   const user = await resolveIdentity(request, env);
+  if (user?.emailVerified && (typeof user.email !== 'string' || user.email.trim().toLowerCase() !== edgeIdentity.email.trim().toLowerCase())) {
+    return json({ error: 'operator_identity_mismatch' }, 403);
+  }
 
   if (path === '/admin' || path === '/admin/') {
     if (!read) return json({ error: 'read_only' }, 405);
@@ -329,6 +334,7 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
         }),
       }),
     );
+    if (resp.status === 503) return json({ error: 'operator_service_unavailable' }, 503);
     if (resp.status !== 200) return json({ error: 'operator_access_required' }, 403);
     return json(await resp.json());
   }

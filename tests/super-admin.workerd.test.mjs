@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+
+// Isolated issuer and verification key for this suite only. No provider or live MFA is exercised.
+const fixtureIssuer = 'https://operator-fixture.cloudflareaccess.com';
+const fixtureAudience = 'fixture-operator-app';
+const pair = await generateKeyPair('RS256');
+const fixtureJwk = { ...(await exportJWK(pair.publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
+async function edgeToken(email) {
+  return new SignJWT({ type: 'app', email }).setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
+    .setIssuer(fixtureIssuer).setAudience(fixtureAudience).setSubject('fixture-' + email)
+    .setIssuedAt().setExpirationTime('5m').sign(pair.privateKey);
+}
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { createApp } from '../workers/application/index.mjs';
 import { createOperatorAccessWorker } from '../workers/operator-access/index.mjs';
@@ -37,7 +49,14 @@ async function execSqlFile(db, filePath) {
   }
 }
 
-async function setup(t, { appEnvOverrides = {}, nowRef = { value: 1_800_000_000_000 } } = {}) {
+async function setup(t, { appEnvOverrides = {}, nowRef = { value: Date.now() } } = {}) {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (resource, init) => {
+    if (String(resource?.url || resource) === fixtureIssuer + '/cdn-cgi/access/certs') {
+      return Promise.resolve(Response.json({ keys: [fixtureJwk] }));
+    }
+    return originalFetch(resource, init);
+  });
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -119,6 +138,7 @@ async function setup(t, { appEnvOverrides = {}, nowRef = { value: 1_800_000_000_
     APP_PRIMARY_HOST_TARGET: 'apex-primary',
     SUPER_ADMIN_ENABLED: 'true',
     OPERATOR_ACCESS: opBinding,
+    ACCESS_ISSUER: fixtureIssuer, ACCESS_AUD: fixtureAudience,
     STUDIO: studioBinding,
     ...appEnvOverrides,
   };
@@ -138,8 +158,8 @@ async function setup(t, { appEnvOverrides = {}, nowRef = { value: 1_800_000_000_
       .run();
   };
 
-  const req = (path, { method = 'GET', token, origin = ORIGIN, accept = 'application/json', body, extraHeaders = {} } = {}) => {
-    const headers = new Headers({ Accept: accept, ...extraHeaders });
+  const req = async (path, { method = 'GET', token, origin = ORIGIN, accept = 'application/json', body, edgeEmail, extraHeaders = {} } = {}) => {
+    const headers = new Headers({ Accept: accept, 'cf-access-jwt-assertion': await edgeToken(edgeEmail || identityMap.get(token)?.email || 'operator@example.test'), ...extraHeaders });
     if (token) headers.set('Cookie', `__Secure-better-auth.session_token=${token}`);
     if (method !== 'GET' && method !== 'HEAD') {
       headers.set('Origin', origin);
@@ -261,7 +281,6 @@ test('Super Admin customer search escapes LIKE wildcards, delegates Studio team 
     method: 'POST',
     token: 'tok-op1',
     body: { name: 'Test' },
-    extraHeaders: { 'cf-access-jwt-assertion': 'should-be-stripped' },
   });
   assert.equal(delegated.status, 200);
   assert.equal(s.studioCalls.length, 1);
@@ -294,8 +313,40 @@ test('Super Admin customer search escapes LIKE wildcards, delegates Studio team 
 });
 
 test('REQUIRE_CLOUDFLARE_ACCESS=true enforces Access JWT fail-closed', async (t) => {
-  const s = await setup(t, { appEnvOverrides: { REQUIRE_CLOUDFLARE_ACCESS: 'true' } });
+  const s = await setup(t, { appEnvOverrides: { REQUIRE_CLOUDFLARE_ACCESS: 'true', ACCESS_AUD: undefined } });
   await s.enrollOperator('op-1');
   await s.grant('op-1', 'dashboard.read', 'tok-op1');
   assert.equal((await s.req('/api/super-admin/summary', { token: 'tok-op1' })).status, 403);
+});
+
+test('operator requires the same verified Access and app identity and an effective session grant', async (t) => {
+  const s = await setup(t);
+  await s.enrollOperator('op-1');
+  await s.grant('op-1', 'dashboard.read', 'tok-op1');
+  const path = '/api/super-admin/summary';
+  assert.equal((await s.req(path, { token: 'tok-op1', edgeEmail: 'another@example.test' })).status, 403);
+  assert.equal((await s.req(path, { token: 'tok-op1', extraHeaders: { 'cf-access-jwt-assertion': '' } })).status, 403);
+  await s.opDb.prepare('UPDATE operator_grants SET issued_at=? WHERE subject=?').bind(s.nowRef.value+5000,'op-1').run();
+  assert.equal((await s.req(path, { token: 'tok-op1' })).status, 403);
+  s.nowRef.value += 5001;
+  assert.equal((await s.req(path, { token: 'tok-op1' })).status, 200);
+});
+test('allowed reads stop on unavailable audit storage; revocation and its audit commit together', async (t) => {
+  const s = await setup(t);
+  await s.enrollOperator('op-1');
+  await s.enrollOperator('op-2');
+  await s.grant('op-1','dashboard.read','tok-op1');
+  await s.grant('op-1','operator.revoke','tok-op1');
+  await s.grant('op-2','dashboard.read','tok-op2');
+  await s.opDb.prepare("CREATE TRIGGER fixture_audit_outage BEFORE INSERT ON operator_audit_log WHEN NEW.event_type='authorize_allow' BEGIN SELECT RAISE(ABORT, 'synthetic-write-outage'); END;").run();
+  assert.equal((await s.req('/api/super-admin/summary', { token:'tok-op1' })).status,503);
+  await s.opDb.prepare('DROP TRIGGER fixture_audit_outage').run();
+  await s.opDb.prepare("CREATE TRIGGER fixture_revocation_outage BEFORE INSERT ON operator_audit_log WHEN NEW.event_type='subject_revoked' BEGIN SELECT RAISE(ABORT, 'synthetic-write-outage'); END;").run();
+  const revoke=()=>s.req('/api/super-admin/operators/revoke',{ method:'POST',token:'tok-op1',body:{target:'op-2',revokeSubject:true,reason:'rotation'} });
+  assert.equal((await revoke()).status,503);
+  assert.equal((await s.opDb.prepare("SELECT active FROM operator_subjects WHERE subject='op-2'").first()).active,1);
+  assert.equal((await s.opDb.prepare("SELECT revoked FROM operator_grants WHERE subject='op-2'").first()).revoked,0);
+  await s.opDb.prepare('DROP TRIGGER fixture_revocation_outage').run();
+  assert.equal((await revoke()).status,200);
+  assert.equal((await s.opDb.prepare("SELECT COUNT(*) AS n FROM operator_audit_log WHERE event_type='subject_revoked' AND target_subject='op-2'").first()).n,1);
 });
