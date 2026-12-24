@@ -2,9 +2,10 @@
   "generated_at": "2026-12-24T09:53:37.875838+00:00",
   "refs": {
     "main": "2466b28ea6c16e9d833b86e7b0bbd6a697c120f1",
-    "agent1_development_customer_platform": "cc12d8a63444600c0304a3fece9fb9cecce6d3d6",
-    "agent2_studio": "d1bbf5fc7958abb23ce573d41b09bd3827880dc4",
-    "integration_customer_studio_qa": "0077e83eb4755e32501297bab9a292a3c6fe0c0a"
+    "agent1_development_customer_platform": "cce72017a505171bf8f444fce260b71eb5178e41",
+    "agent2_studio": "974bae026379ea9a0043cc4a0e8a201305083ad9",
+    "integration_customer_studio_qa": "0077e83eb4755e32501297bab9a292a3c6fe0c0a",
+    "agent4_production_integration": "42bc68545dafae688cab66de12618e4c9fe80b56"
   },
   "totals": {
     "requirements_expected": 171,

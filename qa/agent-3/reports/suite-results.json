@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-24T09:35:00Z",
-  "integration_commit": "0077e83eb4755e32501297bab9a292a3c6fe0c0a",
-  "integration_tree": "92948f1ee5bb423a554c126e7b81c31fda11e471",
+  "integration_commit": "42bc68545dafae688cab66de12618e4c9fe80b56",
+  "integration_tree": "98ce1af3f07788cdbc3990c4c227ee7f65a80090",
   "runs": [
     {
       "suite": "scripts/ph0/run.sh (registers, Python, 96 Node, 10 identity)",
@@ -317,6 +317,51 @@
       "failed": 3,
       "environment": "live hosted, chromium-1255 (1440 & 390px)",
       "notes": "A3-DEF-016 (P0): Pages /app/, /desk/*, /api/* return 404 HTML; staging Worker returns google:false,password:false & 503 test_feature_not_connected."
+    },
+    {
+      "suite": "agent4/42bc685: core (ph0, check 567, build 42, customer 114, pilot/auth 15)",
+      "status": "pass",
+      "total": 129,
+      "passed": 129,
+      "failed": 0,
+      "environment": "42bc685, Node 24.24.0, workerd",
+      "notes": "All green. 0 errors, 0 warnings on astro check (567 files)."
+    },
+    {
+      "suite": "agent4/42bc685: auth-email-retry + auth-workerd + A3 redirect test",
+      "status": "pass",
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "environment": "42bc685, Node 24.24.0, SQLite + workerd",
+      "notes": "17/17 + 4/4 (301/302/307/308 fail closed as dead with redirect:'manual')."
+    },
+    {
+      "suite": "agent4/42bc685: studio service (96) + test-deployment.browser (1) + guest/private-ops (3)",
+      "status": "pass",
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "environment": "42bc685, Node 24.24.0, chromium-1255",
+      "notes": "Shared Better Auth sign-in, verified activation, desk & logout verified locally."
+    },
+    {
+      "suite": "agent4/42bc685: studio operations.browser.cjs",
+      "status": "fail",
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "environment": "42bc685, Node 24.24.0, chromium-1255",
+      "notes": "A3-DEF-019 (P2 -> Agent 1): AssertionError 320 at line 582 (costing worksheet overflow)."
+    },
+    {
+      "suite": "agent4/42bc685: DB audits (validate_migrations + sql_deep + test_migration_integrity)",
+      "status": "partial",
+      "total": 63,
+      "passed": 62,
+      "failed": 1,
+      "environment": "42bc685, Python 3.12 + SQLite 3.50.6",
+      "notes": "40/41 + 17/17 + 5/5 (only raw FK=ON iterdump note remains)."
     }
   ]
 }
