@@ -21,3 +21,5 @@ ea6a25d limits the private event owner view to a selected guest request and 12 p
 ## Agent 3 review round
 
 906feeb corrects the pause, directory and Album findings. b3fdcdd publishes only validated SQLite restore files and records [independent retest commands](integration-requests.md). d524e8c verifies recovery across two paired cameras. 5a4ecf0 adds the staff roster, proof quota and revocation during storage reads. The [reconciliation](../../../studio-source/agent-2/agent-3-reconciliation.md) lists the 16 central tracker differences and 11 integration dependencies. Formal acceptance remains with the designated reviewers.
+
+4d88904 adds the optional owner-only event estimate worksheet. Local Chromium passed the expanded operations journey. The worksheet uses explicit synthetic rates and creates no subscription, invoice or commitment.

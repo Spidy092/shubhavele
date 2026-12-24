@@ -7,7 +7,7 @@ These results use synthetic local fixtures only. No hosted TEST run or physical 
 | 1 | Apply and withdraw | Operations browser exercised response loss after submission, readback, withdrawal, decline and resubmission. |
 | 2 | Operator review | Operations browser approved against a seeded verified purchase. Real payment reconciliation remains external. |
 | 3 | Activate and sign in | Wrong account and expired link denied. Replacement opened in the same tab, existing verified session activated and reached Desk. Real identity provider login still open. |
-| 4 | Staff | Operations browser accepted and removed a project invitation. Team membership changes also exercised via authenticated HTTP. |
+| 4 | Staff | Operations browser accepted and removed a project invitation. Team membership changes exercised through the operator roster, including a separate staff revocation while paused. |
 | 5 | Client and project | Operations browser created the client and linked project before assignment. |
 | 6 | Calendar | Operations browser showed a conflicting crew booking, saved an alternate slot and recovered creation and a reschedule after lost replies. Skipped and repeated wall times were denied, and an overnight transition recorded four elapsed hours. |
 | 7 | Cancellation | Operations browser recovered a dropped cancellation response and displayed revision 3 with its recorded reason. |
@@ -20,7 +20,7 @@ These results use synthetic local fixtures only. No hosted TEST run or physical 
 | 14 | Suspension | Operations browser suspended during a client save and restored workspace access with individually revoked staff still denied. |
 | 15 | Unauthorized | Missing session denied. Private review pass denied after revocation. |
 | 16 | Two Studios | Operations browser used two Studio owner sessions with identically named clients. Foreign read, wrong parent, cross-owner rename and stale edit failed. Original project remained intact. |
-| 17 | Offline capture | Local synthetic process recovery including five restarts. An offline Chromium harness reopened the paired SQLite intake after 512 bytes and verified one matching copy, intact original and denied access after revocation. No physical camera or remote sink acceptance. |
+| 17 | Offline capture | Local synthetic process recovery including five restarts. An offline Chromium harness reopened the paired SQLite intake after 512 bytes and verified one matching copy, intact original and denied access after revocation. A separate two-camera and two-event test recovered a lost acknowledgement without delaying the other event. No physical camera or remote sink acceptance. |
 | 18 | Manual QR | Guest browser decoded rendered QR pixels with jsQR, verified the link and requested photos. Owner released each proof separately and paged 13 proofs while switching between two guest requests. A second account could not read it. Returning guest downloaded only the enabled proof. No hardware scan. |
 | 19 | Withdrawal | Guest browser tested suppression, withdrawal, repeated request, closure, expiry and pause/resume. Previously saved copies cannot be recalled. |
 | 20 | Handover | Isolated Chromium sessions exercised withdrawal, rejection and acceptance against the local policy. Previous account and old permission version lost access. Shared transaction and hosted browser flow remain open. |
