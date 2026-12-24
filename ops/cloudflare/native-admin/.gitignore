@@ -1,0 +1,5 @@
+# Do not add actual provider metadata, target receipts or configuration values.
+.private*/
+*.local.json
+native-controls-locked.json
+native-controls-no-grants.json
