@@ -1,0 +1,2 @@
+# Contains restricted runtime bindings and owner subject. Never commit.
+.founder-*.wrangler.local.json
