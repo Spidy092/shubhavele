@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Shubhavele · Printable card design review</title>
+<link rel="stylesheet" href="/src/printable/atelier.css">
+<style>body{margin:0;background:#f5f0e7}</style></head>
+<body><div id="printable"></div>
+<script type="module">
+import {mountPrintableAtelier} from '/src/printable/atelier.mjs';
+await mountPrintableAtelier(document.querySelector('#printable'),{
+ fontUrls:[
+ '/node_modules/@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2',
+ '/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2',
+ '/node_modules/@fontsource/noto-sans-kannada/files/noto-sans-kannada-kannada-400-normal.woff2'
+ ],
+ brandUrl:'/public/brand/logo-original.webp'
+});
+</script>
+</body></html>

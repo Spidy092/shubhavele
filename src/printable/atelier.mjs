@@ -1,0 +1,119 @@
+import {DESIGNS,designById} from './catalog.mjs';
+import {SAMPLE,renderCard,esc,loadCardFonts,makeMeasure,preparePortrait,cleanDraft,printGeometry} from './renderer.mjs';
+import {exportCard} from './exports.mjs';
+const labels=[['title','Event title','text',72],['one','First name','text',64],['two','Second name (optional)','text',64],['date','Date','date',10],['time','Time (optional)','time',5],['venue','Venue (optional)','text',116],['note','Invitation note (optional)','text',100]];
+const storage='shv-printable-draft-v1';
+const fileName=(d,id,type)=>'shubhavele-'+id+'-'+(type==='pdf'?'draft-proof':'sharing')+'.'+type;
+const sample=()=>structuredClone(SAMPLE);
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function loadDraft(){
+ try{const raw=localStorage.getItem(storage);if(!raw)return null;const d=JSON.parse(raw);if(d.version!==1||!designById(d.designId))return null;return {designId:d.designId,draft:cleanDraft(d.draft),bleed:printGeometry(d.bleed).bleed,safeMm:typeof d.safeMm==='number'&&d.safeMm>=0&&d.safeMm<=15?d.safeMm:5};}catch{return null;}
+}
+export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
+ const cached=loadDraft(),state={designId:cached?.designId||DESIGNS[0].id,draft:cached?.draft||sample(),bleed:cached?.bleed??0,safeMm:cached?.safeMm??5};
+ let alive=true,intent=0,renderVersion=0,busy=false,valid=false,fonts='',measure,lastSvg='',hasLocal=Boolean(cached),photoDirty=false;
+ root.innerHTML=`<main class="pa-app"><header class="pa-header"><div><span class="pa-kicker">SHUBHAVELE / PAPER COLLECTION</span><h1>Invitations, made for paper.</h1><p>Choose an illustrated card, make it yours, then prepare a print proof.</p></div><span class="pa-badge">Design preview · checkout disabled</span></header>
+ <div class="pa-work"><section class="pa-stage" aria-labelledby="pa-preview-title"><div class="pa-stage-head"><div><span class="pa-kicker">CARD FRONT · 5 × 7 IN</span><h2 id="pa-preview-title"></h2><p id="pa-story"></p></div><label class="pa-guide"><input type="checkbox" id="pa-guides"> Margin guide</label></div><div class="pa-board"><div class="pa-paper"><div class="pa-art" aria-label="Invitation artwork"></div><div class="pa-safe" hidden aria-hidden="true"></div></div></div><p class="pa-preview-note" role="status">Loading locally approved artwork fonts…</p><details class="pa-legend"><summary>Read invitation details</summary><p id="pa-readable"></p></details></section>
+ <section class="pa-editor" aria-labelledby="pa-editor-title"><span class="pa-kicker">PERSONALISE YOUR CARD</span><h2 id="pa-editor-title">The details are yours.</h2><form class="pa-fields" aria-label="Invitation details">${labels.map(([k,n,type,max])=>`<label ${k==='venue'||k==='note'||k==='title'?'class="pa-wide"':''}><span>${n}</span><input name="${k}" type="${type}" maxlength="${max}" value="${esc(state.draft[k])}" ${['title','one','date'].includes(k)?'required':''} autocomplete="off"></label>`).join('')}</form>
+ <details class="pa-photo"><summary>Portrait &amp; crop</summary><p>The artwork works without a photo. Files are resized on this device, never uploaded.</p><label class="pa-file"><span>Add or replace portrait</span><input type="file" accept="image/jpeg,image/png,image/webp" id="pa-photo"></label><div class="pa-crop" hidden><label>Horizontal focus <input type="range" min="0" max="100" step="5" data-crop="focusX" value="${state.draft.focusX}"></label><label>Vertical focus <input type="range" min="0" max="100" step="5" data-crop="focusY" value="${state.draft.focusY}"></label><label>Zoom <input type="range" min="100" max="200" step="5" data-crop="zoom" value="${state.draft.zoom}"></label><button type="button" data-act="remove-photo">Remove portrait</button></div><p id="pa-photo-status" role="status"></p></details>
+ <section class="pa-print"><span class="pa-kicker">EXPORT &amp; PRINT CHECK</span><h3>Paper proof, not an order.</h3><label for="pa-bleed">Outer bleed (mm; confirm with your printer)</label><input id="pa-bleed" type="number" min="0" max="5" step=".5" value="${state.bleed}"><p id="pa-dims"></p><label for="pa-safe-mm">Working margin guide (mm)</label><input id="pa-safe-mm" type="number" min="0" max="15" step=".5" value="${state.safeMm}"><p>Guide is a visual aid, not a certified printer margin.</p><p>PDF: 300 PPI raster RGB, trim and bleed boxes. No lab ICC/PDF/X or physical print approval. PNG/JPG: trim-only sharing copies.</p><div class="pa-check-row"><label><input type="checkbox" id="pa-proof-confirm"> I understand this is an RGB draft proof; check lab specifications and rights before printing.</label></div><div class="pa-actions"><button type="button" class="pa-main" data-export="pdf" disabled>Download PDF proof</button><button type="button" data-export="png" disabled>PNG</button><button type="button" data-export="jpg" disabled>JPG</button></div><p id="pa-download-state" role="status"></p></section>
+ <section class="pa-draft"><h3>Keep your working copy.</h3><p>Only save on a trusted device. Saving here includes the chosen portrait; no account or server save yet.</p><div class="pa-actions"><button type="button" data-act="save">Save on this device</button><button type="button" data-act="reset">Clear local draft</button></div><p id="pa-save-state" role="status">${hasLocal?'Device draft restored.':'Fictional sample · not saved.'}</p></section></section></div>
+ <section class="pa-collection" aria-labelledby="pa-collection-title"><header><span class="pa-kicker">TEN DISTINCT CARD STORIES</span><h2 id="pa-collection-title">Find your paper.</h2><p>Your names and details follow you when changing the artwork.</p></header><div class="pa-swatches" role="group" aria-label="Choose invitation design">${DESIGNS.map((d,i)=>`<button type="button" class="pa-swatch" data-design="${d.id}" aria-pressed="${state.designId===d.id}"><div class="pa-mini" data-mini="${d.id}" aria-hidden="true"></div><div><small aria-hidden="true">${String(i+1).padStart(2,'0')}</small><strong>${esc(d.name)}</strong></div></button>`).join('')}</div></section><footer>Shubhavele · Original vector concepts · local draft proofs only. Final art, language, print rights and commercial release require review.</footer></main>`;
+ const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
+ // Sequence is catalogue → live design → details & output on all viewports.
+ $('.pa-work').before($('.pa-collection'));
+ if(brandUrl){const url=new URL(brandUrl,location.href);if(url.origin===location.origin){const brand=document.createElement('img');brand.src=url.href;brand.alt='Shubhavele';brand.className='pa-brand';$('.pa-header>div').prepend(brand);}}
+ const setStatus=(s,t)=>{$(s).textContent=t;};
+ function refreshControls(){
+  const consent=$('#pa-proof-confirm').checked;
+  for(const b of all('[data-export]'))b.disabled=busy||photoDirty||!valid||(b.dataset.export==='pdf'&&!consent);
+ }
+ function changed(){renderVersion++;$('#pa-proof-confirm').checked=false;setStatus('#pa-download-state','');setStatus('#pa-save-state',hasLocal?'Changes not saved on this device.':'Not saved on this device.');}
+ function guides(){const pad=state.safeMm,guide=$('.pa-safe');guide.hidden=!$('#pa-guides').checked||!Number.isFinite(pad)||pad<0||pad>15;if(!guide.hidden){guide.style.inset=(100*pad/177.8)+'% '+(100*pad/127)+'%';}}
+ function dim(){
+  try{const g=printGeometry(state.bleed);setStatus('#pa-dims',`5 × 7 in trim · ${g.mmWidth.toFixed(1)} × ${g.mmHeight.toFixed(1)} mm PDF page · ${g.pixelWidth} × ${g.pixelHeight} output pixels.`);}
+  catch(e){setStatus('#pa-dims',e.message);}
+ }
+ function redraw(){
+  if(!alive||!fonts)return;
+  const design=designById(state.designId);$('#pa-preview-title').textContent=design.name;$('#pa-story').textContent=design.story;
+  for(const b of all('[data-design]'))b.setAttribute('aria-pressed',String(b.dataset.design===state.designId));
+  $('.pa-crop').hidden=!state.draft.photo;dim();
+  const readable=[state.draft.title,state.draft.one,state.draft.two,state.draft.date,state.draft.time,state.draft.venue,state.draft.note].filter(Boolean).join(' · ');
+  $('#pa-readable').textContent=readable;valid=false;
+  try{
+   const card=renderCard({designId:state.designId,draft:state.draft,measure});
+   printGeometry(state.bleed);
+   if(card.errors.length)throw Error(card.errors.join(' '));
+   lastSvg=card.svg;$('.pa-art').innerHTML=lastSvg;valid=true;
+   setStatus('.pa-preview-note',card.warnings.join(' ')||'Preview uses the 5 × 7 in trimmed card. Safe guides are not exported.');
+  }catch(e){
+   $('.pa-art').innerHTML=lastSvg||'<p>Enter the required invitation details to preview.</p>';
+   setStatus('.pa-preview-note','Fix details before export. '+e.message+(lastSvg?' Showing the last valid artwork.':''));
+  }
+  guides();refreshControls();
+ }
+ function fill(){
+  for(const [k] of labels)$('[name="'+k+'"]').value=state.draft[k];
+  for(const i of all('[data-crop]'))i.value=state.draft[i.dataset.crop];
+  $('#pa-bleed').value=state.bleed;$('#pa-safe-mm').value=state.safeMm;
+ }
+ function onInput(e){
+  const t=e.target;
+  if(t.closest('.pa-fields')&&t.name){state.draft[t.name]=t.value;changed();redraw();}
+  else if(t.matches('[data-crop]')){state.draft[t.dataset.crop]=Number(t.value);changed();redraw();}
+  else if(t.id==='pa-bleed'){state.bleed=t.value===''?NaN:Number(t.value);changed();redraw();}
+  else if(t.id==='pa-safe-mm'){state.safeMm=t.value===''?NaN:Number(t.value);guides();setStatus('#pa-save-state','Margin guide changed; save the device draft if needed.');}
+  else if(t.id==='pa-guides')guides();
+  else if(t.id==='pa-proof-confirm')refreshControls();
+ }
+ async function onChange(e){
+  if(e.target.id!=='pa-photo'||!e.target.files?.length)return;
+  const file=e.target.files[0],mine=++intent;e.target.value='';photoDirty=true;valid=false;changed();refreshControls();setStatus('#pa-photo-status','Preparing portrait on this device…');
+  try{
+   const portrait=await preparePortrait(file);if(!alive||mine!==intent)return;
+   state.draft.photo=portrait;state.draft.focusX=50;state.draft.focusY=50;state.draft.zoom=100;fill();changed();setStatus('#pa-photo-status','Portrait added. Adjust focus or zoom if necessary.');
+  }catch(e){if(alive&&mine===intent)setStatus('#pa-photo-status',e.message+' Previous artwork unchanged'+(state.draft.photo?'; the prior portrait is still selected.':'; no portrait was added.'));}
+  finally{if(alive&&mine===intent){photoDirty=false;redraw();}}
+ }
+ async function action(e){
+  const b=e.target.closest('button');if(!b||!root.contains(b))return;
+  if(b.dataset.design){state.designId=b.dataset.design;changed();redraw();return;}
+  if(b.dataset.act==='remove-photo'){
+   intent++;photoDirty=false;state.draft.photo=null;changed();setStatus('#pa-photo-status','Portrait removed.');redraw();return;}
+  if(b.dataset.act==='save'){
+   if(photoDirty||!valid||!Number.isFinite(state.safeMm)||state.safeMm<0||state.safeMm>15){setStatus('#pa-save-state','Fix the draft/margin guide and finish preparing the portrait first.');return;}
+   try{localStorage.setItem(storage,JSON.stringify({version:1,designId:state.designId,draft:cleanDraft(state.draft),bleed:state.bleed,safeMm:Number.isFinite(state.safeMm)?state.safeMm:5}));hasLocal=true;setStatus('#pa-save-state','Saved on this device only.');}catch{setStatus('#pa-save-state','Device storage could not save the draft. Keep this tab open.');}
+   return;
+  }
+  if(b.dataset.act==='reset'){
+   if(!confirm('Clear the device copy and return to fictional sample details?'))return;
+   try{localStorage.removeItem(storage);}catch{setStatus('#pa-save-state','Could not clear device storage.');return;}
+   intent++;photoDirty=false;hasLocal=false;state.draft=sample();state.designId=DESIGNS[0].id;state.bleed=0;state.safeMm=5;lastSvg='';fill();changed();setStatus('#pa-save-state','Device draft removed. Fictional sample restored.');setStatus('#pa-photo-status','');redraw();return;
+  }
+  if(b.dataset.export&&!busy&&valid&&!photoDirty){
+   const type=b.dataset.export;
+   if(type==='pdf'&&!$('#pa-proof-confirm').checked)return;
+   const snapshot=structuredClone(state),version=renderVersion,photoIntent=intent;
+   busy=true;refreshControls();setStatus('#pa-download-state','Preparing exact '+type.toUpperCase()+' from current card…');
+   try{
+    const out=await exportCard({...snapshot,type,fontCss:fonts,measure});
+    if(!alive)return;
+    if(version!==renderVersion||photoIntent!==intent||photoDirty||type==='pdf'&&!$('#pa-proof-confirm').checked){setStatus('#pa-download-state','The card changed during export. Review the current design and try again.');return;}
+    download(out.blob,fileName(snapshot.draft,snapshot.designId,type));
+    setStatus('#pa-download-state',type==='pdf'?'RGB draft proof prepared. Confirm physical dimensions, bleed and rights with your printer.':type.toUpperCase()+' sharing copy prepared.');
+   }catch(e){if(alive)setStatus('#pa-download-state',e.message);}
+   finally{busy=false;if(alive)refreshControls();}
+  }
+ }
+ const noSubmit=e=>e.preventDefault();root.addEventListener('submit',noSubmit);root.addEventListener('input',onInput);root.addEventListener('change',onChange);root.addEventListener('click',action);
+ try{
+  fonts=await loadCardFonts(fontUrls);measure=makeMeasure();
+  if(alive){
+   if(state.draft.photo)try{const img=new Image();img.src=state.draft.photo.url;await img.decode();if(img.naturalWidth!==state.draft.photo.width||img.naturalHeight!==state.draft.photo.height)throw Error('Photo mismatch');}catch{state.draft.photo=null;hasLocal=true;setStatus('#pa-photo-status','Saved portrait no longer decodes; choose it again.');setStatus('#pa-save-state','Saved portrait unavailable. Re-select it, then save the corrected draft.');}
+   for(const d of DESIGNS){const card=renderCard({designId:d.id,draft:SAMPLE,measure});$('[data-mini="'+d.id+'"]').innerHTML=card.svg;}
+   redraw();
+  }
+ }catch(e){setStatus('.pa-preview-note','Cannot load approved local fonts. '+e.message);valid=false;refreshControls();}
+ return ()=>{alive=false;intent++;root.removeEventListener('submit',noSubmit);root.removeEventListener('input',onInput);root.removeEventListener('change',onChange);root.removeEventListener('click',action);root.replaceChildren();};
+}
