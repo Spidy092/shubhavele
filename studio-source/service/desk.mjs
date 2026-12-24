@@ -393,7 +393,7 @@ function browser(){
   const deep=initial.getAll('studio').length===1?{studio:initial.get('studio'),client:initial.get('client')||'',project:initial.get('project')||'',gallery:initial.get('gallery')||''}:null;
   const scope=previous?.subject===session.subject?previous:(previous?null:deep);
   const trial=session.evaluation;
-  for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial&&({operations:trial.bookings!==true,directory:trial.directory!==true,events:true,costing:true}[item.dataset.commercialModule]!==false);
+  for(const item of document.querySelectorAll('[data-commercial-module]'))item.hidden=!!trial&&({operations:trial.bookings!==true,directory:trial.directory!==true,events:trial.eventRecords!==true,costing:true}[item.dataset.commercialModule]!==false);
   const privateReview=trial?.guestAccess===false;
   const reviewReady=!trial||privateReview&&trial.privateReview===true;
   $('evaluation-notice').hidden=!trial;
@@ -428,11 +428,11 @@ function browser(){
  });
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false,bookingsOnly=false,directoryOnly=false){
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false,bookingsOnly=false,directoryOnly=false,eventRecords=false){
  const extra = (studioAuth?'<li><a href="/desk/sign-in/">Studio account</a></li>':'')
    +(enabled?'<li data-commercial-module="operations"><a href="/desk/operations/"'+(bookingsOnly?' aria-label="Bookings &amp; calendar"':'')+'>'+(bookingsOnly?'Bookings':'Studio access &amp; calendar')+'</a></li>':'')
    +(directory?'<li data-commercial-module="directory"><a href="/desk/directory/"'+(directoryOnly?' aria-label="Studio directory"':'')+'>'+(directoryOnly?'Directory':'Studio directory')+'</a></li>':'')
-   +(events?'<li data-commercial-module="events"><a href="/desk/events/">Guest releases</a></li>':'')
+   +(events?'<li data-commercial-module="events"><a href="/desk/events/"'+(eventRecords?' aria-label="Event workspace"':'')+'>'+(eventRecords?'Events':'Guest releases')+'</a></li>':'')
    +(costing?'<li data-commercial-module="costing"><a href="/desk/costing/">Event costing</a></li>':'');
  const quotaBox=quota?'<div><button class="studio-secondary" id="proof-usage" type="button">Check proof storage</button><p id="proof-usage-status" role="status"></p></div>':'';
  const shell=html.replace('<!--studio-extra-nav-->',extra).replace('<!--studio-quota-->',quotaBox);

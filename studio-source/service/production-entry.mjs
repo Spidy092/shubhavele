@@ -3,6 +3,7 @@ import { createStudioEntry } from "./test-deploy/entry.mjs";
 import { founderRequest } from "./optional/founder-qa/entry.mjs";
 import { sessionFromBinding } from "./worker.mjs";
 import { routeOwnerEvaluation } from "./optional/owner-evaluation/entry.mjs";
+import { evaluationEventPath } from "./optional/owner-evaluation/event-records.mjs";
 
 const productionOrigin = "https://shubhavele.life";
 const directoryPath=path=>/^\/(?:desk\/directory|api\/directory)(?:\/|$)/.test(path);
@@ -30,6 +31,9 @@ export default {
     // through to a dormant paid tenant. Global paid directory routes remain
     // untouched when the explicit evaluation-only flag is absent.
     if(directoryPath(url.pathname)&&env.STUDIO_EVALUATION_DIRECTORY_ONLY==='enabled')return hiddenReview();
-    return studio.fetch(request,{...env,STUDIO_EVALUATION_BOOKINGS_SCOPE:'disabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:'disabled'});
+    // Internal event record rollout is not a guest release route. Newly
+    // attached event paths cannot fall back to an unrelated paid/guest lane.
+    if(env.STUDIO_EVALUATION_EVENT_RECORDS_ONLY==='enabled'&&(evaluationEventPath(url.pathname)||/^\/photos(?:\/|$)/.test(url.pathname)))return hiddenReview();
+    return studio.fetch(request,{...env,STUDIO_EVALUATION_EVENT_RECORDS_SCOPE:'disabled',STUDIO_EVALUATION_BOOKINGS_SCOPE:'disabled',STUDIO_EVALUATION_DIRECTORY_SCOPE:'disabled'});
   },
 };

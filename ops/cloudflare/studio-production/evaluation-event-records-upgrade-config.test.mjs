@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {prepareEvaluationEventRecords} from './evaluation-event-records-upgrade-config.mjs';
+const origin='https://shubhavele.life',migration='0019_evaluation_event_records.sql';
+const cfg=()=>({name:'shubhavele-live-studio',workers_dev:false,preview_urls:false,vars:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:'synthetic-owner',STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_EVALUATION_BOOKINGS:'enabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'enabled',STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled'},d1_databases:[{binding:'DB',database_name:'shubhavele-live-studio',database_id:'fixture-paid'},{binding:'FOUNDER_STUDIO_DB',database_name:'fixture-founder',database_id:'fixture-founder'},{binding:'EVALUATION_STUDIO_DB',database_name:'shubhavele-owner-evaluation',database_id:'fixture-eval'}],r2_buckets:[{binding:'PROOFS',bucket_name:'fixture-paid'},{binding:'EVALUATION_STUDIO_PROOFS',bucket_name:'fixture-eval'}],services:[{binding:'IDENTITY',service:'shubhavele-live-application'}],assets:{binding:'ALBUM_UI',run_worker_first:true},routes:['/desk/*','/api/studios/*','/api/review/*','/api/directory/*'].map(path=>({pattern:origin+path,zone_id:'fixture-zone'}))});
+const receipt=()=>({migration,migrationSha256:createHash('sha256').update(readFileSync(new URL('../../../studio-source/service/optional/owner-evaluation/'+migration,import.meta.url))).digest('hex'),databaseName:'shubhavele-owner-evaluation',databaseId:'fixture-eval',schemaVerified:true,foreignKeyCheckEmpty:true,noGuestOrPurchaseTeamRows:true,paidUnchanged:true,canonicalEventRouteUnowned:true,previousVersionRetained:true});
+test('default-off, single canonical route and rollback preserve every pre-existing resource and flag',()=>{
+ const before=cfg(),snapshot=structuredClone(before),off=prepareEvaluationEventRecords(before,'off');
+ assert.deepEqual(before,snapshot);assert.deepEqual(off.routes,before.routes);assert.equal(off.vars.STUDIO_EVALUATION_EVENT_RECORDS_ONLY,'disabled');
+ const on=prepareEvaluationEventRecords(before,'on',receipt());assert.equal(on.vars.STUDIO_EVALUATION_EVENT_RECORDS_ONLY,'enabled');
+ assert.deepEqual(on.routes.slice(0,-1),before.routes);assert.equal(on.routes.at(-1).pattern,origin+'/api/events/*');
+ for(const k of ['d1_databases','r2_buckets','assets','services'])assert.deepEqual(on[k],before[k]);
+ for(const k of Object.keys(before.vars))assert.equal(on.vars[k],before.vars[k]);
+ const matches=url=>url.startsWith(on.routes.at(-1).pattern.slice(0,-1));assert.ok(matches(origin+'/api/events/'));assert.ok(matches(origin+'/api/events/?historyState=open'));
+ for(const path of ['/api/events?historyState=open','/photos/','/api/events-extra/'])assert.equal(matches(origin+path),false);
+ assert.deepEqual(prepareEvaluationEventRecords(on,'rollback',{ownedExactEventRoute:true,previousVersionRetained:true}),off);
+});
+test('refuses prior/global activation, wrong schema, storage overlap, public routes and unsafe rollback',()=>{
+ for(const change of [{},{...receipt(),migrationSha256:'wrong'},{...receipt(),databaseId:'fixture-paid'},{...receipt(),noGuestOrPurchaseTeamRows:false}])assert.throws(()=>prepareEvaluationEventRecords(cfg(),'on',change),/receipts/);
+ const paid=cfg();paid.vars.STUDIO_GUEST_PILOT='enabled';assert.throws(()=>prepareEvaluationEventRecords(paid,'on',receipt()),/global/);
+ const internal=cfg();internal.vars.STUDIO_EVALUATION_EVENT_RECORDS_SCOPE='enabled';assert.throws(()=>prepareEvaluationEventRecords(internal,'on',receipt()),/scope/);
+ const old=cfg();delete old.vars.STUDIO_EVALUATION_DIRECTORY_ONLY;assert.throws(()=>prepareEvaluationEventRecords(old,'on',receipt()),/0018/);
+ const cross=cfg();cross.d1_databases[2].database_id='fixture-founder';assert.throws(()=>prepareEvaluationEventRecords(cross,'on',receipt()),/isolated/);
+ const sharedR2=cfg();sharedR2.r2_buckets[1].bucket_name='fixture-paid';assert.throws(()=>prepareEvaluationEventRecords(sharedR2,'on',receipt()),/isolated/);
+ const conflicting=cfg();conflicting.routes.push({pattern:origin+'/api/events*',zone_id:'fixture-zone'});assert.throws(()=>prepareEvaluationEventRecords(conflicting,'on',receipt()),/separate/);
+ const publicRoute=cfg();publicRoute.routes.push({pattern:origin+'/photos/*',zone_id:'fixture-zone'});assert.throws(()=>prepareEvaluationEventRecords(publicRoute,'on',receipt()),/public photo/);
+ const on=prepareEvaluationEventRecords(cfg(),'on',receipt());assert.throws(()=>prepareEvaluationEventRecords(on,'rollback'),/rollback receipt/);
+ on.routes.at(-1).zone_id='fixture-other-zone';assert.throws(()=>prepareEvaluationEventRecords(on,'rollback',{ownedExactEventRoute:true,previousVersionRetained:true}),/rollback receipt/);
+});

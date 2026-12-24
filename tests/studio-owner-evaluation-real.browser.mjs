@@ -16,7 +16,8 @@ const password='Synthetic-only-password-2026!';
 const schema=file=>JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json\nout=[];s=""\nfor l in sys.stdin:\n s+=l\n if sqlite3.complete_statement(s):out.append(s.strip());s=""\nassert not s.strip();print(json.dumps(out))'],{input:readFileSync(join(root,file)),encoding:'utf8'}));
 const migrate=async(db,files)=>{for(const path of files)for(const sql of schema(path))await db.prepare(sql).run();};
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
-async function fixture(t,operations=false) {
+async function fixture(t,operations=false,eventRecords=false) {
+ if(eventRecords&&!operations)throw Error("Evaluation event records require the prior 0018 schema.");
  const [studio,auth,albumBundle]=await Promise.all([
  build({entryPoints:[join(root,'studio-source/service/production-entry.mjs')],bundle:true,write:false,platform:'browser',format:'esm'}),
  build({stdin:{contents:"import {handleAuth} from './workers/application/auth.mjs';export default {fetch(req,env){return handleAuth(req,env)}}",resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']}),
@@ -27,7 +28,7 @@ async function fixture(t,operations=false) {
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[
  {name:'route',modules:true,script:"export default {fetch(req,env){return new URL(req.url).pathname.startsWith('/api/auth/')?env.AUTH.fetch(req):env.STUDIO.fetch(req)}}",compatibilityDate:'2026-12-10',serviceBindings:{AUTH:'identity',STUDIO:'studio'}},
  {name:'identity',modules:true,script:auth.outputFiles[0].text,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{APP_ENV:'production',APP_ORIGIN:origin,AUTH_PRODUCTION_APPROVED:'true',BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),RESEND_API_KEY:'synthetic-no-external-mail',AUTH_FROM:'synthetic@example.invalid'},outboundService:'denied'},
- {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',...(operations?{STUDIO_EVALUATION_BOOKINGS:'enabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'enabled'}:{})},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
+ {name:'studio',modules:true,script:studio.outputFiles[0].text,compatibilityDate:'2026-12-10',d1Databases:['DB','EVALUATION_STUDIO_DB'],r2Buckets:['PROOFS','EVALUATION_STUDIO_PROOFS'],bindings:{STUDIO_ENV:'production',AUTH_ORIGIN:origin,STUDIO_AUTH_UI:'enabled',STUDIO_PROOF_ALLOWANCE:'enabled',STUDIO_OWNER_EVALUATION:'enabled',STUDIO_EVALUATION_SUBJECT:owner,STUDIO_EVALUATION_SHARED_ALBUM_QUOTA:'enabled',STUDIO_EVALUATION_REVIEW_ONLY:'enabled',STUDIO_ALBUM_EDITOR:'enabled',STUDIO_EVALUATION_HOSTED_ALBUM_LAYOUT:'enabled',...(operations?{STUDIO_EVALUATION_BOOKINGS:'enabled',STUDIO_EVALUATION_DIRECTORY_ONLY:'enabled'}:{}),...(eventRecords?{STUDIO_EVALUATION_EVENT_RECORDS_ONLY:'enabled'}:{})},serviceBindings:{IDENTITY:'identity',ALBUM_UI:'album-assets'},outboundService:'denied'},
  {name:'album-assets',modules:true,script:'const files='+JSON.stringify(assetMap)+';export default{fetch(req){const f=files[new URL(req.url).pathname];return f?new Response(f[0],{headers:{"content-type":f[1]}}):new Response(null,{status:404})}}',compatibilityDate:'2026-12-10',outboundService:'denied'},
  {name:'denied',modules:true,script:'export default{fetch(req,env){return env.RECORD.fetch(req)}}',compatibilityDate:'2026-12-10',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502});}}}
  ]}));
@@ -35,7 +36,7 @@ async function fixture(t,operations=false) {
  const authDb=await mf.getD1Database('DB','identity'),studioDb=await mf.getD1Database('EVALUATION_STUDIO_DB','studio'),paidDb=await mf.getD1Database('DB','studio');
  await migrate(authDb,['workers/application/migrations/0001_auth.sql']);
  const normal=['studio-source/service/migrations/0001_photo_studio.sql','studio-source/service/migrations/0002_private_review.sql','studio-source/service/migrations/0003_owner_activation.sql','studio-source/service/proposed/0011_proof_allowance.sql','ops/cloudflare/studio-production/migrations/0012_production_proof_guard.sql'];
- await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql','studio-source/service/optional/hosted-album-layout/0017_hosted_album_layout.sql',...(operations?['studio-source/service/optional/owner-evaluation/0018_evaluation_booking_directory.sql']:[])]);
+ await migrate(paidDb,normal);await migrate(studioDb,[...normal,'studio-source/service/proposed/0009_album_delivery.sql','studio-source/service/optional/hosted-album/0013_shared_album_storage.sql','studio-source/service/optional/owner-evaluation/0015_evaluation.sql','studio-source/service/optional/hosted-album/0016_refresh_evaluation_album_views.sql','studio-source/service/optional/hosted-album-layout/0017_hosted_album_layout.sql',...(operations?['studio-source/service/optional/owner-evaluation/0018_evaluation_booking_directory.sql']:[]),...(eventRecords?['studio-source/service/optional/owner-evaluation/0019_evaluation_event_records.sql']:[])]);
  for(const id of [owner,other]){
   await authDb.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,id+'@example.invalid','Synthetic account',Date.now(),Date.now()).run();
   await authDb.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(randomUUID(),id,'credential',id,await hashPassword(password),Date.now(),Date.now()).run();
@@ -67,6 +68,7 @@ async function fixture(t,operations=false) {
    // Newly attached directory route is exactly /api/directory/*, not a
    // broad prefix or query-fragile unslashed exact base.
    if(operations&&url.pathname==='/api/directory')return route.fulfill({status:404,body:'Unmatched application route'});
+   if(eventRecords&&url.pathname==='/api/events')return route.fulfill({status:404,body:'Unmatched application route'});
    requests.push([req.method(),url.pathname]);const post=req.postDataBuffer();
    const response=await mf.dispatchFetch(url,{method:req.method(),headers:await req.allHeaders(),redirect:'manual',...(post?{body:post}:{})});
    const h=Object.fromEntries(response.headers);
@@ -166,6 +168,10 @@ test('true owner evaluation: real native password session, fresh client/project/
  await second.getByRole('button',{name:'Open spread 2'}).waitFor();
  await second.getByRole('button',{name:'Open spread 2'}).click();
  await second.locator('[data-input=side]').selectOption('left');
+ // The approved photo pool is hydrated asynchronously after remount. Wait
+ // for its exact saved selection, never treat a transient empty picker as
+ // a completed album restore or hide a real persistent restore failure.
+ await second.waitForFunction(id=>document.querySelector('[data-input=photo]')?.value===id,ids[0]);
  assert.equal(await second.locator('[data-input=photo]').inputValue(),ids[0]);
  assert.equal((await x.studioDb.prepare('SELECT max(revision) AS rev FROM photo_hosted_album_layouts').first()).rev,persisted.revision);
  await second.close();
@@ -231,4 +237,69 @@ test('real owner trial normal booking and directory with actual secure shared se
  await x.studioDb.prepare("UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id='ordinary-fixture'").run();
  assert.equal((await page.goto(origin+'/desk/directory/')).status(),404);
  assert.equal((await x.studioDb.prepare('SELECT COUNT(*) n FROM photo_directory_cards').first()).n,2);
+});
+
+test('real owner evaluation private event workspace: pinned proof records, no guest delivery, actual lease', {timeout:120000}, async t=>{
+ const x=await fixture(t,true,true),page=await x.newPage();
+ page.on('dialog',d=>d.accept());
+ await login(page);await page.waitForURL(origin+'/desk/home/');
+ await page.getByRole('link',{name:'Event workspace'}).waitFor();
+ await page.getByRole('link',{name:'Create your first project'}).click();
+ await page.waitForFunction(()=>!document.getElementById('studio-tools').hidden);
+ await page.locator('#new-client').fill('Fictional event client');await page.getByRole('button',{name:'Add client'}).click();await page.getByText('Created client.',{exact:true}).waitFor();
+ await page.locator('#new-project').fill('Fictional event project');await page.getByRole('button',{name:'Add project'}).click();await page.getByText('Created project.',{exact:true}).waitFor();
+ await page.locator('#new-gallery').fill('Fictional wedding gallery');await page.getByRole('button',{name:'Add gallery'}).click();await page.getByText('Created gallery.',{exact:true}).waitFor();
+ const photos=await page.evaluate(()=>[0,1].map(i=>{const cv=document.createElement('canvas');cv.width=600;cv.height=420;const c=cv.getContext('2d');c.fillStyle=['#c7bb99','#728e82'][i];c.fillRect(0,0,600,420);c.fillStyle=['#30463a','#68705a'][i];c.fillRect(100,66,400,289);c.fillStyle='#f7f4e8';c.font='bold 48px sans-serif';c.fillText('Sample '+(i+1),170,220);return cv.toDataURL('image/png').split(',')[1];}));
+ await page.locator('#files').setInputFiles(photos.map((bytes,i)=>({name:'synthetic-event-'+(i+1)+'.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')})));
+ await page.getByRole('button',{name:'Import proofs'}).click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('2 proofs ready'));
+ const gallery=(await x.studioDb.prepare('SELECT id FROM photo_galleries').first()).id;
+ const current=await x.studioDb.prepare('SELECT version,items_json FROM photo_gallery_revisions ORDER BY version DESC LIMIT 1').first();
+ async function revise(expected,items){return page.evaluate(async ({gallery,expected,items,owner})=>{const response=await fetch('/api/studios/ordinary-fixture/galleries/'+encodeURIComponent(gallery)+'/revisions',{method:'POST',headers:{'content-type':'application/json','x-studio-context':encodeURIComponent(owner)},body:JSON.stringify({expectedVersion:expected,items})});return response.status},{gallery,expected,items,owner});}
+ const pinned=[...JSON.parse(current.items_json),{assetId:'synthetic-pending-proof',fileName:'Pending synthetic proof.png',ceremony:'Fictional wedding'}];
+ assert.equal(await revise(current.version,pinned),201);
+ const version=current.version+1;
+ await page.goto(origin+'/desk/events/');
+ await page.getByText('Owner evaluation verified.',{exact:false}).waitFor();
+ assert.equal(await page.locator('body').getAttribute('data-event-mode'),'evaluation-records');
+ assert.match(await page.locator('#event-gallery-info').textContent(),new RegExp('2 of 3 proof records in revision '+version));
+ assert.equal(await page.getByRole('link',{name:/Private event QR|Guest photo/}).count(),0);
+ await capture(page,'real-eval-event-empty');
+ await page.locator('#event-minutes').fill('35');await page.getByRole('button',{name:'Create record',exact:true}).click();
+ await page.getByText('Event record created. No guest links or releases.',{exact:true}).waitFor();
+ await page.locator('#event-content:not([inert])').waitFor();
+ const event=await x.studioDb.prepare('SELECT code,version,closed_at FROM photo_evaluation_events').first();assert.equal(event.version,version);assert.equal(event.closed_at,null);
+ assert.equal(await page.getByRole('heading',{name:'Pinned revision proof status'}).isVisible(),true);
+ assert.equal(await page.getByText('Missing proof record',{exact:true}).count(),1);
+ await page.waitForFunction(()=>document.querySelectorAll('.event-proof img').length===2&&[...document.querySelectorAll('.event-proof img')].every(i=>i.naturalWidth===600));
+ assert.equal(await page.getByText('Stored proof record',{exact:true}).count(),2);
+ assert.equal(await page.getByRole('button',{name:/Copy event link|Find request|Release proof|Allow download/}).count(),0);
+ assert.equal(await page.getByRole('textbox',{name:'Guest request code'}).count(),0);
+ assert.equal(await page.locator('a[href^="/photos"], img[alt="Event QR"]').count(),0);
+ await capture(page,'real-eval-event-detail');
+ // A new revision must not silently retarget an already created record.
+ assert.equal(await revise(version,pinned.slice(0,1)),201);
+ await page.getByRole('button',{name:'Refresh access'}).click();
+ await page.getByText('Internal event record refreshed.',{exact:true}).waitFor();
+ await page.getByText('Current gallery revision '+(version+1)+' is separate.',{exact:false}).waitFor();
+ assert.equal(await page.locator('.event-proof').count(),3);
+ await page.getByRole('button',{name:'All events'}).click();
+ await page.getByRole('button',{name:/Open record Fictional wedding gallery/}).waitFor();
+ await capture(page,'real-eval-event-history');
+ await page.getByRole('button',{name:/Open record Fictional wedding gallery/}).click();
+ await page.getByRole('button',{name:'Close record'}).waitFor();await page.locator('#event-content:not([inert])').waitFor();
+ await page.getByRole('button',{name:'Close record'}).click();await page.getByText('Event record closed.',{exact:true}).waitFor();
+ await page.getByText('Historical event record retained. No guest access is available.',{exact:true}).waitFor();
+ await page.reload();await page.getByText('Owner evaluation verified.',{exact:false}).waitFor();
+ await page.locator('.event-state[data-state=closed]').waitFor();
+ assert.equal(await page.getByRole('button',{name:/Open record Fictional wedding gallery/}).count(),0);
+ assert.ok((await x.studioDb.prepare('SELECT closed_at FROM photo_evaluation_events WHERE code=?').bind(event.code).first()).closed_at>0);
+ assert.ok(x.requests.some(([method,path])=>method==='POST'&&path==='/api/events/'));
+ assert.equal(x.requests.some(([,path])=>path==='/api/events'||path.startsWith('/photos/')||/\/api\/events\/.*\/(?:request|release|preview|download)(?:\/|$)/.test(path)),false);
+ assert.equal(await x.studioDb.prepare("SELECT name FROM sqlite_schema WHERE name='photo_guest_requests'").first(),null);
+ assert.equal((await x.paidDb.prepare('SELECT count(*) n FROM photo_studios').first()).n,0);
+ const otherPage=await x.newPage();await login(otherPage,other);await otherPage.waitForFunction(async id=>{const r=await fetch('/api/auth/get-session');const d=await r.json();return d?.user?.id===id},other);
+ assert.equal((await otherPage.goto(origin+'/desk/events/')).status(),404);
+ await x.studioDb.prepare("UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id='ordinary-fixture'").run();
+ assert.equal((await page.goto(origin+'/desk/events/')).status(),404);
+ assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_evaluation_events').first()).n,1);
 });
