@@ -6,7 +6,7 @@ import {hashPassword} from 'better-auth/crypto';
 import {createOTP} from '@better-auth/utils/otp';
 import {base32} from '@better-auth/utils/base32';
 import {handleAuth,resolveNativeOperatorAssurance} from '../workers/application/auth.mjs';
-import {handleNativeTemplateReview,recordTemplateReview} from '../workers/application/template-lifecycle-review.mjs';
+import {handleNativeTemplateReview,recordTemplateReview,recordTemplateReviewHistory} from '../workers/application/template-lifecycle-review.mjs';
 import {readPinnedPaidDraft} from '../workers/application/pinned-revision.mjs';
 import {currentTemplatePins} from '../workers/application/template-version.mjs';
 import {emptyInvitation,normalizeInvitation,renderInvitationHtml} from '../workers/shared/invitations.mjs';
@@ -84,6 +84,9 @@ test('template lifecycle requests with real native identity and pinned paid snap
     await grant(cid,action);
   }
  }
+ // Additional fixture candidates have exact assignment boundaries; no actual scope grants.
+ for(const id of ['unassigned-history','write-only-history'])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'private-evidence-fixture','release',Date.now()).run();
+ await grant('write-only-history','template.review.request');
  // Intentionally grant the wrong-intent request to prove the state machine still denies it.
  await grant('release-candidate','template.retirement.request');
  await owner.auth('sign-out',{});owner.jar.clear();assert.equal((await login(owner,actor)).data.twoFactorRedirect,true);
@@ -116,6 +119,31 @@ test('template lifecycle requests with real native identity and pinned paid snap
   const a=(await DB.prepare('SELECT actor_subject,authority_ref,effective_ms FROM native_template_events').all()).results;
   assert.ok(a.every(x=>x.actor_subject===actor&&x.authority_ref==='grant-ref'&&x.effective_ms>0));
  });
+ await t.test('template history: exact grant/pins, ordered minimal projection, empty state and no release',async()=>{
+  const meta={'sec-fetch-site':'same-origin'},prev=await count();
+  for(const candidate of ['unknown-preset','unknown-version','unassigned-history','write-only-history','missing-history'])
+    assert.equal((await owner.req(candidate+'/history',null,env,meta)).status,403);
+  assert.equal((await other.req('release-candidate/history',null,env,meta)).status,403);
+  assert.equal((await owner.req('release-candidate/history',null,{...env,NATIVE_TEMPLATE_REVIEW_ENABLED:'false'},meta)).status,404);
+  assert.equal((await owner.req('release-candidate/history?candidate=retire-candidate',null,env,meta)).status,404);
+  assert.equal((await owner.req('release-candidate/history',act(0,'submit'),env,meta)).status,405);
+  for(const h of [{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'},{'sec-fetch-site':''},{'sec-fetch-site':'same-origin','sec-purpose':'prefetch'},{'sec-fetch-site':'same-origin',origin:'https://other.invalid'}])
+    assert.equal((await owner.req('release-candidate/history',null,env,h)).status,403);
+  assert.equal(await count(),prev);
+  const studio={fetch(){assert.fail('Private Studio service consulted for template history');}};
+  const release=await owner.req('release-candidate/history',null,{...env,STUDIO:studio},meta);assert.equal(release.status,200);assert.match(release.headers.get('cache-control'),/no-store/);
+  const data=await release.json();assert.deepEqual(Object.keys(data).sort(),['events','observedAt','revision','state']);assert.equal(data.revision,3);assert.equal(data.state,'release-requested');
+  assert.deepEqual(data.events.map(({revision,from,to,reason})=>[revision,from,to,reason]),[[1,'draft','submitted','review_requested'],[2,'submitted','reviewed','review_recorded'],[3,'reviewed','release-requested','release_review_requested']]);
+  for(const e of data.events){assert.deepEqual(Object.keys(e).sort(),['at','from','reason','revision','to']);assert.ok(e.at<=data.observedAt);}
+  assert.doesNotMatch(JSON.stringify(data),/release-candidate|naadu|evidence-fixture|[ab]{40}|fixture-operator|grant-ref/);
+  const retire=await owner.req('retire-candidate/history',null,env,meta);assert.equal(retire.status,200);const retireData=await retire.json();
+  assert.equal(retireData.state,'retirement-requested');assert.equal(retireData.events[2].reason,'retirement_review_requested');
+  const empty=await owner.req('limited/history',null,env,meta);assert.equal(empty.status,200);
+  const emptyData=await empty.json();assert.equal(emptyData.revision,0);assert.equal(emptyData.state,'draft');assert.deepEqual(emptyData.events,[]);
+  const e=(await DB.prepare("SELECT candidate_id,action,reason_code,previous_state,result_state,previous_revision,result_revision FROM native_template_events WHERE reason_code='review_history_viewed' ORDER BY candidate_id").all()).results;
+  assert.deepEqual(e.map(x=>[x.candidate_id,x.action,x.reason_code,x.previous_state,x.result_state,x.previous_revision,x.result_revision]),[['limited','template.read','review_history_viewed','draft','draft',0,0],['release-candidate','template.read','review_history_viewed','release-requested','release-requested',3,3],['retire-candidate','template.read','review_history_viewed','retirement-requested','retirement-requested',3,3]]);
+  assert.equal(await count(),prev+3);assert.equal(await render(),before);assert.deepEqual(currentTemplatePins('naadu'),{template:1,schema:1,renderer:1});
+ });
  await t.test('grant expiry during DB execution, audit failure, revocation and session logout refuse changes',async()=>{
   const prev=await count(),now=Date.now(),expiry=now+100;
   await grant('limited','template.review.request',{name:'short-template-grant',issued:proof.issuedAt-1,expires:expiry});
@@ -123,12 +151,26 @@ test('template lifecycle requests with real native identity and pinned paid snap
     if(sql.startsWith('WITH '))while(Date.now()<=expiry+10)await new Promise(r=>setTimeout(r,10));return stmt.first();
   }};}}}};
   assert.equal(await recordTemplateReview(delayed,proof,'limited',act(0,'submit'),now),null);
+  const hNow=Date.now(),hExpiry=hNow+100;
+  await grant('unassigned-history','template.read',{name:'short-history-grant',issued:proof.issuedAt-1,expires:hExpiry});
+  const slowHistory={prepare(sql){const prepared=DB.prepare(sql);return {bind(...args){const stmt=prepared.bind(...args);return {async first(){if(sql.startsWith('WITH '))while(Date.now()<=hExpiry+10)await new Promise(r=>setTimeout(r,10));return stmt.first();}};}}}};
+  assert.equal(await recordTemplateReviewHistory(slowHistory,proof,'unassigned-history',hNow),null);assert.equal(await count(),prev);
+  const stamp=Date.now()-50;
+  await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(stamp,proof.sessionId).run();
+  assert.equal(await recordTemplateReviewHistory(DB,{...proof,expiresAt:stamp},'limited',stamp-1),null);
+  await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(proof.expiresAt,proof.sessionId).run();
+  const session=(await DB.prepare('SELECT expiresAt FROM session WHERE id=?').bind(proof.sessionId).first()).expiresAt;
+  await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(stamp,proof.sessionId).run();
+  assert.equal(await recordTemplateReviewHistory(DB,proof,'limited',stamp-1),null);
+  await DB.prepare('UPDATE session SET expiresAt=? WHERE id=?').bind(session,proof.sessionId).run();
   await DB.prepare("CREATE TRIGGER fixture_template_fault BEFORE INSERT ON native_template_events BEGIN SELECT RAISE(ABORT,'fixture unavailable'); END").run();
-  assert.equal((await owner.req('limited')).status,503);assert.equal(await count(),prev);
+  assert.equal((await owner.req('limited')).status,503);assert.equal((await owner.req('limited/history',null,env,{'sec-fetch-site':'same-origin'})).status,503);assert.equal(await count(),prev);
   await DB.prepare('DROP TRIGGER fixture_template_fault').run();
   await DB.prepare("UPDATE native_template_candidate_grants SET revoked_ms=? WHERE id='limited-template.read'").bind(Date.now()).run();
-  assert.equal((await owner.req('limited')).status,403);
-  await owner.auth('sign-out',{});assert.equal(await recordTemplateReview(DB,proof,'retire-candidate',null),null);
+  assert.equal((await owner.req('limited')).status,403);assert.equal((await owner.req('limited/history',null,env,{'sec-fetch-site':'same-origin'})).status,403);
+  await grant('limited','template.read',{name:'newer-read-grant',issued:proof.issuedAt+1,expires:proof.expiresAt});
+  assert.equal((await owner.req('limited/history',null,env,{'sec-fetch-site':'same-origin'})).status,403);
+  await owner.auth('sign-out',{});assert.equal(await recordTemplateReview(DB,proof,'retire-candidate',null),null);assert.equal(await recordTemplateReviewHistory(DB,proof,'retire-candidate'),null);
   assert.equal(await count(),prev);assert.equal(await render(),before);
  });
 });

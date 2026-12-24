@@ -3,7 +3,7 @@ import {readAuthJson} from './auth-security.mjs';
 import {resolveTemplateVersion} from './template-version.mjs';
 
 const opaque=/^[A-Za-z0-9_-]{1,128}$/;
-const route=/^\/api\/super-admin\/template-reviews\/([A-Za-z0-9_-]{1,128})$/;
+const route=/^\/api\/super-admin\/template-reviews\/([A-Za-z0-9_-]{1,128})(\/history)?$/;
 const json=(status,body)=>Response.json(body,{status,headers:{
  'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'
 }});
@@ -30,10 +30,33 @@ export function nativeTemplateReviewEnabled(env){
 }
 // Not a renderer selector. Known compiled template pins only; artifact digest approval is separate; no studio preset or supplied code.
 export async function recordTemplateReview(db,proof,candidateId,command,now=Date.now()){
+ return recordTemplateEvent(db,proof,candidateId,command,now,false);
+}
+// Uses the existing exact-candidate template.read grant and known compiled pins. The
+// same audited INSERT RETURNING statement projects only workflow transitions, excluding
+// actor, authority, candidate/target IDs, artifact/evidence references and any paid data.
+export async function recordTemplateReviewHistory(db,proof,candidateId,now=Date.now()){
+ const row=await recordTemplateEvent(db,proof,candidateId,null,now,true);
+ if(!row)return null;
+ if(typeof row.historyJson!=='string')throw Error('Invalid template review history');
+ const events=JSON.parse(row.historyJson);
+ if(!Array.isArray(events)||events.length!==row.revision||events.length>3)throw Error('Invalid template review history');
+ let prior='draft',stamp=0;
+ for(let i=0;i<events.length;i++){
+  const e=events[i];
+  const allowed=e&&Object.values(operations).some(op=>op.from===e.from&&op.to===e.to&&op.reason===e.reason);
+  if(!allowed||Object.keys(e).sort().join(',')!=='at,from,reason,revision,to'||e.revision!==i+1||e.from!==prior||
+    !Number.isSafeInteger(e.at)||e.at<=0||e.at<stamp||e.at>row.observedAt)throw Error('Invalid template review history');
+  prior=e.to;stamp=e.at;
+ }
+ if(row.state!==prior||!Number.isSafeInteger(row.observedAt)||row.observedAt<=0)throw Error('Invalid template review history');
+ return {state:row.state,revision:row.revision,observedAt:row.observedAt,events};
+}
+async function recordTemplateEvent(db,proof,candidateId,command,now,history){
  if(!proof||!opaque.test(candidateId)||!opaque.test(proof.subject||'')||typeof proof.sessionId!=='string'||
    !Number.isSafeInteger(proof.issuedAt)||!Number.isSafeInteger(proof.expiresAt)||proof.issuedAt>now||
    proof.expiresAt<=now||proof.expiresAt-proof.issuedAt>300000)return null;
- const op=command===null?{action:'template.read',reason:'review_viewed'}:operationFor(command);
+ const op=command===null?{action:'template.read',reason:history?'review_history_viewed':'review_viewed'}:operationFor(command);
  if(!op)return null;
  const candidate=await db.prepare('SELECT template_id,template_version,schema_version,renderer_version FROM native_template_candidates WHERE id=?').bind(candidateId).first();
  if(!candidate)return null;
@@ -61,20 +84,27 @@ export async function recordTemplateReview(db,proof,candidateId,command,now=Date
  SELECT ?,id,grant_id,actor,authority,template_id,template_version,schema_version,renderer_version,intent,source_commit,manifest_sha256,evidence_ref,?,?,
    prior_state,COALESCE(?,prior_state),prior_revision,prior_revision+?,clock_ms FROM scope
  WHERE ?=0 OR (prior_revision=? AND prior_state=? AND (? IS NULL OR intent=?))
- RETURNING candidate_id AS id,template_id AS templateId,template_version AS templateVersion,schema_version AS schemaVersion,
+ RETURNING ${history?`result_state AS state,result_revision AS revision,effective_ms AS observedAt,
+  (SELECT COALESCE(json_group_array(json_object('revision',result_revision,'from',previous_state,'to',result_state,'reason',reason_code,'at',effective_ms)),'[]')
+    FROM (SELECT result_revision,previous_state,result_state,reason_code,effective_ms FROM native_template_events
+      WHERE candidate_id=? AND action<>'template.read' ORDER BY result_revision LIMIT 4)) AS historyJson`:`candidate_id AS id,template_id AS templateId,template_version AS templateVersion,schema_version AS schemaVersion,
   renderer_version AS rendererVersion,intent,source_commit AS sourceCommit,manifest_sha256 AS manifestSha256,evidence_ref AS evidenceRef,
-  result_state AS state,result_revision AS revision,effective_ms AS effectiveAt`;
+  result_state AS state,result_revision AS revision,effective_ms AS effectiveAt`}`;
  const delta=command===null?0:1;
  return await db.prepare(sql).bind(candidateId,candidate.template_id,pins.template,pins.schema,pins.renderer,proof.subject,op.action,
   proof.sessionId,proof.issuedAt,proof.expiresAt,crypto.randomUUID(),op.action,op.reason,op.to??null,delta,delta,
-  command?.expectedRevision??-1,op.from??null,op.intent??null,op.intent??null).first();
+  command?.expectedRevision??-1,op.from??null,op.intent??null,op.intent??null,...(history?[candidateId]:[])).first();
 }
 export async function handleNativeTemplateReview(request,env){
  const url=new URL(request.url),match=route.exec(url.pathname);
  if(!match)return null;
  if(!nativeTemplateReviewEnabled(env)||url.origin!==env.APP_ORIGIN||url.search)return json(404,{error:'not_found'});
- if(!['GET','POST'].includes(request.method))return json(405,{error:'method_not_allowed'});
+ const history=Boolean(match[2]);
+ if(!['GET','POST'].includes(request.method)||history&&request.method!=='GET')return json(405,{error:'method_not_allowed'});
  if(request.headers.get('sec-fetch-site')==='cross-site')return denied();
+ if(history){const h=request.headers,site=h.get('sec-fetch-site'),origin=h.get('origin');
+  if(!['same-origin','none'].includes(site)||(origin&&origin!==env.APP_ORIGIN)||h.get('purpose')?.toLowerCase().includes('prefetch')||h.get('sec-purpose')?.toLowerCase().includes('prefetch'))return denied();
+ }
  let command=null;
  if(request.method==='POST'){
   if(request.headers.get('origin')!==env.APP_ORIGIN)return denied();
@@ -84,7 +114,7 @@ export async function handleNativeTemplateReview(request,env){
  try{
   const proof=await resolveNativeOperatorAssurance(request,env);
   if(!proof||proof.subject!==env.OPERATOR_TOTP_OWNER_ID)return denied();
-  const result=await recordTemplateReview(env.DB,proof,match[1],command);
+  const result=history?await recordTemplateReviewHistory(env.DB,proof,match[1]):await recordTemplateReview(env.DB,proof,match[1],command);
   return result?json(200,result):denied();
  }catch{return json(503,{error:'template_review_temporarily_unavailable'});}
 }
