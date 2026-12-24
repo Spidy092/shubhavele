@@ -1,27 +1,46 @@
--- Dedicated operator-access D1 ONLY. Private draft versions, not a customer price, quota or entitlement ledger.
-CREATE TABLE operator_pricing_scopes (
- subject TEXT NOT NULL REFERENCES operator_subjects(subject),
+-- Optional APPLICATION D1 ONLY after operator-native-totp/0001.sql. Private draft versions, not a customer price, quota or entitlement ledger.
+CREATE TABLE operator_native_pricing_scopes (
+ subject TEXT NOT NULL,
  action TEXT NOT NULL CHECK(action IN ('pricing.read','pricing.edit')),
  granted_by TEXT NOT NULL,
  granted_at INTEGER NOT NULL CHECK(granted_at>0),
  revoked_at INTEGER,
  PRIMARY KEY(subject,action)
 ) STRICT;
-CREATE TRIGGER operator_pricing_scope_changes BEFORE UPDATE ON operator_pricing_scopes
+CREATE TRIGGER operator_native_pricing_scope_changes BEFORE UPDATE ON operator_native_pricing_scopes
 WHEN NEW.subject<>OLD.subject OR NEW.action<>OLD.action
  OR NEW.granted_at<OLD.granted_at
  OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS NULL AND NEW.granted_at<=OLD.revoked_at)
 BEGIN SELECT RAISE(ABORT,'Pricing scope chronology'); END;
-CREATE TRIGGER operator_pricing_scope_no_delete BEFORE DELETE ON operator_pricing_scopes
+CREATE TRIGGER operator_native_pricing_scope_no_delete BEFORE DELETE ON operator_native_pricing_scopes
 BEGIN SELECT RAISE(ABORT,'Revoke the pricing scope'); END;
-CREATE TRIGGER operator_pricing_subject_disabled AFTER UPDATE OF active,revoked_at ON operator_subjects
-WHEN NEW.active=0 OR NEW.revoked_at IS NOT NULL
+CREATE TRIGGER operator_native_pricing_subject_disabled AFTER UPDATE OF active ON operator_native_subject
+WHEN NEW.active=0
 BEGIN
- UPDATE operator_pricing_scopes SET revoked_at=COALESCE(revoked_at,NEW.revoked_at,CAST(unixepoch('subsec')*1000 AS INTEGER))
- WHERE subject=NEW.subject;
+ UPDATE operator_native_pricing_scopes SET revoked_at=COALESCE(revoked_at,CAST(unixepoch('subsec')*1000 AS INTEGER))
+ WHERE subject=NEW.user_id;
+END;
+CREATE TRIGGER operator_native_pricing_subject_removed BEFORE DELETE ON operator_native_subject
+BEGIN
+ UPDATE operator_native_pricing_scopes SET revoked_at=COALESCE(revoked_at,CAST(unixepoch('subsec')*1000 AS INTEGER))
+ WHERE subject=OLD.user_id;
 END;
 
-CREATE TABLE operator_offer_draft_versions (
+CREATE TABLE operator_native_pricing_audit (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ event_type TEXT NOT NULL CHECK(event_type='authorize_allow'),
+ actor_subject TEXT NOT NULL,
+ target_subject TEXT NOT NULL,
+ action TEXT NOT NULL CHECK(action IN ('pricing.read','pricing.edit')),
+ reason TEXT NOT NULL,
+ recorded_at INTEGER NOT NULL
+) STRICT;
+CREATE TRIGGER operator_native_pricing_audit_no_update BEFORE UPDATE ON operator_native_pricing_audit
+BEGIN SELECT RAISE(ABORT,'Pricing audit is immutable'); END;
+CREATE TRIGGER operator_native_pricing_audit_no_delete BEFORE DELETE ON operator_native_pricing_audit
+BEGIN SELECT RAISE(ABORT,'Pricing audit is immutable'); END;
+
+CREATE TABLE operator_native_price_versions (
  offer_id TEXT NOT NULL,
  revision INTEGER NOT NULL CHECK(revision BETWEEN 1 AND 9007199254740991),
  label TEXT NOT NULL,
@@ -31,7 +50,7 @@ CREATE TABLE operator_offer_draft_versions (
  storage_bytes INTEGER CHECK(storage_bytes BETWEEN 1 AND 9007199254740991),
  photo_count INTEGER CHECK(photo_count BETWEEN 1 AND 9007199254740991),
  trial_days INTEGER CHECK(trial_days BETWEEN 1 AND 9007199254740991),
- actor_subject TEXT REFERENCES operator_subjects(subject),
+ actor_subject TEXT,
  reason TEXT NOT NULL CHECK(reason IN ('owner-approved-2026-12-24','market-review','owner-adjustment','correction')),
  operation TEXT UNIQUE,
  recorded_at INTEGER,
@@ -44,7 +63,7 @@ CREATE TABLE operator_offer_draft_versions (
 
 -- Unknown caps are NULL (unapproved), not unlimited. They remain so until a separate terms approval workflow exists.
 -- Seed the reviewed manifest once; never replace or overwrite a previous draft.
-INSERT INTO operator_offer_draft_versions (offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,reason)
+INSERT INTO operator_native_price_versions (offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,reason)
 VALUES
  ('printable-invitation',1,'Printable invitation','invitation','one-time',19900,NULL,NULL,NULL,'owner-approved-2026-12-24'),
  ('animated-save-the-date',1,'Animated Save the Date','invitation','one-time',29900,NULL,NULL,NULL,'owner-approved-2026-12-24'),
@@ -59,23 +78,23 @@ VALUES
  ('event-photos-5000',1,'Event photos · 5,000','event-media','per-event',79900,NULL,5000,NULL,'owner-approved-2026-12-24'),
  ('event-photos-10000',1,'Event photos · 10,000','event-media','per-event',149900,NULL,10000,NULL,'owner-approved-2026-12-24');
 
-CREATE TRIGGER operator_offer_revision_fence BEFORE INSERT ON operator_offer_draft_versions
+CREATE TRIGGER operator_native_price_revision_fence BEFORE INSERT ON operator_native_price_versions
 WHEN NEW.revision=1 OR NOT EXISTS (
- SELECT 1 FROM operator_offer_draft_versions v
+ SELECT 1 FROM operator_native_price_versions v
  WHERE v.offer_id=NEW.offer_id AND v.revision=NEW.revision-1
- AND v.revision=(SELECT MAX(w.revision) FROM operator_offer_draft_versions w WHERE w.offer_id=v.offer_id)
+ AND v.revision=(SELECT MAX(w.revision) FROM operator_native_price_versions w WHERE w.offer_id=v.offer_id)
  AND NEW.label=v.label AND NEW.family=v.family AND NEW.billing_basis=v.billing_basis
  AND (NEW.storage_bytes IS NULL)=(v.storage_bytes IS NULL)
  AND (NEW.photo_count IS NULL)=(v.photo_count IS NULL)
  AND (NEW.trial_days IS NULL)=(v.trial_days IS NULL)
 )
 BEGIN SELECT RAISE(ABORT,'Invalid price draft successor'); END;
-CREATE TRIGGER operator_offer_revision_audit AFTER INSERT ON operator_offer_draft_versions
+CREATE TRIGGER operator_native_price_revision_audit AFTER INSERT ON operator_native_price_versions
 BEGIN
- INSERT INTO operator_audit_log(event_type,actor_subject,target_subject,action,reason,recorded_at)
+ INSERT INTO operator_native_pricing_audit(event_type,actor_subject,target_subject,action,reason,recorded_at)
  VALUES('authorize_allow',NEW.actor_subject,NEW.actor_subject,'pricing.edit','draft_revision:'||NEW.offer_id||':'||NEW.revision||':'||NEW.reason,NEW.recorded_at);
 END;
-CREATE TRIGGER operator_offer_no_update BEFORE UPDATE ON operator_offer_draft_versions
+CREATE TRIGGER operator_native_price_no_update BEFORE UPDATE ON operator_native_price_versions
 BEGIN SELECT RAISE(ABORT,'Offer revisions are immutable'); END;
-CREATE TRIGGER operator_offer_no_delete BEFORE DELETE ON operator_offer_draft_versions
+CREATE TRIGGER operator_native_price_no_delete BEFORE DELETE ON operator_native_price_versions
 BEGIN SELECT RAISE(ABORT,'Offer revisions are immutable'); END;
