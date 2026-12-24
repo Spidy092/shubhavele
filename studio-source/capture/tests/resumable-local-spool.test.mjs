@@ -13,7 +13,7 @@ import {openResumableLocalSpool} from '../resumable-local-spool.mjs';
 const scope={workspace:'studio',project:'project',event:'event'},actor={},issuer={};
 const reference={...scope,device:'camera1',function:'ring',source:'producer-frame1'},data=Buffer.from('0123456789abcde');
 function grantCopy(ref){return {...ref,operator:'fixture-staff'};}
-async function rig(t){
+async function rig(t,{separateAccounts=false}={}){
  const dir=await mkdtemp(join(tmpdir(),'sv-resume-spool-')),jdir=join(dir,'journal'),dropDir=join(dir,'drop'),dbFile=join(dir,'spool.db'),dest=join(dir,'objects'),queue=join(dir,'intake.db'),all=[];
  await mkdir(jdir,{mode:0o700});await mkdir(dropDir,{mode:0o700});
  let openAccess=true,cap=100,submit=null;
@@ -24,7 +24,7 @@ async function rig(t){
  const pairId=paired.pair(issuer,grantCopy(reference),200);
  const allowance=s=>({...s,open:true,version:'fixture',bytes:100});
  const local=await openPairedLocalIngest({pairing:paired,file:queue,root:dest,allowance});all.push(local);
- const spoolOpen=()=>{const q=openResumableLocalSpool({file:dbFile,journal,authorize:(a,r)=>a===actor&&openAccess&&r.workspace===scope.workspace,
+ const spoolOpen=()=>{const q=openResumableLocalSpool({file:dbFile,journal,authorize:(a,r)=>openAccess&&(separateAccounts?['workspace','project','event','device','function'].every(key=>bindings.get(a)?.[key]===r[key]):a===actor&&r.workspace===scope.workspace),
    readPolicy:s=>({...s,open:true,maxReservedBytes:cap,maxSourceBytes:100,chunkBytes:4}),
    submitCapture:(...a)=>submit?submit(local,...a):local.transfer(...a)});all.push(q);return q;};
  const spool=spoolOpen();
@@ -36,7 +36,7 @@ async function rig(t){
  }
  const operatorGateway=async()=>{const g=await openLocalCaptureGateway({file:queue,root:dest,authorize:a=>a===issuer,allowance});all.push(g);return g;};
  t.after(async()=>{for(const x of all.reverse())try{x.close();}catch{}await rm(dir,{recursive:true,force:true});});
- return {dir,jdir,dropDir,dbFile,dest,queue,spoolOpen,spool,produce,pairId,operatorGateway,allow:v=>openAccess=v,cap:v=>cap=v,submit:f=>submit=f};
+ return {dir,jdir,dropDir,dbFile,dest,queue,enrol:(shooter,ref)=>{const grant=grantCopy(ref);bindings.set(shooter,grant);return paired.pair(issuer,grant,200);},spoolOpen,spool,produce,pairId,operatorGateway,allow:v=>openAccess=v,cap:v=>cap=v,submit:f=>submit=f};
 }
 async function withHandle(path,f){const h=await open(path,'r');try{return await f(h);}finally{await h.close();}}
 test('explicit completed folder frame -> durable journal -> real child process exits after one chunk -> resume remaining chunks -> scoped immutable gateway bytes',async t=>{
@@ -131,4 +131,42 @@ test('five process restarts preserve offline chunks until local receipt and stil
  assert.equal((await q.feed(actor,r.pairId,reference)).status,'sink-confirmed');
  const [p]=await readdir(r.dest);assert.deepEqual(await readFile(join(r.dest,p,'original')),bytes);assert.deepEqual(await readFile(path),bytes);
  const db=new DatabaseSync(r.dbFile,{readOnly:true});try{assert.deepEqual(db.prepare('SELECT atByte FROM resume_chunk ORDER BY atByte').all().map(x=>x.atByte),[0,4,8,12,16,20]);}finally{db.close();}
+});
+
+test('two paired cameras in separate events recover a lost acknowledgement while the other stream keeps moving', async t=>{
+ const fixture=await rig(t,{separateAccounts:true});
+ const second={...reference,event:'other-event',device:'camera2'},shooter={};
+ const pair=fixture.enrol(shooter,second);
+ const otherBytes=Buffer.from('independent fixture');
+ const [left,right]=await Promise.all([
+   fixture.produce(reference,data,'left'),
+   fixture.produce(second,otherBytes,'right'),
+ ]);
+ assert.equal(fixture.spool.status(shooter,reference).status,'not-available');
+ assert.equal(fixture.spool.status(actor,second).status,'not-available');
+ const staged=await Promise.all([
+   withHandle(left,h=>fixture.spool.append(actor,reference,h,{maxChunks:8})),
+   withHandle(right,h=>fixture.spool.append(shooter,second,h,{maxChunks:8})),
+ ]);
+ assert.deepEqual(staged.map(x=>x.status),['ready','ready']);
+ fixture.submit(async(g,...fields)=>{
+   const result=await g.transfer(...fields);
+   if(fields[0]===actor)throw Error('Lost acknowledgement from camera 1');
+   return result;
+ });
+ const results=await Promise.all([
+   fixture.spool.feed(actor,fixture.pairId,reference),
+   fixture.spool.feed(shooter,pair,second),
+ ]);
+ assert.deepEqual(results.map(x=>x.status),['sink-unconfirmed','sink-confirmed']);
+ fixture.spool.close();
+ fixture.submit(null);
+ const reopened=fixture.spoolOpen();
+ assert.equal((await reopened.feed(actor,fixture.pairId,reference)).status,'sink-confirmed');
+ assert.equal((await reopened.feed(shooter,pair,second)).status,'sink-confirmed');
+ const objects=await readdir(fixture.dest);
+ const saved=await Promise.all(objects.map(folder=>readFile(join(fixture.dest,folder,'original'),'utf8')));
+ assert.deepEqual(saved.sort(),[data.toString(),otherBytes.toString()].sort());
+ assert.deepEqual(await readFile(left),data);
+ assert.deepEqual(await readFile(right),otherBytes);
 });
