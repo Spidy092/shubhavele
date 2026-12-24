@@ -69,3 +69,6 @@
 .al-print-panel .al-print-findings{font-size:13px;max-height:16rem;overflow:auto;padding-inline-start:1.4rem}
 .al-print-panel .al-print-actions{display:flex;flex-wrap:wrap;gap:.6rem}
 .al-print-panel .al-print-actions label{width:100%}
+
+/* Photo source must finish verification before drawing saved spreads. */
+.al-host .al-source-state{max-width:720px;padding:clamp(16px,3vw,26px);border-style:solid;overflow-wrap:anywhere}.al-host .al-source-state h3{font:400 clamp(20px,3vw,26px)/1.25 Georgia,serif;margin:0 0 .5rem}.al-host .al-source-state p{margin:.4rem 0 1rem;line-height:1.55;color:var(--a-quiet)}.al-host .al-source-state button{min-height:44px;padding:.65rem 1rem}.al-host .al-source-state[data-album-source-state=error]{border-color:#916247}.al-host .al-source-state[aria-busy=true]{border-color:#a3ac9a}
