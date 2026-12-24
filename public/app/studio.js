@@ -16,6 +16,7 @@ const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery'])
 const plainStudioEntry = !location.search && !location.hash;
 const params = new URLSearchParams(location.search);
 let resetToken = params.get('token');
+let authInFlight = false;
 let resetRequested = params.get('mode') === 'reset' || Boolean(resetToken);
 const oauthError = params.has('error') && !resetRequested;
 const preferredTemplate = params.get('template') || params.get('templateId');
@@ -176,10 +177,11 @@ function busy(target, job, { clearGlobalNotices = true } = {}) {
 }
 
 function setAuthMode(mode, focus = true) {
-  if (!['signin', 'signup', 'forgot', 'reset', 'verify'].includes(mode)) mode = 'signin';
+  if (!['signin', 'signup', 'forgot', 'reset', 'verify', 'totp'].includes(mode)) mode = 'signin';
   state.mode = mode;
   const definitions = {
     signin: ['Sign in', 'Sign in to see and edit your invitations.', 'Sign in'],
+    totp: ['Verify your sign-in', 'Enter the six-digit code displayed in your authenticator app. Your password has been checked; your sign-in is not complete yet.', 'Verify code'],
     signup: ['Create an account', 'Choose an email and password for your invitation studio.', 'Create account'],
     forgot: ['Reset your password', 'If a recovery email can be sent for this address, check your inbox.', 'Send recovery email'],
     verify: ['Verify your email', 'Use the email address attached to your account.', 'Send verification email'],
@@ -191,12 +193,15 @@ function setAuthMode(mode, focus = true) {
   $('auth-submit').textContent = action;
   const form = $('auth-form');
   const hasPassword = ['signin', 'signup', 'reset'].includes(mode);
-  const hasEmail = mode !== 'reset';
+  const hasEmail = !['reset', 'totp'].includes(mode);
   const hasName = mode === 'signup';
   show($('password-field'), hasPassword);
   show($('password-help'), mode === 'signup' || mode === 'reset');
   show($('email-field'), hasEmail);
   show($('name-field'), hasName);
+  const totp = form.elements.namedItem('totpCode');
+  show($('totp-field'), mode === 'totp');
+  if (totp) { totp.required = mode === 'totp'; totp.disabled = mode !== 'totp'; totp.value = ''; }
   const name = form.elements.namedItem('name');
   const email = form.elements.namedItem('email');
   const password = form.elements.namedItem('password');
@@ -216,10 +221,11 @@ function setAuthMode(mode, focus = true) {
   $('auth-result').textContent = mode === 'reset' && !resetToken
     ? 'This reset link is missing or has expired. Go back to request a new link.'
     : !state.auth.password && !state.auth.google ? 'Sign-in is not configured for this environment.' : '';
-  if (focus) $('auth-heading').focus();
+  if (focus) (mode === 'totp' && totp ? totp : $('auth-heading')).focus();
 }
 async function authRequest(route, json) { return api('/api/auth/' + route, { method: 'POST', json }); }
 async function googleSignIn(link = false) {
+  if (authInFlight || state.mode === 'totp') return;
   const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
     provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/',
     disableRedirect: true,
@@ -231,15 +237,29 @@ async function googleSignIn(link = false) {
 async function authSubmit(e) {
   e.preventDefault();
   const form = e.currentTarget;
+  if (authInFlight) return;
   const data = getForm(form);
-  await busy($('auth-submit'), async () => {
+  const mode = state.mode;
+  authInFlight = true;
+  try { await busy($('auth-submit'), async () => {
     const msg = $('auth-result');
     msg.textContent = '';
     const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/';
     try {
-      if (state.mode === 'signin') {
-        await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
+      if (mode === 'signin') {
+        const result = await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
+        form.elements.namedItem('password').value = '';
+        if (result?.twoFactorRedirect === true) { setAuthMode('totp'); return; }
         await loadSession();
+      } else if (mode === 'totp') {
+        const code = form.elements.namedItem('totpCode');
+        const value = String(data.totpCode ?? '');
+        if (!/^\d{6}$/.test(value)) { msg.textContent = 'Enter exactly six digits from your authenticator.'; code?.focus(); return; }
+        try {
+          await authRequest('two-factor/verify-totp', { code: value, trustDevice: false });
+          setAuthMode('signin', false);
+          await loadSession();
+        } finally { if (code) code.value = ''; }
       } else if (state.mode === 'signup') {
         await authRequest('sign-up/email', { name: data.name, email: data.email, password: data.password, callbackURL: cb });
         msg.textContent = 'Check your inbox for a verification link before continuing.';
@@ -261,12 +281,19 @@ async function authSubmit(e) {
         msg.textContent = 'Password updated. Sign in with your new password.';
       }
     } catch (error) {
-      const message = state.mode === 'signin' ? 'Sign-in failed. Check your email and password, or verify your email first.'
+      if (mode === 'totp') {
+        msg.textContent = error instanceof ApiError && error.status === 429
+          ? 'Too many attempts. Wait before trying again, or return to sign in.'
+          : 'This code could not be verified. Try a new code, or return to sign in if your challenge expired.';
+        form.elements.namedItem('totpCode')?.focus();
+        return;
+      }
+      const message = mode === 'signin' ? 'Sign-in failed. Check your email and password, or verify your email first.'
         : state.mode === 'reset' ? 'This link couldn’t be used. Request a new password reset link.'
         : 'This request couldn’t be completed. Please try again.';
       tell('error', publicError(error, message));
     }
-  });
+  }); } finally { authInFlight = false; }
 }
 let historyRequest=0;
 function resetOrders() {
@@ -453,6 +480,7 @@ async function loadSession() {
   show($('returned-payment-recovery'), false);
   show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
+  show($('operator-mfa-entry'), false);
   show($('sign-out'), Boolean(state.user));
   show($('auth'), !state.user && (!guestNaadu || oauthError));
   show($('workspace'), Boolean(state.user?.emailVerified));
@@ -475,8 +503,17 @@ async function loadSession() {
     tell('error', 'Verify your email to create or edit invitations.');
     return;
   }
+  // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
+  let operator = null;
+  try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
+  const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
+  show($('operator-mfa-entry'), ownerCapability);
   const entry = new URLSearchParams(location.search).get('entry');
   if (!guestNaadu && !returnedOrder && !initialInvite && ['admin','studio'].includes(entry)) {
+    if (entry === 'admin' && ownerCapability && operator.hasFreshAssurance !== true) {
+      location.replace('/app/operator-mfa/');
+      return;
+    }
     const destination = document.getElementById(entry + '-entry');
     const targetHref = destination ? destination.href : (entry === 'admin' ? '/admin/' : null);
     if (targetHref) {
@@ -2048,7 +2085,7 @@ async function openPrivatePreview(event) {
 document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
   const mode = event.target.closest('button[data-auth-mode]');
-  if (mode) { clearNotices(); setAuthMode(mode.dataset.authMode); return; }
+  if (mode) { if (!authInFlight) { clearNotices(); setAuthMode(mode.dataset.authMode); } return; }
   const b = event.target.closest('button[data-action]');
   const action = b?.dataset.action;
   if (!action) return;
@@ -2075,7 +2112,10 @@ document.addEventListener('click', (event) => {
     renderCover(); touch(); return;
   }
   void busy(b, async () => {
-    if (action === 'google') await googleSignIn();
+    if (action === 'operator-mfa' && state.user?.emailVerified) {
+      if (await ensureSaved()) location.assign('/app/operator-mfa/');
+    }
+    else if (action === 'google') await googleSignIn();
     else if (action === 'link-google') await googleSignIn(true);
     else if (action === 'sign-out') {
       if (!(await ensureSaved())) return;
