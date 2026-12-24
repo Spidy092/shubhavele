@@ -1,5 +1,6 @@
 import {DESIGNS,designById} from './catalog.mjs';
 import {SAMPLE,renderCard,esc,loadCardFonts,makeMeasure,preparePortrait,cleanDraft,printGeometry} from './renderer.mjs';
+import {canonicalPrintable,validatePrintable} from './private-contract.mjs';
 import {exportCard} from './exports.mjs';
 const labels=[['title','Event title','text',72],['one','First name','text',64],['two','Second name (optional)','text',64],['date','Date','date',10],['time','Time (optional)','time',5],['venue','Venue (optional)','text',116],['note','Invitation note (optional)','text',100]];
 const storage='shv-printable-draft-v1';
@@ -9,8 +10,9 @@ function download(blob,name){const url=URL.createObjectURL(blob),a=document.crea
 function loadDraft(){
  try{const raw=localStorage.getItem(storage);if(!raw)return null;const d=JSON.parse(raw);if(d.version!==1||!designById(d.designId))return null;return {designId:d.designId,draft:cleanDraft(d.draft),bleed:printGeometry(d.bleed).bleed,safeMm:typeof d.safeMm==='number'&&d.safeMm>=0&&d.safeMm<=15?d.safeMm:5};}catch{return null;}
 }
-export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
- const cached=loadDraft(),state={designId:cached?.designId||DESIGNS[0].id,draft:cached?.draft||sample(),bleed:cached?.bleed??0,safeMm:cached?.safeMm??5};
+export async function mountPrintableAtelier(root,{fontUrls,brandUrl,privateClient=null}){
+ const cached=privateClient?null:loadDraft(),state={designId:cached?.designId||DESIGNS[0].id,draft:cached?.draft||sample(),bleed:cached?.bleed??0,safeMm:cached?.safeMm??5};
+ let ownerId=null,activeId=null,accountVersion=0,localDraftId=crypto.randomUUID(),accountBusy=false;
  let alive=true,intent=0,renderVersion=0,busy=false,valid=false,fonts='',measure,lastSvg='',hasLocal=Boolean(cached),photoDirty=false;
  root.innerHTML=`<main class="pa-app"><header class="pa-header"><div><span class="pa-kicker">SHUBHAVELE / PAPER COLLECTION</span><h1>Invitations, made for paper.</h1><p>Choose an illustrated card, make it yours, then prepare a print proof.</p></div><span class="pa-badge">Design preview · checkout disabled</span></header>
  <div class="pa-work"><section class="pa-stage" aria-labelledby="pa-preview-title"><div class="pa-stage-head"><div><span class="pa-kicker">CARD FRONT · 5 × 7 IN</span><h2 id="pa-preview-title"></h2><p id="pa-story"></p></div><label class="pa-guide"><input type="checkbox" id="pa-guides"> Margin guide</label></div><div class="pa-board"><div class="pa-paper"><div class="pa-art" aria-label="Invitation artwork"></div><div class="pa-safe" hidden aria-hidden="true"></div></div></div><p class="pa-preview-note" role="status">Loading locally approved artwork fonts…</p><details class="pa-legend"><summary>Read invitation details</summary><p id="pa-readable"></p></details></section>
@@ -24,11 +26,60 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
  $('.pa-work').before($('.pa-collection'));
  if(brandUrl){const url=new URL(brandUrl,location.href);if(url.origin===location.origin){const brand=document.createElement('img');brand.src=url.href;brand.alt='Shubhavele';brand.className='pa-brand';$('.pa-header>div').prepend(brand);}}
  const setStatus=(s,t)=>{$(s).textContent=t;};
+ if(privateClient){
+  $('.pa-app').classList.add('pa-private');$('.pa-header p').textContent='Choose an illustrated card, make it yours, and save a private preview.';
+  $('.pa-badge').textContent='Private preview · checkout unavailable';
+  $('.pa-print').querySelector('h3').textContent='Preview is free. Export is not released.';
+  $('.pa-print').querySelector('.pa-check-row').hidden=true;$('.pa-print .pa-actions').hidden=true;
+  // Retain controls in DOM for the existing editor helpers but never dispatch an export.
+  setStatus('#pa-download-state','Proposed printable price ₹199. Checkout and print/download entitlement are not enabled.');
+  $('.pa-draft').innerHTML='<h3>Your private account draft</h3><p>Preview before signing in. Sign in through your existing Shubhavele account in a new tab, then return to this card. Account save includes card text and paper settings; portraits stay on this device and cannot be recovered from the account.</p><div class="pa-actions"><a href="/app/" target="_blank" rel="noopener noreferrer">Open account sign-in</a><button type="button" data-account="check">Check account</button><button type="button" data-account="save" disabled>Save to account</button></div><label for="pa-account-list">Saved cards</label><select id="pa-account-list"><option value="">Choose a saved card</option></select><button type="button" data-account="restore" disabled>Restore selected card</button><p role="status" id="pa-save-state">Checking private draft access…</p>';
+  $('.pa-print').before($('.pa-draft'));
+  root.querySelector('footer').textContent='Shubhavele · Private printable candidate · no checkout, downloadable product, or public guest link. Original artwork approval pending.';
+ }
+ function resetAccountDraft(){renderVersion++;intent++;photoDirty=false;state.draft=sample();state.designId=DESIGNS[0].id;state.bleed=0;state.safeMm=5;activeId=null;accountVersion=0;localDraftId=crypto.randomUUID();lastSvg='';fill();redraw();}
+ function syncAccount(){if(!privateClient)return;for(const b of all('[data-account]'))b.disabled=accountBusy||(b.dataset.account!=='check'&&!ownerId);}
+ async function checkAccount(){
+  const cap=await privateClient.capabilities();if(!alive)return false;
+  if(cap.privateDrafts!==true||cap.exportAvailable!==false)throw Error('Private printable capability unavailable.');
+  if(ownerId!==null&&ownerId!==cap.ownerId){resetAccountDraft();}
+  ownerId=cap.ownerId;
+  const select=$('#pa-account-list');select.replaceChildren(new Option('Choose a saved card',''));
+  if(ownerId){const result=await privateClient.list();if(!alive)return false;if(result.ownerId!==ownerId)throw Error("account_changed");const {drafts}=result;for(const row of drafts){validatePrintable({pins:row.pins,content:row.content});select.add(new Option((row.content.draft.one||'Card')+' · '+designById(row.content.designId).name+' · v'+row.version,row.id));}if(activeId)select.value=activeId;}
+  syncAccount();return Boolean(ownerId);
+ }
+ async function accountAction(kind){
+  if(accountBusy)return;accountBusy=true;syncAccount();
+  try{
+   if(kind==='check'){const ok=await checkAccount();setStatus('#pa-save-state',ok?'Account ready. Save the current card or restore a saved card.':'Sign in first. Your current preview remains in this tab.');return;}
+   const originalOwner=ownerId,beforeVersion=renderVersion,restoreId=$('#pa-account-list').value;
+   if(!await checkAccount()||ownerId!==originalOwner){setStatus('#pa-save-state','Account changed. Recheck your signed-in account before continuing.');return;}
+   if(kind==='save'){
+    if(!valid||photoDirty||!Number.isFinite(state.safeMm)||state.safeMm<0||state.safeMm>15||beforeVersion!==renderVersion){setStatus('#pa-save-state','Finish the current valid card before saving.');return;}
+    if(state.draft.photo){setStatus('#pa-save-state','Account portrait storage is not available. Remove the portrait before saving to the account.');return;}
+    const content=canonicalPrintable(structuredClone(state)),payload={expectedOwnerId:ownerId,content};
+    const row=activeId?await privateClient.update(activeId,{...payload,version:accountVersion}):await privateClient.claim({...payload,localDraftId});
+    if(!alive)return;if(row.ownerId!==ownerId)throw Error("account_changed");validatePrintable({pins:row.pins,content:row.content});activeId=row.id;accountVersion=row.version;
+    await checkAccount();if(!alive)return;setStatus('#pa-save-state',beforeVersion===renderVersion?'Account draft saved · version '+row.version+'.':'Saved earlier version '+row.version+'; current edits are not saved.');
+   }else if(kind==='restore'){
+    const id=restoreId;if(!id)return;
+    if(!confirm('Replace this tab’s working card with the selected saved account draft?'))return;
+    const row=await privateClient.get(id);if(!alive)return;if(row.ownerId!==ownerId)throw Error("account_changed");const saved=validatePrintable({pins:row.pins,content:row.content});
+    if(beforeVersion!==renderVersion){setStatus('#pa-save-state','Current card changed during recovery. Try restoring again.');return;}
+    renderVersion++;intent++;photoDirty=false;state.designId=saved.content.designId;state.draft=saved.content.draft;state.bleed=saved.content.bleed;state.safeMm=saved.content.safeMm;activeId=row.id;accountVersion=row.version;lastSvg='';fill();redraw();setStatus('#pa-save-state','Recovered account version '+row.version+'.');
+   }
+  }catch(e){
+   if(!alive)return;
+   if(e.status===401||e.message==='account_changed'){resetAccountDraft();ownerId=null;$('#pa-account-list').replaceChildren(new Option('Choose a saved card',''));setStatus('#pa-save-state','Account session changed. Sign in again to recover saved cards.');}
+   else setStatus('#pa-save-state',e.status===409?'A different version was saved. Recover the latest explicit version; your current tab has not been overwritten.':'Account draft unavailable. Your unsaved preview remains in this tab.');
+  }finally{accountBusy=false;if(alive)syncAccount();}
+ }
+ 
  function refreshControls(){
   const consent=$('#pa-proof-confirm').checked;
-  for(const b of all('[data-export]'))b.disabled=busy||photoDirty||!valid||(b.dataset.export==='pdf'&&!consent);
+  for(const b of all('[data-export]'))b.disabled=Boolean(privateClient)||busy||photoDirty||!valid||(b.dataset.export==='pdf'&&!consent);
  }
- function changed(){renderVersion++;$('#pa-proof-confirm').checked=false;setStatus('#pa-download-state','');setStatus('#pa-save-state',hasLocal?'Changes not saved on this device.':'Not saved on this device.');}
+ function changed(){renderVersion++;$('#pa-proof-confirm').checked=false;if(!privateClient)setStatus('#pa-download-state','');setStatus('#pa-save-state',privateClient?'Unsaved account changes.':hasLocal?'Changes not saved on this device.':'Not saved on this device.');}
  function guides(){const pad=state.safeMm,guide=$('.pa-safe');guide.hidden=!$('#pa-guides').checked||!Number.isFinite(pad)||pad<0||pad>15;if(!guide.hidden){guide.style.inset=(100*pad/177.8)+'% '+(100*pad/127)+'%';}}
  function dim(){
   try{const g=printGeometry(state.bleed);setStatus('#pa-dims',`5 × 7 in trim · ${g.mmWidth.toFixed(1)} × ${g.mmHeight.toFixed(1)} mm PDF page · ${g.pixelWidth} × ${g.pixelHeight} output pixels.`);}
@@ -63,7 +114,7 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
   if(t.closest('.pa-fields')&&t.name){state.draft[t.name]=t.value;changed();redraw();}
   else if(t.matches('[data-crop]')){state.draft[t.dataset.crop]=Number(t.value);changed();redraw();}
   else if(t.id==='pa-bleed'){state.bleed=t.value===''?NaN:Number(t.value);changed();redraw();}
-  else if(t.id==='pa-safe-mm'){state.safeMm=t.value===''?NaN:Number(t.value);guides();setStatus('#pa-save-state','Margin guide changed; save the device draft if needed.');}
+  else if(t.id==='pa-safe-mm'){renderVersion++;state.safeMm=t.value===''?NaN:Number(t.value);guides();setStatus('#pa-save-state',privateClient?'Unsaved account margin change.':'Margin guide changed; save the device draft if needed.');}
   else if(t.id==='pa-guides')guides();
   else if(t.id==='pa-proof-confirm')refreshControls();
  }
@@ -78,6 +129,8 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
  }
  async function action(e){
   const b=e.target.closest('button');if(!b||!root.contains(b))return;
+  if(b.dataset.account&&privateClient){await accountAction(b.dataset.account);return;}
+  if(privateClient&&(b.dataset.export||b.dataset.act==='save'||b.dataset.act==='reset'))return;
   if(b.dataset.design){state.designId=b.dataset.design;changed();redraw();return;}
   if(b.dataset.act==='remove-photo'){
    intent++;photoDirty=false;state.draft.photo=null;changed();setStatus('#pa-photo-status','Portrait removed.');redraw();return;}
@@ -106,14 +159,15 @@ export async function mountPrintableAtelier(root,{fontUrls,brandUrl}){
    finally{busy=false;if(alive)refreshControls();}
   }
  }
+ const onFocus=()=>{if(privateClient&&ownerId&&!accountBusy)void accountAction('check');};window.addEventListener('focus',onFocus);
  const noSubmit=e=>e.preventDefault();root.addEventListener('submit',noSubmit);root.addEventListener('input',onInput);root.addEventListener('change',onChange);root.addEventListener('click',action);
  try{
   fonts=await loadCardFonts(fontUrls);measure=makeMeasure();
   if(alive){
    if(state.draft.photo)try{const img=new Image();img.src=state.draft.photo.url;await img.decode();if(img.naturalWidth!==state.draft.photo.width||img.naturalHeight!==state.draft.photo.height)throw Error('Photo mismatch');}catch{state.draft.photo=null;hasLocal=true;setStatus('#pa-photo-status','Saved portrait no longer decodes; choose it again.');setStatus('#pa-save-state','Saved portrait unavailable. Re-select it, then save the corrected draft.');}
    for(const d of DESIGNS){const card=renderCard({designId:d.id,draft:SAMPLE,measure});$('[data-mini="'+d.id+'"]').innerHTML=card.svg;}
-   redraw();
+   redraw();if(privateClient)await accountAction('check');
   }
  }catch(e){setStatus('.pa-preview-note','Cannot load approved local fonts. '+e.message);valid=false;refreshControls();}
- return ()=>{alive=false;intent++;root.removeEventListener('submit',noSubmit);root.removeEventListener('input',onInput);root.removeEventListener('change',onChange);root.removeEventListener('click',action);root.replaceChildren();};
+ return ()=>{alive=false;intent++;window.removeEventListener('focus',onFocus);root.removeEventListener('submit',noSubmit);root.removeEventListener('input',onInput);root.removeEventListener('change',onChange);root.removeEventListener('click',action);root.replaceChildren();};
 }

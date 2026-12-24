@@ -3,3 +3,14 @@
 @media(max-width:800px){.pa-work{grid-template-columns:minmax(0,1fr)}.pa-paper{width:min(100%,340px)}.pa-board{min-height:0;padding:clamp(18px,5vw,35px)}.pa-collection{padding:14px 0}.pa-collection header{gap:3px 10px}.pa-stage-head{padding:14px 16px}.pa-header{padding-bottom:15px}}
 @media(max-width:420px){.pa-app{padding:14px}.pa-brand{width:105px;margin-bottom:9px}.pa-header h1{font-size:39px}.pa-header p{font-size:13px}.pa-editor{padding:14px}.pa-fields{grid-template-columns:minmax(0,1fr)}.pa-preview-note,.pa-legend{padding-left:12px;padding-right:12px}.pa-swatch{flex-basis:95px!important}.pa-collection header h2{font-size:25px}}
 @media(prefers-reduced-motion:reduce){.pa-app *, .pa-app *::before,.pa-app *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Optional private-account lifecycle only. No change to original artwork or review-mode export. */
+.pa-private .pa-actions[hidden],.pa-private .pa-check-row[hidden]{display:none!important}
+.pa-private .pa-draft .pa-actions a{display:inline-flex;align-items:center;min-height:44px;padding:.55rem .95rem;border:1px solid #335c44;border-radius:6px;color:#244935;text-decoration:none;font-weight:650;background:#e9eee5}
+.pa-private .pa-draft .pa-actions a:hover{background:#dce8dc}
+.pa-private .pa-draft [data-account=save]{background:#284d38;color:#fff;border-color:#284d38}
+.pa-private .pa-draft [data-account=save]:disabled{background:#e3e4da;color:#5b5e55;border-color:#c1c4b8}
+.pa-private .pa-draft select{display:block;width:100%;margin:.5rem 0;padding:.65rem;font:inherit;background:#fffdf8;color:#283d32;border:1px solid #b6b5a8;border-radius:5px;min-height:44px}
+.pa-private .pa-draft [data-account=restore]{margin-bottom:.45rem}
+.pa-private .pa-draft label{display:block;margin-top:.7rem;font-size:.82rem;font-weight:650}
+.pa-private .pa-draft a:focus-visible,.pa-private .pa-draft select:focus-visible{outline:2px solid #375c43;outline-offset:2px}
