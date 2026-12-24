@@ -12,6 +12,7 @@ Start with [the evidence boundary](00-reconciliation.md). Use [the agent protoco
 | Task allocation | [Order, owners and evidence](registers/work.csv), [phases](registers/phases.csv), [first tickets](03-first-sprint.md), [all issue briefs](tickets/) |
 | Scope decisions | [Product rules](04-decisions.md), [23 decisions](registers/decisions.csv), [12 earlier policy records](registers/legacy-policy.csv) |
 | Contracts | [Data and access](05-data.md), [API and jobs](06-interfaces.md), [state transitions](07-states.md), [permissions](contracts/role-policy.csv) |
+| Supplemental owner requirements | [Professional UI/UX release gate (UX-01)](requirements/professional-ui-ux-v1.md), [editable price catalogue](requirements/editable-price-catalogue-v1.md), [marketing attribution](requirements/marketing-attribution-v1.md) |
 | Build each surface | [UX and design](08-experience.md), [creative products](09-creative.md), [camera and AI](10-photography.md), [commercial operations](11-commerce.md) |
 | Release gates | [Privacy and threats](12-security.md), [QA](13-qa.md), [operations](14-operations.md), [studio and guest help](15-support.md), [readiness](16-readiness.md) |
 

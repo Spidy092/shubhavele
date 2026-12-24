@@ -1,3 +1,7 @@
+## 24 December 2026 · Professional UI/UX acceptance requirement
+
+[UX-01 owner-approved supplement](phase0/requirements/professional-ui-ux-v1.md) defines concrete visual, accessibility, task success, responsive, motion, performance, benchmark and independent review gates for each actual Shubhavele product surface. This is a requirements update, not a declaration of implementation or launch readiness. Keep the original 171 requirements and 129 scenarios unchanged; record new quality evidence separately.
+
 ## 24 December 2026 · Private market offer drafts
 
 [Owner-approved amounts and caps, verified market observations, and R2 cost model](phase0/research/market-offer-drafts-2026-12-24.md). The 12 offers are recorded privately. The existing SQLite price rehearsal imported 11 editable paid drafts, with no active prices, and kept the trial out of checkout (9/9 focused local tests). This does not add a hosted Super Admin pricing screen or approve unconfirmed event storage, retention, tax or activation.
