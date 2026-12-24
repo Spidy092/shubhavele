@@ -5,7 +5,7 @@ import {handleNativeSupportCase,nativeSupportEnabled,validSupportTransition} fro
 import {handleNativeTemplateReview,nativeTemplateReviewEnabled} from './template-lifecycle-review.mjs';
 
 const ORIGIN='https://shubhavele.life', HUB='/admin/tools/', SUPPORT='/admin/support/', TEMPLATE='/admin/template-reviews/';
-const CASE_API='/api/super-admin/support/cases/', TEMPLATE_API='/api/super-admin/template-reviews/', HISTORY=SUPPORT+'history';
+const CASE_API='/api/super-admin/support/cases/', TEMPLATE_API='/api/super-admin/template-reviews/', SUPPORT_HISTORY=SUPPORT+'history', TEMPLATE_HISTORY=TEMPLATE+'history';
 const ID=/^[A-Za-z0-9_-]{1,128}$/;
 const safeId=x=>typeof x==='string'&&ID.test(x);
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -66,35 +66,53 @@ function renderRecord(kind,row){
  const support=kind==='support',root=support?SUPPORT:TEMPLATE;
  const detail=support?[['Case reference',row.id,true],['Category',row.category],['Target reference',row.targetRef,true],['Accountable studio',row.accountableStudioRef??'Not assigned',true]]:
  [['Candidate reference',row.id,true],['Template',row.templateId],['Version',row.templateVersion],['Schema version',row.schemaVersion],['Renderer version',row.rendererVersion],['Intent',row.intent],['Source commit',row.sourceCommit,true],['Manifest digest',row.manifestSha256,true],['Evidence reference',row.evidenceRef,true]];
- return page(support?'Support case':'Template review',`<p><a href="${root}">← Open another ${support?'case':'candidate'}</a></p><h1>${support?'Support case':'Template review'}</h1><span class="badge">${escape(row.state)} · revision ${escape(row.revision)}</span><section class="panel"><h2>Recorded details</h2>${fields([...detail,['Recorded at',formatTime(row.effectiveAt)]])}</section>${support?`<section class="panel"><h2>Workflow history</h2><p class="muted">Review previously recorded workflow steps for this assigned case.</p><a class="history-link" href="${HISTORY}?case=${escape(row.id)}">Review case history →</a></section>`:''}<section class="panel"><h2>Next workflow step</h2><div class="notice">${support?'A case workflow record does not issue a refund, send a message, transfer a project, retrieve a photo or resolve the underlying customer problem. Record only verified actions.':'This records a request or decision, not publishing or retiring a template. Check rights, source, design QA, and paid invitation compatibility separately.'}</div>${actions(root,row.id,row.revision,support?supportOperations(row):templateOperations(row))}</section>`);
+ return page(support?'Support case':'Template review',`<p><a href="${root}">← Open another ${support?'case':'candidate'}</a></p><h1>${support?'Support case':'Template review'}</h1><span class="badge">${escape(row.state)} · revision ${escape(row.revision)}</span><section class="panel"><h2>Recorded details</h2>${fields([...detail,['Recorded at',formatTime(row.effectiveAt)]])}</section><section class="panel"><h2>${support?'Workflow history':'Review history'}</h2><p class="muted">Review previously recorded workflow steps for this assigned ${support?'case':'candidate'}.</p><a class="history-link" href="${support?SUPPORT_HISTORY:TEMPLATE_HISTORY}?${support?'case':'candidate'}=${escape(row.id)}">${support?'Review case history':'Review template history'} →</a></section><section class="panel"><h2>Next workflow step</h2><div class="notice">${support?'A case workflow record does not issue a refund, send a message, transfer a project, retrieve a photo or resolve the underlying customer problem. Record only verified actions.':'This records a request or decision, not publishing or retiring a template. Check rights, source, design QA, and paid invitation compatibility separately.'}</div>${actions(root,row.id,row.revision,support?supportOperations(row):templateOperations(row))}</section>`);
 }
 function validRow(kind,row,id){
  if(!row||Object.keys(row).some(k=>!(kind==='support'?['id','category','targetRef','accountableStudioRef','state','revision','effectiveAt']:['id','templateId','templateVersion','schemaVersion','rendererVersion','intent','sourceCommit','manifestSha256','evidenceRef','state','revision','effectiveAt']).includes(k))||row.id!==id||!Number.isSafeInteger(row.revision)||row.revision<0||!Number.isSafeInteger(row.effectiveAt))return false;
  if(kind==='support')return ['orders','publishing','access','refund','abuse','studio-dispute','wrong-match','removal'].includes(row.category)&&safeId(row.targetRef)&&(row.accountableStudioRef===null||safeId(row.accountableStudioRef))&&['open','review','escalated','closed'].includes(row.state);
  return safeId(row.templateId)&&safeId(row.evidenceRef)&&[row.templateVersion,row.schemaVersion,row.rendererVersion].every(n=>Number.isSafeInteger(n)&&n>0)&&['release','retirement'].includes(row.intent)&&typeof row.sourceCommit==='string'&&/^[a-f0-9]{40}$/.test(row.sourceCommit)&&typeof row.manifestSha256==='string'&&/^[a-f0-9]{64}$/.test(row.manifestSha256)&&['draft','submitted','reviewed','rejected','release-requested','retirement-requested'].includes(row.state);
 }
-const historyState={open:'Open',review:'In review',escalated:'Escalated',closed:'Closed'};
-const historyReason={review_started:'Review started',technical_escalation:'Technical escalation recorded',studio_referral:'Studio referral recorded',resolution_recorded:'Resolution recorded'};
-function validHistory(row){
- if(!row||Object.keys(row).sort().join(',')!=='events,observedAt,revision,state'||!Object.hasOwn(historyState,row.state)||
+const caseHistoryState={open:'Open',review:'In review',escalated:'Escalated',closed:'Closed'};
+const caseHistoryReason={review_started:'Review started',technical_escalation:'Technical escalation recorded',studio_referral:'Studio referral recorded',resolution_recorded:'Resolution recorded'};
+const templateHistoryState={draft:'Draft',submitted:'Submitted for review',reviewed:'Reviewed',rejected:'Changes required','release-requested':'Release review requested','retirement-requested':'Retirement review requested'};
+const templateHistoryReason={review_requested:'Review requested',review_recorded:'Review recorded',changes_required:'Changes required',release_review_requested:'Release review requested',retirement_review_requested:'Retirement review requested'};
+const historyLabels=kind=>kind==='support'?{states:caseHistoryState,reasons:caseHistoryReason,initial:'open'}:{states:templateHistoryState,reasons:templateHistoryReason,initial:'draft'};
+function historyStep(kind,e){
+ if(kind==='support')return e.from==='open'&&e.to==='review'&&e.reason==='review_started'||
+   e.from==='review'&&e.to==='escalated'&&['technical_escalation','studio_referral'].includes(e.reason)||
+   ['review','escalated'].includes(e.from)&&e.to==='closed'&&e.reason==='resolution_recorded';
+ return e.from==='draft'&&e.to==='submitted'&&e.reason==='review_requested'||
+   e.from==='submitted'&&e.to==='reviewed'&&e.reason==='review_recorded'||
+   e.from==='submitted'&&e.to==='rejected'&&e.reason==='changes_required'||
+   e.from==='reviewed'&&e.to==='release-requested'&&e.reason==='release_review_requested'||
+   e.from==='reviewed'&&e.to==='retirement-requested'&&e.reason==='retirement_review_requested';
+}
+function validHistory(kind,row){
+ const {states,reasons,initial}=historyLabels(kind);
+ if(!row||Object.keys(row).sort().join(',')!=='events,observedAt,revision,state'||!Object.hasOwn(states,row.state)||
    !Number.isSafeInteger(row.revision)||row.revision<0||row.revision>3||!Number.isSafeInteger(row.observedAt)||row.observedAt<=0||
    row.observedAt>=8640000000000000||!Array.isArray(row.events)||row.events.length!==row.revision)return false;
- let prior='open',last=0;
+ let prior=initial,last=0;
  for(let i=0;i<row.events.length;i++){
   const e=row.events[i];
   if(!e||Object.keys(e).sort().join(',')!=='at,from,reason,revision,to'||e.revision!==i+1||e.from!==prior||
-   !Object.hasOwn(historyState,e.to)||!Object.hasOwn(historyReason,e.reason)||!Number.isSafeInteger(e.at)||e.at<=0||e.at<last||e.at>row.observedAt)return false;
-  const step=e.from==='open'&&e.to==='review'&&e.reason==='review_started'||
-   e.from==='review'&&e.to==='escalated'&&['technical_escalation','studio_referral'].includes(e.reason)||
-   ['review','escalated'].includes(e.from)&&e.to==='closed'&&e.reason==='resolution_recorded';
-  if(!step)return false;prior=e.to;last=e.at;
+   !Object.hasOwn(states,e.to)||!Object.hasOwn(reasons,e.reason)||!Number.isSafeInteger(e.at)||e.at<=0||e.at<last||e.at>row.observedAt||!historyStep(kind,e))return false;
+  prior=e.to;last=e.at;
  }
  return row.state===prior;
 }
-function renderHistory(id,row){
- const list=row.events.length?`<ol class="timeline" aria-label="Recorded workflow steps">${row.events.map(e=>`<li><span class="revision"><span class="history-sr-only">Revision </span>${String(e.revision).padStart(2,'0')}</span><div><h3>${escape(historyReason[e.reason])}</h3><p class="change">${escape(historyState[e.from])} → ${escape(historyState[e.to])}</p><time datetime="${new Date(e.at).toISOString()}">${escape(formatTime(e.at))}</time></div></li>`).join('')}</ol>`:
-  '<div class="empty-history"><h3>No workflow steps recorded yet</h3><p class="muted">This assigned case has not moved from Open. The timeline will show recorded changes when they occur.</p></div>';
- return page('Case history',`<p><a class="history-link" href="${SUPPORT}?case=${escape(id)}">← Open current case</a></p><h1>Case history</h1><span class="badge">${escape(historyState[row.state])} · revision ${escape(row.revision)}</span><p class="muted">Only the recorded workflow steps of this assigned case are shown. Case history never includes customer data, actor identifiers or private evidence.</p><section class="panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title">Recorded workflow history</h2><a href="${HISTORY}?case=${escape(id)}">Refresh history</a></div>${list}<p class="history-note">Checked ${escape(formatTime(row.observedAt))}. This read is audited and does not change the case state.</p></section><p class="notice">A workflow step is not a refund, payment, publication, transfer or customer-data change. No underlying remediation is performed here.</p>`);
+function renderHistory(kind,id,row){
+ const support=kind==='support',root=support?SUPPORT:TEMPLATE,history=support?SUPPORT_HISTORY:TEMPLATE_HISTORY,query=support?'case':'candidate';
+ const {states,reasons}=historyLabels(kind);
+ const title=support?'Case history':'Template review history',subject=support?'case':'candidate';
+ const emptyTitle=support?'No workflow steps recorded yet':'No review steps recorded yet';
+ const emptyBody=support?'This assigned case has not moved from Open. The timeline will show recorded changes when they occur.':'This assigned candidate has not moved from Draft. Recorded review decisions and requests will appear here.';
+ const description=support?'Only the recorded workflow steps of this assigned case are shown. Case history never includes customer data, actor identifiers or private evidence.':'Only review workflow steps of this assigned candidate are shown, not source artifacts, evidence, actor identifiers or customer data.';
+ const notice=support?'A workflow step is not a refund, payment, publication, transfer or customer-data change. No underlying remediation is performed here.':'A review or release/retirement request is not publication or retirement. No change to the live catalogue or pinned paid invitations is performed here.';
+ const list=row.events.length?`<ol class="timeline" aria-label="Recorded workflow steps">${row.events.map(e=>`<li><span class="revision"><span class="history-sr-only">Revision </span>${String(e.revision).padStart(2,'0')}</span><div><h3>${escape(reasons[e.reason])}</h3><p class="change">${escape(states[e.from])} → ${escape(states[e.to])}</p><time datetime="${new Date(e.at).toISOString()}">${escape(formatTime(e.at))}</time></div></li>`).join('')}</ol>`:
+  `<div class="empty-history"><h3>${emptyTitle}</h3><p class="muted">${emptyBody}</p></div>`;
+ return page(title,`<p><a class="history-link" href="${root}?${query}=${escape(id)}">← Open current ${subject}</a></p><h1>${title}</h1><span class="badge">${escape(states[row.state])} · revision ${escape(row.revision)}</span><p class="muted">${description}</p><section class="panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title">${support?'Recorded workflow history':'Recorded review steps'}</h2><a href="${history}?${query}=${escape(id)}">Refresh history</a></div>${list}<p class="history-note">Checked ${escape(formatTime(row.observedAt))}. This read is audited and does not change the ${subject} state.</p></section><p class="notice">${notice}</p>`);
 }
 async function parseForm(request,kind){
  if(!request.body||(request.headers.get('content-type')||'').split(';')[0].toLowerCase()!=='application/x-www-form-urlencoded')return null;
@@ -110,7 +128,7 @@ async function parseForm(request,kind){
 }
 export async function handleNativeWorkbench(request,env,resolveIdentity=getIdentity){
  const url=new URL(request.url),path=url.pathname;
- const isHub=[HUB,HUB.slice(0,-1)].includes(path),sApi=path.startsWith(CASE_API),tApi=path.startsWith(TEMPLATE_API),support=[SUPPORT,SUPPORT.slice(0,-1),SUPPORT+'record',HISTORY].includes(path),template=[TEMPLATE,TEMPLATE.slice(0,-1),TEMPLATE+'record'].includes(path);
+ const isHub=[HUB,HUB.slice(0,-1)].includes(path),sApi=path.startsWith(CASE_API),tApi=path.startsWith(TEMPLATE_API),support=[SUPPORT,SUPPORT.slice(0,-1),SUPPORT+'record',SUPPORT_HISTORY].includes(path),template=[TEMPLATE,TEMPLATE.slice(0,-1),TEMPLATE+'record',TEMPLATE_HISTORY].includes(path);
  if(!isHub&&!sApi&&!tApi&&!support&&!template)return null;
  const isSupport=sApi||support,kind=isSupport?'support':'template',root=isSupport?SUPPORT:TEMPLATE,api=isSupport?CASE_API:TEMPLATE_API,handler=isSupport?handleNativeSupportCase:handleNativeTemplateReview;
  const isApi=sApi||tApi;
@@ -139,7 +157,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
    const links=nativeWorkbenchLinks(env);
    return page('Operator tools',`<h1>Operator tools</h1><p class="muted">A fresh owner verification opens this workbench. Each record and operation still needs its own independently authorized permission.</p>${links.length?linkList(links):'<div class="notice">No scoped operator controls are enabled here yet. The summary retains its own read permission.</div>'}`);
   }
-  const writing=path===root+'record',viewingHistory=path===HISTORY;
+  const writing=path===root+'record',viewingHistory=path===SUPPORT_HISTORY||path===TEMPLATE_HISTORY;
   if(writing&&request.method!=='POST'||!writing&&request.method!=='GET')return err(405,'Method unavailable','Open an assigned record before continuing.');
   let id,command=null;
   if(writing){
@@ -148,7 +166,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   }else{
    const key=isSupport?'case':'candidate',keys=[...url.searchParams.keys()];id=url.searchParams.get(key);
    if(keys.length>1||keys.some(k=>k!==key)||(id!==null&&!safeId(id)))return err(400,'Invalid reference','Use the assigned opaque record reference, not a URL, email or name.');
-   if(id===null&&viewingHistory)return err(400,'Assigned case required','Open an assigned support case before viewing history.');
+   if(id===null&&viewingHistory)return err(400,isSupport?'Assigned case required':'Assigned candidate required',isSupport?'Open an assigned support case before viewing history.':'Open an assigned template candidate before viewing history.');
    if(id===null)return page(isSupport?'Support cases':'Template reviews',`<h1>${isSupport?'Support cases':'Template reviews'}</h1><p class="muted">Open only an explicitly assigned reference. This page does not enumerate records or search names, guests or projects.</p><section class="panel"><h2>Open an assigned record</h2>${referenceSearch(root,key,isSupport?'Case reference':'Candidate reference')}</section>`);
   }
   const forwarded=new Headers(request.headers);forwarded.delete('content-length');
@@ -157,7 +175,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   if(!response||response.status===503)return unavailable(root);
   if(response.status!==200)return denied(root);
   const data=await response.json();
-  if(viewingHistory)return validHistory(data)?renderHistory(id,data):unavailable(root);
+  if(viewingHistory)return validHistory(kind,data)?renderHistory(kind,id,data):unavailable(root);
   if(!validRow(kind,data,id))return unavailable(root);
   // A transition grant does not create read authority; do not render record metadata on mutation.
   if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p><p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
