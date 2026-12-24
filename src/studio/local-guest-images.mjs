@@ -48,20 +48,50 @@ function inspect(buffer, index) {
     bad();
   }
   if (a[0] === 255 && a[1] === 216 && a[2] === 255) {
-    for (let i = 2, chunks = 0; i + 4 <= n && chunks < 512; chunks++) {
-      if (a[i++] !== 255) bad();
+    // Chromium's decoder can return dimensions even for a partially decoded
+    // JPEG. Validate a complete marker/scan structure through the real EOI;
+    // APP/COM metadata may itself contain embedded JPEGs or marker bytes.
+    // Stop at the primary EOI, preserving legitimate trailer/padding bytes.
+    let i = 2, markers = 0, dims = null, scanning = false, sawScan = false, entropy = false;
+    while (i < n) {
+      if (scanning) {
+        // Entropy-coded segments have ordinary bytes, FF00 stuffed data and
+        // restart markers. Only a non-stuffed structural marker ends a scan.
+        while (i < n && a[i] !== 255) { i++; entropy = true; }
+      }
+      if (i >= n || a[i++] !== 255) bad();
       while (i < n && a[i] === 255) i++;
+      if (i >= n) bad();
       const marker = a[i++];
-      if (!marker || marker === 217 || marker === 218 || i + 2 > n) bad();
+      if (scanning && marker === 0) { entropy = true; continue; }
+      if (scanning && ((marker >= 208 && marker <= 215) || marker === 1)) continue;
+      if (scanning) {
+        if (!entropy) bad();
+        scanning = false;
+      }
+      if (++markers > 1024) bad();
+      if (marker === 217) {
+        if (!dims || !sawScan) bad();
+        return result('image/jpeg', ...dims);
+      }
+      if (!marker || marker === 216 || (marker >= 208 && marker <= 215)) bad();
+      if (marker === 1) continue; // standalone TEM (arithmetic coding)
+      if (i + 2 > n) bad();
       const size = v.getUint16(i);
       if (size < 2 || i + size > n) bad();
       if (SOF.includes(marker)) {
         if (size < 11 || size !== 8 + a[i + 7] * 3) bad();
-        return result('image/jpeg', v.getUint16(i + 5), v.getUint16(i + 3));
+        const height = v.getUint16(i + 3), width = v.getUint16(i + 5);
+        if (!width || !height) bad();
+        if (!dims) dims = [width, height];
+      }
+      if (marker === 218) {
+        if (!dims || size < 8 || size !== 6 + a[i + 2] * 2) bad();
+        scanning = true; sawScan = true; entropy = false;
       }
       i += size;
     }
-    bad();
+    bad(); // a truncated scan or missing primary EOI
   }
   if (n >= 12 && key(0) === 'RIFF' && key(8) === 'WEBP') {
     if (le32(4) + 8 !== n) bad();
