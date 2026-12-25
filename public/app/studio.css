@@ -40,6 +40,8 @@
 .studio-button:disabled{border-color:#81716a;color:#665852;background:#efe6da;cursor:not-allowed;opacity:.86}
 .studio-primary,.studio-primary:hover,.studio-primary:focus-visible{background:var(--ink);color:#fffaf3}
 .studio-primary:hover{background:#623343}
+/* The button text is pale; its offset keyboard ring sits on the paper card. */
+.studio-primary:focus-visible{outline-color:var(--ink)}
 .studio-editor-heading{margin-bottom:.65rem}
 .studio-row h2{margin-bottom:0}
 .studio-save-state{border:1px solid var(--line);border-radius:1.3rem;padding:.24rem .62rem;margin:0!important}
