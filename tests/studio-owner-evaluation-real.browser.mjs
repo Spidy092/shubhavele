@@ -217,6 +217,7 @@ test('real owner trial normal booking and directory with actual secure shared se
  await capture(page,'real-eval-bookings');
  await page.getByRole('link',{name:'Studio directory'}).click();
  await page.getByRole('button',{name:'ಕನ್ನಡ ವಿವಾಹ · Fictional trial wedding',exact:true}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Event workspace'}).count(),0);
  await page.getByRole('button',{name:'ಕನ್ನಡ ವಿವಾಹ · Fictional trial wedding',exact:true}).click();
  await page.getByLabel('Project stage').selectOption('Awaiting approval');
  await page.getByLabel('Internal notes').fill('Synthetic trial notes only');await page.getByRole('button',{name:'Save record',exact:true}).click();
@@ -302,4 +303,46 @@ test('real owner evaluation private event workspace: pinned proof records, no gu
  await x.studioDb.prepare("UPDATE photo_evaluation_grants SET revoked_at=unixepoch() WHERE studio_id='ordinary-fixture'").run();
  assert.equal((await page.goto(origin+'/desk/events/')).status(),404);
  assert.equal((await x.studioDb.prepare('SELECT count(*) n FROM photo_evaluation_events').first()).n,1);
+});
+
+test('actual owner directory restores exact record only after fresh session, capability navigation and no prior account leak', {timeout:120000}, async t=>{
+ const x=await fixture(t,true,true),page=await x.newPage();
+ await login(page);await page.waitForURL(origin+'/desk/home/');
+ await page.getByRole('link',{name:'Create your first project'}).click();await page.waitForFunction(()=>!document.getElementById('studio-tools').hidden);
+ await page.locator('#new-client').fill('Fictional directory family');await page.getByRole('button',{name:'Add client'}).click();await page.getByText('Created client.',{exact:true}).waitFor();
+ for(const title of ['Fictional first project','Fictional second project']){
+  await page.locator('#new-project').fill(title);await page.getByRole('button',{name:'Add project'}).click();await page.getByText('Created project.',{exact:true}).waitFor();
+ }
+ await page.goto(origin+'/desk/directory/');
+ await page.getByRole('link',{name:'Event workspace'}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Event workspace'}).getAttribute('href'),'/desk/events/');
+ await page.getByLabel('Search names').waitFor();await page.locator('#directory:not([inert])').waitFor();
+ await page.getByLabel('Search names').fill('second');await page.getByRole('button',{name:'Search directory'}).click();
+ await page.locator('#directory:not([inert])').waitFor();
+ await page.getByRole('button',{name:'Fictional second project'}).click();
+ await page.getByLabel('Internal notes').fill('Fictional private saved notes');
+ await page.getByRole('button',{name:'Save record'}).click();
+ await page.getByText('Record saved.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Refresh access'}).click();
+ await page.getByText('Directory access refreshed. Selected record reopened.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Search names').inputValue(),'second');
+ assert.equal(await page.getByLabel('Internal notes').inputValue(),'Fictional private saved notes');
+ assert.equal(await page.locator('.directory-record-button[aria-current=true]').textContent(),'Fictional second project');
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.evaluate(()=>{const rail=document.querySelector('.studio-rail'),links=[...rail.querySelectorAll('nav a')];return rail.getBoundingClientRect().height<=145&&links.length===5&&links.every(a=>a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)}),'compact phone navigation');
+ await page.setViewportSize({width:320,height:844});
+ assert.ok(await page.evaluate(()=>{const strip=document.querySelector('.studio-rail nav ul');return strip.scrollWidth<=strip.clientWidth+1}),'all five navigation labels fit 320px');
+ await capture(page,'real-eval-directory-restored-context');
+ // Same already-open browser page sees a different real verified session
+ // on the next fresh read. Previously displayed owner details must disappear.
+ const otherPage=await x.newPage();await login(otherPage,other);
+ await otherPage.waitForFunction(async id=>{const r=await fetch('/api/auth/get-session');const d=await r.json();return d?.user?.id===id},other);
+ const cookies=(await otherPage.context().cookies(origin)).filter(c=>c.name==='__Secure-better-auth.session_token');assert.equal(cookies.length,1);
+ await page.context().addCookies(cookies);
+ await page.getByRole('button',{name:'Refresh access'}).click();
+ await page.getByText('Evaluation directory access is unavailable.',{exact:false}).waitFor();
+ assert.equal(await page.getByLabel('Internal notes').count(),0);
+ assert.equal(await page.getByText('Fictional second project',{exact:true}).count(),0);
+ assert.equal(await page.getByRole('link',{name:'Event workspace'}).count(),0);
+ assert.equal((await x.studioDb.prepare("SELECT json_extract(details,'$.notes') AS notes FROM photo_directory_cards").first()).notes,'Fictional private saved notes');
 });
