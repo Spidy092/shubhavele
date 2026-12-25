@@ -13,7 +13,7 @@ html, body { overflow-x: clip; } .cinema :focus-visible { outline: 3px solid var
   <a class="cn-skip" href="#details">Skip to wedding details</a>
   <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
   <button class="cn-music" type="button" data-music data-music-icon aria-label="Play music" aria-pressed="false" hidden>♪</button>
-  <main>
+  <main id="main" tabindex="-1">
     <section class="cn-hero" aria-labelledby="cn-title">
       <img class="cn-hero-art" src={art.src} srcset="/art/cinematic-night-small.webp 380w, /art/cinematic-night.webp 506w" sizes="100vw" alt={art.alt} width="506" height="506" />
       <div class="cn-shade" aria-hidden="true"></div><div class="cn-glow" data-glow aria-hidden="true"></div><canvas data-sparks aria-hidden="true"></canvas>
