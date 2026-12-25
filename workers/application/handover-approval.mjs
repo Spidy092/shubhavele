@@ -56,6 +56,58 @@ export async function submitDeliverableRevision(db, {
   return { ok: true, status: 200, id: row.id, version: nextVersion, state: 'draft_in_review', digest: contentDigest };
 }
 
+// D13 / REQ-099: a designated customer may return the current in-review
+// candidate for corrections. This internal contract assumes a server-resolved
+// actor, like the existing approval path; no HTTP route or new role is granted.
+export async function requestCustomerChanges(db, {
+  deliverableId,
+  actorId,
+  expectedVersion,
+  expectedDigest,
+  note = null,
+}, now = Date.now()) {
+  if (!deliverableId || !actorId || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1
+      || !SHA256_RE.test(expectedDigest || '') || (note !== null && typeof note !== 'string')) {
+    return { ok: false, status: 400, error: 'invalid_changes_request' };
+  }
+  const row = await db.prepare('SELECT * FROM handover_deliverables WHERE id = ?').bind(deliverableId).first();
+  if (!row) return { ok: false, status: 404, error: 'deliverable_not_found' };
+  if (actorId !== row.designated_customer_id) {
+    return { ok: false, status: 403, error: 'designated_customer_required' };
+  }
+  if (row.current_version !== expectedVersion || row.current_digest !== expectedDigest) {
+    return { ok: false, status: 409, error: 'stale_work_version' };
+  }
+  if (row.state === 'changes_requested') {
+    return { ok: false, status: 409, error: 'already_changes_requested' };
+  }
+  // Once approved/delivered, additional work follows the existing revision or
+  // support-request path; no policy is inferred to withdraw an existing approval.
+  if (row.state !== 'draft_in_review') {
+    return { ok: false, status: 409, error: 'changes_request_unavailable' };
+  }
+
+  const [updated, recorded] = await db.batch([
+    db.prepare(
+      `UPDATE handover_deliverables SET state = 'changes_requested', updated_at = ?
+       WHERE id = ? AND designated_customer_id = ? AND current_version = ?
+         AND current_digest = ? AND state = 'draft_in_review'`
+    ).bind(now, deliverableId, actorId, expectedVersion, expectedDigest),
+    // Both statements run in the same D1 batch. Only the winning conditional
+    // update contributes history, including when two requests compete.
+    db.prepare(
+      `INSERT INTO handover_history
+       (id, deliverable_id, studio_id, actor_id, actor_role, action, work_version, content_digest, note, recorded_at)
+       SELECT ?, id, studio_id, ?, 'customer', 'changes_requested', current_version, current_digest, ?, ?
+       FROM handover_deliverables WHERE id = ? AND changes() = 1`
+    ).bind(crypto.randomUUID(), actorId, note, now, deliverableId),
+  ]);
+  if (updated.meta?.changes !== 1) return { ok: false, status: 409, error: 'changes_request_conflict' };
+  if (recorded.meta?.changes !== 1) throw new Error('handover_changes_history_missing');
+  return { ok: true, status: 200, id: deliverableId, state: 'changes_requested',
+    version: expectedVersion, digest: expectedDigest, requestedAt: now };
+}
+
 export async function recordCustomerApproval(db, {
   deliverableId,
   actorId,
