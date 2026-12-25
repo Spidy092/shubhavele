@@ -55,6 +55,8 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.reload({waitUntil:'load'});
  await page.locator('#support-private').waitFor({state:'visible'});
  assert.equal(await page.locator('#support-category option[value="studio_assistance"]').isDisabled(),true);
+ const continuity=(await page.locator('#support-continuity').textContent())||'';
+ assert.match(continuity,/hosting continues through its purchased term/);assert.match(continuity,/platform technical support/);assert.match(continuity,/not passwords/);assert.match(continuity,/does not automatically transfer custody or incur a new charge/);
  await page.locator('#support-category').selectOption('platform_technical');
  await page.locator('#support-subject').fill('Fictional paid-site question');
  await page.locator('#support-message').fill('A fictional support request for continuity.');
@@ -84,4 +86,11 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');
  assert.deepEqual(blocked,[]);
  await context.close();
+ const staticContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:800}});
+ await staticContext.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push(u.origin);return route.abort()});
+ const staticPage=await staticContext.newPage();await staticPage.goto(origin+'/app/support/',{waitUntil:'load'});
+ assert.match(await staticPage.locator('noscript').textContent(),/JavaScript and a verified account/);
+ assert.equal((await staticPage.locator('#support-status').textContent()).trim(),'Use a verified account and JavaScript to request support.');
+ assert.equal(await staticPage.locator('#support-private').isVisible(),false);
+ await staticContext.close();assert.deepEqual(blocked,[]);
 });

@@ -13,8 +13,8 @@ type Input={clientRequestId:string,category:string,subject:string,message:string
 type Receipt={acknowledgementCode:string,category:string,subject:string,state:string,createdAt:number,updatedAt:number,closedAt:number|null,resolutionNote:string|null,authorizesCharge:boolean,guaranteesDeadline:boolean,notice:string};
 let owner:string|null=null, pending:{owner:string,input:Input}|null=null, displayed='',busy=false,epoch=0;
 class ApiError extends Error {constructor(public status:number,public code:string){super(code)}}
-async function api(path:string,body?:Input){
-  const options:RequestInit={method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})}};
+async function api(path:string,body?:Input,requesterContext?:string){
+  const options:RequestInit={method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','x-invitation-context':encodeURIComponent(requesterContext||'')}:{})}};
   if(body)options.body=JSON.stringify(body);
   const response=await fetch(path,options);
   const data=(response.headers.get('content-type')||'').includes('application/json')?await response.json().catch(()=>null):null;
@@ -40,7 +40,7 @@ function clearPrivate(){
 }
 function hidePrivate(text:string,clear=true){privatePage.hidden=true;unavailable.hidden=false;if(clear){owner=null;clearPrivate();}say(text)}
 async function check(){
-  const token=++epoch;privatePage.hidden=true;unavailable.hidden=true;error('');
+  const token=++epoch;privatePage.hidden=true;unavailable.hidden=true;error('');say('Checking your account…');
   try{
     const current=await sessionOwner();if(token!==epoch)return false;
     if(!current){hidePrivate('Sign in with a verified account to use support.');return false;}
@@ -86,13 +86,14 @@ async function submit(){
     if(!await sameOwner(expected,token))return;
     if(!pending)pending={owner:expected,input:{clientRequestId:crypto.randomUUID(),category:category.value,subject:subject.value,message:message.value}};
     if(pending.owner!==expected)return;
-    const result=await api(root,pending.input);
+    const result=await api(root,pending.input,expected);
     if(!await sameOwner(expected,token))return;
     renderCase(result.case);pending=null;form.reset();say(result.replayed?'Existing case receipt recovered.':'Support request recorded. Keep your private case number.');
   }catch(e){
     if(token!==epoch)return;
     if(!await sameOwner(expected,token))return;
     if(knownError(e)){
+      if(e instanceof ApiError&&e.code==='support_account_changed'){hidePrivate('Your account context changed. Check again before sending another request.');return;}
       pending=null;
       error(e instanceof ApiError&&e.code==='studio_support_unavailable'?'Studio assistance requires a verified project association. Choose another applicable type of help.':'The request was not accepted. Check the fields and try again.');
     }else{

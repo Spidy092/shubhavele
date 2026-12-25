@@ -33,6 +33,9 @@ export async function handleCustomerSupport(request,env,identity,{readJson,asJSO
   if(url.pathname===root){
     if(request.method==='GET')return asJSON({categories:categories.map(category=>({category,available:category!=='studio_assistance'}))});
     if(request.method!=='POST')return missing();
+    // Existing invitation-context convention is only a stale UI form check.
+    // It never supplies the requester, which is always the verified identity.
+    if(request.headers.get('x-invitation-context')!==encodeURIComponent(identity.id))return asJSON({error:'support_account_changed'},409);
     const input=await readJson(request);
     if(!exactInput(input))return asJSON({error:'invalid_support_request'},400);
     // No current verified Studio/project association is established by this
