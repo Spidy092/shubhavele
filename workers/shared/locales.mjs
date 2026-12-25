@@ -3,7 +3,7 @@
 // Per AGENTS.md: fluent speakers and the host must approve customer-facing language and ritual copy.
 export const LAUNCH_LOCALES = Object.freeze(['en', 'kn', 'hi']);
 
-const BCP47 = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
+const BCP47 = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i;
 
 export const LOCALE_METADATA = Object.freeze({
   en: Object.freeze({
@@ -46,8 +46,9 @@ export function buildLocaleRegistry(additionalLocales = []) {
     if (typeof code !== 'string' || !BCP47.test(code)) {
       throw new RangeError(`Invalid BCP-47 locale tag: ${String(code)}`);
     }
-    if (seen.has(code)) continue;
-    seen.add(code);
+    const key = code.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
     extras.push(
       Object.freeze({
         code,
@@ -70,17 +71,20 @@ export function buildLocaleRegistry(additionalLocales = []) {
 }
 
 export function resolveLocale(requested, registry = buildLocaleRegistry(), fallback = 'en') {
-  const safeFallback = registry.supported.includes(fallback) ? fallback : 'en';
+  // Language tags are case-insensitive. Return the original registry key/metadata.
+  const matchTag = (tag) => typeof tag === 'string' && registry.supported.find((code) => code.toLowerCase() === tag.toLowerCase());
+  const safeFallback = matchTag(fallback) || 'en';
   if (typeof requested !== 'string' || !requested.trim()) {
     return { locale: safeFallback, usedFallback: true, metadata: registry.metadata[safeFallback] };
   }
   const normalized = requested.trim().replace(/_/g, '-');
-  if (registry.supported.includes(normalized)) {
-    return { locale: normalized, usedFallback: false, metadata: registry.metadata[normalized] };
+  const exact = matchTag(normalized);
+  if (exact) {
+    return { locale: exact, usedFallback: false, metadata: registry.metadata[exact] };
   }
-  const base = normalized.split('-')[0].toLowerCase();
-  if (registry.supported.includes(base)) {
-    return { locale: base, usedFallback: base !== normalized, metadata: registry.metadata[base] };
+  const base = matchTag(normalized.split('-')[0]);
+  if (base) {
+    return { locale: base, usedFallback: true, metadata: registry.metadata[base] };
   }
   return { locale: safeFallback, usedFallback: true, metadata: registry.metadata[safeFallback] };
 }
@@ -112,11 +116,11 @@ const MESSAGES = Object.freeze({
 export function getMessage(key, locale, { requireApproved = false, registry } = {}) {
   const entry = MESSAGES[key];
   if (!entry) return null;
-  const resolved = resolveLocale(locale, registry).locale;
+  const { locale: resolved, usedFallback: localeFallback } = resolveLocale(locale, registry);
   const localized = entry[resolved];
   if (localized && (!requireApproved || localized.approved === true)) {
-    return { key, locale: resolved, text: localized.text, approved: localized.approved, usedFallback: false };
+    return { key, locale: resolved, text: localized.text, approved: localized.approved, usedFallback: localeFallback };
   }
   const en = entry.en;
-  return { key, locale: 'en', text: en.text, approved: en.approved, usedFallback: resolved !== 'en' };
+  return { key, locale: 'en', text: en.text, approved: en.approved, usedFallback: localeFallback || resolved !== 'en' };
 }

@@ -34,7 +34,7 @@ const VALIDATORS = {
   'languages.launch': (v) =>
     Array.isArray(v) && v.length === 3 && ['en', 'kn', 'hi'].every((l) => v.includes(l)) && new Set(v).size === 3,
   'languages.additional': (v) =>
-    Array.isArray(v) && v.length <= 20 && v.every(isLangTag) && new Set(v).size === v.length &&
+    Array.isArray(v) && v.length <= 20 && v.every(isLangTag) && new Set(v.map(tag => tag.toLowerCase())).size === v.length &&
     !['en', 'kn', 'hi'].some((l) => v.includes(l)),
   'hosting.default_duration_days': (v) => v === null || (isPosInt(v) && v <= 3650),
   'hosting.grace_days': (v) => isPosInt(v) && v <= 365,
