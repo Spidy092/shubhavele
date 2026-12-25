@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import RefArt from './components/ReferenceArt.astro';
 import Rangoli from './components/Rangoli.astro';
 import Portrait from './components/Portrait.astro';
@@ -161,6 +162,7 @@ const timeParts = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',day:'
           <button type="submit" class="aa-button aa-button--ink">Add sample wish</button><p role="status" data-aa-wish-status></p>
         </form>
       </section>
+      <PublicInvitationSamplePreview template={{ id: template.id, name: template.name, title: template.title, date, venue }} />
       <section class="aa-finale">
         <Rangoli class="aa-finale-rangoli" />
         <p class="aa-label">Your presence is our blessing</p><h2>See you <em>at the wedding</em></h2><p class="aa-finale-names">{template.title}</p><p>{formatDate(date)} · {displayTime} IST</p>
