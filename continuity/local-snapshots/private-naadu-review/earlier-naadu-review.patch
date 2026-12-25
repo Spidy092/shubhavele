@@ -1,0 +1,596 @@
+From a0bcd5b9eaf1df866538960fab3477ec6f80543f Mon Sep 17 00:00:00 2001
+From: Local review <review@example.invalid>
+Date: Tue, 22 Dec 2026 18:00:53 +0530
+Subject: [PATCH] Enable guest-first Naadu editing and idempotent verified
+ draft claim
+
+---
+ docs/PROJECT-STATUS.md             |   8 ++
+ package.json                       |   2 +-
+ public/app/studio.css              |  10 ++
+ public/app/studio.js               |  30 ++++-
+ src/pages/app/index.astro          |  33 ++++++
+ src/studio/guest-naadu.js          | 184 +++++++++++++++++++++++++++++
+ tests/customer-journey.workerd.mjs |  15 ++-
+ tests/guest-naadu.spec.ts          |  65 ++++++++++
+ tests/local-claim.test.mjs         |  38 ++++++
+ workers/application/index.mjs      |  24 ++++
+ 10 files changed, 400 insertions(+), 9 deletions(-)
+ create mode 100644 src/studio/guest-naadu.js
+ create mode 100644 tests/guest-naadu.spec.ts
+ create mode 100644 tests/local-claim.test.mjs
+
+diff --git a/docs/PROJECT-STATUS.md b/docs/PROJECT-STATUS.md
+index acc9e34..0c450af 100644
+--- a/docs/PROJECT-STATUS.md
++++ b/docs/PROJECT-STATUS.md
+@@ -561,3 +561,11 @@ Woodland Birthday, Nam Mane and Little Moon have compact heroes, second-section
+ ## 2026-12-15 — Shubhavele customer invitation journey (local review)
+ 
+ See [implementation and evidence](shubhavele-status.md). Customer drafts, private and gated shared previews, sandbox-protocol payments and independent R2-only delivery are implemented in the review patch. Local checks do not establish live provider, deployment, pricing or production acceptance. Existing demos retain their tracked source; regression checking all their public artwork requires a full clone.
++
++### 22 December 2026 — Naadu guest-first editing, private local review
++
++- `/app/?template=naadu` starts with text editing and a sandboxed on-device preview using the shared guest HTML renderer. Optional text sections can be shown, hidden, reordered, or removed. No image upload, animated-demo parity, structured ceremony editor, share grant, checkout or publishing is provided by the guest editor.
++- Local persistence uses a version and browser lock. Explicit save requires a verified account. The expected account and exact staged claim are retained for retries; an account switch does not claim the draft. The local copy is removed only after an acknowledgement. A browser without safe local persistence remains preview-only.
++- `POST /api/invitations/claim-local` is authenticated, scoped to a verified owner and idempotent by owner and local claim ID. It creates a private invitation with no payments, share grants or blob writes. Later edits are not overwritten by a replay. Deletion/tombstone semantics must be addressed if a hard-delete route is added.
++- Verified on the isolated GitHub-source snapshot: 42-page build; Astro check 0 errors/0 warnings; seven focused Chromium tests (including 320px Naadu, no guest writes, reload, account switch and uncertain save); 44 local customer tests with scripted SQLite plus real local Workerd/D1/R2, synthetic sign-in and mocked checkout. The local integrated test proves a Naadu claim replays into one record, hidden text stays private, and republish keeps the same guest link.
++- No live accounts, hosted Cashfree, public deploy, broader template parity, Firefox, WebKit, physical devices or full UX sign-off. The feature is a partial implementation, not acceptance of a whole phase.
+diff --git a/package.json b/package.json
+index 3ed09b8..9e517fa 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,7 @@
+     "build": "astro build",
+     "preview": "astro preview",
+     "check": "astro check",
+-    "test:customer": "node --test tests/application.test.mjs tests/auth-workerd.integration.mjs tests/customer-invitations.test.mjs tests/payment-sandbox.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs tests/customer-journey.workerd.mjs",
++    "test:customer": "node --test tests/application.test.mjs tests/auth-workerd.integration.mjs tests/customer-invitations.test.mjs tests/payment-sandbox.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs tests/customer-journey.workerd.mjs tests/local-claim.test.mjs",
+     "test:customer:browser": "node tests/customer-renderer-browser.mjs"
+   },
+   "type": "module",
+diff --git a/public/app/studio.css b/public/app/studio.css
+index 5da2a96..1878783 100644
+--- a/public/app/studio.css
++++ b/public/app/studio.css
+@@ -64,3 +64,13 @@
+ .studio-footer{border-top:1px solid var(--line);padding-block:1rem;color:var(--muted);font-size:.9rem}
+ @media(max-width:760px){.studio-layout{grid-template-columns:minmax(0,1fr)}.studio-side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+ @media(max-width:440px){.studio-side,.studio-fields{grid-template-columns:minmax(0,1fr)}.studio-header-row{gap:.15rem}.studio-nav a,.studio-nav button{padding-inline:.2rem}.studio-card{padding:.85rem}.studio-add-section{grid-template-columns:minmax(0,1fr)}.studio-wrap{width:calc(100% - 1.25rem)}}
++
++#guest-workspace[hidden],#guest-workspace [hidden]{display:none!important}
++.guest-naadu{margin-bottom:1.25rem}.guest-naadu>.eyebrow{margin:0 0 .4rem}
++.guest-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(1rem,3vw,2rem);align-items:start;margin-top:1rem}
++.guest-preview-column{min-width:0}.guest-preview-empty,#guest-preview{width:100%;border:1px solid var(--line);border-radius:.45rem;background:#f5eee1}
++.guest-preview-empty{display:grid;align-content:center;justify-items:start;min-height:19rem;padding:clamp(1rem,5vw,2.5rem);gap:.5rem}
++.guest-preview-empty h3,.guest-preview-empty p{margin:0!important}#guest-preview{display:block;min-height:28rem}
++.guest-resume{border-top:1px solid var(--line);padding-top:1rem;margin-top:1.25rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem}
++#guest-account-note{max-width:54ch;margin:0}#guest-error{margin-top:1rem;margin-bottom:0}
++@media(max-width:760px){.guest-grid{grid-template-columns:minmax(0,1fr)}.guest-preview-empty{min-height:9rem}}
+diff --git a/public/app/studio.js b/public/app/studio.js
+index 6373729..e4ed69b 100644
+--- a/public/app/studio.js
++++ b/public/app/studio.js
+@@ -16,6 +16,17 @@ const oauthError = params.has('error') && !resetRequested;
+ const preferredTemplate = params.get('template') || params.get('templateId');
+ const initialInvite = params.get('invitation') || params.get('invite');
+ const returnedOrder = params.get('order_id') || params.get('orderId');
++const guestNaadu = preferredTemplate === 'naadu' && !resetRequested && !returnedOrder && !initialInvite;
++function guestSession() {
++  const panel = $('guest-workspace');
++  if (!panel) return;
++  panel.dataset.sessionState = state.user ? (state.user.emailVerified ? 'verified' : 'unverified')
++    : state.auth.google || state.auth.password ? 'signed-out' : 'unavailable';
++  panel.dataset.accountId = state.user?.id || '';
++  panel.dataset.accountEmail = state.user?.email || '';
++  panel.dispatchEvent(new Event('guest-session'));
++}
++
+ for (const key of ['token', 'error', 'error_description']) params.delete(key);
+ if (resetToken || oauthError || resetRequested) {
+   const search = params.toString();
+@@ -151,7 +162,7 @@ function setAuthMode(mode, focus = true) {
+ async function authRequest(route, json) { return api('/api/auth/' + route, { method: 'POST', json }); }
+ async function googleSignIn(link = false) {
+   const result = await authRequest(link ? 'link-social' : 'sign-in/social', {
+-    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/',
++    provider: 'google', callbackURL: returnedOrder && !link ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu && !link ? '/app/?template=naadu' : '/app/',
+     disableRedirect: true,
+   });
+   const url = googleUrl(result?.url);
+@@ -165,7 +176,7 @@ async function authSubmit(e) {
+   await busy($('auth-submit'), async () => {
+     const msg = $('auth-result');
+     msg.textContent = '';
+-    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : '/app/';
++    const cb = returnedOrder ? '/app/?order_id=' + encodeURIComponent(returnedOrder) : guestNaadu ? '/app/?template=naadu' : '/app/';
+     try {
+       if (state.mode === 'signin') {
+         await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
+@@ -208,8 +219,9 @@ async function loadSession() {
+   show($('studio-boot'), false);
+   show($('show-account'), Boolean(state.user));
+   show($('sign-out'), Boolean(state.user));
+-  show($('auth'), !state.user);
++  show($('auth'), !state.user && (!guestNaadu || oauthError));
+   show($('workspace'), Boolean(state.user?.emailVerified));
++  guestSession();
+   if (!state.user) {
+     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.dirty = false;
+     show($('account'), false);
+@@ -889,9 +901,9 @@ document.addEventListener('click', (event) => {
+     else if (action === 'sign-out') {
+       if (!(await ensureSaved())) return;
+       await authRequest('sign-out', {});
+-      location.assign('/app/');
++      location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
+     } else if (action === 'resend-account' && state.user?.email) {
+-      await authRequest('send-verification-email', { email: state.user.email, callbackURL: '/app/' });
++      await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : '/app/' });
+       tell('status', 'If verification mail can be sent, check your inbox.');
+     } else if (action === 'open-invite' && id) await selectInvitation(id);
+     else if (action === 'conflict-reload') await resolveConflict('reload');
+@@ -909,6 +921,11 @@ document.addEventListener('click', (event) => {
+     }
+   });
+ });
++$('guest-workspace')?.addEventListener('guest-request-sign-in', () => {
++  if (!guestNaadu || state.user || (!state.auth.password && !state.auth.google)) return;
++  show($('auth'), true);
++  setAuthMode('signin');
++});
+ $('auth-form').addEventListener('submit', authSubmit);
+ $('create-invite').addEventListener('submit', createInvite);
+ $('draft-form').addEventListener('input', formChange);
+@@ -956,7 +973,8 @@ async function init() {
+   state.auth = { google: capabilities?.google === true, password: capabilities?.password === true };
+   if (!state.auth.google && !state.auth.password) {
+     show($('studio-boot'), false);
+-    tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
++    guestSession();
++    if (!guestNaadu) tell('status', 'This test site is online. Account setup is not connected here yet, so editing and checkout are unavailable.');
+     return;
+   }
+   await loadCatalogue();
+diff --git a/src/pages/app/index.astro b/src/pages/app/index.astro
+index 21d6ac7..0b72638 100644
+--- a/src/pages/app/index.astro
++++ b/src/pages/app/index.astro
+@@ -13,6 +13,7 @@ import '../../styles/base.css';
+     <title>Invitation studio | Shubhavele</title>
+     <link rel="stylesheet" href="/app/studio.css" />
+     <script is:inline src="/app/studio.js" type="module"></script>
++    <script>import "../../studio/guest-naadu.js";</script>
+   </head>
+   <body>
+     <a class="skip" href="#studio-main">Skip to studio</a>
+@@ -37,6 +38,38 @@ import '../../styles/base.css';
+       <p id="studio-error" class="studio-notice studio-error" role="alert" hidden></p>
+       <p id="studio-status" role="status" class="studio-notice studio-success" hidden></p>
+ 
++      <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
++        <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
++        <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
++        <p id="guest-save-status" class="studio-small" role="status">Nothing saved yet.</p>
++        <div class="guest-grid">
++          <form id="guest-form" class="studio-form">
++            <fieldset id="guest-fields" class="studio-fieldset"><legend>Invitation details</legend>
++              <label>Title for Naadu<input id="guest-title" name="title" maxlength="160" autocomplete="off" /></label>
++              <label>Names<input id="guest-celebrants" name="celebrants" maxlength="180" autocomplete="off" /></label>
++              <div class="studio-fields"><label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label></div>
++              <label>Venue<input name="venue" maxlength="260" autocomplete="off" /></label>
++              <label>Welcome message<textarea name="description" maxlength="1400" rows="3"></textarea></label>
++            </fieldset>
++            <fieldset id="guest-section-fields" class="studio-fieldset"><legend>Optional text sections</legend>
++              <ol id="guest-sections" class="studio-section-list"></ol><button id="guest-add-section" class="studio-button" type="button">Add a text section</button>
++            </fieldset>
++            <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
++          </form>
++          <div class="guest-preview-column">
++            <div id="guest-preview-empty" class="guest-preview-empty"><p class="eyebrow">Private preview</p><h3>See the guest view</h3>
++              <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
++              <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
++            </div><iframe id="guest-preview" title="Private Naadu invitation preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
++          </div>
++        </div>
++        <div class="guest-resume">
++          <div><h3>Keep your draft</h3><p id="guest-account-note" class="studio-small">Discard this draft after using a shared computer.</p></div>
++          <div class="studio-actions"><button id="guest-sign-in" class="studio-button" type="button">Sign in to save</button><button id="guest-claim" class="studio-button studio-primary" type="button" hidden>Save draft to this account</button><a id="guest-saved-link" class="studio-button" href="/app/" hidden>Open saved draft</a></div>
++        </div>
++        <p id="guest-error" class="studio-notice studio-error" role="alert" hidden></p>
++      </section>
++
+       <section id="auth" class="studio-card studio-auth" aria-labelledby="auth-heading" hidden>
+         <h2 id="auth-heading" tabindex="-1">Sign in</h2>
+         <p id="auth-intro">Sign in to see and edit your invitations.</p>
+diff --git a/src/studio/guest-naadu.js b/src/studio/guest-naadu.js
+new file mode 100644
+index 0000000..d0ef56c
+--- /dev/null
++++ b/src/studio/guest-naadu.js
+@@ -0,0 +1,184 @@
++import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds} from '../../workers/shared/invitations.mjs';
++const $=id=>document.getElementById(id);
++const key='shubhavele:guest:naadu:v1';
++const params=new URLSearchParams(location.search);
++const eligible=(params.get('template')||params.get('templateId'))==='naadu'&&params.get('mode')!=='reset'&&!['token','order_id','orderId','invitation','invite'].some(n=>params.has(n));
++const root=$('guest-workspace');
++const validId=x=>typeof x==='string'&&x.length===36&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
++const fail=code=>{throw new Error(code);};
++const empty=()=>emptyInvitation('naadu');
++const fields=['title','celebrants','eventDate','eventTime','venue','description'];
++const clean=x=>{
++  const d=normalizeInvitation(x,{templateId:'naadu'});
++  if(d.eventTime&&!d.eventDate)fail('date_required');
++  if(d.address||d.mapUrl||d.coverImageAlt||getInvitationAssetIds(d).length||d.sections.some(s=>s.type!=='text'||s.imageAlt))fail('unsupported');
++  return d;
++};
++if(root&&eligible)start();
++function start(){
++  const form=$('guest-form'), list=$('guest-sections'), frame=$('guest-preview'), submit=$('guest-open-preview');
++  const signIn=$('guest-sign-in'), claim=$('guest-claim'), discard=$('guest-discard'), add=$('guest-add-section'), link=$('guest-saved-link');
++  const status=$('guest-save-status'), err=$('guest-error'), info=$('guest-account-note');
++  let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
++  try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
++  const owner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
++  const flag=(name,value)=>{$(name).disabled=value;};
++  function alert(text=''){err.textContent=text;err.hidden=!text;}
++  function note(text){if(status.textContent!==text)status.textContent=text;}
++  const read=()=>{
++    const raw=storage.getItem(key);if(raw===null)return null;
++    if(raw.length>65536)fail('bad_storage');
++    const r=JSON.parse(raw);
++    if(r.schema!==1||!validId(r.id)||!Number.isSafeInteger(r.version)||r.version<1||(r.pending&&(!validId(r.pending.requestId)||typeof r.pending.owner!=='string'||!r.pending.owner)))fail('bad_storage');
++    return {...r,draft:clean(r.draft)};
++  };
++  const put=r=>{
++    const raw=JSON.stringify(r);if(new TextEncoder().encode(raw).length>65536)fail('too_large');storage.setItem(key,raw);
++  };
++  const tx=fn=>navigator.locks.request(key,{mode:'exclusive'},fn);
++  const same=(a,b)=>a?.id===b?.id&&a?.version===b?.version;
++  function controls(){
++    const mismatch=Boolean(view?.pending&&view.pending.owner!==owner());
++    locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
++    flag('guest-fields',locked);flag('guest-section-fields',locked);
++    submit.disabled=mismatch||Boolean(saved);
++    discard.disabled=locked||!view;
++    add.disabled=draft.sections.length>=32;
++    signIn.hidden=root.dataset.sessionState!=='signed-out';
++    signIn.disabled=busy||unsaved;
++    signIn.textContent=view?.draft?.title?'Sign in to save':'Sign in';
++    claim.hidden=!owner()||mismatch||Boolean(saved);
++    claim.disabled=busy||unsaved||conflict||!view?.draft?.title;
++    info.textContent=mismatch?'A save is pending. Use the same verified account to retry it.':
++      saved?'This draft is now saved to your account.':
++      view?.pending?'Retry the pending save to this account. It will not create a second copy.':
++      owner()?'Save to '+(root.dataset.accountEmail||'your verified account')+'. This will not publish the invitation.':
++      root.dataset.sessionState==='unavailable'?'Account saving is unavailable here. You can still edit and preview on this device.':
++      root.dataset.sessionState==='unverified'?'Verify your email before saving to your account.':
++      'On a shared device, discard this draft when you’re done.';
++  }
++  const element=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
++  function input(caption,value,limit,onChange,multi=false){
++    const label=element('label',caption), box=element(multi?'textarea':'input');
++    box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
++    box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
++  }
++  function renderSections(){
++    list.replaceChildren();
++    draft.sections.forEach((s,i)=>{
++      const row=element('li'), visible=element('label','Show section '+(i+1)), box=element('input'), actions=element('div');
++      visible.className='studio-check';box.type='checkbox';box.checked=s.enabled;visible.prepend(box);
++      box.addEventListener('change',()=>{if(!locked){s.enabled=box.checked;save();}});
++      actions.className='studio-actions';
++      const addAction=(name,disabled,update)=>{
++        const button=element('button',name);button.type='button';button.className='studio-button';button.disabled=disabled;
++        button.setAttribute('aria-label',name+' section '+(i+1));
++        button.addEventListener('click',()=>{if(locked)return;const index=update();renderSections();save();(list.children[index]?.querySelector('input')||add).focus();});
++        actions.append(button);
++      };
++      addAction('Move up',i===0,()=>{[draft.sections[i-1],draft.sections[i]]=[draft.sections[i],draft.sections[i-1]];return i-1;});
++      addAction('Move down',i===draft.sections.length-1,()=>{[draft.sections[i+1],draft.sections[i]]=[draft.sections[i],draft.sections[i+1]];return i+1;});
++      addAction('Remove',false,()=>{draft.sections.splice(i,1);return Math.min(i,draft.sections.length-1);});
++      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true),visible,actions);list.append(row);
++    });
++    add.disabled=draft.sections.length>=32;
++  }
++  function hidePreview(){frame.hidden=true;frame.removeAttribute('srcdoc');$('guest-preview-empty').hidden=false;}
++  function fill(){
++    for(const name of fields)form.elements.namedItem(name).value=draft[name];
++    renderSections();hidePreview();
++  }
++  function hydrate(){
++    if(storage){
++      try{view=read();conflict=false;unsaved=false;draft=view?.pending&&view.pending.owner!==owner()?empty():view?.draft||empty();fill();
++          note(view?.pending?'Account save pending':view?'Saved on this device':'Nothing saved yet.');}
++      catch{storage=null;unsaved=true;note('Preview only · Not saved');alert('Couldn’t read the browser draft. It has not been changed.');}
++    }else if(!view)note('Preview only · Browser storage unavailable');
++    controls();
++  }
++  function save(){
++    hidePreview();
++    if(!storage){unsaved=true;note('Preview only · Not saved');controls();return;}
++    const captured=structuredClone(draft);
++    sequence=sequence.then(async()=>{
++      try{
++        const data=clean(captured);
++        view=await tx(()=>{
++          const previous=read();
++          if(previous?.pending||!same(previous,view))fail('concurrent');
++          const next={schema:1,id:previous?.id||crypto.randomUUID(),version:(previous?.version||0)+1,draft:data,pending:null};
++          put(next);return next;
++        });
++        unsaved=false;note('Saved on this device');alert();
++      }catch(e){
++        unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
++        alert(conflict?'This draft changed in another tab. Reload before saving again.':e.message==='date_required'?'Add an event date before entering a time.':'Couldn’t save these details to the browser.');
++      }
++      controls();
++    });
++  }
++  form.addEventListener('input',e=>{const name=e.target.name;if(!locked&&fields.includes(name)){draft[name]=e.target.value;save();}});
++  add.addEventListener('click',()=>{
++    if(locked||draft.sections.length>=32)return;
++    draft.sections.push({type:'text',id:crypto.randomUUID(),enabled:true,title:'',text:''});renderSections();save();list.lastChild?.querySelector('input')?.focus();
++  });
++  form.addEventListener('submit',e=>{
++    e.preventDefault();if(submit.disabled)return;
++    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();}
++    catch{alert('Check your event details before opening the preview.');}
++  });
++  discard.addEventListener('click',async()=>{
++    if(discard.disabled||!confirm('Discard this draft from this browser?'))return;
++    await sequence;
++    try{await tx(()=>{const current=read();if(!same(current,view)||current?.pending)fail('concurrent');storage.removeItem(key);});hydrate();alert();}
++    catch{alert('The draft changed. Reload and check it before discarding.');}
++  });
++  signIn.addEventListener('click',async()=>{await sequence;if(!unsaved)root.dispatchEvent(new Event('guest-request-sign-in'));});
++  claim.addEventListener('click',async()=>{
++    if(busy||claim.disabled)return;
++    busy=true;controls();alert();
++    try{
++      await sequence;
++      const expectedOwnerId=owner();
++      if(!expectedOwnerId||unsaved||conflict||!view?.draft.title)fail('not_ready');
++      view=await tx(()=>{
++        const r=read();
++        if(!same(r,view)||(r.pending&&r.pending.owner!==expectedOwnerId))fail('account_changed');
++        if(!r.pending){r.pending={owner:expectedOwnerId,requestId:crypto.randomUUID()};put(r);}
++        return r;
++      });
++      const receiptView=view;
++      if(owner()!==expectedOwnerId)fail('account_changed');
++      note('Saving draft to your account…');
++      const r=await fetch('/api/invitations/claim-local',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
++        headers:{'Content-Type':'application/json',Accept:'application/json'},
++        body:JSON.stringify({templateId:'naadu',localDraftId:receiptView.pending.requestId,expectedOwnerId,draft:receiptView.draft})});
++      if(!r.ok)fail('not_confirmed');
++      const dto=await r.json();
++      if(!validId(dto?.id)||!Number.isSafeInteger(dto.version)||dto.version<1||(dto.templateId??dto.draft?.templateId)!=='naadu')fail('not_confirmed');
++      await tx(()=>{
++        const current=read();
++        if(!same(current,receiptView)||current?.pending?.requestId!==receiptView.pending.requestId||owner()!==expectedOwnerId)fail('account_changed');
++        storage.removeItem(key);
++      });
++      view=null;draft=empty();fill();saved=dto.id;link.href='/app/?invitation='+encodeURIComponent(saved);link.hidden=false;
++      note('Saved to your account');link.focus();
++    }catch{
++      note('Account save not confirmed');
++      alert('Your draft is still on this device. If an account save started, retry with the same verified account.');
++    }finally{busy=false;controls();}
++  });
++  let last=owner();
++  root.addEventListener('guest-session',()=>{
++    if(owner()!==last){saved='';link.hidden=true;}last=owner();
++    sequence.then(()=>{if(!busy){if(!unsaved||view?.pending)hydrate();else controls();}});
++  });
++  window.addEventListener('storage',e=>{
++    if(e.key!==key||busy||!storage)return;
++    sequence.then(()=>{
++      try{const next=read();if(next?.pending)hydrate();else{conflict=unsaved=true;note('Draft changed in another tab');alert('Reload before editing or saving this draft.');controls();}}
++      catch{alert('The browser draft could not be read.');}
++    });
++  });
++  root.hidden=false;hydrate();
++}
+diff --git a/tests/customer-journey.workerd.mjs b/tests/customer-journey.workerd.mjs
+index 36c2249..c3e9fd8 100644
+--- a/tests/customer-journey.workerd.mjs
++++ b/tests/customer-journey.workerd.mjs
+@@ -5,7 +5,7 @@ import {build} from 'esbuild';
+ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+ import {readAuthEmail} from '../workers/application/auth-email.mjs';
+ 
+-test('integrated workerd: real password signup and auth, draft, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
++test('integrated workerd: real signup and auth, idempotent Naadu claim, frozen preview, mocked Cashfree, isolated R2 guest, same-link republish', async t=>{
+  const origin='https://localhost:8788';
+  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+   BETTER_AUTH_SECRET:'local-journey-synthetic-secret-more-than-thirty-two',AUTH_EMAIL_OUTBOX_KEY:'local-journey-outbox-secret-more-than-thirty-two',
+@@ -53,8 +53,18 @@ export default {fetch(req,env,ctx){
+   const verified=await readAuthEmail(bindings,outbox);
+   const verify=await worker.fetch(verified.url,{redirect:'manual'});assert.ok([200,302,303].includes(verify.status),await verify.clone().text());
+   const logged=await request('/api/auth/sign-in/email',{email,password});assert.equal(logged.status,200,await logged.clone().text());cookie=logged.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+-  const created=await request('/api/invitations',{templateId:'classic-ivory'});assert.equal(created.status,201);
++  const identity=(await (await request('/api/auth/get-session')).json()).user;
++  assert.equal(identity.emailVerified,true);
++  const claimInput={templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501234',expectedOwnerId:identity.id,
++   draft:{templateId:'naadu',title:'Naadu private draft fixture',celebrants:'ಮೀರಾ ಮತ್ತು ಕಿರಣ್',
++    sections:[{id:'secret-rehearsal',type:'text',enabled:false,title:'Private rehearsal fixture',text:'Not for guests'}]}};
++  const created=await request('/api/invitations/claim-local',claimInput);assert.equal(created.status,201,await created.clone().text());
+   let draft=await created.json();const route='/api/invitations/'+draft.id;
++  const retryClaim=await request('/api/invitations/claim-local',claimInput);assert.equal(retryClaim.status,200);
++  assert.equal((await retryClaim.json()).id,draft.id);
++  assert.equal((await (await request('/api/invitations')).json()).invitations.length,1);
++  const privatePreview=await request('/preview/'+draft.id+'/');assert.equal(privatePreview.status,200);
++  const html=await privatePreview.text();assert.match(html,/Naadu private draft fixture/);assert.doesNotMatch(html,/Private rehearsal fixture/);
+   const save=async title=>{const r=await request(route,{version:draft.version,draft:{...draft.draft,title,eventDate:'2027-01-30',venue:'Synthetic Hall'}},'PUT');assert.equal(r.status,200);draft=await r.json();};
+   await save('Invitation fixture before payment');
+   const shared=await request(route+'/previews',{idempotencyKey:'journey-preview-fixture',memberEmails:[]});assert.equal(shared.status,201,await shared.clone().text());
+@@ -75,6 +85,7 @@ export default {fetch(req,env,ctx){
+   assert.equal((await(await request(route+'/publication')).json()).url,published.url);
+   const start=performance.now();const guestBody=await (await guest.fetch(origin+published.url)).text();
+   assert.match(guestBody,/Second draft stays private until republished/);
++  assert.doesNotMatch(guestBody,/Private rehearsal fixture/);
+   t.diagnostic('Local workerd guest response including complete body: '+(performance.now()-start).toFixed(1)+' ms wall; not deployed CPU.');
+   const largest=Array.from({length:32},(_,i)=>({id:'section-'+i,type:'text',title:'H'.repeat(160),text:'&'.repeat(1500),enabled:true}));
+   const largeSave=await request(route,{version:draft.version,draft:{...draft.draft,title:'Large fixture',sections:largest}},'PUT');
+diff --git a/tests/guest-naadu.spec.ts b/tests/guest-naadu.spec.ts
+new file mode 100644
+index 0000000..c03311c
+--- /dev/null
++++ b/tests/guest-naadu.spec.ts
+@@ -0,0 +1,65 @@
++import {expect,test,type Route} from '@playwright/test';
++test('Naadu can edit and preview before sign-in; reload and claim retry preserve the exact private draft',async({page})=>{
++ test.setTimeout(45000);await page.setViewportSize({width:320,height:780});
++ const a={id:'owner-a',email:'a@example.test',emailVerified:true}, b={id:'owner-b',email:'b@example.test',emailVerified:true};
++ const path='/api/invitations/claim-local', id='9ccc4a33-1285-46d7-b5d6-cc1ccc501234';
++ let session:typeof a|null=null, desired={...a,emailVerified:false}, saved:any;
++ const mutations:{p:string,d:any}[]=[];
++ let release!:()=>void;const defer=new Promise<void>(resolve=>release=resolve);
++ const send=(r:Route,data:unknown,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
++ await page.route('**/*',async r=>{
++  const req=r.request(),url=new URL(req.url()),p=url.pathname;
++  if(url.hostname!=='127.0.0.1'&&url.protocol!=='about:')return r.abort();
++  if(!p.startsWith('/api/'))return r.continue();
++  if(req.method()!=='GET'&&!p.startsWith('/api/auth/'))mutations.push({p,d:req.postDataJSON()});
++  if(p==='/api/auth/capabilities')return send(r,{google:false,password:true});
++  if(p==='/api/auth/get-session')return send(r,session?{user:session,session:{}}:null);
++  if(p==='/api/auth/sign-in/email'){session=desired;return send(r,{user:session});}
++  if(p==='/api/auth/sign-out'){session=null;return send(r,{success:true});}
++  if(p==='/api/templates')return send(r,{templates:[{id:'naadu',name:'Naadu'}]});
++  if(p===path){
++   if(!session?.emailVerified||session.id!==a.id)return send(r,{error:'mismatch'},409);
++   if(!saved){saved={id,templateId:'naadu',version:1,draft:req.postDataJSON().draft};await defer;return send(r,{error:'response_lost'},503);}
++   return send(r,saved);
++  }
++  if(p==='/api/invitations')return send(r,{invitations:saved&&session?.id===a.id?[saved]:[]});
++  if(p==='/api/invitations/'+id&&session?.id===a.id)return send(r,saved);
++  if(p.endsWith('/previews'))return send(r,{previews:[]});
++  if(p.endsWith('/publication'))return send(r,{state:'not-published',entitled:false,url:null,pending:null});
++  return send(r,{error:'not_found'},404);
++ });
++ const title=page.locator('#guest-title'), names=page.locator('#guest-celebrants'), claim=page.locator('#guest-claim'), signOut=page.locator('#sign-out');
++ const count=(n:number)=>expect.poll(()=>mutations.length).toBe(n);
++ async function login(user:typeof a){
++  desired=user;await page.locator('#guest-sign-in').click();
++  await page.getByLabel('Email',{exact:true}).fill(user.email);
++  await page.getByLabel('Password',{exact:true}).fill('fictional-password-only');
++  await page.locator('#auth-submit').click();await expect(signOut).toBeVisible();
++ }
++ async function logout(){await signOut.click();await expect(signOut).toBeHidden();}
++ try{
++  await page.goto('/app/?template=naadu');
++  await expect(page.locator('#guest-workspace')).toBeVisible();await expect(page.locator('#auth')).toBeHidden();
++  await title.fill('Evening under the banyan');await names.fill('ಮೀರಾ ಮತ್ತು ಕಿರಣ್');
++  await page.locator('#guest-add-section').click();
++  await page.getByLabel('Section 1 title',{exact:true}).fill('Private rehearsal');
++  await page.getByRole('checkbox',{name:'Show section 1'}).uncheck();
++  await expect(page.locator('#guest-save-status')).toHaveText('Saved on this device');
++  await page.locator('#guest-open-preview').click();
++  const frame=page.frameLocator('#guest-preview');await expect(frame.getByRole('heading',{level:1})).toHaveText('Evening under the banyan');
++  await expect(frame.getByText('Private rehearsal')).toHaveCount(0);
++  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
++  await count(0);await page.reload();await expect(title).toHaveValue('Evening under the banyan');await expect(names).toHaveValue('ಮೀರಾ ಮತ್ತು ಕಿರಣ್');
++  await login({...a,emailVerified:false});await expect(claim).toBeHidden();await count(0);
++  await logout();await login(a);await expect(claim).toBeEnabled();await count(0);
++  await claim.evaluate(node=>{(node as HTMLButtonElement).click();(node as HTMLButtonElement).click();});
++  await count(1);await expect(claim).toBeDisabled();release();
++  await expect(page.locator('#guest-error')).toContainText('still on this device');await expect(title).toHaveValue('Evening under the banyan');
++  await logout();await login(b);await expect(claim).toBeHidden();await expect(title).toHaveValue('');await count(1);
++  await logout();await login(a);await expect(claim).toBeEnabled();await count(1);
++  await claim.click();await expect(page.locator('#guest-saved-link')).toBeVisible();await count(2);
++  expect(mutations.map(x=>x.p)).toEqual([path,path]);expect(mutations[0].d).toEqual(mutations[1].d);
++  await page.locator('#guest-saved-link').click();
++  await expect(page.getByLabel('Invitation title',{exact:true})).toHaveValue('Evening under the banyan');
++ }finally{release();}
++});
+diff --git a/tests/local-claim.test.mjs b/tests/local-claim.test.mjs
+new file mode 100644
+index 0000000..60f9398
+--- /dev/null
++++ b/tests/local-claim.test.mjs
+@@ -0,0 +1,38 @@
++import assert from 'node:assert/strict';
++import {test} from 'node:test';
++import {readFileSync} from 'node:fs';
++import {DatabaseSync} from 'node:sqlite';
++import {createApp} from '../workers/application/index.mjs';
++const origin='https://fixture.invalid', endpoint='/api/invitations/claim-local';
++const a={id:'owner-a',emailVerified:true}, b={id:'owner-b',emailVerified:true}, c={id:'owner-c',emailVerified:false};
++const initial={templateId:'naadu',title:'ಮನೆಗೆ ಸ್ವಾಗತ',sections:[{id:'one',type:'text',title:'Hidden rehearsal',enabled:false}]};
++const payload={templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501234',expectedOwnerId:a.id,draft:initial};
++async function fixture(fn){
++ const db=new DatabaseSync(':memory:');
++ try{
++  db.exec(readFileSync(new URL('../workers/application/migrations/0002_invitations.sql',import.meta.url),'utf8'));
++  const app=createApp({getIdentity:async r=>({a,b,c})[r.headers.get('cookie')]});
++  const env={APP_ORIGIN:origin,APP_ENV:'development',DB:{prepare(sql){const q=db.prepare(sql);return {bind(...v){return {first:async()=>q.get(...v)??null,run:async()=>({meta:{changes:Number(q.run(...v).changes)}})};}};}}};
++  const call=(opts={})=>{const {path=endpoint,who='a',method='POST',body=payload}=opts;return app.fetch(new Request(origin+path,{method,headers:{Cookie:who,Origin:origin,'Content-Type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body)}),env);};
++  await fn(call,db);
++ }finally{db.close();}
++}
++test('concurrent claims and lost-response retry save once and cannot overwrite later edits',()=>fixture(async(call,db)=>{
++ const replies=await Promise.all([call(),call()]);
++ assert.deepEqual(replies.map(x=>x.status).sort(),[200,201]);await replies[0].body.cancel();
++ const first=await replies[1].json();assert.equal(first.draft.title,initial.title);assert.equal(first.draft.sections[0].enabled,false);
++ const replay=await call();assert.equal(replay.status,200);assert.deepEqual(await replay.json(),first);
++ const edited=await call({path:'/api/invitations/'+first.id,method:'PUT',body:{version:1,draft:{...first.draft,title:'Edited in the account'}}});
++ assert.equal(edited.status,200);assert.equal((await (await call()).json()).draft.title,'Edited in the account');
++ assert.equal(db.prepare('select count(*) as n from invitations').get().n,1);
++ for(const table of ['revisions','preview_grants','media'])assert.equal(db.prepare('select count(*) as n from '+table).get().n,0);
++}));
++test('the account must match the verified session; incomplete or unsupported drafts are not imported',()=>fixture(async(call,db)=>{
++ assert.equal((await call({who:''})).status,401);
++ assert.equal((await call({who:'c',body:{...payload,expectedOwnerId:c.id}})).status,403);
++ assert.equal((await call({who:'b'})).status,409);
++ for(const draft of [{...initial,title:''},{...initial,coverImageAssetId:'synthetic-media'},{...initial,templateId:'classic-ivory'}]){
++  assert.equal((await call({body:{...payload,draft}})).status,400);
++ }
++ assert.equal(db.prepare('select count(*) as n from invitations').get().n,0);
++}));
+diff --git a/workers/application/index.mjs b/workers/application/index.mjs
+index 006d37b..3fe0242 100644
+--- a/workers/application/index.mjs
++++ b/workers/application/index.mjs
+@@ -48,6 +48,29 @@ async function ownInvitation(env,id,owner){
+  return r;
+ }
+ const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
++// Scope the retry identifier to the verified account. Replays never replace saved edits.
++async function claimLocalDraft(request,env,identity){
++ if(identity.emailVerified!==true)fail(403,'verified_email_required');
++ const input=await json(request), owner=identity.id;
++ if(typeof input.expectedOwnerId!=='string'||input.expectedOwnerId!==owner)fail(409,'claim_account_changed');
++ if(input.templateId!=='naadu')fail(400,'invalid_template');
++ const localId=typeof input.localDraftId==='string'?input.localDraftId.toLowerCase():'';
++ if(localId.length!==36||!new RegExp('^'+ID+'$').test(localId))fail(400,'local_draft_id_required');
++ const draft=normalized(input.draft,'naadu',true);
++ if(assetRefs(draft).length||draft.coverImageAlt||draft.address||draft.mapUrl||
++    draft.sections.some(x=>x.type!=='text'||x.imageAlt))fail(400,'local_draft_content_not_supported');
++ if((draft.eventTime&&!draft.eventDate)||input.draft?.ceremonies?.length)fail(400,'invalid_invitation_content');
++ const key=new TextEncoder().encode(JSON.stringify(['shubhavele:claim-local:v1',owner,localId]));
++ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);
++ bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
++ const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
++ const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
++ const ts=now();
++ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(draft),ts,ts).run();
++ const row=await ownInvitation(env,id,owner);
++ if(row.template_id!=='naadu')fail(409,'claim_conflict');
++ return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
++}
+ async function freeze(env,row){
+  const snapshot={...normalized(JSON.parse(row.draft),row.template_id,true),_versions:{schema:INVITATION_SCHEMA_VERSION,template:INVITATION_TEMPLATE_VERSION,renderer:INVITATION_RENDERER_VERSION}};
+  // Refuse an unrenderable revision before opening checkout. Use a conservative
+@@ -198,6 +221,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
+   const draft=normalized(JSON.parse(row.draft),row.template_id,true);
+   return html(renderInvitationHtml(draft,{mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+  }
++ if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
+  if(path==='/api/invitations'){
+   if(read){const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();return asJSON({invitations:list.results.map(invitationDTO)});}
+   if(method==='POST'){
+-- 
+2.53.0
+
