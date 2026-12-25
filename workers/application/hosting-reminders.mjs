@@ -71,8 +71,10 @@ export async function queueHostingReminderIntents(env, input = {}) {
  * Internal evidence / future integration seam, NOT a delivery receipt or an
  * authorization API. Returns still-due intents for the same site, owner,
  * order, term and explicitly configured notice kind only. Existing same-term
- * notices survive ordinary republication; stale owner/renewal rows are hidden.
- * Caller must still establish trusted immutable payer/recipient authority,
+ * notices survive ordinary exact-cutoff republication; rows with a different
+ * current owner or unproved renewal cutoff are hidden. A round-trip transfer
+ * may restore owner equality, so this is not a custody-history fence.
+ * Caller must still establish trusted immutable payer/recipient authority and custody,
  * fresh host availability, consent/retention and delivery policy before send.
  */
 export async function readCurrentHostingReminderIntents(env, input = {}) {
@@ -91,7 +93,7 @@ export async function readCurrentHostingReminderIntents(env, input = {}) {
       AND q.expires_at=t.expires_at AND q.owner_id_at_plan=t.owner_id
     WHERE ${exactScope}
       AND ${termEligibility}
-      AND q.kind IN (SELECT value FROM json_each(?)) ORDER BY q.kind`)
-    .bind(...scopeArgs(term), ...clockArgs(config.nowMs), JSON.stringify(kinds)).all();
+      AND q.planned_at<=? AND q.kind IN (SELECT value FROM json_each(?)) ORDER BY q.kind`)
+    .bind(...scopeArgs(term), ...clockArgs(config.nowMs), config.nowMs, JSON.stringify(kinds)).all();
   return results;
 }

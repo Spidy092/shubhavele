@@ -65,16 +65,17 @@ test('D05 native D1 source-only hosting reminder intents are durable, term-scope
   const seed = async (id, options={}) => {
     const rev = id+'-rev', order = id+'-order', pub = id+'-pub';
     const owner = id+'-owner';
+    const checkoutExpiry = options.noTerm ? null : expiry+(options.termShift??0);
     await db.batch([
       db.prepare("INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,'naadu','{}',?,?)").bind(id,owner,pub,paidAt,paidAt),
       db.prepare("INSERT INTO revisions (id,invitation_id,draft_version,snapshot,created_at) VALUES (?,?,1,'{}',?)").bind(rev,id,paidAt),
-      db.prepare("INSERT INTO payment_orders (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at,paid_at,hosting_offer,hosting_days) VALUES (?,?,?,100,'INR','cashfree_sandbox',?,?,?, ?,?, 'synthetic-offer',30)").bind(order,id,rev,order+'-idem',options.state??'paid',paidAt,paidAt+D,paidAt),
-      db.prepare('INSERT INTO entitlements (invitation_id,order_id,granted_at) VALUES (?,?,?)').bind(id,order,paidAt),
-      db.prepare("INSERT INTO publication_jobs (invitation_id,generation,request_key,revision_id,kind,expires_at,work_state,next_attempt_at,created_at) VALUES (?,1,?,?,'live',?,'done',?,?)").bind(id,id+'-publish',rev,options.noTerm?null:expiry,paidAt,paidAt),
-      db.prepare("INSERT INTO publication_live (invitation_id,public_id,generation,revision_id,kind,expires_at,observed_at) VALUES (?,?,1,?,'live',?,?)").bind(id,pub,rev,options.noTerm?null:expiry,paidAt),
+      db.prepare("INSERT INTO payment_orders (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at,paid_at,hosting_offer,hosting_days) VALUES (?,?,?,100,'INR','cashfree_sandbox',?,?,?, ?,?, 'synthetic-offer',30)").bind(order,id,rev,order+'-idem',options.state??'paid',paidAt,paidAt+D,paidAt+(options.paidShift??0)),
+      db.prepare('INSERT INTO entitlements (invitation_id,order_id,granted_at) VALUES (?,?,?)').bind(id,order,paidAt+(options.grantedShift??0)),
+      db.prepare("INSERT INTO publication_jobs (invitation_id,generation,request_key,revision_id,kind,expires_at,work_state,next_attempt_at,created_at) VALUES (?,1,?,?,'live',?,'done',?,?)").bind(id,options.noPurchaseKey?id+'-publish':'purchase:'+order,rev,checkoutExpiry,paidAt,paidAt+(options.jobShift??0)),
+      db.prepare("INSERT INTO publication_live (invitation_id,public_id,generation,revision_id,kind,expires_at,observed_at) VALUES (?,?,1,?,'live',?,?)").bind(id,pub,rev,checkoutExpiry,paidAt),
     ]);
     if (!options.noCapture) await run('INSERT INTO payment_captures VALUES (?,?,?,\'INR\',?)',
-      order+'-capture',order,options.wrongAmount?200:100,paidAt);
+      order+'-capture',order,options.wrongAmount?200:100,paidAt+(options.captureShift??0));
   };
   const queue = (id, nowMs = expiry-D, extra = {}) => api('/queue',
     {enabled:true,invitationId:id,nowMs,reminderOffsetsDays:[7,1,1],...extra});
@@ -96,12 +97,16 @@ test('D05 native D1 source-only hosting reminder intents are durable, term-scope
   await seed('unpaid',{state:'active'}); await seed('wrong-capture',{wrongAmount:true});
   await seed('no-term',{noTerm:true}); await seed('race'); await seed('wrong-order-site');
   await run("UPDATE payment_orders SET revision_id='alpha-rev' WHERE id='wrong-order-site-order'");
+  await seed('forged-renew'); await seed('clock'); await seed('recovered');
+  await seed('missing-lineage',{noPurchaseKey:true}); await seed('bad-capture-clock',{captureShift:1});
+  await seed('bad-grant-clock',{grantedShift:1}); await seed('bad-paid-clock',{paidShift:1});
+  await seed('forked-term',{termShift:D}); await seed('bad-initial-clock',{jobShift:1});
   await api('/queue',{enabled:true,invitationId:'alpha',nowMs:expiry-D},400);
   assert.equal((await queue('alpha',expiry-D,{reminderOffsetsDays:[]})).inserted,0);
   assert.equal((await queue('alpha',expiry,{reminderOffsetsDays:[]})).inserted,0,
     'no guessed boundary notice policy');
-  for (const id of ['uncaptured','unpaid','wrong-capture','no-term','wrong-order-site','missing']) {
-    assert.deepEqual(await queue(id),{enabled:true,planned:0,inserted:0});
+  for (const id of ['uncaptured','unpaid','wrong-capture','no-term','wrong-order-site','missing-lineage','bad-capture-clock','bad-grant-clock','bad-paid-clock','forked-term','bad-initial-clock','missing']) {
+    assert.deepEqual(await queue(id),{enabled:true,planned:0,inserted:0},id);
     assert.deepEqual(await read(id),[]);
   }
   assert.equal(await count(),0);
@@ -115,6 +120,9 @@ test('D05 native D1 source-only hosting reminder intents are durable, term-scope
   assert.ok(rows.every(r=>r.invitationId==='alpha' && r.ownerIdAtPlan==='alpha-owner'
     && r.orderId==='alpha-order' && r.expiresAtMs===expiry && r.generationAtPlan===1));
   assert.deepEqual(await read('beta'),[]);
+  assert.equal((await queue('clock')).inserted,2);
+  assert.deepEqual(await read('clock',expiry-6*D),[], 'a clock rollback may not expose a future-planned notice');
+  assert.equal((await read('clock')).length,2);
   assert.deepEqual((await read('alpha',expiry-D,{reminderOffsetsDays:[1]})).map(r=>r.kind),['pre-expiry-1d']);
   assert.equal((await queue('beta')).inserted,2);
   assert.ok((await read('beta')).every(r=>r.invitationId==='beta'));
@@ -134,17 +142,26 @@ test('D05 native D1 source-only hosting reminder intents are durable, term-scope
   assert.equal((await read('alpha')).length,2);
   assert.ok((await read('alpha')).every(r=>r.generationAtPlan===1));
 
-  // A new, actually observed term (simulated renewal) resets the reminder key.
-  await republish('alpha',3,expiry+30*D,expiry-D);
-  assert.deepEqual(await read('alpha'),[]);
-  assert.equal((await queue('alpha',expiry+29*D)).inserted,2);
-  assert.ok((await read('alpha',expiry+29*D)).every(r=>r.expiresAtMs===expiry+30*D));
+  // A retained original purchase can be superseded by a recovery candidate,
+  // provided the actual observed replacement preserves the original cutoff.
+  await republish('recovered',2,expiry,expiry-D-1);
+  await run("UPDATE publication_jobs SET work_state='superseded' WHERE invitation_id='recovered' AND generation=1");
+  assert.equal((await queue('recovered')).inserted,2);
+  assert.ok((await read('recovered')).every(r=>r.expiresAtMs===expiry));
+
+  // A later completed job with an extended cutoff under the same order proves
+  // neither a new paid term nor an authorized renewal. Never queue for it.
+  assert.equal((await queue('forged-renew')).inserted,2);
+  await republish('forged-renew',2,expiry+D,expiry-D);
+  assert.deepEqual(await read('forged-renew',expiry),[]);
+  assert.deepEqual(await queue('forged-renew',expiry),{enabled:true,planned:0,inserted:0},
+    'same-order extended expiry needs independently verified renewal authority');
 
   // Ownership change fences old rows; it does not infer a new payer or transfer
   // a notice. Same-term keys are not silently recreated under another identity.
   await run("UPDATE invitations SET owner_id='other-owner' WHERE id='alpha'");
-  assert.deepEqual(await read('alpha',expiry+29*D),[]);
-  assert.equal((await queue('alpha',expiry+29*D)).inserted,0);
+  assert.deepEqual(await read('alpha'),[]);
+  assert.equal((await queue('alpha')).inserted,0);
   const race = await api('/race',{enabled:true,invitationId:'race',nowMs:expiry-D,reminderOffsetsDays:[1]});
   assert.deepEqual(race,{enabled:true,planned:1,inserted:0},'scope changed before atomic insert');
   assert.deepEqual(await read('race'),[]);
@@ -169,6 +186,6 @@ test('D05 native D1 source-only hosting reminder intents are durable, term-scope
   await run("UPDATE publication_live SET generation=2,revision_id=NULL,kind='tombstone',expires_at=NULL,observed_at=? WHERE invitation_id='beta'",expiry);
   assert.deepEqual(await read('beta',expiry+15*D,{boundaryNotices}),[]);
   assert.equal((await queue('beta',expiry+15*D,{boundaryNotices})).planned,0);
-  assert.equal(await count(),8,'history is retained, never mistaken for delivered messages');
-  assert.equal(await db.prepare('SELECT COUNT(*) n FROM invitations').first('n'),8,'never deletes site data');
+  assert.equal(await count(),12,'history is retained, never mistaken for delivered messages');
+  assert.equal(await db.prepare('SELECT COUNT(*) n FROM invitations').first('n'),17,'never deletes site data');
 });
