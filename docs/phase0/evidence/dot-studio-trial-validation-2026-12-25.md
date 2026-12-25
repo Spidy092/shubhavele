@@ -1,0 +1,33 @@
+# Dot wave 2 J · Studio trial input validation and seat capacity
+
+25 December 2026 UTC · source-only candidate · verified base `fbad1ae8f9d39c810159d0aec9f75a4334860bf4`. [D19](../owner-2026-12-25.md#d19), [DEV-08](../tickets/DEV-08.md), [D17](../owner-2026-12-25.md#d17). [Coordination #111](https://github.com/Spidy092/shubhavele/issues/111) ([exact reservation](https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8060382750)). The existing #101 trial helper and optional schema are source-only; no application router mounting was observed. Agent 1's requirements audit likewise identifies trial ledger integration as outstanding.
+
+## Baseline defects and scoped correction
+
+| Exact baseline observation in local native D1 / arithmetic fixture | Corrected behavior |
+| --- | --- |
+| `trialEnabled: 'false'` returned 201, storing pending trial. | Require literal true for current trial policy and verified identity from trusted caller, not truthiness. |
+| Positive fractional configured trial duration returned 201. | Configured limits must be null or positive, safe integers; reject malformed objects and unusable timestamps/expiry. Explicitly unset and partially set limits remain null/pending. |
+| Empty reviewer identifier advanced pending request to `trial_active` with 200. | Require a valid opaque request/reviewer identifier and representable review timestamp before mutation. |
+| Synthetic duration `Number.MAX_SAFE_INTEGER` days returned 200 with unusable expiry. | Check expiry is a positive forward, JS-safe, representable millisecond timestamp; no commercial maximum chosen. |
+| Missing measured active member count allowed an allocation (implicitly zero). | Capacity fails closed without a nonnegative safe integer count and a positive safe integer requested-seat count; compare via subtraction. |
+
+The one pending→active conditional UPDATE already admitted only one concurrent reviewer and remains unchanged; no automatic production access or promotion. D17's separate three shared previews are unchanged. The existing one-seat operation default remains a seat-request amount, not an allowance default. A capacity result is arithmetic evidence, **not** an atomic seat allocation. No real prices, trial duration, storage, seat quota, policy, grants, or identity are established by this patch. Caller-supplied-shaped values are not themselves proof of authority; any mounted adapter must derive current identity/policy/usage and separately authorized approval from trusted server state.
+
+## Local measured verification
+
+Node `v24.24.0`, project-pinned Miniflare `5.20261210.0`, real disposable Workerd D1 with unchanged exact optional trial schema and fictional fixtures. Existing local pinned package files reused read-only; no repository dependencies changed.
+
+```sh
+node --test tests/studio-trial-validation.workerd.test.mjs
+node --check workers/application/studio-trials.mjs
+node --check tests/studio-trial-validation.workerd.test.mjs
+```
+
+- Baseline red: **1/6 pass, 5 fail, 0 skipped** (20.00 s). The five reproduction groups above failed independently; one concurrent valid-review winner remained green.
+- Candidate green: **6/6 pass, 0 fail, 0 skipped** (45.42 s runner duration; concurrent developer workloads). Focused tests cover typed boolean verification, malformed/unsafe/fractional limits, unknown/partial configuration, invalid identity and timestamps, absent reviewer attribution, unsafe expiry, pending state unchanged, concurrent one-review winner, replay denial after transition, measured/invalid seat counts and preview-limit separation. Syntax checks both pass.
+- Tested candidate Git blobs: source `fded20a213c19eaf2334b9751282a2aa06f3c881`, test `12008badbda0a6ea32fc1b451a89e7951ed66764`.
+
+## Remaining gates
+
+Independent review at exact head; original combined #101/batch4 suite, full build, full application/browser flows and hosted role/tenant enforcement were not run. Actual approval-by-permitted-team, application request/list/review UI, repeat/expired trial policy, quota enforcement transaction, D16-A purchase/activation/conversion, current grants, private data retention and real reconciliation remain separate work. Source validation must not imply approval of any missing owner decision, production Studio activation, data retention or commercial terms. No shared router, schema, operator/settings/config, requirements register, paid provider, live data, environment or deployment change. Roll back by withholding the scoped source candidate; no migration or provider rollback needed.

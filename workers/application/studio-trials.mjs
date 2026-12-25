@@ -5,24 +5,42 @@
 
 export const CUSTOMER_SHARED_PREVIEW_LIMIT = 3;
 
-export async function submitStudioTrialRequest(db, {
-  applicantId,
-  studioName,
-  emailVerified = false,
-  trialEnabled = false,
-  configuredLimits = {},
-}, now = Date.now()) {
-  if (!trialEnabled) {
+const positiveSafeInteger = value => Number.isSafeInteger(value) && value > 0;
+const nullableLimit = value => value === null || positiveSafeInteger(value);
+const opaqueId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const nonnegativeSafeInteger = value => Number.isSafeInteger(value) && value >= 0;
+const validTimestamp = value => nonnegativeSafeInteger(value) && Number.isFinite(new Date(value).getTime());
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const trialExpiry = (now, durationDays) => {
+  const expiry = now + durationDays * 86_400_000;
+  return validTimestamp(expiry) && expiry > now ? expiry : null;
+};
+
+// Internal helpers only: the caller must verify the authenticated applicant,
+// current Studio trial policy and authorized team reviewer. These shape checks
+// cannot establish identity, grant permission, or allocate seats atomically.
+
+export async function submitStudioTrialRequest(db, input, now = Date.now()) {
+  if (!isRecord(input)) return { ok: false, status: 400, error: 'invalid_trial_request' };
+  const { applicantId, studioName, emailVerified = false, trialEnabled = false, configuredLimits = {} } = input;
+  if (trialEnabled !== true) {
     return { ok: false, status: 403, error: 'studio_trials_disabled' };
   }
-  if (!emailVerified) {
+  if (emailVerified !== true) {
     return { ok: false, status: 403, error: 'verified_email_required' };
   }
   const cleanName = typeof studioName === 'string' ? studioName.trim() : '';
-  if (cleanName.length < 2 || cleanName.length > 120 || !applicantId) {
+  if (cleanName.length < 2 || cleanName.length > 120 || !opaqueId(applicantId) || !validTimestamp(now)) {
     return { ok: false, status: 400, error: 'invalid_trial_request' };
   }
-  const { durationDays = null, storageLimitMb = null, seatLimit = null } = configuredLimits || {};
+  if (configuredLimits !== null && !isRecord(configuredLimits)) {
+    return { ok: false, status: 400, error: 'invalid_trial_limits' };
+  }
+  const { durationDays = null, storageLimitMb = null, seatLimit = null } = configuredLimits ?? {};
+  if (![durationDays, storageLimitMb, seatLimit].every(nullableLimit) ||
+      (durationDays !== null && trialExpiry(now, durationDays) === null)) {
+    return { ok: false, status: 400, error: 'invalid_trial_limits' };
+  }
   const id = crypto.randomUUID();
   await db.prepare(
     `INSERT INTO studio_trial_requests
@@ -40,19 +58,19 @@ export async function submitStudioTrialRequest(db, {
   };
 }
 
-export async function activateApprovedTrial(db, {
-  requestId,
-  reviewerId,
-  durationDays,
-  storageLimitMb,
-  seatLimit,
-}, now = Date.now()) {
-  if (!Number.isInteger(durationDays) || durationDays <= 0 ||
-      !Number.isInteger(storageLimitMb) || storageLimitMb <= 0 ||
-      !Number.isInteger(seatLimit) || seatLimit <= 0) {
+export async function activateApprovedTrial(db, input, now = Date.now()) {
+  if (!isRecord(input)) return { ok: false, status: 400, error: 'invalid_trial_review' };
+  const { requestId, reviewerId, durationDays, storageLimitMb, seatLimit } = input;
+  if (!opaqueId(requestId) || !opaqueId(reviewerId) || !validTimestamp(now)) {
+    return { ok: false, status: 400, error: 'invalid_trial_review' };
+  }
+  if (![durationDays, storageLimitMb, seatLimit].every(positiveSafeInteger)) {
     return { ok: false, status: 400, error: 'explicit_trial_limits_required' };
   }
-  const expiresAt = now + durationDays * 86_400_000;
+  const expiresAt = trialExpiry(now, durationDays);
+  if (expiresAt === null) {
+    return { ok: false, status: 400, error: 'invalid_trial_expiry' };
+  }
   const res = await db.prepare(
     `UPDATE studio_trial_requests
      SET state = 'trial_active', trial_duration_days = ?, trial_storage_limit_mb = ?,
@@ -67,16 +85,21 @@ export async function activateApprovedTrial(db, {
 /**
  * Evaluates Studio seat capacity independently from D17's 3-shared-preview customer limit.
  */
-export function checkStudioSeatAllocation({
-  configuredSeatLimit = null,
-  activeMemberCount = 0,
-  requestedSeats = 1,
-} = {}) {
-  if (!Number.isInteger(configuredSeatLimit) || configuredSeatLimit <= 0) {
+export function checkStudioSeatAllocation(input = {}) {
+  if (!isRecord(input)) {
+    return { allowed: false, reason: 'invalid_seat_count', customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
+  }
+  const { configuredSeatLimit = null, activeMemberCount = null, requestedSeats = 1 } = input;
+  if (!positiveSafeInteger(configuredSeatLimit)) {
     return { allowed: false, reason: 'seat_limit_unset', customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
   }
-  if (activeMemberCount + requestedSeats > configuredSeatLimit) {
+  if (!nonnegativeSafeInteger(activeMemberCount) || !positiveSafeInteger(requestedSeats)) {
+    return { allowed: false, reason: 'invalid_seat_count', customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
+  }
+  // Subtract before comparing to avoid unsafe-integer sum arithmetic.
+  const available = configuredSeatLimit - activeMemberCount;
+  if (requestedSeats > available) {
     return { allowed: false, reason: 'seat_limit_exceeded', customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
   }
-  return { allowed: true, reason: 'within_seat_limit', remainingSeats: configuredSeatLimit - (activeMemberCount + requestedSeats), customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
+  return { allowed: true, reason: 'within_seat_limit', remainingSeats: available - requestedSeats, customerPreviewLimitUnchanged: CUSTOMER_SHARED_PREVIEW_LIMIT };
 }
