@@ -913,6 +913,7 @@ function studioOffice() {
         if(!Array.isArray(result?.records))throw Error("Refresh booking manager access.");
         if(!panel.isConnected)return;
         panel.replaceChildren(node("h3","Booking managers"),node("p","Approve booking-specific access for an active Studio member. Access loss requires fresh approval. This does not grant project administration or payment access."));
+        const actions=new Map();
         const active=staff.members.map(m=>m.subject).filter(subject=>subject!==session.subject);
         const subjects=[...new Set([...active,...result.records.map(r=>r.subject)])];
         if(!subjects.length)panel.append(node("p","No other active Studio members."));
@@ -922,17 +923,34 @@ function studioOffice() {
           row.append(node("p",subject+" · "+(approved?"Approved for bookings":record?.recordedState==="invalidated"?"Access lost — fresh approval required":record?.recordedState==="revoked"?"Booking access revoked":"Not approved for bookings")));
           if(!active.includes(subject))continue;
           const state=approved?"revoked":"approved",verb=approved?"Revoke":"Approve";
-          button(row,verb+" booking manager · "+subject,async()=>{
-            if(!confirm(verb+" booking-specific access for "+subject+"?"))return "Booking manager designation unchanged.";
-            const saved=await api(designationPath,{subject,state,expectedRevision:record?.revision||0});
-            if(saved?.subject!==subject||saved?.recordedState!==state||saved?.revision!==(record?.revision||0)+1)
-              throw Error("Booking manager designation could not be confirmed. Refresh access.");
-            panel.replaceChildren(node("h3","Booking manager designation confirmed"),node("p","Updating designation status…"));
-            const message=approved?"Booking manager access revoked.":"Booking manager access approved.";
-            try{await showDesignations();}catch{return message+" Refresh access before another designation change.";}
-            return message;
+          const opener=button(row,verb+" booking manager · "+subject,async()=>{
+            const focusEpoch=epoch;
+            let target=opener;
+            try{
+              if(!confirm(verb+" booking-specific access for "+subject+"?"))return "Booking manager designation unchanged.";
+              const saved=await api(designationPath,{subject,state,expectedRevision:record?.revision||0});
+              if(saved?.subject!==subject||saved?.recordedState!==state||saved?.revision!==(record?.revision||0)+1)
+                throw Error("Booking manager designation could not be confirmed. Refresh access.");
+              const heading=node("h3","Booking manager designation confirmed");heading.tabIndex=-1;target=heading;
+              panel.replaceChildren(heading,node("p","Updating designation status…"));
+              const message=approved?"Booking manager access revoked.":"Booking manager access approved.";
+              try{
+                const updated=await showDesignations();
+                target=updated?.get(subject)||panel.querySelector("h3");
+                if(target?.tagName==="H3")target.tabIndex=-1;
+              }catch{return message+" Refresh access before another designation change.";}
+              return message;
+            }finally{
+              // Restore only the explicit designation task after act releases inert; never steal outside focus.
+              requestAnimationFrame(()=>{
+                if(focusEpoch===epoch&&!root.inert&&panel.isConnected&&target?.isConnected&&panel.contains(target)&&
+                  (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
+              });
+            }
           });
+          actions.set(subject,opener);
         }
+        return actions;
       }
       await showDesignations();
     }
