@@ -2,6 +2,23 @@
 
 Resume without the original chat. [Source baseline](https://github.com/Spidy092/shubhavele/tree/c6976d46a3835fe546dd0a6bca7027057207be85) `c6976d46a3835fe546dd0a6bca7027057207be85`. This is a dated GitHub inventory. Refresh PRs, grants and provider state before acting. No new spending, credentials, deployment or access rights are granted here.
 
+## Design and readiness workbench
+
+Start at the [readiness scorecard](docs/phase0/design-readiness/10-readiness.md). It reconciles the 171-item baseline against 107 review units, including proposed capabilities and cross-cutting states, plus the separate 37-design inventory. Read it alongside the current registers. Do not treat a wireframe, task mapping or existing anchor as an approved or deployed screen.
+
+1. [01-customer.md](docs/phase0/design-readiness/01-customer.md)
+2. [02-requirements.csv](docs/phase0/design-readiness/02-requirements.csv)
+3. [03-screens.csv](docs/phase0/design-readiness/03-screens.csv)
+4. [04-components.md](docs/phase0/design-readiness/04-components.md)
+5. [05-tokens.md](docs/phase0/design-readiness/05-tokens.md)
+6. [06-journeys.md](docs/phase0/design-readiness/06-journeys.md)
+7. [07-responsive.md](docs/phase0/design-readiness/07-responsive.md)
+8. [08-accessibility.md](docs/phase0/design-readiness/08-accessibility.md)
+9. [09-templates.md](docs/phase0/design-readiness/09-templates.md)
+10. [10-readiness.md](docs/phase0/design-readiness/10-readiness.md)
+
+Use 02 to locate affected screens and 03 to find the corresponding source or proposed boundary. Use 06–08 to collect evidence for each task. Preserve separate approval for design, implementation and release. Review requested enhancements against existing tickets before adding scope. Do not convert unset commercial or privacy settings into defaults.
+
 ## UI/UX workflow for every incoming agent
 
 [PR #106](https://github.com/Spidy092/shubhavele/pull/106) merged at [351afaef](https://github.com/Spidy092/shubhavele/commit/351afaef061ef9bd5c6412361b050de5fc90ed95). Apply this workflow to public pages, invitations, editors, Customer, Studio, Super Admin, client proofing and guest delivery. For backend work check the visible states affected by API or permission changes. A documentation or audit assignment does not authorize a redesign.
@@ -183,4 +200,4 @@ A new agent needs repository access, the pinned toolchain, provider authorizatio
 
 ## Copy into a new agent session
 
-> Read AGENT-HANDOFF.md and AGENTS.md in Spidy092/shubhavele. Follow the UI/UX workflow above for every affected product surface. Read the Shubhavele design skill, its SaaS reference library and UX-01 before UI work. Check main, open PRs and provider evidence before editing. Report which scope you own, work on the highest unblocked item, test it, push the scoped branch and provide the verified remote SHA and handover. Preserve owner approvals, existing customer authentication and restricted release gates. Never claim deployed or accepted without evidence. If blocked, document the specific missing dependency and continue independent work.
+> Read AGENT-HANDOFF.md and AGENTS.md in Spidy092/shubhavele. Start with docs/phase0/design-readiness/10-readiness.md and follow the UI/UX workflow above for every affected product surface. Read the Shubhavele design skill, its SaaS reference library and UX-01 before UI work. Check main, open PRs and provider evidence before editing. Report which scope you own, work on the highest unblocked item, test it, push the scoped branch and provide the verified remote SHA and handover. Preserve owner approvals, existing customer authentication and restricted release gates. Never claim deployed or accepted without evidence. If blocked, document the specific missing dependency and continue independent work.
