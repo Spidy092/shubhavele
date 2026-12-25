@@ -3,7 +3,13 @@ const $=id=>document.getElementById(id);
 const product='fixture-web-invitation', reason='fixture-ui-review';
 const key=kind=>'fixture-'+kind+'-'+crypto.randomUUID();
 let current=null,busy=false;
-const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2}).format(n/100);
+const money=n=>{
+ if(!Number.isSafeInteger(n)||n<0)return 'Price unavailable';
+ // Keep minor units exact, including values whose division by 100 loses a paise.
+ const paise=BigInt(n),whole=paise/100n,fraction=String(paise%100n).padStart(2,'0');
+ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2})
+  .formatToParts(whole).map(part=>part.type==='fraction'?fraction:part.value).join('');
+};
 const parse=value=>{if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(value))throw Error('Enter a positive amount with at most two decimal places.');
  const [whole,frac='']=value.split('.'),amount=Number(whole)*100+Number(frac.padEnd(2,'0'));
  if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Enter a positive amount.');return amount;};
