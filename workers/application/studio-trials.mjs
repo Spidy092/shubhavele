@@ -16,6 +16,63 @@ const trialExpiry = (now, durationDays) => {
   return validTimestamp(expiry) && expiry > now ? expiry : null;
 };
 
+// Exact current business-settings key map. This consumes data supplied by a
+// future trusted adapter, not an operator settings route, authority or grant.
+const TRIAL_POLICY_FIELDS = Object.freeze({
+  'studio.trial_enabled': 'enabled',
+  'studio.trial_duration_days': 'durationDays',
+  'studio.trial_storage_bytes': 'storageBytes',
+  'studio.trial_photo_limit': 'photoLimit',
+  'studio.trial_seat_limit': 'seatLimit',
+  'studio.trial_project_limit': 'projectLimit',
+});
+
+// The caller must supply a coherent current read of all six settings from
+// trusted versioned storage. Shape/revision/time checks alone cannot prove
+// currency, authorization, or actual usage. No defaults or time-based refresh.
+export function normalizeStudioTrialPolicySnapshot(input) {
+  const invalid = () => ({ ok: false, error: 'invalid_trial_policy_snapshot' });
+  const exactKeys = (record, keys) => isRecord(record) &&
+    Object.keys(record).length === keys.length && keys.every(key => Object.hasOwn(record, key));
+  if (!exactKeys(input, ['observedAt', 'rows']) || !validTimestamp(input.observedAt) ||
+      !Array.isArray(input.rows) || input.rows.length !== Object.keys(TRIAL_POLICY_FIELDS).length) {
+    return invalid();
+  }
+  const { observedAt, rows } = input;
+  const current = new Map();
+  for (const row of rows) {
+    if (!exactKeys(row, ['key', 'revision', 'value', 'recordedAt']) ||
+        typeof row.key !== 'string' || !Object.hasOwn(TRIAL_POLICY_FIELDS, row.key) ||
+        current.has(row.key) || !positiveSafeInteger(row.revision) ||
+        !validTimestamp(row.recordedAt) || row.recordedAt > observedAt) {
+      return invalid();
+    }
+    // Match existing settings data validators; the seat/project/photo limits
+    // are nullable positive safe integers. Store bytes as bytes, not MB/GiB.
+    const field = TRIAL_POLICY_FIELDS[row.key];
+    if (field === 'enabled' ? typeof row.value !== 'boolean' : !nullableLimit(row.value) ||
+        (row.value !== null && ((field === 'durationDays' && row.value > 90) ||
+          (field === 'storageBytes' && row.value > 100 * 1024 ** 3)))) {
+      return invalid();
+    }
+    current.set(row.key, row);
+  }
+  const limits = {}, sources = {};
+  let enabled;
+  for (const [key, field] of Object.entries(TRIAL_POLICY_FIELDS)) {
+    const row = current.get(key);
+    if (!row) return invalid();
+    if (field === 'enabled') enabled = row.value;
+    else limits[field] = row.value;
+    sources[field] = { key, revision: row.revision, recordedAt: row.recordedAt };
+  }
+  return {
+    ok: true,
+    configurationState: !enabled ? 'disabled' : Object.values(limits).some(value => value === null) ? 'incomplete' : 'configured',
+    snapshot: { observedAt, enabled, limits, sources },
+  };
+}
+
 // Internal helpers only: the caller must verify the authenticated applicant,
 // current Studio trial policy and authorized team reviewer. These shape checks
 // cannot establish identity, grant permission, or allocate seats atomically.
