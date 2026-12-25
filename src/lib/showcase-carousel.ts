@@ -47,6 +47,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
   let isPaused = false;
   let isUserPaused = false;
   let resumeTimer = 0;
+  let stopStaticFocusReveal: (() => void) | null = null;
 
   let animatingStep = false;
   let targetStep = 0;
@@ -151,6 +152,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
 
   const activate = () => {
     if (active) return;
+    stopStaticFocusReveal?.();
     active = true;
     showcase.classList.add('carousel-active');
     controls.hidden = false;
@@ -178,14 +180,46 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     isDragging = false;
     isPaused = false;
     animatingStep = false;
-    const focusWillBeHidden = motionBtn === document.activeElement || controls.contains(document.activeElement);
+    const focused = document.activeElement;
+    const focusWillBeHidden = motionBtn === focused || controls.contains(focused);
+    const focusCard = focusWillBeHidden ? cards[currentFront] : cards.find(card => card.contains(focused));
     showcase.classList.remove('carousel-active', 'is-dragging');
     controls.hidden = true;
     motionBtn.hidden = true;
     setManualStatus(false);
     ring.style.removeProperty('--ring-angle');
     ring.style.removeProperty('--ring-r');
-    if (focusWillBeHidden) cards[currentFront]?.focus({ preventScroll: true });
+    if (focusCard) {
+      if (focusWillBeHidden) focusCard.focus({ preventScroll: true });
+      // The mobile ring can expand across multiple layouts when changed to a
+      // static grid (including delayed images). Keep only the focused card in
+      // view while that layout settles; stop on any new visitor navigation.
+      stopStaticFocusReveal?.();
+      const inputEvents = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'pagehide'] as const;
+      const stop = () => {
+        revealObserver.disconnect();
+        focusCard.removeEventListener('focusout', stop);
+        for (const type of inputEvents) window.removeEventListener(type, stop);
+        if (stopStaticFocusReveal === stop) stopStaticFocusReveal = null;
+      };
+      const reveal = () => {
+        if (active || !reducedMotionQuery.matches || !focusCard.contains(document.activeElement)) {
+          stop();
+          return;
+        }
+        const rect = focusCard.getBoundingClientRect();
+        if (rect.top < 6 || rect.bottom > innerHeight - 6) {
+          const inset = Math.max(8, (innerHeight - rect.height) / 2);
+          window.scrollTo({ top: window.scrollY + rect.top - inset, behavior: 'instant' });
+        }
+      };
+      const revealObserver = new ResizeObserver(reveal);
+      stopStaticFocusReveal = stop;
+      focusCard.addEventListener('focusout', stop, { once: true });
+      for (const type of inputEvents) window.addEventListener(type, stop, { once: true, passive: true });
+      revealObserver.observe(ring);
+      revealObserver.observe(focusCard);
+    }
   };
 
   motionBtn.addEventListener('click', () => {

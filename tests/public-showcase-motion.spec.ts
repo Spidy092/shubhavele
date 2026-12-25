@@ -79,21 +79,82 @@ for (const width of [320, 360, 390, 768, 1440]) {
   });
 }
 
-test('reduced motion hides rotation controls, preserves static links and restores focus if changed mid-visit', async ({ page, browser }) => {
-  await page.goto('/');
-  const showcase = page.locator('section.showcase');
-  const pause = showcase.locator('[data-showcase-motion]');
-  await pause.focus();
-  await expect(pause).toBeFocused();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(pause).toBeHidden();
-  await expect(showcase.locator('[data-showcase-controls]')).toBeHidden();
-  await expect(showcase).not.toHaveClass(/carousel-active/);
-  await expect(showcase.locator('[data-showcase-card]:focus')).toHaveCount(1);
-  const count = await showcase.locator('[data-showcase-card]').count();
-  await expect(showcase.locator('[data-showcase-card]').first()).toBeVisible();
-  await expect(showcase.locator('[data-showcase-card]').last()).toBeVisible();
+const lateFocusCases = [
+  { width: 390, target: 'motion', delayed: true },
+  { width: 320, target: 'motion', delayed: true },
+  { width: 390, target: 'motion', delayed: false },
+  { width: 320, target: 'motion', delayed: false },
+  { width: 390, target: 'arrow', delayed: true },
+  { width: 390, target: 'card', delayed: true },
+] as const;
+for (const { width, target, delayed } of lateFocusCases) {
+  test(`reduced motion reveals a late focused card from the ${target} at ${width}px with images ${delayed ? 'delayed' : 'loaded'}`, async ({ page }) => {
+    test.setTimeout(45000);
+    await page.setViewportSize({ width, height: 844 });
+    let releaseImages!: () => void;
+    const imageGate = new Promise<void>((resolve) => { releaseImages = resolve; });
+    // Deterministic art fixture: preserve the real HTML/CSS and source URL
+    // selection while controlling exactly when image bytes become available.
+    await page.route('**/art/*.webp', async route => {
+      await imageGate;
+      await route.fulfill({
+        status: 200, contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="506" height="506"><rect width="506" height="506" fill="#856642"/></svg>',
+      });
+    });
+    if (!delayed) releaseImages();
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      const showcase = page.locator('section.showcase');
+      const ring = showcase.locator('[data-showcase-ring]');
+      const pause = showcase.locator('[data-showcase-motion]');
+      const cards = showcase.locator('[data-showcase-card]');
+      const loadArt = () => cards.locator('img').evaluateAll(async images => {
+        const art = images as HTMLImageElement[];
+        for (const img of art) img.loading = 'eager';
+        await Promise.all(art.map(img => img.decode()));
+      });
+      await expect(showcase).toHaveClass(/carousel-active/);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (!delayed) await loadArt();
 
+      const lateIndex = 19;
+      const late = cards.nth(lateIndex);
+      await late.focus();
+      await expect(ring).toHaveAttribute('data-front-index', String(lateIndex));
+      // The front index updates when the card crosses the centre, before
+      // the 360ms manual step animation finishes.
+      await page.waitForTimeout(450);
+      if (target === 'motion') await pause.focus();
+      if (target === 'arrow') await showcase.getByRole('button', { name: 'Next template' }).focus();
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(pause).toBeHidden();
+      await expect(showcase.locator('[data-showcase-controls]')).toBeHidden();
+      await expect(showcase).not.toHaveClass(/carousel-active/);
+      await expect(late).toBeFocused();
+      const visible = () => late.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+      });
+      await expect.poll(visible).toBe(true);
+      if (delayed) {
+        releaseImages();
+        await loadArt();
+        await expect(late).toBeFocused();
+        await expect.poll(visible).toBe(true);
+      }
+      await expect(cards.first()).toBeVisible();
+      await expect(cards.last()).toBeVisible();
+    } finally {
+      releaseImages();
+    }
+  });
+}
+
+test('scriptless visitors retain all static showcase links with rotation controls hidden', async ({ page, browser }) => {
+  await page.goto('/');
+  const count = await page.locator('[data-showcase-card]').count();
   const noJs = await browser.newContext({ javaScriptEnabled: false });
   try {
     const staticPage = await noJs.newPage();

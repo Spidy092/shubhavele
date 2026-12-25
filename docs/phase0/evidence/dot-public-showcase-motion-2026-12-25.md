@@ -33,7 +33,7 @@ The local harness extracted the actual showcase section from each Astro source, 
 | No JavaScript | Both rotation-control states remained hidden, all 29 fixture links retained. |
 | Static TypeScript | Repository-pinned TypeScript 6.0.3, standalone strict `--noEmit --target ES2022 --lib DOM,DOM.Iterable,ES2022 --skipLibCheck` on candidate module succeeded; new spec syntax parsed after Node type stripping. |
 
-The browser harness executed ten recorded check groups (including the baseline and the five individual widths) successfully. The full homepage spec has eight tests and is committed for independent verification; full repository check, build, existing carousel regression, new actual-route suite, axe/screen-reader review, local fonts and actual artwork, 200% text scaling and real devices are not verified. No template design, translation or project-wide acceptance status is changed.
+The browser harness executed ten recorded check groups (including the baseline and the five individual widths) successfully. The original full homepage spec had eight tests and is committed for independent verification; full repository check, build, existing carousel regression, new actual-route suite, axe/screen-reader review, local fonts and actual artwork, 200% text scaling and real devices are not verified. No template design, translation or project-wide acceptance status is changed.
 
 ## Independent review and rollback
 
@@ -48,3 +48,24 @@ npx playwright test tests/carousel.spec.ts tests/public-showcase-motion.spec.ts
 ```
 
 Inspect real route captures at all five widths; test screen reader and keyboard/focus after Play and on reduced-motion changes. Confirm decorative motion elsewhere on the homepage independently before declaring overall SC 2.2.2 acceptance. Check owner direction and new commits again. No production changes, shared registers, paid services or deployment performed. Revert this isolated candidate if review fails; existing motion and static fallbacks are otherwise unchanged.
+
+## Follow-up: independent focus-visibility finding and correction
+
+Independent review of the first commit `5a41cdfe6a5f738271051c2f0ea6998e01f1bb88` found that switching to reduced motion while the late card was active could focus its static link without bringing it into the viewport. The earlier `:focus` count was insufficient. The reviewer reported card 19 (zero-based) at 390 × 844, its top 7,675.81px below the viewport. The exact reviewed commit in my own isolated fixture reproduced the defect: top 7,860.44px, bottom 8,231.61px, scrollY 0, with correct but invisible keyboard focus.
+
+An initial instant-scroll experiment did not resolve it: the grid was still expanding from its former compact ring layout, so correct positioning for its first measured size later became too shallow. A static thumbnail CSS experiment also failed to eliminate this transient layout behavior and was **discarded**. No CSS change is included in this correction.
+
+The correction moves focus from a now-hidden motion/arrow control to the current static card, or preserves an already-focused card. It observes the static ring and focused card for actual layout-size changes and positions the focused card using current geometry and an instant (not smooth) scroll. The observer disconnects on focus departure, new keyboard/pointer/wheel/touch input, page hide or reactivation; it also checks the exact focus and reduced-motion preference on each callback. It does not run a timer or poll for guessed image-load completion.
+
+The full isolated fixture was rerun, restoring the unchanged original CSS. All ten original checks and seven new check groups passed (17 recorded groups including the reproduced failure on the earlier candidate). The six corrected late-card cases used 29 synthetic cards, controlled image availability, and a viewport height of 844px. The delayed cases held fictional image requests, then released and decoded them before rechecking focus and viewport geometry; loaded cases decoded them before switching preference.
+
+| Late-card case | Corrected viewport geometry (top/bottom CSS px) | Result |
+|---|---:|---|
+| 390px, motion button, delayed images | 236.44 / 607.61 before and after decode | Entire card focused and visible |
+| 320px, motion button, delayed images | 266.77 / 577.08 before and after decode | Entire card focused and visible |
+| 390px, motion button, already-loaded images | 236.44 / 607.61 | Entire card focused and visible |
+| 320px, motion button, already-loaded images | 266.77 / 577.08 | Entire card focused and visible |
+| 390px, arrow button, delayed images | 236.44 / 607.61 before and after decode | Entire card focused and visible |
+| 390px, already-focused card, delayed images | 236.44 / 607.61 before and after decode | Entire card focused and visible |
+
+The 320px delayed-motion synthetic screenshot shows a complete focused card and visible focus outline centered in the window. Strict TypeScript 6.0.3 and new-spec syntax checks passed again. The full homepage spec now has 14 test cases and includes explicit late-card geometry with controlled delayed/loaded art at 320/390px; those actual-route tests still require the authorized checkout. Full Astro build and route execution, actual artwork/font comparisons, assistive-technology review and broader accessibility acceptance remain outstanding. No production, shared stylesheet or owner-policy changes.
