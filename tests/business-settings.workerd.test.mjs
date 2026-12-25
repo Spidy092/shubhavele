@@ -102,6 +102,18 @@ test('business settings ledger enforces owner decisions, hard locks, scopes, imm
   assert.equal(byKey['biometrics.enabled'].value, false);
   assert.equal(byKey['billing.auto_overage_enabled'].value, false);
 
+  // Additional configured locale tags must not duplicate case-insensitively.
+  const localeDup = await call({ ...proof(), action: 'update', key: 'languages.additional', expectedRevision: 1,
+    operation: opId(), reason: 'correction', value: ['pt-BR', 'pt-br'] });
+  assert.equal(localeDup.status, 400);
+  assert.deepEqual(await localeDup.json(), { error: 'invalid_setting_value' });
+  const localeHist = await (await call({ ...proof(), action: 'history', key: 'languages.additional' })).json();
+  assert.equal(localeHist.settings.length, 1);
+  const localeValid = await call({ ...proof(), action: 'update', key: 'languages.additional', expectedRevision: 1,
+    operation: opId(), reason: 'correction', value: ['pt-BR', 'ta'] });
+  assert.equal(localeValid.status, 201);
+  assert.deepEqual((await localeValid.json()).setting.value, ['pt-BR', 'ta']);
+
   // Hard locks: D21 biometrics, D22 auto-overage, D07 default RSVP, D17 preview count
   for (const [key, badValue] of [
     ['biometrics.enabled', true],
