@@ -148,7 +148,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
           </div>
 
           <p class="round-eyebrow">Together beneath the wedding kolam</p>
-          <h1 id="invite-title" class="ky-hero-title" data-event-title>{template.title}</h1>
+          <h1 id="invite-title" class="ky-hero-title" data-event-title tabindex="-1">{template.title}</h1>
           <p class="ky-hero-sub">{template.subtitle}</p>
 
           <div class="ky-hero-kolam" data-ky-hero-kolam data-kolam-drawn="false">
@@ -504,6 +504,7 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const cover = root.querySelector<HTMLElement>('[data-ky-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-ky-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-ky-music-fab]');
@@ -538,21 +539,23 @@ const stageTones = ['haldi', 'mehendi', 'wedding', 'reception'];
         // timer would always miss. (Legibility round, 2026-12-07.)
         const focusWasInCover =
           document.activeElement === coverOpenBtn || cover.contains(document.activeElement);
+        const restoreInvitationFocus = () => {
+          const active = document.activeElement;
+          if (!initial && focusWasInCover && (active === document.body || cover.contains(active))) {
+            invitationTitle?.focus({ preventScroll: true });
+          }
+        };
 
         if (instant) {
           cover.classList.add('ky-cover--open', 'ky-cover--gone');
           cover.hidden = true;
-          if (!initial && focusWasInCover) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
+          restoreInvitationFocus();
         } else {
           cover.classList.add('ky-cover--open');
           hideCoverTimer = window.setTimeout(() => {
             cover.classList.add('ky-cover--gone');
             cover.hidden = true;
-            if (focusWasInCover) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
+            restoreInvitationFocus();
           }, 1080);
         }
       } else {
