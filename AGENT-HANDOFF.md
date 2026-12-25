@@ -4,6 +4,8 @@ Resume without the previous chat. Snapshot of [main 37c710e50f](https://github.c
 
 ## Update after snapshot — read first
 
+Start with the [Agent 4 continuity update](docs/agents/agent-4/continuity-2026-12-25.md) for the latest verified production versions, backups, rollback, branch inventory and local-source archive. PRs #98 and #93 merged. The 60 former owner-wait tickets are now in engineering review. PRs #95, #97, #99 and #101 are merged source-only. The older snapshots below are historical.
+
 [PR #100](https://github.com/Spidy092/shubhavele/pull/100) merged at 6c2f885372a7c909c21d953a45b9b50e9329bcbe while this handover was being written. **Both approvals are on main.** All 16 directions cover 139 requirements. Main deliberately retains 60 owner-wait rows for individual review. Treat #98 as a proposed triage diff only. Do not duplicate approval log entries or bulk-replace main with that branch. Preserve #100 preflight guidance and #93 evidence. Review each row against the actual remaining dependency and update the queue with evidence.
 [PR #101](https://github.com/Spidy092/shubhavele/pull/101) opened for D09 support, D13 handover, D15 branding and D17/D19 Studio trials at 665c32cafc660087c5e190b71945a361d142e5c8. Check before implementing overlapping work.
 
