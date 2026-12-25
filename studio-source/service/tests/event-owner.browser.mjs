@@ -272,3 +272,156 @@ test('keyboard focus follows the opened event and returns to its history card',{
  assert.equal(await page.locator('#event-list-heading').evaluate(e=>document.activeElement===e),true,'closed record has no action; focus falls back to history heading');
  assert.equal(await card.locator('.event-state').textContent(),'Closed');
 });
+
+test('connected event creation setup preserves exact revision and unsaved minutes on refresh',{timeout:120000},async t=>{
+ const x=await fixture(t),page=await x.visit(owner,390),el=s=>page.locator(s);
+ const settled=()=>page.waitForFunction(()=>!document.querySelector('#event-content').hidden&&!document.querySelector('#event-content').inert);
+ const refresh=async()=>{await page.getByRole('button',{name:'Refresh access'}).click();await settled();};
+ await page.getByText('Owner workspace verified',{exact:false}).waitFor();await settled();
+ assert.equal(await el('#event-gallery').inputValue(),x.gallery.id);assert.match(await el('#event-gallery option:checked').textContent(),/v2$/);
+ await el('#event-minutes').fill('35');
+ const captures=process.env.STUDIO_EVENT_CAPTURE_DIR;if(captures){await fs.mkdir(captures,{recursive:true});for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:850});await page.screenshot({path:path.join(captures,'event-setup-'+width+'.png'),fullPage:true});}}
+ await x.post(owner,'/api/studios/'+sid+'/galleries/'+x.gallery.id+'/revisions',{expectedVersion:2,items:[{assetId:'fixture-new-proof',fileName:'new-synthetic.png',ceremony:'Reception'}]});
+ await refresh();
+ assert.equal(await el('#event-gallery').inputValue(),'','refresh must not silently select a different pinned revision');
+ assert.equal(await el('#event-minutes').inputValue(),'35','same-account unsaved minutes remain available');
+ assert.equal(await el('#event-gallery').getAttribute('aria-invalid'),'true');
+ assert.match(await el('#event-gallery-error').innerText(),/changed or is no longer available/);
+ const count=async()=> (await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n;
+ const before=await count(),create=page.getByRole('button',{name:'Create event',exact:true});
+ await create.click();assert.equal(await el('#event-gallery').evaluate(e=>document.activeElement===e),true);assert.equal(await count(),before);
+ await el('#event-gallery').selectOption(x.gallery.id);assert.match(await el('#event-gallery option:checked').textContent(),/v3$/);
+ assert.equal(await el('#event-gallery-error').isVisible(),false);
+ const link=new URL(await el('#event-open-gallery').getAttribute('href'),x.origin);
+ assert.equal(link.searchParams.get('gallery'),x.gallery.id);
+ assert.equal(link.searchParams.get('project'),(await x.db.prepare('SELECT project_id FROM photo_galleries WHERE id=?').bind(x.gallery.id).first()).project_id);
+ await el('#event-minutes').fill('0');await create.click();
+ assert.equal(await el('#event-minutes').evaluate(e=>document.activeElement===e),true);
+ assert.equal(await el('#event-minutes').getAttribute('aria-invalid'),'true');
+ assert.match(await el('#event-minutes-error').innerText(),/whole number from 1 to 1440/);
+ assert.equal(await count(),before);
+ if(captures){for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:850});await el('#event-minutes').focus();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:path.join(captures,'event-validation-'+width+'.png'),fullPage:true});await page.screenshot({path:path.join(captures,'event-validation-viewport-'+width+'.png')});}}
+ await page.setViewportSize({width:390,height:850});await el('#event-minutes').fill('45');
+ assert.equal(await el('#event-minutes-error').isVisible(),false);
+ assert.match(await el('#event-draft-state').innerText(),/Unsaved setup/);
+ // Clear setup is deliberate; cancel keeps exact form contents, confirm creates no event.
+ page.removeAllListeners('dialog');page.once('dialog',d=>d.dismiss());
+ await page.getByRole('button',{name:'Clear setup'}).click();
+ assert.equal(await el('#event-minutes').inputValue(),'45');assert.equal(await el('#event-gallery').inputValue(),x.gallery.id);
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Clear setup'}).click();
+ assert.equal(await el('#event-minutes').inputValue(),'');assert.equal(await el('#event-gallery').inputValue(),'');assert.equal(await count(),before);
+ // Another saved revision can change between selecting and submitting.
+ await el('#event-gallery').selectOption(x.gallery.id);await el('#event-minutes').fill('25');
+ await x.post(owner,'/api/studios/'+sid+'/galleries/'+x.gallery.id+'/revisions',{expectedVersion:3,items:[{assetId:'fixture-new-proof',fileName:'new-synthetic.png',ceremony:'Reception'}]});
+ page.on('dialog',d=>d.accept());await create.click();
+ await page.getByText('Event creation was not accepted.',{exact:false}).waitFor();await settled();
+ assert.equal(await el('#event-create-button').isDisabled(),true);assert.equal(await count(),before);
+ await refresh();assert.equal(await el('#event-gallery').inputValue(),'');assert.equal(await el('#event-minutes').inputValue(),'25');
+ await el('#event-gallery').selectOption(x.gallery.id);assert.match(await el('#event-gallery option:checked').textContent(),/v4$/);
+ // Successful create receipt is exact even when the following authorized list read fails.
+ let receipt=null,breakRead=false;
+ await page.route('**/api/events',async r=>{
+  if(r.request().method()==='POST'){const res=await r.fetch();assert.equal(res.status(),201);receipt=(await res.json()).code;breakRead=true;return r.fulfill({response:res});}
+  if(breakRead){breakRead=false;return r.fulfill({status:503,contentType:'application/json',body:'{}'});}
+  return r.continue();
+ });
+ await create.click();await page.getByText('Event created. Refresh access to read it back',{exact:false}).waitFor();
+ await page.waitForFunction(()=>!document.querySelector('#event-content').inert);
+ assert.equal(await count(),before+1);assert.ok(receipt);
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ assert.match(await page.locator('#event-manage').innerText(),new RegExp(receipt.slice(0,8)));
+ assert.equal(await count(),before+1);
+ // A contextual close can be canceled without a write, then confirmed once.
+ const close=page.getByRole('button',{name:'Close event',exact:true});
+ page.removeAllListeners('dialog');page.once('dialog',async d=>{assert.match(d.message(),/revision 4/);await d.dismiss();});
+ await close.focus();await close.press('Enter');assert.equal(await close.isVisible(),true);
+ assert.equal((await x.db.prepare('SELECT closed FROM photo_events WHERE code=?').bind(receipt).first()).closed,0);
+ page.once('dialog',d=>d.accept());await close.press('Enter');await page.getByText('Event closed.',{exact:true}).waitFor();await settled();
+ assert.equal((await x.db.prepare('SELECT closed FROM photo_events WHERE code=?').bind(receipt).first()).closed,1);
+ assert.equal(await count(),before+1);
+ assert.equal(await el('#event-minutes').inputValue(),'');
+});
+
+test('unknown event create acknowledgement remains blocked after same-owner refresh',{timeout:120000},async t=>{
+ const x=await fixture(t),page=await x.visit(owner,390),el=s=>page.locator(s);
+ const settled=()=>page.waitForFunction(()=>!document.querySelector('#event-content').hidden&&!document.querySelector('#event-content').inert);
+ await page.getByText('Owner workspace verified',{exact:false}).waitFor();await settled();
+ const count=async()=> (await x.db.prepare('SELECT count(*) n FROM photo_events WHERE owner=?').bind(owner).first()).n;
+ const before=await count();
+ await el('#event-minutes').fill('45');
+ await page.route('**/api/events',async r=>{if(r.request().method()!=='POST')return r.continue();const res=await r.fetch();assert.equal(res.status(),201);await r.abort('failed');},{times:1});
+ await page.getByRole('button',{name:'Create event',exact:true}).click();
+ await page.getByText('Could not confirm event creation.',{exact:false}).waitFor();await settled();
+ assert.equal(await count(),before+1);assert.equal(await el('#event-create-button').isDisabled(),true);
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ assert.equal(await el('#event-create-button').isDisabled(),true,'an unknown prior request cannot become retryable just because access refreshed');
+ assert.match(await el('#event-create-recovery-text').innerText(),/could not be confirmed/);
+ assert.match(await el('#event-create-recovery-text').innerText(),/missing record does not prove/);
+ // Only an explicit choice of an exact matching existing record can release the local setup.
+ const known=(await x.db.prepare('SELECT code FROM photo_events WHERE owner=? AND version=2 AND closed=0').bind(owner).first()).code;
+ const open=code=>page.locator('.event-card[data-code="'+code+'"]').getByRole('button',{name:/Manage event/});
+ await open(x.event.code).click();await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ assert.equal(await page.getByRole('button',{name:'Use this existing event'}).count(),0,'different pinned revision cannot be used as recovery');
+ await page.getByRole('button',{name:'All events'}).click();await settled();
+ await open(known).click();await page.getByRole('button',{name:'Use this existing event'}).waitFor();await settled();
+ await page.getByRole('button',{name:'Use this existing event'}).click();
+ await page.getByText('Using this existing event. The earlier creation was not confirmed',{exact:false}).waitFor();
+ assert.equal(await count(),before+1);
+ await page.getByRole('button',{name:'All events'}).click();await settled();
+ assert.equal(await el('#event-create-button').isEnabled(),true);assert.equal(await el('#event-minutes').inputValue(),'');
+ // An interrupted request without an observed local row stays blocked, even after readback.
+ await x.post(owner,'/api/studios/'+sid+'/galleries/'+x.gallery.id+'/revisions',{expectedVersion:2,items:[{assetId:'fixture-new-proof',fileName:'new-synthetic.png',ceremony:'Reception'}]});
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ await el('#event-gallery').selectOption(x.gallery.id);await el('#event-minutes').fill('30');
+ await page.route('**/api/events',r=>r.request().method()==='POST'?r.abort('failed'):r.continue(),{times:1});
+ await page.getByRole('button',{name:'Create event',exact:true}).click();await page.getByText('Could not confirm event creation.',{exact:false}).waitFor();await settled();
+ assert.equal(await count(),before+1);
+ await page.getByRole('button',{name:'Review event history'}).click();await settled();
+ assert.equal(await el('#event-create-button').isDisabled(),true);
+ assert.equal(await page.locator('.event-card').filter({hasText:'Matches the earlier selected gallery'}).count(),0);
+ // A different account must not see this unresolved creation or unsaved minutes.
+ await page.context().addCookies([{name:'fixture',value:other,url:x.origin}]);
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ assert.equal(await el('#event-create-recovery').isVisible(),false);assert.equal(await el('#event-minutes').inputValue(),'');
+ assert.equal(await page.locator('.event-card[data-code="'+known+'"]').count(),0);
+});
+
+
+test('event owner return during a held read masks the old workspace before refreshing current actor',{timeout:120000},async t=>{
+ const x=await fixture(t),page=await x.visit(owner,390),el=s=>page.locator(s);
+ const settled=()=>page.waitForFunction(()=>!document.querySelector('#event-content').hidden&&!document.querySelector('#event-content').inert);
+ await page.getByText('Owner workspace verified',{exact:false}).waitFor();await settled();
+ const old=page.locator('.event-card[data-code="'+x.event.code+'"]'),foreign=page.locator('.event-card[data-code="'+x.foreign.code+'"]');
+ let release,started;const gate=new Promise(r=>release=r),held=new Promise(r=>started=r);
+ await page.route('**/api/events/'+x.event.code+'/manage?*',async r=>{const res=await r.fetch();assert.equal(res.status(),200);started();await gate;await r.fulfill({response:res});},{times:1});
+ await old.getByRole('button',{name:/Manage event/}).click();await held;
+ await page.context().addCookies([{name:'fixture',value:other,url:x.origin}]);
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ assert.equal(await el('#event-content').isVisible(),false,'return while a read is pending masks the prior workspace');
+ release();await foreign.waitFor();await settled();
+ assert.equal(await old.count(),0);assert.equal(await page.getByRole('img',{name:'Event QR'}).count(),0);assert.equal(await el('#event-minutes').inputValue(),'');
+});
+
+
+test('pending confirmed event receipt remains refresh target after opening another event',{timeout:120000},async t=>{
+ const x=await fixture(t),page=await x.visit(owner,390),el=s=>page.locator(s);
+ const settled=()=>page.waitForFunction(()=>!document.querySelector('#event-content').hidden&&!document.querySelector('#event-content').inert);
+ await page.getByText('Owner workspace verified',{exact:false}).waitFor();await settled();
+ let receipt=null,breakRead=false,pendingMissing=true;
+ await page.route('**/api/events',async r=>{
+  if(r.request().method()==='POST'){const res=await r.fetch();assert.equal(res.status(),201);receipt=(await res.json()).code;breakRead=true;return r.fulfill({response:res});}
+  if(breakRead){breakRead=false;return r.fulfill({status:503,contentType:'application/json',body:'{}'});}return r.continue();
+ });
+ await page.route('**/api/events/*/manage?*',async r=>{
+  if(pendingMissing&&new URL(r.request().url()).pathname==='/api/events/'+receipt+'/manage'){pendingMissing=false;return r.fulfill({status:404,contentType:'application/json',body:'{}'});}return r.continue();
+ });
+ await el('#event-minutes').fill('25');await el('#event-create-button').click();
+ await page.getByText('Event created. Refresh access to read it back',{exact:false}).waitFor();
+ await page.waitForFunction(()=>!document.querySelector('#event-content').inert);
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ const prior=page.locator('.event-card[data-code="'+x.event.code+'"]').getByRole('button',{name:/Manage event/});
+ await prior.click();await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ await page.getByRole('button',{name:'Refresh access'}).click();await settled();
+ assert.match(await el('#event-manage').innerText(),new RegExp(receipt.slice(0,8)),'refresh should resolve exact confirmed pending receipt rather than unrelated currently opened event');
+});
