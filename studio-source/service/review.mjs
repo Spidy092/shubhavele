@@ -8,6 +8,17 @@ const one=(db,q,...a)=>db.prepare(q).bind(...a).first();
 const run=(db,q,...a)=>db.prepare(q).bind(...a).run();
 const list=async(db,q,...a)=>(await db.prepare(q).bind(...a).all()).results;
 const match='EXISTS(SELECT 1 FROM photo_studio_memberships m WHERE m.studio_id=? AND m.subject=? AND m.active=1)';
+// Capacity is released only after a fresh key is confirmed unreferenced and
+// absent from private storage. Transport or DB uncertainty keeps it reserved.
+async function releaseVerifiedAbsent(env,db,key){
+ try{
+   if(await one(db,'SELECT 1 FROM photo_proofs WHERE storage_key=?',key))return false;
+   await env.PROOFS.delete(key);
+   if(await env.PROOFS.head(key)!==null)return false;
+   await run(db,'DELETE FROM photo_proof_reservations WHERE storage_key=? AND NOT EXISTS(SELECT 1 FROM photo_proofs WHERE storage_key=?)',key,key);
+   return true;
+ }catch{return false;}
+}
 function assertEdition(body,h){if(!Number.isSafeInteger(body.expectedEdition)||body.expectedEdition<0)h.reject(400,'Expected the saved selection edition');return body.expectedEdition}
 function approvedDto(row){return row?{version:row.version,assetIds:JSON.parse(row.picks_json),approvedAt:row.approved_at}:null}
 async function proofRead(env,readAuthorization,h){
@@ -105,8 +116,8 @@ export async function studioReview(request,env,parts,actor,h){
      const stored=await env.PROOFS.head(key);
      if(stored?.size!==data.byteLength)throw Error('Proof readback failed');
    }catch{
-     // If object cleanup fails, leave its capacity reserved for reconciliation.
-     try{await env.PROOFS.delete(key);await run(db,'DELETE FROM photo_proof_reservations WHERE storage_key=?',key)}catch{}
+     // If object absence cannot be confirmed, retain capacity for reconciliation.
+     await releaseVerifiedAbsent(env,db,key)
      h.reject(503,'Private proof could not be saved');
    }
    let settled;
@@ -122,7 +133,7 @@ export async function studioReview(request,env,parts,actor,h){
      h.reject(503,'Proof write could not be confirmed. Refresh before retrying.');
    }
    if(!settled.meta.changes){
-     try{await env.PROOFS.delete(key);await run(db,'DELETE FROM photo_proof_reservations WHERE storage_key=?',key)}catch{}
+     await releaseVerifiedAbsent(env,db,key)
      h.reject(409,'Proof access or allowance changed during upload');
    }
    return h.json({assetId:aid,bytes:data.byteLength},201);
