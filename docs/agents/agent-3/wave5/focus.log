@@ -1,0 +1,30 @@
+✔ PR #109 final verification: concurrent write count accuracy, mid-flight session revoke, concurrent idempotent race (8554.791924ms)
+✔ PR #109 final verification: D06 paid-order entitlement fence, IPv6/edge-dot rejection, D22 safe-integer guard (7041.495822ms)
+✔ Wave 3 D07: default-off invitation preservation, classification, and erasure-safe summary/CSV (7416.372483ms)
+✔ Wave 3 D06 + REQ-124: three distinct domain scopes, isolation, fallback, revocation, and append-only audit (7272.445835ms)
+✔ Wave 3 D22: overage approval expiry, cross-account cancel denial, append-only cancellation, and replay (3739.3011ms)
+✔ D06 hostname validation and plan eligibility enforce strict boundaries (1.798068ms)
+✔ D06 custom-domains lifecycle on native D1: collision prevention, TXT digest, suspension, removal, fallback (6917.835979ms)
+▶ optional actual RSVP handler: current publication, private guest scopes, immutable versions and atomic capacity on native D1/R2
+  ✔ off without approvals, wrong owner/origin, no bearer search and no guest authority (1275.109467ms)
+  ✔ owner config pinned public event; private event only in RSVP; per-household grants and credentials never listed (19900.348663ms)
+  ✔ native exact owner session ID fenced at statement time after revocation/expiry (9848.111259ms)
+  ✔ two simultaneous final places, distinct exact retry, conditional questions, companions and cancel (7635.776367ms)
+  ✔ new question version preserves old answer history; stale edit denied and new allowed (4628.950335ms)
+  ✔ grant edit hides old guest response, reserves places until explicit release; revoked/rotated capability denied (8674.820541ms)
+  ✔ actual statement-time deadline closes delayed request; old and new publication cannot mix (5113.932317ms)
+  ✔ actual owner session revocation denies later private owner reads (975.52433ms)
+✔ optional actual RSVP handler: current publication, private guest scopes, immutable versions and atomic capacity on native D1/R2 (71485.613233ms)
+✔ PR #103 finding 1-3: auth BEFORE receipt, caller role ignored, server-injected privacy operator, strict replay binding (11559.58108ms)
+✔ PR #103 finding 4-8: max version 50 revocation, atomic trigger rollback, PII-free tombstone, restore fence (13197.910638ms)
+✔ PR #103 finding 9: hardened D06 resolver (real schema + entitlement join) and D22 overage replay binding (10120.486229ms)
+✔ D07 csvCell neutralizes spreadsheet formula injection (1.419177ms)
+✔ D07 summary, owner-only CSV export, and accessible dashboard on native D1 (7507.912193ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94655.911069

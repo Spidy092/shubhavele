@@ -1,0 +1,27 @@
+✔ independently measured copied SQLite/object fixtures and replayed later denials pass only as evidence (612.318434ms)
+✔ cross-product binding reuse blocks individually valid evidence in all source and target directions (344.802392ms)
+✔ cross-product backup, target and cross-direction group alias reuse blocks (213.750196ms)
+✔ missing, duplicated, unknown product or incomplete per-product evidence fails closed (104.156251ms)
+✔ CLI exits nonzero on incomplete, alias-reused or malformed evidence without echoing raw references (720.843238ms)
+✔ verified final delta is fenced against a newly acknowledged upload during the switch; CAS rollback and restart keep acknowledged bytes (345.233615ms)
+✔ in-flight write to old generation never acknowledges; retry to selected store only once. Tombstone hides a stalled read and cannot be replayed into existence (232.057091ms)
+✔ damaged/partial alternate never takes traffic; existing full object is still delivered from the primary; retry repairs eligible bytes only (194.357034ms)
+✔ existing files and symlinks are never opened as a disposable journal; alternate and route are not interchangeable (56.976758ms)
+✔ actual Studio proof endpoint keeps route, exact content, grants and denials across real local R2 → SQLite → R2 read switches (5185.267954ms)
+✔ a subject withdraws: grants, links, cached previews and original/alternate delivery close immediately; shared source and another guest remain (669.063788ms)
+✔ stale backup with links/grants/caches replays against independent journal and cannot resurrect suppressed subject; source backup unchanged (373.194195ms)
+✔ asset takedown rejects all variants for all subjects even while deletion on hold; an expired file is swept only on explicit schedule (377.457671ms)
+✔ outdated, missing, wrong-scope and forked same-generation authority cannot open stale restores (319.859883ms)
+✔ explicit scoping, authorization, current release policy and strict synthetic-only metadata precede restore, suppression, delivery and sweep (175.117509ms)
+✔ A3-01 unset policy and exact review boundary (2.526385ms)
+✔ A3-02 restored publication, consent and role must still match (3.69822ms)
+✔ A3-03 no cross-service or cross-tenant suppression, receipt survives (6.207138ms)
+✔ A3-04 a support reference cannot replace current requester authority (0.326041ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8844.699125

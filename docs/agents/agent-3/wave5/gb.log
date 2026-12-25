@@ -1,0 +1,16 @@
+✔ optional SQLite migration reverses cleanly (6.108252ms)
+✔ closed by default, controlled delivery, validation and replay (3940.509367ms)
+✔ exact transitions, audit, stable public pages and restore barrier (3541.335206ms)
+✔ ownership revocation, unavailable, republished, expired and withdrawn (5854.200106ms)
+✔ D03 defaults to English until complete reviewed resources arrive (3.776969ms)
+✔ mobile keyboard, lost acknowledgement, moderation and revocation in Chromium (20044.163297ms)
+✔ replay a newer suppression feed over a pre-removal database snapshot (6867.141281ms)
+✔ #47 dedicated access D1 gates both methods and revokes a real scoped session (3445.363747ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 45588.143924

@@ -1,0 +1,14 @@
+✔ direct owner native publication: newer unpublish wins a late CAS and final entitlement read can stop a selected revision (6820.755971ms)
+✔ direct owner native publication: newer publish wins a late CAS and final entitlement read can stop a selected revision (6677.248699ms)
+✔ native owner-bound intent, concurrent transport, unchanged replay, exact session fence and legacy route (8304.807686ms)
+✔ ordinary customer native browser: catalogue/list recovery, unknown create outcome, reload/account switch and deliberate distinct creation (15553.841238ms)
+✔ native held A-list response followed by real B sign-in masks old view and never renders stale account records (9598.383973ms)
+✔ ordinary Naadu draft survives real interrupted account claim and later retry; previous-account values never remain visible on sign-out or different login (19923.231556ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71709.978317

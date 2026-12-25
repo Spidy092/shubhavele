@@ -1,0 +1,156 @@
+Ran 12 tests in 0.010s
+OK
+✔ independent layouts, clamps focus and excludes hidden boxes from a proof (33.922237ms)
+✔ proof requires each visible frame available; matches IDs, not duplicate filenames (6.163194ms)
+✔ reorder and captions remain private after freeze, no duplicate proof (10.351558ms)
+✔ approval and changes tied to exact spread + specific revision (26.290171ms)
+✔ portable review import checks bound revision, is atomic, rejects replay (9.304015ms)
+✔ photo transformations belong to the working frame and freeze independently (11.63078ms)
+✔ Family suggests without changing couple picks or approvals (6.752761ms)
+✔ Historic approved rows immutable; latest approval idempotent by selected set; duplicate filenames stable (3.407152ms)
+✔ Missing proofs cannot silently approve partial selections (0.820787ms)
+✔ Escapes CSV syntax and spreadsheet-active cells (20.69604ms)
+✔ Filter composes group and independent picks (2.670803ms)
+✔ Original filename spacing accepted, paths excluded; ceremony bounds (1.487571ms)
+✔ Optional exact target gates approval without limiting family suggestions and a changed note freezes a new version (7.166595ms)
+✔ Exact approved JSON preserves raw metadata, no unapproved rows or preview bytes (7.757996ms)
+✔ freezes the exact project and revision in asset order, preserving same-name originals (55.197154ms)
+✔ rejects unknown, duplicate selected, and duplicate input revision IDs (0.652573ms)
+✔ keeps unusual IDs and original paths as opaque exact strings (1.124264ms)
+✔ rejects malformed and missing revision metadata instead of importing partial records (0.300613ms)
+✔ compares exact revisions by IDs and flags changed metadata without changing membership (1.607832ms)
+✔ accepts an empty selection without losing its identity in the snapshot (0.384699ms)
+✔ quotes embedded separators and protects every field from spreadsheet formula interpretation (4.951278ms)
+✔ escapes embedded invisible Unicode but preserves it in exact round trips (3.855958ms)
+✔ treats each handoff metadata field as a material change for a selected stable ID (1.289763ms)
+✔ customer registry covers every catalogue theme and none of the separate demo-only routes (119.902867ms)
+✔ invalid template IDs, changes to pinned IDs, dates, times, maps, and section types fail closed (4.35481ms)
+✔ only explicit customer data appears, with untrusted text and attributes escaped (2.193704ms)
+✔ disabled sections are retained in a draft and remain absent from rendered content and guest media IDs (0.758182ms)
+✔ built-ins, custom text and image sections render; unsupported media paths are omitted (7.032583ms)
+✔ limits and the private-only untitled renderer option (0.485602ms)
+✔ the record sleeve accepts only the draft cover and links to readable details (1.737277ms)
+✔ Naadu stores each ceremony with its stable ID and named zone; guest markup only contains visible rows in order (23.086921ms)
+✔ amount parser performs exact paise conversion and refuses precision loss (2.399314ms)
+✔ missing credentials and non-sandbox config fail closed without remote calls (27.859545ms)
+✔ order uses one checkout, configured INR price and authorized immutable revision (110.767436ms)
+✔ provider timeout after create recovers by Cashfree idempotency and keeps one row (8.331247ms)
+✔ signature rejects JSON changed after signing; valid non-success does not grant (242.206311ms)
+✔ signed event still requires independently captured matching money (19.365084ms)
+✔ success batch has one capture, entitlement and durable publication, even on repeated webhook (33.493592ms)
+✔ a failure at publication batch write rolls back the capture, state and entitlement; retry repairs (44.049409ms)
+✔ scheduled and manual reconciliation can recover missed webhook (9.923866ms)
+✔ new checkout after confirmed expiry; late earlier capture cannot replace entitlement (88.798031ms)
+✔ concurrent checkout and duplicate webhook delivery still create exactly one durable job (27.080644ms)
+✔ webhook body is bounded before provider or database work (19.549662ms)
+✔ masked owner checkout can recover ambiguous paid order without a replacement (42.274916ms)
+✔ explicit resume does not reprice a confirmed expired order (14.214748ms)
+✔ a recent resume is not reported as a fresh manual provider check (17.632435ms)
+✔ one reconciliation retains every distinct matching capture while granting and publishing once (29.691646ms)
+✔ a reused primary payment reference never lets another capture settle a different order (42.428098ms)
+✔ companion capture evidence, one grant and one publish intent roll back together (17.313484ms)
+✔ slower ACTIVE resume cannot restore checkout after a termination request, even across another resume (16.472318ms)
+✔ lost creation response followed by a pending termination reserves original order without reprovisioning (67.105572ms)
+✔ changing the configured price never reprices an existing real application order; a new invitation can use the new configured quote (112.981091ms)
+✔ paid snapshot is served via a single live R2 read; private fields, auth and app DB are absent (335.086759ms)
+✔ republish preserves the URL and changes the ETag even for visually identical content (41.079697ms)
+✔ owner, paid entitlement, revision scope, and idempotency are checked at queue time (12.255567ms)
+✔ payment auto-job is tied to the exact entitled order and matching frozen revision (1.868024ms)
+✔ an already-eligible stale publisher cannot overwrite a newer publish (16.063231ms)
+✔ an already-eligible stale publisher cannot overwrite a unpublish (15.648617ms)
+✔ a successful R2 promotion with failed D1 recovers without a second render/write (15.259101ms)
+✔ a successful R2 promotion with failed R2 response recovers without a second render/write (11.715674ms)
+✔ an older D1 backup reconciles a newer tombstone without resurrecting the invitation (37.241957ms)
+✔ expiry invalidates conditional, HEAD and Range requests without an app lookup (15.757041ms)
+✔ republishing after older D1 restore retains the current paid expiration (188.632423ms)
+✔ unknown/corrupt storage fails-closed and corrupt generation is not replaced (212.723875ms)
+✔ targeted paid retry honors owner, backoff and exact generation without a new order (87.719496ms)
+✔ Phase 8 disk backup restore smoke preserves active bytes and a newer denial (203.195215ms)
+ℹ Two SQLite snapshots, two bucket inventories, and a paid invitation restored with no provider I/O.
+ℹ Synthetic dry-run elapsed ms: 199
+▶ REQ-089: signed-out guest receives static invitation details, never an attendance form or Studio workflow, for each v1 template
+  ✔ mysuru-royal (93.283155ms)
+  ✔ lotus-lights (5.490579ms)
+  ✔ mallige-morning (11.119276ms)
+  ✔ marigold-courtyard (5.317748ms)
+  ✔ petal-post (4.317973ms)
+  ✔ silk-and-kolam (4.486297ms)
+  ✔ emerald-arch (4.781791ms)
+  ✔ temple-doors (6.972015ms)
+  ✔ sealed-in-gold (87.9077ms)
+  ✔ peacock-hall-3d (69.206656ms)
+  ✔ naadu (75.512909ms)
+  ✔ woodland-birthday (32.875832ms)
+  ✔ nam-mane (20.895319ms)
+  ✔ little-moon (63.46847ms)
+  ✔ royal-nikah-emerald (13.096133ms)
+  ✔ kalyanam (4.834742ms)
+  ✔ deepa-muhurtham (3.309584ms)
+  ✔ chandni-mahal-3d (21.859611ms)
+  ✔ classic-ivory (18.947665ms)
+  ✔ rajdwar (9.255363ms)
+  ✔ blush-minimal (9.01746ms)
+  ✔ deepotsav (41.593069ms)
+  ✔ ivory-editorial (28.982167ms)
+  ✔ cinematic-night (17.573886ms)
+  ✔ thiruvathira (18.587073ms)
+  ✔ kankotri (15.005809ms)
+  ✔ panna (9.715311ms)
+  ✔ bengaluru-in-bloom (36.323944ms)
+  ✔ midnight-groove (13.862717ms)
+✔ REQ-089: signed-out guest receives static invitation details, never an attendance form or Studio workflow, for each v1 template (793.583496ms)
+ℹ tests 96
+ℹ suites 0
+ℹ pass 96
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3396.822977
+✔ reject missing cookie (103.351473ms)
+✔ reject unverified (6.658407ms)
+✔ reject wrong (3.427513ms)
+✔ reject expired (9.034666ms)
+✔ binding required (5.123567ms)
+✔ personal user lacks memberships (13.500242ms)
+✔ same actor sees only linked studio (27.89528ms)
+✔ client isolation across two studios (12.927038ms)
+✔ revoked user denied (1.080407ms)
+✔ membership is not operator access (0.701807ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 559.499523
+✔ default-off and real dispatch never call provider; complete real dossier is still held (4.44259ms)
+✔ separate code, detector/recognizer weight, training rights and other approvals cannot be missing (10.449217ms)
+✔ dossier hash binds exact config, weights, runtime, preprocessing, execution mode and version (0.768207ms)
+✔ expired, not-yet-valid, revoked and authority-failure approvals never invoke provider (1.293769ms)
+✔ candidate-only output is not release; a complete no-match remains candidate-only empty (2.609049ms)
+✔ foreign event, wrong generation, revoked consent or another profile holds prior to provider reading (3.063164ms)
+✔ late results after withdrawal or qualification revision are discarded, no partial IDs (6.85967ms)
+✔ incomplete coverage, foreign IDs, a wrong event response and raw payload are held (5.15977ms)
+✔ review changes between asynchronous authority reads hold before provider (1.784477ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 245.6818
+✔ all 29 old pinned outputs remain byte-identical to baseline 222bbc50 (61.872541ms)
+✔ release is explicit, default off, new invitation timestamp and template allowlist scoped; frozen version remains supported (5.096185ms)
+✔ every current layout has unique reachable visible targets, no private labels, empty sections omitted (20.12616ms)
+✔ reorder, hide, remove and duplicate titles safely update all navigation targets (3.033799ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 294.876312

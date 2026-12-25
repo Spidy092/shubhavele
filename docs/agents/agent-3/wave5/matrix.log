@@ -1,0 +1,105 @@
+✔ DEV-09 explicit booking manager API is narrowly gated, current-designation scoped and revocable (5885.391076ms)
+✔ DEV-09 proposed manager designation data is audited, owner-scoped, invalidated on loss and unmounted (7953.752285ms)
+✔ one client has two independent projects and multiple explicit, distinct invitation records (7251.817086ms)
+✔ exact receipt retry is stable while competing data cannot silently reinterpret it (6697.528604ms)
+✔ explicit origin and opaque receipt fields are required; no name or public URL mapping (2485.007941ms)
+✔ project-client tuple mismatch or missing project does not create a relationship (2489.552515ms)
+✔ simultaneous different receipts for the same tuple retain one exact record (2919.721931ms)
+✔ request, exact recorded receipt and withdrawal preserve original record and ordered immutable history (5950.411964ms)
+✔ rejection and cancellation preserve separate exact attempts with no recorded relationship (2378.118162ms)
+✔ direct project-created exact receipt and independent project and studio timelines (7973.15476ms)
+✔ duplicate events replay exactly; inconsistent predecessor, timestamps, receipt and shape cannot fork history (4643.84231ms)
+✖ business settings ledger enforces owner decisions, hard locks, scopes, immutability, replay, and atomic audit rollback (6009.982296ms)
+✔ native owner-bound intent, concurrent transport, unchanged replay, exact session fence and legacy route (10092.879463ms)
+✖ ordinary customer native browser: catalogue/list recovery, unknown create outcome, reload/account switch and deliberate distinct creation (8129.35373ms)
+✖ native held A-list response followed by real B sign-in masks old view and never renders stale account records (8919.795143ms)
+✔ ordinary verified requester submits and checks one private receipt; exact retry and scope (8848.005679ms)
+✔ local support gate defaults off without any case or event (7457.266575ms)
+✔ loopback TEST rehearsal recovers the exact private draft, preview and photo after account recovery (10806.827596ms)
+✖ ordinary Naadu draft survives real interrupted account claim and later retry; previous-account values never remain visible on sign-out or different login (3606.751199ms)
+✔ D03 locale registry launches en/kn/hi, extends safely, falls back cleanly, and flags pending fluent review (14.424956ms)
+✔ D10 retention policy never guesses duration, tracks all 5 copy classes, and blocks restore resurrection and cross-tenant records (1.38778ms)
+✔ D03 configured BCP-47 language tags match without case-sensitive duplicates (1.631968ms)
+✔ D03 business-settings adapter denies case-variant duplicate locale tags before persistence (191.387937ms)
+✔ D03 message result records both locale-resolution and approval fallback (0.45785ms)
+▶ case-only rights with real native password/TOTP proof and atomic D1 event audit
+  ✔ off, password-only, wrong actor and invalid input do not disclose or mutate case (1797.584818ms)
+  ✔ scope grants are exact per action and per case; read is audited and limited (2072.920949ms)
+  ✔ one revision winner under race and wrong-match supports only accountable studio referral (3619.468014ms)
+  ✔ case history is same-statement audited, ordered and minimal; empty, wrong case, metadata and mutation denied (2028.824858ms)
+  ✔ statement clock rejects delayed writes after grant, proof, or session expiry and audits actual execution time (1531.540269ms)
+  ✔ revoked case grant, newer grant than proof, revoked session, and collapsed audit storage fail closed (3853.201769ms)
+✔ case-only rights with real native password/TOTP proof and atomic D1 event audit (34147.762216ms)
+▶ same-app-D1 pricing drafts with actual proof and scopes, immutable history and racing writers
+  ✔ default-off, exact owner/session and separate scope (642.906149ms)
+  ✔ 12 exact approved rows are drafts; history and no exposure of unspecified terms (312.797987ms)
+  ✔ invalid limits, trial payable amount and fabricated terms fail without revisions (683.718128ms)
+  ✔ edits create a new immutable draft; replay is exact and never overwrites (686.970617ms)
+  ✔ parallel revision race has exactly one winner; original survives (193.294564ms)
+  ✔ audit failure rolls back edit and prevents private read (627.472448ms)
+  ✔ same statement rechecks session expiry, subject epoch, verified factor and receipt clocks (1287.645674ms)
+  ✔ separate edit revoke, scope epoch and full subject deactivation (913.918888ms)
+✔ same-app-D1 pricing drafts with actual proof and scopes, immutable history and racing writers (9670.060965ms)
+▶ optional private invitation uses native password verification, access revocation, scoped proof and fail-closed delivery
+  ✔ locked invitation returns neutral page; old ETag, HEAD/range, provider host and unrelated assets cannot reveal secrets (168.855298ms)
+  ✔ cross-origin login denied, password never returned or recorded, native correct password mints scoped secure opaque cookie (440.819663ms)
+  ✔ cookie is exact-site scoped, private metadata/cache headers, exact approved derivative only and no guest-photo access (289.445804ms)
+  ✔ distributed D1 attempt gate limits wrong passwords, and short approved session expires on database time (1104.774008ms)
+  ✔ link-to-password transition closes previously controlled bytes, revoked session denies, stale R2 generation and unpublish cannot reopen (1604.705352ms)
+  ✔ revocation while fetching R2 cancels response and never sends the previous private bytes (390.772543ms)
+✔ optional private invitation uses native password verification, access revocation, scoped proof and fail-closed delivery (6858.441515ms)
+✔ normal native publication creates one exact archive and live snapshot (2729.876265ms)
+✔ a lost D1 acknowledgement recovers only the unchanged archived artifact (2494.079293ms)
+✔ same-generation live bytes with a new self-consistent digest do not recover against different immutable history (2276.711326ms)
+✔ missing same-generation archive keeps recovery unresolved, with current live object intact (2327.431906ms)
+✔ newer tombstone wins even if superseded old history is absent; late retry cannot restore access (3134.953625ms)
+✔ mismatched recorded public ID blocks same-generation restore and both queue actions without remapping (2300.728166ms)
+✔ mismatched recorded public ID cannot be silently remapped even to a newer tombstone; correct older mapping still reconciles (1721.326507ms)
+✔ known same-generation history missing holds actual owner publication status and permanent QR, not independent guest bytes (3152.315716ms)
+✔ known same-generation history conflict holds actual owner publication status and permanent QR, not independent guest bytes (2935.031181ms)
+✔ known history hold survives an actual running lease and unrelated infrastructure error until exact history is verified (3236.219757ms)
+✔ known history hold survives a newer queued withdrawal until actual R2 tombstone and remains recorded for superseded job (2173.907654ms)
+✔ known history malformed fails owner status and QR closed without changing live bytes (2409.094762ms)
+✔ known history unavailable fails owner status and QR closed without changing live bytes (2368.257171ms)
+✔ known history hold survives a newer queued publication and only actual newer valid live promotion can certify the link (2412.680456ms)
+✔ local workerd: separate worker/bindings, real D1 SQL and R2 conditional operations (1592.398418ms)
+✔ existing funded guest URL, exact R2 ETag and purchased expiry survive actual Studio membership lapse; no fake Studio purchase (11715.408119ms)
+✔ already funded unactivated site needs explicit independent scope and exact term; records only private intent, no payment or publication job (8015.452588ms)
+✔ missing capture/entitlement, wrong amount, unverified payer, missing independent evidence, stale snapshot, deadline and term mismatch all hold (14587.681708ms)
+✔ current live observation or pending job cannot be replaced; compromised authority revoked between read and write fails atomically (5916.09484ms)
+✔ unknown existing R2 object blocks restored D1 continuity, and storage error fails closed (3334.698916ms)
+✔ two exact authorities race for one site: one effective intent, no duplicate publication or charge (4552.983799ms)
+✔ trial requests require literal trusted verification and enablement flags (678.896458ms)
+✔ malformed identity, timestamps and configured limits are denied before persistence (1156.139082ms)
+✔ invalid or absent reviewer attribution cannot activate a pending trial (5390.198063ms)
+✔ malformed trial activation limit or expiry fails without mutating pending request (1915.678498ms)
+✔ valid synthetic trial stays pending until one review wins; no production access (1166.387213ms)
+✔ seat capacity requires measured nonnegative integer usage and a positive integer request (1.0497ms)
+✔ applicant status uses exact persisted expiry without mutating custody or revealing reviewer details (4985.687446ms)
+✔ activation cannot precede the pending trial creation timestamp (1281.248125ms)
+✔ malformed receipt clocks are denied before writing (4102.826873ms)
+✔ receipt chronology preserves pending and acknowledged state on clock rollback (4284.594731ms)
+✔ four approved intake categories remain distinct, receipts never promise charges or deadlines (4231.345184ms)
+✔ malformed historical receipt timestamps never render as valid status or get silently repaired (1259.635671ms)
+ℹ tests 80
+ℹ suites 0
+ℹ pass 76
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 154745.793839
+✖ failing tests:
+test at tests/business-settings.workerd.test.mjs:77:1
+✖ business settings ledger enforces owner decisions, hard locks, scopes, immutability, replay, and atomic audit rollback (6009.982296ms)
+    actual: 21,
+    expected: 18,
+test at tests/customer-create-intent.workerd.test.mjs:34:1
+✖ ordinary customer native browser: catalogue/list recovery, unknown create outcome, reload/account switch and deliberate distinct creation (8129.35373ms)
+  browserType.launch: Executable doesn't exist at /tmp/a3/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
+test at tests/customer-create-intent.workerd.test.mjs:58:1
+✖ native held A-list response followed by real B sign-in masks old view and never renders stale account records (8919.795143ms)
+  browserType.launch: Executable doesn't exist at /tmp/a3/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
+test at tests/guest-pending-account-recovery.workerd.test.mjs:13:1
+✖ ordinary Naadu draft survives real interrupted account claim and later retry; previous-account values never remain visible on sign-out or different login (3606.751199ms)
+  browserType.launch: Executable doesn't exist at /tmp/a3/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell

@@ -1,0 +1,10 @@
+✔ A3-05 missing policy stays closed (26.379801ms)
+✔ A3-06 independent checkpoint, interruption, moderation, withdrawal and separation (10944.218039ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11885.576656
