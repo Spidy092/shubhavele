@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
-import {recordProjectInvitationAssociation,listRecordedProjectInvitationAssociations} from '../project-invitation-association-fixture.mjs';
+import {recordProjectInvitationAssociation,listRecordedProjectInvitationAssociations,appendProjectInvitationAssociationEvent,listRecordedProjectInvitationAssociationLifecycles} from '../project-invitation-association-fixture.mjs';
 
 async function apply(db, file){
  let statement='',trigger=false;
@@ -85,4 +85,82 @@ test('simultaneous different receipts for the same tuple retain one exact record
  const winner=pair.find(x=>x.ok).record;
  assert.deepEqual(await list(db,a),{ok:true,records:[winner]});
  assert.equal(await count(db),1);
+});
+
+const event=(extra={})=>({ ...scope(input()), invitationId:input().invitationId,
+ origin:'customer-approved-existing',associationRef:'fixture-attempt-one',eventRef:'fixture-request-one',
+ status:'requested',previousEventRef:null,recordedAt:1000,...extra });
+const append=(db,e)=>appendProjectInvitationAssociationEvent(db,e);
+const history=(db,e)=>listRecordedProjectInvitationAssociationLifecycles(db,scope(e));
+const observed=(e,extra={})=>({ ...e, previousEventRef:e.eventRef, recordedAt:e.recordedAt+1,...extra });
+const exactRecord=e=>({ ...scope(e),invitationId:e.invitationId,origin:e.origin,receiptRef:e.eventRef,receiptRecordedAt:e.recordedAt });
+const eventCount=async db=>(await db.prepare('SELECT COUNT(*) AS n FROM fixture_project_invitation_association_events').first()).n;
+const ec={ok:false,error:'association_event_conflict'};
+const ei={ok:false,error:'invalid_association_event'};
+
+test('request, exact recorded receipt and withdrawal preserve original record and ordered immutable history',async t=>{
+ const db=await fixture(t), request=event(), recorded=observed(request,{eventRef:'fixture-approved-one',status:'recorded'}),
+ withdrawn=observed(recorded,{eventRef:'fixture-withdraw-one',status:'withdrawn'});
+ const before=await Promise.all(['photo_studios','photo_clients','photo_projects','photo_galleries'].map(table=>records(db,table)));
+ assert.deepEqual(await append(db,request),{ok:true,replayed:false,event:request});
+ assert.deepEqual(await append(db,recorded),ec); // a status label is not a recorded receipt
+ assert.deepEqual(await recordProjectInvitationAssociation(db,exactRecord(recorded)),{ok:true,replayed:false,record:exactRecord(recorded)});
+ for(const e of [recorded,withdrawn])assert.deepEqual(await append(db,e),{ok:true,replayed:false,event:e});
+ assert.deepEqual(await append(db,recorded),{ok:true,replayed:true,event:recorded});
+ assert.deepEqual(await append(db,withdrawn),{ok:true,replayed:true,event:withdrawn});
+ assert.deepEqual(await history(db,request),{ok:true,lifecycles:[{
+  associationRef:request.associationRef,invitationId:request.invitationId,origin:request.origin,
+  observedStatus:'withdrawn',history:[request,recorded,withdrawn]
+ }]});
+ assert.deepEqual(await list(db,request),{ok:true,records:[exactRecord(recorded)]}); // historical, not eligible
+ assert.equal(await eventCount(db),3);
+ await assert.rejects(db.prepare("UPDATE fixture_project_invitation_association_events SET status='recorded' WHERE event_ref=?").bind(withdrawn.eventRef).run(),/immutable/);
+ await assert.rejects(db.prepare('DELETE FROM fixture_project_invitation_association_events WHERE event_ref=?').bind(withdrawn.eventRef).run(),/immutable/);
+ assert.deepEqual(await Promise.all(['photo_studios','photo_clients','photo_projects','photo_galleries'].map(table=>records(db,table))),before);
+});
+
+test('rejection and cancellation preserve separate exact attempts with no recorded relationship',async t=>{
+ const db=await fixture(t), a=event(), b=event({associationRef:'fixture-attempt-two',eventRef:'fixture-request-two',invitationId:'fixture-invitation-two'});
+ const rejected=observed(a,{eventRef:'fixture-rejected',status:'rejected'}),
+ canceled=observed(b,{eventRef:'fixture-canceled',status:'canceled'});
+ for(const e of [a,b,rejected,canceled])assert.deepEqual(await append(db,e),{ok:true,replayed:false,event:e});
+ assert.deepEqual((await history(db,a)).lifecycles.map(x=>[x.associationRef,x.invitationId,x.observedStatus,x.history.length]),
+ [[a.associationRef,a.invitationId,'rejected',2],[b.associationRef,b.invitationId,'canceled',2]]);
+ assert.deepEqual(await append(db,observed(rejected,{eventRef:'fixture-late-record',status:'recorded'})),ec);
+ assert.deepEqual(await append(db,observed(canceled,{eventRef:'fixture-late-withdraw',status:'withdrawn'})),ec);
+ assert.equal(await count(db),0);assert.equal(await eventCount(db),4);
+});
+
+test('direct project-created exact receipt and independent project and studio timelines',async t=>{
+ const db=await fixture(t), a=event({origin:'project-created',status:'recorded',eventRef:'fixture-created'}),
+ b=event({projectId:'fixture-project-b',associationRef:'fixture-attempt-two',eventRef:'fixture-request-two'}),
+ c=event({studioId:'fixture-studio-b',clientId:'fixture-client-c',projectId:'fixture-project-d',associationRef:'fixture-attempt-three',eventRef:'fixture-request-three'});
+ assert.deepEqual(await append(db,a),ec);
+ assert.equal((await recordProjectInvitationAssociation(db,exactRecord(a))).ok,true);
+ for(const e of [a,b,c])assert.deepEqual(await append(db,e),{ok:true,replayed:false,event:e});
+ for(const e of [a,b,c])assert.deepEqual((await history(db,e)).lifecycles.map(x=>x.history),[[e]]);
+ assert.deepEqual((await history(db,event({clientId:'fixture-client-b',projectId:'fixture-project-c'}))).lifecycles,[]);
+ assert.deepEqual(await append(db,observed(a,{studioId:c.studioId,clientId:c.clientId,projectId:c.projectId,eventRef:'fixture-wrong-tuple',status:'withdrawn'})),ec);
+});
+
+test('duplicate events replay exactly; inconsistent predecessor, timestamps, receipt and shape cannot fork history',async t=>{
+ const db=await fixture(t), a=event();
+ const pair=await Promise.all([append(db,a),append(db,a)]);
+ assert.deepEqual(pair.map(x=>x.replayed).sort(),[false,true]);
+ assert.ok(pair.every(x=>x.ok&&JSON.stringify(x.event)===JSON.stringify(a)));
+ for(const e of [event({eventRef:'fixture-competing-root'}),event({recordedAt:1001}),event({projectId:'fixture-project-b'}),
+  observed(a,{eventRef:'fixture-backdated',status:'canceled',recordedAt:999}),
+  observed(a,{eventRef:'fixture-foreign',associationRef:'fixture-other-assoc',status:'canceled'}),
+  observed(a,{eventRef:'fixture-other-site',invitationId:'fixture-other-site',status:'canceled'}),
+  observed(a,{eventRef:'fixture-missing',previousEventRef:'fixture-missing-prev',status:'canceled'})])assert.deepEqual(await append(db,e),ec);
+ for(const e of [event({eventRef:'https://example.invalid/ref'}),event({status:'approved'}),event({recordedAt:-1}),event({previousEventRef:a.eventRef}),{...a,ownerSubject:'fictional'}])assert.deepEqual(await append(db,e),ei);
+ const results=await Promise.all([
+  append(db,observed(a,{eventRef:'fixture-rejected',status:'rejected'})),
+  append(db,observed(a,{eventRef:'fixture-canceled',status:'canceled'}))
+ ]);
+ assert.equal(results.filter(x=>x.ok).length,1);assert.equal(results.filter(x=>x.error===ec.error).length,1);
+ const winner=results.find(x=>x.ok).event;
+ assert.deepEqual((await history(db,a)).lifecycles[0].history,[a,winner]);
+ assert.deepEqual(await append(db,winner),{ok:true,replayed:true,event:winner});
+ assert.equal(await eventCount(db),2);
 });
