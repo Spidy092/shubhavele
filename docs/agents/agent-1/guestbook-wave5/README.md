@@ -46,3 +46,5 @@ Implementation commit `f935539916d431967f0e81c6bd6017253e2cfe72`. Final focused 
 Both main and the integration worktree passed 113/114 customer tests with zero skips. The sole difference from the expected list at tests/application.test.mjs line 219 was the same additional invitationCreateIntentVersion key. Agent 2 owns that assertion. The earlier TypeScript errors were absent after #183. No change to customer-support-client.
 
 Independent review of the ten captures found no clipping or missing glyphs and identified a focus contrast issue. The offset outline now uses the panel ink. Keyboard focus was checked again in Chromium. Impeccable source scans of both guestbook UI directories returned empty arrays. Rendered scans of both serialized panel fixtures at 390 and 1440 flagged only the existing cream palette. Set GB_AUDIT to an existing local directory to regenerate the synthetic HTML snapshots. No static template or brand redesign.
+
+Final Astro check across 811 files returned zero errors, zero warnings and 165 hints. See the [full Chromium comparison and test names](browser.md) for both 497-test runs and the separate 8/8 serial retest.
