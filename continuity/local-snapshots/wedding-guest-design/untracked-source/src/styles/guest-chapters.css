@@ -1,0 +1,21 @@
+.invitation .chapter-programme {position:relative;max-width:1050px;margin-inline:auto;text-align:center}
+.invitation .programme-label{margin:0;font:800 .78rem/1.4 var(--label);letter-spacing:.15em;text-transform:uppercase}
+.invitation .chapter-programme .time-zone{margin:.25rem 0 0;color:inherit;font-size:.76rem}
+.invitation .chapter-programme .journey{list-style:none;padding:0;margin:26px auto 0;display:grid;grid-template-columns:repeat(var(--stops),minmax(0,1fr));gap:clamp(12px,3vw,42px);position:relative}
+.invitation .chapter-programme .journey li{display:grid;align-content:start;justify-items:center;gap:6px;position:relative;min-width:0;padding:0;background:none;border:0}
+.invitation .chapter-programme .journey time{font:800 .96rem/1.3 var(--label);white-space:nowrap}
+.invitation .chapter-programme .point{display:grid;place-items:center;position:relative;z-index:1}
+.invitation .chapter-programme .station-name{overflow-wrap:anywhere;text-wrap:balance}
+.invitation .chapter-programme .stop-details{width:100%;max-width:27ch;font-size:.82rem}
+.invitation .chapter-programme .stop-details summary{display:inline-flex;align-items:center;justify-content:center;gap:.35em;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.invitation .chapter-programme .stop-details summary::after{content:'+'}
+.invitation .chapter-programme .stop-details[open] summary::after{content:'−'}
+.invitation .chapter-programme .stop-details div{padding:8px 0;border-block:1px solid}
+.invitation .chapter-programme .stop-details a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px}
+.invitation .programme-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.invitation .guest-links{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 22px}
+.invitation .guest-links a,.invitation .guest-links button{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+@media(max-width:620px){.invitation .chapter-programme .journey{grid-template-columns:1fr}}
+.invitation .chapter-programme .journey li{grid-template-columns:minmax(0,1fr)}
+.invitation .chapter-programme .journey li{grid-auto-flow:row}
+.invitation :is(.palace-light,.floating-lotus) .chapter-status:empty,.invitation .chapter-status:empty{display:none}

@@ -1,0 +1,49 @@
+{
+  "id": "mallige-morning",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Mallige Morning",
+  "occasion": "Wedding",
+  "title": "Kavya & Rohan",
+  "subtitle": "Jasmine in the morning light",
+  "date": "2027-03-07T08:30:00+05:30",
+  "city": "Bengaluru, Karnataka",
+  "venue": "Lalbagh Botanical Garden, Bengaluru",
+  "description": "Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony.",
+  "scene": "With love",
+  "art": {
+    "src": "/art/mallige-morning.webp",
+    "alt": "Ivory jasmine and a brass lamp frame a cream stationery panel on a teak verandah"
+  },
+  "opening": {
+    "type": "jasmine",
+    "label": "Part the jasmine",
+    "duration": 1000
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:30",
+      "label": "Coffee & welcome",
+      "id": "event-1"
+    },
+    {
+      "time": "09:30",
+      "label": "Wedding ceremony",
+      "id": "event-2"
+    },
+    {
+      "time": "11:30",
+      "label": "Lunch",
+      "id": "event-3"
+    }
+  ]
+}

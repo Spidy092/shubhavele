@@ -1,0 +1,49 @@
+{
+  "id": "mandapa-bells",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Mandapa Bells",
+  "occasion": "Wedding",
+  "title": "Aditi & Kiran",
+  "subtitle": "A morning beneath the temple bells",
+  "date": "2027-06-06T08:30:00+05:30",
+  "city": "Mysuru, Karnataka",
+  "venue": "A fictional wedding courtyard in Mysuru",
+  "description": "Marigolds, warm stone, and coffee with our families. Join us in the courtyard for our wedding morning.",
+  "scene": "The temple courtyard",
+  "art": {
+    "src": "/art/mandapa-bells.webp",
+    "alt": "Sunlight enters a granite temple courtyard framed by floral stone carvings, marigolds and brass lamps"
+  },
+  "opening": {
+    "type": "thread",
+    "label": "Cut the silk thread",
+    "duration": 1100
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "id": "event-1",
+      "time": "08:30",
+      "label": "Welcome coffee"
+    },
+    {
+      "id": "event-2",
+      "time": "09:30",
+      "label": "Wedding ceremony"
+    },
+    {
+      "id": "event-3",
+      "time": "11:30",
+      "label": "Lunch"
+    }
+  ]
+}

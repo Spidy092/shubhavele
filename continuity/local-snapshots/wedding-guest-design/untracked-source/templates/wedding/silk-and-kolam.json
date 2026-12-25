@@ -1,0 +1,49 @@
+{
+  "id": "silk-and-kolam",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Silk & Kolam",
+  "occasion": "Wedding",
+  "title": "Meera & Karthik",
+  "subtitle": "Drawn with love at the doorstep",
+  "date": "2027-05-09T08:00:00+05:30",
+  "city": "Chennai, Tamil Nadu",
+  "venue": "DakshinaChitra Heritage Museum, Chennai",
+  "description": "Look for the white design at the doorstep. Beyond it there’ll be breakfast, family, and a morning we’ll always remember.",
+  "scene": "The wedding doorstep",
+  "art": {
+    "src": "/art/silk-and-kolam.webp",
+    "alt": "A white kolam on terracotta tiles beside folded wine-coloured silk"
+  },
+  "opening": {
+    "type": "kolam",
+    "label": "Trace the kolam",
+    "duration": 1000
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "08:00",
+      "label": "Breakfast & welcome",
+      "id": "event-1"
+    },
+    {
+      "time": "09:30",
+      "label": "Wedding ceremony",
+      "id": "event-2"
+    },
+    {
+      "time": "11:30",
+      "label": "Lunch",
+      "id": "event-3"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "petal-post",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Petal Post",
+  "occasion": "Wedding",
+  "title": "Naina & Vihaan",
+  "subtitle": "A little love letter for you",
+  "date": "2027-04-11T15:30:00+05:30",
+  "city": "Pune, Maharashtra",
+  "venue": "Empress Botanical Garden, Pune",
+  "description": "We tucked our happiest news into this little letter. Come spend the afternoon with us as we say our vows.",
+  "scene": "A letter sealed with love",
+  "art": {
+    "src": "/art/petal-post.webp",
+    "alt": "A rose-coloured cloth envelope with a wax seal and scattered petals"
+  },
+  "opening": {
+    "type": "envelope",
+    "label": "Unseal the letter",
+    "duration": 1000
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "11:00",
+      "label": "Haldi",
+      "date": "2027-04-10T11:00:00+05:30",
+      "dress": "Yellow or ivory",
+      "note": "A sunny morning with our families.",
+      "id": "event-1"
+    },
+    {
+      "time": "17:00",
+      "label": "Mehendi & Sangeet",
+      "date": "2027-04-10T17:00:00+05:30",
+      "dress": "Colourful festive wear",
+      "note": "Mehendi first, then music and dancing.",
+      "id": "event-2"
+    },
+    {
+      "time": "15:30",
+      "label": "Welcome tea",
+      "id": "event-3"
+    },
+    {
+      "time": "16:30",
+      "label": "Wedding ceremony",
+      "dress": "Traditional festive wear",
+      "note": "Join us in the garden for the ceremony.",
+      "id": "event-4"
+    },
+    {
+      "time": "18:00",
+      "label": "Dinner",
+      "id": "event-5"
+    }
+  ],
+  "reveal": {
+    "note": "We’re saving you a seat under the flowers. Come early, have chai with us, and stay for the dancing. With love, both our families.",
+    "art": {
+      "src": "/art/petal-post-couple.webp",
+      "alt": "Naina and Vihaan smiling together in a garden"
+    }
+  }
+}

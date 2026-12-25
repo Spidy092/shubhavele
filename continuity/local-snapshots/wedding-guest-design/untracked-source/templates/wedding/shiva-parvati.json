@@ -1,0 +1,49 @@
+{
+  "id": "shiva-parvati",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Shiva & Parvati",
+  "occasion": "Wedding",
+  "title": "Gauri & Arjun",
+  "subtitle": "A wedding by the light of a diya",
+  "date": "2027-06-20T09:00:00+05:30",
+  "city": "Dehradun, Uttarakhand",
+  "venue": "A fictional wedding garden in Dehradun",
+  "description": "With our families beside us, we invite you to share a quiet morning and celebrate our wedding.",
+  "scene": "Shiva and Parvati",
+  "art": {
+    "src": "/art/shiva-parvati.webp",
+    "alt": "A devotional painting of Shiva and Parvati seated together with the Himalayas in the distance"
+  },
+  "opening": {
+    "type": "devotion",
+    "label": "Light the diya",
+    "duration": 1100
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "id": "event-1",
+      "time": "09:00",
+      "label": "Welcome"
+    },
+    {
+      "id": "event-2",
+      "time": "10:00",
+      "label": "Wedding ceremony"
+    },
+    {
+      "id": "event-3",
+      "time": "12:00",
+      "label": "Lunch"
+    }
+  ]
+}

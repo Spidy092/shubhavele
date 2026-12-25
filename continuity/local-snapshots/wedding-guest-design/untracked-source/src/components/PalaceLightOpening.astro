@@ -1,0 +1,35 @@
+---
+import BrandLogo from './BrandLogo.astro';
+import { formatDate, type Template } from '../lib/templates';
+const { template } = Astro.props as { template: Template };
+const { title, date, city, name, occasion } = template;
+const names = title.split(' & ');
+
+---
+<div class="palace-scroll-line" data-palace-progress aria-hidden="true"></div>
+<header class="cover vp" id="opening-scene" data-palace-cover aria-labelledby="invite-title">
+  <figure class="cover-photo"><img src="/art/mysuru-palace-light.webp" srcset="/art/mysuru-palace-light-mobile.webp 760w, /art/mysuru-palace-light.webp 1536w" sizes="100vw" alt="" width="1536" height="1024" fetchpriority="high" draggable="false" /></figure>
+  <span class="wash" aria-hidden="true"></span><span class="border" aria-hidden="true"></span><div class="doors" aria-hidden="true"><span class="door left"></span><span class="door right"></span></div>
+  <div class="top">
+    <BrandLogo lightSurface compact />
+    <nav aria-label="Invitation navigation">
+      <a href="#details" data-palace-jump>Wedding programme <span aria-hidden="true">↓</span></a>
+      <a href="#rsvp" data-palace-jump>RSVP</a>
+    </nav>
+  </div>
+  <div class="hero-main">
+    <p class="eyebrow">{name} · {occasion} invitation</p>
+    <h1 id="invite-title" data-event-title>{names.length === 2 ? <>{names[0]} <span>&amp;</span> {names[1]}</> : title}</h1>
+    <p class="date-line"><time datetime={date} data-event-date>{formatDate(date)}</time></p>
+    <p class="city">{city}</p>
+    <div class="actions">
+      <button class="button" data-palace-open type="button" aria-controls="welcome" hidden>Open the doors</button>
+      <a class="scroll-next" href="#details" data-palace-jump>Event details <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+  <p class="foot-cue" data-palace-hint hidden>Swipe or drag the doors sideways.</p>
+</header>
+<script>
+  import { wirePalaceLight } from '../lib/palace-light';
+  document.querySelectorAll<HTMLElement>('[data-palace-light]').forEach(wirePalaceLight);
+</script>

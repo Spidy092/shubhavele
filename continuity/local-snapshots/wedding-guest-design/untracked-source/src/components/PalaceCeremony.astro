@@ -1,0 +1,21 @@
+---
+import { formatTime, weddingEvents, type Template } from '../lib/templates';
+const { template } = Astro.props as { template: Template };
+const ceremony = weddingEvents(template).find(event => event.id === 'event-2');
+const ceremonyTime = ceremony ? formatTime(ceremony.time) : '';
+const venue = ceremony?.venue ?? '';
+const inheritsVenue = !template.schedule.find(event => event.id === ceremony?.id)?.venue;
+---
+<section class="scratch-scene" id="courtyard" aria-labelledby="scratch-title">
+  <div class="scene-action">
+    <p class="eyebrow">The ceremony</p><h2 id="scratch-title" tabindex="-1">Under the arch</h2>
+    {ceremony && <>
+      <div class="place-card" data-palace-card>
+        <div class="secret" id="ceremony-detail"><span class="stamp-label">{ceremony.label}</span><strong><time datetime={ceremony.date}>{ceremonyTime} IST</time></strong><span data-palace-venue={inheritsVenue ? '' : undefined}>{venue}</span></div>
+        <canvas class="foil" data-palace-foil aria-hidden="true" hidden></canvas>
+      </div>
+      <div class="card-controls"><button data-palace-reveal class="quiet" type="button" aria-controls="ceremony-detail" hidden>Reveal without scratching</button><a class="quiet" href="#details" data-palace-jump>Full programme <span aria-hidden="true">↓</span></a></div>
+      <p class="palace-sr" data-palace-scratch-status role="status"></p>
+    </>}
+  </div>
+</section>

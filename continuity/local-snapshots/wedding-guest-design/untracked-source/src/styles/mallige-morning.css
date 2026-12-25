@@ -1,0 +1,206 @@
+@font-face{font-family:Fraunces;src:url("/fonts/mallige/fraunces-latin.woff2") format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Karla;src:url("/fonts/mallige/karla-latin.woff2") format('woff2');font-weight:400 700;font-display:swap}
+.mallige-morning{--dark:#182b17;--leaf:#2f4a29;--lime:#e2e7a5;--linen:#f6f0da;--serif:Fraunces,Georgia,serif;--sans:Karla,system-ui,sans-serif}
+.mallige-morning *{box-sizing:border-box}
+.mallige-morning{margin:0;color:var(--dark);background:var(--linen);font:600 1rem/1.48 var(--sans)}
+.mallige-morning h1,.mallige-morning h2,.mallige-morning h3,.mallige-morning p,.mallige-morning figure{margin:0}
+.mallige-morning h1,.mallige-morning h2,.mallige-morning h3{font-family:var(--serif);font-weight:600;letter-spacing:-.055em;line-height:.95}
+.mallige-morning a{color:inherit;text-underline-offset:4px}
+.mallige-morning button,.mallige-morning input{font:inherit}
+.mallige-morning button{cursor:pointer}
+.mallige-morning [hidden]{display:none!important}
+.mallige-morning :focus-visible{outline:2px solid currentColor;outline-offset:5px}
+.mallige-morning h2:focus:not(:focus-visible){outline:none}
+.mallige-morning .small{font-size:.79rem;font-weight:700;text-transform:uppercase;letter-spacing:.14em}
+.mallige-morning .wrap{width:min(calc(100% - 42px),1100px);margin:auto}
+.mallige-morning .hero{position:relative;min-height:100svh;background:repeating-linear-gradient(94deg,#ffffff05 0px 1px,transparent 1px 5px),radial-gradient(ellipse at 75% 36%,#425d35 0,#2b4328 42%,#1d321d 87%);color:#fff6d4;isolation:isolate;overflow:hidden}
+.mallige-morning .hero .wrap{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:inherit}
+.mallige-morning .mast{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #f0e3b266;padding:10px 0}
+.mallige-morning .mast a,.mallige-morning .hero-controls a,.mallige-morning .hero-controls button{display:inline-flex;align-items:center;min-height:44px}
+.mallige-morning .mast a{font-size:.86rem}
+.mallige-morning .spine{position:absolute;z-index:-1;inset:60px 2% 0 auto;width:min(68%,560px);height:calc(100% - 58px);overflow:visible;filter:drop-shadow(3px 9px 6px #0e1d10a8);pointer-events:none;transform:translateX(var(--pull,0px));transition:transform .56s cubic-bezier(.2,.7,.2,1),opacity .55s ease}
+.mallige-morning .hero.pulling .spine{transition:none}
+.mallige-morning .hero.unthreaded .spine{transform:translateX(36%);opacity:.52}
+.mallige-morning .stem{stroke:#b5ac6d;stroke-width:5;fill:none}
+.mallige-morning .leaf{fill:#74904f;stroke:#bac080;stroke-width:1}
+.mallige-morning .flower{fill:#fff3cf;stroke:#c5ae77;stroke-width:.75}
+.mallige-morning .title-block{align-self:center;padding:clamp(42px,10vh,132px) 0 28px;text-align:start}
+.mallige-morning .title-block .small{color:#e7e8a6}
+.mallige-morning .title-block h1{font-size:clamp(4.1rem,12vw,11rem);margin:13px 0 17px;max-width:8ch;text-shadow:0 3px 16px #14251485}
+.mallige-morning .title-block h1 em{font-style:normal;font-size:.48em;color:#ecdb92}
+.mallige-morning .title-block .date{font-weight:700}
+.mallige-morning .hero-controls{align-self:end;padding:6px 0 23px;display:flex;gap:6px 15px;align-items:center;flex-wrap:wrap}
+.mallige-morning .hero-controls button{touch-action:pan-y;background:#ecedb5;color:#22361c;padding:6px 13px;border:1px solid #f8efcc;border-radius:2rem;gap:10px}
+.mallige-morning .hero-controls button span{font-size:1.2em}
+.mallige-morning .hero-controls a{padding:3px 0}
+.mallige-morning .place{background:#f8efd6;padding:clamp(35px,7vw,82px) 0}
+.mallige-morning .place .wrap{border-left:2px solid #627d4e;padding-left:clamp(12px,3vw,32px)}
+.mallige-morning .place h2{font-size:clamp(2rem,5vw,4.2rem);max-width:22ch}
+.mallige-morning .links{display:flex;flex-wrap:wrap;gap:7px 20px}
+.mallige-morning .links a{min-height:44px;display:inline-flex;align-items:center}
+.mallige-morning .reply{background:#2c4427;color:#fff4d7;padding:clamp(35px,7vw,85px) 0}
+.mallige-morning .reply .wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px 52px}
+.mallige-morning .reply form{max-width:400px;color:#fff4d7}
+.mallige-morning .reply p{max-width:38ch}
+.mallige-morning .reply fieldset{border:0;padding:0;margin:0 0 10px}
+.mallige-morning .reply label{display:inline-flex;gap:7px;align-items:center;min-height:44px;margin-right:14px}
+.mallige-morning .reply button{min-height:44px;border:0;border-radius:2rem;background:#e8e9ab;color:#21371c;padding:7px 16px}
+.mallige-morning .reply [role=status]{margin-top:10px}
+@media(max-width:690px){.mallige-morning .spine{width:72%;right:-9%;opacity:.83}
+.mallige-morning .title-block h1{font-size:clamp(4rem,16vw,6.25rem);max-width:7ch}
+.mallige-morning .place h2{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){.mallige-morning .hero .spine{transition:none!important;transform:none!important}
+}
+.mallige-morning .sunprint{--grove:#233b27;--mark:#68805a;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 82%,#efe5a5 0,transparent 63%),repeating-linear-gradient(98deg,#7482560a 0 1px,transparent 1px 5px),#e7eac1;color:#203621;padding:clamp(36px,7vw,90px) 0 clamp(26px,5vw,60px)}
+.mallige-morning .sunprint .wrap{width:min(calc(100% - 36px),1040px)}
+.mallige-morning .sun-heading{display:grid;grid-template-columns:1fr minmax(20ch,33ch);align-items:end;gap:15px 46px}
+.mallige-morning .sun-heading h2{font-size:clamp(3.05rem,7.3vw,6.55rem);margin:5px 0 0;line-height:.9;max-width:12ch;text-wrap:balance}
+.mallige-morning .sun-heading .salutation{font-size:clamp(.92rem,1.6vw,1.12rem);text-align:right;text-wrap:pretty;margin:0 0 3px}
+.mallige-morning .sun-heading .small{color:#354c31}
+.mallige-morning .dial{position:relative;max-width:800px;margin:clamp(22px,4vw,46px) auto 0;padding:0 0 16px;text-align:center}
+.mallige-morning .dial-frame{width:100%;position:relative;isolation:isolate;flex:none}
+.mallige-morning .dial-art{position:absolute;inset:0;display:none;width:100%;height:100%;pointer-events:none}
+.mallige-morning .dial.ready .dial-art{display:block}
+.mallige-morning .dial-sweep{transform-origin:400px 330px;transform:rotate(var(--sweep,-52deg));transition:transform .58s cubic-bezier(.22,.74,.23,1)}
+.mallige-morning .dial-stops{border:0;padding:0;margin:0 auto;position:relative;min-inline-size:0;width:100%;aspect-ratio:800 / 290}
+.mallige-morning .dial-stops legend{position:absolute;top:0;left:50%;transform:translateX(-50%);color:#354c31;padding:0 4px;background:#e8ebc2;font-size:.7rem;white-space:nowrap}
+.mallige-morning .dial-stop{position:absolute;display:grid;justify-items:center;gap:2px;width:31%;cursor:pointer;transform:translate(-50%,-50%);text-align:center}
+.mallige-morning .dial-stop:nth-of-type(1){left:19%;top:69%}
+.mallige-morning .dial-stop:nth-of-type(2){left:50%;top:27%}
+.mallige-morning .dial-stop:nth-of-type(3){left:81%;top:69%}
+.mallige-morning .dial-stop input{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.mallige-morning .dial-stop strong{font:700 clamp(1.02rem,2.65vw,1.7rem)/1 var(--sans);font-variant-numeric:tabular-nums;min-height:45px;display:grid;place-items:center;border-radius:40px;padding:5px 11px;border:1px solid #657b54;background:#f0edcc;white-space:nowrap}
+.mallige-morning .dial-stop small{display:block;line-height:1.12;font-size:clamp(.69rem,1.7vw,.92rem);font-weight:700;color:#31492e;background:#e9e9c2;padding:2px 4px;border-radius:4px}
+.mallige-morning .dial-stop input:checked+strong{color:#fbf3cc;background:#29432b;border-color:#29432b}
+.mallige-morning .dial-stop input:focus-visible+strong{outline:2px solid #233b27;outline-offset:4px}
+.mallige-morning .dial-events{position:relative;list-style:none;margin:12px 0 0;padding:0}
+.mallige-morning .dial.ready .dial-events{margin:0}
+.mallige-morning .dial-events li{padding:16px 8px 13px;border-top:1px solid #82926c}
+.mallige-morning .dial.ready .dial-events li{animation:morning-ink .22s ease-out both}
+.mallige-morning .dial-events h3{font-size:clamp(1.9rem,5vw,3.9rem);letter-spacing:-.036em;margin:3px 0 4px;text-wrap:balance}
+.mallige-morning .dial-events p{font-size:.91rem;color:#31492e}
+.mallige-morning .dial-events a{min-height:44px;display:inline-flex;align-items:center;padding-inline:7px;font-weight:700}
+.mallige-morning .dial-time{font-size:.85rem!important;font-weight:700;font-variant-numeric:tabular-nums}
+@keyframes morning-ink{from{opacity:.62}to{opacity:1}}
+.mallige-morning .place{padding:clamp(38px,8vw,85px) 0;text-align:right}
+.mallige-morning .place .wrap{border-left:0;border-right:2px solid #627d4e;padding:0 clamp(13px,4vw,45px) 0 0}
+.mallige-morning .place h2{margin:.12em 0 .3em auto;text-wrap:balance}
+.mallige-morning .place .links{justify-content:end}
+.mallige-morning .reply .wrap{display:block;text-align:center}
+.mallige-morning .reply :is(form,p){margin-inline:auto}
+.mallige-morning .reply form{margin-top:15px}
+.mallige-morning .reply label{margin-inline:6px}
+@media(max-width:690px){.mallige-morning .sun-heading{display:block}
+.mallige-morning .sun-heading h2{max-width:12ch}
+.mallige-morning .sun-heading .salutation{margin:13px 0 0 auto;max-width:31ch}
+.mallige-morning .dial{margin-top:23px}
+.mallige-morning .dial-stops{aspect-ratio:auto;min-height:142px}
+.mallige-morning .dial-stop strong{padding:4px 8px}
+.mallige-morning .dial-stop:nth-of-type(1),.mallige-morning .dial-stop:nth-of-type(3){top:72%}
+.mallige-morning .dial-stop:nth-of-type(2){top:34%}
+.mallige-morning .place h2{max-width:16ch}
+}
+@media(prefers-reduced-motion:reduce){.mallige-morning .dial-sweep{transition:none}
+.mallige-morning .dial.ready .dial-events li{animation:none}
+}
+.mallige-morning #welcome-title:focus{outline:none}
+.mallige-morning .dial-frame{aspect-ratio:800/290}
+.mallige-morning .dial-stops{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.mallige-morning .dial-positions{position:absolute;inset:0}
+.mallige-morning .save-date{position:relative;isolation:isolate;overflow:hidden;background:repeating-linear-gradient(94deg,#ffffff06 0 1px,transparent 1px 5px),#344e2b;color:#fff3c7;padding:clamp(26px,6vw,65px) 0}
+.mallige-morning .save-date .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:8px 24px;align-items:center}
+.mallige-morning .save-date .dayprint{justify-self:center;color:#e7e6a9;font:600 clamp(7rem,19vw,18rem)/.75 var(--serif);letter-spacing:-.1em;white-space:nowrap}
+.mallige-morning .save-date .save-actions{position:relative;padding:14px 0;text-align:left}
+.mallige-morning .save-date h2{font:600 clamp(2.05rem,5vw,4.9rem)/.92 var(--serif);margin:6px 0}
+.mallige-morning .save-date a{display:inline-flex;min-height:44px;align-items:center}
+.mallige-morning .save-date .small{color:#e6eab1}
+@media(max-width:690px){.mallige-morning .sun-heading h2{font-size:clamp(2.55rem,10.2vw,4.1rem);max-width:none;text-wrap:pretty}
+.mallige-morning .dial-frame{aspect-ratio:800/360;min-height:155px}
+.mallige-morning .dial-stop:nth-of-type(2){top:38%}
+.mallige-morning .dial-stop:nth-of-type(1),.mallige-morning .dial-stop:nth-of-type(3){top:75%}
+.mallige-morning .save-date .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.mallige-morning .save-date .dayprint{font-size:clamp(4rem,22vw,9rem)}
+}
+.mallige-morning .dial-frame:has(.dial-stops[hidden]){display:none}
+.mallige-morning .dial-events .event-venue{max-width:43ch;margin:0 auto;text-wrap:pretty}
+.mallige-morning .dial-events .event-links{display:flex;justify-content:center;flex-wrap:wrap;gap:0 8px}
+.mallige-morning .extra-event{width:min(100%,570px);margin:0 auto 7px;border-block:1px solid #819065;text-align:left}
+.mallige-morning .extra-event summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:9px;cursor:pointer;font-weight:700;padding:7px 5px}
+.mallige-morning .extra-event summary::after{content:'+';font-size:1.25rem}
+.mallige-morning .extra-event[open] summary::after{content:'−'}
+.mallige-morning .extra-event .notice{padding:0 5px 12px;color:#30462e}
+.mallige-morning .extra-event dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 15px;padding:0 5px 10px;margin:0}
+.mallige-morning .extra-event dt{font-weight:700}
+.mallige-morning .extra-event dd{margin:0 0 5px}
+.mallige-morning .couple-band{background:#f8f0d8;color:#213720;padding:clamp(42px,8vw,110px) 0}
+.mallige-morning .couple-band .wrap{position:relative;text-align:center}
+.mallige-morning .couple-band .couple-title{font-size:clamp(4rem,13vw,12rem);font-weight:600;line-height:.78;margin:.08em 0 .23em;display:flex;justify-content:center;align-items:baseline;gap:.08em}
+.mallige-morning .couple-band .couple-title b{font-size:.37em;font-weight:600;color:#5c7046;letter-spacing:0}
+.mallige-morning .couple-band .couple-title span:last-child{transform:translateY(.15em)}
+.mallige-morning .couple-band .couple-ornament{display:block;width:min(76%,315px);height:16px;margin:24px auto 0;border-top:1px solid #62784b;border-radius:50%;position:relative}
+.mallige-morning .couple-band .couple-ornament::after{content:'✿';position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#f8f0d8;padding:1px 10px;color:#4e653d}
+.mallige-morning .couple-band .caption{max-width:34ch;margin:auto}
+.mallige-morning .shoot{background:repeating-linear-gradient(93deg,#ffffff04 0 1px,transparent 1px 4px),#263e29;color:#fff4d5;padding:clamp(33px,7vw,82px) 0;overflow:hidden}
+.mallige-morning .shoot h2{font-size:clamp(2.7rem,7vw,6.2rem);margin:6px 0 8px;text-align:right;max-width:12ch;margin-left:auto;text-wrap:balance}
+.mallige-morning .shoot .sample-label{text-align:right;margin-left:auto;max-width:40ch;text-wrap:pretty}
+.mallige-morning .shoot-gallery{display:grid;grid-template-columns:1.08fr .77fr .87fr;align-items:center;gap:clamp(12px,3vw,43px);margin-top:26px}
+.mallige-morning .shoot-gallery figure:nth-child(2){margin-top:35px}
+.mallige-morning .shoot-gallery figure:nth-child(3){margin-top:72px}
+.mallige-morning .shoot-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#3e5535}
+.mallige-morning .shoot-gallery figure:nth-child(2) img{aspect-ratio:1}
+.mallige-morning .shoot-gallery figure:nth-child(3) img{aspect-ratio:6/7}
+.mallige-morning .shoot-gallery figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 .85rem/1.25 var(--sans);min-height:44px}
+.mallige-morning .shoot-gallery button,.mallige-morning .shoot-modal button{min-height:44px;color:inherit;font:700 .84rem var(--sans);text-decoration:underline;text-underline-offset:4px;background:transparent;border:0;padding:3px 7px}
+.mallige-morning .shoot-modal{max-width:min(890px,100% - 24px);max-height:calc(100% - 20px);border:1px solid #89946a;padding:6px;background:#263e29;color:#fff4d5}
+.mallige-morning .shoot-modal::backdrop{background:#0d1a12d9}
+.mallige-morning .shoot-modal img{display:block;max-width:min(100%,780px);max-height:75svh;object-fit:contain;margin:auto}
+.mallige-morning .shoot-modal form{text-align:right}
+@media(max-width:690px){.mallige-morning .couple-band .couple-title{font-size:clamp(2.85rem,12vw,5.4rem)}
+.mallige-morning .shoot-gallery{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:75%;align-items:start;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-color:#cdd197 #364e31;padding:3px 3px 10px}
+.mallige-morning .shoot-gallery figure{scroll-snap-align:start}
+.mallige-morning .shoot-gallery figure:nth-child(2),.mallige-morning .shoot-gallery figure:nth-child(3){margin-top:0}
+.mallige-morning .shoot-gallery figcaption{font-size:.79rem}
+}
+.invitation.mallige-morning{--paper:#f6f0da;--ink:#203621;--muted:#375033;--line:#7a8d62;--ground:#e8eac3;--display:var(--serif);font-family:var(--sans)}
+.mallige-morning .mast .brand-lockup{background:#f6f2eb;padding:4px 8px;min-height:44px}
+.mallige-morning .mast .brand-lockup img{height:28px;width:auto}
+.mallige-morning .mast nav{display:flex;align-items:center;justify-content:end;flex-wrap:wrap;gap:0 clamp(9px,2vw,24px)}
+.mallige-morning .mast .brand-lockup+nav a{min-height:44px}
+.mallige-morning .title-block h1{overflow-wrap:anywhere;max-width:min(8ch,100%)}
+.mallige-morning .title-block h1:has(br){max-width:100%}
+.mallige-morning .dial-events li{display:block;background:none;color:#203621;border-inline:0}
+.mallige-morning .dial-positions label{height:auto}
+.mallige-morning .dial-frame:not(.three){aspect-ratio:auto;min-height:0}
+.mallige-morning .dial-frame:not(.three) svg{display:none}
+.mallige-morning .dial-frame:not(.three) fieldset,.mallige-morning .dial-frame:not(.three) .dial-positions{position:static;height:auto}
+.mallige-morning .dial-frame:not(.three) legend{position:static;transform:none;margin:auto}
+.mallige-morning .dial-frame:not(.three) .dial-positions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.mallige-morning .dial-frame:not(.three) .dial-stop{position:relative;inset:auto;transform:none;width:auto}
+.mallige-morning .dial-tools{margin:16px auto 0;justify-content:center}
+.mallige-morning .dial-tools button,.mallige-morning .guest-reply .cta,.mallige-morning .wedding-blessing .cta{background:#284429;color:#fff5d1;border-color:#284429;border-radius:999px}
+.mallige-morning .guest-reply,.mallige-morning .wedding-blessing{width:100%;max-width:none;border:0;margin:0;text-align:center;background:#e6e8c1;color:#203621}
+.mallige-morning .wedding-blessing{background:#f5eed3}
+.mallige-morning .rsvp-copy form{max-width:465px;margin-inline:auto;text-align:start}
+.mallige-morning .rsvp-copy>p{margin:12px auto 0;max-width:40ch}
+.mallige-morning .rsvp-copy h2,.mallige-morning .blessing-copy h2{font-size:clamp(2.6rem,7vw,5.7rem)}
+.mallige-morning .couple-title{overflow-wrap:anywhere}
+.mallige-morning .couple-title>span{min-width:0}
+.mallige-morning [data-status]:empty{display:none}
+.mallige-morning .spine .bloom-shape{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.32) rotate(-22deg)}
+.mallige-morning .spine .cluster-buds{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .mallige-morning .spine .bloom-shape{transition:transform .54s cubic-bezier(.18,.8,.24,1),opacity .28s ease;transition-delay:var(--bloom-delay)}
+ .mallige-morning .unthreaded .spine{transition-delay:.14s}
+ .mallige-morning .unthreaded .bloom-shape{opacity:1;transform:scale(1) rotate(0)}
+ .mallige-morning .unthreaded .cluster-buds{opacity:.38;transition:opacity .24s ease}
+}
+@media(prefers-reduced-motion:reduce){
+ .mallige-morning .unthreaded .bloom-shape{opacity:1;transform:none}
+}
+@media(max-width:620px){.mallige-morning .mast nav a{font-size:.75rem}.mallige-morning .mast .brand-lockup img{height:22px}.mallige-morning .mast{gap:6px}}
+.mallige-morning .mallige-visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+/* Release brings the flower back into view instead of sliding the bloom beyond the crop. */
+.mallige-morning .hero.unthreaded .spine{transform:translateX(-3%);opacity:.94}
+@media(max-width:690px){.mallige-morning .hero.unthreaded .spine{transform:translateX(-10%)}}
+@media(prefers-reduced-motion:reduce){.mallige-morning .hero.unthreaded .spine{transform:none!important}}

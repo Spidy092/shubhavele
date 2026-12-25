@@ -1,0 +1,49 @@
+{
+  "id": "lotus-lights",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Lotus Lights",
+  "occasion": "Wedding",
+  "title": "Diya & Neil",
+  "subtitle": "A wedding by lamplight",
+  "date": "2027-04-24T17:00:00+05:30",
+  "city": "Kochi, Kerala",
+  "venue": "Bolgatty Palace, Kochi",
+  "description": "Come as the sky turns blue and the lamps come on. We’ll be waiting to celebrate with you.",
+  "scene": "Lotus at dusk",
+  "art": {
+    "src": "/art/lotus-lights.webp",
+    "alt": "A pink lotus and floating lamps in a brass bowl"
+  },
+  "opening": {
+    "type": "lamps",
+    "label": "Light the lamps",
+    "duration": 1000
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "17:00",
+      "label": "Welcome",
+      "id": "event-1"
+    },
+    {
+      "time": "18:00",
+      "label": "Wedding ceremony",
+      "id": "event-2"
+    },
+    {
+      "time": "19:30",
+      "label": "Dinner",
+      "id": "event-3"
+    }
+  ]
+}

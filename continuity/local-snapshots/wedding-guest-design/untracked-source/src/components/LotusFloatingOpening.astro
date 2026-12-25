@@ -1,0 +1,39 @@
+---
+import BrandLogo from './BrandLogo.astro';
+import { formatDate, type Template } from '../lib/templates';
+const { template, displayDate } = Astro.props as { template: Template; displayDate: string };
+const { title, date, city, name, subtitle } = template;
+---
+<header class="lotus-cover cover" id="opening-scene" aria-labelledby="invite-title">
+  <figure class="plate"><img src="/art/lotus-floating.webp" srcset="/art/lotus-floating-mobile.webp 760w, /art/lotus-floating.webp 1536w" sizes="100vw" alt="" width="1536" height="1024" fetchpriority="high" /></figure>
+  <span class="shade" aria-hidden="true"></span>
+  <div class="waves" data-lotus-waves aria-hidden="true"></div>
+  <div class="showcase" id="lotus-invitation">
+    <p class="micro">{name}</p>
+    <h1 id="invite-title" data-event-title tabindex="-1">{title}</h1>
+    <p><time datetime={date} data-event-date>{displayDate}</time><br />{city}</p>
+  </div>
+  <nav class="open-nav" data-lotus-open-nav aria-label="Invitation navigation">
+    <a href="#details" data-lotus-jump>Go to event details</a>
+    <a href="#rsvp" data-lotus-jump>RSVP</a>
+    <button class="hero-control" type="button" data-lotus-replay hidden>Back to cover</button>
+  </nav>
+  <div class="veil" data-lotus-veil hidden>
+    <div class="quiet-top"><a class="lotus-skip hero-control" href="#details" data-lotus-jump>Skip to programme</a></div>
+    <div class="stationery">
+      <span class="fold" aria-hidden="true"></span><span class="crease" aria-hidden="true"></span>
+      <div><p class="micro">{name}</p><p class="wordmark" data-lotus-name aria-hidden="true">{title}</p><p class="date"><time data-lotus-cover-date datetime={date}>{formatDate(date)}</time> · {city}</p></div>
+      <div class="glimpse">
+        <figure class="glass"><img src="/art/lotus-floating-mobile.webp" width="760" height="507" alt="" /></figure>
+        <button class="seal" type="button" data-lotus-seal aria-label="Tap the lotus to open" aria-controls="lotus-invitation"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="petal left" fill="#b95365" d="M32 46C9 46 8 27 7 20c12 3 23 10 25 26z"/><path class="petal right" fill="#b95365" d="M32 46c23 0 24-19 25-26-12 3-23 10-25 26z"/><path class="petal" fill="#f9e2d4" stroke="#7d4b51" stroke-width="1.2" d="M32 47c-15-8-15-22 0-37 15 15 15 29 0 37z"/><path d="M16 49c10 7 22 7 32 0" fill="none" stroke="#704556" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <p class="instruction" aria-hidden="true">Tap the lotus</p>
+      </div>
+      <div><p class="smallcopy">{subtitle}</p><span class="edge-line" aria-hidden="true"></span></div>
+    </div>
+  </div>
+  <div class="lotus-brand"><BrandLogo compact lightSurface /></div>
+</header>
+<script>
+  import { wireFloatingLotus } from '../lib/floating-lotus';
+  document.querySelectorAll<HTMLElement>('[data-floating-lotus]').forEach(wireFloatingLotus);
+</script>

@@ -1,0 +1,49 @@
+{
+  "id": "marigold-courtyard",
+  "version": 1,
+  "category": "wedding",
+  "theme": "wedding",
+  "name": "Marigold Courtyard",
+  "occasion": "Wedding",
+  "title": "Tara & Arjun",
+  "subtitle": "A courtyard full of sunshine",
+  "date": "2027-03-21T16:00:00+05:30",
+  "city": "Jaipur, Rajasthan",
+  "venue": "Samode Haveli, Jaipur",
+  "description": "Join us under the marigolds as the courtyard fills with music, laughter, and dancing.",
+  "scene": "The marigold courtyard",
+  "art": {
+    "src": "/art/marigold-courtyard.webp",
+    "alt": "Marigolds above a sunlit courtyard with carved wooden lovebirds"
+  },
+  "opening": {
+    "type": "garlands",
+    "label": "Lift the marigolds",
+    "duration": 1000
+  },
+  "languages": [
+    "en"
+  ],
+  "features": {
+    "music": true,
+    "share": true,
+    "countdown": true
+  },
+  "schedule": [
+    {
+      "time": "16:00",
+      "label": "Welcome",
+      "id": "event-1"
+    },
+    {
+      "time": "17:30",
+      "label": "Wedding ceremony",
+      "id": "event-2"
+    },
+    {
+      "time": "19:30",
+      "label": "Dinner & dancing",
+      "id": "event-3"
+    }
+  ]
+}

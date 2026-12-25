@@ -1,0 +1,353 @@
+[data-wedding-scene="jasmine"] {
+  --paper: #f8f1dc;
+  --ink: #34482e;
+  --muted: #4d5340;
+  --ground: #e9e4ca;
+  --line: #b4b294;
+}
+[data-wedding-scene="garlands"] {
+  --paper: #fff1df;
+  --ink: #6b281d;
+  --muted: #694839;
+  --ground: #f7d9ba;
+  --line: #d4ab8b;
+}
+[data-wedding-scene="envelope"] {
+  --paper: #fbeced;
+  --ink: #68273d;
+  --muted: #694650;
+  --ground: #f2d9df;
+  --line: #c99fa9;
+}
+[data-wedding-scene="lamps"] {
+  --paper: #f0eef6;
+  --ink: #292641;
+  --muted: #504665;
+  --ground: #e2dced;
+  --line: #b6a8c4;
+}
+[data-wedding-scene="kolam"] {
+  --paper: #f9e9de;
+  --ink: #682b30;
+  --muted: #62473c;
+  --ground: #efd2bf;
+  --line: #d0a890;
+}
+
+.wedding[data-wedding-scene] .scene { border: 2px solid var(--ink); }
+.wedding[data-wedding-scene="envelope"] .scene { border-radius: .4rem; }
+.wedding[data-wedding-scene="kolam"] .scene { border-radius: 38% 38% .3rem .3rem / 21% 21% .3rem .3rem; }
+.wedding[data-wedding-scene="lamps"] .scene {
+  border-radius: 50% 50% 0 0 / 42% 42% 0 0;
+  box-shadow: inset 0 0 0 4px var(--paper);
+}
+[data-wedding-scene] :is(.on-date, [data-event-description]) { text-wrap: pretty; }
+.wedding[data-wedding-scene] .stage-actions { min-height: 3rem; }
+
+.wedding-ornaments {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 650px;
+  display: none;
+}
+.wedding-ornaments span { position: absolute; display: block; }
+[data-wedding-opening-ready] .wedding-ornaments { display: block; }
+.scene.opened .wedding-ornaments span { opacity: 0; }
+[data-wedding-opening-ready] [data-scene="lamps"]:not(.opened) > img { filter: brightness(.78); }
+
+:is([data-scene="jasmine"], [data-scene="garlands"]) .wedding-ornaments span {
+  top: -1%;
+  left: calc(7% + 17% * var(--motif));
+  width: clamp(.55rem, 2.2vw, 1.2rem);
+  height: calc(19% + 3% * var(--motif));
+  background: radial-gradient(circle closest-side, #ffefcc 60%, #dfc7a5 78%, transparent 92%) center top / 100% 1em repeat-y;
+  filter: drop-shadow(1px 2px 2px #24231670);
+  transform-origin: top center;
+}
+[data-scene="garlands"] .wedding-ornaments span {
+  height: calc(17% + 2% * var(--motif));
+  background-image: radial-gradient(circle closest-side, #ffce5c 50%, #e67721 75%, transparent 98%);
+}
+[data-scene="envelope"] .wedding-ornaments span:first-child {
+  inset: 0;
+  transform-origin: 50% 31%;
+  clip-path: polygon(20% 31%, 80% 31%, 50% 54%);
+  background: linear-gradient(155deg, #a34c6040, #50263d8c);
+}
+[data-scene="envelope"] .wedding-ornaments span:last-child {
+  top: 49%;
+  left: 44%;
+  width: 12%;
+  aspect-ratio: 1;
+  border: 1px solid #f3be9a88;
+  border-radius: 50%;
+}
+[data-scene="lamps"] .wedding-ornaments span {
+  top: calc(43% + 6% * var(--motif));
+  left: calc(23% + 19% * var(--motif));
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff2b9 0%, #ffb95385 23%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+[data-scene="kolam"] .wedding-ornaments span {
+  top: 22%;
+  left: 44%;
+  height: 25%;
+  width: 12%;
+  border: 1px solid #fff9e6;
+  border-radius: 55% 55% 49% 49%;
+  transform: rotate(calc(45deg * var(--motif)));
+  transform-origin: 50% 112%;
+  box-shadow: 0 0 4px #3e211c88;
+  opacity: 0;
+}
+
+.wedding-blessing {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  margin-top: clamp(2rem, 5vw, 4rem);
+  padding: clamp(1.3rem, 5vw, 3.5rem) 1rem 1.15rem;
+  text-align: center;
+}
+.blessing-copy { position: relative; z-index: 1; }
+.wedding-blessing h2 { font-size: clamp(2.75rem, 5vw, 4.5rem); }
+.wedding-blessing h2 + p { margin: .55rem 0 1.1rem; color: var(--muted); }
+.blessing-status { min-height: 1.5rem; margin-top: .65rem; color: var(--muted); }
+.wedding-petals { position: absolute; inset: 0; pointer-events: none; }
+.wedding-petals canvas { display: block; width: 100%; height: 100%; }
+.wedding-petals span {
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  width: .8rem;
+  height: .48rem;
+  border-radius: 65% 28% 60% 32%;
+  background: var(--petal-color);
+}
+[data-wedding-scene="jasmine"] .scene figcaption {
+  inset: 46% 32% auto;
+  max-width: none;
+  color: #46533b;
+  background: none;
+  text-align: center;
+  font: italic 600 clamp(1.15rem, 4.5vw, 2.6rem)/1.05 var(--serif);
+}
+.editor-wedding-preview {
+  grid-column: 1 / -1;
+  padding: .9rem clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  background: var(--ground);
+  overflow-wrap: anywhere;
+}
+.editor-wedding-title { margin: .15rem 0; font: 600 clamp(1.8rem, 5vw, 2.9rem)/1 var(--serif); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-bless] { transition: transform 140ms ease-out; }
+  [data-bless]:active { transform: scale(.96); }
+}
+
+.wedding-sound { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; min-height: 44px; margin-top: .5rem; }
+.wedding-sound span { font-size: .83rem; color: var(--muted); }
+.wedding-gesture {
+  position: absolute;
+  inset: 16% 10%;
+  z-index: 3;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.wedding-gesture:active { cursor: grabbing; }
+.scene.opened .wedding-gesture:not(:has(.lantern-model canvas)) { pointer-events: none; }
+.gesture-hint, .turn-lantern {
+  position: absolute;
+  max-width: 100%;
+  color: var(--paper);
+  background: var(--ink);
+  padding: .42rem .65rem;
+  text-align: center;
+  font: 650 .8rem/1.35 var(--sans);
+}
+.gesture-hint { bottom: 0; left: 50%; translate: -50% 0; width: max-content; pointer-events: none; }
+.turn-lantern { z-index: 4; left: .65rem; top: 60%; min-height: 44px; }
+.scene.opened .gesture-hint { bottom: .4rem; }
+[data-scene="envelope"] .wedding-gesture { inset: 31% 14% 24%; }
+.scratch-card {
+  position: absolute;
+  inset: 10% 9% auto;
+  display: grid;
+  place-content: center;
+  gap: .25rem;
+  aspect-ratio: 15 / 7;
+  padding: .4rem;
+  overflow: hidden;
+  background: #fff0db;
+  color: #58263a;
+  text-align: center;
+  border: 1px solid #a45c56;
+  border-radius: .3rem;
+  box-shadow: 0 .18rem .5rem #3415246e;
+}
+.scratch-card span { font-size: clamp(.7rem, 2vw, .88rem); font-weight: 650; }
+.scratch-card strong { font: 700 clamp(1.04rem, 3vw, 1.85rem)/.95 var(--serif); }
+.scratch-card canvas, .kolam-trail, .lantern-model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene.opened .scratch-card canvas { visibility: hidden; }
+[data-scene="envelope"]:not(.opened) figcaption { z-index: 2; }
+.kolam-trail { pointer-events: none; filter: drop-shadow(0 0 .25rem #ffb240); }
+.scene.opened .kolam-trail { opacity: 0; transition: opacity .45s; }
+.lantern-model { position: absolute; inset: 0 6% 7%; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-scene="doors"][data-dragging] .layer-left { transform: translateX(calc(-1 * var(--drag-x, 0px))); transition: none; }
+  [data-scene="doors"][data-dragging] .layer-right { transform: translateX(var(--drag-x, 0px)); transition: none; }
+  [data-scene="jasmine"][data-dragging] .wedding-ornaments span:nth-child(-n+3) { transform: translateX(calc(-1 * var(--drag-x, 0px))) rotate(-12deg); }
+  [data-scene="jasmine"][data-dragging] .wedding-ornaments span:nth-child(n+4) { transform: translateX(var(--drag-x, 0px)) rotate(12deg); }
+  [data-scene="garlands"][data-dragging] .wedding-ornaments span { transform: translateY(calc(-1 * var(--drag-y, 0px))); }
+}
+.calendar-link { display: inline-flex; align-items: center; margin: .55rem .65rem .15rem 0; }
+.scene.opened .wedding-gesture:not(:has(.lantern-model canvas)) .gesture-hint { display: none; }
+:is([data-scene="doors"], [data-scene="jasmine"], [data-scene="lamps"]) .wedding-gesture { touch-action: pan-y; }
+[data-scene="garlands"] .wedding-gesture { inset: 10% 10% 38%; }
+
+.family-letter {
+  display: grid;
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.4rem, 5vw, 5rem);
+  padding-block: clamp(2rem, 6vw, 5rem);
+}
+[data-wedding-opening-ready] main:not(:has(.scene.opened)) .family-letter { display: none; }
+.family-letter img { aspect-ratio: 1; object-fit: cover; }
+.family-letter h2, .guest-reply h2 { font-size: clamp(2.6rem, 6vw, 5.1rem); letter-spacing: -.045em; }
+.family-letter p { max-width: 36ch; margin: 1rem 0 .65rem; font: 600 clamp(1.35rem, 3vw, 2rem)/1.2 var(--serif); }
+.scratch-card:has(img) { grid-template-columns: minmax(0, .68fr) minmax(0, 1fr); place-content: stretch; align-items: center; gap: .45rem; }
+.scratch-card img { aspect-ratio: 1; width: 100%; max-height: 100%; object-fit: cover; }
+.scratch-card strong { display: block; }
+.programme-cards { margin: .55rem 0 1.4rem; }
+.programme-cards h4 { margin: 1rem 0 .15rem; color: var(--muted); font-size: .9rem; font-weight: 650; }
+.function-card { border-block-end: 1px solid var(--line); }
+.function-card summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .5rem;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.function-card summary::after { content: '+'; margin-inline: .45rem .15rem; font-size: 1.2em; }
+.function-card[open] summary::after { content: '−'; }
+.function-body { margin-bottom: .85rem; color: var(--muted); }
+.function-actions { display: flex; flex-wrap: wrap; gap: 0 .85rem; }
+.function-actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .function-card[open] .function-body, main:has(.scene.opened) .family-letter { animation: guest-reveal .26s ease-out both; }
+  @keyframes guest-reveal { from { opacity: .35; transform: translateY(-5px); } }
+}
+.guest-reply {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  width: var(--wrap);
+  max-width: 51rem;
+  margin: clamp(2rem, 5vw, 4rem) auto 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: clamp(1rem, 5vw, 3rem);
+}
+.rsvp-copy { position: relative; z-index: 1; }
+.rsvp-copy > p { margin-top: .8rem; color: var(--muted); text-wrap: pretty; }
+.rsvp-copy form { display: grid; gap: 1rem; margin-top: 1.15rem; }
+.rsvp-copy fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rsvp-copy legend { font-weight: 750; margin-bottom: .25rem; }
+.rsvp-copy label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.rsvp-choice label, .rsvp-attending fieldset label { width: fit-content; }
+.rsvp-copy input { accent-color: var(--ink); width: 1.15rem; height: 1.15rem; margin: 0; }
+.rsvp-attending > label { flex-wrap: wrap; margin-bottom: .6rem; font-weight: 650; }
+.rsvp-copy :is(select, textarea) { color: var(--ink); background: var(--paper); border: 1px solid var(--muted); padding: .5rem; }
+.rsvp-copy select { min-height: 44px; }
+.rsvp-copy textarea::placeholder { color: var(--muted); opacity: 1; }
+.rsvp-copy .rsvp-wish { display: grid; font-weight: 650; }
+.rsvp-copy textarea { width: 100%; resize: vertical; font-weight: 400; }
+.rsvp-copy button { justify-self: start; }
+.rsvp-copy button:disabled { opacity: .7; cursor: wait; }
+.rsvp-status:empty { display: none; }
+.guest-reply [data-rsvp-petals] { z-index: 2; }
+@media (max-width: 650px) {
+  .family-letter { grid-template-columns: 1fr; }
+  .family-letter img { max-width: 27rem; }
+}
+
+.family-preview-link { display: none; }
+.scene.opened figcaption:has(.family-preview-link) { padding-block: 0; }
+.scene.opened figcaption:has(.family-preview-link) .scene-caption-text { display: none; }
+.scene.opened .family-preview-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+
+[data-wedding-scene="thread"] {
+  --paper: #f6ecd7;
+  --ink: #423a25;
+  --muted: #554832;
+  --ground: #e8dac0;
+  --line: #c6b38c;
+}
+[data-wedding-scene="devotion"] {
+  --paper: #f1ebf4;
+  --ink: #352841;
+  --muted: #584763;
+  --ground: #e3d7e9;
+  --line: #baacc6;
+}
+[data-scene="thread"] .wedding-ornaments span:nth-child(-n+2) {
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  border: 1px solid #af8559;
+  background: repeating-linear-gradient(90deg, #3e2619f5 0, #60402af5 11%, #442b1be8 12%, #65452ff5 22%);
+  box-shadow: inset 0 0 0 8px #4b301f, inset 0 0 0 10px #aa795d;
+}
+[data-scene="thread"] .wedding-ornaments span:nth-child(1) { left: 0; transform-origin: left center; }
+[data-scene="thread"] .wedding-ornaments span:nth-child(2) { right: 0; transform-origin: right center; }
+[data-scene="thread"] .wedding-ornaments span:nth-child(n+3) {
+  top: 54%;
+  width: 50%;
+  height: .32rem;
+  background: repeating-linear-gradient(119deg, #ad662f 0 3px, #f5d58b 3px 6px);
+  box-shadow: 0 1px 3px #231309;
+}
+[data-scene="thread"] .wedding-ornaments span:nth-child(3) { left: 0; }
+[data-scene="thread"] .wedding-ornaments span:nth-child(4) { right: 0; }
+[data-scene="thread"] .wedding-ornaments span:nth-child(4)::before {
+  content: "";
+  position: absolute;
+  left: -.5rem;
+  top: -.37rem;
+  width: 1.1rem;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 35% 30%, #fbdc8d, #c98b45 65%, #7d4722);
+  border-radius: 48% 56% 56% 43%;
+}
+[data-scene="thread"][data-dragging] .wedding-ornaments span:nth-child(n+3) { transform: translateY(var(--thread-pull, 0)); }
+[data-scene="thread"] .wedding-gesture { inset-block: 36% 23%; }
+[data-scene="thread"].opened .wedding-gesture { inset-block: 8% 27%; touch-action: pan-y; }
+[data-scene="devotion"] .wedding-gesture { inset: 18% 6% 8%; touch-action: pan-y; }
+[data-scene="devotion"] .gesture-hint { bottom: 14%; }
+[data-scene="devotion"] .lantern-model { inset: 47% 27% 1% 3%; }
+[data-wedding-opening-ready] [data-scene="devotion"]:not(.opened) > img { filter: brightness(.72); }
+[data-scene="devotion"] .wedding-ornaments span {
+  inset: auto calc(13% + var(--motif) * 20%) 9% auto;
+  width: 31%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffecb9a0, #f7a24c40 42%, transparent 70%);
+  opacity: 0;
+}
+.wedding[data-wedding-scene="devotion"] .scene { border-radius: 1.5rem 1.5rem .3rem .3rem; }
+[data-scene="thread"] .turn-lantern,
+[data-scene="devotion"] .turn-lantern { top: auto; bottom: .75rem; }
+[data-scene="thread"].opened .gesture-hint { bottom: .7rem; }
+[data-scene="devotion"].opened .gesture-hint { left: auto; right: 0; bottom: 12%; translate: none; }

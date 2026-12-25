@@ -1,0 +1,121 @@
+---
+import BrandLogo from './BrandLogo.astro';
+import { formatDate, formatTime, weddingEvents, type Template } from '../lib/templates';
+import '../styles/mallige-morning.css';
+const { template } = Astro.props as { template: Template };
+const { title, name, occasion, date, city, subtitle, description, venue, features } = template;
+const names = title.split(' & ');
+const dayNumber = date.slice(8, 10);
+const dayShort = new Intl.DateTimeFormat('en-IN', {day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date(date));
+const weekday = new Intl.DateTimeFormat('en-IN', {weekday:'long',timeZone:'Asia/Kolkata'}).format(new Date(date));
+const events = weddingEvents(template);
+const maps = (place?: string) => place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place) : undefined;
+const photos = [
+  { src:'/art/mallige-sample-portrait.webp', alt:'Demo portrait of a couple laughing in a courtyard', label:'Couple portrait', width:760, height:950 },
+  { src:'/art/details.webp', alt:'Demo still life of jasmine, folded silk and stationery', label:'Jasmine and silk', width:506, height:506 },
+  { src:'/art/pavilion.webp', alt:'Demo artwork of a garden pavilion with flowers', label:'The pavilion', width:506, height:506 },
+];
+const stems = Array.from({length:18}, (_, i) => ({
+  x: Math.round(270 - 34 * Math.sin(i * .62) + 14 * Math.cos(i * .5)), y: -9 + i * 36,
+  angle: (i % 3 - 1) * 15, scale: .72 + i % 4 * .07,
+}));
+---
+<header class="hero" id="opening-scene" data-mallige-cover aria-labelledby="invite-title">
+  <div class="wrap">
+    <svg class="spine" viewBox="0 0 375 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <g id="mallige-bud"><path class="flower" fill="#fff3cf" stroke="#c5ae77" stroke-width=".75" d="M0 4C-12-6-6-20 1-24c8 4 14 17-1 28z"/><path fill="#dcc88d" d="M0 4C-2-5-1-11 1-18c3 8 1 14-1 22z"/></g>
+        <g id="mallige-cluster"><path class="leaf" fill="#74904f" stroke="#bac080" stroke-width="1" d="M0 5C10-28 29-26 42-31 43-10 19 9 0 5zm-1 0C-21 10-43-4-45-18-22-21-9-18-1 5z"/>
+          <g class="cluster-buds"><use href="#mallige-bud" transform="translate(-12,0) rotate(-42)"/><use href="#mallige-bud" transform="translate(12,2) rotate(41)"/><use href="#mallige-bud" transform="translate(2,4) rotate(9) scale(1.12)"/></g></g>
+        <g id="mallige-flower">
+          {[0,72,144,216,288].map(angle => <path transform={`rotate(${angle})`} d="M0 2C-13-8-10-20 0-26 10-20 13-8 0 2Z" fill="#fff5d8" stroke="#ccb678" stroke-width=".75"/>)}
+          <circle r="5" fill="#e8ce80"/><circle r="2" fill="#c49745"/>
+        </g>
+      </defs>
+      <path class="stem" d="M310-10Q208 61 248 123T276 250q-31 38-34 95t39 97q49 81-11 172"/>
+      {stems.map((s,i) => <g transform={`translate(${s.x},${s.y}) rotate(${s.angle}) scale(${s.scale})`} style={`--bloom-delay:${Math.min(280, i*17)}ms`}>
+        <use href="#mallige-cluster"/><g class="bloom-shape"><use href="#mallige-flower"/></g>
+      </g>)}
+    </svg>
+    <div class="mast">
+      <BrandLogo compact lightSurface />
+      <nav aria-label="Invitation navigation"><a href="#details" data-mallige-jump>Programme</a><a href="#pre-wedding">Gallery</a><a href="#rsvp">RSVP</a></nav>
+    </div>
+    <div class="title-block">
+      <p class="small">{name} · {occasion}</p>
+      <h1 id="invite-title" data-event-title>{names.length===2 ? <>{names[0]}<br /> <em>&amp;</em> {names[1]}</> : title}</h1>
+      <p class="date"><time datetime={date} data-event-date>{formatDate(date)}</time> · {city}</p>
+    </div>
+    <div class="hero-controls"><button type="button" data-mallige-pull aria-controls="details" hidden aria-label="Pull the jasmine strand"><span data-mallige-pull-copy>Pull the jasmine strand</span><span aria-hidden="true">→</span></button><a href="#details" data-mallige-jump>Skip to event details</a></div>
+  </div>
+</header>
+<section class="sunprint" id="details" aria-labelledby="details-title">
+  <div class="wrap">
+    <header class="sun-heading"><div><p class="small"><time datetime={date} data-mallige-programme-date>{formatDate(date)}</time> · India Standard Time</p><h2 id="details-title" tabindex="-1">The morning dial</h2></div><div><p class="salutation" data-event-description>{description}</p>{features.countdown && <p class="salutation countdown" data-countdown hidden></p>}</div></header>
+    <div class="dial" id="programme" data-mallige-dial>
+      <h3 class="mallige-visually-hidden">Schedule</h3>
+      {events.length > 0 && <div class:list={['dial-frame', {three: events.length===3}]}>
+        <svg class="dial-art" viewBox="0 0 800 290" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs><radialGradient id="mallige-sun-wash" cx=".5" cy=".95" r=".85"><stop stop-color="#c6a74b" stop-opacity=".38"/><stop offset="1" stop-color="#c6a74b" stop-opacity=".03"/></radialGradient></defs>
+          <path d="M101 283a300 251 0 0 1 598 0" fill="url(#mallige-sun-wash)" stroke="#687d52"/>
+          <path d="M124 283a276 228 0 0 1 552 0" fill="none" stroke="#687d52" stroke-dasharray="1 5"/>
+          <path d="M148 283a252 205 0 0 1 504 0" fill="none" stroke="#879362"/>
+          <path class="dial-sweep" d="M381 330 400 65 419 330Z" fill="#70834b" opacity=".32"/>
+        </svg>
+        <fieldset class="dial-stops" hidden data-mallige-stops><legend>Choose an event</legend><div class="dial-positions">
+          {events.map((event,index) => <label class="dial-stop"><input type="radio" name="morning-event" data-angle={[-53,0,56][index] ?? 0} aria-controls={`mallige-event-${index}`} checked={index===0}/><strong>{formatTime(event.time)}</strong><small>{event.label}</small></label>)}
+        </div></fieldset>
+      </div>}
+      <ol class="dial-events" aria-live="polite" data-mallige-events>
+        {events.map((event,index) => {
+          const sharedVenue = !template.schedule[index]?.venue;
+          return <li id={`mallige-event-${index}`}>
+            <p class="dial-time"><time datetime={event.date}>{formatDate(event.date)} · {formatTime(event.time)} IST</time></p>
+            <h3>{event.label}</h3>
+            <p class="event-venue" data-mallige-override-venue={sharedVenue ? '' : undefined}>{event.venue ?? 'Venue to be announced'}</p>
+            {event.dress && <p><strong>Dress code</strong> · {event.dress}</p>}{event.note && <p>{event.note}</p>}
+            <div class="event-links">
+              <a href={`/invitations/${template.id}/${event.id}.ics`} download aria-label={`Add to calendar: ${event.label}`}>Add to calendar ↓</a>
+              <a href={maps(event.venue)} hidden={!event.venue} data-mallige-override-map={sharedVenue ? '' : undefined}>Directions ↗</a>
+            </div>
+          </li>;
+        })}
+      </ol>
+    </div>
+    <details class="extra-event">
+      <summary>Optional event example: Sangeet</summary>
+      <p class="notice">Not scheduled in this demo. These details are set by the host.</p>
+      <dl><div><dt>Date and time</dt><dd>Not set</dd></div><div><dt>Venue</dt><dd>Not set</dd></div><div><dt>Dress code</dt><dd>Optional</dd></div><div><dt>Guest note</dt><dd>Optional</dd></div></dl>
+    </details>
+    <div class="guest-tools dial-tools">
+      {features.music && <button type="button" class="utility" data-music hidden>Play music</button>}
+      {features.share && <button type="button" class="utility" data-share hidden>Share demo link</button>}
+      {features.music && <audio data-audio src="/audio/studio-chimes.wav" preload="none" loop></audio>}
+    </div>
+    <p role="status" data-status></p>
+  </div>
+</section>
+<section class="couple-band" id="couple" aria-labelledby="couple-title"><div class="wrap">
+  <p class="small">The couple</p><h2 class="couple-title" id="couple-title" data-mallige-couple>{names.length===2 ? <><span>{names[0]}</span><b>&amp;</b><span>{names[1]}</span></> : title}</h2>
+  <span class="couple-ornament" aria-hidden="true"></span><p class="caption">{subtitle}</p>
+</div></section>
+<section class="shoot" id="pre-wedding" aria-labelledby="shoot-title"><div class="wrap">
+  <h2 id="shoot-title">Pre-wedding gallery</h2><p class="sample-label">Sample imagery for the demo. Replace with your own shoot.</p>
+  <div class="shoot-gallery" role="region" aria-label="Sample pre-wedding photos" tabindex="0">
+    {photos.map(({src,alt,label,width,height}) => <figure><img src={src} alt={alt} width={width} height={height} loading="lazy" /><figcaption><span>{label}</span><button type="button" data-mallige-photo aria-label={`View photo: ${label.toLowerCase()}`} hidden>View photo</button></figcaption></figure>)}
+  </div>
+</div><dialog class="shoot-modal" aria-label="Pre-wedding photo" data-mallige-viewer><form method="dialog"><button type="submit">Close photo</button></form><img src={photos[0].src} alt="" loading="lazy" /></dialog></section>
+<section class="save-date" id="save-date" aria-labelledby="save-date-title"><div class="wrap">
+  <span class="dayprint" data-mallige-day aria-hidden="true">{dayNumber}</span>
+  <div class="save-actions"><p class="small">Save the date</p><h2 id="save-date-title"><time datetime={date} data-mallige-save>{dayShort}</time></h2>
+    <p><span data-mallige-weekday>{weekday}</span> · {city}</p>
+    <a href={`/invitations/${template.id}.ics`} data-calendar={template.id} download={`${template.id}.ics`}>Add the wedding to calendar ↓</a>
+  </div>
+</div></section>
+<section class="place" id="venue" aria-labelledby="mallige-venue-title"><div class="wrap">
+  <p class="small">Venue</p><h2 id="mallige-venue-title" data-event-venue>{venue ?? 'Venue to be announced'}</h2><div class="links"><a data-directions href={maps(venue)} hidden={!venue}>Get directions</a><a href="#rsvp">RSVP ↓</a></div>
+</div></section>
+<script>
+  import { wireMalligeMorning } from '../lib/mallige-morning';
+  document.querySelectorAll<HTMLElement>('[data-mallige-morning]').forEach(wireMalligeMorning);
+</script>

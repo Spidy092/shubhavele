@@ -1,0 +1,63 @@
+---
+import { formatDate, formatTime, weddingEvents, type Template } from '../lib/templates';
+
+const { template, variant } = Astro.props as { template: Template; variant?: 'procession' | 'waterline' };
+const events = weddingEvents(template);
+const grouped = new Map<string, typeof events>();
+for (const event of events) {
+  const day = formatDate(event.date);
+  const entries = grouped.get(day) ?? [];
+  entries.push(event);
+  grouped.set(day, entries);
+}
+---
+{events.length > 0 && variant && <div class:list={['chapter-programme', variant]} id="programme">
+  <h3 class="programme-label">Schedule</h3>
+  <p class="time-zone">India Standard Time</p>
+  {[...grouped].map(([day, entries]) => <div class="programme-day">
+    {grouped.size > 1 && <h4>{day}</h4>}
+    <ol class="journey" style={`--stops:${entries.length}`}>
+      {entries.map((event, index) => <li>
+        <span class="point" aria-hidden="true">{variant === 'procession' ? String(index + 1).padStart(2, '0') : '✦'}</span>
+        <time datetime={event.date}>{formatTime(event.time)}</time>
+        <span class="station-name">{event.label}</span>
+        <details class="stop-details">
+          <summary>Event details<span class="programme-sr"> for {event.label}</span></summary>
+          <div>
+            <p>{formatDate(event.date)}</p>
+            {event.venue && <p>{event.venue}</p>}
+            {event.dress && <p><strong>Dress code</strong> · {event.dress}</p>}
+            {event.note && <p>{event.note}</p>}
+            <a download href={`/invitations/${template.id}/${event.id}.ics`}>Add {event.label} to calendar</a>
+            {event.venue && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`}>Directions for {event.label}</a>}
+          </div>
+        </details>
+      </li>)}
+    </ol>
+  </div>)}
+</div>}
+{events.length > 0 && !variant && <div class="wedding-programme" id="programme">
+  <h3>Schedule</h3>
+  <p class="time-zone">India Standard Time</p>
+  <div class="programme-cards">
+    {[...grouped].map(([day, entries]) => <>
+      {grouped.size > 1 && <h4>{day}</h4>}
+      {entries.map(event => <details class="function-card">
+      <summary>
+        <span>{event.label}</span>
+        <time datetime={event.date}>{formatTime(event.time)}</time>
+      </summary>
+      <div class="function-body">
+        <p>{formatDate(event.date)}</p>
+        {event.venue && <p>{event.venue}</p>}
+        {event.dress && <p><strong>Dress code</strong> · {event.dress}</p>}
+        {event.note && <p>{event.note}</p>}
+        <div class="function-actions">
+          <a download href={`/invitations/${template.id}/${event.id}.ics`}>Add {event.label} to calendar</a>
+          {event.venue && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`}>Directions for {event.label}</a>}
+        </div>
+      </div>
+      </details>)}
+    </>)}
+  </div>
+</div>}

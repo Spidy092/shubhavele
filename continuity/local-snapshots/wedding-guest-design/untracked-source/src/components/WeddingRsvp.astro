@@ -1,0 +1,36 @@
+---
+import { weddingEvents, type Template } from '../lib/templates';
+const { template } = Astro.props as { template: Template };
+const events = weddingEvents(template);
+---
+<section class="guest-reply" aria-labelledby="rsvp-title" id="rsvp" data-rsvp-panel>
+  <div class="wedding-petals" aria-hidden="true" data-rsvp-petals></div>
+  <div class="rsvp-copy">
+    <h2 id="rsvp-title">Will you join us?</h2>
+    <p>Try replying to this fictional invitation. Use a sample wish and leave out personal details.</p>
+    <form data-rsvp data-rsvp-id={template.id} hidden>
+      <fieldset class="rsvp-choice">
+        <legend>Your reply</legend>
+        <label><input type="radio" name="attendance" value="yes" required /> Joyfully accept</label>
+        <label><input type="radio" name="attendance" value="no" required /> Regretfully decline</label>
+      </fieldset>
+      <div class="rsvp-attending" data-attending hidden>
+        <label>Guests, including you
+          <select name="guests">
+            {Array.from({ length: 6 }, (_, index) => <option value={String(index + 1)}>{index + 1}</option>)}
+          </select>
+        </label>
+        {events.length > 0 && <fieldset>
+          <legend>Which events will you attend?</legend>
+          {events.map(event => <label><input type="checkbox" name="events" value={event.id} /> {event.label}</label>)}
+        </fieldset>}
+      </div>
+      <label class="rsvp-wish">A wish for the couple (optional)
+        <textarea name="wish" rows="3" maxlength="240" placeholder="Wishing you both a lifetime of laughter"></textarea>
+      </label>
+      <button type="submit" class="cta">Send RSVP</button>
+      <p class="rsvp-status" role="status" data-rsvp-status></p>
+    </form>
+    <noscript><p>Enable JavaScript to send your RSVP.</p></noscript>
+  </div>
+</section>
