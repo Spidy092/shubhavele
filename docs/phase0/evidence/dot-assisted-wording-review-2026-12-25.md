@@ -1,0 +1,8 @@
+# SYS-F REQ-082 wording suggestion review (fictional local rehearsal)
+25 Dec 2026. Base d8258bcd091ddc023df00a980347e6053b58bfbb, #111 reservation 8064519001; owner approval #8064333763. CU-44: explicit review before replacement, no external processing inferred. Historical #125 has locale-only evidence, no actual suggestion entry. Fresh 39 open PR file lists, no overlap. Test-only fixture, independent from B design presentation. No source route, provider, actual language translation, client data, storage, publication or rights change.
+ 
+Open index.html via an isolated local static test server to inspect the rehearsal. Fixed English example is labelled, never displayed as actual AI or linguistic/cultural approval. Manual text is always editable. Offer leaves it untouched, accept explicitly copies to editable draft (not publish), reject/failure preserve draft, manual edits invalidate the old proposal. Native labels/buttons/status, focus restoration on accept/reject and disabled controls are present. No channel, network, AI service or cost inferred.
+ 
+Verification: Node 24.24.0 in-memory fixture executed exact new module + test, HTML literal using node --input-type=module -e; 5/5 pass, 0 skips. Pure transition and mock DOM event tests only; native browser rendering, 320/360/390/768/1440, 200% zoom, assistive tech, actual product entry and full release acceptance remain unverified. Real product route remains not asserted. Exact file test can be run using node --test tests/assisted-wording-review.test.mjs.
+ 
+Independent review requested before draft. Any production provider/data boundary/processor terms, explicit consent/cost and fluent review need separate approval. Rollback: remove only these four test/evidence files. No production change.
