@@ -1,6 +1,6 @@
 ## 25 December 2026 · Owner decisions
 
-[Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 14 directions and 137 linked requirements, including 58 awaiting owner decisions. D06 and D07 remain open. Requirement states stay unchanged pending evidence review.
+[Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 16 owner directions and 139 linked requirements. The follow-up approves D06 and D07 for development. [Deployment preflight](phase0/d06-d07-production-preflight.md) records the boundaries for custom domains and opt-in RSVP. Requirement states stay unchanged pending evidence review.
 
 ## 24 December 2026 · Professional UI/UX acceptance requirement
 
