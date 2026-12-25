@@ -308,10 +308,19 @@ async function operations(db, actor, request, parts, team) {
   return json(row,201);
 }
 
-async function bookings(db, actor, request, url, studio, id) {
-  const authority = `EXISTS (SELECT 1 FROM photo_studios s WHERE s.id=? AND s.owner_subject=? AND ${member('s.id')})`;
-  const auth = [studio,actor,actor];
-  if (!await first(db, `SELECT 1 WHERE ${authority}`, ...auth)) notFound();
+function bookingOwnerScope(studio,actor){
+  return {authority:`EXISTS (SELECT 1 FROM photo_studios s WHERE s.id=? AND s.owner_subject=? AND ${member('s.id')})`,
+    auth:[studio,actor,actor],role:'owner'};
+}
+
+async function bookings(db, actor, request, url, studio, id, managerApi=null) {
+  let scope=bookingOwnerScope(studio,actor);
+  if(!await first(db,`SELECT 1 WHERE ${scope.authority}`,...scope.auth)){
+    scope=managerApi?await managerApi.managerBookingScope(db,studio,actor,{first}):null;
+    if(!scope)notFound();
+  }
+  const {authority,auth,role}=scope;
+  const manager=role==='booking-manager';
   const columns = `booking_id AS id, project_id AS projectId, revision, state, starts, ends,
     crew, details, reason, actor, recorded`;
   const decode = row => ({...row,crew:JSON.parse(row.crew),details:JSON.parse(row.details)});
@@ -331,23 +340,27 @@ async function bookings(db, actor, request, url, studio, id) {
     const state=url.searchParams.get('state')??'';
     if(query.length>160||!['','enquiry','tentative','confirmed','delivered','cancelled'].includes(state))
       reject(400,'Check the booking filters');
+    const projectSearch=manager?`EXISTS(SELECT 1 FROM photo_projects p WHERE p.studio_id=b.studio_id AND p.id=b.project_id
+        AND instr(lower(p.name),?)>0)`:`EXISTS(
+        SELECT 1 FROM photo_projects p JOIN photo_clients c ON c.studio_id=p.studio_id AND c.id=p.client_id
+        WHERE p.studio_id=b.studio_id AND p.id=b.project_id
+        AND (instr(lower(p.name),?)>0 OR instr(lower(c.name),?)>0))`;
     const rows = await all(db, `SELECT ${columns} FROM photo_current_bookings b
       WHERE studio_id=? AND starts<? AND ends>? AND ${authority}
       AND (?='' OR b.state=?)
-      AND (?='' OR instr(lower(json_extract(b.details,'$.ceremony')),?)>0 OR EXISTS(
-        SELECT 1 FROM photo_projects p JOIN photo_clients c ON c.studio_id=p.studio_id AND c.id=p.client_id
-        WHERE p.studio_id=b.studio_id AND p.id=b.project_id
-        AND (instr(lower(p.name),?)>0 OR instr(lower(c.name),?)>0)))
+      AND (?='' OR instr(lower(json_extract(b.details,'$.ceremony')),?)>0 OR ${projectSearch})
       ORDER BY starts,booking_id LIMIT 100 OFFSET ?`,
-      studio,to,from,...auth,state,state,query,query,query,query,offset);
+      studio,to,from,...auth,state,state,query,query,query,...(manager?[]:[query]),offset);
     return json(rows.map(decode));
   }
   if (request.method !== 'POST' || !id) notFound();
   const body = await jsonBody(request);
-  const previous = await first(db, `SELECT * FROM photo_current_bookings WHERE studio_id=? AND booking_id=?`,studio,id);
+  const previous = await first(db, `SELECT * FROM photo_current_bookings WHERE studio_id=? AND booking_id=?${manager?' AND '+authority:''}`,studio,id,...(manager?auth:[]));
+  if(manager&&!await first(db,`SELECT 1 WHERE ${authority}`,...auth))notFound();
   const expected = version(body.expectedRevision,true);
   if ((previous?.revision ?? 0) !== expected) reject(409,'Reload the booking');
   const state = body.state;
+  if(manager&&state==='delivered')reject(403,'Only the Studio owner can record booking delivery');
   const transitions = {
     new:['enquiry','tentative','confirmed'], enquiry:['enquiry','tentative','confirmed','cancelled'],
     tentative:['tentative','confirmed','cancelled'], confirmed:['confirmed','delivered','cancelled']
@@ -391,6 +404,7 @@ async function bookings(db, actor, request, url, studio, id) {
       AND b.starts<? AND b.ends>? AND c.value IN (SELECT value FROM json_each(?))))
     RETURNING ${columns}`,studio,project,id,expected+1,state,starts,ends,assigned,JSON.stringify(details),actor,reason,
     ...auth,studio,project,studio,id,expected,Number(terminal),assigned,studio,Number(!reserve),studio,id,ends,starts,assigned);
+  if(!row&&manager&&!await first(db,`SELECT 1 WHERE ${authority}`,...auth))notFound();
   if (!row && reserve) {
     // A post-conflict read is advisory. Recheck authority before revealing calendar data.
     const conflicts = await all(db, `SELECT b.booking_id AS id, b.starts, b.ends,
@@ -710,9 +724,22 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
           }
           notFound();
         }
+        // Explicit review gate; no manager role in owner evaluation or other restricted modes.
+        const bookingManagersEnabled=env.STUDIO_BOOKING_MANAGERS==='enabled'&&env.STUDIO_BOOKINGS==='enabled'
+          &&env.STUDIO_OPERATIONS==='enabled'&&env.STUDIO_REQUESTS==='enabled'
+          &&env.STUDIO_EVALUATION_BOOKINGS_SCOPE!=='enabled'&&env.STUDIO_EVALUATION_DIRECTORY_SCOPE!=='enabled'
+          &&env.STUDIO_EVALUATION_EVENT_RECORDS_SCOPE!=='enabled';
+        if(bookingManagersEnabled&&parts[1]==='studios'&&parts.length===4&&
+          (parts[3]==='booking-manager-designations'||parts[3]==='booking-context')){
+          const managerApi=await import('./booking-manager-api.mjs');
+          const scope=bookingOwnerScope(parts[2],actor),helpers={first,all,json,jsonBody,notFound,reject,subject,version};
+          return await (parts[3]==='booking-manager-designations'?managerApi.bookingManagerDesignations:managerApi.bookingManagerContext)
+            (db,parts[2],actor,request,scope,helpers);
+        }
         if (env.STUDIO_BOOKINGS === 'enabled' && parts[1] === 'studios' && parts[3] === 'bookings' && parts.length <= 5) {
           if (parts[4] && !/^[a-zA-Z0-9_-]{1,80}$/.test(parts[4])) notFound();
-          return await bookings(db,actor,request,url,parts[2],parts[4]);
+          const managerApi=bookingManagersEnabled?await import('./booking-manager-api.mjs'):null;
+          return await bookings(db,actor,request,url,parts[2],parts[4],managerApi);
         }
         if (parts[1] !== 'studios' || !Object.hasOwn(collections, parts[3])) notFound();
         const [, , studioId, kind, galleryId, galleryAction, oldVersion] = parts;
