@@ -98,11 +98,12 @@ function fakeNode(value='') {
     addEventListener(type,fn){const items=listeners.get(type)||[];items.push(fn);listeners.set(type,items);},
     dispatch(type){const e={prevented:false,preventDefault(){this.prevented=true;}};for(const fn of listeners.get(type)||[])fn(e);return e;},
     setAttribute(name,value){attrs.set(name,value);},
+    getAttribute(name){return attrs.get(name) ?? null;},
     removeAttribute(name){attrs.delete(name);},
     focus(){this.focused=true;},
   };
 }
-function makeRoot(omit='') {
+function makeRoot(omit='', artOverride={}) {
   const nodes = Object.fromEntries(['form','left','right','reset','status'].map(key=>[key,fakeNode()]));
   nodes.left.value='naadu';
   nodes.right.value='panna';
@@ -111,17 +112,19 @@ function makeRoot(omit='') {
     return choices().map(choice=>({value:choice.id,dataset:{
       pcName:choice.name,pcCategory:choice.category,pcOccasion:choice.occasion,pcTitle:choice.title,
       pcDate:choice.date,pcDateLabel:choice.dateLabel,pcVenue:choice.venue,
+      pcArtSrc:choice.thumbnail?.src,pcArtAlt:choice.thumbnail?.alt,
+      ...artOverride[choice.id],
     }}));
   };
   const cards = Object.fromEntries(['left','right'].map(side=>[side,Object.fromEntries(
-    ['name','category','occasion','title','date','venue','mode','fields','draft','link'].map(key=>[key,fakeNode()])
+    ['name','category','occasion','title','date','venue','mode','fields','draft','link','thumbnail','thumbnail-fallback'].map(key=>[key,fakeNode()])
   )]));
   const root={querySelector(selector){
     assert.match(selector,/^\[data-pc-/);
     const side=/^\[data-pc-card="(left|right)"\]$/.exec(selector)?.[1];
     if(side) return {querySelector(s){
       assert.match(s,/^\[data-pc-/);
-      const key=/^\[data-pc-([a-z]+)\]$/.exec(s)?.[1];
+      const key=/^\[data-pc-([a-z-]+)\]$/.exec(s)?.[1];
       return omit===side+'-'+key?null:cards[side][key];
     }};
     const key=/^\[data-pc-([a-z]+)\]$/.exec(selector)?.[1];
@@ -201,4 +204,72 @@ test('homepage child preserves parent mood and catalogue, comparison has native 
   assert.match(css,/min-height: 44px/);
   assert.match(css,/:focus-visible/);
   assert.match(css,/@media \(max-width: 42rem\)/);
+});
+
+test('all 29 exact original thumbnail declarations preserve pinned catalogue paths and source alt; unmatched or unsafe path falls back', () => {
+  assert.equal(typeof helper.publicComparisonThumbnail,'function');
+  const all=choices();
+  for (let i=0;i<templates.length;i++) {
+    const {id,art}=templates[i];
+    assert.deepEqual(all[i].thumbnail,{src:art.src,small:art.src.replace('.webp','-small.webp'),alt:art.alt});
+    assert.equal(helper.comparisonThumbnailSrcset(all[i].thumbnail), art.src.replace('.webp','-small.webp')+' 380w, '+art.src+' 506w');
+    assert.match(all[i].thumbnail.src,/^\/art\/[a-z0-9-]+\.webp$/);
+  }
+  assert.equal(helper.publicComparisonThumbnail('naadu',{src:'/art/panna.webp',alt:'Not Naadu'}),null);
+  assert.equal(helper.publicComparisonThumbnail('naadu',{src:'https://example.invalid/naadu.webp',alt:'Not the local path'}),null);
+  assert.equal(helper.publicComparisonThumbnail('naadu',{src:'/art/naadu.webp',alt:'  '}),null);
+  assert.equal(helper.publicComparisonThumbnail('naadu',undefined),null);
+  assert.equal(helper.publicComparisonThumbnail('unregistered',{src:'/art/naadu.webp',alt:'Unknown'}),null);
+});
+
+test('actual comparison model updates both original thumbnails on valid pair, retains on invalid, handles safe fallback and resets', () => {
+  assert.equal(typeof helper.publicComparisonThumbnail,'function');
+  const {root,nodes,cards}=makeRoot();
+  assert.equal(helper.wirePublicTemplateComparison(root),true);
+  const left=cards.left.thumbnail, right=cards.right.thumbnail;
+  assert.equal(left.attrs.get('src'),'/art/naadu.webp');
+  assert.equal(right.attrs.get('srcset'),'/art/panna-small.webp 380w, /art/panna.webp 506w');
+  assert.equal(right.attrs.get('alt'),templates.find(t=>t.id==='panna').art.alt);
+  assert.equal(right.hidden,false);
+  assert.equal(cards.right['thumbnail-fallback'].hidden,true);
+  nodes.left.value='deepotsav'; nodes.right.value='midnight-groove';
+  nodes.form.dispatch('submit');
+  assert.equal(left.attrs.get('src'),'/art/deepotsav.webp');
+  assert.equal(right.attrs.get('src'),'/art/midnight-groove.webp');
+  nodes.right.value='deepotsav';
+  nodes.form.dispatch('submit');
+  assert.equal(right.attrs.get('src'),'/art/midnight-groove.webp');
+  nodes.reset.dispatch('click');
+  assert.equal(left.attrs.get('src'),'/art/naadu.webp');
+  assert.equal(right.attrs.get('src'),'/art/panna.webp');
+  right.dispatch('error');
+  assert.equal(right.hidden,true);
+  assert.equal(cards.right['thumbnail-fallback'].hidden,false);
+
+  const invalid=makeRoot('',{panna:{pcArtSrc:'https://example.invalid/panna.webp'}});
+  assert.equal(helper.wirePublicTemplateComparison(invalid.root),true);
+  assert.equal(invalid.cards.right.thumbnail.attrs.has('src'),false);
+  assert.equal(invalid.cards.right.thumbnail.attrs.has('srcset'),false);
+  assert.equal(invalid.cards.right.thumbnail.hidden,true);
+  assert.equal(invalid.cards.right['thumbnail-fallback'].hidden,false);
+  assert.equal(invalid.cards.right.title.textContent,'Rudra Pratap Singh & Vaidehi Chauhan');
+  invalid.nodes.right.value='midnight-groove';
+  invalid.nodes.form.dispatch('submit');
+  assert.equal(invalid.cards.right.thumbnail.attrs.get('src'),'/art/midnight-groove.webp');
+  assert.equal(invalid.cards.right['thumbnail-fallback'].hidden,true);
+  invalid.nodes.reset.dispatch('click');
+  assert.equal(invalid.cards.right.thumbnail.attrs.has('src'),false);
+  assert.equal(invalid.cards.right['thumbnail-fallback'].hidden,false);
+});
+
+test('static cards reference the existing thumbnail and honest fallback, labeled as catalogue art rather than full rendering', () => {
+  const comp=read('src/components/PublicTemplateComparison.astro');
+  const css=read('src/styles/public-template-comparison.css');
+  assert.match(comp,/<img data-pc-thumbnail hidden=\{!choice.thumbnail\} src=\{choice.thumbnail\?\.src\}/);
+  assert.match(comp,/srcset=\{choice.thumbnail \? comparisonThumbnailSrcset\(choice.thumbnail\) : undefined\}/);
+  assert.match(comp,/alt=\{choice.thumbnail\?\.alt \?\? ''\}/);
+  assert.match(comp,/Original catalogue thumbnail unavailable/);
+  assert.match(comp,/Existing catalogue thumbnail · not a rendered draft preview/);
+  assert.match(comp,/data-pc-art-src=\{choice.thumbnail\?\.src\}/);
+  assert.match(css,/\.pc-thumbnail img \{[^}]*max-width: 380px;[^}]*object-fit: contain/);
 });

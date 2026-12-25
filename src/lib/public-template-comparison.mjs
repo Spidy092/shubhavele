@@ -15,6 +15,54 @@ const absent = new Set([
 const threeCeremony = new Set(['deepotsav', 'ivory-editorial']);
 const ready = new WeakSet();
 
+// Frozen metadata-only allowlist: these exact original catalogue paths and
+// their small variants exist in the pinned public/art Git tree.
+const originalThumbnails = Object.freeze({
+  'mysuru-royal': '/art/wedding.webp',
+  'lotus-lights': '/art/lotus-lights.webp',
+  'mallige-morning': '/art/mallige-morning.webp',
+  'marigold-courtyard': '/art/marigold-courtyard.webp',
+  'petal-post': '/art/petal-post.webp',
+  'silk-and-kolam': '/art/silk-and-kolam.webp',
+  'emerald-arch': '/art/emerald-arch.webp',
+  'temple-doors': '/art/temple-doors.webp',
+  'sealed-in-gold': '/art/sealed-in-gold.webp',
+  'peacock-hall-3d': '/art/peacock-hall-3d.webp',
+  'naadu': '/art/naadu.webp',
+  'woodland-birthday': '/art/birthday.webp',
+  'nam-mane': '/art/housewarming.webp',
+  'little-moon': '/art/baby-shower.webp',
+  'royal-nikah-emerald': '/art/royal-nikah-emerald.webp',
+  'kalyanam': '/art/kalyanam.webp',
+  'deepa-muhurtham': '/art/deepa-muhurtham.webp',
+  'chandni-mahal-3d': '/art/chandni-mahal-3d.webp',
+  'classic-ivory': '/art/classic-ivory.webp',
+  'rajdwar': '/art/rajdwar.webp',
+  'blush-minimal': '/art/blush-minimal.webp',
+  'deepotsav': '/art/deepotsav.webp',
+  'ivory-editorial': '/art/ivory-editorial.webp',
+  'cinematic-night': '/art/cinematic-night.webp',
+  'thiruvathira': '/art/thiruvathira-couple.webp',
+  'kankotri': '/art/kankotri-couple.webp',
+  'panna': '/art/panna.webp',
+  'bengaluru-in-bloom': '/art/bengaluru-in-bloom.webp',
+  'midnight-groove': '/art/midnight-groove.webp',
+});
+
+/** @typedef {{src:string,small:string,alt:string}} ComparisonThumbnail */
+/** @param {string} id @param {{src?:string,alt?:string}|undefined|null} art @returns {ComparisonThumbnail|null} */
+export function publicComparisonThumbnail(id, art) {
+  if (!Object.hasOwn(originalThumbnails, id) || !art ||
+      art.src !== originalThumbnails[id] || !/^\/art\/[a-z0-9-]+\.webp$/.test(art.src) ||
+      typeof art.alt !== 'string' || !art.alt.trim()) return null;
+  return { src: art.src, small: art.src.replace(/\.webp$/, '-small.webp'), alt: art.alt };
+}
+
+/** @param {ComparisonThumbnail} thumbnail */
+export function comparisonThumbnailSrcset(thumbnail) {
+  return thumbnail.small + ' 380w, ' + thumbnail.src + ' 506w';
+}
+
 export function publicSampleControls(id) {
   if (conventional.has(id)) return {
     mode: 'Conventional temporary demo editor',
@@ -49,8 +97,8 @@ const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata',
 });
 
-/** @typedef {{id:string,name:string,category:string,occasion:string,title:string,date:string,dateLabel:string,venue:string,mode:string,fields:string,deviceDraft:string}} ComparisonChoice */
-/** @typedef {{id:string,name:string,category:string,occasion:string,title:string,date:string,venue?:string,city:string}} PublicTemplate */
+/** @typedef {{id:string,name:string,category:string,occasion:string,title:string,date:string,dateLabel:string,venue:string,mode:string,fields:string,deviceDraft:string,thumbnail:ComparisonThumbnail|null}} ComparisonChoice */
+/** @typedef {{id:string,name:string,category:string,occasion:string,title:string,date:string,venue?:string,city:string,art?:{src:string,alt:string}}} PublicTemplate */
 
 /** @param {PublicTemplate[]} templates @returns {ComparisonChoice[]} */
 export function buildPublicComparisonChoices(templates) {
@@ -66,6 +114,7 @@ export function buildPublicComparisonChoices(templates) {
       date: validDate ? template.date : '',
       dateLabel: validDate ? `${dateFormatter.format(date)} IST` : 'Original example date not established',
       venue: template.venue || template.city || 'Original example venue not established',
+      thumbnail: publicComparisonThumbnail(template.id, template.art),
       ...publicSampleControls(template.id),
     };
   });
@@ -114,6 +163,7 @@ export function wirePublicTemplateComparison(root) {
     date: option.dataset.pcDate,
     dateLabel: option.dataset.pcDateLabel,
     venue: option.dataset.pcVenue,
+    thumbnail: publicComparisonThumbnail(option.value, { src: option.dataset.pcArtSrc, alt: option.dataset.pcArtAlt }),
     ...publicSampleControls(option.value),
   }));
   if (!choices.length || new Set(choices.map(choice => choice.id)).size !== choices.length ||
@@ -122,7 +172,7 @@ export function wirePublicTemplateComparison(root) {
   const cardNodes = side => {
     const card = root.querySelector(`[data-pc-card="${side}"]`);
     if (!card) return null;
-    const fields = ['name', 'category', 'occasion', 'title', 'date', 'venue', 'mode', 'fields', 'draft', 'link'];
+    const fields = ['name', 'category', 'occasion', 'title', 'date', 'venue', 'mode', 'fields', 'draft', 'link', 'thumbnail', 'thumbnail-fallback'];
     const entries = Object.fromEntries(fields.map(field => [field, card.querySelector(`[data-pc-${field}]`)]));
     return fields.every(field => entries[field]) ? entries : null;
   };
@@ -135,7 +185,34 @@ export function wirePublicTemplateComparison(root) {
     leftSelect.removeAttribute('aria-invalid');
     rightSelect.removeAttribute('aria-invalid');
   };
+  const renderThumbnail = (card, thumbnail) => {
+    const image = card.thumbnail;
+    const fallback = card['thumbnail-fallback'];
+    if (!thumbnail) {
+      image.hidden = true;
+      image.removeAttribute('srcset');
+      image.removeAttribute('src');
+      image.removeAttribute('alt');
+      fallback.hidden = false;
+      return;
+    }
+    const set = (name, value) => {
+      if (image.getAttribute(name) !== value) image.setAttribute(name, value);
+    };
+    set('alt', thumbnail.alt);
+    set('srcset', comparisonThumbnailSrcset(thumbnail));
+    set('src', thumbnail.src);
+    image.hidden = false;
+    fallback.hidden = true;
+  };
+  for (const card of [leftCard, rightCard]) {
+    card.thumbnail.addEventListener('error', () => {
+      card.thumbnail.hidden = true;
+      card['thumbnail-fallback'].hidden = false;
+    });
+  }
   const render = (card, choice) => {
+    renderThumbnail(card, choice.thumbnail);
     card.name.textContent = choice.name;
     card.category.textContent = choice.category;
     card.occasion.textContent = choice.occasion;

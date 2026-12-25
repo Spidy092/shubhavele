@@ -1,6 +1,6 @@
 ---
 import type { Template } from '../templates/shared/details';
-import { PUBLIC_SAMPLE_INVENTORY_REVISION, buildPublicComparisonChoices, validatePublicComparison, originalDemoPath } from '../lib/public-template-comparison.mjs';
+import { PUBLIC_SAMPLE_INVENTORY_REVISION, buildPublicComparisonChoices, validatePublicComparison, originalDemoPath, comparisonThumbnailSrcset } from '../lib/public-template-comparison.mjs';
 import '../styles/public-template-comparison.css';
 
 interface Props { templates: Template[] }
@@ -23,7 +23,8 @@ const initial = validatePublicComparison(choices, 'naadu', 'panna');
           <option value={choice.id} selected={choice.id === initial.left.id}
             data-pc-choice data-pc-name={choice.name} data-pc-category={choice.category}
             data-pc-occasion={choice.occasion} data-pc-title={choice.title} data-pc-date={choice.date}
-            data-pc-date-label={choice.dateLabel} data-pc-venue={choice.venue}>{choice.name} · {choice.occasion}</option>
+            data-pc-date-label={choice.dateLabel} data-pc-venue={choice.venue}
+            data-pc-art-src={choice.thumbnail?.src} data-pc-art-alt={choice.thumbnail?.alt}>{choice.name} · {choice.occasion}</option>
         ))}</select>
       </div>
       <div class="pc-field">
@@ -44,6 +45,14 @@ const initial = validatePublicComparison(choices, 'naadu', 'panna');
         <article class="pc-card" data-pc-card={side}>
           <p class="pc-kicker">Original fictional example</p>
           <h4 data-pc-name>{choice.name}</h4>
+          <figure class="pc-thumbnail">
+            <img data-pc-thumbnail hidden={!choice.thumbnail} src={choice.thumbnail?.src}
+              srcset={choice.thumbnail ? comparisonThumbnailSrcset(choice.thumbnail) : undefined}
+              sizes="(max-width: 42rem) calc(100vw - 4rem), 380px" alt={choice.thumbnail?.alt ?? ''}
+              width="506" height="506" loading="lazy" decoding="async" />
+            <p data-pc-thumbnail-fallback hidden={!!choice.thumbnail}>Original catalogue thumbnail unavailable. The example details and demo link remain below.</p>
+            <figcaption>Existing catalogue thumbnail · not a rendered draft preview</figcaption>
+          </figure>
           <dl class="pc-facts">
             <div><dt>Occasion</dt><dd><span data-pc-occasion>{choice.occasion}</span> (<span data-pc-category>{choice.category}</span>)</dd></div>
             <div><dt>Original names/title</dt><dd data-pc-title>{choice.title}</dd></div>
