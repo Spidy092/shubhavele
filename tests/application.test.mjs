@@ -250,7 +250,8 @@ test('staging storage misconfiguration stops a stale new checkout but leaves rec
   const data=await(await req('/api/templates',{user:null})).text();
   assert.doesNotMatch(data,/PUBLISHED_HTML|PUBLIC_ASSETS|PUBLIC_ASSET_ORIGIN|DRAFTS|fixture-only-secret|fixture-only-id/);
   const payload=JSON.parse(data);
-  assert.deepEqual(Object.keys(payload).sort(),['checkoutEnabled','paymentCheckEnabled','sandboxPrice','sectionTypes','sharedPreviewsEnabled','templates']);
+  assert.equal(payload.invitationCreateIntentVersion,1);
+  assert.deepEqual(Object.keys(payload).sort(),['checkoutEnabled','invitationCreateIntentVersion','paymentCheckEnabled','sandboxPrice','sectionTypes','sharedPreviewsEnabled','templates']);
   return payload;
  };
  const diagnostics=[];

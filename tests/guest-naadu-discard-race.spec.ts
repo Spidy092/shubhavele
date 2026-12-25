@@ -35,7 +35,7 @@ async function holdDraftLock(page:Page){
   }),key);
 }
 const releaseDraftLock=(page:Page)=>page.evaluate(()=> (window as Window&{releaseGuestDiscardLock?:()=>void}).releaseGuestDiscardLock?.());
-const waitForDiscardQueued=(page:Page)=>page.waitForFunction(async key=>(await navigator.locks.query()).pending.some(x=>x.name===key),key);
+const waitForDiscardQueued=(page:Page)=>page.waitForFunction(async key=>(await navigator.locks.query()).pending?.some(x=>x.name===key) ?? false,key);
 
 test('confirmed local discard locks editing until browser storage acknowledges; cancel preserves and a later edit starts a fresh draft',async({page})=>{
   test.setTimeout(60000);

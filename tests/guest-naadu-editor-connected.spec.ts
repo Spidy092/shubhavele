@@ -44,7 +44,7 @@ test('newest local edit stays unsaved across older queued acknowledgements and c
  await hold(page,'one');await held(page,'one');
  try{
   await title.fill('Fictional first queued');
-  await page.waitForFunction(async key=>(await navigator.locks.query()).pending.some(x=>x.name===key),key);
+  await page.waitForFunction(async key=>(await navigator.locks.query()).pending?.some(x=>x.name===key) ?? false,key);
   await expect(status).toHaveText('Saving on this device…');await expect(signin).toBeDisabled();
   await hold(page,'two');await title.fill('Fictional newest queued');await expect(status).toHaveText('Saving on this device…');
  }finally{await release(page,'one');}
