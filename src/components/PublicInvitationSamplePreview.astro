@@ -1,0 +1,60 @@
+---
+import type { Template } from '../templates/shared/details';
+import { formatDate, formatTime } from '../templates/shared/details';
+import { publicSampleDefaults, validatePublicSample, formatPublicSampleDate } from '../lib/public-invitation-sample-preview.mjs';
+import '../styles/public-invitation-sample-preview.css';
+
+interface Props {
+  template: Pick<Template, 'id' | 'name' | 'title' | 'date' | 'venue'>;
+}
+const { template } = Astro.props;
+const prefix = `pis-${template.id}`;
+const fields = publicSampleDefaults(template);
+const initial = validatePublicSample(fields);
+const preview = initial.ok ? initial.value : null;
+---
+{preview && (
+  <section class="pis" data-public-invitation-sample hidden aria-labelledby={`${prefix}-heading`}>
+    <div class="pis-inner">
+      <p class="pis-kicker">Fictional sample · invitation card</p>
+      <h2 class="pis-heading" id={`${prefix}-heading`}>Try a {template.name} preview</h2>
+      <p class="pis-help" id={`${prefix}-help`}>
+        Only the card below changes. The original invitation, programme, artwork, countdown, calendar and demo links stay unchanged. Nothing is saved, sent or published.
+      </p>
+      <div class="pis-layout">
+        <form class="pis-form" data-pis-form autocomplete="off" novalidate aria-describedby={`${prefix}-help`}>
+          <label for={`${prefix}-title`}>Names or event title</label>
+          <input id={`${prefix}-title`} name="title" data-pis-input="title" value={fields.title}
+            required maxlength="160" aria-describedby={`${prefix}-title-error`} />
+          <p class="pis-error" id={`${prefix}-title-error`} data-pis-error="title" hidden></p>
+          <label for={`${prefix}-date`}>Date and time in India</label>
+          <input id={`${prefix}-date`} name="date" data-pis-input="date" type="datetime-local" step="60"
+            value={fields.date} required aria-describedby={`${prefix}-date-error`} />
+          <p class="pis-error" id={`${prefix}-date-error`} data-pis-error="date" hidden></p>
+          <label for={`${prefix}-venue`}>Venue (optional)</label>
+          <input id={`${prefix}-venue`} name="venue" data-pis-input="venue" value={fields.venue}
+            maxlength="160" aria-describedby={`${prefix}-venue-error`} />
+          <p class="pis-error" id={`${prefix}-venue-error`} data-pis-error="venue" hidden></p>
+          <div class="pis-actions">
+            <button class="pis-update" type="submit">Update preview</button>
+            <button class="pis-reset" type="button" data-pis-reset>Restore original sample</button>
+          </div>
+          <p class="pis-status" data-pis-status role="status">Try your details · only in this tab</p>
+        </form>
+        <article class="pis-card" aria-label="Temporary invitation card preview">
+          <p class="pis-kicker">Temporary preview · not a published invitation</p>
+          <h3 class="pis-card-title" data-pis-preview-title>{preview.title}</h3>
+          <p><time data-pis-preview-date datetime={preview.timestamp}>{formatPublicSampleDate(preview, formatDate, formatTime)}</time></p>
+          <p data-pis-preview-venue>{preview.venue || 'Venue to be announced'}</p>
+        </article>
+      </div>
+    </div>
+  </section>
+)}
+<script>
+  import { formatDate, formatTime } from '../templates/shared/details';
+  import { wirePublicInvitationSamplePreview } from '../lib/public-invitation-sample-preview.mjs';
+  document.querySelectorAll<HTMLElement>('[data-public-invitation-sample]').forEach(root =>
+    wirePublicInvitationSamplePreview(root, formatDate, formatTime)
+  );
+</script>

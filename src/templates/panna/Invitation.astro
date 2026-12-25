@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
 
@@ -49,6 +50,8 @@ const eventDate = (day: string, time: string) => `${day}T${time}:00+05:30`;
         </figure>
       </div>
     </header>
+
+    <PublicInvitationSamplePreview {template} />
 
     <section class="panna-section panna-programme" id="details" aria-labelledby="panna-programme-title">
       <div class="panna-shell">
