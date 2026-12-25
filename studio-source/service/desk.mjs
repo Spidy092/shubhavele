@@ -1093,6 +1093,7 @@ function studioOffice() {
         if(row.details.depositReference)editor.append(node("p","Deposit reference (external only): "+row.details.depositReference));
         return;
       }
+      const unavailableCrew=(row?.crew||[]).filter(subject=>!staff.members.some(member=>member.subject===subject));
       const f = form(
         editor,
         `<label>Booking project<select name="projectId" required></select></label>
@@ -1118,6 +1119,8 @@ function studioOffice() {
           const crew = new FormData(f).getAll("crew");
           if (data.state === "confirmed" && !crew.length)
             throw Error("Choose a photographer.");
+          if(unavailableCrew.length&&!confirm("Previously recorded photographers are not selectable in the current roster. Saving removes their assignments from this booking: "+unavailableCrew.join(", ")+". Save the selected crew?"))
+            return "Unsaved booking kept. Photographer assignments were not changed.";
           const body = {
             ...data,
             starts,
@@ -1161,6 +1164,11 @@ function studioOffice() {
           : m.subject === session.subject;
         label.prepend(c);
         f.querySelector("fieldset").append(label);
+      }
+      if(unavailableCrew.length){
+        const warning=node("p","Previously recorded photographers not selectable in the current roster: "+unavailableCrew.join(", ")+". Refresh access if the roster changed. Saving the selected crew removes these assignments.");
+        warning.className="studio-hint";warning.id="booking-unavailable-crew";
+        const group=f.querySelector("fieldset");group.setAttribute("aria-describedby",warning.id);group.append(warning);
       }
       if (row) {
         for (const [k, v] of Object.entries(row.details))
