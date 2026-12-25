@@ -99,3 +99,13 @@ test('native event details shortcut exists outside retired cover and remains sup
   assert.match(invitation, /document\.body\.classList\.remove\('ph-locked'\)/);
   assert.match(invitation, /hideCoverTimer = window\.setTimeout\([\s\S]*?cover\.hidden = true;\s*\}, 260\)/);
 });
+
+test('scrolling the turned card uses start alignment when its vertically centered content overflows', () => {
+  const back = /\.ph-scene-back\s*\{([^}]+)\}/.exec(css)?.[1];
+  assert.ok(back);
+  assert.match(back, /position:\s*absolute;\s*inset:\s*0;\s*padding:\s*26px 22px;/);
+  assert.match(back, /display:\s*flex;\s*flex-direction:\s*column;/);
+  assert.match(back, /justify-content:\s*flex-start;\s*justify-content:\s*safe center;/);
+  assert.match(back, /overflow-y:\s*auto;/);
+  assert.equal((back.match(/justify-content:/g) || []).length, 2);
+});

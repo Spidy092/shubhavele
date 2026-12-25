@@ -18,3 +18,11 @@ The exact committed test body was executed in a connector-hosted V8 harness usin
 4. Native shortcut targets the existing heading, original cover skip remains, cover-hidden and body-lock visibility guard covers its closing transition.
 
 No full Node run, Astro build, actual rendered browser/keyboard/physical touch or accessibility certification was run by this agent. CSS and HTML source assertions do not establish actual browser focus behavior. No new runner, shared client, real link action, publication, deployment or protected operation. Normal CI and independent peer review pending.
+
+## Follow-up: turned-card scroll origin (same #227)
+
+Additional exact reservation #111 comment 8073683596, old PR head `7749ccd4a1c76000d5c93de5d1d1ffcedd291f7e`. The separate browser owner observed the existing hosted public desktop page at 1348 × 926: the turned card's scrollport measured 214px high with scrollHeight 403px; at scrollTop 0 leading event information appeared about 160px above the reachable origin despite working inner keyboard scrolling. This is old hosted behavior, not a candidate rendered result.
+
+The existing `.ph-scene-back` absolute flex-column scroll container used unsafe center alignment. Replace that declaration only with `justify-content: flex-start; justify-content: safe center;`: start alignment fallback and safe centering on supporting browsers only when content fits, rather than unreachable negative start-side overflow. Preserve the existing dimensions, spacing, artwork and scroll container. Existing #227 card semantics and native link unchanged. No shared client or other leaf.
+
+Focused source contract plus the previous four exact tests in the connector-hosted V8 adapters: old #227 4/5 (new alignment assertion fails), candidate 5/5. This verifies the source rule, not layout or measured scrollTop on the new revision. Exact peer review and normal CI still required; post-integration rendered card verification remains open.
