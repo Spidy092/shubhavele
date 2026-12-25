@@ -119,7 +119,7 @@ const metaDescription = getTemplateMetaDescription(template);
           data-scene={opening.type}
           style={`--sequence:${opening.duration}ms`}
         >
-          <div class="ph-card-stage" data-ph-card-stage tabindex="0" role="button" aria-label="Turn the peacock invitation card">
+          <div class="ph-card-stage" data-ph-card-stage>
             <div class="ph-card-flipper">
               <div class="ph-card-face ph-card-front">
                 <span class="ph-card-edge-glow" aria-hidden="true"></span>
@@ -169,6 +169,7 @@ const metaDescription = getTemplateMetaDescription(template);
           <button type="button" class="ph-text-action ph-alt-action" data-ph-spin aria-controls="opening-scene">Spin the card</button>
           <button type="button" class="ph-text-action ph-alt-action" data-flip aria-pressed="false" aria-controls="opening-scene" hidden>See the back</button>
           <button type="button" class="ph-text-action" data-replay hidden>Back to cover</button>
+          <a href="#details-title" class="ph-text-action" data-ph-direct-details>Go to event details</a>
         </div>
       </section>
       <section class="ph-section round-save" aria-labelledby="round-save-title">
@@ -817,7 +818,8 @@ const metaDescription = getTemplateMetaDescription(template);
       );
 
       cardStage.addEventListener('keydown', (event: KeyboardEvent) => {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); spinBtn?.click(); }
+        if (reducedMotion.matches || !spinBtn || !cardStage.hasAttribute('data-ph-card-ready')) return;
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); spinBtn.click(); }
       });
 
       spinBtn?.addEventListener('click', () => {
@@ -840,6 +842,24 @@ const metaDescription = getTemplateMetaDescription(template);
           scene.classList.remove('ph-card--spinning');
         }, 1250);
       });
+
+      // Expose interactive semantics only once the actual card listeners exist.
+      // Without motion the card remains readable artwork, not a dead control.
+      const syncCardInput = () => {
+        if (reducedMotion.matches || !spinBtn) {
+          cardStage.removeAttribute('data-ph-card-ready');
+          cardStage.removeAttribute('tabindex');
+          cardStage.removeAttribute('role');
+          cardStage.removeAttribute('aria-label');
+          return;
+        }
+        cardStage.setAttribute('data-ph-card-ready', '');
+        cardStage.setAttribute('tabindex', '0');
+        cardStage.setAttribute('role', 'button');
+        cardStage.setAttribute('aria-label', 'Turn the peacock invitation card');
+      };
+      syncCardInput();
+      reducedMotion.addEventListener('change', syncCardInput);
     }
 
     /* ---------- Gallery tilt-on-hover ---------- */
