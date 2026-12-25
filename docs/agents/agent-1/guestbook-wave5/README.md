@@ -11,11 +11,19 @@ Agent 1, PR #184. Base `10d50d593dd35134fd64229730fd9ce922141d88` incorporates #
 
 ## D10 handoff to Agent 3
 
-Use a trusted independent current source. With writes quiesced, call `suppressionPage(db, after, limit)` from privacy.mjs starting at zero with a positive integer page size. Persist the returned ids independently and durably before advancing the after cursor. An empty page keeps the cursor. Retry interrupted pages. No bodies, request keys or actor fields belong in checkpoint data. Terminal events carry sequence, message, site, actor, prior and target state, time and action, without body. Moderation nulls the body in the transition. Replay can create a system deletion event with null actor.
+### GB-1 · Checkpoint and restore
 
-Hold ready false during restore. Validate the checkpoint independently and replay all applicable pages with `reconcile(restoredDb, ids, nowMs)`. This resolves on completion without a receipt value. It also deletes expired messages and their events. Verify absence of bodies and public rows, publication currency, ownership and session revocations before reopening. Missing, stale or partial evidence must keep recovery closed. Replaying only a restored database's own events cannot establish suppression.
+The optional `checkpoint.sql` belongs only in a separate maintenance D1 outside the application restore set. Never mount it in a public Worker. Use separate bindings, storage and recovery controls. Object identity alone cannot prove this separation. The synthetic fixture uses a third D1, separate from application and access storage.
 
-Schedule expiry using approved policy TTL from creation, with no guessed interval. Run the same maintenance with an empty list only after durable export. The existing module cannot prove external durability. Agent 3 and controller still need to agree on checkpoint identity, completeness and backup horizon, external deletion evidence, retention triggers and notice, withdrawal processing and recovery sign-off. No live schedule, automatic notices or production migration. Preserve independent checkpoints across rollback. Disconnect mounts first and use the optional reversal only on disposable fixtures.
+1. Quiesce writes. From the trusted current application source call `suppressionPage(db, after, limit)` starting at zero. Await `checkpoint(archive, ids, nowMs)` before recording the returned after cursor. This idempotently stores only opaque message IDs, sequence and recording time and verifies membership in the same archive batch. An empty page leaves the cursor unchanged.
+2. Hold ready false during recovery. Validate external completeness independently. Start `checkpointPage(archive, after, limit)` at zero using its own cursor. Replay each page with `reconcile(restoredDb, ids, nowMs, archive)`. Never use an application cursor on the archive. Validate ownership, current publication, access revocations and absence of suppressed bodies before reopening. Missing, stale or partial proof keeps recovery closed.
+3. For scheduled expiry call `reconcile(db, [], nowMs, archive)`. Before deleting any expired rows the function checkpoints their IDs. Suppression updates, event cleanup, message cleanup and a post-state query share one application D1 batch. The receipt gives expired, eventsRemoved and remaining. Repeat while remaining is true. The two databases do not share a transaction. A failed application batch can leave conservative external entries. Retry with the barrier closed. Use a trusted clock and approved service TTL only.
+
+### GB-2 and GB-3 · Audit and retention
+
+Pages accept 1–1000 rows, deduplicate IDs within a page and advance over every scanned event. Cross-page repeats are safe. The optional schema rejects event updates. Restrict deletes to trusted expiry maintenance. Keep the independent archive through application rollback. Disconnect mounts before disposable application reversal.
+
+Moderation history has no message bodies. Historical owner IDs remain until message expiry, when maintenance deletes associated events. Earlier actor erasure, archive retention and disposal, withdrawal handling, notice timing, scheduler operation and backup completeness still need Agent 3 and controller approval. No live bindings, blanket actor retention policy or guessed retention durations. A local checkpoint test cannot certify operational durability.
 
 ## Local evidence
 
@@ -48,3 +56,7 @@ Both main and the integration worktree passed 113/114 customer tests with zero s
 Independent review of the ten captures found no clipping or missing glyphs and identified a focus contrast issue. The offset outline now uses the panel ink. Keyboard focus was checked again in Chromium. Impeccable source scans of both guestbook UI directories returned empty arrays. Rendered scans of both serialized panel fixtures at 390 and 1440 flagged only the existing cream palette. Set GB_AUDIT to an existing local directory to regenerate the synthetic HTML snapshots. No static template or brand redesign.
 
 Final Astro check across 811 files returned zero errors, zero warnings and 165 hints. See the [full Chromium comparison and test names](browser.md) for both 497-test runs and the separate 8/8 serial retest.
+
+## Privacy follow-up after fc7b92d
+
+12/12 guestbook tests passed with no skips, including Chromium, restore after source expiry, bounded duplicate export, missing checkpoint refusal and a forced mid-batch failure with rollback. Astro check passed with 165 hints and the build produced 43 pages. The repository-wide comparison above belongs to the earlier Wave 5 run.

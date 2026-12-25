@@ -77,7 +77,7 @@ test("closed by default, controlled delivery, validation and replay", async (t) 
   assert.equal((await call(guest, b)).status, 404);
 });
 test("exact transitions, audit, stable public pages and restore barrier", async (t) => {
-  const { call, db } = await fixture(t);
+  const { call, db, archive } = await fixture(t);
   await call(owner, toggle());
   for (let i = 0; i < 5; i++) await call(guest, submit("wish" + i));
   const [first, second] = (await call(owner)).items;
@@ -127,7 +127,7 @@ test("exact transitions, audit, stable public pages and restore barrier", async 
       (x) => ![victim.body, "wish0", "wish2"].includes(x.body),
     ),
   );
-  await reconcile(db, [], Date.now() + 4000000);
+  await reconcile(db, [], Date.now() + 4000000, archive);
   for (const table of ["gb_messages", "gb_events"])
     assert.equal(
       await db.prepare("select count(*) n from " + table).first("n"),
@@ -366,6 +366,8 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
 });
 import {
   suppressionPage,
+  checkpoint,
+  checkpointPage,
   configured,
 } from "../../workers/application/guestbook/privacy.mjs";
 test("replay a newer suppression feed over a pre-removal database snapshot", async (t) => {
@@ -394,7 +396,15 @@ test("replay a newer suppression feed over a pre-removal database snapshot", asy
   const feed = await suppressionPage(source.db, 0, 1);
   assert.deepEqual(feed.ids, [pending.id]);
   assert.equal((await snapshot.call(guest, undefined, "restore")).status, 503);
-  await reconcile(snapshot.db, feed.ids);
+  await checkpoint(source.archive, feed.ids);
+  await checkpoint(source.archive, feed.ids);
+  await assert.rejects(reconcile(source.db, [], Date.now() + 4000000));
+  assert.deepEqual(await suppressionPage(source.db, 0, 1), feed);
+  await reconcile(source.db, [], Date.now() + 4000000, source.archive);
+  assert.deepEqual((await suppressionPage(source.db, 0, 1)).ids, []);
+  const durable = await checkpointPage(source.archive, 0, 10);
+  assert.deepEqual(durable.ids, [pending.id]);
+  await reconcile(snapshot.db, durable.ids);
   assert.deepEqual((await snapshot.call(guest)).items, []);
   assert.equal(
     await snapshot.db.prepare("SELECT body FROM gb_messages").first("body"),
@@ -548,7 +558,7 @@ test("delivery proof rejects missing, expired or mismatched publication and acce
 });
 
 test("D10 interrupted export resumes without text, replays deletion and expires evidence", async (t) => {
-  const { db, call } = await fixture(t);
+  const { db, call, archive } = await fixture(t);
   await call(owner, toggle());
   for (const text of ["  ಬಧಾಯಿ!  ", " बधाई!\n "]) {
     await call(guest, submit(text));
@@ -570,6 +580,52 @@ test("D10 interrupted export resumes without text, replays deletion and expires 
   assert.ok(history.every((x) => x.body === null && x.state === "deleted"));
   await reconcile(db, ids);
   assert.deepEqual((await call(guest)).items, []);
-  await reconcile(db, [], Date.now() + 4000000);
+  await reconcile(db, [], Date.now() + 4000000, archive);
   assert.deepEqual((await suppressionPage(db, 0, 1)).ids, []);
+});
+
+test("bounded suppression pages, immutable history and atomic failure", async (t) => {
+  const { call, db, archive } = await fixture(t);
+  await call(owner, toggle());
+  await call(guest, submit("first"));
+  await call(guest, submit("second"));
+  const [first, second] = (await call(owner)).items;
+  await call(owner, act(first));
+  await call(
+    owner,
+    act((await call(owner + "?state=approved")).items[0], "removed"),
+  );
+  await call(
+    owner,
+    act((await call(owner + "?state=history")).items[0], "deleted"),
+  );
+  const feed = await suppressionPage(db, 0, 1000);
+  assert.deepEqual(feed.ids, [first.id]);
+  assert.equal(
+    feed.after,
+    await db.prepare("SELECT max(seq) n FROM gb_events").first("n"),
+  );
+  await assert.rejects(suppressionPage(db, 0, 1001), RangeError);
+  await assert.rejects(db.prepare("UPDATE gb_events SET actor=NULL").run());
+  await db
+    .prepare(
+      "CREATE TRIGGER fail_sweep BEFORE DELETE ON gb_messages BEGIN SELECT RAISE(ABORT,'synthetic interruption'); END;",
+    )
+    .run();
+  const future = Date.now() + 4000000;
+  await assert.rejects(
+    reconcile(db, [second.id], future, archive),
+    /synthetic interruption/,
+  );
+  assert.equal((await call(owner)).items[0].body, "second");
+  assert.deepEqual(await suppressionPage(db, 0, 1000), feed);
+  await db.prepare("DROP TRIGGER fail_sweep").run();
+  const receipt = await reconcile(db, [second.id], future, archive);
+  assert.equal(receipt.expired, 2);
+  assert.equal(receipt.remaining, false);
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM gb_events").first("n"),
+    0,
+  );
+  assert.equal((await checkpointPage(archive, 0, 10)).ids.length, 2);
 });

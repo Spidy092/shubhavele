@@ -33,3 +33,6 @@ CREATE TRIGGER gb_change AFTER UPDATE OF state ON gb_messages BEGIN
  INSERT INTO gb_events(site,message,actor,prior,state,at,action)
  VALUES(NEW.site,NEW.id,NEW.actor,OLD.state,NEW.state,NEW.updated,NEW.action);
 END;
+CREATE TRIGGER gb_event_immutable BEFORE UPDATE ON gb_events BEGIN
+ SELECT RAISE(ABORT,'Guestbook events cannot be edited');
+END;

@@ -48,7 +48,7 @@ export async function fixture(t) {
                 ? entry
                 : read("workers/application/guestbook/" + name + ".mjs"),
           })),
-          d1Databases: ["DB", "ACCESS"],
+          d1Databases: ["DB", "ACCESS", "ARCHIVE"],
         },
       ],
     }),
@@ -72,5 +72,17 @@ export async function fixture(t) {
     });
     return { status: res.status, ...(await res.json()) };
   };
-  return { call, db, origin, access: await mf.getD1Database("ACCESS", "gb") };
+  const archive = await mf.getD1Database("ARCHIVE", "gb");
+  await archive
+    .prepare(
+      read("workers/application/optional-migrations/guestbook/checkpoint.sql"),
+    )
+    .run();
+  return {
+    call,
+    db,
+    archive,
+    origin,
+    access: await mf.getD1Database("ACCESS", "gb"),
+  };
 }
