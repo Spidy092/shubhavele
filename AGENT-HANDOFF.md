@@ -147,6 +147,22 @@ The owner selected direct production at https://shubhavele.life with local tests
 - [Native Admin protected release](docs/phase0/evidence/native-super-admin-stage2-live.md) and [later entry receipt](docs/phase0/evidence/2026-12-25-native-admin-entry-live.md) record /admin/ and /app/operator-mfa/ on application version 18adf445. Verify approved operator identity, MFA enrollment, dashboard.read and studio.manage separately. Do not infer an operator grant or require a paid Zero Trust signup from old pilot notes. [Dashboard UX](docs/phase0/evidence/2026-12-25-native-admin-dashboard-ux.md) is separate source evidence.
 - [Private Studio owner evaluation](docs/phase0/evidence/owner-studio-evaluation-live.md) and [operations upgrade](docs/phase0/evidence/owner-studio-operations-evaluation-live.md) record version 789c4f0b and evaluation migration 0018. /desk/health and sign-in at /desk/home/ do not establish paid onboarding or authenticated booking success. Verify signed-out denial, scoped membership, revocation and private media. Treat earlier reports of 404 for all Studio paths as historical.
 
+### Recovery checkpoint | 25 December 2026 UTC
+
+Checked GitHub main `d690bac463adc4cef71654c975a28b91972974d9`. No deployment, remote restore, migration or production configuration change was performed.
+
+- **D1 production recovery remains unverified.** Wrangler needs renewed authorization. No fresh production export or live-data restore has been verified in this check. Historical Time Travel evidence alone cannot establish recoverability.
+- **R2 production recovery remains unverified.** No confirmed read-only object access or independent current deletion and withdrawal journal was available for this check.
+- **Local recovery tests passed** with 20 passes, zero failures and zero skips on synthetic data. They cover inventory drift, preflight checks, stale restores, private proof access after revocation and original photo recovery. Repeat with the pinned dependencies installed.
+
+```sh
+node --test scripts/ph0/restore-inventory.test.mjs scripts/ph0/restore-preflight.test.mjs studio-source/recovery/tests/synthetic-restore.test.mjs studio-source/service/tests/private-proof-portability.test.mjs tests/paid-original-photo-restore.workerd.test.mjs
+```
+
+Resume from the [binding inventory](docs/agents/agent-4/continuity-2026-12-25.md). Reconfirm each target against Cloudflare. Use an owner-only directory outside every checkout with `umask 077`. Run `node_modules/.bin/wrangler d1 export "$DB_NAME" --remote --output "$BACKUP_DIR/$DB_NAME.sql"` for each confirmed database. Record timestamps and SHA-256 privately. Import each dump into a separate empty local SQLite database and check schema, migration ledger, integrity and foreign keys. Exports are separate snapshots.
+
+For R2, use bucket-scoped read-only access. Compare a private inventory of keys, sizes, metadata and content hashes against the isolated recovered copy. Reconcile with the matching D1 references and independent current deletion and revocation records before considering any recovery safe for use. Keep private inventories, logs and backups out of Git. Never test a restore against production.
+
 ### Release checklist
 
 1. Inspect actual Pages project, Worker versions, routes, custom domains, D1 IDs and migration ledgers, R2 privacy, provider limits and binding names. Separate application and Studio stores. Preserve same-origin auth and /i/* delivery. Check exact-route precedence and API content types. Confirm IDENTITY and AUTH_ORIGIN from source. Require STUDIO only when the routing design uses it. Keep DRAFTS, PROOFS and publication storage private behind authorized delivery.
