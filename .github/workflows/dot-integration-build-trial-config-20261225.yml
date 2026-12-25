@@ -1,0 +1,46 @@
+name: Dot trial configuration integration full build
+
+on:
+  push:
+    branches:
+      - dot/integration-build-trial-config-20261225
+
+permissions:
+  contents: read
+
+jobs:
+  full-build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dot/integration-build-trial-config-20261225'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout exact integration commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # verified v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify source revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Verified integration revision: %s\n' "$GITHUB_SHA"
+      - name: Set up pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # verified v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify Node version
+        run: test "$(node --version)" = 'v24.24.0'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run Phase 0 offline contracts
+        run: bash scripts/ph0/run.sh
+      - name: Verify pure merged trial configuration and costing source
+        run: node --test tests/dev08-trial-settings-keys.test.mjs tests/studio-pilot-configuration-draft.test.mjs tests/studio-costing-static-scope.test.mjs
+      - name: Check apex-primary static build
+        run: SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run check
+      - name: Build apex-primary offline
+        run: SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
