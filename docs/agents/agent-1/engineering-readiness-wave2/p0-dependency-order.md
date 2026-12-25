@@ -1,5 +1,7 @@
 # P0 execution order
 
+**Check [the updated dispatch review](dispatch-review.csv) first.** It supersedes the original availability counts below. Coordinate REQ-036 and REQ-060 with the assigned reviewers, DEV-07 with pricing, and keep LIVE-01 synthetic.
+
 Use [the queue](actionable-engineering-queue.csv) sorted by Sequence. Filter Priority to P0 for the 108-item critical scope. Each predecessor appears earlier, including when filtering to P0. Level is one plus the deepest predecessor level. At each step the queue chooses an eligible P0 first and then the original register order. Parallel local fixtures can start before an upstream integration passes. Every recorded predecessor still needs evidence before its dependent flow can be accepted.
 
 ## Dispatch first

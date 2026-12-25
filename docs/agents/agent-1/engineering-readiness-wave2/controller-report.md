@@ -1,5 +1,38 @@
 # Wave 2 handoff to the Main Controller · 25 December 2026
 
+## Dispatch update · 25 December 2026, 09:30 UTC
+
+Use [dispatch-review.csv](dispatch-review.csv) for ownership before selecting work from the original queue below. GitHub main advanced to `80eb1b7a116bb6a3dd2552401226844d3734bc31` through #110, #122 and #133. The registers did not change. These merges add QA and design evidence. They confer no production rights or formal acceptance.
+
+**51 local candidates, 25 fixture-only tasks and 95 coordination items.** The update only tightens the original filters. #110's historical 60 rows match the review set exactly. Its 53 integration, three in-progress, one testing and three technical-block classifications describe a separate QA assessment. Keep those labels separate from delivery. The three open defect records touch seven IDs. They are evidence to recheck, not fresh observations of live services.
+
+| Changed recommendation | Reason |
+|---|---|
+| REQ-036 | A3-DEF-021 concerns hosted review routing. Coordinate with Studio and QA before touching the media path. |
+| REQ-060 | A3-DEF-022 concerns the operator sign-in gate. Coordinate with Agent 2 on #141 and #23. |
+| DEV-07 | Coordinate pricing-control coverage with #129. |
+| LIVE-01 | Preserve synthetic same-name event isolation tests. Physical pairing needs separate D20 device evidence. |
+
+### First local assignment · REQ-061
+
+Keep the owner and predecessor from the queue. Use a fictional requester and explicitly assigned operator. The support intake schema records four help categories. The native case schema accepts eight different categories and requires target and authority references. There is no common category to copy directly. The two schemas live in `workers/application/optional-migrations/{support-intake,native-support-case}/0001.sql`.
+
+1. Prepare an isolated test using an explicit fictional mapping and preauthorized case. Verify one intake receipt maps to exactly one scoped case with a separate read grant. Replaying the receipt must preserve attribution.
+2. Reject missing mappings, different requesters, stale grants and conflicting payloads. Never derive operator authority from a submitted site or Studio reference. A custom-build inquiry grants no refund, payment or deadline authority.
+3. Require reviewed routing rules and REQ-026 authorization before runtime wiring. Do not modify the shared application router, operators, migrations or Dot work in this pass.
+
+On the updated main archive, Phase 0 passed 12 Python and 119 Node tests. The following focused command passed 20 tests, zero skipped. This covers the separate components and inventory. The joined case workflow above remains proposed.
+
+```bash
+node --test tests/{support-intake-concurrency.workerd,native-support-case.workerd,project-support-routing,dot-template-capability-inventory}.test.mjs
+```
+
+### Reproduce the dispatch check
+
+From this folder with the pinned main commit available locally, run `python3 check-dispatch.py | diff -u dispatch-review.csv -`. The checker reads Git objects and the frozen list of 27 other open PRs in [reviewed-pr-paths.json](reviewed-pr-paths.json). It uses source path intersections and a separately curated list of related follow-ups. It retains earlier reservations even after evidence merges. It does not check live PRs. Refresh issue #111, main and active heads before any write. An empty overlap column is not permission to edit. Negative checks rejected duplicate IDs, changed assignees, a missing review row and an out-of-order dependency. A synthetic PR touching support intake correctly moved REQ-061 to coordination.
+
+## Original Wave 2 snapshot · fbad1ae
+
 **Dispatch the local support, access, media, recovery and hosting fixtures in [P0 order](p0-dependency-order.md).** The first integration dependencies remain personal identity, catalogue and versioned manifests. No release decision is implied.
 
 ## Verified baseline

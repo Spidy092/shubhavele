@@ -1,0 +1,318 @@
+[
+  {
+    "number": 141,
+    "head": "e62ff81ad3f2c203e93a3b5eaf9f51422b388134",
+    "files": [
+      "docs/agents/agent-2/integration-wave2/google.md",
+      "docs/agents/agent-2/integration-wave2/pr21.md",
+      "tests/auth-workerd.integration.mjs",
+      "tests/customer-auth-entry.browser.mjs",
+      "workers/application/auth.mjs",
+      "workers/application/google-owner.mjs"
+    ]
+  },
+  {
+    "number": 140,
+    "head": "b7ab5980950b3fb1f90e902a5a2bcdffdae63021",
+    "files": [
+      "docs/agents/agent-2/integration-wave2/printable.md",
+      "src/printable/local-astro-integration.mjs",
+      "src/printable/normal/AccountEntry.astro",
+      "src/studio/printable-owner-account-entry.mjs",
+      "tests/printable-normal-entry.workerd.test.mjs",
+      "tests/printable-protected-editor.workerd.test.mjs"
+    ]
+  },
+  {
+    "number": 139,
+    "head": "10d950a155b3a916bf7aa9fd875281c47794cccd",
+    "files": [
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-20261225.md",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/baseline-dashboard-1440.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/baseline-dashboard-320.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/baseline-dashboard-390.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/candidate-dashboard-1440.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/candidate-dashboard-320.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/candidate-dashboard-390.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/dashboard-lifecycle-1440.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/dashboard-lifecycle-320.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/dashboard-lifecycle-360.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/dashboard-lifecycle-390.png",
+      "docs/phase0/evidence/dot-customer-dashboard-lifecycle-captures-20261225/dashboard-lifecycle-768.png",
+      "public/app/studio.js",
+      "tests/customer-create-intent.workerd.test.mjs",
+      "workers/application/index.mjs"
+    ]
+  },
+  {
+    "number": 138,
+    "head": "166d11c49e33393a32ef2b2ce8cb1682adb3220a",
+    "files": [
+      "docs/phase0/evidence/dot-booking-receipt-focus-2026-12-25.md",
+      "studio-source/service/desk.mjs",
+      "studio-source/service/tests/booking-draft-recovery.browser.cjs",
+      "studio-source/service/tests/booking-receipt-focus.browser.cjs"
+    ]
+  },
+  {
+    "number": 137,
+    "head": "2e9fda4a884423e6170e57f2c472d8a6562f1df4",
+    "files": [
+      "docs/phase0/evidence/dot-publication-recovery-history-2026-12-25.md",
+      "tests/publication-recovery-history.workerd.test.mjs",
+      "workers/application/publication.mjs"
+    ]
+  },
+  {
+    "number": 136,
+    "head": "184016135091e052df9c9e6f1eccb974d2ef25c6",
+    "files": [
+      "docs/phase0/evidence/dot-studio-event-journeys-20261225.md",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/baseline-1440.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/baseline-320.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/baseline-360.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/baseline-390.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/baseline-768.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/candidate-1440.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/candidate-320.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/candidate-360.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/candidate-390.png",
+      "docs/phase0/evidence/dot-studio-event-journeys-captures-20261225/candidate-768.png",
+      "studio-source/service/event-owner-page.mjs",
+      "studio-source/service/tests/event-owner.browser.mjs"
+    ]
+  },
+  {
+    "number": 135,
+    "head": "718e820c1242fc6f3568545d52444c26b6541b92",
+    "files": [
+      "docs/phase0/evidence/dot-d03-application-localization-2026-12-25.md",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/customer-kn-1440.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/customer-kn-320.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/customer-kn-360.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/customer-kn-390.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/customer-kn-768.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-1440.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-320-text200.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-320.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-360.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-390.png",
+      "docs/phase0/evidence/dot-d03-locale-captures-20261225/studio-hi-768.png",
+      "src/lib/application-localization.mjs",
+      "tests/application-localization.browser.mjs",
+      "tests/application-localization.test.mjs",
+      "workers/shared/application-localization.mjs",
+      "workers/shared/application-message-inventory.mjs"
+    ]
+  },
+  {
+    "number": 134,
+    "head": "136cff88951edbd9a8e0a4519d4ebff4257d0d20",
+    "files": [
+      "docs/phase0/evidence/dot-naadu-editor-connected-20261225.md",
+      "docs/phase0/evidence/dot-naadu-editor-connected-invalid-1440.png",
+      "docs/phase0/evidence/dot-naadu-editor-connected-invalid-320.png",
+      "src/studio/guest-naadu.js",
+      "tests/guest-naadu-editor-connected.spec.ts"
+    ]
+  },
+  {
+    "number": 132,
+    "head": "98fd1e99c0848784e2df3396ce72105f7eac0d42",
+    "files": [
+      "docs/phase0/evidence/dot-save-date-editor-connected-20261225.md",
+      "docs/phase0/evidence/dot-save-date-editor-connected-invalid-1440.png",
+      "docs/phase0/evidence/dot-save-date-editor-connected-invalid-320.png",
+      "src/lib/save-date-draft-editor.mjs",
+      "tests/save-date-editor-workflow.browser.mjs",
+      "workers/application/save-date/editor-v1.mjs"
+    ]
+  },
+  {
+    "number": 131,
+    "head": "7eae08ea4a2749505774a5342d10eace99bbfe2a",
+    "files": [
+      "docs/phase0/evidence/dot-d13-connected-review-2026-12-25.md",
+      "docs/phase0/evidence/dot-d13-connected-review-20261225-1440.png",
+      "docs/phase0/evidence/dot-d13-connected-review-20261225-320.png",
+      "docs/phase0/evidence/dot-d13-connected-review-20261225-360.png",
+      "docs/phase0/evidence/dot-d13-connected-review-20261225-390.png",
+      "docs/phase0/evidence/dot-d13-connected-review-20261225-768.png",
+      "tests/handover-review-panel.browser.cjs",
+      "tests/handover-workflow.workerd.test.mjs",
+      "workers/application/handover-approval.mjs",
+      "workers/application/handover-review-view.mjs"
+    ]
+  },
+  {
+    "number": 130,
+    "head": "8a3b92c83ecad219bffe5da18ed5d92e7515478a",
+    "files": [
+      "docs/phase0/evidence/dot-studio-trial-validation-2026-12-25.md",
+      "tests/studio-trial-validation.workerd.test.mjs",
+      "workers/application/studio-trials.mjs"
+    ]
+  },
+  {
+    "number": 129,
+    "head": "cbe54a5c829513cf042efbff7426de36374ccedd",
+    "files": [
+      "docs/phase0/evidence/dot-wave2-pricing-scope-2026-12-25.md",
+      "tests/operator-pricing-read-scope.workerd.test.mjs",
+      "workers/application/operator-pricing.mjs",
+      "workers/application/pricing/index.mjs"
+    ]
+  },
+  {
+    "number": 128,
+    "head": "d6cf695d3a4f69fa391eab987b08072a6f29372e",
+    "files": [
+      "docs/phase0/evidence/dot-wave2-preview-authority-2026-12-25.md",
+      "tests/preview-inflight-revocation.workerd.test.mjs",
+      "workers/application/shared-preview-read.mjs"
+    ]
+  },
+  {
+    "number": 127,
+    "head": "97547bad0a6bb51680c37730512687b74ebb4151",
+    "files": [
+      "docs/phase0/evidence/dot-public-navigation-focus-2026-12-25.md",
+      "src/styles/home.css",
+      "tests/branding.spec.ts"
+    ]
+  },
+  {
+    "number": 126,
+    "head": "fc1ed8ec1aeead07a6e1f55c5adffbf1795443db",
+    "files": [
+      "docs/phase0/evidence/dot-wave2-album-control-contrast-20261225.md",
+      "studio-source/album/control-contrast-static.test.mjs",
+      "studio-source/album/style.css"
+    ]
+  },
+  {
+    "number": 124,
+    "head": "92628ff4d55c2dd526bb41d399554773c779f0df",
+    "files": [
+      "docs/phase0/evidence/dot-studio-event-focus-20261225.md",
+      "studio-source/service/event-owner-page.mjs",
+      "studio-source/service/tests/event-owner.browser.mjs"
+    ]
+  },
+  {
+    "number": 123,
+    "head": "813ad692db7c36c13eccd0c6419133b37cb879af",
+    "files": [
+      "docs/phase0/evidence/dot-guest-discard-race-20261225.md",
+      "src/studio/guest-naadu.js",
+      "tests/guest-naadu-discard-race.spec.ts"
+    ]
+  },
+  {
+    "number": 121,
+    "head": "4263c80a1c5ee9169a09aecb22337ef40ab329aa",
+    "files": [
+      "docs/phase0/evidence/2026-12-25-agent3-customer-create-intent-main.md",
+      "public/app/studio.js",
+      "tests/customer-create-intent.workerd.test.mjs",
+      "workers/application/index.mjs"
+    ]
+  },
+  {
+    "number": 120,
+    "head": "58c542914e39072ebe2e49996052bf0a12d97d5e",
+    "files": [
+      "docs/phase0/evidence/dot-handover-correction-2026-12-25.md",
+      "tests/handover-correction.workerd.test.mjs",
+      "workers/application/handover-approval.mjs"
+    ]
+  },
+  {
+    "number": 119,
+    "head": "f3eb15a8a0a565c902c9f1eca3cb18d4cc749c7a",
+    "files": [
+      "docs/phase0/evidence/dot-save-date-sample-field-errors-20261225.md",
+      "src/components/SaveDatePersonalization.astro",
+      "src/lib/save-date-personalization.ts",
+      "src/styles/save-date-personalization.css",
+      "tests/save-date-personalization.spec.ts"
+    ]
+  },
+  {
+    "number": 118,
+    "head": "8db475a18a393241ceb98ae1b7ece3e34d567ea4",
+    "files": [
+      "docs/phase0/evidence/dot-public-showcase-motion-2026-12-25.md",
+      "src/lib/showcase-carousel.ts",
+      "src/pages/index.astro",
+      "tests/public-showcase-motion.spec.ts"
+    ]
+  },
+  {
+    "number": 117,
+    "head": "0381c8fe7ce1753a5ab9042cf2a9461627a906fa",
+    "files": [
+      "docs/agents/agent-5/qa-reconciliation-2026-12-25.md",
+      "tests/business-settings.workerd.test.mjs",
+      "tests/locales-and-retention.test.mjs",
+      "workers/operator-access/settings/index.mjs",
+      "workers/shared/locales.mjs"
+    ]
+  },
+  {
+    "number": 109,
+    "head": "3466fb06d3d50e61b4625ac4e127c74ed717de15",
+    "files": [
+      "tests/agent3-pr109-final-verification.workerd.test.mjs",
+      "tests/owner-decisions-batch5.workerd.test.mjs",
+      "workers/application/custom-domain-resolver.mjs",
+      "workers/application/optional-migrations/overage-approval/0001.sql",
+      "workers/application/optional-migrations/rsvp-d10-erasure/0001.sql",
+      "workers/application/overage-approval.mjs",
+      "workers/application/rsvp-d10-erasure.mjs"
+    ]
+  },
+  {
+    "number": 103,
+    "head": "bbdd0d1e9576e0ede713841465055bd8923a8e70",
+    "files": [
+      "tests/owner-decisions-batch5.workerd.test.mjs",
+      "workers/application/custom-domain-resolver.mjs",
+      "workers/application/optional-migrations/overage-approval/0001.sql",
+      "workers/application/optional-migrations/rsvp-d10-erasure/0001.sql",
+      "workers/application/overage-approval.mjs",
+      "workers/application/rsvp-d10-erasure.mjs"
+    ]
+  },
+  {
+    "number": 90,
+    "head": "8ef54b30bf5f5dbedf51d252770b990e6eb72c11",
+    "files": [
+      "docs/phase0/evidence/2026-12-24-printable-owner-account-entry.md",
+      "src/printable/local-astro-integration.mjs",
+      "src/studio/printable-owner-account-entry.mjs",
+      "tests/printable-protected-editor.workerd.test.mjs"
+    ]
+  },
+  {
+    "number": 23,
+    "head": "d08ceaf362a9d5cc478cc5ab4ecb77287a980516",
+    "files": [
+      "docs/PROJECT-STATUS.md",
+      "docs/phase0/evidence/2026-12-24-owner-google-pilot.md",
+      "tests/auth-workerd.integration.mjs",
+      "workers/application/auth.mjs",
+      "workers/application/google-owner.mjs"
+    ]
+  },
+  {
+    "number": 21,
+    "head": "8af0534aa0c67908b0d0aa7b5c4bf4ce1de4eff1",
+    "files": [
+      "ops/cloudflare/studio-production/.gitignore",
+      "ops/cloudflare/studio-production/founder-release-config.mjs",
+      "ops/cloudflare/studio-production/founder-release-config.test.mjs",
+      "studio-source/service/optional/founder-qa/activation-runbook.md"
+    ]
+  }
+]
