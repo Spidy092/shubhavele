@@ -234,7 +234,7 @@ test('keyboard focus follows the opened event and returns to its history card',{
  const card=page.locator('.event-card[data-code="'+x.event.code+'"]');
  const open=card.getByRole('button',{name:/Manage event/});
  // A recoverable read failure must leave the keyboard on its still-visible retry action.
- await page.route('**/api/events/'+x.event.code+'/manage?*',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}),{times:1});
+ await page.route(url=>url.pathname==='/api/events/'+x.event.code+'/manage',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}),{times:1});
  await open.focus();await open.press('Enter');await page.getByText('Connection or response unavailable.',{exact:false}).waitFor();await settled();
  assert.equal(await open.isVisible(),true);assert.equal(await open.isEnabled(),true);
  assert.equal(await open.evaluate(e=>document.activeElement===e),true,'failed read restores keyboard focus to the retry action');
@@ -262,7 +262,7 @@ test('keyboard focus follows the opened event and returns to its history card',{
  // the completion must not pull their focus back into the workspace.
  await page.getByRole('button',{name:'All events',exact:true}).click();await open.waitFor();await settled();
  let release,started;const gate=new Promise(r=>release=r),requestStarted=new Promise(r=>started=r);
- await page.route('**/api/events/'+x.event.code+'/manage?*',async r=>{started();await gate;return r.continue();},{times:1});
+ await page.route(url=>url.pathname==='/api/events/'+x.event.code+'/manage',async r=>{started();await gate;return r.continue();},{times:1});
  await open.focus();await open.press('Enter');await requestStarted;
  const account=page.getByRole('link',{name:'My Shubhavele account'});
  await account.focus();release();await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
