@@ -2,6 +2,7 @@
 import { resolvePublicBuild } from '../lib/public-site-target.mjs';
 import { loadApprovedPublicLegal } from '../lib/approved-public-legal.mjs';
 import Base from '../layouts/Base.astro';
+import PublicTemplateComparison from '../components/PublicTemplateComparison.astro';
 import { includeInternalResearch } from '../lib/internal-research.mjs';
 import LocalPrivacyChoices from '../components/LocalPrivacyChoices.astro';
 import BrandLogo from '../components/BrandLogo.astro';
@@ -145,6 +146,7 @@ const malligeMood = moodDetails('mallige-morning');
             <h2 id="collection-title">Our collection</h2>
             <p>Explore {templates.length} fictional invitation demos. Any demo edits are temporary. Choose Customize Naadu to start a local invitation draft.</p>
           </div>
+          <PublicTemplateComparison {templates} />
           <div class="filters-wrap" data-filters-wrap hidden>
             <div class="filters" role="group" aria-label="Filter by occasion">
               <button type="button" data-filter="all" aria-label="All occasions" aria-pressed="true">All</button>

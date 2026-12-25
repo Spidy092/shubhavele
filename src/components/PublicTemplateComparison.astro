@@ -1,0 +1,65 @@
+---
+import type { Template } from '../templates/shared/details';
+import { PUBLIC_SAMPLE_INVENTORY_REVISION, buildPublicComparisonChoices, validatePublicComparison, originalDemoPath } from '../lib/public-template-comparison.mjs';
+import '../styles/public-template-comparison.css';
+
+interface Props { templates: Template[] }
+const { templates } = Astro.props;
+const choices = buildPublicComparisonChoices(templates);
+const initial = validatePublicComparison(choices, 'naadu', 'panna');
+---
+{initial.ok && (
+  <section class="pc-comparison" data-public-template-comparison aria-labelledby="pc-heading">
+    <div class="pc-intro">
+      <p class="pc-kicker">Original public samples</p>
+      <h3 id="pc-heading">Compare two invitation designs</h3>
+      <p id="pc-help">Each design has its own fictional example. Choosing two designs changes only this comparison. No draft is created, transferred or saved, and there is no apply action here.</p>
+      <p class="pc-inventory">Public sample-control inventory checked at source <code>{PUBLIC_SAMPLE_INVENTORY_REVISION.slice(0, 7)}</code>. Pending candidates are not shown as completed controls. Original example metadata comes from this build's public catalogue; full account editing and template transfer are not established here.</p>
+    </div>
+    <form class="pc-form" data-pc-form hidden aria-describedby="pc-help">
+      <div class="pc-field">
+        <label for="pc-left">First design</label>
+        <select id="pc-left" data-pc-left aria-describedby="pc-status">{choices.map(choice => (
+          <option value={choice.id} selected={choice.id === initial.left.id}
+            data-pc-choice data-pc-name={choice.name} data-pc-category={choice.category}
+            data-pc-occasion={choice.occasion} data-pc-title={choice.title} data-pc-date={choice.date}
+            data-pc-date-label={choice.dateLabel} data-pc-venue={choice.venue}>{choice.name} · {choice.occasion}</option>
+        ))}</select>
+      </div>
+      <div class="pc-field">
+        <label for="pc-right">Second design</label>
+        <select id="pc-right" data-pc-right aria-describedby="pc-status">{choices.map(choice => (
+          <option value={choice.id} selected={choice.id === initial.right.id}>{choice.name} · {choice.occasion}</option>
+        ))}</select>
+      </div>
+      <div class="pc-actions">
+        <button class="pc-primary" type="submit">Compare designs</button>
+        <button class="pc-reset" type="button" data-pc-reset>Reset comparison</button>
+      </div>
+      <p class="pc-status" id="pc-status" data-pc-status role="status">Comparing {initial.left.name} and {initial.right.name} original demos.</p>
+    </form>
+    <noscript><p class="pc-static-note">The original examples below and their demo links are available without JavaScript. Enable JavaScript to compare other designs.</p></noscript>
+    <div class="pc-grid">
+      {([['left', initial.left], ['right', initial.right]] as const).map(([side, choice]) => (
+        <article class="pc-card" data-pc-card={side}>
+          <p class="pc-kicker">Original fictional example</p>
+          <h4 data-pc-name>{choice.name}</h4>
+          <dl class="pc-facts">
+            <div><dt>Occasion</dt><dd><span data-pc-occasion>{choice.occasion}</span> (<span data-pc-category>{choice.category}</span>)</dd></div>
+            <div><dt>Original names/title</dt><dd data-pc-title>{choice.title}</dd></div>
+            <div><dt>Original date/time</dt><dd><time data-pc-date datetime={choice.date || undefined}>{choice.dateLabel}</time></dd></div>
+            <div><dt>Original venue/city</dt><dd data-pc-venue>{choice.venue}</dd></div>
+            <div><dt>Source-declared public sample controls</dt><dd data-pc-mode>{choice.mode}</dd></div>
+            <div><dt>Source-declared fields</dt><dd data-pc-fields>{choice.fields}</dd></div>
+            <div><dt>Device-local draft note</dt><dd data-pc-draft>{choice.deviceDraft}</dd></div>
+          </dl>
+          <a class="pc-demo-link" data-pc-link href={originalDemoPath(choice.id)}>Open {choice.name} original demo</a>
+        </article>
+      ))}
+    </div>
+  </section>
+)}
+<script>
+  import { wirePublicTemplateComparison } from '../lib/public-template-comparison.mjs';
+  document.querySelectorAll<HTMLElement>('[data-public-template-comparison]').forEach(wirePublicTemplateComparison);
+</script>
