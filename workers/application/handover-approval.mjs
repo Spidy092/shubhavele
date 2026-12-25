@@ -11,6 +11,9 @@ export async function submitDeliverableRevision(db, {
   designatedCustomerId,
   actorId,
   contentDigest,
+  expectedVersion = null,
+  expectedDigest = null,
+  expectedState = null,
   note = null,
 }, now = Date.now()) {
   if (!SHA256_RE.test(contentDigest || '')) {
@@ -36,24 +39,58 @@ export async function submitDeliverableRevision(db, {
   const row = await db.prepare('SELECT * FROM handover_deliverables WHERE id = ? AND studio_id = ?')
     .bind(deliverableId, studioId).first();
   if (!row) return { ok: false, status: 404, error: 'deliverable_not_found' };
+  if (row.project_id !== projectId || row.designated_customer_id !== designatedCustomerId) {
+    return { ok: false, status: 409, error: 'deliverable_scope_conflict' };
+  }
+  // New connected review callers submit both displayed candidate pins. The existing
+  // internal revision call without pins remains compatible; do not expose that
+  // legacy form as a route or use it for a displayed Studio response.
+  const pinned = expectedVersion !== null || expectedDigest !== null;
+  if (pinned && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 || !SHA256_RE.test(expectedDigest || ''))) {
+    return { ok: false, status: 400, error: 'invalid_revision_target' };
+  }
+  if (pinned && (row.current_version !== expectedVersion || row.current_digest !== expectedDigest)) {
+    return { ok: false, status: 409, error: 'stale_work_version' };
+  }
+  if (expectedState !== null && expectedState !== 'changes_requested') {
+    return { ok: false, status: 400, error: 'invalid_revision_target' };
+  }
+  if (expectedState !== null && row.state !== expectedState) {
+    return { ok: false, status: 409, error: 'changes_response_unavailable' };
+  }
   const nextVersion = row.current_version + 1;
   // Revision clears active approval so revised work MUST undergo fresh customer review.
-  const [upd] = await db.batch([
+  const [upd, recorded] = await db.batch([
     db.prepare(
       `UPDATE handover_deliverables
        SET current_version = ?, current_digest = ?, state = 'draft_in_review',
            approved_version = NULL, approved_digest = NULL, approved_by = NULL, approved_at = NULL,
-           updated_at = ?
-       WHERE id = ? AND studio_id = ? AND current_version = ?`
-    ).bind(nextVersion, contentDigest, now, row.id, studioId, row.current_version),
+           delivered_at = NULL, updated_at = ?
+       WHERE id = ? AND studio_id = ? AND project_id = ? AND designated_customer_id = ?
+         AND current_version = ? AND current_digest = ? AND (? IS NULL OR state = ?)`
+    ).bind(nextVersion, contentDigest, now, row.id, studioId, projectId, designatedCustomerId, row.current_version, row.current_digest, expectedState, expectedState),
     db.prepare(
       `INSERT INTO handover_history
        (id, deliverable_id, studio_id, actor_id, actor_role, action, work_version, content_digest, note, recorded_at)
-       VALUES (?, ?, ?, ?, 'studio', 'submitted_revision', ?, ?, ?, ?)`
-    ).bind(crypto.randomUUID(), row.id, studioId, actorId, nextVersion, contentDigest, note, now),
+       SELECT ?, id, studio_id, ?, 'studio', 'submitted_revision', current_version, current_digest, ?, ?
+       FROM handover_deliverables WHERE id = ? AND changes() = 1`
+    ).bind(crypto.randomUUID(), actorId, note, now, row.id),
   ]);
-  if (!upd.meta?.changes) return { ok: false, status: 409, error: 'revision_conflict' };
+  if (upd.meta?.changes !== 1) return { ok: false, status: 409, error: 'revision_conflict' };
+  if (recorded.meta?.changes !== 1) throw new Error('handover_revision_history_missing');
   return { ok: true, status: 200, id: row.id, version: nextVersion, state: 'draft_in_review', digest: contentDigest };
+}
+
+// The connected Studio response is stricter than preparing a new independent
+// revision: it responds to the exact outstanding client correction. A stale
+// response must not turn itself into a new revision after the customer has
+// made a different decision. General separately authorized revision remains.
+export async function submitStudioReviewResponse(db, input, now = Date.now()) {
+  if (!input?.deliverableId || !Number.isSafeInteger(input.expectedVersion) ||
+      input.expectedVersion < 1 || !SHA256_RE.test(input.expectedDigest || '')) {
+    return { ok: false, status: 400, error: 'invalid_revision_target' };
+  }
+  return submitDeliverableRevision(db, { ...input, expectedState: 'changes_requested' }, now);
 }
 
 // D13 / REQ-099: a designated customer may return the current in-review
@@ -67,7 +104,7 @@ export async function requestCustomerChanges(db, {
   note = null,
 }, now = Date.now()) {
   if (!deliverableId || !actorId || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1
-      || !SHA256_RE.test(expectedDigest || '') || (note !== null && typeof note !== 'string')) {
+      || !SHA256_RE.test(expectedDigest || '') || (note !== null && (typeof note !== 'string' || !note.trim()))) {
     return { ok: false, status: 400, error: 'invalid_changes_request' };
   }
   const row = await db.prepare('SELECT * FROM handover_deliverables WHERE id = ?').bind(deliverableId).first();
@@ -136,7 +173,7 @@ export async function recordCustomerApproval(db, {
     return { ok: false, status: 409, error: 'already_approved' };
   }
 
-  const [upd] = await db.batch([
+  const [upd, recorded] = await db.batch([
     db.prepare(
       `UPDATE handover_deliverables
        SET state = 'approved', approved_version = ?, approved_digest = ?, approved_by = ?, approved_at = ?, updated_at = ?
@@ -145,10 +182,12 @@ export async function recordCustomerApproval(db, {
     db.prepare(
       `INSERT INTO handover_history
        (id, deliverable_id, studio_id, actor_id, actor_role, action, work_version, content_digest, note, recorded_at)
-       VALUES (?, ?, ?, ?, 'customer', 'approved', ?, ?, ?, ?)`
-    ).bind(crypto.randomUUID(), row.id, row.studio_id, actorId, expectedVersion, expectedDigest, note, now),
+       SELECT ?, id, studio_id, ?, 'customer', 'approved', current_version, current_digest, ?, ?
+       FROM handover_deliverables WHERE id = ? AND changes() = 1`
+    ).bind(crypto.randomUUID(), actorId, note, now, row.id),
   ]);
-  if (!upd.meta?.changes) return { ok: false, status: 409, error: 'approval_conflict' };
+  if (upd.meta?.changes !== 1) return { ok: false, status: 409, error: 'approval_conflict' };
+  if (recorded.meta?.changes !== 1) throw new Error('handover_approval_history_missing');
   return { ok: true, status: 200, id: row.id, state: 'approved', approvedVersion: expectedVersion, approvedDigest: expectedDigest, approvedAt: now };
 }
 
@@ -162,24 +201,29 @@ export async function deliverApprovedWork(db, {
   const row = await db.prepare('SELECT * FROM handover_deliverables WHERE id = ? AND studio_id = ?')
     .bind(deliverableId, studioId).first();
   if (!row) return { ok: false, status: 404, error: 'deliverable_not_found' };
-  if (row.state !== 'approved' || row.approved_version !== row.current_version || row.approved_digest !== row.current_digest) {
+  if (row.state !== 'approved' || row.approved_version !== row.current_version || row.approved_digest !== row.current_digest
+      || row.approved_by !== row.designated_customer_id || row.approved_at === null) {
     return { ok: false, status: 409, error: 'fresh_customer_approval_required' };
   }
   if (row.approved_version !== expectedVersion || row.approved_digest !== expectedDigest) {
     return { ok: false, status: 409, error: 'stale_delivery_target' };
   }
-  const [upd] = await db.batch([
+  const [upd, recorded] = await db.batch([
     db.prepare(
       `UPDATE handover_deliverables
        SET state = 'delivered', delivered_at = ?, updated_at = ?
-       WHERE id = ? AND studio_id = ? AND state = 'approved' AND approved_version = ? AND approved_digest = ?`
+       WHERE id = ? AND studio_id = ? AND state = 'approved' AND approved_version = ? AND approved_digest = ?
+         AND current_version = approved_version AND current_digest = approved_digest
+         AND approved_by = designated_customer_id AND approved_at IS NOT NULL`
     ).bind(now, now, row.id, studioId, expectedVersion, expectedDigest),
     db.prepare(
       `INSERT INTO handover_history
        (id, deliverable_id, studio_id, actor_id, actor_role, action, work_version, content_digest, note, recorded_at)
-       VALUES (?, ?, ?, ?, 'studio', 'delivered', ?, ?, 'handover_complete', ?)`
-    ).bind(crypto.randomUUID(), row.id, studioId, actorId, expectedVersion, expectedDigest, now),
+       SELECT ?, id, studio_id, ?, 'studio', 'delivered', current_version, current_digest, 'handover_complete', ?
+       FROM handover_deliverables WHERE id = ? AND changes() = 1`
+    ).bind(crypto.randomUUID(), actorId, now, row.id),
   ]);
-  if (!upd.meta?.changes) return { ok: false, status: 409, error: 'delivery_conflict' };
+  if (upd.meta?.changes !== 1) return { ok: false, status: 409, error: 'delivery_conflict' };
+  if (recorded.meta?.changes !== 1) throw new Error('handover_delivery_history_missing');
   return { ok: true, status: 200, id: row.id, state: 'delivered', version: expectedVersion, deliveredAt: now };
 }
