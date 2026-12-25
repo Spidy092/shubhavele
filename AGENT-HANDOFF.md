@@ -149,9 +149,9 @@ The owner selected direct production at https://shubhavele.life with local tests
 
 ### Recovery checkpoint | 25 December 2026 UTC
 
-Checked GitHub main `d690bac463adc4cef71654c975a28b91972974d9`. No deployment, remote restore, migration or production configuration change was performed.
+Rechecked GitHub main `b98f55c901ab30599a2a3f4b06324dca464b2d53` after PRs #89, #82 and #47 merged and reran the tests below. No deployment, remote restore, migration or production configuration change was performed.
 
-- **D1 production recovery remains unverified.** Wrangler needs renewed authorization. No fresh production export or live-data restore has been verified in this check. Historical Time Travel evidence alone cannot establish recoverability.
+- **D1 production recovery remains unverified.** The earlier device login timed out. Wrangler reported no active login and the D1 inventory request failed before export. No fresh production export or live-data restore has been verified in this check. Historical Time Travel evidence alone cannot establish recoverability.
 - **R2 production recovery remains unverified.** No confirmed read-only object access or independent current deletion and withdrawal journal was available for this check.
 - **Local recovery tests passed** with 20 passes, zero failures and zero skips on synthetic data. They cover inventory drift, preflight checks, stale restores, private proof access after revocation and original photo recovery. Repeat with the pinned dependencies installed.
 
