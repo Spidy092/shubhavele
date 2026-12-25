@@ -99,6 +99,42 @@ export async function submitStudioTrialRequest(db, input, now = Date.now()) {
     return { ok: false, status: 400, error: 'invalid_trial_limits' };
   }
   const id = crypto.randomUUID();
+  // An optional stable intent key identifies an ordinary pending submission,
+  // not trial eligibility. Existing callers without it retain legacy behavior.
+  if (Object.hasOwn(input, 'intentKey')) {
+    const { intentKey } = input;
+    if (!opaqueId(intentKey)) return { ok: false, status: 400, error: 'invalid_trial_intent' };
+    const configured = durationDays !== null && storageLimitMb !== null && seatLimit !== null;
+    // One atomic batch creates the pending request and original immutable
+    // receipt, or reads the existing receipt. Never overwrite policy/limits.
+    const [requestWrite, intentWrite, receiptRead] = await db.batch([
+      db.prepare(`INSERT INTO studio_trial_requests
+        (id, applicant_id, studio_name, email_verified_at_request, state, trial_duration_days,
+         trial_storage_limit_mb, trial_seat_limit, auto_promoted, created_at, updated_at)
+        SELECT ?, ?, ?, 1, 'pending_review', ?, ?, ?, 0, ?, ?
+        WHERE NOT EXISTS(SELECT 1 FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?)`)
+        .bind(id, applicantId, cleanName, durationDays, storageLimitMb, seatLimit, now, now, applicantId, intentKey),
+      db.prepare(`INSERT INTO studio_trial_request_intents
+        (applicant_id,intent_key,request_id,studio_name,limits_configured,submitted_at)
+        SELECT applicant_id,?,id,studio_name,?,created_at FROM studio_trial_requests
+        WHERE id=? AND applicant_id=? AND NOT EXISTS(
+          SELECT 1 FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?)`)
+        .bind(intentKey, configured ? 1 : 0, id, applicantId, applicantId, intentKey),
+      db.prepare(`SELECT request_id,studio_name,limits_configured,submitted_at
+        FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?`).bind(applicantId,intentKey),
+    ]);
+    if (!requestWrite.success || !intentWrite.success || !receiptRead.success ||
+        ![0,1].includes(requestWrite.meta?.changes) || requestWrite.meta.changes !== intentWrite.meta?.changes ||
+        receiptRead.results.length !== 1) throw Error('trial_intent_receipt_unavailable');
+    const receipt = receiptRead.results[0];
+    if (receipt.studio_name !== cleanName) return { ok: false, status: 409, error: 'trial_intent_conflict' };
+    const replayed = requestWrite.meta.changes === 0;
+    return {
+      ok: true, status: replayed ? 200 : 201, id: receipt.request_id,
+      state: 'pending_review', receiptOnly: true, replayed, submittedAt: receipt.submitted_at,
+      autoPromoted: false, limitsConfigured: receipt.limits_configured === 1,
+    };
+  }
   await db.prepare(
     `INSERT INTO studio_trial_requests
      (id, applicant_id, studio_name, email_verified_at_request, state, trial_duration_days,
