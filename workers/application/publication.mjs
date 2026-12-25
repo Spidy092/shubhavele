@@ -187,9 +187,13 @@ export async function reconcileRestoredPublication(env, { invitationId, publicId
   }
   const [observed, recorded] = await Promise.all([
     readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId),
-    operation(env, 'SELECT generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
+    operation(env, 'SELECT public_id, generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
       invitationId).first(),
   ]);
+  // A restored observation must identify the same immutable public link as the
+  // trusted invitation. A higher R2 generation cannot authorize silently
+  // rewriting a different recorded URL mapping.
+  if (recorded && recorded.public_id !== publicId) throw new PublicationError('restore-public-id-mismatch');
   if (!observed && recorded) throw new PublicationError('recorded-live-object-missing');
   if (observed && recorded && (recorded.generation > observed.generation ||
       (recorded.generation === observed.generation &&
@@ -313,6 +317,13 @@ export async function getPublicationStatus(env, { ownerId, invitationId }) {
   ]);
   const live = readIdentity(object, invitation.public_id);
   const visible = live?.kind === 'live' && (live.expiresAt === null || live.expiresAt > date());
+  // Known same-generation recovery failure is not an ordinary lost receipt.
+  // Report the owner status as unconfirmed rather than certifying a permanent
+  // link/QR from metadata alone. The independent guest object is not changed.
+  if (visible && latest?.generation === live.generation && latest.kind === 'live' &&
+      latest.work_state === 'retry' && ['recovery-history-missing', 'recovery-history-conflict'].includes(latest.last_error)) {
+    throw new PublicationError('publication-recovery-unverified');
+  }
   const { expires_at: expiry, was_observed: wasObserved, ...summary } = latest ?? {};
   const pending = latest?.generation > (live?.generation ?? 0)
     && !['done', 'superseded'].includes(latest.work_state) ? summary : null;
@@ -396,8 +407,17 @@ async function processJob(env, row, leaseId, render) {
   // transaction failed (or a provider response was lost).
   const before = await readObject(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
   if (before?.generation >= target.generation) {
-    if (before.generation === target.generation && !samePublication(before, target)) {
-      throw new PublicationError('conflicting-publication-generation');
+    if (before.generation === target.generation) {
+      if (!samePublication(before, target)) throw new PublicationError('conflicting-publication-generation');
+      // Every normal promotion freezes its artifact before publishing. A
+      // self-consistent live object alone cannot prove that a lost-ack retry
+      // published those exact bytes, especially after an incomplete restore.
+      // Do not render, recreate history or overwrite either existing object.
+      const archived = await readObject(env.PUBLISHED_HTML, historyKey(target), target.publicId);
+      if (!archived) throw new PublicationError('recovery-history-missing');
+      if (!samePublication(archived, target) || archived.sha256 !== before.sha256) {
+        throw new PublicationError('recovery-history-conflict');
+      }
     }
     const outcome = before.generation > target.generation ? 'superseded' : 'done';
     await finish(env, row, leaseId, outcome, before);
