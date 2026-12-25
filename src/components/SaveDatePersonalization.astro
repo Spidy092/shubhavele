@@ -17,13 +17,17 @@ import { saveDateExample as example } from '../lib/save-dates';
     </div>
     <div class="svt-edit-fields">
       <label for="svt-first">First person's name</label>
-      <input id="svt-first" name="first" value={example.first} required maxlength="64" autocomplete="off" spellcheck="false" />
+      <input id="svt-first" name="first" value={example.first} required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="svt-first-error" />
+      <p class="svt-edit-error svt-field-error" id="svt-first-error" data-svt-field-error="first" hidden></p>
       <label for="svt-second">Second person's name</label>
-      <input id="svt-second" name="second" value={example.second} required maxlength="64" autocomplete="off" spellcheck="false" />
+      <input id="svt-second" name="second" value={example.second} required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="svt-second-error" />
+      <p class="svt-edit-error svt-field-error" id="svt-second-error" data-svt-field-error="second" hidden></p>
       <label for="svt-date">Wedding date</label>
-      <input id="svt-date" name="date" type="date" value={example.date} required autocomplete="off" />
+      <input id="svt-date" name="date" type="date" value={example.date} required autocomplete="off" aria-describedby="svt-date-error" />
+      <p class="svt-edit-error svt-field-error" id="svt-date-error" data-svt-field-error="date" hidden></p>
       <label for="svt-city">City or location (optional)</label>
-      <input id="svt-city" name="city" maxlength="80" autocomplete="off" spellcheck="false" />
+      <input id="svt-city" name="city" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="svt-city-error" />
+      <p class="svt-edit-error svt-field-error" id="svt-city-error" data-svt-field-error="city" hidden></p>
       <p class="svt-edit-error" data-svt-edit-error role="alert" hidden></p>
     </div>
     <div class="svt-edit-actions">

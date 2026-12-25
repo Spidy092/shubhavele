@@ -44,23 +44,60 @@ export function wireSaveDatePersonalization(root: HTMLElement) {
   };
   let applied = { ...example };
   const changed = () => applied.first !== example.first || applied.second !== example.second || applied.date !== example.date || applied.city !== example.city;
-  const read = () => {
-    const first = field('first'), second = field('second'), date = field('date'), place = field('city');
-    const fields = [first, second, date, place];
-    fields.forEach(el => el.setCustomValidity(''));
-    const values = [first.value.trim(), second.value.trim(), place.value.trim()];
-    for (const [el, value, max, required] of [[first, values[0], 64, true], [second, values[1], 64, true], [place, values[2], 80, false]] as const) {
-      if ((required && !value) || value.length > max || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value)) el.setCustomValidity('Use readable text, up to ' + max + ' characters.');
+  type FieldKey = 'first' | 'second' | 'date' | 'city';
+  const keys: FieldKey[] = ['first', 'second', 'date', 'city'];
+  let validationAttempted = false;
+  const showFieldError = (key: FieldKey, message: string) => {
+    const input = field(key);
+    const hint = form.querySelector<HTMLElement>(`[data-svt-field-error="${key}"]`);
+    input.setCustomValidity(message);
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    if (hint) {
+      if (hint.textContent !== message) hint.textContent = message;
+      hint.hidden = !message;
     }
-    const label = dateLabel(date.value);
-    if (!label) date.setCustomValidity('Enter a valid calendar date.');
-    if (!form.checkValidity() || !label) {
-      error.textContent = 'Check the names, date and location before updating the preview.';
+  };
+  const clearValidation = () => {
+    validationAttempted = false;
+    keys.forEach(key => showFieldError(key, ''));
+    error.hidden = true;
+    error.textContent = '';
+  };
+  const readableError = (value: string, max: number, requiredName?: string) => {
+    if (requiredName && !value) return `Enter ${requiredName}.`;
+    if (value.length > max) return `Use up to ${max} characters.`;
+    if (/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value)) return 'Remove non-printing characters.';
+    return '';
+  };
+  const read = (focusInvalid: boolean) => {
+    const first = field('first').value.trim();
+    const second = field('second').value.trim();
+    const date = field('date').value;
+    const city = field('city').value.trim();
+    const label = dateLabel(date);
+    const messages: Record<FieldKey, string> = {
+      first: readableError(first, 64, "the first person's name"),
+      second: readableError(second, 64, "the second person's name"),
+      date: label ? '' : 'Enter a valid calendar date.',
+      city: readableError(city, 80),
+    };
+    keys.forEach(key => showFieldError(key, messages[key]));
+    const invalid = keys.filter(key => messages[key]);
+    if (invalid.length || !label) {
+      const message = invalid.length === 1 ? 'Correct the highlighted field before updating the preview.' : `Correct the ${invalid.length} highlighted fields before updating the preview.`;
+      if (error.textContent !== message) error.textContent = message;
       error.hidden = false;
-      form.reportValidity();
+      if (focusInvalid && invalid[0]) {
+        const input = field(invalid[0]);
+        input.focus({ preventScroll: true });
+        input.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
       return;
     }
-    return { first: values[0], second: values[1], date: date.value, dateLabel: label, city: values[2] };
+    error.hidden = true;
+    error.textContent = '';
+    return { first, second, date, dateLabel: label, city };
   };
   let fitFrame = 0;
   // Never shrink a long inscription into unreadable type or cover the gesture.
@@ -108,16 +145,24 @@ export function wireSaveDatePersonalization(root: HTMLElement) {
     field('second').value = applied.second;
     field('date').value = applied.date;
     field('city').value = applied.city;
-    for (const el of form.querySelectorAll('input')) el.setCustomValidity('');
-    error.hidden = true; error.textContent = '';
+    clearValidation();
   };
   bar.hidden = false;
   opener.addEventListener('click', () => { prefill(); dialog.showModal(); field('first').focus(); });
   cancel.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { if (document.visibilityState !== 'hidden') opener.focus({ preventScroll: true }); });
   reset.addEventListener('click', () => { render({ ...example }); opener.focus(); });
-  form.addEventListener('input', event => { if (event.target instanceof HTMLInputElement) event.target.setCustomValidity(''); error.hidden = true; });
-  form.addEventListener('submit', event => { event.preventDefault(); const edition = read(); if (!edition) return; render(edition); dialog.close(); });
+  form.addEventListener('input', event => {
+    if (validationAttempted && event.target instanceof HTMLInputElement) read(false);
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    validationAttempted = true;
+    const edition = read(true);
+    if (!edition) return;
+    render(edition);
+    dialog.close();
+  });
   window.addEventListener('resize', requestFit);
   document.fonts?.ready.then(requestFit);
   scene.querySelector('[data-svt-play]')?.addEventListener('click', requestFit);
