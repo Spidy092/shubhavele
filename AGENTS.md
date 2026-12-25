@@ -1,5 +1,7 @@
 # Shubhavele project instructions
 
+Start with the [agent handover](AGENT-HANDOFF.md) for the 25 December 2026 decision corrections, release receipts and restart checklist. Refresh current GitHub and provider state before relying on dated evidence.
+
 - Use the spelling Shubhavele. Verify cultural details and have fluent speakers and the host approve customer-facing language and ritual copy.
 - Cite public research at claim level with a URL and verification date. Separate supplier claims, direct observation, independent anecdote and hypotheses. Never infer absence from a sparse vendor page.
 - Stay local unless the owner authorizes deployment or external changes. Use fictional fixtures and keep personal data, credentials, paid integrations and tracking out of prototypes.
