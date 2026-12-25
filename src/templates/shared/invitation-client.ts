@@ -1487,13 +1487,16 @@ export function wireInvitation(root: HTMLElement) {
     setText(root, '[data-event-description]', description);
     setText(root, '[data-event-venue]', venue || 'Venue to be announced');
     setText(root, '[data-preview-venue]', venue || 'Venue to be announced');
+    const eventDate = new Date(date);
+    const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(eventDate);
+    const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(eventDate);
+    const dateText = day + ' · ' + time + ' IST';
+    // Some sample designs (including Naadu) have an editor preview date but
+    // no separate editable guest date node.
+    setText(root, '[data-preview-date]', dateText);
     if (dateNode) {
       dateNode.dateTime = date;
-      const eventDate = new Date(date);
-      const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(eventDate);
-      const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(eventDate);
-      dateNode.textContent = day + ' · ' + time + ' IST';
-      setText(root, '[data-preview-date]', dateNode.textContent);
+      dateNode.textContent = dateText;
       setText(root, '[data-scratch-date]', day);
       if (root.hasAttribute('data-mallige-morning')) {
         const local = { timeZone: 'Asia/Kolkata' } as const;
