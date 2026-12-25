@@ -1,3 +1,7 @@
+## 25 December 2026 · Owner decisions
+
+[Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 14 directions and 137 linked requirements, including 58 awaiting owner decisions. D06 and D07 remain open. Requirement states stay unchanged pending evidence review.
+
 ## 24 December 2026 · Professional UI/UX acceptance requirement
 
 [UX-01 owner-approved supplement](phase0/requirements/professional-ui-ux-v1.md) defines concrete visual, accessibility, task success, responsive, motion, performance, benchmark and independent review gates for each actual Shubhavele product surface. This is a requirements update, not a declaration of implementation or launch readiness. Keep the original 171 requirements and 129 scenarios unchanged; record new quality evidence separately.

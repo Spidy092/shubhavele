@@ -20,3 +20,5 @@
 ## Phase 0 development
 
 Read [the current engineering map](docs/phase0/README.md) and the assigned ticket before work. Preserve the local-only, visual and evidence rules above. Run the quick lane with `bash scripts/ph0/run.sh` and the applicable full checks. Keep studio-source isolated from web publication. A proposed contract does not grant production authority.
+
+Before starting a ticket, check the [25 December owner decisions and template approval record](docs/phase0/owner-2026-12-25.md) and subsequent decision log entries. Preserve unresolved dependencies.
