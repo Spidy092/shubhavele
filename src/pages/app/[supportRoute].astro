@@ -1,0 +1,93 @@
+---
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/cormorant-garamond';
+import '../../styles/base.css';
+
+export function getStaticPaths() {
+  return process.env.SHUBHAVELE_LOCAL_SUPPORT_INTAKE === '1'
+    ? [{ params: { supportRoute: 'support' } }] : [];
+}
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Support | Shubhavele</title>
+    <link rel="stylesheet" href="/app/studio.css" />
+    <script>import '../../lib/customer-support-client';</script>
+  </head>
+  <body>
+    <a class="skip" href="#support-main">Skip to support</a>
+    <header class="studio-header"><div class="studio-wrap studio-header-row">
+      <a class="studio-wordmark" href="/">Shubhavele</a>
+      <nav class="studio-nav" aria-label="Support"><a href="/app/">Invitation studio</a></nav>
+    </div></header>
+    <main class="studio-wrap studio-main" id="support-main" tabindex="-1">
+      <div class="studio-intro">
+        <p class="eyebrow">Local support rehearsal</p>
+        <h1>Support</h1>
+        <p>Request help and check a private case using its case number. A request does not authorize charges or guarantee a deadline.</p>
+        <p>Use fictional details only in this rehearsal. Submitting a request does not transfer a project, change access, or send a notification.</p>
+      </div>
+      <noscript><p class="studio-notice">JavaScript and a verified account are required to request or check support here.</p></noscript>
+      <p id="support-status" class="studio-notice" role="status">Checking your account…</p>
+      <p id="support-error" class="studio-notice studio-error" role="alert" hidden></p>
+      <section id="support-unavailable" class="studio-card" hidden>
+        <h2>Support is unavailable here</h2>
+        <p>Return to the invitation studio to sign in with a verified account, or try again when support is available.</p>
+        <a class="studio-button" href="/app/">Return to invitation studio</a>
+        <button class="studio-button" type="button" id="support-check-again">Check again</button>
+      </section>
+      <div id="support-private" hidden>
+        <section class="studio-card" aria-labelledby="support-new-heading">
+          <h2 id="support-new-heading">Request support</h2>
+          <form id="support-submit" class="studio-form">
+            <label>Type of help
+              <select id="support-category" required>
+                <option value="">Choose a type of help</option>
+                <option value="self_service_help">Self-service help</option>
+                <option value="studio_assistance" disabled>Studio assistance (not available here)</option>
+                <option value="platform_technical">Platform technical support</option>
+                <option value="custom_build_inquiry">Custom build inquiry</option>
+              </select>
+            </label>
+            <p class="studio-small">Studio assistance requires an explicitly verified project association. No Studio is selected automatically.</p>
+            <label>Subject<input id="support-subject" type="text" autocomplete="off" required minlength="3" maxlength="160" /></label>
+            <label>What do you need help with?<textarea id="support-message" autocomplete="off" required minlength="10" maxlength="4000" rows="5"></textarea></label>
+            <p class="studio-small">Do not include passwords, full card details, private access links or original photos.</p>
+            <div class="studio-actions">
+              <button type="submit" class="studio-button studio-primary" id="support-send">Submit request</button>
+              <button type="button" class="studio-button" id="support-retry" hidden>Retry same request</button>
+            </div>
+          </form>
+        </section>
+        <section class="studio-card" aria-labelledby="support-lookup-heading">
+          <h2 id="support-lookup-heading">Check a private case</h2>
+          <form id="support-lookup" class="studio-form">
+            <label>Case number<input id="support-code" type="text" autocomplete="off" required maxlength="15" /></label>
+            <p class="studio-small">The case number identifies the request; you still need your verified account.</p>
+            <button class="studio-button studio-primary" id="support-find" type="submit">Check status</button>
+          </form>
+        </section>
+        <section id="support-receipt" class="studio-card" aria-labelledby="support-receipt-heading" hidden>
+          <h2 id="support-receipt-heading" tabindex="-1">Case receipt</h2>
+          <dl class="studio-fields">
+            <div><dt>Case number</dt><dd id="support-receipt-code"></dd></div>
+            <div><dt>Status</dt><dd id="support-receipt-state"></dd></div>
+            <div><dt>Type of help</dt><dd id="support-receipt-category"></dd></div>
+            <div><dt>Subject</dt><dd id="support-receipt-subject"></dd></div>
+            <div><dt>Submitted</dt><dd id="support-receipt-created"></dd></div>
+            <div><dt>Last updated</dt><dd id="support-receipt-updated"></dd></div>
+            <div id="support-closed-row" hidden><dt>Closed</dt><dd id="support-receipt-closed"></dd></div>
+            <div id="support-note-row" hidden><dt>Recorded note</dt><dd id="support-receipt-note"></dd></div>
+          </dl>
+          <p id="support-receipt-notice"></p>
+          <button class="studio-button" type="button" id="support-refresh">Refresh this case</button>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

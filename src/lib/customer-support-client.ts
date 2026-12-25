@@ -1,0 +1,126 @@
+// Ordinary support page, using existing same-origin session and receipt APIs.
+// No account creation, new authority, local persistence or background write.
+const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+const form=get<HTMLFormElement>('support-submit'), lookup=get<HTMLFormElement>('support-lookup');
+const category=get<HTMLSelectElement>('support-category'), subject=get<HTMLInputElement>('support-subject'), message=get<HTMLTextAreaElement>('support-message');
+const code=get<HTMLInputElement>('support-code'), send=get<HTMLButtonElement>('support-send'), retry=get<HTMLButtonElement>('support-retry');
+const find=get<HTMLButtonElement>('support-find'), refresh=get<HTMLButtonElement>('support-refresh');
+const privatePage=get('support-private'), unavailable=get('support-unavailable'), receipt=get('support-receipt');
+const root='/api/support/requests', number=/^SV-SUP-[A-F0-9]{8}$/;
+const labels:Record<string,string>={self_service_help:'Self-service help',studio_assistance:'Studio assistance',platform_technical:'Platform technical support',custom_build_inquiry:'Custom build inquiry'};
+const states:Record<string,string>={submitted:'Submitted',acknowledged:'Acknowledged',routed:'Routed',closed:'Closed'};
+type Input={clientRequestId:string,category:string,subject:string,message:string};
+type Receipt={acknowledgementCode:string,category:string,subject:string,state:string,createdAt:number,updatedAt:number,closedAt:number|null,resolutionNote:string|null,authorizesCharge:boolean,guaranteesDeadline:boolean,notice:string};
+let owner:string|null=null, pending:{owner:string,input:Input}|null=null, displayed='',busy=false,epoch=0;
+class ApiError extends Error {constructor(public status:number,public code:string){super(code)}}
+async function api(path:string,body?:Input){
+  const options:RequestInit={method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})}};
+  if(body)options.body=JSON.stringify(body);
+  const response=await fetch(path,options);
+  const data=(response.headers.get('content-type')||'').includes('application/json')?await response.json().catch(()=>null):null;
+  if(!response.ok)throw new ApiError(response.status,typeof data?.error==='string'?data.error:'request_failed');
+  if(data===null&&path!=='/api/auth/get-session')throw new ApiError(502,'request_failed');
+  return data;
+}
+async function sessionOwner(){
+  const value=await api('/api/auth/get-session');
+  return typeof value?.user?.id==='string'&&value.user.emailVerified===true?value.user.id:null;
+}
+const say=(text:string)=>{get('support-status').textContent=text};
+const error=(text:string)=>{const el=get('support-error');el.textContent=text;el.hidden=!text};
+function clearReceipt(){receipt.hidden=true;displayed='';for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true}
+function syncControls(){
+  const locked=!!pending||busy;
+  category.disabled=locked;subject.readOnly=locked;message.readOnly=locked;
+  send.disabled=locked;retry.hidden=!pending;retry.disabled=busy;
+  find.disabled=busy;refresh.disabled=busy;
+}
+function clearPrivate(){
+  pending=null;form.reset();lookup.reset();clearReceipt();syncControls();
+}
+function hidePrivate(text:string,clear=true){privatePage.hidden=true;unavailable.hidden=false;if(clear){owner=null;clearPrivate();}say(text)}
+async function check(){
+  const token=++epoch;privatePage.hidden=true;unavailable.hidden=true;error('');
+  try{
+    const current=await sessionOwner();if(token!==epoch)return false;
+    if(!current){hidePrivate('Sign in with a verified account to use support.');return false;}
+    if(owner!==current){clearPrivate();owner=current;}
+    const metadata=await api(root);if(token!==epoch)return false;
+    if(await sessionOwner()!==current){if(token===epoch)hidePrivate('Your account changed. Check again.');return false;}
+    if(token!==epoch)return false;
+    if(!Array.isArray(metadata?.categories))throw new ApiError(502,'request_failed');
+    for(const option of category.options){
+      if(!option.value)continue;
+      const entry=metadata.categories.find((x:{category:string;available:boolean})=>x.category===option.value);
+      option.disabled=entry?.available!==true;
+    }
+    unavailable.hidden=true;privatePage.hidden=false;say('Support is available for your verified account.');syncControls();return true;
+  }catch(e){if(token===epoch)hidePrivate('Support is unavailable right now. Check again.',e instanceof ApiError&&[401,403].includes(e.status));return false}
+}
+async function sameOwner(expected:string,token:number){
+  try{
+    const current=await sessionOwner();
+    if(token!==epoch)return false;
+    if(current===expected&&owner===expected)return true;
+    hidePrivate('Your account changed. Check again.');return false;
+  }catch(e){if(token===epoch)hidePrivate('Could not verify your account. Check again.',e instanceof ApiError&&[401,403].includes(e.status));return false}
+}
+function time(value:number){return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value))}
+const validTime=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&Number.isFinite(new Date(value).getTime());
+function renderCase(value:Receipt){
+  if(!value||!number.test(value.acknowledgementCode)||!Object.hasOwn(labels,value.category)||!Object.hasOwn(states,value.state)||
+    typeof value.subject!=='string'||!validTime(value.createdAt)||!validTime(value.updatedAt)||
+    !(value.closedAt===null||validTime(value.closedAt))||!(value.resolutionNote===null||typeof value.resolutionNote==='string')||
+    value.authorizesCharge!==false||value.guaranteesDeadline!==false||typeof value.notice!=='string')throw new ApiError(502,'request_failed');
+  const put=(key:string,text:string)=>{get('support-receipt-'+key).textContent=text};
+  put('code',value.acknowledgementCode);put('state',states[value.state]);put('category',labels[value.category]);put('subject',value.subject);
+  put('created',time(value.createdAt));put('updated',time(value.updatedAt));put('closed',value.closedAt===null?'':time(value.closedAt));
+  get('support-closed-row').hidden=value.closedAt===null;put('note',value.resolutionNote||'');get('support-note-row').hidden=!value.resolutionNote;
+  put('notice',value.notice);displayed=value.acknowledgementCode;code.value=displayed;receipt.hidden=false;get('support-receipt-heading').focus();
+}
+function knownError(e:unknown){return e instanceof ApiError&&e.status>=400&&e.status<500;}
+async function submit(){
+  if(busy||!owner)return;
+  const expected=owner,token=epoch;busy=true;syncControls();error('');
+  try{
+    if(!await sameOwner(expected,token))return;
+    if(!pending)pending={owner:expected,input:{clientRequestId:crypto.randomUUID(),category:category.value,subject:subject.value,message:message.value}};
+    if(pending.owner!==expected)return;
+    const result=await api(root,pending.input);
+    if(!await sameOwner(expected,token))return;
+    renderCase(result.case);pending=null;form.reset();say(result.replayed?'Existing case receipt recovered.':'Support request recorded. Keep your private case number.');
+  }catch(e){
+    if(token!==epoch)return;
+    if(!await sameOwner(expected,token))return;
+    if(knownError(e)){
+      pending=null;
+      error(e instanceof ApiError&&e.code==='studio_support_unavailable'?'Studio assistance requires a verified project association. Choose another applicable type of help.':'The request was not accepted. Check the fields and try again.');
+    }else{
+      error('Could not confirm the request. Retry the same request without changing its details.');
+    }
+  }finally{busy=false;syncControls();}
+}
+async function readCase(value:string){
+  if(busy||!owner)return;
+  if(!number.test(value)){error('Enter the complete case number.');return;}
+  const expected=owner,token=epoch;busy=true;syncControls();error('');clearReceipt();
+  try{
+    if(!await sameOwner(expected,token))return;
+    const result=await api(root+'/'+encodeURIComponent(value));
+    if(!await sameOwner(expected,token))return;
+    renderCase(result.case);say('Case status updated.');
+  }catch(e){
+    if(token!==epoch)return;
+    if(!await sameOwner(expected,token))return;
+    clearReceipt();error(e instanceof ApiError&&e.status===404?'Case not found for this account.':'Could not check case status. Try again.');
+  }finally{busy=false;syncControls();}
+}
+form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())void submit()});
+retry.addEventListener('click',()=>void submit());
+lookup.addEventListener('submit',e=>{e.preventDefault();void readCase(code.value.trim().toUpperCase())});
+refresh.addEventListener('click',()=>void readCase(displayed));
+get('support-check-again').addEventListener('click',()=>void check());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){privatePage.hidden=true;++epoch;}else void check()});
+window.addEventListener('pagehide',()=>{++epoch;owner=null;clearPrivate();privatePage.hidden=true});
+window.addEventListener('pageshow',e=>{if(e.persisted)void check()});
+void check();

@@ -38,6 +38,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
             <a href="/desk/" id="studio-entry">Photo Studio</a>
             <a href="/admin/" id="admin-entry">Super Admin</a>
           </>}
+          {process.env.SHUBHAVELE_LOCAL_SUPPORT_INTAKE === '1' && <a href="/app/support/">Support</a>}
           <button type="button" data-action="account" id="show-account" hidden>Account</button>
           <button type="button" data-action="sign-out" id="sign-out" hidden>Sign out</button>
         </nav>
