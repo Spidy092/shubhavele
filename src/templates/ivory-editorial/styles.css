@@ -44,3 +44,6 @@
 .ivory[data-iv-personalised] .iv-cover-content{min-width:0;overflow-wrap:anywhere}
 @media(max-width:700px){.ivory[data-iv-personalised] .iv-cover-content h1{font-size:clamp(2rem,8vw,3rem);text-wrap:balance}.ivory[data-iv-personalised] .iv-hero{height:auto;min-height:820px}.iv-editor-dialog fieldset{padding:.65rem}}
 @media(max-width:480px){.iv-editor-grid{grid-template-columns:1fr;gap:0}.iv-editor-bar{padding:.55rem .75rem;gap:.5rem}.iv-editor-bar button{padding:.65rem .55rem;font-size:.8rem}}
+
+/* Keep the decorative page turn out of the scriptless focus order. */
+.iv-page{visibility:hidden}.iv-ready .iv-page{visibility:visible}
