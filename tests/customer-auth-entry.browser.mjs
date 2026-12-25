@@ -30,6 +30,9 @@ test('actual customer account entry adapts to real capability and auth state loc
  await DB.prepare('INSERT INTO user(id,email,name,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind('fixture-account',fixtureEmail,'Fictional account',Date.now(),Date.now()).run();
  await DB.prepare('INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),'fixture-account','credential','fixture-account',await hashPassword(fixturePassword),Date.now(),Date.now()).run();
  const app=createApp();const normal={DB,APP_ENV:'production',APP_ORIGIN:ORIGIN,APP_PRIMARY_HOST_TARGET:'apex-primary',BETTER_AUTH_SECRET:crypto.randomUUID()+crypto.randomUUID(),AUTH_PRODUCTION_APPROVED:'true',AUTH_EMAIL_OUTBOX_KEY:crypto.randomUUID()+crypto.randomUUID(),RESEND_API_KEY:'fixture-no-send',AUTH_FROM:'fixture@example.invalid',GOOGLE_CLIENT_ID:'fixture-google',GOOGLE_CLIENT_SECRET:'fixture-no-provider'};
+ const disabled=await app.fetch(new Request(ORIGIN+'/api/auth/capabilities'),normal);
+ assert.deepEqual(await disabled.json(),{google:false,password:true});
+ Object.assign(normal,{GOOGLE_OWNER_PILOT:'true',GOOGLE_OWNER_USER_ID:'fixture-account',GOOGLE_OWNER_EMAIL:fixtureEmail});
  let env=normal;
  const cap=await app.fetch(new Request(ORIGIN+'/api/auth/capabilities'),env);assert.deepEqual(await cap.json(),{google:true,password:true});
  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox']});t.after(()=>browser.close());
