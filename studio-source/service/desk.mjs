@@ -993,26 +993,48 @@ function studioOffice() {
       const key = row?.id || crypto.randomUUID(),
         path = base + "bookings/" + key;
       async function saveBooking(body) {
+        const terminal = ["cancelled", "delivered"].includes(body.state);
+        const details = ["ceremony","location","notes","deliverables","terms","timeZone","depositReference"];
+        const matches = current => current?.id === key &&
+          current.revision === body.expectedRevision + 1 &&
+          current.actor === session.subject &&
+          current.projectId === (row?.projectId || body.projectId) &&
+          current.state === body.state &&
+          (current.reason || "") === (body.reason || "").trim() &&
+          (terminal || (current.starts === body.starts && current.ends === body.ends &&
+            JSON.stringify(current.crew) === JSON.stringify(body.crew) &&
+            details.every(k => (current.details?.[k] || "") === (body[k] || "").trim())));
+        const unconfirmed=()=>Error("The booking could not be confirmed. Open its history before retrying.");
         try {
-          return await api(path, body);
+          const current=await api(path, body);
+          if(!matches(current))throw unconfirmed();
+          return current;
         } catch (error) {
           if (!(error instanceof TypeError)) throw error;
           // Read back the same booking, without replaying a mutation or allocating a new ID.
           const [current] = await api(path);
-          const terminal = ["cancelled", "delivered"].includes(body.state);
-          const details = ["ceremony","location","notes","deliverables","terms","timeZone"];
-          const matches = current?.id === key &&
-            current.revision === body.expectedRevision + 1 &&
-            current.actor === session.subject &&
-            current.projectId === (row?.projectId || body.projectId) &&
-            current.state === body.state &&
-            (current.reason || "") === (body.reason || "").trim() &&
-            (terminal || (current.starts === body.starts && current.ends === body.ends &&
-              JSON.stringify(current.crew) === JSON.stringify(body.crew) &&
-              details.every(k => (current.details[k] || "") === (body[k] || "").trim())));
-          if (!matches) throw Error("The booking could not be confirmed. Open its history before retrying.");
+          if (!matches(current)) throw unconfirmed();
           return {...current, recovered:true};
         }
+      }
+      async function refreshAfterBooking(saved, message, resetPeriod=false) {
+        // The authorized write receipt is separate from the subsequent reads. Never leave a stale mutation form active after confirmation.
+        bookingDirty=()=>false;
+        editor.replaceChildren(node("h2","Booking update confirmed"),node("p","Updating calendar and history…"));
+        if(resetPeriod){
+          $('range').value='month';
+          month.value=local(saved.starts).slice(0,7);
+          $("search").value="";$("booking-state").value="";
+        }
+        try {
+          await calendar();
+          await historyFor(key,true);
+        } catch {
+          // Authorization failures already clear the root in api(). Do not restore a private editor into it.
+          if(editor.isConnected)editor.replaceChildren(node("h2","Booking update confirmed"),node("p","Refresh access before editing this booking again."));
+          return message+" Calendar or history could not be refreshed. Refresh access before another change.";
+        }
+        return message;
       }
       bookingDirty=()=>false;
       editor.replaceChildren(
@@ -1025,6 +1047,8 @@ function studioOffice() {
       }
       if (row && ["cancelled", "delivered"].includes(row.state)) {
         editor.append(node("p", "Booking " + row.state));
+        if(row.details.terms)editor.append(node("p","Agreed terms: "+row.details.terms));
+        if(row.details.depositReference)editor.append(node("p","Deposit reference (external only): "+row.details.depositReference));
         return;
       }
       const f = form(
@@ -1036,7 +1060,10 @@ function studioOffice() {
        <fieldset><legend>Photographers</legend></fieldset>
        <label>Status<select name="state"></select></label>
        <label>Location<input name="location"></label><label>Deliverables<input name="deliverables"></label>
-       <label>Agreed terms<input name="terms"></label><label>Internal notes<input name="notes"></label>
+       <label>Agreed terms<input name="terms"></label>
+       <label>Deposit reference (external only)<input name="depositReference" maxlength="1000" aria-describedby="deposit-reference-hint"></label>
+       <p id="deposit-reference-hint" class="studio-hint">Reference only. No payment is collected or refunded here. Do not enter card or bank details.</p>
+       <label>Internal notes<input name="notes"></label>
        <button>Save ceremony</button>`,
         async (data) => {
           const starts=instant(data.starts,data.timeZone),ends=instant(data.ends,data.timeZone);
@@ -1058,14 +1085,7 @@ function studioOffice() {
           };
 
           const saved = await saveBooking(body);
-          bookingDirty=()=>false;
-          $('range').value='month';
-          month.value = local(saved.starts).slice(0, 7);
-          $("search").value = "";
-          $("booking-state").value = "";
-          await calendar();
-          await historyFor(key,true);
-          return saved.recovered ? "Ceremony saved. Confirmed from history after connection loss." : "Ceremony saved.";
+          return refreshAfterBooking(saved,saved.recovered ? "Ceremony saved. Confirmed from history after connection loss." : "Ceremony saved.",true);
         },
       );
       f.querySelector("p").textContent = "Use the local time at the venue.";
@@ -1110,26 +1130,22 @@ function studioOffice() {
           '<label>Cancellation reason<input name="reason" required maxlength="500"></label><button>Cancel booking</button>',
           async (data) => {
             if (!confirm("Cancel this booking and release the crew?")) return;
-            await saveBooking({
+            const saved=await saveBooking({
               ...data,
               state: "cancelled",
               expectedRevision: row.revision,
             });
-            bookingDirty=()=>false;await calendar();
-            await historyFor(key,true);
-            return "Booking cancelled.";
+            return refreshAfterBooking(saved,"Booking cancelled.");
           },
         );
         if (row.state === "confirmed")
           button(editor, "Mark delivered", async () => {
             if (!confirm("Record delivery and close this booking?")) return;
-            await saveBooking({
+            const saved=await saveBooking({
               state: "delivered",
               expectedRevision: row.revision,
             });
-            bookingDirty=()=>false;await calendar();
-            await historyFor(key,true);
-            return "Delivery recorded.";
+            return refreshAfterBooking(saved,"Delivery recorded.");
           });
       }
       const draftState=node("p","No unsaved changes.");draftState.className="studio-hint";
