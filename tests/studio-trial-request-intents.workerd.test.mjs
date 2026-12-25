@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { submitStudioTrialRequest } from '../workers/application/studio-trials.mjs';
+import { submitStudioTrialRequest,getOwnStudioTrialRequest } from '../workers/application/studio-trials.mjs';
 const NOW=1766600000000;
 const input=(extra={})=>({applicantId:'fictional-applicant',studioName:'Fictional Studio',emailVerified:true,trialEnabled:true,
  configuredLimits:{durationDays:2,storageLimitMb:20,seatLimit:1},intentKey:'fixture-intent-one',...extra});
-async function fixture(t){
+async function fixture(t,{withPolicy=true}={}){
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'trial-request-intents',modules:true,compatibilityDate:'2026-12-10',
   script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}]}));
  t.after(()=>mf.dispose());const db=await mf.getD1Database('DB','trial-request-intents');
- for(const file of ['0001.sql','0002_trial_policy_snapshot.sql','0003_request_intents.sql']){
+ for(const file of ['0001.sql',...(withPolicy?['0002_trial_policy_snapshot.sql']:[]),'0003_request_intents.sql']){
   const sql=await fs.readFile(new URL('../workers/application/optional-migrations/studio-trials/'+file,import.meta.url),'utf8');
   await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
  }
@@ -101,4 +101,50 @@ test('synthetic snapshot write failure rolls back entire pending request and int
  await db.prepare("CREATE TRIGGER fixture_snapshot_failure BEFORE INSERT ON studio_trial_policy_snapshots BEGIN SELECT RAISE(ABORT,'synthetic snapshot failure'); END").run();
  await assert.rejects(submitStudioTrialRequest(db,pinnedInput(),NOW),/synthetic snapshot failure/);
  assert.deepEqual(await requests(db),[]);assert.deepEqual(await intents(db),[]);assert.deepEqual(await snapshots(db),[]);
+});
+
+const statusUnavailable={ok:false,status:503,error:'trial_status_unavailable'};
+const readStatus=(db,id,extra={},at=NOW)=>getOwnStudioTrialRequest(db,{applicantId:'fictional-applicant',requestId:id,includePolicySnapshot:true,...extra},at);
+test('opt-in actual own pending read joins exact pinned proposed terms without exposing revisions or other records',async t=>{
+ const db=await fixture(t);
+ const a=await submitStudioTrialRequest(db,pinnedInput(),NOW);
+ const before=await requests(db),snap=await snapshots(db),receipts=await intents(db);
+ const legacy=await getOwnStudioTrialRequest(db,{applicantId:'fictional-applicant',requestId:a.id},NOW);
+ const own=await readStatus(db,a.id);
+ assert.equal(own.status,200);
+ assert.deepEqual(own.request,{...legacy.request,policyReceiptState:'recorded_proposed',proposedPolicy:{
+  observedAt:NOW-1,durationDays:7,storageBytes:1000000000,photoLimit:100,seatLimit:1,projectLimit:1
+ }});
+ assert.equal(own.request.state,'pending_review');assert.equal(own.request.productionAccessGranted,false);
+ assert.equal(Object.hasOwn(legacy.request,'proposedPolicy'),false);
+ assert.doesNotMatch(JSON.stringify(own),/fictional-applicant|reviewed_by|review_note|revision|intent_key/);
+ assert.deepEqual(await readStatus(db,a.id,{applicantId:'unrelated-fictional'}),{ok:false,status:404,error:'trial_request_not_found'});
+ assert.deepEqual(await readStatus(db,a.id,{},NOW-2),statusUnavailable);
+ assert.deepEqual(await requests(db),before);assert.deepEqual(await snapshots(db),snap);assert.deepEqual(await intents(db),receipts);
+});
+test('already-recorded fictional rejection shows historical proposed terms, never an active trial',async t=>{
+ const db=await fixture(t);
+ // Historical data fixture only: no reviewer action or activation is called.
+ await db.prepare(`INSERT INTO studio_trial_requests
+   (id,applicant_id,studio_name,email_verified_at_request,state,reviewed_at,created_at,updated_at)
+   VALUES(?,?,?,?,?,?,?,?)`).bind('fixture-rejected','fictional-applicant','Fictional rejected',1,'rejected',NOW-1,NOW-3,NOW-1).run();
+ await db.prepare(`INSERT INTO studio_trial_policy_snapshots VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  .bind('fixture-rejected',NOW-2,1,7,1000000000,100,1,1,2,NOW-3,2,NOW-3,2,NOW-3,2,NOW-3,2,NOW-3,2,NOW-3).run();
+ const before=await requests(db),snapshot=await snapshots(db);
+ const result=await readStatus(db,'fixture-rejected');
+ assert.equal(result.status,200);assert.equal(result.request.state,'rejected');assert.equal(result.request.policyReceiptState,'recorded_proposed');
+ assert.deepEqual(result.request.proposedPolicy,{observedAt:NOW-2,durationDays:7,storageBytes:1000000000,photoLimit:100,seatLimit:1,projectLimit:1});
+ assert.equal(result.request.productionAccessGranted,false);
+ assert.deepEqual(await readStatus(db,'fixture-rejected',{},NOW-2),statusUnavailable);
+ assert.deepEqual(await requests(db),before);assert.deepEqual(await snapshots(db),snapshot);
+});
+test('missing policy child is explicitly unknown; missing optional schema fails only opt-in',async t=>{
+ const db=await fixture(t);
+ const a=await submitStudioTrialRequest(db,input(),NOW);
+ const r=await readStatus(db,a.id);
+ assert.equal(r.status,200);assert.equal(r.request.policyReceiptState,'unavailable');assert.equal(r.request.proposedPolicy,null);
+ const legacyDb=await fixture(t,{withPolicy:false});
+ const b=await submitStudioTrialRequest(legacyDb,input(),NOW);
+ assert.equal((await getOwnStudioTrialRequest(legacyDb,{applicantId:'fictional-applicant',requestId:b.id},NOW)).status,200);
+ assert.deepEqual(await readStatus(legacyDb,b.id),statusUnavailable);
 });

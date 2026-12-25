@@ -225,8 +225,19 @@ export async function getOwnStudioTrialRequest(db, input, now = Date.now()) {
   const unavailable = () => ({ ok: false, status: 503, error: 'trial_status_unavailable' });
   try {
     // Deliberately do not select reviewer/notes, applicant identity, or unrelated requests.
-    const row = await db.prepare(
-      `SELECT id, studio_name, state, trial_duration_days, trial_storage_limit_mb,
+    const includePolicy=input.includePolicySnapshot===true;
+    // Opt-in immutable proposed-policy read. No policy lookup or query shape
+    // change for legacy callers. The caller still establishes trusted scope.
+    const row = await db.prepare(includePolicy
+      ? `SELECT r.id,r.studio_name,r.state,r.trial_duration_days,r.trial_storage_limit_mb,
+           r.trial_seat_limit,r.trial_started_at,r.trial_expires_at,r.auto_promoted,r.created_at,r.reviewed_at,
+           s.request_id AS snapshot_request_id,s.observed_at,s.enabled,s.duration_days,s.storage_bytes,s.photo_limit,s.seat_limit,s.project_limit,
+           s.enabled_revision,s.enabled_recorded_at,s.duration_revision,s.duration_recorded_at,
+           s.storage_revision,s.storage_recorded_at,s.photo_revision,s.photo_recorded_at,
+           s.seat_revision,s.seat_recorded_at,s.project_revision,s.project_recorded_at
+         FROM studio_trial_requests r LEFT JOIN studio_trial_policy_snapshots s ON s.request_id=r.id
+         WHERE r.id=? AND r.applicant_id=?`
+      : `SELECT id, studio_name, state, trial_duration_days, trial_storage_limit_mb,
               trial_seat_limit, trial_started_at, trial_expires_at, auto_promoted, created_at
        FROM studio_trial_requests WHERE id = ? AND applicant_id = ?`
     ).bind(input.requestId, input.applicantId).first();
@@ -246,6 +257,38 @@ export async function getOwnStudioTrialRequest(db, input, now = Date.now()) {
         (row.state === 'pending_review' && hasWindow) ||
         (row.state === 'trial_active' && startedAt > now)) return unavailable();
 
+    let policyReceipt = {};
+    if (includePolicy) {
+      // This read only describes a pending or already-recorded rejected
+      // request, never a reviewed active trial, usage or production eligibility.
+      if (!['pending_review','rejected'].includes(row.state) || hasWindow || row.created_at>now ||
+          (row.state==='pending_review' && row.reviewed_at!==null) ||
+          (row.state==='rejected' && (!validTimestamp(row.reviewed_at) || row.reviewed_at<row.created_at || row.reviewed_at>now)))
+        return unavailable();
+      policyReceipt={policyReceiptState:'unavailable',proposedPolicy:null};
+      if (row.snapshot_request_id!==null) {
+        if (row.snapshot_request_id!==row.id || row.enabled!==1 ||
+            !validTimestamp(row.observed_at) || row.observed_at<row.created_at || row.observed_at>now ||
+            (row.reviewed_at!==null && row.observed_at>row.reviewed_at)) return unavailable();
+        // Reuse the same exact normalization/limit/version contract as write.
+        const fields=[
+          ['studio.trial_enabled','enabled',true],
+          ['studio.trial_duration_days','duration',row.duration_days],
+          ['studio.trial_storage_bytes','storage',row.storage_bytes],
+          ['studio.trial_photo_limit','photo',row.photo_limit],
+          ['studio.trial_seat_limit','seat',row.seat_limit],
+          ['studio.trial_project_limit','project',row.project_limit],
+        ];
+        const policy=normalizeStudioTrialPolicySnapshot({
+          observedAt:row.observed_at,
+          rows:fields.map(([key,prefix,value])=>({key,value,revision:row[prefix+'_revision'],recordedAt:row[prefix+'_recorded_at']})),
+        });
+        if (!policy.ok || policy.configurationState!=='configured') return unavailable();
+        policyReceipt={policyReceiptState:'recorded_proposed',proposedPolicy:{
+          observedAt:policy.snapshot.observedAt,...policy.snapshot.limits,
+        }};
+      }
+    }
     // The exact stored cutoff is effective without relying on a scheduled
     // mutation. Preserve explicitly expired/rejected states and never revive.
     const state = row.state === 'trial_active' && now >= expiresAt ? 'trial_expired' : row.state;
@@ -256,6 +299,7 @@ export async function getOwnStudioTrialRequest(db, input, now = Date.now()) {
         durationDays: row.trial_duration_days, storageLimitMb: row.trial_storage_limit_mb,
         seatLimit: row.trial_seat_limit, trialStartedAt: startedAt, trialExpiresAt: expiresAt,
         createdAt: row.created_at, autoPromoted: false, productionAccessGranted: false,
+        ...policyReceipt,
       },
     };
   } catch {
