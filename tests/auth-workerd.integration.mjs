@@ -342,54 +342,152 @@ test('bad emailed verification links lead to dedicated same-origin recovery, not
   assert.equal(login.body.user.emailVerified,true);
 });
 
-test('production-origin Google contract: signed callback, minimal permissions, isolated app origin', async () => {
-  // All requests dispatch to local Workerd. The hostname only supplies the request
-  // origin. The bundle's fixture intercepts token/JWKS requests; no Google account.
-  const web = 'https://live.shubhavele.life';
-  const cleanBindings = {
-    APP_ENV:'production', APP_ORIGIN:web, AUTH_PRODUCTION_APPROVED:'true',
-    BETTER_AUTH_SECRET:bindings.BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID:bindings.GOOGLE_CLIENT_ID,
-    GOOGLE_CLIENT_SECRET:bindings.GOOGLE_CLIENT_SECRET, TEST_JWKS:bindings.TEST_JWKS,
+test('production credentials alone never open general Google signup',async()=>{
+  const {googlePolicy}=await import('../workers/application/google-owner.mjs');
+  const prod={...bindings,APP_ENV:'production',APP_PRIMARY_HOST_TARGET:'apex-primary',
+    AUTH_PRODUCTION_APPROVED:'true',GOOGLE_OWNER_USER_ID:'fixture-owner',GOOGLE_OWNER_EMAIL:'owner@example.invalid'};
+  const on={...prod,GOOGLE_OWNER_PILOT:'true'}, apex='https://shubhavele.life';
+  assert.equal(googlePolicy(prod,apex).enabled,false);
+  for(const override of [{GOOGLE_CLIENT_ID:'  '},{GOOGLE_CLIENT_SECRET:''},{GOOGLE_OWNER_EMAIL:''},
+    {GOOGLE_OWNER_USER_ID:' '},{APP_PRIMARY_HOST_TARGET:'live'},{AUTH_PRODUCTION_APPROVED:'false'},
+    {APP_ENV:'staging'}])assert.equal(googlePolicy({...on,...override},apex).enabled,false);
+  assert.equal(googlePolicy(on,'https://live.shubhavele.life').enabled,false);
+  assert.equal(googlePolicy(on,apex).pilot,true);
+});
+
+test('production owner pilot: explicit password-session link, Google return, no public writes or admin proof', async t => {
+  const web='https://shubhavele.life',alias='https://live.shubhavele.life';
+  const owner='fixture-approved-owner', other='fixture-other', address='owner@example.invalid';
+  const fakePassword='Synthetic passphrase for local native test only 7!';
+  const cleanBindings={ APP_ENV:'production', APP_ORIGIN:web, AUTH_PRODUCTION_APPROVED:'true',
+    APP_PRIMARY_HOST_TARGET:'apex-primary', GOOGLE_OWNER_PILOT:'true', GOOGLE_OWNER_USER_ID:owner,
+    GOOGLE_OWNER_EMAIL:address, BETTER_AUTH_SECRET:bindings.BETTER_AUTH_SECRET,
+    GOOGLE_CLIENT_ID:bindings.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET:bindings.GOOGLE_CLIENT_SECRET,
+    TEST_JWKS:bindings.TEST_JWKS, RESEND_API_KEY:'fictional-not-used', AUTH_FROM:'test@example.invalid',
+    AUTH_EMAIL_OUTBOX_KEY:bindings.AUTH_EMAIL_OUTBOX_KEY, OPERATOR_TOTP_ENABLED:'true', OPERATOR_TOTP_OWNER_ID:owner };
+  const local=new Miniflare({telemetry:{enabled:false},workers:[{config:{
+    name:'google-private-owner-contract',compatibilityFlags:['nodejs_compat'],compatibilityDate:'2026-12-10',
+    manifest:{mainModule:'auth.mjs',modules:{'auth.mjs':{type:'esm',contents:authBundle}}},
+    env:{DB:{type:'d1',id:'owner-pilot-synthetic'},...Object.fromEntries(Object.entries(cleanBindings).map(([k,value])=>[k,{type:'text',value}]))},
+  }}]}); t.after(()=>local.dispose());
+  const db=await local.getD1Database('DB');
+  for(const file of ['migrations/0001_auth.sql','optional-migrations/operator-native-totp/0001.sql']){
+    const sql=await readFile(resolve(root,'workers/application',file),'utf8');
+    let buf='',trigger=false;
+    for(const line of sql.split(/\r?\n/)){
+      const l=line.trim();if(!l||l.startsWith('--'))continue;buf+=l+'\n';
+      if(/^CREATE TRIGGER\b/i.test(l))trigger=true;
+      if(l.endsWith(';')&&(!trigger||/\bEND;$/i.test(l))){await db.prepare(buf).run();buf='';trigger=false;}
+    }assert.equal(buf,'');
+  }
+  const {hashPassword}=await import('better-auth/crypto');
+  for(const [id,email] of [[owner,address],[other,'other@example.invalid']]){
+    const ts=Date.now();
+    await db.prepare('INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)').bind(id,'Fixture',email,ts,ts).run();
+    await db.prepare("INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,'credential',?,?,?,?)").bind('credential-'+id,id,id,await hashPassword(fakePassword),ts,ts).run();
+  }
+  await db.prepare('INSERT INTO operator_native_subject(user_id,active) VALUES(?,1)').bind(owner).run();
+  const ip='192.0.2.91';
+  const req=(route,data,cookie='',host=web)=>local.dispatchFetch(host+'/api/auth/'+route,{
+    method:data?'POST':'GET',redirect:'manual',headers:{origin:host,'cf-connecting-ip':ip,cookie,...(data?{'content-type':'application/json'}:{})},
+    body:data?JSON.stringify(data):undefined});
+  const password=async email=>{const r=await req('sign-in/email',{email,password:fakePassword});assert.equal(r.status,200);return cookieFrom(r);};
+  const begin=(route,cookie='',extra={})=>req(route,{provider:'google',callbackURL:'/app/',disableRedirect:true,...extra},cookie);
+  const profile={sub:'stable-fixture-provider-sub',email:address,email_verified:true,hd:'example.invalid'};
+  const finish=async(start,claims,cookie='')=>{
+    assert.equal(start.status,200);const auth=new URL((await start.json()).url);
+    assert.equal(auth.origin,'https://accounts.google.com');
+    assert.equal(auth.searchParams.get('redirect_uri'),web+'/api/auth/callback/google');
+    assert.deepEqual(auth.searchParams.get('scope').split(/\s+/).sort(),['email','openid','profile']);
+    assert.notEqual(auth.searchParams.get('access_type'),'offline');assert.notEqual(auth.searchParams.get('include_granted_scopes'),'true');
+    const ret=new URL(auth.searchParams.get('redirect_uri'));ret.searchParams.set('state',auth.searchParams.get('state'));
+    ret.searchParams.set('code',googleJwt(claims,auth.searchParams.get('nonce')));
+    return local.dispatchFetch(ret,{redirect:'manual',headers:{'cf-connecting-ip':ip,cookie:[cookie,cookieFrom(start)].filter(Boolean).join('; ')}});
   };
-  const local = new Miniflare({ telemetry:{enabled:false}, workers:[{config:{
-    name:'google-production-origin-contract',compatibilityFlags:['nodejs_compat'],compatibilityDate:'2026-12-10',
-    manifest:{mainModule:'auth.mjs', modules:{'auth.mjs':{type:'esm',contents:authBundle}}},
-    env:{DB:{type:'d1',id:'google-production-origin-fixture'},
-      ...Object.fromEntries(Object.entries(cleanBindings).map(([k,value])=>[k,{type:'text',value}]))},
-  }}] });
-  const ip='192.0.2.27';
-  const start = (body,originHeader=web) => local.dispatchFetch(web+'/api/auth/sign-in/social',{
-    method:'POST',redirect:'manual',headers:{origin:originHeader,'content-type':'application/json','cf-connecting-ip':ip},
-    body:JSON.stringify({provider:'google',callbackURL:'/app/',disableRedirect:true,...body}),
+  const count=async table=>(await db.prepare('SELECT COUNT(*) n FROM '+table).first()).n;
+  const stats=()=>Promise.all(['user','account','session','auth_email_outbox','operator_native_proof'].map(count));
+  const reject=async(r,baseline)=>{assert.ok(!sessionCookie(r));assert.ok(r.status>=400||new URL(r.headers.get('location'),web).searchParams.has('error'));
+    assert.deepEqual(await stats(),baseline);};
+  const ownerCookie=await password(address),otherCookie=await password('other@example.invalid');
+  await t.test('same-origin/password capabilities and explicit verified owner only',async()=>{
+    assert.deepEqual(await (await req('capabilities')).json(),{google:true,password:true});
+    assert.deepEqual(await (await req('capabilities',undefined,'',alias)).json(),{google:false,password:false});
+    assert.equal((await begin('link-social')).status,401);assert.equal((await begin('link-social',otherCookie)).status,403);
+    const b=await stats();
+    for(const claims of [profile,{...profile,email:'absent@example.invalid'},{...profile,email:'other@example.invalid'}]){
+      await reject(await finish(await begin('sign-in/social','',{requestSignUp:true}),claims),b);
+    }
+    for(const claims of [{...profile,email:'other@example.invalid'},{...profile,email_verified:false},{...profile,hd:undefined}]){
+      await reject(await finish(await begin('link-social',ownerCookie),claims,ownerCookie),b);
+    }
   });
-  try {
-    const db = await local.getD1Database('DB');
-    const sql = await readFile(resolve(root,'workers/application/migrations/0001_auth.sql'),'utf8');
-    for (const stmt of sql.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean)) await db.prepare(stmt).run();
-    const caps=await local.dispatchFetch(web+'/api/auth/capabilities');
-    assert.deepEqual(await caps.json(),{google:true,password:false});
-    const alias='https://shubhavele.life';
-    assert.deepEqual(await (await local.dispatchFetch(alias+'/api/auth/capabilities')).json(),{google:false,password:false});
-    assert.equal((await start({},alias)).status,403);
-    assert.equal((await start({callbackURL:alias+'/app/'})).status,400);
-    assert.equal((await start({scopes:['email']})).status,400);
-    const begin=await start({});
-    assert.equal(begin.status,200);
-    const authorize = new URL((await begin.json()).url);
-    assert.equal(authorize.origin+authorize.pathname,'https://accounts.google.com/o/oauth2/v2/auth');
-    assert.equal(authorize.searchParams.get('client_id'),bindings.GOOGLE_CLIENT_ID);
-    assert.deepEqual(authorize.searchParams.get('scope').split(/\s+/).sort(),['email','openid','profile']);
-    assert.notEqual(authorize.searchParams.get('include_granted_scopes'),'true');
-    assert.notEqual(authorize.searchParams.get('access_type'),'offline');
-    assert.equal(authorize.searchParams.get('redirect_uri'),web+'/api/auth/callback/google');
-    assert.equal(authorize.searchParams.get('response_type'),'code');
-    assert.ok(authorize.searchParams.get('state'));
-    const callback=new URL(authorize.searchParams.get('redirect_uri'));
-    callback.searchParams.set('state',authorize.searchParams.get('state'));
-    callback.searchParams.set('code',googleJwt({sub:'live-origin-fictional', email:'live-origin@example.invalid'},authorize.searchParams.get('nonce')));
-    const finish=await local.dispatchFetch(callback,{redirect:'manual',headers:{cookie:cookieFrom(begin),'cf-connecting-ip':ip}});
-    assert.equal(new URL(finish.headers.get('location'),web).href,web+'/app/');
-    const session=await local.dispatchFetch(web+'/api/auth/get-session',{headers:{cookie:cookieFrom(finish)}});
-    assert.equal((await session.json())?.user?.email,'live-origin@example.invalid');
-  } finally { await local.dispose(); }
+  await t.test('a provider identity already bound to a different local user cannot be reassigned to the owner',async()=>{
+    await db.prepare('DELETE FROM auth_rate_windows').run();const ts=Date.now();
+    await db.prepare("INSERT INTO account(id,accountId,providerId,userId,createdAt,updatedAt) VALUES('foreign-link','bound-sub','google',?,?,?)").bind(other,ts,ts).run();
+    const b=await stats(),claimed={...profile,sub:'bound-sub'};
+    await reject(await finish(await begin('sign-in/social'),claimed),b);
+    await reject(await finish(await begin('link-social',ownerCookie),claimed,ownerCookie),b);
+    assert.equal((await db.prepare("SELECT userId FROM account WHERE id='foreign-link'").first()).userId,other);
+    await db.prepare("DELETE FROM account WHERE id='foreign-link'").run();
+  });
+  await t.test('revoked password session cannot complete a pending explicit link',async()=>{
+    // Independent case: reset only the synthetic rate windows in this disposable D1.
+    await db.prepare('DELETE FROM auth_rate_windows').run();
+    const stale=await password(address);const started=await begin('link-social',stale);
+    assert.equal((await req('sign-out',{},stale)).status,200);const b=await stats();
+    await reject(await finish(started,profile,stale),b);
+  });
+  await t.test('concurrent explicit link callbacks cannot attach two Google subjects to one owner',async()=>{
+    await db.prepare('DELETE FROM auth_rate_windows').run();
+    const b=await stats();
+    const started=await Promise.all([begin('link-social',ownerCookie),begin('link-social',ownerCookie)]);
+    const claims=[{...profile,sub:'parallel-sub-a'},{...profile,sub:'parallel-sub-b'}];
+    const done=await Promise.all(started.map((r,i)=>finish(r,claims[i],ownerCookie)));
+    const ok=done.filter(r=>r.status===302&&new URL(r.headers.get('location'),web).href===web+'/app/');
+    assert.equal(ok.length,1,done.map(r=>r.status+' '+r.headers.get('location')).join(' '));
+    const rows=(await db.prepare("SELECT * FROM account WHERE userId=? AND providerId='google'").bind(owner).all()).results;
+    assert.equal(rows.length,1);
+    assert.match(rows[0].id,/^shv-google-owner-v1:[0-9a-f]{64}$/);
+    assert.ok(claims.some(x=>x.sub===rows[0].accountId));
+    const after=await stats();
+    assert.deepEqual(after,[b[0],b[1]+1,b[2],b[3],b[4]]);
+    for(const loser of claims.filter(x=>x.sub!==rows[0].accountId)){
+      await reject(await finish(await begin('sign-in/social'),loser),after);
+    }
+    // Only discard the disposable test fixture's link so the next test covers first-time linking independently.
+    await db.prepare("DELETE FROM account WHERE id=?").bind(rows[0].id).run();
+  });
+  await t.test('owner connects without storing Google tokens and signs back into same user without admin proof',async()=>{
+    // Independent case: reset only the synthetic rate windows in this disposable D1.
+    await db.prepare('DELETE FROM auth_rate_windows').run();
+    const linked=await finish(await begin('link-social',ownerCookie),profile,ownerCookie);
+    assert.equal(new URL(linked.headers.get('location'),web).href,web+'/app/');
+    const account=await db.prepare("SELECT * FROM account WHERE providerId='google'").first();
+    assert.equal(account.userId,owner);assert.equal(account.accountId,profile.sub);
+    for(const name of ['accessToken','refreshToken','idToken','accessTokenExpiresAt','refreshTokenExpiresAt'])assert.equal(account[name],null);
+    const signed=await finish(await begin('sign-in/social'),profile);
+    assert.equal(new URL(signed.headers.get('location'),web).href,web+'/app/');
+    const user=(await(await req('get-session',undefined,cookieFrom(signed))).json()).user;
+    assert.equal(user.id,owner);assert.equal(user.email,address);assert.equal(user.image,null);
+    const admin=await req('operator-capabilities',undefined,cookieFrom(signed));assert.equal(admin.status,200);
+    assert.equal((await admin.json()).hasFreshAssurance,false);assert.equal(await count('operator_native_proof'),0);
+    assert.equal(await count('auth_email_outbox'),0);
+    const googleCookie=cookieFrom(signed);
+    assert.equal((await req("sign-out",{},googleCookie)).status,200);
+    assert.equal(await (await req("get-session",undefined,googleCookie)).json(),null);
+    assert.equal((await (await req("get-session",undefined,ownerCookie)).json()).user.id,owner);
+  });
+  await t.test('changed Google claims, new subject, unverified local owner, removed local owner all denied',async()=>{
+    // Independent case: reset only the synthetic rate windows in this disposable D1.
+    await db.prepare('DELETE FROM auth_rate_windows').run();
+    const b=await stats();
+    for(const claims of [{...profile,email:'other@example.invalid'},{...profile,email_verified:false},{...profile,hd:undefined}]){
+      await reject(await finish(await begin('sign-in/social'),claims),b);
+    }
+    await reject(await finish(await begin('link-social',ownerCookie),{...profile,sub:'new-provider-sub'},ownerCookie),b);
+    const start=await begin('sign-in/social');await db.prepare('UPDATE user SET emailVerified=0 WHERE id=?').bind(owner).run();
+    await reject(await finish(start,profile),b);
+    await db.prepare('DELETE FROM user WHERE id=?').bind(owner).run();
+    const after=await stats();await reject(await finish(await begin('sign-in/social'),profile),after);
+  });
 });
