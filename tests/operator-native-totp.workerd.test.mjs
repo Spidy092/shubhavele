@@ -1,3 +1,4 @@
+import { enrollmentStep } from './fixtures/operator-enrollment-step.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -83,7 +84,9 @@ test('opt-in native TOTP assurance with the real password verifier, authenticato
    }
    assert.equal((await DB.prepare('SELECT verified FROM twoFactor WHERE userId=?').bind(actor).first()).verified,0);
    await DB.prepare('DELETE FROM auth_rate_windows').run(); // disposable fixture, reset the artificial exhaustion
-   assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
+   const enrollmentWindow=await enrollmentStep(authenticator);
+   assert.equal((await owner.req('two-factor/verify-totp',{code:enrollmentWindow.code})).status,200);
+   await enrollmentWindow.waitForLogin();
    assert.equal(await count(DB,'operator_native_proof'),0);
    assert.equal((await admin(owner)).status,403);
    assert.equal((await owner.req('two-factor/verify-totp',{code:await authenticator.totp()})).status,403);
