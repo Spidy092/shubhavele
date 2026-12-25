@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { handleBusinessSettings } from '../workers/operator-access/settings/index.mjs';
 import {
   LAUNCH_LOCALES,
   buildLocaleRegistry,
@@ -102,4 +103,58 @@ test('D10 retention policy never guesses duration, tracks all 5 copy classes, an
   });
   assert.deepEqual(reconciled.kept, [{ tenantId: 't-1', service: 'invitation', recordId: 'rec-2' }]);
   assert.deepEqual(reconciled.suppressed.map((s) => s.reason), ['tombstoned-no-resurrection', 'cross-tenant-denied']);
+});
+
+
+test('D03 configured BCP-47 language tags match without case-sensitive duplicates', () => {
+  const reg = buildLocaleRegistry([{ code: 'pt-BR', label: 'Brazilian Portuguese' }, 'pt-br', 'PT-BR', 'EN']);
+  assert.deepEqual(reg.supported, ['en', 'kn', 'hi', 'pt-BR']);
+  assert.equal(reg.metadata['pt-BR'].label, 'Brazilian Portuguese');
+  for (const requested of ['pt-BR', 'pt-br', 'PT_br']) {
+    const result = resolveLocale(requested, reg);
+    assert.equal(result.locale, 'pt-BR');
+    assert.equal(result.usedFallback, false);
+  }
+  assert.equal(resolveLocale('FR', reg, 'PT-br').locale, 'pt-BR');
+  assert.equal(resolveLocale('KN', reg).locale, 'kn');
+  assert.equal(resolveLocale('KN', reg).usedFallback, false);
+  assert.equal(resolveLocale('KN-in', reg).usedFallback, true);
+  assert.equal(getMessage('auth.sign_in', 'PT-br', { registry: reg, requireApproved: true }).locale, 'en');
+});
+
+
+test('D03 business-settings adapter denies case-variant duplicate locale tags before persistence', async () => {
+  const now = Date.now();
+  const subject = 'fixture-owner';
+  const request = new Request('https://operator.internal/business-settings', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ subject, issuedAt: now - 100, expiresAt: now + 60_000, action: 'update', key: 'languages.additional',
+      expectedRevision: 1, operation: '11111111-1111-4111-8111-111111111111', reason: 'correction', value: ['pt-BR', 'pt-br'] }),
+  });
+  const failDb = () => assert.fail('Invalid duplicates must not touch the database');
+  const response = await handleBusinessSettings(request, {
+    OPERATOR_BUSINESS_SETTINGS_ENABLED: 'true', OPERATOR_NATIVE_OWNER_ID: subject,
+    DB: { prepare: failDb, batch: failDb },
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid_setting_value' });
+});
+
+
+test('D03 message result records both locale-resolution and approval fallback', () => {
+  const key = 'auth.sign_in';
+  for (const requested of ['fr', undefined, '']) {
+    assert.deepEqual(getMessage(key, requested), { key, locale: 'en', text: 'Sign in', approved: true, usedFallback: true });
+  }
+  assert.equal(getMessage(key, 'en').usedFallback, false);
+  assert.equal(getMessage(key, 'KN').usedFallback, false);
+  const regional = getMessage(key, 'kn-IN');
+  assert.equal(regional.locale, 'kn');
+  assert.equal(regional.usedFallback, true);
+  assert.equal(regional.approved, false);
+  const approved = getMessage(key, 'kn-IN', { requireApproved: true });
+  assert.equal(approved.locale, 'en');
+  assert.equal(approved.usedFallback, true);
+  assert.equal(approved.approved, true);
+  assert.equal(getMessage('missing.key', 'fr'), null);
 });
