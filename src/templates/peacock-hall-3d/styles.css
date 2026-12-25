@@ -358,6 +358,9 @@ html.js .ph-rv.in {
 .ph-card-stage {
   position: relative;
   transform-style: preserve-3d;
+}
+
+.ph-card-stage[data-ph-card-ready] {
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -1860,9 +1863,13 @@ html:not(.js) [data-scratch-hint] {
     transform: none !important;
   }
 
-  .ph-card-stage {
+  .ph-card-stage,
+  .ph-card-stage[data-ph-card-ready] {
     transform: none !important;
     cursor: default;
+    touch-action: auto;
+    user-select: auto;
+    -webkit-user-select: auto;
   }
 
   .ph-scene.ph-card--spinning .ph-card-stage,
@@ -2053,6 +2060,9 @@ html:not(.js) [data-scratch-hint] {
 .ph-hero-names, .ph-hero-title { width: min(65vw, 23rem); max-width: none; margin: 0 auto; font-size: clamp(3rem, 13vw, 3.5rem); line-height: 1.02; }
 .ph-hero .ph-scene { width: min(48vw, 12rem); max-width: 12rem; margin: 0 auto; }
 .ph-hero:has([data-scene].opened) [data-open], .ph-hero [data-replay], .ph-hero [data-flip], .ph-hero [data-ph-spin] { display: none; }
+/* The original cover owns navigation until it is actually hidden. */
+body.ph-locked .ph-hero [data-ph-direct-details],
+html.js .ph:has([data-ph-cover]:not([hidden])) .ph-hero [data-ph-direct-details] { display: none; }
 .ph-scene-back { backface-visibility: hidden; visibility: hidden; }
 .ph-scene.flipped .ph-scene-back { visibility: visible; }
 .round-save, .round-couple { text-align: center; padding: 3rem 1.25rem; }
