@@ -96,14 +96,17 @@ test('actual normal Shubhavele app and private printable account route share nat
  const restore=async()=>{await page.reload();await page.getByText('Account ready. Save the current card or restore a saved card.').waitFor();await page.locator('#pa-account-list').selectOption(draft);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Restore selected card'}).click();await page.getByText('Recovered account version 1.').waitFor();assert.equal(await page.getByLabel('First name',{exact:true}).inputValue(),'ಅನನ್ಯ');};
  await restore();
  // Same account, different lease expiry: old mount must NOT silently renew.
- env.PRINTABLE_REVIEW_EXPIRES_MS=String(Date.now()+9000);
+ // Allow a cold browser to reload and restore before testing automatic expiry.
+ const restoreLeaseMs=45000;
+ env.PRINTABLE_REVIEW_EXPIRES_MS=String(Date.now()+restoreLeaseMs);
  await page.getByRole('button',{name:'Check account'}).click();await page.getByText('Printable account preview is unavailable here.').waitFor();assert.equal(await page.locator('.pa-app').count(),0);
  // Explicit re-entry under new exact lease, then expiry without a new click.
- await restore();await page.getByText('Printable account preview is unavailable here.').waitFor({timeout:14000});assert.equal(await page.locator('.pa-app').count(),0);assert.equal((await context.request.get(origin+'/api/printable/drafts')).status(),403);
+ await restore();await page.getByText('Printable account preview is unavailable here.').waitFor({timeout:restoreLeaseMs+5000});assert.equal(await page.locator('.pa-app').count(),0);assert.equal((await context.request.get(origin+'/api/printable/drafts')).status(),403);
  // Re-authorize only this synthetic fixture to reproduce a D1 write crossing
  // the explicit expiry boundary. The actual native session remains valid.
  env.PRINTABLE_REVIEW_EXPIRES_MS=String(Date.now()+300000);const savedRow=await (await context.request.get(origin+'/api/printable/drafts/'+draft)).json();
- let fired=false;const expires=Date.now()+2000;
+ // Let local D1 reach the insert before the proxy holds it across expiry.
+ let fired=false;const expires=Date.now()+20000;
  env.PRINTABLE_REVIEW_EXPIRES_MS=String(expires);env.DB=new Proxy(DB,{get(target,prop){if(prop!=='prepare'){const value=Reflect.get(target,prop,target);return typeof value==='function'?value.bind(target):value;}return q=>{const statement=target.prepare(q);if(!q.startsWith('INSERT OR IGNORE INTO printable_private_versions'))return statement;return {bind(...args){const inner=statement.bind(...args);return {async run(){fired=true;while(Date.now()<=expires+20)await new Promise(r=>setTimeout(r,10));return inner.run()}}}}}}});
  const crossDeadline=await context.request.put(origin+'/api/printable/drafts/'+draft,{headers:{origin},data:{expectedOwnerId:owner,version:1,content:{...savedRow.content,draft:{...savedRow.content.draft,one:'Never saved after expiry'}}}});
  assert.equal(fired,true,'actual D1 insert was not reached');assert.equal(crossDeadline.status(),403);assert.equal((await DB.prepare('SELECT count(*) n FROM printable_private_versions').first()).n,1);
