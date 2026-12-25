@@ -94,7 +94,7 @@ export const handoverReviewStyles=`
 .handover-review .error{color:#7d2030;border-inline-start:4px solid #7d2030;padding-inline-start:12px}
 .handover-review [aria-invalid=true]{border:2px solid #7d2030}
 .handover-review ol{padding-inline-start:1.4em;margin-block:0}
-.handover-review li{margin-block:0 12px}.handover-review .muted{font-size:.875rem}
+.handover-review li{margin-block:0 12px}.handover-review .review-note{white-space:pre-wrap;overflow-wrap:anywhere}.handover-review .muted{font-size:.875rem}
 @media(min-width:48rem){.handover-review dl{grid-template-columns:minmax(8rem,1fr) minmax(0,3fr);align-items:start}}
 `;
 
@@ -113,7 +113,7 @@ export function renderHandoverReviewPanel(view, {routes={},panelId='handover-rev
   const correction=view.actions.requestChanges&&path(routes.requestChanges)?
     `<form method="post" action="${e(routes.requestChanges)}">${pin}<label for="${id}-reason">What should the Studio change? (optional)</label>
        <p id="${id}-reason-hint" class="muted">Your note belongs to version ${e(view.version)} and will be visible to the Studio.</p>
-       <textarea name="note" id="${id}-reason" rows="3" aria-describedby="${id}-reason-hint${reasonInvalid?' '+id+'-reason-error':''}"${reasonInvalid?' aria-invalid="true" autofocus':''}>${e(correctionValue)}</textarea>
+       <textarea name="note" dir="auto" id="${id}-reason" rows="3" aria-describedby="${id}-reason-hint${reasonInvalid?' '+id+'-reason-error':''}"${reasonInvalid?' aria-invalid="true" autofocus':''}>${e(correctionValue)}</textarea>
        ${reasonInvalid?`<p id="${id}-reason-error" class="error">${e(errorCopy.invalid_changes_request)}</p>`:''}
        <button class="secondary" type="submit">Request changes</button></form>`:'';
   const revise=view.actions.revise&&path(routes.revise)?
@@ -126,7 +126,7 @@ export function renderHandoverReviewPanel(view, {routes={},panelId='handover-rev
     `<a href="${e(routes.support)}">Request additional changes or help</a>`:'Additional changes or help follow the project support process when available.';
   const actions=[approve,correction,revise,deliver].join('');
   const history=view.history.map(h=>`<li><strong>${e(actionLabel[h.action]||'Review activity')} ${e(h.version)}</strong>
-    <div class="muted">${e(stamp(h.recordedAt))} · <code>${e(h.digest)}</code></div>${h.note!==null&&h.note!==undefined?`<p><bdi dir="auto">${e(h.note)}</bdi></p>`:''}</li>`).join('');
+    <div class="muted">${e(stamp(h.recordedAt))} · <code>${e(h.digest)}</code></div>${h.note!==null&&h.note!==undefined?`<p class="review-note"><bdi dir="auto">${e(h.note)}</bdi></p>`:''}</li>`).join('');
   const state=stateLabel[view.state];
   return `<section class="handover-review" aria-labelledby="${id}-title">
     <h2 id="${id}-title">Invitation review</h2>
