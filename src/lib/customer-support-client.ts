@@ -1,5 +1,8 @@
 // Ordinary support page, using existing same-origin session and receipt APIs.
 // No account creation, new authority, local persistence or background write.
+// Keep this entry's bindings module-scoped when the entire project is checked.
+export {};
+
 const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const form=get<HTMLFormElement>('support-submit'), lookup=get<HTMLFormElement>('support-lookup');
 const category=get<HTMLSelectElement>('support-category'), subject=get<HTMLInputElement>('support-subject'), message=get<HTMLTextAreaElement>('support-message');
