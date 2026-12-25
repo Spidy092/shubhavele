@@ -95,6 +95,33 @@ async function claimLocalDraft(request,env,identity){
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
 }
+// Dashboard create retries use their own account-scoped intent namespace. The
+// legacy non-intent request remains unchanged for older clients. This is not
+// a guest draft import and a retry cannot overwrite the existing working copy.
+const createIntentPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const createSessionFence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.userId WHERE s.id=? AND s.userId=? AND u.emailVerified=1 AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) END)>CAST(unixepoch('subsec')*1000 AS INTEGER))`;
+async function createDashboardInvitation(request,env,identity){
+ if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+ const input=await json(request),{templateId}=input,owner=identity.id;
+ if(typeof templateId!=='string'||!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
+ if(Object.keys(input).sort().join(',')!=='createIntentId,expectedOwnerId,templateId'||typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId)||typeof input.expectedOwnerId!=='string')fail(400,'invalid_create_intent');
+ if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
+ if(identity.emailVerified!==true)fail(403,'verified_email_required');
+ // Fresh server-side Better Auth receipt; the supplied account is only a
+ // mismatch fence, never authority. Recheck the exact session in the write.
+ const authResponse=await handleAuth(new Request(env.APP_ORIGIN+'/api/auth/get-session?disableCookieCache=true',{headers:{cookie:request.headers.get('cookie')||''}}),env);
+ if(authResponse.status>=500)fail(503,'temporary_failure');
+ const authValue=authResponse.ok?await authResponse.json():null,session=authValue?.session;
+ if(authValue?.user?.id!==owner||authValue.user.emailVerified!==true||typeof session?.id!=='string'||session.userId!==owner||!Number.isFinite(Date.parse(session.expiresAt))||Date.parse(session.expiresAt)<=now())fail(401,'verified_sign_in_required');
+ const scope=[session.id,owner],enforce=async()=>{if(!(await stmt(env,'SELECT 1 AS ok WHERE '+createSessionFence,...scope).first())?.ok)fail(401,'verified_sign_in_required');};
+ const key=new TextEncoder().encode(JSON.stringify(['shubhavele:create-invitation:v1',owner,input.createIntentId]));
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
+ const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-'),time=now();
+ const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time,...scope).run();
+ const row=await stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ await enforce();if(!row||row.template_id!==templateId)fail(409,'create_intent_conflict');
+ return asJSON({...invitationDTO(row),createIntentId:input.createIntentId},write.meta.changes===1?201:200);
+}
 // A frozen invitation retains its first pins forever, even after the new
 // source-capable renderer is released or disabled. Never upgrade a paid or
 // previously previewed invitation merely because a newer renderer exists.
@@ -349,7 +376,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const resumeOnly=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
   const issues=quote||resumeOnly?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?quote:null;
-  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
  }
@@ -440,8 +467,14 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   return html(renderInvitationHtml(comparisonDraft,{...draftPreview,ownerComparison:layout.notice}),request,layout.status??200);
  }
  if(path==='/api/invitations/claim-local'&&method==='POST')return claimLocalDraft(request,env,identity);
+ if(path==='/api/invitations/create-intent'&&method==='POST')return createDashboardInvitation(request,env,identity);
  if(path==='/api/invitations'){
-  if(read){const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();return asJSON({invitations:list.results.map(invitationDTO)});}
+  if(read){
+   const context=request.headers.get('x-invitation-context');
+   if(context!==null&&context!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
+   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
+   return asJSON({...((context!==null)?{ownerId:owner}:{}),invitations:list.results.map(invitationDTO)});
+  }
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
    const id=uuid(), time=now();

@@ -173,21 +173,23 @@ async function api({
 }
 
 function page(path,evaluation=false) {
-  const script = path === "/desk/directory/app.js";
-  if (!script && path !== "/desk/directory/") return;
+  const script=path==="/desk/directory/app.js",stylesheet=path==="/desk/directory/style.css";
+  if(!script&&!stylesheet&&path!=="/desk/directory/")return;
   const markup = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"></head>
+    <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/directory/style.css"></head>
     <body class="studio-product studio-directory" data-evaluation-directory="${evaluation?"true":"false"}"><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
     <aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a href="/desk/directory/" aria-current="page" ${evaluation?'aria-label="Studio directory"':""}>${evaluation?"Directory":"Studio directory"}</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside>
     <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Studio directory</h1><p>Manage your projects, client details and Studio business profile.</p></div><button id="directory-retry" class="studio-secondary" type="button">Refresh access</button></header>
     <p id="directory-status" role="status" class="studio-notice" aria-live="polite">Checking access…</p><p id="directory-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p>
     <div id="directory"></div></main></div>
     <script src="/desk/directory/app.js" defer></script></body></html>`;
-  return new Response(script ? "(" + client.toString() + ")()" : markup, {
-    headers: {
-      "content-type":
-        (script ? "text/javascript" : "text/html") + "; charset=utf-8",
+  // Keep the verified evaluation module navigation compact on phones. At
+  // narrower widths only the navigation strip may scroll, never the page.
+  const css='@media(max-width:480px){.studio-directory[data-evaluation-directory="true"] .studio-rail nav ul{flex-wrap:nowrap;gap:2px;overflow-x:auto;scrollbar-width:thin;padding-block-end:1px}.studio-directory[data-evaluation-directory="true"] .studio-rail nav li{flex:none}.studio-product.studio-directory[data-evaluation-directory="true"] .studio-rail nav a{font-size:12px;padding:6px 7px;white-space:nowrap;min-height:44px;min-width:44px;justify-content:center}}@media(max-width:350px){.studio-product.studio-directory[data-evaluation-directory="true"] .studio-rail nav a{font-size:11px;padding-inline:5px}}';
+  return new Response(stylesheet?css:script?"("+client.toString()+")()":markup,{
+    headers:{
+      "content-type":(stylesheet?"text/css":script?"text/javascript":"text/html")+"; charset=utf-8",
       "cache-control": "private, no-store",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
@@ -204,7 +206,7 @@ function client() {
     retry=document.querySelector("#directory-retry"),
     signin=document.querySelector("#directory-sign-in"),evaluation=document.body.dataset.evaluationDirectory==="true";
   const stages = ["Planning", "In progress", "Awaiting approval", "Delivered"];
-  let actor, epoch=0, busy=false, lastWorkspace=null, dirtyCheck=()=>false;
+  let actor, epoch=0, busy=false, lastContext=null, dirtyCheck=()=>false;
   function element(parent, tag, value) {
     const n = document.createElement(tag);
     if (value) n.textContent = value;
@@ -236,6 +238,7 @@ function client() {
     }
     return response.json();
   }
+  function clearNavigation(){for(const id of ['directory-bookings-link','directory-events-link'])document.getElementById(id)?.parentElement.remove();}
   async function act(fn) {
     if(busy)return;
     const ticket = epoch;
@@ -246,7 +249,7 @@ function client() {
       if (ticket === epoch) status.textContent = msg || "";
     } catch (e) {
       if (ticket === epoch) {
-        if ([401, 403, 404].includes(e.status)){root.replaceChildren();dirtyCheck=()=>false;}
+        if ([401, 403, 404].includes(e.status)){root.replaceChildren();dirtyCheck=()=>false;clearNavigation();}
         signin.hidden=e.status!==401;
         status.textContent=e instanceof TypeError?"Connection lost. Keep your entered fields; reopen or refresh to verify before repeating a change.":e.message;
       }
@@ -271,27 +274,37 @@ function client() {
   function keepWork(){return !dirtyCheck()||confirm("You have unsaved directory changes. Discard them and switch records?");}
   async function start() {
     if(!keepWork())return;
-    const ticket = ++epoch;
-    root.replaceChildren();signin.hidden=true;dirtyCheck=()=>false;document.getElementById("directory-bookings-link")?.parentElement.remove();
+    const prior=lastContext,ticket=++epoch;
+    // Do not show any private old-account records while checking the fresh session.
+    root.replaceChildren();signin.hidden=true;dirtyCheck=()=>false;clearNavigation();
     busy=false;actor = null;
     await act(async () => {
       const session = await request("/api/session");
       if (ticket !== epoch) return;
+      if(typeof session.subject!=="string"||!session.subject)throw Object.assign(Error("Studio access could not be verified."),{status:403});
       actor = encodeURIComponent(session.subject);
+      const sameOwner=prior?.actor===actor;
+      if(!sameOwner)lastContext=null;
       if(evaluation&&(session.evaluation?.directory!==true||session.teamAdmin!==false||session.studios?.length!==1))return "Evaluation directory access is unavailable. Return to your Studio account or refresh access.";
-      if(evaluation&&session.evaluation.bookings===true&&!document.getElementById("directory-bookings-link")){
-        const item=element(document.querySelector(".studio-rail nav ul"),"li"),link=element(item,"a","Bookings");link.setAttribute("aria-label","Bookings & calendar");link.id="directory-bookings-link";link.href="/desk/operations/";
-      }
       const studios = await request(evaluation?"/api/directory/":"/api/directory");
       if (ticket !== epoch) return;
       if (!studios.length) return "An active Studio owner account is required.";
-      if(evaluation)element(root,"p","Private evaluation workspace. Use sample business and client details.").className="studio-hint";
+      if(evaluation){
+        const nav=document.querySelector(".studio-rail nav ul");
+        const addLink=(id,title,label,path)=>{const link=element(element(nav,"li"),"a",title);link.id=id;link.href=path;link.setAttribute("aria-label",label);};
+        if(session.evaluation.bookings===true)addLink("directory-bookings-link","Bookings","Bookings & calendar","/desk/operations/");
+        if(session.evaluation.eventRecords===true&&session.evaluation.guestAccess===false&&session.evaluation.publicEvents===false)addLink("directory-events-link","Events","Event workspace","/desk/events/");
+        element(root,"p","Private evaluation workspace. Use sample business and client details.").className="studio-hint";
+      }
+      const eligible=sameOwner&&studios.some(s=>s.id===prior.studio);
+      const previous=eligible?prior:null;
       const controls=element(root,"div");controls.className="studio-workspace-bar directory-filters";
       const studio = input(controls, "Workspace", "select");studio.parentElement.className="directory-workspace";
-      if(studios.length>1)studio.add(new Option("Choose a workspace",""));
+      if(studios.length>1||(sameOwner&&!eligible))studio.add(new Option("Choose a workspace",""));
       studios.forEach((s) => studio.add(new Option(s.name, s.id)));
-      const previous=lastWorkspace?.actor===actor&&studios.some(s=>s.id===lastWorkspace.id)?lastWorkspace.id:null;
-      studio.value=previous||(studios.length===1?studios[0].id:"");
+      // A previously withdrawn scope or explicit empty choice must never
+      // silently become the sole remaining workspace on Refresh access.
+      studio.value=previous?previous.studio:!sameOwner&&studios.length===1?studios[0].id:"";
       const kind = input(controls, "Record type", "select");
       for (const [value, label] of [
         ["project", "Projects"],
@@ -304,6 +317,11 @@ function client() {
       const filter = input(controls, "Project status", "select");
       for (const s of ["", "Archived", ...stages])
         filter.add(new Option(s || "Active projects", s));
+      if(previous){
+        kind.value=previous.kind;
+        search.value=previous.search;
+        filter.value=previous.filter;
+      }
       const grid=element(root,"div");grid.className="directory-grid";
       const resultPanel=element(grid,"article");resultPanel.className="directory-results";
       const title=element(resultPanel,"div");title.className="studio-section-head";
@@ -314,7 +332,8 @@ function client() {
       const editor=element(grid,"article");editor.className="directory-editor";editor.setAttribute("aria-label","Selected record editor");
       let editing=null,scope=null;
       function clearEditor(){editing=null;dirtyCheck=()=>false;editor.replaceChildren();element(editor,"h2","Select a record");element(editor,"p","Open a project or client to review and edit its saved details.").className="studio-hint";}
-      function saveScope(){scope={studio:studio.value,kind:kind.value,search:search.value,filter:filter.value};}
+      function rememberSelection(id=null){lastContext={actor,...scope,selectedId:id};}
+      function saveScope(){scope={studio:studio.value,kind:kind.value,search:search.value,filter:filter.value};rememberSelection();}
       function restoreScope(){if(!scope)return;studio.value=scope.studio;kind.value=scope.kind;search.value=scope.search;filter.value=scope.filter;}
       function clearSelection(){for(const button of results.querySelectorAll("[aria-current]"))button.removeAttribute("aria-current");}
 
@@ -380,6 +399,7 @@ function client() {
         const state=element(form,"p","No unsaved changes.");state.className="studio-hint";state.setAttribute("aria-live","polite");
         const values=()=>JSON.stringify(Object.entries(controls).map(([k,n])=>[k,n.type==="checkbox"?n.checked:n.value]));
         editing={id,path,initial:values(),values};
+        rememberSelection(id);
         dirtyCheck=()=>!!editing&&editing.initial!==editing.values();
         const change=()=>{state.textContent=dirtyCheck()?"Unsaved changes. Save this record before leaving.":"No unsaved changes."};
         form.addEventListener("input",change);form.addEventListener("change",change);
@@ -419,7 +439,7 @@ function client() {
             }catch(error){
               if(ticket!==epoch)return;
               if([401,403,404].includes(error.status)){
-                root.replaceChildren();dirtyCheck=()=>false;signin.hidden=error.status!==401;
+                root.replaceChildren();dirtyCheck=()=>false;signin.hidden=error.status!==401;clearNavigation();
                 return "Record saved. Access changed before refresh. Refresh access; private records are no longer shown.";
               }
               state.textContent="Saved revision "+row.revision+". Readback unavailable; your saved fields are still here.";
@@ -469,13 +489,18 @@ function client() {
         create.href="/desk/?"+new URLSearchParams({studio:studio.value,...(kind.value==="project"?{start:"project"}:{})});
         create.textContent=kind.value==="project"?"Create a project":"Open gallery desk";
         create.hidden=!studio.value;
-        saveScope();lastWorkspace=studio.value?{actor,id:studio.value}:null;
+        saveScope();
         if(!studio.value){resultPanel.hidden=false;grid.dataset.profile="false";element(results,"p","Choose a workspace to see your directory.");return;}
         if (kind.value === "studio") await edit(studio.value,true);
         else await load(false);
       }
       const searchButton = button(controls, "Search directory", ()=>refresh());
-      studio.onchange = kind.onchange = filter.onchange = () => act(()=>refresh());
+      studio.onchange=()=>act(async ()=>{
+        if(!keepWork()){restoreScope();return "Unsaved edits kept.";}
+        if(scope?.studio!==studio.value){kind.value="project";search.value="";filter.value="";}
+        return refresh(true);
+      });
+      kind.onchange=filter.onchange=()=>act(()=>refresh());
       search.onkeydown = (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -483,6 +508,18 @@ function client() {
         }
       };
       await refresh(true);
+      if(ticket!==epoch)return;
+      if(sameOwner&&prior.studio&&!eligible)return "The previous workspace is no longer available. Choose where to work.";
+      if(previous?.selectedId&&kind.value!=="studio"){
+        // Only reopen the exact previously selected record if it is present
+        // in the freshly authorized current result page. Never choose a
+        // different record by position or silently read outside the filter.
+        const available=Array.from(results.querySelectorAll("[data-record-id]")).some(b=>b.dataset.recordId===previous.selectedId);
+        if(!available)return "The previously selected record is not in the current results. Adjust the search or load more records to reopen it.";
+        await edit(previous.selectedId,true);
+        return "Directory access refreshed. Selected record reopened.";
+      }
+      if(previous?.selectedId)return "Directory access refreshed. Selected record reopened.";
     });
   }
   retry.onclick=start;
@@ -490,7 +527,7 @@ function client() {
   window.addEventListener("pagehide", () => {
     epoch++;
     actor = null;busy=false;dirtyCheck=()=>false;retry.disabled=false;
-    root.replaceChildren();
+    root.replaceChildren();clearNavigation();
   });
   window.addEventListener("pageshow", start);
 }
