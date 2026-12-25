@@ -85,3 +85,17 @@ test('D05 renewal preserves remaining paid time on early renewal and requires ex
   assert.throws(() => computeRenewalExpiry({ currentExpiresAtMs: exp, durationDays: 0, nowMs: T0 }));
   assert.throws(() => computeRenewalExpiry({ currentExpiresAtMs: exp, durationDays: null, nowMs: T0 }));
 });
+
+
+test('D05 duplicate configured offsets emit once without mutating caller history', () => {
+  const exp = T0 + 30 * MS_PER_DAY;
+  const sent = new Set();
+  const options = { invitationId: 'inv-1', expiresAtMs: exp, reminderOffsetsDays: [7, 7, 1, 1], nowMs: exp - MS_PER_DAY, sentKeys: sent };
+  assert.deepEqual(planHostingReminders(options).map(r => r.kind), ['pre-expiry-7d', 'pre-expiry-1d']);
+  assert.equal(sent.size, 0, 'planning alone does not certify a notice as sent');
+});
+
+test('D05 computed UTC timestamp bounds fail closed rather than lose precision', () => {
+  assert.throws(() => evaluateHostingState({ expiresAtMs: Number.MAX_SAFE_INTEGER, nowMs: T0 }), RangeError);
+  assert.throws(() => computeRenewalExpiry({ currentExpiresAtMs: Number.MAX_SAFE_INTEGER, durationDays: 1, nowMs: T0 }), RangeError);
+});
