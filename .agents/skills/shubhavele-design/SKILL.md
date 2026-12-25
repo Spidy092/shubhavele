@@ -1,9 +1,11 @@
 ---
 name: shubhavele-design
-description: Audit, art-direct, redesign or accept Shubhavele visual work using screenshot evidence, approved mockups and an independent review. Use for visual design changes to the public studio, invitations or product surfaces.
+description: Audit, art-direct, redesign or accept Shubhavele visual work using screenshot evidence, approved mockups and an independent review. Use for SaaS UX audits, design reference selection and visual work on Customer, Studio, Super Admin, client portals, invitations and public pages.
 ---
 
 # Shubhavele design workflow
+
+For product work, [select a skill and workflow reference](saas-references.md) first. Then use the [SaaS task and typography review](../../../docs/phase0/requirements/saas-ui-review.md) with UX-01. Keep review-only requests free of visual or runtime changes.
 
 1. Read [DESIGN.md](../../../DESIGN.md) and the applicable approved comp. For existing work, capture actual desktop and narrow screenshots before making visual claims. Attach file links and specify the section and viewport for each finding.
 2. For a new direction, study real reference sites and describe the technique visible in each. Create distinct visual comps outside application code. Give desktop and mobile independent composition decisions. Wait for the owner to choose a direction and a representative page. For a bounded fix within an approved comp, use the existing direction.
