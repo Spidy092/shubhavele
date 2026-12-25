@@ -76,8 +76,8 @@ export async function activateApprovedTrial(db, input, now = Date.now()) {
      SET state = 'trial_active', trial_duration_days = ?, trial_storage_limit_mb = ?,
          trial_seat_limit = ?, trial_started_at = ?, trial_expires_at = ?,
          reviewed_by = ?, reviewed_at = ?, updated_at = ?
-     WHERE id = ? AND state = 'pending_review'`
-  ).bind(durationDays, storageLimitMb, seatLimit, now, expiresAt, reviewerId, now, now, requestId).run();
+     WHERE id = ? AND state = 'pending_review' AND created_at <= ?`
+  ).bind(durationDays, storageLimitMb, seatLimit, now, expiresAt, reviewerId, now, now, requestId, now).run();
   if (!res.meta?.changes) return { ok: false, status: 409, error: 'trial_not_pending' };
   return { ok: true, status: 200, id: requestId, state: 'trial_active', trialExpiresAt: expiresAt, productionAccessGranted: false };
 }

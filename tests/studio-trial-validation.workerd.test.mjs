@@ -236,3 +236,25 @@ test('applicant status uses exact persisted expiry without mutating custody or r
   // The synthetic corruption above is not repaired by the read.
   assert.equal((await find(db,pending.id)).trial_expires_at,cutoff+1);
 });
+
+test('activation cannot precede the pending trial creation timestamp', async t => {
+  const db = await fixture(t);
+  const pending = await submitStudioTrialRequest(db, input(), NOW);
+  assert.equal(pending.status,201);
+  const before = await find(db,pending.id);
+  const predates = await activateApprovedTrial(db,review(pending.id),NOW-1);
+  assert.equal(predates.status,409);
+  assert.deepEqual(await find(db,pending.id),before);
+  const pendingStatus = await trialModule.getOwnStudioTrialRequest(db,{
+    applicantId:'fixture-applicant',requestId:pending.id,
+  },NOW);
+  assert.equal(pendingStatus.request.state,'pending_review');
+  const equal = await activateApprovedTrial(db,review(pending.id),NOW);
+  assert.equal(equal.status,200);
+  assert.equal(equal.trialExpiresAt,NOW+2*DAY);
+  const row = await find(db,pending.id);
+  assert.equal(row.trial_started_at,NOW);
+  assert.equal(row.reviewed_at,NOW);
+  assert.equal(row.auto_promoted,0);
+  assert.equal(equal.productionAccessGranted,false);
+});

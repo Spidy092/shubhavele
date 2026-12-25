@@ -41,3 +41,9 @@ Initial validation candidate `917a5f19c652da80ace8340d33b3e6779688927c` is prese
 - Exact corrected tested blobs: source `f24815a494ef5e901f51017283fe53429833ce8d`, test `a0ee11387c97fb7ed01a3e9ebaf06c455758d207`.
 
 No mounted request/list/status/review/expiry integration exists, no dedicated trial reviewer permission was established, and generic Studio authority cannot be repurposed. A controller-owned integrated path must establish exact current applicant identity, configured limits, approval authority, repeat/expiry use and actual quota/activation/conversion before any role or entitlement. No team-list route, approval/activation UI, schema, auth, grant, settings, provider, production or acceptance change was made. Independent review remains required.
+
+## Independent chronology finding and narrow correction
+
+Independent review of `13376f3da6a3aa045d11cbd24d43111d0c35de56` confirmed the seven existing tests, then found a pending trial could activate with a trusted supplied review time preceding its persisted creation time. The bad row would subsequently fail the status projection. Exact prior source reproduced **200 instead of 409** at NOW−1 (selected red 0/1 passed, 2.70 s).
+
+The existing one-winner activation SQL now requires `created_at <= ?` with the same trusted review time bound alongside the exact pending state and request ID. No schema, authority or status policy changes. Early review returns the existing guarded conflict and leaves every field pending/unchanged; at the exact creation timestamp a valid review still succeeds. Full `node --test tests/studio-trial-validation.workerd.test.mjs`: **8/8 pass, 0 failed/skipped** (18.40 s); source/test syntax checks pass. Exact corrected blobs: source `92ed8307c18a067c896c1cb7d0e1fdf7462a2731`, test `7d96724b55a00cb4e4802ff03f1727de9e0d9320`. No repair or mutation of prior records, no new scope or live grant. Re-review exact corrected head independently before integration.
