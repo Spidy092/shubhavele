@@ -237,6 +237,60 @@ test('local workerd + D1: password rotation, interrupted reset, consumed token, 
   assert.equal((await api('sign-in/email',{email,password:finalPassword})).response.status,200);
 });
 
+test('expired verification, resend and password recovery keep invitation ownership and invalidate prior sessions', async () => {
+  const address = 'recovery-owner@example.invalid';
+  const signup = await api('sign-up/email',{email:address,name:'Recovery fixture',password:oldPassword});
+  assert.equal(signup.response.status,200);
+  const owner = signup.body.user.id;
+  const initial = await latestEmail('verify',address);
+  const expired = new URL(initial.data.url);
+  const {createEmailVerificationToken} = await import('better-auth/api');
+  expired.searchParams.set('token',await createEmailVerificationToken(bindings.BETTER_AUTH_SECRET,address,undefined,-600));
+  const denied = await mf.dispatchFetch(expired,{redirect:'manual'});
+  assert.equal(denied.status,303);
+  assert.ok(denied.headers.get('location')===origin+'/api/auth/verification-help');
+  assert.equal(sessionCookie(denied),undefined);
+  assert.equal(await db.prepare('SELECT emailVerified FROM user WHERE id=?').bind(owner).first('emailVerified'),0);
+  const resent = await api('send-verification-email',{email:address});
+  assert.equal(resent.response.status,200);
+  const replacement = await latestEmail('verify',address);
+  assert.notEqual(replacement.row.id,initial.row.id);
+  const verified = await mf.dispatchFetch(replacement.data.url,{redirect:'manual'});
+  assert.ok([302,303].includes(verified.status));
+  const login = async password => {
+    const result = await api('sign-in/email',{email:address,password});
+    assert.equal(result.response.status,200);
+    assert.equal(result.body.user.id,owner);
+    assert.equal(result.body.user.emailVerified,true);
+    return cookieFrom(result.response);
+  };
+  const identity = async cookie => (await mf.dispatchFetch(origin+'/__test/identity',{headers:{cookie}})).json();
+  const first = await login(oldPassword), second = await login(oldPassword);
+  const firstId = (await api('get-session',undefined,first)).body.session.id;
+  const secondId = (await api('get-session',undefined,second)).body.session.id;
+  assert.notEqual(firstId,secondId);
+  await db.prepare('UPDATE session SET expiresAt=? WHERE id=? AND userId=?')
+    .bind(new Date(Date.now()-600000).toISOString(),firstId,owner).run();
+  assert.equal(await identity(first),null);
+  assert.equal((await identity(second)).id,owner);
+  await db.prepare("INSERT INTO invitations(id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES('recovery-draft',?,'recovery-public','demo','{}',1,1)").bind(owner).run();
+  const third = await login(oldPassword);
+  assert.equal((await api('request-password-reset',{email:address,redirectTo:'/app/?mode=reset'})).response.status,200);
+  const reset = await latestEmail('reset',address);
+  const challenge = await mf.dispatchFetch(reset.data.url,{redirect:'manual'});
+  const token = new URL(challenge.headers.get('location')).searchParams.get('token');
+  assert.ok(token);
+  assert.equal((await api('reset-password',{token,newPassword:finalPassword})).response.status,200);
+  for (const cookie of [first,second,third]) {
+    assert.equal(await identity(cookie),null);
+    assert.equal((await api('get-session',undefined,cookie)).body,null);
+  }
+  const recovered = await identity(await login(finalPassword));
+  const row = await db.prepare("SELECT owner_id FROM invitations WHERE id='recovery-draft'").first();
+  assert.equal(row.owner_id,recovered.id);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM user WHERE email=?').bind(address).first('n'),1);
+});
+
 test('Google-only verified account uses mailbox reset to add a password under the same identity', async () => {
   const email = 'shubhavele.fictional.oauth.test@gmail.com';
   const signed = await api('sign-in/social',{provider:'google',disableRedirect:true});
