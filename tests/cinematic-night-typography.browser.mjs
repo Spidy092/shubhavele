@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {chromium} from 'playwright';
+const root=path.resolve(import.meta.dirname,'..'),origin='https://cinematic-visual-fixture.invalid',capture=process.env.CINEMA_VISUAL_CAPTURE;
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.woff':'font/woff','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+async function fonts(session,selector){const {root}=await session.send('DOM.getDocument');const {nodeId}=await session.send('DOM.querySelector',{nodeId:root.nodeId,selector});assert.ok(nodeId,selector);return (await session.send('CSS.getPlatformFontsForNode',{nodeId})).fonts}
+test('Cinematic Night renders the bundled premiere lettering and countdown without clipped text or motion in reduced mode',{timeout:60000},async t=>{
+ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});t.after(()=>browser.close());const results=[],outside=[],audio=[],errors=[];
+ for(const width of [320,390,1440]){
+  const ctx=await browser.newContext({viewport:{width,height:width===1440?900:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.route('**/*',async route=>{const u=new URL(route.request().url());if(['data:','blob:','about:'].includes(u.protocol))return route.continue();if(u.pathname.startsWith('/audio/')){audio.push(u.pathname);return route.abort()}if(u.origin!==origin){outside.push(u.href);return route.abort()}const file=path.resolve(root,'dist','.'+u.pathname+(u.pathname.endsWith('/')?'index.html':''));if(!file.startsWith(path.join(root,'dist')+path.sep))return route.abort();try{return route.fulfill({body:await fs.readFile(file),contentType:types[path.extname(file)]||'application/octet-stream'})}catch{return route.fulfill({status:404,body:''})}});
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/invitations/cinematic-night/');await page.waitForFunction(()=>/^\d+$/.test(document.querySelector('[data-cd-days]')?.textContent||''));await page.evaluate(()=>document.fonts.ready);
+  const session=await ctx.newCDPSession(page);await session.send('DOM.enable');await session.send('CSS.enable');
+  const heading=await fonts(session,'#cn-title'),body=await fonts(session,'.cn-hero-content > p:last-child'),numerals=await fonts(session,'.cn-countdown b'),footer=await fonts(session,'.cn-footer>p');
+  assert.match(await page.locator('#cn-title').textContent(),/Shaurya Bedi\s*&\s*Tanvi Iyer/);
+  const metrics=await page.evaluate(()=>{const title=document.querySelector('#cn-title'),tr=title.getBoundingClientRect(),hr=document.querySelector('.cn-hero').getBoundingClientRect(),digits=document.querySelector('.cn-countdown').getBoundingClientRect(),content=document.querySelector('.cn-hero-content').getBoundingClientRect();return{doc:document.documentElement.scrollWidth,titleWidth:title.clientWidth,titleScroll:title.scrollWidth,titleLeft:tr.left,titleRight:tr.right,insideHero:tr.top>=hr.top&&tr.bottom<=hr.bottom&&content.bottom<=hr.bottom,countdownLeft:digits.left,countdownRight:digits.right,curtain:getComputedStyle(document.querySelector('[data-curtain]')).display,glow:getComputedStyle(document.querySelector('[data-glow]')).animationName,marquee:getComputedStyle(document.querySelector('.cn-marquee i')).animationName}});
+  if(capture){await fs.mkdir(capture,{recursive:true});await page.locator('.cn-hero').screenshot({path:path.join(capture,'cinematic-night-'+width+'.png')})}results.push({width,heading,body,numerals,footer,metrics});await ctx.close();
+ }
+ t.diagnostic(JSON.stringify(results));const custom=(f,re)=>f.some(x=>x.isCustomFont&&x.glyphCount>0&&re.test(x.familyName));
+ for(const r of results){const {width,heading,body,numerals,footer,metrics:m}=r;assert.ok(custom(heading,/Cormorant Garamond/i),width+' heading did not use bundled Cormorant');assert.ok(custom(body,/DM Sans/i),width+' detail text did not use bundled DM Sans');assert.ok(custom(numerals,/Barlow Condensed/i),width+' countdown did not use bundled Barlow Condensed');assert.ok(custom(footer,/Cormorant Garamond/i),width+' footer did not use bundled Cormorant');assert.ok(m.doc<=width&&m.titleScroll<=m.titleWidth+1&&m.titleLeft>=0&&m.titleRight<=width+1&&m.insideHero&&m.countdownLeft>=0&&m.countdownRight<=width+1,width+' cover bounds');assert.equal(m.curtain,'none');assert.equal(m.glow,'none');assert.equal(m.marquee,'none')}
+ assert.deepEqual(outside,[]);assert.deepEqual(audio,[]);assert.deepEqual(errors,[]);
+});

@@ -5,6 +5,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { handleAuth, resolveNativeOperatorAssurance } from './auth.mjs';
 import { renderAdminEntry } from './admin-entry.mjs';
+import { renderNativeAdminDashboard } from './admin-dashboard.mjs';
 import {handleNativeWorkbench,nativeWorkbenchLinks} from './native-workbench.mjs';
 
 const jwksCache = new Map();
@@ -369,7 +370,7 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
     const stillValid = await resolveNativeOperatorAssurance(request, env);
     if (!sameProof(stillValid)) return denied();
     const data = await readSummary(env.DB);
-    return page ? renderDashboardHtml(data, { native: true, studioLinked: false, userLabel: user.email || user.id, scopedTools: nativeWorkbenchLinks(env) }) : json(data);
+    return page ? renderNativeAdminDashboard(data, { scopedTools: nativeWorkbenchLinks(env), head: request.method === 'HEAD' }) : json(data);
   } catch {
     return unavailable();
   }
