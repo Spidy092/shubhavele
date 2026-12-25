@@ -11,6 +11,12 @@ const ROUTE_BY_CATEGORY = Object.freeze({
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const isSafeId = (value) => typeof value === 'string' && SAFE_ID_RE.test(value);
+const validTimestamp = value => Number.isSafeInteger(value) && value >= 0 && Number.isFinite(new Date(value).getTime());
+const validReceiptTimes = row => validTimestamp(row.created_at) && validTimestamp(row.updated_at) &&
+  row.updated_at >= row.created_at && (row.state === 'closed'
+    ? validTimestamp(row.closed_at) && row.closed_at === row.updated_at
+    : row.closed_at === null);
+const receiptUnavailable = () => ({ ok: false, status: 503, error: 'support_intake_receipt_unavailable' });
 
 // Internal helpers only: callers must derive actor/requester identity and verify related
 // resource scope from trusted server authority before invoking them. Intake is not a grant.
@@ -45,6 +51,7 @@ export async function submitSupportRequest(db, {
   if (!isSafeId(requesterId) || !isSafeId(clientRequestId)) {
     return { ok: false, status: 400, error: 'invalid_requester_or_key' };
   }
+  if (!validTimestamp(now)) return { ok: false, status: 400, error: 'invalid_request_time' };
   const routingQueue = typeof category === 'string' && Object.hasOwn(ROUTE_BY_CATEGORY, category)
     ? ROUTE_BY_CATEGORY[category] : null;
   if (!routingQueue) {
@@ -99,6 +106,7 @@ export async function submitSupportRequest(db, {
       saved.related_site_id !== relatedSiteId || saved.related_studio_id !== relatedStudioId) {
     return { ok: false, status: 409, error: 'request_key_conflict' };
   }
+  if (!validReceiptTimes(saved)) return receiptUnavailable();
   const replayed = inserted.meta.changes === 0;
   return { ok: true, status: replayed ? 200 : 201, replayed, request: dto(saved) };
 }
@@ -108,6 +116,7 @@ export async function getOwnSupportRequest(db, { requesterId, requestId }) {
     'SELECT * FROM support_intake_requests WHERE id = ? AND requester_id = ?'
   ).bind(requestId, requesterId).first();
   if (!row) return { ok: false, status: 404, error: 'request_not_found' };
+  if (!validReceiptTimes(row)) return receiptUnavailable();
   return { ok: true, status: 200, request: dto(row) };
 }
 
@@ -120,6 +129,7 @@ export async function transitionSupportRequest(db, {
   if (!isSafeId(requestId) || !isSafeId(actorId)) {
     return { ok: false, status: 400, error: 'invalid_request_or_actor' };
   }
+  if (!validTimestamp(now)) return { ok: false, status: 400, error: 'invalid_request_time' };
   const allowed = {
     submitted: ['acknowledged', 'routed', 'closed'],
     acknowledged: ['routed', 'closed'],
@@ -128,6 +138,8 @@ export async function transitionSupportRequest(db, {
   };
   const row = await db.prepare('SELECT * FROM support_intake_requests WHERE id = ?').bind(requestId).first();
   if (!row) return { ok: false, status: 404, error: 'request_not_found' };
+  if (!validReceiptTimes(row)) return receiptUnavailable();
+  if (now < row.updated_at) return { ok: false, status: 409, error: 'request_state_changed' };
   if (!(allowed[row.state] || []).includes(nextState)) {
     return { ok: false, status: 409, error: 'invalid_state_transition' };
   }
@@ -141,8 +153,8 @@ export async function transitionSupportRequest(db, {
       `INSERT INTO support_intake_events
        (id, request_id, actor_id, action, previous_state, next_state, note, recorded_at)
        SELECT ?, id, ?, ?, state, ?, ?, ?
-       FROM support_intake_requests WHERE id = ? AND state = ?`
-    ).bind(eventId, actorId, nextState, nextState, note, now, row.id, row.state),
+       FROM support_intake_requests WHERE id = ? AND state = ? AND updated_at <= ?`
+    ).bind(eventId, actorId, nextState, nextState, note, now, row.id, row.state, now),
     db.prepare(
       `UPDATE support_intake_requests
        SET state = ?, resolution_note = COALESCE(?, resolution_note), updated_at = ?, closed_at = COALESCE(?, closed_at)
@@ -155,6 +167,7 @@ export async function transitionSupportRequest(db, {
     throw new Error('support_intake_transition_unavailable');
   }
   if (!upd.meta?.changes) return { ok: false, status: 409, error: 'request_state_changed' };
+  if (!selected.results[0] || !validReceiptTimes(selected.results[0])) return receiptUnavailable();
   return { ok: true, status: 200, request: dto(selected.results[0]) };
 }
 
