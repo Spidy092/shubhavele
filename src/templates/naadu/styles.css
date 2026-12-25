@@ -2110,7 +2110,12 @@ html:not(.js) .na-scratch-canvas,
 html:not(.js) .na-scratch-reveal-btn,
 html:not(.js) .na-rail,
 html:not(.js) [data-scratch-hint],
-html:not(.js) .na-carousel-nav {
+html:not(.js) .na-carousel-nav,
+html:not(.js) .na-lang-toggle,
+html:not(.js) .round-count,
+html:not(.js) .na-count-grid,
+html:not(.js) #countdown > .na-script-sub,
+html:not(.js) .na-chai-actions {
   display: none;
 }
 
