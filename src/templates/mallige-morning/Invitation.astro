@@ -72,9 +72,12 @@ const qrRects: [number, number, number, number][] = [
           <div class="mm-guest-panel" data-guest-panel>
             <p class="mm-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
-          <div class="mm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
-            <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
-            <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+          <div>
+            <p id="mallige-heading-language-label">Wishes and blessing heading language</p>
+            <div class="mm-lang-toggle" role="group" aria-labelledby="mallige-heading-language-label" data-lang-toggle>
+              <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
+              <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+            </div>
           </div>
         </div>
 
