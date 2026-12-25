@@ -15,6 +15,18 @@ const officialSupport = loadApprovedPublicLegal(process.env)?.publicSupport;
 const categories = templates.filter(
   (item, index, list) => list.findIndex((other) => other.category === item.category) === index,
 );
+
+function moodDetails(id: string) {
+  const template = templates.find((item) => item.id === id);
+  if (!template) throw new Error(`Missing wedding mood template: ${id}`);
+  const date = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
+  }).format(new Date(template.date)).replace(',', '');
+  return { title: template.title, meta: `${date} · ${template.venue ?? template.city}` };
+}
+const emeraldMood = moodDetails('emerald-arch');
+const mysuruMood = moodDetails('mysuru-royal');
+const malligeMood = moodDetails('mallige-morning');
 ---
 <Base title="Shubhavele · Digital invitations for life's celebrations" description={`Explore ${templates.length} interactive invitations by Shubhavele, with Indian wedding, birthday, housewarming, baby shower and New Year designs.`}>
   <div class="house-lights">
@@ -179,13 +191,13 @@ const categories = templates.filter(
         <div class="wrap">
           <div class="moods-head">
             <div>
-              <p class="eyebrow">Same wedding, several styles</p>
-              <h2 id="moods-title">One wedding, three moods.</h2>
+              <p class="eyebrow">Three wedding styles</p>
+              <h2 id="moods-title">Three weddings, three moods.</h2>
             </div>
-            <p class="moods-lead">One couple’s dates and venue translated across three visual palettes — no re-entering details.</p>
+            <p class="moods-lead">Explore three fictional weddings, each with its own sample couple, date and venue.</p>
           </div>
           <div class="mood-controls" role="group" aria-label="Wedding style moods" data-mood-controls>
-            <button type="button" class="mood-btn" data-mood="emerald-arch" aria-pressed="true">
+            <button type="button" class="mood-btn" data-mood="emerald-arch" data-mood-title={emeraldMood.title} data-mood-meta={emeraldMood.meta} aria-pressed="true">
               <span class="mood-dots" aria-hidden="true">
                 <span style="background:#0c2920"></span>
                 <span style="background:#d4a64a"></span>
@@ -193,7 +205,7 @@ const categories = templates.filter(
               </span>
               <span>Emerald Arch</span>
             </button>
-            <button type="button" class="mood-btn" data-mood="mysuru-royal" aria-pressed="false">
+            <button type="button" class="mood-btn" data-mood="mysuru-royal" data-mood-title={mysuruMood.title} data-mood-meta={mysuruMood.meta} aria-pressed="false">
               <span class="mood-dots" aria-hidden="true">
                 <span style="background:#55252d"></span>
                 <span style="background:#ead4b8"></span>
@@ -201,7 +213,7 @@ const categories = templates.filter(
               </span>
               <span>Mysuru Royal</span>
             </button>
-            <button type="button" class="mood-btn" data-mood="mallige-morning" aria-pressed="false">
+            <button type="button" class="mood-btn" data-mood="mallige-morning" data-mood-title={malligeMood.title} data-mood-meta={malligeMood.meta} aria-pressed="false">
               <span class="mood-dots" aria-hidden="true">
                 <span style="background:#f6f2eb"></span>
                 <span style="background:#344731"></span>
@@ -216,8 +228,8 @@ const categories = templates.filter(
             </div>
             <div class="mood-preview-copy">
               <span class="mood-badge" data-mood-badge>Mood · Emerald Arch</span>
-              <h3>Aarav Nair &amp; Diya Shetty</h3>
-              <p class="mood-meta">Sat 13 Feb 2027 · The Palm Courtyard, Bengaluru</p>
+              <h3 data-mood-preview-title>{emeraldMood.title}</h3>
+              <p class="mood-meta" data-mood-preview-meta>{emeraldMood.meta}</p>
               <p class="mood-desc" data-mood-desc>Deep emerald, antique gold, and marigold swags for Aarav &amp; Diya’s celebration.</p>
               <span class="mood-cta" data-mood-cta>Open Emerald Arch demo</span>
             </div>
@@ -336,7 +348,7 @@ const categories = templates.filter(
       cta: 'Open Mysuru Royal demo',
       art: '/art/wedding.webp',
       alt: 'Sandstone palace arch framed with garnet silk and jasmine.',
-      desc: 'Same names, dates, and Bengaluru venue translated into sandstone, garnet silk, and parting palace doors.',
+      desc: 'Sandstone, garnet silk, and parting palace doors for Ira & Dhruv’s celebration.',
     },
     'mallige-morning': {
       label: 'Mood · Mallige Morning',
@@ -344,18 +356,20 @@ const categories = templates.filter(
       cta: 'Open Mallige Morning demo',
       art: '/art/mallige-morning.webp',
       alt: 'Braided jasmine buds, banana leaf, and brass filter-coffee tumbler in crisp morning daylight.',
-      desc: 'Same Aarav & Diya celebration restyled in crisp ivory, garden green, and parting jasmine garlands.',
+      desc: 'Crisp ivory, garden green, and parting jasmine garlands for Kavya & Rohan’s celebration.',
     },
   };
   const moodControls = document.querySelector<HTMLElement>('[data-mood-controls]');
   const moodPreview = document.querySelector<HTMLAnchorElement>('[data-mood-preview]');
   const moodArt = document.querySelector<HTMLImageElement>('[data-mood-art]');
   const moodBadge = document.querySelector<HTMLElement>('[data-mood-badge]');
+  const moodTitle = document.querySelector<HTMLElement>('[data-mood-preview-title]');
+  const moodMeta = document.querySelector<HTMLElement>('[data-mood-preview-meta]');
   const moodDesc = document.querySelector<HTMLElement>('[data-mood-desc]');
   const moodCta = document.querySelector<HTMLElement>('[data-mood-cta]');
   const moodStatus = document.querySelector<HTMLElement>('[data-mood-status]');
 
-  function applyMood(key: string) {
+  function applyMood(key: string, title: string, meta: string) {
     const config = moods[key];
     if (!config || !moodPreview || moodPreview.dataset.activeMood === key) return;
     moodControls?.querySelectorAll<HTMLButtonElement>('[data-mood]').forEach((btn) => {
@@ -364,6 +378,8 @@ const categories = templates.filter(
     moodPreview.dataset.activeMood = key;
     moodPreview.href = config.href;
     if (moodBadge) moodBadge.textContent = config.label;
+    if (moodTitle) moodTitle.textContent = title;
+    if (moodMeta) moodMeta.textContent = meta;
     if (moodDesc) moodDesc.textContent = config.desc;
     if (moodCta) moodCta.textContent = config.cta;
     if (moodStatus) moodStatus.textContent = `Showing ${config.label}`;
@@ -372,6 +388,8 @@ const categories = templates.filter(
 
   moodControls?.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-mood]') : null;
-    if (target?.dataset.mood) applyMood(target.dataset.mood);
+    if (target?.dataset.mood && target.dataset.moodTitle && target.dataset.moodMeta) {
+      applyMood(target.dataset.mood, target.dataset.moodTitle, target.dataset.moodMeta);
+    }
   });
 </script>
