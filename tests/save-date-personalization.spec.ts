@@ -154,3 +154,56 @@ test('original motion is user-triggered and still readable without JavaScript',a
     }
   }finally{await context.close();}
 });
+
+
+test('invalid sample fields stay associated, visible and focused across unrelated edits and retry', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/save-the-date/rose-post/');
+  const opener = page.getByRole('button', { name: 'Personalise sample' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Make it yours' });
+  const first = dialog.getByLabel("First person's name");
+  const second = dialog.getByLabel("Second person's name");
+  const date = dialog.getByLabel('Wedding date');
+  const city = dialog.getByLabel('City or location (optional)');
+  const update = dialog.getByRole('button', { name: 'Update preview' });
+  const summary = dialog.locator('[data-svt-edit-error]');
+  await first.fill(' ');
+  await second.fill('');
+  await date.fill('');
+  await update.click();
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect(first).toHaveAttribute('aria-invalid', 'true');
+  await expect(first).toHaveAccessibleDescription("Enter the first person's name.");
+  await expect(second).toHaveAccessibleDescription("Enter the second person's name.");
+  await expect(date).toHaveAccessibleDescription('Enter a valid calendar date.');
+  await expect(summary).toContainText('3 highlighted fields');
+  await expect(page.locator('#wedding-date')).toHaveText('Anika & Neel');
+
+  await city.fill('Fictional city');
+  await expect(summary).toBeVisible();
+  await expect(first).toHaveAttribute('aria-invalid', 'true');
+  await expect(second).toHaveAttribute('aria-invalid', 'true');
+  await first.fill('Mira');
+  await expect(first).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.locator('#svt-first-error')).toBeHidden();
+  await expect(summary).toContainText('2 highlighted fields');
+  await update.click();
+  await expect(second).toBeFocused();
+  await expect(second).toBeInViewport({ ratio: 1 });
+  await expect(city).toHaveValue('Fictional city');
+  await expect(page.locator('#wedding-date')).toHaveText('Anika & Neel');
+  await second.fill('Arun');
+  await date.fill('2028-02-29');
+  await expect(summary).toBeHidden();
+  await update.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(opener).toBeFocused();
+  await expect(page.locator('#wedding-date')).toHaveText('Mira & Arun');
+  await expect(page.locator('[data-svt-preview-city]')).toHaveText('Fictional city');
+  await opener.click();
+  await expect(first).toHaveValue('Mira');
+  await expect(dialog.locator('[data-svt-field-error]:visible')).toHaveCount(0);
+  await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(0);
+});
