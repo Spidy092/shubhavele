@@ -36,11 +36,13 @@ export function projectPilotDraft(input) {
     existingSettingsCandidate: {
       'studio.trial_duration_days': draft.durationDays,
       'studio.trial_storage_bytes': draft.storageBytes,
+      'studio.trial_photo_limit': draft.photos,
+      'studio.trial_seat_limit': draft.seats,
+      'studio.trial_project_limit': draft.projects,
     },
-    unresolvedDedicatedFields: { photos: draft.photos, seats: draft.seats, projects: draft.projects },
     integrationPending: [
-      'Dedicated pilot photo, seat and project fields',
       'Controller-approved versioned configuration integration',
+      'Actual trial entitlement and usage integration (not mounted)',
     ],
   };
 }

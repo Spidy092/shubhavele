@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { ownerPilotDraft, validatePilotDraft, projectPilotDraft, storageOnlyPlanningDraft } from '../tools/rehearsal/studio-pilot-configuration-draft.mjs';
 
 test('explicit owner engineering values are exact decimal units and distinct quantities', () => {
@@ -8,8 +9,9 @@ test('explicit owner engineering values are exact decimal units and distinct qua
   assert.equal(p.state,'engineering-draft-only');
   assert.equal(p.quantities[1].display,'1 GB');
   assert.deepEqual(p.quantities.map(x=>x.value),[7,1_000_000_000,100,1,1]);
-  assert.deepEqual(p.existingSettingsCandidate,{'studio.trial_duration_days':7,'studio.trial_storage_bytes':1_000_000_000});
-  assert.deepEqual(p.unresolvedDedicatedFields,{photos:100,seats:1,projects:1});
+  assert.deepEqual(p.existingSettingsCandidate,{'studio.trial_duration_days':7,'studio.trial_storage_bytes':1_000_000_000,'studio.trial_photo_limit':100,'studio.trial_seat_limit':1,'studio.trial_project_limit':1});
+  assert.ok(!Object.hasOwn(p,'unresolvedDedicatedFields'));
+  assert.ok(p.integrationPending.includes('Controller-approved versioned configuration integration'));
   assert.ok(!Object.hasOwn(p.existingSettingsCandidate,'studio.trial_enabled'));
   assert.ok(!Object.hasOwn(p.existingSettingsCandidate,'studio.default_seat_limit'));
 });
@@ -18,9 +20,8 @@ test('configurable fictional alternative maps cleanly without changing the owner
   const input={durationDays:3,storageBytes:1_000_000_001,photos:12,seats:2,projects:4};
   const p=projectPilotDraft(input);
   assert.equal(p.quantities[1].display,'1.000000001 GB');
-  assert.deepEqual(p.existingSettingsCandidate,{'studio.trial_duration_days':3,'studio.trial_storage_bytes':1_000_000_001});
-  assert.deepEqual(p.unresolvedDedicatedFields,{photos:12,seats:2,projects:4});
-  p.unresolvedDedicatedFields.seats=99;
+  assert.deepEqual(p.existingSettingsCandidate,{'studio.trial_duration_days':3,'studio.trial_storage_bytes':1_000_000_001,'studio.trial_photo_limit':12,'studio.trial_seat_limit':2,'studio.trial_project_limit':4});
+  p.existingSettingsCandidate['studio.trial_seat_limit']=99;
   assert.equal(input.seats,2);
   assert.equal(ownerPilotDraft.seats,1);
 });
@@ -58,4 +59,14 @@ test('zero-looking rounded display does not assert free cost, and large configur
   const big=storageOnlyPlanningDraft({...ownerPilotDraft,storageBytes:Number.MAX_SAFE_INTEGER,durationDays:Number.MAX_SAFE_INTEGER});
   assert.equal(big.estimates[0].exactINR.numerator,String(BigInt(Number.MAX_SAFE_INTEGER)**2n*1_395_000n));
   assert.equal(big.totalINR,null);
+});
+
+// Read the merged source schema as text only: no migration execution or settings operation.
+test('candidate maps exactly the merged dedicated trial setting seed keys without toggle or generic seat', () => {
+  const schema=readFileSync(new URL('../workers/operator-access/migrations/0004_business_settings.sql',import.meta.url),'utf8');
+  const seeded=[...schema.matchAll(/\('(studio\.trial_[a-z_]+)', 1, 'null', /g)].map(m=>m[1]).sort();
+  assert.deepEqual(seeded,['studio.trial_duration_days','studio.trial_photo_limit','studio.trial_project_limit','studio.trial_seat_limit','studio.trial_storage_bytes']);
+  assert.deepEqual(Object.keys(projectPilotDraft(ownerPilotDraft).existingSettingsCandidate).sort(),seeded);
+  assert.match(schema,/\('studio\.trial_enabled', 1, 'false', /);
+  assert.match(schema,/\('studio\.default_seat_limit', 1, 'null', /);
 });
