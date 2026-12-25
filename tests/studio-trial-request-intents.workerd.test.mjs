@@ -10,7 +10,7 @@ async function fixture(t){
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'trial-request-intents',modules:true,compatibilityDate:'2026-12-10',
   script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}]}));
  t.after(()=>mf.dispose());const db=await mf.getD1Database('DB','trial-request-intents');
- for(const file of ['0001.sql','0003_request_intents.sql']){
+ for(const file of ['0001.sql','0002_trial_policy_snapshot.sql','0003_request_intents.sql']){
   const sql=await fs.readFile(new URL('../workers/application/optional-migrations/studio-trials/'+file,import.meta.url),'utf8');
   await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
  }
@@ -55,4 +55,50 @@ test('existing disabled and verified-input checks remain prior to replay; immuta
  await db.prepare("CREATE TRIGGER fixture_intent_failure BEFORE INSERT ON studio_trial_request_intents WHEN NEW.intent_key='fixture-fail' BEGIN SELECT RAISE(ABORT,'synthetic receipt failure'); END").run();
  await assert.rejects(submitStudioTrialRequest(db,input({intentKey:'fixture-fail'}),NOW),/synthetic receipt failure/);
  assert.deepEqual(await requests(db),before);assert.deepEqual(await intents(db),receipts);
+});
+
+const policyObservation=(at=NOW, storage=1000000000,revision=2)=>({observedAt:at,rows:[
+ ['studio.trial_enabled',true],['studio.trial_duration_days',7],['studio.trial_storage_bytes',storage],
+ ['studio.trial_photo_limit',100],['studio.trial_seat_limit',1],['studio.trial_project_limit',1]
+].map(([key,value])=>({key,value,revision,recordedAt:at-1}))});
+const pinnedInput=(extra={})=>input({configuredLimits:null,requestReceivedAt:NOW-2,policyObservation:policyObservation(NOW-1),...extra});
+const snapshots=async db=>(await db.prepare('SELECT * FROM studio_trial_policy_snapshots ORDER BY request_id').all()).results;
+
+test('pending request, exact five-limit policy and intent land together; replay returns original observation',async t=>{
+ const db=await fixture(t);
+ const pair=await Promise.all([submitStudioTrialRequest(db,pinnedInput(),NOW),submitStudioTrialRequest(db,pinnedInput(),NOW)]);
+ assert.deepEqual(pair.map(x=>x.status).sort(),[200,201]);
+ const first=pair.find(x=>x.status===201),replay=pair.find(x=>x.status===200);
+ assert.deepEqual(replay,{...first,status:200,replayed:true});
+ assert.deepEqual([first.receiptOnly,first.state,first.limitsConfigured,first.policySnapshotRecorded,first.policyObservedAt],
+ [true,'pending_review',false,true,NOW-1]);
+ const original=await requests(db),receipt=await intents(db),snapshot=await snapshots(db);
+ assert.equal(original.length,1);assert.equal(receipt.length,1);assert.equal(snapshot.length,1);
+ assert.equal(original[0].created_at,NOW-2);assert.equal(original[0].updated_at,NOW);assert.equal(original[0].trial_storage_limit_mb,null);assert.equal(original[0].reviewed_by,null);
+ assert.deepEqual(snapshot[0],{request_id:first.id,observed_at:NOW-1,enabled:1,duration_days:7,storage_bytes:1000000000,photo_limit:100,seat_limit:1,project_limit:1,
+ enabled_revision:2,enabled_recorded_at:NOW-2,duration_revision:2,duration_recorded_at:NOW-2,storage_revision:2,storage_recorded_at:NOW-2,
+ photo_revision:2,photo_recorded_at:NOW-2,seat_revision:2,seat_recorded_at:NOW-2,project_revision:2,project_recorded_at:NOW-2});
+ assert.deepEqual(await submitStudioTrialRequest(db,pinnedInput({policyObservation:policyObservation(NOW+5,1000000001,3)}),NOW+5),replay);
+ assert.deepEqual(await requests(db),original);assert.deepEqual(await intents(db),receipt);assert.deepEqual(await snapshots(db),snapshot);
+});
+
+test('incomplete, disabled, mixed legacy, missing-intent and inconsistent observation cannot claim pinned receipt',async t=>{
+ const db=await fixture(t);
+ const bad=p=>({ok:false,status:400,error:'invalid_trial_policy_observation'});
+ const disabled=policyObservation();disabled.rows[0].value=false;
+ const incomplete=policyObservation();incomplete.rows[2].value=null;
+ const noKey=pinnedInput();delete noKey.intentKey;
+ for(const x of [pinnedInput({policyObservation:disabled}),pinnedInput({policyObservation:incomplete}),pinnedInput({policyObservation:policyObservation(NOW-3)}),pinnedInput({policyObservation:policyObservation(NOW+1)}),pinnedInput({requestReceivedAt:NOW+1}),pinnedInput({requestReceivedAt:undefined}),pinnedInput({configuredLimits:{storageLimitMb:1000}}),noKey])
+   assert.deepEqual(await submitStudioTrialRequest(db,x,NOW),bad());
+ assert.deepEqual(await requests(db),[]);assert.deepEqual(await intents(db),[]);assert.deepEqual(await snapshots(db),[]);
+ const legacy=await submitStudioTrialRequest(db,input(),NOW);
+ assert.deepEqual(await submitStudioTrialRequest(db,pinnedInput(),NOW),{ok:false,status:409,error:'trial_policy_receipt_unavailable'});
+ assert.equal((await requests(db))[0].id,legacy.id);assert.deepEqual(await snapshots(db),[]);
+});
+
+test('synthetic snapshot write failure rolls back entire pending request and intent',async t=>{
+ const db=await fixture(t);
+ await db.prepare("CREATE TRIGGER fixture_snapshot_failure BEFORE INSERT ON studio_trial_policy_snapshots BEGIN SELECT RAISE(ABORT,'synthetic snapshot failure'); END").run();
+ await assert.rejects(submitStudioTrialRequest(db,pinnedInput(),NOW),/synthetic snapshot failure/);
+ assert.deepEqual(await requests(db),[]);assert.deepEqual(await intents(db),[]);assert.deepEqual(await snapshots(db),[]);
 });

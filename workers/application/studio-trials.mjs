@@ -98,6 +98,18 @@ export async function submitStudioTrialRequest(db, input, now = Date.now()) {
       (durationDays !== null && trialExpiry(now, durationDays) === null)) {
     return { ok: false, status: 400, error: 'invalid_trial_limits' };
   }
+  // Optional coherent already-trusted settings observation; only with stable
+  // intent. No operator reads or inferred defaults, and never convert bytes to MB.
+  let pinned = null;
+  if (Object.hasOwn(input,'policyObservation')) {
+    const policy = normalizeStudioTrialPolicySnapshot(input.policyObservation);
+    if (!Object.hasOwn(input,'intentKey') || !policy.ok || policy.configurationState !== 'configured' ||
+        !validTimestamp(input.requestReceivedAt) || input.requestReceivedAt > policy.snapshot.observedAt ||
+        policy.snapshot.observedAt > now || [durationDays,storageLimitMb,seatLimit].some(value => value !== null)) {
+      return { ok:false,status:400,error:'invalid_trial_policy_observation' };
+    }
+    pinned = policy.snapshot;
+  }
   const id = crypto.randomUUID();
   // An optional stable intent key identifies an ordinary pending submission,
   // not trial eligibility. Existing callers without it retain legacy behavior.
@@ -105,34 +117,62 @@ export async function submitStudioTrialRequest(db, input, now = Date.now()) {
     const { intentKey } = input;
     if (!opaqueId(intentKey)) return { ok: false, status: 400, error: 'invalid_trial_intent' };
     const configured = durationDays !== null && storageLimitMb !== null && seatLimit !== null;
+    const requestCreatedAt = pinned ? input.requestReceivedAt : now;
     // One atomic batch creates the pending request and original immutable
     // receipt, or reads the existing receipt. Never overwrite policy/limits.
-    const [requestWrite, intentWrite, receiptRead] = await db.batch([
+    const writes = [
       db.prepare(`INSERT INTO studio_trial_requests
         (id, applicant_id, studio_name, email_verified_at_request, state, trial_duration_days,
          trial_storage_limit_mb, trial_seat_limit, auto_promoted, created_at, updated_at)
         SELECT ?, ?, ?, 1, 'pending_review', ?, ?, ?, 0, ?, ?
         WHERE NOT EXISTS(SELECT 1 FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?)`)
-        .bind(id, applicantId, cleanName, durationDays, storageLimitMb, seatLimit, now, now, applicantId, intentKey),
+        .bind(id, applicantId, cleanName, durationDays, storageLimitMb, seatLimit, requestCreatedAt, now, applicantId, intentKey),
       db.prepare(`INSERT INTO studio_trial_request_intents
         (applicant_id,intent_key,request_id,studio_name,limits_configured,submitted_at)
         SELECT applicant_id,?,id,studio_name,?,created_at FROM studio_trial_requests
         WHERE id=? AND applicant_id=? AND NOT EXISTS(
           SELECT 1 FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?)`)
         .bind(intentKey, configured ? 1 : 0, id, applicantId, applicantId, intentKey),
-      db.prepare(`SELECT request_id,studio_name,limits_configured,submitted_at
-        FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?`).bind(applicantId,intentKey),
-    ]);
+    ];
+    if (pinned) {
+      const l=pinned.limits, r=pinned.sources;
+      writes.push(db.prepare(`INSERT INTO studio_trial_policy_snapshots
+        (request_id,observed_at,enabled,duration_days,storage_bytes,photo_limit,seat_limit,project_limit,
+         enabled_revision,enabled_recorded_at,duration_revision,duration_recorded_at,storage_revision,storage_recorded_at,
+         photo_revision,photo_recorded_at,seat_revision,seat_recorded_at,project_revision,project_recorded_at)
+        SELECT request_id,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+        FROM studio_trial_request_intents WHERE request_id=? AND applicant_id=? AND intent_key=?`)
+        .bind(pinned.observedAt,l.durationDays,l.storageBytes,l.photoLimit,l.seatLimit,l.projectLimit,
+          r.enabled.revision,r.enabled.recordedAt,r.durationDays.revision,r.durationDays.recordedAt,
+          r.storageBytes.revision,r.storageBytes.recordedAt,r.photoLimit.revision,r.photoLimit.recordedAt,
+          r.seatLimit.revision,r.seatLimit.recordedAt,r.projectLimit.revision,r.projectLimit.recordedAt,
+          id,applicantId,intentKey));
+    }
+    writes.push(db.prepare(pinned
+      ? `SELECT i.request_id,i.studio_name,i.limits_configured,i.submitted_at,s.observed_at AS policy_observed_at
+           FROM studio_trial_request_intents i LEFT JOIN studio_trial_policy_snapshots s ON s.request_id=i.request_id
+           WHERE i.applicant_id=? AND i.intent_key=?`
+      : `SELECT request_id,studio_name,limits_configured,submitted_at
+           FROM studio_trial_request_intents WHERE applicant_id=? AND intent_key=?`).bind(applicantId,intentKey));
+    const results=await db.batch(writes);
+    const [requestWrite,intentWrite]=results, receiptRead=results.at(-1);
+    const snapshotWrite=pinned?results[2]:null;
+    if (pinned && (!snapshotWrite.success || snapshotWrite.meta?.changes!==requestWrite.meta?.changes))
+      throw Error('trial_policy_receipt_unavailable');
     if (!requestWrite.success || !intentWrite.success || !receiptRead.success ||
         ![0,1].includes(requestWrite.meta?.changes) || requestWrite.meta.changes !== intentWrite.meta?.changes ||
         receiptRead.results.length !== 1) throw Error('trial_intent_receipt_unavailable');
     const receipt = receiptRead.results[0];
     if (receipt.studio_name !== cleanName) return { ok: false, status: 409, error: 'trial_intent_conflict' };
     const replayed = requestWrite.meta.changes === 0;
+    // No backfill: an old intent without its original snapshot cannot claim one.
+    if (pinned && (!validTimestamp(receipt.policy_observed_at) || receipt.policy_observed_at < receipt.submitted_at))
+      return {ok:false,status:409,error:'trial_policy_receipt_unavailable'};
     return {
       ok: true, status: replayed ? 200 : 201, id: receipt.request_id,
       state: 'pending_review', receiptOnly: true, replayed, submittedAt: receipt.submitted_at,
       autoPromoted: false, limitsConfigured: receipt.limits_configured === 1,
+      ...(pinned ? { policySnapshotRecorded:true, policyObservedAt:receipt.policy_observed_at } : {}),
     };
   }
   await db.prepare(
