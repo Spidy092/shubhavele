@@ -202,7 +202,7 @@ function ownerClient(){
    // For a long-open list never imply a stale timer is proof of access.
    const state=r.state==="open"&&r.until<=serverNow?"expired":r.state,card=node(history,"article",undefined,"event-card");
    card.dataset.code=r.code;const header=node(card,"div",undefined,"event-card-head"),text=node(header,"div");
-   node(text,"h3",r.gallery);node(text,"p",r.studio+" · "+r.project);badge(header,state);
+   const heading=node(text,"h3",r.gallery);heading.tabIndex=-1;node(text,"p",r.studio+" · "+r.project);badge(header,state);
    node(card,"p","Pinned revision "+r.version+" · Event "+r.code.slice(0,8),"event-text");
    node(card,"p",(state==="open"?(internal?"Review until ":"Ends "):state==="closed"?(internal?"Closed ":"Scheduled expiry "):"Expired ")+localTime(internal&&state==="closed"?r.closedAt:r.until),"event-text");
    if(state==="open"){const action=button(card,internal?"Open record":"Manage event",()=>openEvent(r),"studio-primary");action.setAttribute("aria-label",(internal?"Open record ":"Manage event ")+r.gallery+" · "+r.code.slice(0,8));}
@@ -469,7 +469,14 @@ function ownerClient(){
  };
  $("event-review-history").onclick=()=>{if(!busy){filter.value="";void openAccess({focus:true});}};
  filter.onchange=()=>run(async id=>{try{if(await readList(id)&&id===epoch){deferFocus(filter);say("Event records refreshed.");}}catch(e){filter.value=lastFilter;deferFocus(filter);throw e;}});
- $("event-more").onclick=()=>run(async id=>{if(await readList(id,{append:true})&&id===epoch){deferFocus(next?$("event-more"):$("event-list-heading"));say("Earlier event records loaded.");}});
+ $("event-more").onclick=()=>run(async id=>{
+  const priorCodes=new Set(rows.map(r=>r.code));
+  if(await readList(id,{append:true})&&id===epoch){
+   const first=Array.from(history.querySelectorAll(".event-card")).find(card=>!priorCodes.has(card.dataset.code));
+   deferFocus(first?.querySelector("h3")||(next?$("event-more"):$("event-list-heading")));
+   say("Earlier event records loaded.");
+  }
+ });
  $("event-new-jump").onclick=()=>{$("create-title").focus();$("create-title").scrollIntoView({block:"start"});};
  refresh.onclick=()=>openAccess({focus:true});
  window.addEventListener("pagehide",clearSensitive);
