@@ -905,7 +905,25 @@ function studioOffice() {
           row.state;
         const day = node("section", "");day.className="office-booking-row";
         agenda.append(day);
-        const open=button(day,label,()=>historyFor(row.id));open.className="studio-secondary office-booking-open";
+        const open=button(day,label,async()=>{
+          // An explicit calendar selection replaces the editor. Restore the task focus after act releases inert.
+          const focusEpoch=epoch;
+          let target=open;
+          try {
+            const result=await historyFor(row.id);
+            if(!result&&editor.isConnected){
+              const heading=editor.querySelector("h2");
+              if(heading){heading.tabIndex=-1;target=heading;}
+            }
+            return result;
+          } finally {
+            requestAnimationFrame(()=>{
+              if(focusEpoch===epoch&&!root.inert&&target.isConnected&&
+                (target===open||target===editor.querySelector("h2"))&&
+                (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
+            });
+          }
+        });open.className="studio-secondary office-booking-open";
         const detail=node("div","");detail.className="office-booking-details";
         const time=node("p",wall(row.starts,row.details.timeZone).replace('T',' ')+' – '+wall(row.ends,row.details.timeZone).replace('T',' ')+' '+(row.details.timeZone||'local'));
         const state=node("span",row.state);state.className="office-status";if(["enquiry","tentative","confirmed","cancelled","delivered"].includes(row.state))state.dataset.state=row.state;
