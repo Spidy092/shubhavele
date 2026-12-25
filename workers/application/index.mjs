@@ -103,7 +103,7 @@ const createSessionFence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.u
 async function createDashboardInvitation(request,env,identity){
  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
  const input=await json(request),{templateId}=input,owner=identity.id;
- if(typeof templateId!=='string'||!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
+ if(typeof templateId!=='string'||templateId.length<1||templateId.length>100)fail(400,'invalid_template');
  if(Object.keys(input).sort().join(',')!=='createIntentId,expectedOwnerId,templateId'||typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId)||typeof input.expectedOwnerId!=='string')fail(400,'invalid_create_intent');
  if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
  if(identity.emailVerified!==true)fail(403,'verified_email_required');
@@ -117,8 +117,17 @@ async function createDashboardInvitation(request,env,identity){
  const key=new TextEncoder().encode(JSON.stringify(['shubhavele:create-invitation:v1',owner,input.createIntentId]));
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-'),time=now();
+ const read=()=>stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ // A prior creation remains recoverable even if its design is no longer in
+ // the current catalogue. Authenticate and bind the request before readback.
+ const prior=await read();await enforce();
+ if(prior){if(prior.template_id!==templateId)fail(409,'create_intent_conflict');return asJSON({...invitationDTO(prior),createIntentId:input.createIntentId},200);}
+ // This response proves only that this invocation did not start a draft. An
+ // earlier transport-uncertain invocation on a different Worker may still
+ // commit; never advertise general cancellation of the stable intent.
+ if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))return asJSON({error:'create_intent_template_unavailable',noWrite:true,ownerId:owner,templateId,createIntentId:input.createIntentId},400);
  const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time,...scope).run();
- const row=await stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ const row=await read();
  await enforce();if(!row||row.template_id!==templateId)fail(409,'create_intent_conflict');
  return asJSON({...invitationDTO(row),createIntentId:input.createIntentId},write.meta.changes===1?201:200);
 }
