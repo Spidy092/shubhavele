@@ -1,0 +1,52 @@
+{
+  "320": {
+    "overflow": 0,
+    "keyboard": true,
+    "eventTap": true,
+    "calendar": true,
+    "rsvp": true,
+    "reducedMotion": true
+  },
+  "360": {
+    "overflow": 0,
+    "keyboard": true,
+    "eventTap": true,
+    "calendar": true,
+    "rsvp": true,
+    "reducedMotion": true
+  },
+  "390": {
+    "overflow": 0,
+    "keyboard": true,
+    "eventTap": true,
+    "calendar": true,
+    "rsvp": true,
+    "reducedMotion": true,
+    "gallery": true,
+    "optionalSangeet": true,
+    "maps": true,
+    "weddingCalendar": true
+  },
+  "768": {
+    "overflow": 0,
+    "keyboard": true,
+    "eventTap": true,
+    "calendar": true,
+    "rsvp": true,
+    "reducedMotion": true
+  },
+  "1440": {
+    "overflow": 0,
+    "keyboard": true,
+    "eventTap": true,
+    "calendar": true,
+    "rsvp": true,
+    "reducedMotion": true,
+    "gallery": true,
+    "optionalSangeet": true,
+    "maps": true,
+    "weddingCalendar": true
+  },
+  "nojs": true,
+  "touchPull": true
+}

@@ -1,0 +1,59 @@
+{
+  "320": {
+    "overflow": 0,
+    "faces": [
+      "Fraunces",
+      "Karla"
+    ],
+    "keyboard": true,
+    "reducedMotion": true,
+    "calendar": true,
+    "rsvp": true
+  },
+  "360": {
+    "overflow": 0,
+    "faces": [
+      "Fraunces",
+      "Karla"
+    ],
+    "keyboard": true,
+    "reducedMotion": true,
+    "calendar": true,
+    "rsvp": true
+  },
+  "390": {
+    "overflow": 0,
+    "faces": [
+      "Fraunces",
+      "Karla"
+    ],
+    "keyboard": true,
+    "reducedMotion": true,
+    "calendar": true,
+    "rsvp": true
+  },
+  "768": {
+    "overflow": 0,
+    "faces": [
+      "Fraunces",
+      "Karla"
+    ],
+    "keyboard": true,
+    "reducedMotion": true,
+    "calendar": true,
+    "rsvp": true
+  },
+  "1440": {
+    "overflow": 0,
+    "faces": [
+      "Fraunces",
+      "Karla"
+    ],
+    "keyboard": true,
+    "reducedMotion": true,
+    "calendar": true,
+    "rsvp": true
+  },
+  "touchPull": true,
+  "withoutJavaScript": true
+}

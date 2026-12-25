@@ -1,0 +1,7 @@
+# Mallige Morning · app integration
+
+The approved [Morning Dial comp](../mockups/mallige-index/MORNING-DIAL.md) is now served by the local Mallige route. The design retains the approved jasmine pull, dial, couple display, photo gallery, save-the-date, venue and RSVP. Follow-up: the original vector buds now bloom into staggered jasmine flowers before the viewport reaches the programme. With reduced motion, the flowers switch to the open still and the section opens immediately. Keyboard activation and direct skip work independently of the gesture.
+
+The event panels use the existing fixture and its calendar routes. Actual scheduled events only are available in RSVP. Sangeet is a separate, explicitly unscheduled sample with no directions or calendar. Photos are labeled as sample imagery. No new wedding details were set. The app uses the existing sample RSVP, music, share and editing controls; nothing was deployed.
+
+[Five-width browser captures and checks](verification.json) · [Actual phone viewport recording](Mallige-Jasmine-Bloom.mp4). Playwright covers touch bloom, dial keyboard and tap, directions and calendar, gallery dialog and Escape, reduced motion, no-script fallback, live personalization and RSVP event selection. No physical-device coverage or independent design score claimed. Impeccable may flag the intentionally approved Fraunces face; the chosen typography is part of the held design direction.

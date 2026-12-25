@@ -1,0 +1,110 @@
+[
+  {
+    "name": "Mysuru",
+    "width": 320,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "tap"
+  },
+  {
+    "name": "Mysuru",
+    "width": 360,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "tap"
+  },
+  {
+    "name": "Mysuru",
+    "width": 390,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "swipe and scratch"
+  },
+  {
+    "name": "Mysuru",
+    "width": 768,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "keyboard"
+  },
+  {
+    "name": "Mysuru",
+    "width": 1440,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "keyboard"
+  },
+  {
+    "name": "Mysuru",
+    "axe": []
+  },
+  {
+    "name": "Mysuru",
+    "mode": "reduced",
+    "programmeVisible": true
+  },
+  {
+    "name": "Mysuru",
+    "mode": "no-js",
+    "programmeVisible": true
+  },
+  {
+    "name": "Mysuru",
+    "mode": "skip",
+    "programmeVisible": true
+  },
+  {
+    "name": "Lotus",
+    "width": 320,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "tap"
+  },
+  {
+    "name": "Lotus",
+    "width": 360,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "tap"
+  },
+  {
+    "name": "Lotus",
+    "width": 390,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "tap"
+  },
+  {
+    "name": "Lotus",
+    "width": 768,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "keyboard"
+  },
+  {
+    "name": "Lotus",
+    "width": 1440,
+    "opened": true,
+    "overflow": false,
+    "actualTouch": "keyboard"
+  },
+  {
+    "name": "Lotus",
+    "axe": []
+  },
+  {
+    "name": "Lotus",
+    "mode": "reduced",
+    "programmeVisible": true
+  },
+  {
+    "name": "Lotus",
+    "mode": "no-js",
+    "programmeVisible": true
+  },
+  {
+    "name": "Lotus",
+    "mode": "skip",
+    "programmeVisible": true
+  }
+]

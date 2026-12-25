@@ -1,0 +1,396 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mallige Morning • The Jasmine Index</title>
+<style>
+@font-face{font-family:Fraunces;src:url(@FRAUN) format('woff2');font-weight:400 700;font-display:swap}@font-face{font-family:Karla;src:url(@KARLA) format('woff2');font-weight:400 700;font-display:swap}
+:root{--dark:#182b17;--leaf:#2f4a29;--lime:#e2e7a5;--linen:#f6f0da;--serif:Fraunces,Georgia,serif;--sans:Karla,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;color:var(--dark);background:var(--linen);font:600 1rem/1.48 var(--sans)}h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.055em;line-height:.95}a{color:inherit;text-underline-offset:4px}button,input{font:inherit}button{cursor:pointer}[hidden]{display:none!important}:focus-visible{outline:2px solid currentColor;outline-offset:5px}h2:focus:not(:focus-visible){outline:none}.small{font-size:.79rem;font-weight:700;text-transform:uppercase;letter-spacing:.14em}.wrap{width:min(calc(100% - 42px),1100px);margin:auto}
+.hero{position:relative;min-height:100svh;background:repeating-linear-gradient(94deg,#ffffff05 0px 1px,transparent 1px 5px),radial-gradient(ellipse at 75% 36%,#425d35 0,#2b4328 42%,#1d321d 87%);color:#fff6d4;isolation:isolate;overflow:hidden}.hero .wrap{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:inherit}.mast{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #f0e3b266;padding:10px 0}.mast a,.hero-controls a,.hero-controls button{display:inline-flex;align-items:center;min-height:44px}.mast a{font-size:.86rem}
+.spine{position:absolute;z-index:-1;inset:60px 2% 0 auto;width:min(68%,560px);height:calc(100% - 58px);overflow:visible;filter:drop-shadow(3px 9px 6px #0e1d10a8);pointer-events:none;transform:translateX(var(--pull,0px));transition:transform .56s cubic-bezier(.2,.7,.2,1),opacity .55s ease}.hero.pulling .spine{transition:none}.hero.unthreaded .spine{transform:translateX(36%);opacity:.52}.stem{stroke:#b5ac6d;stroke-width:5;fill:none}.leaf{fill:#74904f;stroke:#bac080;stroke-width:1}.flower{fill:#fff3cf;stroke:#c5ae77;stroke-width:.75}
+.title-block{align-self:center;padding:clamp(42px,10vh,132px) 0 28px;text-align:start}.title-block .small{color:#e7e8a6}.title-block h1{font-size:clamp(4.1rem,12vw,11rem);margin:13px 0 17px;max-width:8ch;text-shadow:0 3px 16px #14251485}.title-block h1 em{font-style:normal;font-size:.48em;color:#ecdb92}.title-block .date{font-weight:700}
+.hero-controls{align-self:end;padding:6px 0 23px;display:flex;gap:6px 15px;align-items:center;flex-wrap:wrap}.hero-controls button{touch-action:pan-y;background:#ecedb5;color:#22361c;padding:6px 13px;border:1px solid #f8efcc;border-radius:2rem;gap:10px}.hero-controls button span{font-size:1.2em}.hero-controls a{padding:3px 0}
+.dawn{background:#f8efd6;padding:clamp(35px,7vw,90px) 0}.dawn .wrap{display:grid;grid-template-columns:1fr .72fr;gap:clamp(20px,6vw,95px);align-items:center}.dawn h2,.index h2,.place h2,.reply h2{font-size:clamp(2.9rem,7.7vw,6.9rem);margin:.12em 0}.dawn p:not(.small){max-width:40ch}.photo{overflow:hidden;border-radius:50% 50% 0 0 / 56% 56% 0 0;max-height:420px;aspect-ratio:1.15}.photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.index{background:#e8eac3;padding:clamp(36px,8vw,98px) 0}.index ol{list-style:none;padding:0;margin:25px 0 0;border-top:1px solid #729064}.index li{display:grid;grid-template-columns:2.6rem 8.5rem minmax(0,1fr) minmax(135px,auto);align-items:center;gap:8px 18px;border-bottom:1px solid #729064;padding:12px 0}.index .number{font-size:.72rem;letter-spacing:.12em}.index time{font-weight:700;font-variant-numeric:tabular-nums}.index h3{font-size:clamp(1.26rem,3vw,2.65rem)}.index a{min-height:44px;display:inline-flex;align-items:center}
+.place{background:#f8efd6;padding:clamp(35px,7vw,82px) 0}.place .wrap{border-left:2px solid #627d4e;padding-left:clamp(12px,3vw,32px)}.place h2{font-size:clamp(2rem,5vw,4.2rem);max-width:22ch}.links{display:flex;flex-wrap:wrap;gap:7px 20px}.links a{min-height:44px;display:inline-flex;align-items:center}
+.reply{background:#2c4427;color:#fff4d7;padding:clamp(35px,7vw,85px) 0}.reply .wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px 52px}.reply form{max-width:400px;color:#fff4d7}.reply p{max-width:38ch}.reply fieldset{border:0;padding:0;margin:0 0 10px}.reply label{display:inline-flex;gap:7px;align-items:center;min-height:44px;margin-right:14px}.reply button{min-height:44px;border:0;border-radius:2rem;background:#e8e9ab;color:#21371c;padding:7px 16px}.reply [role=status]{margin-top:10px}footer{padding:18px 0;background:#1d321d;color:#fff4d7;font-size:.82rem}
+@media(max-width:690px){.spine{width:72%;right:-9%;opacity:.83}.title-block h1{font-size:clamp(4rem,16vw,6.25rem);max-width:7ch}.dawn .wrap,.reply .wrap{grid-template-columns:1fr}.photo{aspect-ratio:1.3;width:100%;max-height:330px}.index li{grid-template-columns:1.7rem 5.25rem minmax(0,1fr);column-gap:9px}.index li a{grid-column:3;min-height:40px}.place h2{overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:reduce){.hero .spine{transition:none!important;transform:none!important}}
+/* Single sunprint composition, not a two-column text-and-image section. */
+.sunprint{--grove:#233b27;--mark:#68805a;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 82%,#efe5a5 0,transparent 63%),repeating-linear-gradient(98deg,#7482560a 0 1px,transparent 1px 5px),#e7eac1;color:#203621;padding:clamp(36px,7vw,90px) 0 clamp(26px,5vw,60px)}
+.sunprint .wrap{width:min(calc(100% - 36px),1040px)}
+.sun-heading{display:grid;grid-template-columns:1fr minmax(20ch,33ch);align-items:end;gap:15px 46px}
+.sun-heading h2{font-size:clamp(3.05rem,7.3vw,6.55rem);margin:5px 0 0;line-height:.9;max-width:12ch;text-wrap:balance}
+.sun-heading .salutation{font-size:clamp(.92rem,1.6vw,1.12rem);text-align:right;text-wrap:pretty;margin:0 0 3px}
+.sun-heading .small{color:#354c31}
+.dial{position:relative;max-width:800px;margin:clamp(22px,4vw,46px) auto 0;padding:0 0 16px;text-align:center}
+.dial-frame{width:100%;position:relative;isolation:isolate;flex:none}
+.dial-art{position:absolute;inset:0;display:none;width:100%;height:100%;pointer-events:none}
+.dial.ready .dial-art{display:block}
+.dial-sweep{transform-origin:400px 330px;transform:rotate(var(--sweep,-52deg));transition:transform .58s cubic-bezier(.22,.74,.23,1)}
+.dial-stops{border:0;padding:0;margin:0 auto;position:relative;min-inline-size:0;width:100%;aspect-ratio:800 / 290}
+.dial-stops legend{position:absolute;top:0;left:50%;transform:translateX(-50%);color:#354c31;padding:0 4px;background:#e8ebc2;font-size:.7rem;white-space:nowrap}
+.dial-stop{position:absolute;display:grid;justify-items:center;gap:2px;width:31%;cursor:pointer;transform:translate(-50%,-50%);text-align:center}
+.dial-stop:nth-of-type(1){left:19%;top:69%}.dial-stop:nth-of-type(2){left:50%;top:27%}.dial-stop:nth-of-type(3){left:81%;top:69%}
+.dial-stop input{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.dial-stop strong{font:700 clamp(1.02rem,2.65vw,1.7rem)/1 var(--sans);font-variant-numeric:tabular-nums;min-height:45px;display:grid;place-items:center;border-radius:40px;padding:5px 11px;border:1px solid #657b54;background:#f0edcc;white-space:nowrap}
+.dial-stop small{display:block;line-height:1.12;font-size:clamp(.69rem,1.7vw,.92rem);font-weight:700;color:#31492e;background:#e9e9c2;padding:2px 4px;border-radius:4px}
+.dial-stop input:checked+strong{color:#fbf3cc;background:#29432b;border-color:#29432b}
+.dial-stop input:focus-visible+strong{outline:2px solid #233b27;outline-offset:4px}
+.dial-events{position:relative;list-style:none;margin:12px 0 0;padding:0}
+.dial.ready .dial-events{margin:0}
+.dial-events li{padding:16px 8px 13px;border-top:1px solid #82926c}
+.dial.ready .dial-events li{animation:morning-ink .22s ease-out both}
+.dial-events h3{font-size:clamp(1.9rem,5vw,3.9rem);letter-spacing:-.036em;margin:3px 0 4px;text-wrap:balance}
+.dial-events p{font-size:.91rem;color:#31492e}
+.dial-events a{min-height:44px;display:inline-flex;align-items:center;padding-inline:7px;font-weight:700}
+.dial-time{font-size:.85rem!important;font-weight:700;font-variant-numeric:tabular-nums}
+@keyframes morning-ink{from{opacity:.62}to{opacity:1}}
+.place{padding:clamp(38px,8vw,85px) 0;text-align:right}
+.place .wrap{border-left:0;border-right:2px solid #627d4e;padding:0 clamp(13px,4vw,45px) 0 0}
+.place h2{margin:.12em 0 .3em auto;text-wrap:balance}
+.place .links{justify-content:end}
+.reply .wrap{display:block;text-align:center}
+.reply :is(form,p){margin-inline:auto}
+.reply form{margin-top:15px}
+.reply label{margin-inline:6px}
+@media(max-width:690px){
+ .sun-heading{display:block}
+ .sun-heading h2{max-width:12ch}
+ .sun-heading .salutation{margin:13px 0 0 auto;max-width:31ch}
+ .dial{margin-top:23px}
+ .dial-stops{aspect-ratio:auto;min-height:142px}
+ .dial-stop strong{padding:4px 8px}
+ .dial-stop:nth-of-type(1),.dial-stop:nth-of-type(3){top:72%}
+ .dial-stop:nth-of-type(2){top:34%}
+ .place h2{max-width:16ch}
+}
+@media(prefers-reduced-motion:reduce){.dial-sweep{transition:none}.dial.ready .dial-events li{animation:none}}
+#welcome-title:focus{outline:none}
+.dial-frame{aspect-ratio:800/290}
+.dial-stops{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.dial-positions{position:absolute;inset:0}
+.save-date{position:relative;isolation:isolate;overflow:hidden;background:repeating-linear-gradient(94deg,#ffffff06 0 1px,transparent 1px 5px),#344e2b;color:#fff3c7;padding:clamp(26px,6vw,65px) 0}
+.save-date .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:8px 24px;align-items:center}
+.save-date .dayprint{justify-self:center;color:#e7e6a9;font:600 clamp(7rem,19vw,18rem)/.75 var(--serif);letter-spacing:-.1em;white-space:nowrap}
+.save-date .save-actions{position:relative;padding:14px 0;text-align:left}
+.save-date h2{font:600 clamp(2.05rem,5vw,4.9rem)/.92 var(--serif);margin:6px 0}
+.save-date a{display:inline-flex;min-height:44px;align-items:center}
+.save-date .small{color:#e6eab1}
+@media(max-width:690px){
+ .sun-heading h2{font-size:clamp(2.55rem,10.2vw,4.1rem);max-width:none;text-wrap:pretty}
+ .dial-frame{aspect-ratio:800/360;min-height:155px}
+ .dial-stop:nth-of-type(2){top:38%}
+ .dial-stop:nth-of-type(1),.dial-stop:nth-of-type(3){top:75%}
+ .save-date .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+ .save-date .dayprint{font-size:clamp(4rem,22vw,9rem)}
+}
+
+.dial-frame:has(.dial-stops[hidden]){display:none}
+.dial-events .event-venue{max-width:43ch;margin:0 auto;text-wrap:pretty}
+.dial-events .event-links{display:flex;justify-content:center;flex-wrap:wrap;gap:0 8px}
+.extra-event{width:min(100%,570px);margin:0 auto 7px;border-block:1px solid #819065;text-align:left}
+.extra-event summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:9px;cursor:pointer;font-weight:700;padding:7px 5px}
+.extra-event summary::after{content:'+';font-size:1.25rem}.extra-event[open] summary::after{content:'−'}
+.extra-event .notice{padding:0 5px 12px;color:#30462e}
+.extra-event dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 15px;padding:0 5px 10px;margin:0}
+.extra-event dt{font-weight:700}.extra-event dd{margin:0 0 5px}
+.couple-band{background:#f8f0d8;color:#213720;padding:clamp(42px,8vw,110px) 0}
+.couple-band .wrap{position:relative;text-align:center}
+.couple-band .couple-title{font-size:clamp(4rem,13vw,12rem);font-weight:600;line-height:.78;margin:.08em 0 .23em;display:flex;justify-content:center;align-items:baseline;gap:.08em}
+.couple-band .couple-title b{font-size:.37em;font-weight:600;color:#5c7046;letter-spacing:0}
+.couple-band .couple-title span:last-child{transform:translateY(.15em)}
+.couple-band .couple-ornament{display:block;width:min(76%,315px);height:16px;margin:24px auto 0;border-top:1px solid #62784b;border-radius:50%;position:relative}
+.couple-band .couple-ornament::after{content:'✿';position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#f8f0d8;padding:1px 10px;color:#4e653d}
+.couple-band .caption{max-width:34ch;margin:auto}
+.shoot{background:repeating-linear-gradient(93deg,#ffffff04 0 1px,transparent 1px 4px),#263e29;color:#fff4d5;padding:clamp(33px,7vw,82px) 0;overflow:hidden}
+.shoot h2{font-size:clamp(2.7rem,7vw,6.2rem);margin:6px 0 8px;text-align:right;max-width:12ch;margin-left:auto;text-wrap:balance}
+.shoot .sample-label{text-align:right;margin-left:auto;max-width:40ch;text-wrap:pretty}
+.shoot-gallery{display:grid;grid-template-columns:1.08fr .77fr .87fr;align-items:center;gap:clamp(12px,3vw,43px);margin-top:26px}
+.shoot-gallery figure:nth-child(2){margin-top:35px}.shoot-gallery figure:nth-child(3){margin-top:72px}
+.shoot-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#3e5535}
+.shoot-gallery figure:nth-child(2) img{aspect-ratio:1}.shoot-gallery figure:nth-child(3) img{aspect-ratio:6/7}
+.shoot-gallery figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 .85rem/1.25 var(--sans);min-height:44px}
+.shoot-gallery button,.shoot-modal button{min-height:44px;color:inherit;font:700 .84rem var(--sans);text-decoration:underline;text-underline-offset:4px;background:transparent;border:0;padding:3px 7px}
+.shoot-modal{max-width:min(890px,100% - 24px);max-height:calc(100% - 20px);border:1px solid #89946a;padding:6px;background:#263e29;color:#fff4d5}
+.shoot-modal::backdrop{background:#0d1a12d9}
+.shoot-modal img{display:block;max-width:min(100%,780px);max-height:75svh;object-fit:contain;margin:auto}
+.shoot-modal form{text-align:right}
+@media(max-width:690px){
+ .couple-band .couple-title{font-size:clamp(2.85rem,12vw,5.4rem)}
+ .shoot-gallery{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:75%;align-items:start;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-color:#cdd197 #364e31;padding:3px 3px 10px}
+ .shoot-gallery figure{scroll-snap-align:start}
+ .shoot-gallery figure:nth-child(2),.shoot-gallery figure:nth-child(3){margin-top:0}
+ .shoot-gallery figcaption{font-size:.79rem}
+}
+
+</style><!-- Embedded font licensing
+Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2019 The Karla Project Authors (https://github.com/googlefonts/karla)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
+</head><body>
+<header class="hero" id="cover"><div class="wrap">
+<svg class="spine" viewBox="0 0 375 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+<g id="bud"><path class="flower" d="M0 4C-12-6-6-20 1-24c8 4 14 17-1 28z"/><path fill="#dcc88d" d="M0 4C-2-5-1-11 1-18c3 8 1 14-1 22z"/></g>
+<g id="cluster"><path class="leaf" d="M0 5C10-28 29-26 42-31 43-10 19 9 0 5zm-1 0C-21 10-43-4-45-18-22-21-9-18-1 5z"/><use href="#bud" transform="translate(-12,0) rotate(-42)"/><use href="#bud" transform="translate(12,2) rotate(41)"/><use href="#bud" transform="translate(2,4) rotate(9) scale(1.12)"/><use href="#bud" transform="translate(16,15) rotate(81) scale(.72)"/></g></defs>
+<path class="stem" d="M310-10Q208 61 248 123T276 250q-31 38-34 95t39 97q49 81-11 172"/>
+<use href="#cluster" transform="translate(284,-9) rotate(-15) scale(0.72)"/>
+<use href="#cluster" transform="translate(263,27) rotate(0) scale(0.79)"/>
+<use href="#cluster" transform="translate(245,63) rotate(15) scale(0.86)"/>
+<use href="#cluster" transform="translate(238,99) rotate(-15) scale(0.93)"/>
+<use href="#cluster" transform="translate(243,135) rotate(0) scale(0.72)"/>
+<use href="#cluster" transform="translate(257,171) rotate(15) scale(0.79)"/>
+<use href="#cluster" transform="translate(275,207) rotate(-15) scale(0.86)"/>
+<use href="#cluster" transform="translate(289,243) rotate(0) scale(0.93)"/>
+<use href="#cluster" transform="translate(294,279) rotate(15) scale(0.72)"/>
+<use href="#cluster" transform="translate(289,315) rotate(-15) scale(0.79)"/>
+<use href="#cluster" transform="translate(277,351) rotate(0) scale(0.86)"/>
+<use href="#cluster" transform="translate(263,387) rotate(15) scale(0.93)"/>
+<use href="#cluster" transform="translate(252,423) rotate(-15) scale(0.72)"/>
+<use href="#cluster" transform="translate(250,459) rotate(0) scale(0.79)"/>
+<use href="#cluster" transform="translate(258,495) rotate(15) scale(0.86)"/>
+<use href="#cluster" transform="translate(271,531) rotate(-15) scale(0.93)"/>
+<use href="#cluster" transform="translate(284,567) rotate(0) scale(0.72)"/>
+<use href="#cluster" transform="translate(292,603) rotate(15) scale(0.79)"/>
+</svg>
+<div class="mast"><span class="small">Shubhavele · 03 / 11</span><a href="#programme">Programme ↓</a></div>
+<div class="title-block"><p class="small">Mallige Morning · Wedding</p><h1>Kavya<br><em>&amp;</em> Rohan</h1><p class="date">Sunday, 7 March 2027 · Bengaluru, Karnataka</p></div>
+<div class="hero-controls"><button type="button" id="thread" aria-controls="programme" hidden>Pull the jasmine strand <span aria-hidden="true">→</span></button><a href="#programme">Skip to event details</a></div>
+</div></header>
+<main>
+<section class="sunprint" id="programme" aria-labelledby="welcome-title">
+<div class="wrap">
+<header class="sun-heading"><div><p class="small">Sunday, 7 March 2027 · India Standard Time</p><h2 id="welcome-title" tabindex="-1">The morning dial</h2></div><p class="salutation">Come early for filter coffee, a little conversation, and the scent of jasmine before the ceremony.</p></header>
+<div class="dial"><div class="dial-frame"><svg class="dial-art" viewBox="0 0 800 290" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs><radialGradient id="sun-wash" cx=".5" cy=".95" r=".85"><stop stop-color="#c6a74b" stop-opacity=".38"/><stop offset="1" stop-color="#c6a74b" stop-opacity=".03"/></radialGradient></defs>
+<path d="M101 283a300 251 0 0 1 598 0" fill="url(#sun-wash)" stroke="#687d52" stroke-width="1"/>
+<path d="M124 283a276 228 0 0 1 552 0" fill="none" stroke="#687d52" stroke-width="1" stroke-dasharray="1 5"/>
+<path d="M148 283a252 205 0 0 1 504 0" fill="none" stroke="#879362" stroke-width="1"/>
+<path class="dial-sweep" d="M381 330 400 65 419 330Z" fill="#70834b" opacity=".32"/>
+</svg>
+<fieldset class="dial-stops" hidden><legend>Choose an event</legend><div class="dial-positions"><label class="dial-stop"><input type="radio" name="morning-event" data-angle="-53" aria-controls="morning-event-1" checked><strong>8:30 am</strong><small>Coffee &amp; welcome</small></label><label class="dial-stop"><input type="radio" name="morning-event" data-angle="0" aria-controls="morning-event-2"><strong>9:30 am</strong><small>Wedding ceremony</small></label><label class="dial-stop"><input type="radio" name="morning-event" data-angle="56" aria-controls="morning-event-3"><strong>11:30 am</strong><small>Lunch</small></label></div></fieldset></div>
+<ol class="dial-events" aria-live="polite"><li id="morning-event-1"><p class="dial-time"><time datetime="2027-03-07T08:30:00+05:30">8:30 am</time> IST</p><h3>Coffee &amp; welcome</h3><p class="event-venue">Lalbagh Botanical Garden, Bengaluru</p><div class="event-links"><a href="@CALENDAR" download="event-1.ics" aria-label="Add Coffee &amp; welcome to calendar">Add to calendar ↓</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru">Directions ↗</a></div></li><li id="morning-event-2"><p class="dial-time"><time datetime="2027-03-07T09:30:00+05:30">9:30 am</time> IST</p><h3>Wedding ceremony</h3><p class="event-venue">Lalbagh Botanical Garden, Bengaluru</p><div class="event-links"><a href="@CALENDAR" download="event-2.ics" aria-label="Add Wedding ceremony to calendar">Add to calendar ↓</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru">Directions ↗</a></div></li><li id="morning-event-3"><p class="dial-time"><time datetime="2027-03-07T11:30:00+05:30">11:30 am</time> IST</p><h3>Lunch</h3><p class="event-venue">Lalbagh Botanical Garden, Bengaluru</p><div class="event-links"><a href="@CALENDAR" download="event-3.ics" aria-label="Add Lunch to calendar">Add to calendar ↓</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru">Directions ↗</a></div></li></ol></div>
+<details class="extra-event"><summary>Optional event example: Sangeet</summary>
+<p class="notice">Not scheduled in this demo. These details are set by the host.</p>
+<dl><div><dt>Date and time</dt><dd>Not set</dd></div><div><dt>Venue</dt><dd>Not set</dd></div><div><dt>Dress code</dt><dd>Optional</dd></div><div><dt>Guest note</dt><dd>Optional</dd></div></dl></details>
+</div>
+</section>
+<section class="couple-band" id="couple" aria-labelledby="couple-title"><div class="wrap">
+<p class="small">The couple</p><h2 class="couple-title" id="couple-title"><span>Kavya</span><b>&amp;</b><span>Rohan</span></h2>
+<span class="couple-ornament" aria-hidden="true"></span>
+<p class="caption">Jasmine in the morning light</p>
+</div></section><section class="shoot" id="pre-wedding" aria-labelledby="shoot-title"><div class="wrap">
+<h2 id="shoot-title">Pre-wedding gallery</h2><p class="sample-label">Sample imagery for the demo. Replace with your own shoot.</p>
+<div class="shoot-gallery" role="region" aria-label="Sample pre-wedding photos" tabindex="0"><figure><img src="@COUPLE_SHOOT" alt="Demo portrait of two people laughing in an outdoor courtyard" width="506" height="506" loading="lazy"/><figcaption><span>Couple portrait</span><button type="button" data-photo-open aria-label="View couple portrait" hidden>View photo</button></figcaption></figure><figure><img src="@DETAIL_SHOOT" alt="Demo still life of jasmine, folded silk and stationery" width="506" height="506" loading="lazy"/><figcaption><span>Jasmine and silk</span><button type="button" data-photo-open aria-label="View jasmine and silk" hidden>View photo</button></figcaption></figure><figure><img src="@PAVILION_SHOOT" alt="Demo photograph-style artwork of a pavilion with flowers" width="506" height="506" loading="lazy"/><figcaption><span>The pavilion</span><button type="button" data-photo-open aria-label="View the pavilion" hidden>View photo</button></figcaption></figure></div>
+</div><dialog class="shoot-modal" aria-label="Pre-wedding photo"><form method="dialog"><button type="submit">Close photo</button></form><img alt="" /></dialog></section><section class="save-date" id="save-date" aria-labelledby="save-date-title"><div class="wrap">
+ <span class="dayprint" aria-hidden="true">07</span>
+ <div class="save-actions"><p class="small">Save the date</p>
+ <h2 id="save-date-title"><time datetime="2027-03-07">7 March 2027</time></h2>
+ <p>Sunday · Bengaluru, Karnataka</p>
+ <a href="@CALENDAR" download="mallige-morning.ics">Add the wedding to calendar ↓</a></div></div></section><section class="place" aria-labelledby="venue-title"><div class="wrap"><p class="small">Venue</p><h2 id="venue-title">Lalbagh Botanical Garden, Bengaluru</h2><div class="links"><a href="https://www.google.com/maps/search/?api=1&amp;query=Lalbagh%20Botanical%20Garden%2C%20Bengaluru">Get directions</a><a href="#rsvp">RSVP ↓</a></div></div></section>
+<section class="reply" id="rsvp" aria-labelledby="reply-title"><div class="wrap"><div><p class="small">The reply</p><h2 id="reply-title">Will you join us?</h2><p>Sample RSVP. Nothing is sent from this preview.</p></div><form id="reply-demo" hidden><fieldset><legend>Your reply</legend><label><input type="radio" name="attendance" value="yes" required> Joyfully accept</label><label><input type="radio" name="attendance" value="no" required> Regretfully decline</label></fieldset><button type="submit">Try RSVP</button><p role="status"></p></form></div></section>
+</main><footer><div class="wrap">Mallige Morning · The Jasmine Index · design preview</div></footer>
+<script>
+const b=document.querySelector('#thread'), cover=document.querySelector('.hero'), pref=matchMedia('(prefers-reduced-motion: reduce)'), welcome=document.querySelector('#welcome-title'), reply=document.querySelector('#reply-demo');let drag=null,timer=0,consumed=false;
+b.hidden=false;reply.hidden=false;
+function open(motion){if(cover.classList.contains('unthreaded')&&timer)return;cover.classList.add('unthreaded');b.firstChild.textContent='View invitation ';timer=setTimeout(()=>{timer=0;welcome.focus({preventScroll:true});welcome.closest('section').scrollIntoView({behavior:pref.matches||!motion?'instant':'smooth'});},pref.matches||!motion?0:380);}
+b.addEventListener('click',e=>{if(!consumed)open(e.detail!==0);});
+b.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0){drag={id:e.pointerId,x:e.clientX};b.setPointerCapture(e.pointerId);}});
+b.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId||cover.classList.contains('unthreaded'))return;const shift=Math.max(0,e.clientX-drag.x);if(shift>7){cover.classList.add('pulling');if(!pref.matches)cover.style.setProperty('--pull',Math.min(100,shift)+'px');}});
+function stop(e,abort){if(drag?.id!==e.pointerId)return;const opened=!abort&&e.clientX-drag.x>44;drag=null;cover.classList.remove('pulling');cover.style.removeProperty('--pull');if(opened){consumed=true;open(true);setTimeout(()=>{consumed=false},70);}}
+b.addEventListener('pointerup',e=>stop(e,false));b.addEventListener('pointercancel',e=>stop(e,true));addEventListener('wheel',()=>{clearTimeout(timer);timer=0;},{passive:true});
+reply.addEventListener('submit',e=>{e.preventDefault();reply.querySelector('[role=status]').textContent='Sample reply recorded in this preview.';});
+const dial=document.querySelector('.dial'),field=dial.querySelector('.dial-stops');
+const choices=[...field.querySelectorAll('input')], panels=[...dial.querySelectorAll('.dial-events li')];
+const select=index=>{for(const [i,panel] of panels.entries())panel.hidden=i!==index;dial.style.setProperty('--sweep',choices[index].dataset.angle+'deg');};
+if(choices.length===panels.length&&choices.length){select(0);dial.classList.add('ready');field.hidden=false;field.addEventListener('change',e=>{const index=choices.indexOf(e.target);if(index>=0)select(index);});}
+const lightbox=document.querySelector('.shoot-modal');
+if(lightbox?.showModal)document.querySelectorAll('[data-photo-open]').forEach(button=>{
+ button.hidden=false;button.addEventListener('click',()=>{
+  const src=button.closest('figure').querySelector('img'), dst=lightbox.querySelector('img');
+  dst.src=src.currentSrc||src.src;dst.alt=src.alt;lightbox.showModal();
+ });
+});
+</script></body></html>

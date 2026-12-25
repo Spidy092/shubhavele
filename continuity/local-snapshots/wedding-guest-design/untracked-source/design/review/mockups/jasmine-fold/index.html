@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>The Jasmine Fold · Shubhavele concept</title>
+<link rel="stylesheet" href="style.css">
+<script src="preview.js" defer></script>
+</head>
+<body>
+<header class="cover" id="cover">
+  <div class="cover-copy">
+    <a class="identity" href="#cover"><img src="assets/shubhavele.webp" width="33" height="36" alt=""> Shubhavele</a>
+    <div class="title-block">
+      <p class="overline">The wedding of</p>
+      <h1>Mira <span>&amp;</span> Dev</h1>
+      <p class="date-line"><time datetime="2027-02-14">14 February 2027</time><span aria-hidden="true">·</span>Mysuru</p>
+    </div>
+    <div class="invitation-controls">
+      <a class="button paper-button" href="#invitation" data-open>Unfold the letter <span aria-hidden="true">↗</span></a>
+      <a class="skip" href="#celebrations">Skip to wedding details</a>
+    </div>
+  </div>
+  <figure class="letter-art">
+    <img src="assets/jasmine-letter.webp" alt="An ivory folded letter tied in plum silk, with a stem of jasmine" width="900" height="900" fetchpriority="high">
+    <div class="unfolded-note" aria-hidden="true"><span>With love,</span><strong>Mira &amp; Dev</strong></div>
+    <button class="ribbon" type="button" aria-label="Pull the ribbon to unfold the letter" data-ribbon hidden><span aria-hidden="true"></span><small>Pull the ribbon <b aria-hidden="true">→</b></small></button>
+  </figure>
+</header>
+<audio src="assets/chimes.wav" preload="none" loop data-audio></audio>
+<button class="music" type="button" data-music hidden>Play music</button>
+<main id="invitation">
+  <nav class="chapters" aria-label="Invitation chapters">
+    <a href="#invitation">Invitation</a><a href="#story">Our story</a><a href="#celebrations">Events</a><a href="#photographs">Photos</a><a href="#reply">RSVP</a>
+  </nav>
+  <section class="editorial frame" aria-labelledby="letter-heading">
+    <div class="family-note">
+      <p class="overline">From our families</p>
+      <h2 tabindex="-1" id="letter-heading">A place at<br>our table.</h2>
+      <p>Our families invite you to celebrate our wedding in Mysuru. Come early for coffee, stay for the music, and save us a dance.</p>
+      <p class="signature">With love, Mira &amp; Dev</p>
+    </div>
+    <figure class="portrait">
+      <img src="assets/mira-dev.webp" alt="Mira and Dev laughing together in a courtyard" width="760" height="950" loading="lazy">
+      <figcaption>Mira &amp; Dev</figcaption>
+    </figure>
+  </section>
+  <section class="countdown" aria-labelledby="countdown-heading">
+    <div class="frame countdown-inner">
+      <div><p class="overline">Sunday, 14 February 2027</p><h2 id="countdown-heading">Until we meet.</h2></div>
+      <div class="clock" data-clock hidden><span><b data-days>0</b> Days</span><span><b data-hours>0</b> Hours</span><span><b data-minutes>0</b> Minutes</span></div>
+    </div>
+  </section>
+  <section class="story frame" id="story" aria-labelledby="story-heading">
+    <div><p class="overline">Our story</p><h2 id="story-heading">It started<br>over coffee.</h2></div>
+    <ol>
+      <li><time datetime="2022">2022</time><h3>One more cup</h3><p>A quick hello at a friend’s house turned into coffee that lasted until the lamps came on.</p></li>
+      <li><time datetime="2024">2024</time><h3>A familiar road</h3><p>We spent our Saturdays taking the long way through Mysuru, stopping wherever there was good filter coffee.</p></li>
+      <li><time datetime="2026">2026</time><h3>Back to that table</h3><p>Dev asked Mira over a second cup, exactly where the first conversation had started.</p></li>
+    </ol>
+  </section>
+  <section class="programme" id="celebrations" aria-labelledby="celebrations-heading">
+    <div class="frame programme-inner">
+      <div><p class="overline">Mysuru, Karnataka</p><h2 tabindex="-1" id="celebrations-heading">Come celebrate.</h2></div>
+      <div class="function-list">
+        <h3>Saturday, 13 February</h3>
+        <details><summary><span>Haldi</span><time datetime="2027-02-13T11:00:00+05:30">11:00 am</time></summary><p>The garden courtyard · Yellow or ivory</p></details>
+        <details><summary><span>Music &amp; dinner</span><time datetime="2027-02-13T18:30:00+05:30">6:30 pm</time></summary><p>The garden courtyard · Festive wear</p></details>
+        <h3>Sunday, 14 February</h3>
+        <details open><summary><span>Wedding ceremony</span><time datetime="2027-02-14T09:30:00+05:30">9:30 am</time></summary><p>The garden courtyard · Traditional attire</p><a href="assets/wedding.ics" download>Add ceremony to calendar</a></details>
+      </div>
+    </div>
+  </section>
+  <section class="gallery frame" id="photographs" aria-labelledby="gallery-heading">
+    <h2 id="gallery-heading">Before the big day.</h2>
+    <div class="photo-strip">
+      <figure><a href="assets/mira-dev.webp" data-photo><img src="assets/mira-dev.webp" alt="Mira and Dev sharing a laugh" width="760" height="950" loading="lazy"></a><figcaption>Mira &amp; Dev</figcaption></figure>
+      <figure><a href="assets/details.webp" data-photo><img src="assets/details.webp" alt="Jasmine blossoms beside silk and textured paper" width="506" height="506" loading="lazy"></a><figcaption>Wedding details</figcaption></figure>
+      <figure><a href="assets/pavilion.webp" data-photo><img src="assets/pavilion.webp" alt="Flowers draped from a garden pavilion" width="506" height="506" loading="lazy"></a><figcaption>The courtyard</figcaption></figure>
+    </div>
+  </section>
+  <dialog class="photo-dialog" data-dialog aria-label="Wedding photograph">
+    <form method="dialog"><button type="submit">Close photo</button></form>
+    <img src="assets/mira-dev.webp" alt="">
+  </dialog>
+  <section class="reply frame" id="reply" aria-labelledby="reply-heading">
+    <h2 id="reply-heading">Will you join us?</h2>
+    <p>Try the RSVP interaction with a sample reply.</p>
+    <form data-reply hidden>
+      <label><input type="radio" name="reply" value="yes" required> Joyfully accept</label>
+      <label><input type="radio" name="reply" value="no" required> Regretfully decline</label>
+      <button class="button" type="submit">Try RSVP</button>
+      <p role="status" data-status></p>
+    </form>
+    <div class="petals" aria-hidden="true" data-petals></div>
+  </section>
+</main>
+<footer><span>Shubhavele</span><p>The Jasmine Fold · Fictional design concept</p><a href="#cover">Back to the letter ↑</a></footer>
+</body>
+</html>

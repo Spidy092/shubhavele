@@ -1,0 +1,53 @@
+[
+  {
+    "antipattern": "hero-eyebrow-chip",
+    "name": "Hero eyebrow / pill chip",
+    "description": "A tiny uppercase letter-spaced label sitting immediately above an oversized hero headline — or the same shape rendered as a pill chip — is now the default AI SaaS hero. Drop the eyebrow, integrate the kicker into the headline, or run it as a navigation breadcrumb instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sr-user91/Documents/shubhavele/design/review/mockups/distinct-directions/Mysuru-Royal-Palace-Procession.html",
+    "line": 20,
+    "snippet": "eyebrow chip (tracked-caps) \"Mysuru Royal\" above h1 \"Ira & Dhruv\""
+  },
+  {
+    "antipattern": "cramped-padding",
+    "name": "Cramped padding",
+    "description": "Text is too close to the edge of its container. Two shapes: (1) an element with its own text where the space between the rendered text and the border box is too small for the font size, and (2) a wrapper whose children's text lands flush against a visible boundary (border, outline, or non-transparent background) with nothing to inset it. Add at least 8px (ideally 12–16px) of space inside bordered, outlined, or colored containers.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "/home/sr-user91/Documents/shubhavele/design/review/mockups/distinct-directions/Mysuru-Royal-Palace-Procession.html",
+    "line": 25,
+    "snippet": "<section> \"seal-chapter\": children flush against bg on right/left (no inset)"
+  },
+  {
+    "antipattern": "kicker-above-heading",
+    "name": "Kicker / eyebrow label above heading",
+    "description": "A tiny tracked uppercase or small-caps label sitting as its own block directly above a heading is banned outright, repeated or not. Generated kickers never earn their place: the heading carries its own weight. Delete the label and let the heading speak; if the words matter, work them into the heading or the body.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sr-user91/Documents/shubhavele/design/review/mockups/distinct-directions/Mysuru-Royal-Palace-Procession.html",
+    "line": 0,
+    "snippet": "kicker \"Mysuru Royal\" above h2 \"See you in the courtyard\""
+  },
+  {
+    "antipattern": "cream-palette",
+    "name": "Cream / beige palette",
+    "description": "A warm cream or beige page background has become the default \"tasteful\" AI surface, reached for by reflex. Choose a background that comes from a deliberate palette, not the safe warm off-white.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sr-user91/Documents/shubhavele/design/review/mockups/distinct-directions/Mysuru-Royal-Palace-Procession.html",
+    "line": 0,
+    "snippet": "cream/beige page background rgb(251, 242, 223)"
+  },
+  {
+    "antipattern": "repeating-stripes-gradient",
+    "name": "Repeating-gradient stripes",
+    "description": "Repeating-gradient stripes used as surface decoration are a recurring generated-UI signature. Reach for a deliberate texture or leave the surface plain.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "/home/sr-user91/Documents/shubhavele/design/review/mockups/distinct-directions/Mysuru-Royal-Palace-Procession.html",
+    "line": 0,
+    "snippet": "repeating-gradient decorative stripes",
+    "advisory": true
+  }
+]

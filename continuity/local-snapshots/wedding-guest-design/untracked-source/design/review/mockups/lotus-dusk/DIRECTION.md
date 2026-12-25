@@ -1,0 +1,7 @@
+# Lotus Lights · Dusk on the Water
+
+Standalone concept, 02 of 11. Uses the original Lotus Lights artwork, itinerary, date and place. The lamp hotspots align to the three lamps in that artwork; turning them on lifts the image from a dusk tint to warm illumination. On water, a touch or drag sends a short widening ripple. The equivalent light button and direct programme link work without dragging. The existing app's 3D lamp, calendar, RSVP and other functions have not been replaced.
+
+[Invitara Lantern Courtyard](https://invitara.co.in/templates/lantern-courtyard/) describes one local light source brightening a visual world; [Kamal Baori](https://invitara.co.in/templates/kamal-baori/) advertises tapping the lotus. Supplier descriptions verified on 2026-12-09. Here the reference is the direct connection between a visible object and its action, not the competitor's graphics or layout. The concept uses a cool-to-warm basin composition instead of Mysuru Royal's doors, scratch reveal, and full-bleed cover.
+
+The [review board](Lotus-Lights-Design-Board.jpg) captures the before and lit states at 390px and the lit view at 1440px. [Interactive preview](Lotus-Lights-Interactive-Preview.html). Chromium viewport checks passed at 320, 360, 390, 768 and 1440px, including touch, keyboard, optional ripples, no overflow and a direct evening programme. Reduced motion reveals the steady lit state; schedule and directions remain available with JavaScript disabled. No physical-device or cross-browser claim.

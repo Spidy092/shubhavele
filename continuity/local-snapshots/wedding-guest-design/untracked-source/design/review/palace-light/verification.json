@@ -1,0 +1,50 @@
+[
+  {
+    "width": 320,
+    "height": 650,
+    "coverHeight": 650,
+    "brandHeight": 44,
+    "overflow": false
+  },
+  {
+    "width": 360,
+    "height": 780,
+    "coverHeight": 780,
+    "brandHeight": 44,
+    "overflow": false
+  },
+  {
+    "auditor": 390,
+    "code": 2
+  },
+  {
+    "mobilePersonalisation": true,
+    "calendarDownload": true,
+    "keyboardGallery": true
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "coverHeight": 844,
+    "brandHeight": 44,
+    "overflow": false
+  },
+  {
+    "width": 768,
+    "height": 900,
+    "coverHeight": 900,
+    "brandHeight": 44,
+    "overflow": false
+  },
+  {
+    "auditor": 1440,
+    "code": 2
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "coverHeight": 900,
+    "brandHeight": 44,
+    "overflow": false
+  }
+]

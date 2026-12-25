@@ -1,0 +1,7 @@
+# Mallige Morning · The Jasmine Index
+
+Standalone review candidate, not integrated. Unlike Lotus Lights, there is no stationery envelope. Unlike Mysuru, there is no centered palace arch or procession. Fraunces and Karla sit on dark leaf-green linen with butter-white type. A hand-drawn jasmine strand forms a tall right-edge spine and moves sideways as guests pull it; the keyboard button opens the same invitation. Programme is a ruled botanical index with direct calendar links, not cards. The portrait-window photograph is existing Shubhavele demo art, not a representation of the venue.
+
+[Invitara Pahadi Dhoop](https://invitara.co.in/demo/pahadi-dhoop/) shows a material gesture (twine) and then sends guests through separate functions, logistics, and RSVP. The source-markup observation was checked 2026-12-09. The borrowing is the physical pull and clear later sections; the design does not reuse the envelope, wording, artwork, implementation or travel claims.
+
+Uses only the existing fictional Mallige fixture for couple, date, venue and events. Native download links contain the existing calendar data; RSVP is a clearly marked local sample. Browser verification includes keyboard, emulated touch, reduced motion, no JS and five viewport widths. Fraunces and Karla distributed under the SIL Open Font License, included alongside and inside the standalone preview. Botanical art is original vector work for this comp.
