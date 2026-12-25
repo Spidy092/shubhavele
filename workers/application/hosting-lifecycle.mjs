@@ -14,6 +14,7 @@ export function evaluateHostingState({ expiresAtMs, graceDays = DEFAULT_GRACE_DA
     throw new RangeError('Invalid graceDays');
   }
   const graceEndsAtMs = expiresAtMs + graceDays * MS_PER_DAY;
+  assertTimestamp(graceEndsAtMs, 'graceEndsAtMs');
   if (nowMs < expiresAtMs) {
     return {
       state: 'active',
@@ -62,11 +63,14 @@ export function planHostingReminders({
   if (!Array.isArray(reminderOffsetsDays) || reminderOffsetsDays.some((d) => !Number.isSafeInteger(d) || d < 0 || d > 365)) {
     throw new RangeError('Invalid reminderOffsetsDays');
   }
-  const sent = sentKeys instanceof Set ? sentKeys : new Set(sentKeys);
+  const sent = new Set(sentKeys);
   const due = [];
   const emit = (kind) => {
     const idempotencyKey = `hosting:${invitationId}:${expiresAtMs}:${kind}`;
-    if (!sent.has(idempotencyKey)) due.push({ idempotencyKey, kind, expiresAtMs, graceEndsAtMs: status.graceEndsAtMs });
+    if (!sent.has(idempotencyKey)) {
+      sent.add(idempotencyKey); // Suppress repeated offsets within this tick without mutating caller state.
+      due.push({ idempotencyKey, kind, expiresAtMs, graceEndsAtMs: status.graceEndsAtMs });
+    }
   };
 
   for (const offset of reminderOffsetsDays) {
@@ -90,5 +94,7 @@ export function computeRenewalExpiry({ currentExpiresAtMs, durationDays, nowMs }
     throw new RangeError('durationDays must be an explicit integer between 1 and 3650');
   }
   const base = Math.max(currentExpiresAtMs, nowMs);
-  return base + durationDays * MS_PER_DAY;
+  const expiresAtMs = base + durationDays * MS_PER_DAY;
+  assertTimestamp(expiresAtMs, 'renewed expiresAtMs');
+  return expiresAtMs;
 }
