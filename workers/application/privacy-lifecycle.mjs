@@ -222,3 +222,32 @@ export function buildPrivacyLifecycleManifest(entries = []) {
     recordedAtMs: entry.recordedAtMs,
   }));
 }
+
+const RSVP_COPY_STATUS_MAP = Object.freeze({
+  deleted_in_primary_db: 'deleted',
+  no_rsvp_public_html_derivative: 'absent',
+  pending_verification: 'pending-deletion',
+  pending_verification_no_pii_logged: 'pending-deletion',
+  protected_by_restore_tombstone_fence: 'backup-tombstoned',
+});
+
+/**
+ * Normalizes rsvp-d10-erasure.mjs descriptive copy_classes_json entries into
+ * retention.mjs canonical 5-state values for buildDeletionRecord/buildPrivacyLifecycleManifest.
+ * Fails closed on missing copy classes or unrecognized status strings.
+ */
+export function mapRsvpCopyStatusToRetentionStates(copyClasses) {
+  const parsed = typeof copyClasses === 'string' ? JSON.parse(copyClasses) : copyClasses;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new RangeError('copyClasses must be a JSON string or object');
+  }
+  const out = {};
+  for (const cls of COPY_CLASSES) {
+    const raw = parsed[cls]?.status;
+    if (typeof raw !== 'string' || !Object.hasOwn(RSVP_COPY_STATUS_MAP, raw)) {
+      throw new RangeError(`Unmapped RSVP copy status for ${cls}: ${String(raw)}`);
+    }
+    out[cls] = RSVP_COPY_STATUS_MAP[raw];
+  }
+  return Object.freeze(out);
+}

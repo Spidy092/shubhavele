@@ -61,7 +61,21 @@ test('A3-06 independent checkpoint, interruption, moderation, withdrawal and sep
   await target.prepare("DELETE FROM publication_live WHERE invitation_id='a'").run();
   assert.equal((await read(guest)).status,404);
   // A cursor alone cannot prove completeness after upstream expiry cleanup.
-  await reconcile(source,[],(await source.prepare('SELECT MAX(expires) e FROM gb_messages').first('e')));
-  assert.deepEqual(await page(source,0,1),{ids:[],after:0});
-  await assert.rejects(replayLocal(args),/checkpoint/);
+  // PR #184 (5426308) requires an independent archive D1 before deleting expired rows.
+  const maxExpires = await source.prepare('SELECT MAX(expires) e FROM gb_messages').first('e');
+  const { checkpointPage } = await import('../workers/application/guestbook/privacy.mjs');
+  const fs = await import('node:fs/promises');
+  const { Miniflare, convertV4MiniflareOptions } = await import('miniflare');
+  const ckMf = new Miniflare(convertV4MiniflareOptions({
+    workers: [{ name: 'gb-ck', modules: true, compatibilityDate: '2026-12-10', script: 'export default {fetch(){return new Response()}}', d1Databases: ['CK'] }],
+  }));
+  t.after(() => ckMf.dispose());
+  const archive = await ckMf.getD1Database('CK', 'gb-ck');
+  await archive.prepare(await fs.readFile('workers/application/optional-migrations/guestbook/checkpoint.sql', 'utf8')).run();
+  await assert.rejects(reconcile(source, [], maxExpires), /Independent checkpoint required/);
+  await reconcile(source, [], maxExpires, archive);
+  assert.deepEqual(await page(source, 0, 1), { ids: [], after: 0 });
+  const archived = await checkpointPage(archive, 0, 100);
+  assert.ok(ledger.every((item) => archived.ids.includes(item.id)));
+  await assert.rejects(replayLocal(args), /checkpoint/);
 });

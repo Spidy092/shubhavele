@@ -41,3 +41,28 @@ test('A3-04 a support reference cannot replace current requester authority',()=>
   assert.ok(!check({directAuthority:false}));
   assert.ok(!check({actorId:'b'}));
 });
+test('A3-07 RSVP descriptive copy_classes_json maps strictly to retention.mjs 5-state enum',async()=>{
+  const {mapRsvpCopyStatusToRetentionStates,buildPrivacyLifecycleManifest}=await import('../workers/application/privacy-lifecycle.mjs');
+  const raw=JSON.stringify({
+    original:{status:'deleted_in_primary_db',at:100},
+    derivative:{status:'no_rsvp_public_html_derivative',at:100},
+    cache:{status:'pending_verification',at:null},
+    log:{status:'pending_verification_no_pii_logged',at:null},
+    backup:{status:'protected_by_restore_tombstone_fence',at:100},
+  });
+  const mapped=mapRsvpCopyStatusToRetentionStates(raw);
+  assert.deepEqual(mapped,{
+    original:'deleted',derivative:'absent',cache:'pending-deletion',
+    log:'pending-deletion',backup:'backup-tombstoned',
+  });
+  const [rec]=buildPrivacyLifecycleManifest([{
+    recordId:'t1',tenantId:'a',service:'rsvp',actor:'owner-a',purpose:'attendance',
+    consentVersion:'v1',retentionTrigger:'consent_withdrawal',withdrawnAtMs:100,
+    accessRevokedAtMs:100,copyStates:mapped,recordedAtMs:100,
+  }]);
+  assert.equal(rec.copyStates.original,'deleted');
+  assert.equal(rec.copyStates.backup,'backup-tombstoned');
+  assert.equal(rec.complete,false);
+  assert.throws(()=>mapRsvpCopyStatusToRetentionStates({original:{status:'unknown'}}),RangeError);
+  assert.throws(()=>mapRsvpCopyStatusToRetentionStates(null),RangeError);
+});
