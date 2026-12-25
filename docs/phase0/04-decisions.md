@@ -10,8 +10,8 @@
 | P08, P10 / D04, D22 | Studio invoices client. Platform sells to purchaser. Paid infrastructure is permitted for justified bookings. Do not infer free-only use from earlier notes. | Prices, taxes, seller, plan allocation, overage authority and refunds |
 | P09, P11 / D10, D21 | Private by default. Use synthetic inputs. Separate event authorization, biometric clearance, participant eligibility and release. | Subject permissions, processors, residency, retention, rights, deletion and evaluation standards |
 | P12 / D09, D23 | Capture failure, disputed release, payment incident and access loss need separate support paths. | Operating hours, contacts, recovery targets, support terms |
-| D06 | Optional premium customer domains managed by Super Admin. | Verify entitlement, DNS, TLS and fallback before routing. |
-| D07, D14 | Per-invitation owner opt-in for RSVP and guest management. Default off. Keep ticket information separate. | Verify privacy and server enforcement. Ticket checkout and campaigns need separate approval. |
+| D06 | Customer custom domains remain unapproved. | Owner confirmation on scope and terms before entitlement, DNS, TLS or routing changes. |
+| D07, D14 | Keep the no-RSVP baseline. Show ticket information separately. | Owner confirmation on RSVP and guest management. Ticket checkout and campaigns need separate approval. |
 | D16, D19 | Personal signup cannot grant studio authority. A trial application can request review. Staff-provisioned workspace remains controlling. | Self-service sandbox, trial limits, purchase requirement and activation workflow |
 
 ## Architecture decisions
