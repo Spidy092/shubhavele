@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
 import { submitStudioTrialRequest, activateApprovedTrial, checkStudioSeatAllocation, CUSTOMER_SHARED_PREVIEW_LIMIT } from '../workers/application/studio-trials.mjs';
 import { test } from 'node:test';
 import { build } from 'esbuild';
@@ -14,32 +13,6 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQy9sHAAH4AUsjwV/pAAAAAElFTkSuQmCC', 'base64');
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const secondPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO41CMHAAOwAX3z2KkBAAAAAElFTkSuQmCC','base64');
-
-// Explicit DISPOSABLE integration overlay only. Main controller owns index.mjs;
-// no runtime router file is changed by this candidate. Red mode exercises the
-// actual unmodified entry. After the exact hunk is integrated, no overlay is used.
-const oldPreviewBlock="  const grant=await stmt(env,'SELECT g.*,r.snapshot FROM preview_grants g JOIN revisions r ON r.id=g.revision_id WHERE g.id=?',g[1]).first();\n  if(!grant||grant.revoked_at||grant.expires_at<=now())return missing();\n  if(identity.id!==grant.owner_id&&!(identity.membershipEmailVerified===true&&JSON.parse(grant.recipients).includes(identity.email.toLowerCase())))return missing();\n  if(g[2])return assetRefs(JSON.parse(grant.snapshot),true).includes(g[2])?readMedia(env,request,grant.invitation_id,g[2]):missing();\n  const prepared=await env.DRAFTS.get(grant.html_key);\n  if(!prepared)return asJSON({error:'preview_temporarily_unavailable'},503);\n  if(request.method==='HEAD')await prepared.body?.cancel();\n  return html(prepared.body,request);";
-const proposedPreviewBlock="  const material=await readSharedPreviewMaterial(env,request,{grantId:g[1],assetId:g[2]??null,identity,refreshIdentity:()=>resolveIdentity(request,env)});\n  if(material.state==='missing')return missing();\n  if(material.state==='unavailable')return asJSON({error:'preview_temporarily_unavailable'},503);\n  if(material.kind==='media')return new Response(material.body,{headers:{...headers,'Content-Type':material.mime,'Content-Length':String(material.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});\n  return html(material.body,request);";
-const mediaImport="import { boundedBody, imageInfo } from './media.mjs';";
-const adapterImport="import { readSharedPreviewMaterial } from './shared-preview-read.mjs';";
-const occurrences=(source,fragment)=>source.split(fragment).length-1;
-const previewIntegration={
-  name:'explicit-disposable-preview-adapter-integration',
-  setup(builder){
-    builder.onLoad({filter:/workers[\\/]application[\\/]index\.mjs$/},async args=>{
-      const source=await readFile(args.path,'utf8');
-      if(process.env.SHUBHAVELE_WAVE2_PREVIEW_UNWIRED==='1')return {contents:source,loader:'js',resolveDir:dirname(args.path)};
-      if(occurrences(source,proposedPreviewBlock)===1&&occurrences(source,adapterImport)===1&&occurrences(source,oldPreviewBlock)===0)
-        return {contents:source,loader:'js',resolveDir:dirname(args.path)};
-      if(occurrences(source,oldPreviewBlock)!==1||occurrences(source,mediaImport)!==1||
-         occurrences(source,adapterImport)!==0)throw new Error('Preview route changed; review controller integration hunk before testing');
-      const candidate=source.replace(mediaImport,mediaImport+'\n'+adapterImport)
-        .replace(oldPreviewBlock,proposedPreviewBlock);
-      return {contents:candidate,loader:'js',resolveDir:dirname(args.path)};
-    });
-  }
-};
-
 
 // Only the synthetic fixture owns the controlled clock and post-R2 delay.
 // The request flows through real application source, Better Auth and native D1/R2.
@@ -80,7 +53,7 @@ export default { async fetch(request,env,ctx) {
 }};
 `;
 
-test('D17 connected local preview lifecycle and in-flight R2 authority (explicit disposable integration overlay)',
+test('D17 connected local preview lifecycle and in-flight R2 authority',
   {timeout:120_000}, async t => {
   const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
     AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),
@@ -88,7 +61,7 @@ test('D17 connected local preview lifecycle and in-flight R2 authority (explicit
     SHARED_PREVIEW_POLICY:JSON.stringify({scope:'account',recipientVerification:'verified-email',ownerCounts:false,
       pendingReserves:true,replacements:false,clock:'issuance',replenish:false})};
   const {outputFiles}=await build({stdin:{contents:fixture,resolveDir:root},bundle:true,write:false,
-    platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*'],plugins:[previewIntegration]});
+    platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
   const gates=new Map(),outbound=[];
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[
     {name:'app-fixture',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
@@ -191,6 +164,19 @@ test('D17 connected local preview lifecycle and in-flight R2 authority (explicit
       return [one,two];
     }catch(error){one?.release();two?.release();throw error;}
   }
+
+  await t.test('ownership loss during a private write cannot issue a grant or spend a slot',async()=>{
+    const pending=await held('custody-write',left.path+'/previews','POST',owner.cookie,input('preview-custody-write'),true);
+    const transfer=(to,from)=>db.prepare('UPDATE invitations SET owner_id=? WHERE id=? AND owner_id=?')
+      .bind(to,left.row.id,from).run();
+    try{
+      assert.equal((await transfer(outsider.id,owner.id)).meta.changes,1);
+    }finally{pending.release();}
+    try{
+      const response=await pending.response;
+      assert.deepEqual([response.status,await count()],[404,0]);
+    }finally{await transfer(owner.id,outsider.id);}
+  });
 
   // A lost response and competing duplicate key have one exact result/credit.
   const duplicate=await heldPair(['duplicate-one',left.path+'/previews','POST',owner.cookie,input('preview-duplicate'),true],

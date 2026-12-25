@@ -1,5 +1,4 @@
-// D17 / REQ-023: narrow shared-preview read adapter. Integration requires the
-// controller-owned route hunk; this module does not mount a route or issue grants.
+// D17 / REQ-023: recheck private preview authority after object retrieval.
 import { getInvitationAssetIds } from '../shared/invitations.mjs';
 
 const query = `SELECT g.*,r.snapshot,m.storage_key AS media_key,
