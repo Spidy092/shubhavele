@@ -805,7 +805,7 @@ async function createInvite(event) {
   event.preventDefault();
   const owner=verifiedOwner();if(!owner||createInFlight||catalogueStatus!=='ready'||!createIntentAvailable)return;
   const sameOwner=()=>verifiedOwner()===owner;
-  let pending=pendingCreate(owner);
+  let pending=pendingCreate(owner), firstSend=false, firstNoWrite=false, postError=null;
   const templateId=pending?.templateId||plain(getForm(event.currentTarget).templateId);
   if(!pending&&!state.templates.some(t=>t.id===templateId))return;
   const createFocused=document.activeElement===$('create-submit');
@@ -816,10 +816,14 @@ async function createInvite(event) {
     if(!pending){
       pending={intentId:newCreateIntentId(),templateId};
       if(!persistCreate(owner,pending)){createNotice='A new draft was not started. This tab could not keep a retry reference. Enable browser session storage and try again.';return;}
+      firstSend=true;
     }
     // This new route cannot fall back to the legacy non-idempotent creation
     // endpoint. Partial deployments and network failures remain unresolved.
-    const result=unwrap(await api('/api/invitations/create-intent',{method:'POST',json:{templateId:pending.templateId,createIntentId:pending.intentId,expectedOwnerId:owner}}),'invitation');
+    let receipt;
+    try{receipt=await api('/api/invitations/create-intent',{method:'POST',json:{templateId:pending.templateId,createIntentId:pending.intentId,expectedOwnerId:owner}});}
+    catch(error){postError=error;throw error;}
+    const result=unwrap(receipt,'invitation');
     if(!sameOwner())return;
     const id=valueId(result);
     if(!id||result.createIntentId!==pending.intentId||result.templateId!==pending.templateId)throw new ApiError(502,{});
@@ -837,13 +841,24 @@ async function createInvite(event) {
     // this attempt. Only a receipt for the same stable intent resolves it.
     if(pending){const verified=await revalidateDashboardScope({renew:true});if(verified&&sameOwner()){try{await loadInvites();}catch{/* inline list retry */}}}
     if(!sameOwner())return;
-    const code=plain(error?.data?.error);
-    createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
+    const code=plain(error?.data?.error), data=error?.data;
+    const noWrite=error===postError&&error instanceof ApiError&&error.status===400&&
+      code==='create_intent_template_unavailable'&&data.noWrite===true&&data.ownerId===owner&&
+      data.templateId===pending?.templateId&&data.createIntentId===pending?.intentId;
+    if(noWrite&&firstSend){
+      // Only this tab's first send and an exact authenticated no-write receipt
+      // permit reselection. Never discard a transport-uncertain prior intent.
+      clearCreate(owner);firstNoWrite=true;
+      createNotice='That design is no longer available. No draft was started. Choose an available design.';
+      await loadCatalogue();
+    }else if(noWrite){
+      createNotice='That design is no longer available. An earlier draft attempt is still unconfirmed. This check did not start a draft; keep the retry reference and contact support if it cannot be recovered.';
+    }else createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
       ?'This draft attempt could not be confirmed. Sign in to the same verified account, then check it again.'
       :'This draft attempt could not be confirmed. Check and open the same draft to recover it; this will not start another.';
   }finally{
     createInFlight=false;
-    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();if(createFocused&&pendingCreate(owner)&&!$('create-submit').disabled&&(document.activeElement===document.body||document.activeElement===$('create-submit')))$('create-submit').focus({preventScroll:true});}
+    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();if(createFocused&&(document.activeElement===document.body||document.activeElement===$('create-submit'))){if(firstNoWrite&&!$('template-select').disabled)$('template-select').focus({preventScroll:true});else if(pendingCreate(owner)&&!$('create-submit').disabled)$('create-submit').focus({preventScroll:true});}}
     else {createNotice='';renderTemplateSelect();}
   }
 }
