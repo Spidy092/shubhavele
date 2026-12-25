@@ -428,7 +428,7 @@ function browser(){
  });
 }
 const js='('+browser.toString()+')();';
-export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false,bookingsOnly=false,directoryOnly=false,eventRecords=false){
+export function deskPage(request,path,enabled=false,albumEnabled=false,events=false,directory=false,quota=false,costing=false,studioAuth=false,bookingsOnly=false,directoryOnly=false,eventRecords=false,bookingManagers=false){
  const extra = (studioAuth?'<li><a href="/desk/sign-in/">Studio account</a></li>':'')
    +(enabled?'<li data-commercial-module="operations"><a href="/desk/operations/"'+(bookingsOnly?' aria-label="Bookings &amp; calendar"':'')+'>'+(bookingsOnly?'Bookings':'Studio access &amp; calendar')+'</a></li>':'')
    +(directory?'<li data-commercial-module="directory"><a href="/desk/directory/"'+(directoryOnly?' aria-label="Studio directory"':'')+'>'+(directoryOnly?'Directory':'Studio directory')+'</a></li>':'')
@@ -443,13 +443,14 @@ export function deskPage(request,path,enabled=false,albumEnabled=false,events=fa
   .replace('class="studio-product studio-office"','class="studio-product studio-office" data-mode="evaluation-bookings"')
   .replace('href="/desk/operations/">Bookings &amp; access','href="/desk/operations/" aria-label="Bookings &amp; calendar">Bookings')
   .replace('Bookings &amp; Studio access','Bookings &amp; calendar')
-  .replace('Schedule ceremonies, assign project access and manage bookings.','Schedule ceremonies for your private evaluation workspace. Use sample client and project details; only your account can schedule here.'):pair[1];
+  .replace('Schedule ceremonies, assign project access and manage bookings.','Schedule ceremonies for your private evaluation workspace. Use sample client and project details; only your account can schedule here.'):bookingManagers&&path==='/desk/operations/'?pair[1].replace('class="studio-product studio-office"','class="studio-product studio-office" data-booking-managers="enabled"'):pair[1];
 return new Response(contents,{headers:{'content-type':pair[0]+'; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}})}
 
 function studioOffice() {
   const $ = (id) => document.getElementById(id),
     root = $("office"),
-    status = $("message"),personal=document.body.dataset.mode==="evaluation-bookings";
+    status = $("message"),personal=document.body.dataset.mode==="evaluation-bookings",
+    bookingManagers=document.body.dataset.bookingManagers==="enabled"&&!personal;
   let studio = "",
     session,
     busy = false,
@@ -765,28 +766,39 @@ function studioOffice() {
     if(!studio){area.append(node("p","Choose a workspace to see its bookings."));return;}
     const base = "studios/" + encodeURIComponent(studio) + "/",
       grants = "assignments/" + encodeURIComponent(studio);
-    const [{ clients }, { projects }] = await Promise.all([
-      api(base + "clients"),
-      api(base + "projects"),
-    ]);
-    // Evaluation session is server-verified owner-only and singleton.
-    // The existing booking API rechecks its time-aware membership per read/write.
-    const staff = personal?{members:[{subject:session.subject}]}:await api(grants,undefined,"GET",true);
-    if (!staff || staff.access==="staff") {
-      area.append(node("p", "Open Gallery delivery for your Studio work."));
-      return;
+    // Restricted booking context precedes any ordinary owner client/project/team reads.
+    const bookingContext=bookingManagers?await api(base+"booking-context",undefined,"GET",true):null;
+    const manager=bookingContext?.role==="booking-manager";
+    if(bookingManagers){
+      document.querySelector(".studio-top h1").textContent=manager?"Bookings & calendar":"Bookings & Studio access";
+      document.querySelector(".studio-top p").textContent=manager?"Schedule ceremonies, assign photographers and manage bookings.":"Schedule ceremonies, assign project access and manage bookings.";
     }
-    area.innerHTML = `<div class="office-layout office-context-layout"><article id="office-projects"><div class="studio-section-head"><h2>Clients &amp; projects</h2><a id="office-open-gallery" class="studio-text-action" href="/desk/">Open gallery desk</a></div>
+    let clients=[],projects,staff;
+    if(manager){
+      if(!Array.isArray(bookingContext.projects)||!Array.isArray(bookingContext.members))throw Error("Refresh booking access.");
+      projects=bookingContext.projects;staff={members:bookingContext.members};
+    }else{
+      const [clientRows,projectRows]=await Promise.all([api(base+"clients"),api(base+"projects")]);
+      clients=clientRows.clients;projects=projectRows.projects;
+      // Evaluation session is server-verified owner-only and singleton.
+      // The existing booking API rechecks its time-aware membership per read/write.
+      staff=personal?{members:[{subject:session.subject}]}:await api(grants,undefined,"GET",true);
+      if(!staff||staff.access==="staff"){
+        area.append(node("p", "Open Gallery delivery for your Studio work."));
+        return;
+      }
+    }
+    const contextMarkup=manager?`<div class="office-layout office-context-layout"><article id="office-projects"><h2>Booking workspace</h2><p>Booking manager · Schedule ceremonies and assign photographers. The Studio owner manages project access and other Studio settings.</p><label>Booking project<select id="project"></select></label></article></div>`:`<div class="office-layout office-context-layout"><article id="office-projects"><div class="studio-section-head"><h2>Clients &amp; projects</h2><a id="office-open-gallery" class="studio-text-action" href="/desk/">Open gallery desk</a></div>
     <div class="office-form-grid"><label>Client<select id="client"></select></label><label>Project<select id="project"></select></label></div>
     <div class="office-form-grid"><form id="newclient"><label>New client<input name="name" required maxlength="160"></label><button class="studio-secondary">Add client</button></form>
     <form id="newproject"><label>New project<input name="name" required maxlength="160"></label><button class="studio-secondary">Add project</button></form></div>
     <form id="rename"><label>Client display name<input name="name" required maxlength="160"></label><button class="studio-secondary">Rename client</button></form></article>
     <article id="crew"><h2>Project team</h2><p>Invite an approved, verified account to view the selected project. Invitations expire after 24 hours.</p>
-    <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>
-    <div class="office-layout office-calendar-layout"><article><div class="studio-section-head"><h2>Calendar</h2><button id="new" type="button">New ceremony</button></div>
+    <form id="invite"><label>Account ID<input name="recipient" required maxlength="300"></label><button>Invite to project</button></form><div id="people"></div></article></div>`;
+    area.innerHTML=contextMarkup+`<div class="office-layout office-calendar-layout"><article><div class="studio-section-head"><h2>Calendar</h2><button id="new" type="button">New ceremony</button></div>
     <p class="studio-hint">Select a period in this device’s time zone. Each booking shows its event time zone.</p>
     <div class="office-form-grid"><label>View<select id="range"><option value="month">Monthly</option><option value="week">Week from date</option><option value="day">Daily</option><option value="upcoming">Next 90 days</option></select></label><label id="date-row" hidden>Start date<input id="date" type="date"></label><label id="month-row">Month<input id="month" type="month" required></label></div>
-    <form id="calendar-search" class="office-form-grid"><label>Search ceremonies, projects or clients<input type="search" id="search" maxlength="160"></label>
+    <form id="calendar-search" class="office-form-grid"><label>${manager?"Search ceremonies or projects":"Search ceremonies, projects or clients"}<input type="search" id="search" maxlength="160"></label>
     <label>Booking status<select id="booking-state"><option value="">All statuses</option><option value="enquiry">Enquiry</option><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="delivered">Delivered</option></select></label>
     <button class="studio-secondary">Search bookings</button></form><div id="agenda" aria-label="Bookings"></div>
     <button id="more" class="studio-secondary" hidden type="button">More ceremonies</button></article><article id="editor" aria-label="Booking editor"></article></div>`;
@@ -798,13 +810,18 @@ function studioOffice() {
     const client = $("client"),
       project = $("project");
     function contextSummary(){
-      const c=clients.find(x=>x.id===client.value),p=projects.find(x=>x.id===project.value);
+      const p=projects.find(x=>x.id===project.value);
+      if(manager){
+        $("office-scope-summary").textContent=p?p.name:"Choose a booking project.";
+        area.dataset.hasProjects=String(projects.length>0);$("new").disabled=!projects.length;return;
+      }
+      const c=clients.find(x=>x.id===client.value);
       $("office-scope-summary").textContent=c?(p?c.name+" · "+p.name:c.name+" · Choose a project."):"Choose a client and project.";
       $("office-open-gallery").href="/desk/?"+new URLSearchParams({studio,...(c?{client:c.id}:{}),...(p?{project:p.id}:{})});
       area.dataset.hasProjects=String(projects.length>0);$("new").disabled=!projects.length;
     }
     function people() {
-      contextSummary();if(personal)return;
+      contextSummary();if(personal||manager)return;
       $("invite").querySelector("button").disabled=!project.value;
       $("people").replaceChildren();
       const rows=staff.assignments.filter(x=>x.projectId===project.value);
@@ -831,6 +848,7 @@ function studioOffice() {
       }
     }
     function pick(wanted,forceChoice=false) {
+      if(manager){select("project",projects,wanted,forceChoice);contextSummary();return;}
       select("project",projects.filter(p=>p.clientId===client.value),wanted,forceChoice);
       if(!personal)$("invite").reset();
       people();
@@ -846,6 +864,7 @@ function studioOffice() {
         act(() => fn(Object.fromEntries(new FormData($(id)))));
       };
     }
+    if(!manager){
     submit("newclient", async (body) => {
       const row = await api(base + "clients", body);
       clients.push(row);
@@ -881,10 +900,42 @@ function studioOffice() {
       return "Invitation available in the recipient’s Studio desk.";
     });
     select("client", clients,scope?.client,!!scope);
-    pick(scope?.project,!!scope);
-    const scopeChanged=!!scope&&((scope.client&&client.value!==scope.client)||(scope.project&&project.value!==scope.project));
     client.onchange = () => pick();
-    project.onchange = () => {people();if(!personal)$("invite").reset();};
+    }
+    pick(scope?.project,!!scope);
+    const scopeChanged=!!scope&&((!manager&&scope.client&&client.value!==scope.client)||(scope.project&&project.value!==scope.project));
+    project.onchange = () => {people();if(!personal&&!manager)$("invite").reset();};
+    if(bookingContext?.role==="owner"&&!manager&&!personal){
+      const panel=node("section","");panel.id="booking-manager-designations";$("crew").append(panel);
+      const designationPath=base+"booking-manager-designations";
+      async function showDesignations(){
+        const result=await api(designationPath);
+        if(!Array.isArray(result?.records))throw Error("Refresh booking manager access.");
+        if(!panel.isConnected)return;
+        panel.replaceChildren(node("h3","Booking managers"),node("p","Approve booking-specific access for an active Studio member. Access loss requires fresh approval. This does not grant project administration or payment access."));
+        const active=staff.members.map(m=>m.subject).filter(subject=>subject!==session.subject);
+        const subjects=[...new Set([...active,...result.records.map(r=>r.subject)])];
+        if(!subjects.length)panel.append(node("p","No other active Studio members."));
+        for(const subject of subjects){
+          const record=result.records.find(r=>r.subject===subject),approved=record?.recordedState==="approved";
+          const row=node("div","");panel.append(row);
+          row.append(node("p",subject+" · "+(approved?"Approved for bookings":record?.recordedState==="invalidated"?"Access lost — fresh approval required":record?.recordedState==="revoked"?"Booking access revoked":"Not approved for bookings")));
+          if(!active.includes(subject))continue;
+          const state=approved?"revoked":"approved",verb=approved?"Revoke":"Approve";
+          button(row,verb+" booking manager · "+subject,async()=>{
+            if(!confirm(verb+" booking-specific access for "+subject+"?"))return "Booking manager designation unchanged.";
+            const saved=await api(designationPath,{subject,state,expectedRevision:record?.revision||0});
+            if(saved?.subject!==subject||saved?.recordedState!==state||saved?.revision!==(record?.revision||0)+1)
+              throw Error("Booking manager designation could not be confirmed. Refresh access.");
+            panel.replaceChildren(node("h3","Booking manager designation confirmed"),node("p","Updating designation status…"));
+            const message=approved?"Booking manager access revoked.":"Booking manager access approved.";
+            try{await showDesignations();}catch{return message+" Refresh access before another designation change.";}
+            return message;
+          });
+        }
+      }
+      await showDesignations();
+    }
     const month = $("month"),
       agenda = $("agenda"),
       editor = $("editor");
@@ -1018,14 +1069,14 @@ function studioOffice() {
           const receipt=await api(path,undefined,"GET",fresh);
           if(fresh&&receipt===null){
             // The 404 is ambiguous: the fresh local key may be absent, or authority may have been lost.
-            // Retain only user-entered data after fresh owner-only and exact project checks. Never infer that no write occurred.
+            // Retain only user-entered data after fresh booking authority and exact project checks. Never infer that no write occurred.
             try {
               if(!stillCurrent())throw unconfirmed();
               const params=new URLSearchParams({from:String(body.starts),to:String(body.ends)});
-              const ownerRows=await api(base+"bookings?"+params);
-              if(!Array.isArray(ownerRows)||!stillCurrent())throw unconfirmed();
-              const currentProjects=await api(base+"projects");
-              if(!Array.isArray(currentProjects?.projects)||!currentProjects.projects.some(p=>p?.id===body.projectId)||!stillCurrent())throw unconfirmed();
+              const authorizedRows=await api(base+"bookings?"+params);
+              if(!Array.isArray(authorizedRows)||!stillCurrent())throw unconfirmed();
+              const currentProjects=await api(base+(manager?"booking-context":"projects"));
+              if((manager&&currentProjects?.role!=="booking-manager")||!Array.isArray(currentProjects?.projects)||!currentProjects.projects.some(p=>p?.id===body.projectId)||!stillCurrent())throw unconfirmed();
             } catch {
               if(receiptEpoch===epoch){root.replaceChildren();bookingDirty=()=>false;}
               throw Error("Booking access could not be reverified. Refresh access.");
@@ -1083,8 +1134,8 @@ function studioOffice() {
         node("h2", row ? row.details.ceremony : "New ceremony"),
       );
       if (!projects.length) {
-        editor.append(node("p", "Create a client and project first."));
-        const setup=node("a","Create a client or project");setup.href="#office-projects";setup.className="studio-text-action";editor.append(setup);
+        editor.append(node("p", manager?"Ask the Studio owner to create a booking project.":"Create a client and project first."));
+        if(!manager){const setup=node("a","Create a client or project");setup.href="#office-projects";setup.className="studio-text-action";editor.append(setup);}
         return;
       }
       if (row && ["cancelled", "delivered"].includes(row.state)) {
@@ -1140,7 +1191,7 @@ function studioOffice() {
       for (const p of projects)
         fields.projectId.add(
           new Option(
-            p.name + " · " + clients.find((c) => c.id === p.clientId)?.name,
+            manager?p.name:p.name + " · " + clients.find((c) => c.id === p.clientId)?.name,
             p.id,
           ),
         );
@@ -1188,7 +1239,7 @@ function studioOffice() {
             return refreshAfterBooking(saved,"Booking cancelled.");
           },
         );
-        if (row.state === "confirmed")
+        if (!manager&&row.state === "confirmed")
           button(editor, "Mark delivered", async () => {
             if (!confirm("Record delivery and close this booking?")) return;
             const saved=await saveBooking({

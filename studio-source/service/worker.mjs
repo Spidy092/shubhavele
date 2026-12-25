@@ -656,6 +656,11 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         if(albums && request.method==="GET"){const page=albums.page(url.pathname);if(page)return page;}
         const events = env?.STUDIO_GUEST_PILOT==="enabled" && guestPilot;
         if(events && request.method==="GET"){const page=events.page(url.pathname);if(page)return page;}
+        // Explicit review gate; no manager role in owner evaluation or other restricted modes.
+        const bookingManagersEnabled=env?.STUDIO_BOOKING_MANAGERS==='enabled'&&env.STUDIO_BOOKINGS==='enabled'
+          &&env.STUDIO_OPERATIONS==='enabled'&&env.STUDIO_REQUESTS==='enabled'
+          &&env.STUDIO_EVALUATION_BOOKINGS_SCOPE!=='enabled'&&env.STUDIO_EVALUATION_DIRECTORY_SCOPE!=='enabled'
+          &&env.STUDIO_EVALUATION_EVENT_RECORDS_SCOPE!=='enabled';
         const studioAuth = !!signInPage && env?.STUDIO_AUTH_UI==='enabled' && url.origin===env.AUTH_ORIGIN && !!env?.IDENTITY?.fetch;
         const bookingsOnly=env?.STUDIO_EVALUATION_BOOKINGS_SCOPE==='enabled'&&env.STUDIO_BOOKINGS==='enabled';
         const directoryOnly=env?.STUDIO_EVALUATION_DIRECTORY_SCOPE==='enabled'&&!!directory;
@@ -663,7 +668,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         const officeEnabled = bookingsOnly || (env?.STUDIO_OPERATIONS==='enabled' && env.STUDIO_REQUESTS==='enabled' && env.STUDIO_BOOKINGS==='enabled');
         const signIn = signInPage?.(request,url.pathname,studioAuth,{operations:officeEnabled,bookingsOnly,directoryOnly,directory:!!directory,events:!!events||evaluationEvents,eventRecords:evaluationEvents,costing:!!costing});
         if(signIn)return signIn;
-        const recipientPage=activationPage(request,url.pathname,studioAuth)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,officeEnabled,!!env?.ALBUM_UI?.fetch,!!events||evaluationEvents,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing,studioAuth,bookingsOnly,directoryOnly,evaluationEvents); if(recipientPage)return recipientPage;
+        const recipientPage=activationPage(request,url.pathname,studioAuth)||reviewPage(request,url.pathname)||deskPage(request,url.pathname,officeEnabled,!!env?.ALBUM_UI?.fetch,!!events||evaluationEvents,!!directory,env?.STUDIO_PROOF_ALLOWANCE==="enabled",!!costing,studioAuth,bookingsOnly,directoryOnly,evaluationEvents,bookingManagersEnabled); if(recipientPage)return recipientPage;
         const parts = routeParts(url.pathname);
         const method = request.method;
         if (parts[0] !== 'api') notFound();
@@ -724,11 +729,6 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
           }
           notFound();
         }
-        // Explicit review gate; no manager role in owner evaluation or other restricted modes.
-        const bookingManagersEnabled=env.STUDIO_BOOKING_MANAGERS==='enabled'&&env.STUDIO_BOOKINGS==='enabled'
-          &&env.STUDIO_OPERATIONS==='enabled'&&env.STUDIO_REQUESTS==='enabled'
-          &&env.STUDIO_EVALUATION_BOOKINGS_SCOPE!=='enabled'&&env.STUDIO_EVALUATION_DIRECTORY_SCOPE!=='enabled'
-          &&env.STUDIO_EVALUATION_EVENT_RECORDS_SCOPE!=='enabled';
         if(bookingManagersEnabled&&parts[1]==='studios'&&parts.length===4&&
           (parts[3]==='booking-manager-designations'||parts[3]==='booking-context')){
           const managerApi=await import('./booking-manager-api.mjs');
