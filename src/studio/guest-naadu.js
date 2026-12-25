@@ -82,7 +82,7 @@ function start(){
     clearLocalPhotos();photoStatus.textContent='Sample photos discarded.';photoInput.focus();
   });
   window.addEventListener('pagehide',clearLocalPhotos);
-  let storage, view=null, draft=empty(), busy=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
+  let storage, view=null, draft=empty(), busy=false, discarding=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
   let pendingMasked=false,sessionSuspended=false,sessionProbe=0;
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
   const panelOwner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
@@ -145,7 +145,7 @@ function start(){
     if(mismatch)maskPendingDraft();
     locked=busy||conflict||Boolean(view?.pending)||Boolean(saved);
     flag('guest-fields',locked);flag('guest-section-fields',locked);flag('guest-ceremony-fields',locked);
-    submit.disabled=mismatch||Boolean(saved);
+    submit.disabled=discarding||mismatch||Boolean(saved);
     discard.disabled=locked||!view;
     add.disabled=draft.sections.length>=32;
     signIn.hidden=root.dataset.sessionState!=='signed-out';
@@ -291,11 +291,21 @@ function start(){
     catch{alert('Check your event details before opening the preview.');}
   });
   discard.addEventListener('click',async()=>{
-    if(discard.disabled||!confirm('Discard this draft from this browser?'))return;
-    clearLocalPhotos();
-    await sequence;
-    try{await tx(()=>{const current=read();if(!same(current,view)||current?.pending)fail('concurrent');storage.removeItem(key);});hydrate();alert();}
-    catch{alert('The draft changed. Reload and check it before discarding.');}
+    if(discard.disabled||busy||!confirm('Discard this draft from this browser?'))return;
+    // Keep the confirmed draft stable until its storage transaction returns.
+    // A new edit queued during a held Web Lock could otherwise be saved after
+    // the visible editor was cleared, resurrecting the local draft on reload.
+    busy=true;discarding=true;controls();clearLocalPhotos();note('Discarding local draft…');
+    try{
+      await sequence;
+      note('Discarding local draft…');
+      await tx(()=>{const current=read();if(!same(current,view)||current?.pending)fail('concurrent');storage.removeItem(key);});
+      hydrate();alert();
+    }catch(e){
+      if(e.message==='concurrent'){conflict=unsaved=true;note('Draft changed in another tab');}
+      else note('Local draft was not discarded');
+      alert('The draft changed. Reload and check it before discarding.');
+    }finally{discarding=false;busy=false;controls();}
   });
   signIn.addEventListener('click',async()=>{
     await sequence;
