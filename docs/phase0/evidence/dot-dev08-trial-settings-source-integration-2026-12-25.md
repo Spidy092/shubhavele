@@ -1,0 +1,17 @@
+# DEV-08 · configurable trial-limits settings integration (source-only)
+
+25 December 2026 UTC. Preserved parent [#117](https://github.com/Spidy092/shubhavele/pull/117) exact `0381c8fe7ce1753a5ab9042cf2a9461627a906fa`; current merged main at reservation `eb31d6998eeb2652622494329ec813f5034c5e8b`. [Coordination reservation](https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8064115983) and [owner pilot decision](https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8063982638). This intentionally stacks on #117; do not take its changes twice or overwrite that branch.
+
+## Verified configuration gap and correction
+
+Existing business settings already define trial enable, duration, and storage in bytes, but only a separate generic Studio default seat limit. The source has no distinct trial-specific seat, project, or photo limit keys. Owner confirmed configurable engineering pilot inputs: 7 days, 1,000,000,000 bytes (decimal GB), 100 photos, 1 seat, 1 project. These are controlled test inputs, not production defaults or authority to activate.
+
+Add the three distinct nullable positive-safe-integer keys `studio.trial_seat_limit`, `studio.trial_project_limit`, `studio.trial_photo_limit` to the existing settings data validators and fresh-install source seed. All remain null; trial stays disabled, existing generic seat limit and duration/storage seed remain unset. Existing language correction, approval path, scope checks, credential handling, version history, audit and migration trigger content are unchanged. No arbitrary new commercial cap. Direct no-runtime pure test checks the key definitions and unset seed text; independently checked the existing positive-integer helper.
+
+## Verification and limitations
+
+Independent K inspected exact head `42b6485fc4866e57488d0b3b44fb014a6f06cb47` and exact parent. Removing just the three added validator lines restores the exact parent's file; removing just three seed rows restores the exact parent migration. Existing authorization/locale/trigger content is byte-identical. On Node 24.24.0, exact test on parent failed expected missing key (0/1, 0.735s); exact candidate passed **3/3** (0 failure/skip/cancel, 0.803s). Test is deliberately data-only and does not import/run the private service, execute migration, create accounts, activate trials, or grant permissions.
+
+Agent 4's latest continuity receipt explicitly says `0004_business_settings.sql` merged as source only and no #95 schema activation was applied in that handoff. This candidate modifies fresh-install source only. **Do not apply/replay this changed migration on an environment where 0004 is already applied.** Confirm live/local migration history and use a separately reviewed migration plan for any already-applied database; preserve the existing revision fence. No provider or D1 mutations performed.
+
+Remaining DEV-08 integration: actual dedicated team approval workflow and trusted settings projection; persist approved duration/storage/seats/projects/photo configuration revision with explicit bytes/MB conversion; enforce project/photo/seat/byte/time limits through existing authorized application operations; confirm paid one-use activation remains separate; current source-only trial helper is not a mounted entitlement. Actual production, verified purchase/identity, converted trial continuity and full acceptance remain open. Rollback by omitting the stacked incremental validator/seed/test/evidence changes before promotion; no data to unwind.
