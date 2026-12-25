@@ -22,11 +22,12 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
   const ring = showcase.querySelector<HTMLElement>('[data-showcase-ring]');
   const controls = showcase.querySelector<HTMLElement>('[data-showcase-controls]');
   const status = showcase.querySelector<HTMLElement>('[data-showcase-status]');
+  const motionBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-motion]');
   const prevBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-prev]');
   const nextBtn = showcase.querySelector<HTMLButtonElement>('[data-showcase-next]');
   const cards = [...showcase.querySelectorAll<HTMLElement>('[data-showcase-card]')];
 
-  if (!stage || !ring || !controls || !status || !prevBtn || !nextBtn || cards.length < 2) {
+  if (!stage || !ring || !controls || !status || !motionBtn || !prevBtn || !nextBtn || cards.length < 2) {
     return;
   }
 
@@ -44,7 +45,9 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
   let isFocusedWithin = false;
   let isDragging = false;
   let isPaused = false;
+  let isUserPaused = false;
   let resumeTimer = 0;
+  let stopStaticFocusReveal: (() => void) | null = null;
 
   let animatingStep = false;
   let targetStep = 0;
@@ -100,7 +103,17 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     }, RESUME_DELAY_MS);
   };
 
+  const setManualStatus = (manual: boolean) => {
+    const mode = manual ? 'polite' : 'off';
+    if (status.getAttribute('aria-live') !== mode) status.setAttribute('aria-live', mode);
+  };
+
+  const syncMotionControl = () => {
+    motionBtn.textContent = isUserPaused ? 'Play rotation' : 'Pause rotation';
+  };
+
   const startStepTo = (nextStep: number) => {
+    setManualStatus(true);
     targetStep = nextStep;
     stepStartAngle = ringAngle;
     stepTargetAngle = -targetStep * stepDeg;
@@ -128,7 +141,8 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
         animatingStep = false;
       }
       renderAngle();
-    } else if (!isHovered && !isFocusedWithin && !isDragging && !isPaused) {
+    } else if (!isUserPaused && !isHovered && !isFocusedWithin && !isDragging && !isPaused) {
+      setManualStatus(false);
       ringAngle += autoDegPerSec * dt;
       renderAngle();
     }
@@ -138,9 +152,14 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
 
   const activate = () => {
     if (active) return;
+    stopStaticFocusReveal?.();
     active = true;
     showcase.classList.add('carousel-active');
     controls.hidden = false;
+    motionBtn.hidden = false;
+    syncMotionControl();
+    setManualStatus(false);
+    isFocusedWithin = stage.contains(document.activeElement) || controls.contains(document.activeElement);
     lastTime = 0;
     updateRadius();
     renderAngle();
@@ -161,11 +180,64 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     isDragging = false;
     isPaused = false;
     animatingStep = false;
+    const focused = document.activeElement;
+    const focusWillBeHidden = motionBtn === focused || controls.contains(focused);
+    const focusCard = focusWillBeHidden ? cards[currentFront] : cards.find(card => card.contains(focused));
     showcase.classList.remove('carousel-active', 'is-dragging');
     controls.hidden = true;
+    motionBtn.hidden = true;
+    setManualStatus(false);
     ring.style.removeProperty('--ring-angle');
     ring.style.removeProperty('--ring-r');
+    if (focusCard) {
+      if (focusWillBeHidden) focusCard.focus({ preventScroll: true });
+      // The mobile ring can expand across multiple layouts when changed to a
+      // static grid (including delayed images). Keep only the focused card in
+      // view while that layout settles; stop on any new visitor navigation.
+      stopStaticFocusReveal?.();
+      const inputEvents = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'pagehide'] as const;
+      const stop = () => {
+        revealObserver.disconnect();
+        focusCard.removeEventListener('focusout', stop);
+        for (const type of inputEvents) window.removeEventListener(type, stop);
+        if (stopStaticFocusReveal === stop) stopStaticFocusReveal = null;
+      };
+      const reveal = () => {
+        if (active || !reducedMotionQuery.matches || !focusCard.contains(document.activeElement)) {
+          stop();
+          return;
+        }
+        const rect = focusCard.getBoundingClientRect();
+        if (rect.top < 6 || rect.bottom > innerHeight - 6) {
+          const inset = Math.max(8, (innerHeight - rect.height) / 2);
+          window.scrollTo({ top: window.scrollY + rect.top - inset, behavior: 'instant' });
+        }
+      };
+      const revealObserver = new ResizeObserver(reveal);
+      stopStaticFocusReveal = stop;
+      focusCard.addEventListener('focusout', stop, { once: true });
+      for (const type of inputEvents) window.addEventListener(type, stop, { once: true, passive: true });
+      revealObserver.observe(ring);
+      revealObserver.observe(focusCard);
+    }
   };
+
+  motionBtn.addEventListener('click', () => {
+    if (!active) return;
+    isUserPaused = !isUserPaused;
+    clearResumeTimer();
+    isPaused = false;
+    syncMotionControl();
+    setManualStatus(isUserPaused);
+  });
+  // Stop on keyboard entry until a visitor explicitly requests rotation again.
+  // Pointer clicks retain their existing transient hover/step behavior.
+  showcase.addEventListener('focusin', (event) => {
+    if (!active || !(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
+    isUserPaused = true;
+    syncMotionControl();
+    setManualStatus(true);
+  });
 
   prevBtn.addEventListener('click', () => stepBy(-1));
   nextBtn.addEventListener('click', () => stepBy(1));
@@ -209,6 +281,21 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     }
   });
 
+  // Keep automatic motion still while a keyboard user operates either arrow.
+  controls.addEventListener('focusin', () => {
+    if (!active) return;
+    isFocusedWithin = true;
+    clearResumeTimer();
+  });
+  controls.addEventListener('focusout', (event) => {
+    if (!active) return;
+    const nextTarget = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!nextTarget || (!controls.contains(nextTarget) && !stage.contains(nextTarget))) {
+      isFocusedWithin = false;
+      scheduleResume();
+    }
+  });
+
   stage.addEventListener('pointerdown', (event) => {
     if (!active) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -228,6 +315,7 @@ function initShowcaseCarousel(showcase: HTMLElement): void {
     if (!isDragging) {
       if (Math.abs(dx) > DRAG_THRESHOLD_PX && Math.abs(dx) >= Math.abs(dy)) {
         isDragging = true;
+        setManualStatus(true);
         dragMoved = Math.abs(dx);
         clearResumeTimer();
         showcase.classList.add('is-dragging');

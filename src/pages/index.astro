@@ -71,6 +71,7 @@ const categories = templates.filter(
               </>
             ))}{' — in one turning ring.'}
           </p>
+          <button type="button" class="showcase-arrow" data-showcase-motion hidden>Pause rotation</button>
         </div>
         <div class="showcase-stage" data-showcase-stage>
           <div class="showcase-ring wrap" data-showcase-ring data-front-index="0" style={`--ring-count: ${templates.length}`}>
@@ -118,7 +119,7 @@ const categories = templates.filter(
                 </svg>
               </button>
             </div>
-            <p class="showcase-status" aria-live="polite" data-showcase-status>{`Showing ${templates[0]?.name ?? 'Mysuru Royal'} — 1 of ${templates.length}`}</p>
+            <p class="showcase-status" aria-live="off" data-showcase-status>{`Showing ${templates[0]?.name ?? 'Mysuru Royal'} — 1 of ${templates.length}`}</p>
           </div>
           <a class="showcase-browse" href="#collection">Browse All Templates</a>
         </div>
