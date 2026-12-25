@@ -1,19 +1,44 @@
 # Shubhavele engineering handover | 25 December 2026 IST
 
-Resume without the previous chat. Snapshot of [main 37c710e50f](https://github.com/Spidy092/shubhavele/tree/37c710e50f64b8fa36dee9743ac156d988930883) and open PRs at collection time. Refresh remote state first. This handoff records decisions and evidence. It grants no new credentials, spend or release permissions.
+Resume without the original chat. [Source baseline](https://github.com/Spidy092/shubhavele/tree/c6976d46a3835fe546dd0a6bca7027057207be85) `c6976d46a3835fe546dd0a6bca7027057207be85`. This is a dated GitHub inventory. Refresh PRs, grants and provider state before acting. No new spending, credentials, deployment or access rights are granted here.
 
-## Update after snapshot — read first
+## Read first
 
-Start with the [Agent 4 continuity update](docs/agents/agent-4/continuity-2026-12-25.md) for the latest verified production versions, backups, rollback, branch inventory and local-source archive. PRs #98 and #93 merged. The 60 former owner-wait tickets are now in engineering review. PRs #95, #97, #99 and #101 are merged source-only. The older snapshots below are historical.
+Start with the [final preservation and fresh-clone recovery check](docs/agents/agent-4/final-preservation-2026-12-25.md), including the current archive locations and audited exceptions.
 
-[PR #100](https://github.com/Spidy092/shubhavele/pull/100) merged at 6c2f885372a7c909c21d953a45b9b50e9329bcbe while this handover was being written. **Both approvals are on main.** All 16 directions cover 139 requirements. Main deliberately retains 60 owner-wait rows for individual review. Treat #98 as a proposed triage diff only. Do not duplicate approval log entries or bulk-replace main with that branch. Preserve #100 preflight guidance and #93 evidence. Review each row against the actual remaining dependency and update the queue with evidence.
-[PR #101](https://github.com/Spidy092/shubhavele/pull/101) opened for D09 support, D13 handover, D15 branding and D17/D19 Studio trials at 665c32cafc660087c5e190b71945a361d142e5c8. Check before implementing overlapping work.
+- [#102](https://github.com/Spidy092/shubhavele/pull/102) and [#104](https://github.com/Spidy092/shubhavele/pull/104) merged. Read [Agent 4 recovery instructions](docs/agents/agent-4/continuity-2026-12-25.md) for binding inventory, D1 restore and rollback steps, and the [sanitized local snapshot archive](https://github.com/Spidy092/shubhavele/tree/6220fccac42e0fe4bc5240787b70b5e731e17b56/continuity/local-snapshots). The archive is historical, not a checkout to deploy. Earlier branch and PR exports are snapshots.
+- [#100](https://github.com/Spidy092/shubhavele/pull/100) restored D06 and D07 after #94. All 16 directions cover 139 unique requirements. [#98](https://github.com/Spidy092/shubhavele/pull/98) moved all 60 owner waits to review. [#93](https://github.com/Spidy092/shubhavele/pull/93) refreshed 67 evidence fields. All three merged. Preserve the [domain and RSVP preflight](docs/phase0/d06-d07-production-preflight.md).
+- Merged development batches: [#95](https://github.com/Spidy092/shubhavele/pull/95) settings and grace period, [#97](https://github.com/Spidy092/shubhavele/pull/97) languages and retention, [#99](https://github.com/Spidy092/shubhavele/pull/99) domain ledger and RSVP, [#101](https://github.com/Spidy092/shubhavele/pull/101) support, handover, branding and trials. Verify runtime wiring separately. Do not treat a merged module as a live feature.
+- Latest recorded provider readback in #104 lists password and Google capabilities enabled, signed-out /admin/ and /api/session denied with 401, and Studio sign-in/health reachable. This supersedes older capability observations below. Verify OAuth end to end, enrolled MFA, operator scopes, authorized workspace and private media before claiming acceptance. No new cloud check in this documentation pass.
+
+## Agent 3 evidence outside main
+
+Two QA commits remain outside this baseline on `agent3/quality-integration`. Review the [comparison](https://github.com/Spidy092/shubhavele/compare/c6976d46a3835fe546dd0a6bca7027057207be85...03fc7fca55920846872606f0bd6e92b461424c10) and reconcile the six files by ID against current main. Preserve newer findings. Avoid wholesale replacement from this older branch.
+
+- [defects.csv](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/docs/agents/agent-3/defects.csv)
+- [reconciliation-2026-12-25.md](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/docs/agents/agent-3/reconciliation-2026-12-25.md)
+- [review-60-classification.csv](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/docs/agents/agent-3/review-60-classification.csv)
+- [review-60-classification.md](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/docs/agents/agent-3/review-60-classification.md)
+- [template-approval-records-37.md](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/docs/agents/agent-3/template-approval-records-37.md)
+- [quality-dashboard.html](https://github.com/Spidy092/shubhavele/blob/03fc7fca55920846872606f0bd6e92b461424c10/qa/agent-3/reports/quality-dashboard.html)
+
+All 60 distinct classification IDs match the 60 main review rows. Agent 3 recorded 53 awaiting integration, 3 in progress, 1 awaiting testing and 3 technically blocked (DEV-28, LIVE-01, LIVE-07). These are earlier assessments. Re-evaluate against the merged batches before changing delivery states. No acceptance implied. All 37 design records remain pending review in this snapshot. The report pins 29 editable/publishable and records 9 viewport checks per design. Check rights, fluent copy, print and accessibility separately.
+
+Retest A3-DEF-016 and open A3-DEF-021 (/review/* routing) and A3-DEF-022 (Google pilot gate). Compare #104 with older QA before changing any route or closing defects. Preserve denial for private links. Do not assume a working OAuth journey from a capability flag.
+
+To retrieve the exact QA snapshot in an authorized clone:
+
+```sh
+git fetch origin agent3/quality-integration
+git show 03fc7fca55920846872606f0bd6e92b461424c10:docs/agents/agent-3/review-60-classification.md
+git diff --stat c6976d46a3835fe546dd0a6bca7027057207be85...03fc7fca55920846872606f0bd6e92b461424c10
+```
 
 ## First session
 
 1. Read [AGENTS.md](AGENTS.md), [engineering map](docs/phase0/README.md), [agent protocol](docs/phase0/01-agents.md), [status history](docs/PROJECT-STATUS.md) and the assigned ticket. Preserve uncommitted work. Run in a clean authorized checkout. Use a separate worktree per agent.
 2. Check git status, fetch remote refs and compare the live PR heads, base and file diffs. Check automatic Pages and Worker deployment triggers before pushing. Never force push, delete another agent's work or merge all historical branches.
-3. Use #100 as the decision baseline. [#94](https://github.com/Spidy092/shubhavele/pull/94) merged a revision that omitted D06 and D07. The owner explicitly approved BOTH recommendations. [#98](https://github.com/Spidy092/shubhavele/pull/98) restores them and requeues 60 rows for review. Its contracts check passed at snapshot. Check current merge status before editing. Retain #93 evidence updates by requirement ID, not CSV line number. Verify all fields survive either merge order.
+3. Check the merged decision log and work register. Review the remaining engineering and release dependencies individually.
 4. Review the PR inventory below before writing code. Do not duplicate an existing change. Freeze an exact integrated revision for QA. Never infer deployed behavior from a branch name, receipt date, build, or a successful HTTP response alone.
 5. After every batch push the scoped branch, record SHA, PR, remaining blockers, exact test results and next action. Check remote SHA matches local HEAD. Never rely on a /tmp file or chat-only handoff. If an agent runs out of tokens, transfer ownership explicitly. Never wait on an inactive agent when independent work is available.
 
@@ -24,7 +49,7 @@ git rev-parse origin/main
 git log -8 --oneline origin/main
 git branch -r --no-merged origin/main
 gh pr list --state open --limit 100
-gh pr view 98 --json state,headRefOid,baseRefName,mergeable,statusCheckRollup
+gh pr view 103 --json state,headRefOid,baseRefName,mergeable,statusCheckRollup
 ```
 
 Use the GitHub connector if gh is unavailable. Keep private media, credentials, verification links, inbox contents, personal identity, MFA seeds, raw backups and secrets out of Git, chat and logs. Reauthorize the repository and provider accounts through their own sign-in flows when changing subscriptions or machines. A Git clone does not restore Cloudflare data, secret values, account grants or unsaved local work.
@@ -42,7 +67,7 @@ Use the GitHub connector if gh is unavailable. Keep private media, credentials, 
 
 At the pinned main revision: 171 original requirements, 153 locally partial, 18 pending, all 171 acceptance open. 8 of 129 scenarios recorded passed, 121 not run. The older audit columns (3 completed, 94 partial, 74 pending) describe a different assessment. No defensible whole-project completion percentage. Recalculate from fresh registers and evidence.
 
-Main delivery snapshot: 55 blocked, 60 awaiting owner decision, 23 in progress, 11 awaiting integration, 20 ready, 2 deferred. #98 proposes replacing the 60 owner waits with 60 prerequisite reviews, not closing them. The 16 directions touch 139 unique requirements, not 139 accepted features. For each affected row inspect predecessors, evidence, current code, acceptance scenarios, exact missing inputs and release gates. Preserve implementation and acceptance fields until supported by evidence. If a new owner choice is necessary, ask only the specific question and state its consequence.
+Delivery snapshot: 55 blocked, 60 awaiting review, 23 in progress, 11 awaiting integration, 20 ready, 2 explicitly deferred, zero awaiting owner decision. All 171 registered evidence paths exist in the baseline tree. Check content and current test results before accepting anything.
 
 ## Owner-approved direction
 
@@ -101,33 +126,37 @@ npm test
 
 5. Record reviewer decision for exact scope and SHA. Review any changed release tree again. After authorized rollout verify desktop and mobile, signed-out and approved role-specific journeys, denial across roles, refresh, logout, upload, revoked access, published links and previous customer behavior. Document UTC/IST timestamp, redacted evidence, provider versions, remaining gates and rollback. Restore known-good service if release causes regression.
 
-## Open pull requests at snapshot
+## Open PRs before this documentation update
 
-- [#99](https://github.com/Spidy092/shubhavele/pull/99) D06 custom-domains ledger and D07 RSVP summary, CSV export and owner UI — 7acf00d7459ef66e6f98fa7f621f88fe4a463656 → main
-- [#98](https://github.com/Spidy092/shubhavele/pull/98) Restore approved D06 and D07 after #94 and reconcile all 60 owner-wait tickets — 87481e0ec5184ff5ac0c42eaf62b0b13deb71649 → main
-- [#97](https://github.com/Spidy092/shubhavele/pull/97) D03 configurable en/kn/hi locale registry and D10 retention/tombstone engine — 126f9edbe6200e4c20b8994c1ad3464ebdc3ba28 → main
-- [#95](https://github.com/Spidy092/shubhavele/pull/95) Configurable business settings ledger and D05 15-day grace period lifecycle — c0ef91e8e85efdd7ac684eaf9b32b6cc1da8dcbb → main
-- [#93](https://github.com/Spidy092/shubhavele/pull/93) Refresh verified Studio, customer and Admin traceability evidence — d6eb93522404646f838d397d45f6b7f87b1b0323 → main
-- [#90](https://github.com/Spidy092/shubhavele/pull/90) Optional normal printable owner account entry — no public art or release — 8ef54b30bf5f5dbedf51d252770b990e6eb72c11 → review/printable-protected-worker-20261224
-- [#89](https://github.com/Spidy092/shubhavele/pull/89) Normal Studio directory: retain exact authorized selection on refresh — 92ef1a8dddd8910b35fc3b19d9e5598dbc16a92f → main
-- [#82](https://github.com/Spidy092/shubhavele/pull/82) Customer invitation creation: stable owner-scoped recovery and truthful list states — ffd64ab9c0b7d5693345994f5219cc190068a125 → main
-- [#47](https://github.com/Spidy092/shubhavele/pull/47) REQ-085 optional controlled invitation access boundary — 373b8c16a3665c6fc51eb7e4fbb29352d01e6cec → main
-- [#23](https://github.com/Spidy092/shubhavele/pull/23) Protect Google sign-in for the existing verified owner during pilot — d08ceaf362a9d5cc478cc5ab4ecb77287a980516 → main
-- [#21](https://github.com/Spidy092/shubhavele/pull/21) Add deterministic Free-plan founder Studio deployment config and runbook — 8af0534aa0c67908b0d0aa7b5c4bf4ce1de4eff1 → main
+- [#103](https://github.com/Spidy092/shubhavele/pull/103) D07/D10 tombstone-gated RSVP erasure, D06 hostname resolver and D22 overage approval — `agent3/owner-decisions-batch5-d07-d10-d06-d22` → `main` at `bbdd0d1e9576e0ede713841465055bd8923a8e70`
+- [#90](https://github.com/Spidy092/shubhavele/pull/90) Optional normal printable owner account entry — no public art or release — `review/printable-owner-account-entry-20261224` → `review/printable-protected-worker-20261224` at `8ef54b30bf5f5dbedf51d252770b990e6eb72c11`
+- [#89](https://github.com/Spidy092/shubhavele/pull/89) Normal Studio directory: retain exact authorized selection on refresh — `review/studio-directory-refresh-context` → `main` at `92ef1a8dddd8910b35fc3b19d9e5598dbc16a92f`
+- [#82](https://github.com/Spidy092/shubhavele/pull/82) Customer invitation creation: stable owner-scoped recovery and truthful list states — `review/customer-create-intent-20261224` → `main` at `ffd64ab9c0b7d5693345994f5219cc190068a125`
+- [#47](https://github.com/Spidy092/shubhavele/pull/47) REQ-085 optional controlled invitation access boundary — `review/req085-controlled-invitation-access-20261224` → `main` at `373b8c16a3665c6fc51eb7e4fbb29352d01e6cec`
+- [#23](https://github.com/Spidy092/shubhavele/pull/23) Protect Google sign-in for the existing verified owner during pilot — `review/google-owner-pilot-20261224` → `main` at `d08ceaf362a9d5cc478cc5ab4ecb77287a980516`
+- [#21](https://github.com/Spidy092/shubhavele/pull/21) Add deterministic Free-plan founder Studio deployment config and runbook — `review/founder-release-config-20261224` → `main` at `8af0534aa0c67908b0d0aa7b5c4bf4ce1de4eff1`
 
-#96 closed unmerged. Inspect its diff against current workers/application/rsvp.mjs and #99 before reusing anything. Check optional migrations and integration wiring independently. #90 targets a different base. Review pilot-era #21 and #23 against the newer receipts. Do not blindly merge. Original branch tips for archaeology only:
+Review #103 first against merged #97 and #99. Verify optional migrations, RSVP deletion/restore fences, domain resolution and explicit overage approval with isolated fixtures. Do not apply optional production migrations by default. #96 closed unmerged. Check equivalent main source before reusing it. #90 has a separate base. Verify #21 and #23 against current infrastructure before considering either.
 
-- agent2/studio — 974bae026379ea9a0043cc4a0e8a201305083ad9
-- agent3/application-completion — 854ec198aabeee106b6796bd2cda449a9f4af534
-- agent3/clean-post-pr13 — 8ab3fe7ba074582ef8136323066aab0c07274dcc
-- agent3/owner-decisions-batch1 — c0ef91e8e85efdd7ac684eaf9b32b6cc1da8dcbb
-- agent3/owner-decisions-batch2-d03-d10 — 126f9edbe6200e4c20b8994c1ad3464ebdc3ba28
-- agent3/owner-decisions-batch2-rsvp — 7266725fe1b8b4454bc1269b37ee4c838881501e
-- agent3/owner-decisions-batch3-d06-d07 — 7acf00d7459ef66e6f98fa7f621f88fe4a463656
-- agent3/quality-integration — 2576adb39e2e4f0f75e9f9ba85551a47803b3107
-- agent4/production-integration — 2132a23edfe1679db447f08cf2607b1db1950346
-- development/customer-platform — cce72017a505171bf8f444fce260b71eb5178e41
-- integration/customer-studio-qa-20261224 — 0077e83eb4755e32501297bab9a292a3c6fe0c0a
+## Branch recovery
+
+Snapshot tips are references, not a merge plan. Check patch equivalence before recovering older work. Fetch all refs and inspect any additional branches created since this inventory.
+
+- [agent2/studio](https://github.com/Spidy092/shubhavele/commit/974bae026379ea9a0043cc4a0e8a201305083ad9) — `974bae026379ea9a0043cc4a0e8a201305083ad9`
+- [agent3/application-completion](https://github.com/Spidy092/shubhavele/commit/854ec198aabeee106b6796bd2cda449a9f4af534) — `854ec198aabeee106b6796bd2cda449a9f4af534`
+- [agent3/clean-post-pr13](https://github.com/Spidy092/shubhavele/commit/8ab3fe7ba074582ef8136323066aab0c07274dcc) — `8ab3fe7ba074582ef8136323066aab0c07274dcc`
+- [agent3/owner-decisions-batch1](https://github.com/Spidy092/shubhavele/commit/c0ef91e8e85efdd7ac684eaf9b32b6cc1da8dcbb) — `c0ef91e8e85efdd7ac684eaf9b32b6cc1da8dcbb`
+- [agent3/owner-decisions-batch2-d03-d10](https://github.com/Spidy092/shubhavele/commit/126f9edbe6200e4c20b8994c1ad3464ebdc3ba28) — `126f9edbe6200e4c20b8994c1ad3464ebdc3ba28`
+- [agent3/owner-decisions-batch2-rsvp](https://github.com/Spidy092/shubhavele/commit/7266725fe1b8b4454bc1269b37ee4c838881501e) — `7266725fe1b8b4454bc1269b37ee4c838881501e`
+- [agent3/owner-decisions-batch3-d06-d07](https://github.com/Spidy092/shubhavele/commit/7acf00d7459ef66e6f98fa7f621f88fe4a463656) — `7acf00d7459ef66e6f98fa7f621f88fe4a463656`
+- [agent3/owner-decisions-batch4-d09-d15-d19](https://github.com/Spidy092/shubhavele/commit/665c32cafc660087c5e190b71945a361d142e5c8) — `665c32cafc660087c5e190b71945a361d142e5c8`
+- [agent3/owner-decisions-batch5-d07-d10-d06-d22](https://github.com/Spidy092/shubhavele/commit/bbdd0d1e9576e0ede713841465055bd8923a8e70) — `bbdd0d1e9576e0ede713841465055bd8923a8e70`
+- [agent3/quality-integration](https://github.com/Spidy092/shubhavele/commit/03fc7fca55920846872606f0bd6e92b461424c10) — `03fc7fca55920846872606f0bd6e92b461424c10`
+- [agent4/production-integration](https://github.com/Spidy092/shubhavele/commit/2132a23edfe1679db447f08cf2607b1db1950346) — `2132a23edfe1679db447f08cf2607b1db1950346`
+- [development/customer-platform](https://github.com/Spidy092/shubhavele/commit/cce72017a505171bf8f444fce260b71eb5178e41) — `cce72017a505171bf8f444fce260b71eb5178e41`
+- [integration/customer-studio-qa-20261224](https://github.com/Spidy092/shubhavele/commit/0077e83eb4755e32501297bab9a292a3c6fe0c0a) — `0077e83eb4755e32501297bab9a292a3c6fe0c0a`
+
+A new agent needs repository access, the pinned toolchain, provider authorization for live work, and the approved operator for MFA. Verify access to originals, licensed assets, secure backups and secret storage separately. GitHub cannot establish whether other workstations have unpushed commits, stashes, local-only files or private correspondence. Do not commit these blindly.
 
 ## Copy into a new agent session
 
