@@ -66,6 +66,15 @@ export function mountGuestbook(
         body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(15000),
       });
+      if ([401, 403, 404, 410].includes(response.status)) {
+        if (sequence !== token) return;
+        reset();
+        after = 0;
+        content.replaceChildren();
+        status.textContent = t.unavailable;
+        button(content, t.refresh, () => request());
+        return;
+      }
       const data = await response.json();
       if (sequence !== token) return;
       if (response.status === 409) {
@@ -78,13 +87,6 @@ export function mountGuestbook(
         status.textContent = t.invalid;
         return;
       }
-      if ([403, 404].includes(response.status)) {
-        reset();
-        content.replaceChildren();
-        status.textContent = t.unavailable;
-        button(content, t.refresh, () => request());
-        return;
-      }
       if (!response.ok) throw Error();
       if (body) {
         reset();
@@ -93,6 +95,7 @@ export function mountGuestbook(
         return request(undefined, owner ? t.saved : t.received);
       }
       if (revision !== data.version) {
+        if (revision !== undefined) reset();
         accepted = false;
         key = crypto.randomUUID();
         revision = data.version;
@@ -154,7 +157,7 @@ export function mountGuestbook(
       box.checked = accepted;
       add(consent, "span", d.consent);
       const update = () =>
-        (count.textContent = [...draft.trim()].length + " / " + d.max);
+        (count.textContent = [...draft].length + " / " + d.max);
       update();
       field.oninput = () => {
         draft = field.value;
@@ -166,7 +169,7 @@ export function mountGuestbook(
       form.onsubmit = (e) => {
         e.preventDefault();
         if (busy) return;
-        if (!draft.trim() || [...draft.trim()].length > d.max || !accepted) {
+        if (!draft.trim() || [...draft].length > d.max || !accepted) {
           status.textContent = t.invalid;
           (!draft.trim() || accepted ? field : box).focus();
           return;
@@ -248,6 +251,8 @@ export function mountGuestbook(
   // The host signals access or moderation changes without sharing message data.
   const unsubscribe = subscribe?.(() => {
     clear();
+    reset();
+    after = 0;
     refresh();
   });
   document.addEventListener("visibilitychange", refresh);

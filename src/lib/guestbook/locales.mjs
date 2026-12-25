@@ -73,7 +73,8 @@ export function copy(requested, reviewed = {}) {
   const pack = reviewed[locale];
   const usable =
     locale !== "en" &&
-    pack?.reviewRef &&
+    typeof pack?.reviewRef === "string" &&
+    pack.reviewRef.trim() &&
     Object.keys(messages).every(
       (k) => typeof pack.text?.[k] === "string" && pack.text[k].trim(),
     );

@@ -158,10 +158,10 @@ export async function guestbook(r, db, { view, id }, p) {
     const only = (keys) =>
       Object.keys(b).every((k) => ["version", "key", ...keys].includes(k));
     if (b.version !== version) return conflict();
-    const now = Date.now();
     if (!(await authorized()) || (await p.ready()) !== true) return reply(403);
+    const now = Date.now();
     if (!owner) {
-      const body = typeof b.body === "string" && b.body.trim();
+      const body = typeof b.body === "string" && b.body;
       if (
         !only(["body", "consent"]) ||
         b.consent !== true ||

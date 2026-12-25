@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { fixture, read, migration, seed } from "./harness.mjs";
 import { reconcile } from "../../workers/application/guestbook/privacy.mjs";
-const owner = "/owner/a",
-  guest = "/guest/card-a",
+const owner = "/api/invitations/a/guestbook",
+  guest = "/i/card-a/guestbook",
   key = () => crypto.randomUUID();
 const toggle = (enabled = true, version = 0) => ({
   enabled,
@@ -43,7 +43,10 @@ test("closed by default, controlled delivery, validation and replay", async (t) 
   assert.equal((await call(guest)).status, 404);
   for (const cookie of ["b", "studio", "unverified"])
     assert.equal((await call(owner, toggle(), cookie)).status, 403);
-  assert.equal((await call("/owner/b", toggle())).status, 403);
+  assert.equal(
+    (await call("/api/invitations/b/guestbook", toggle())).status,
+    403,
+  );
   assert.equal((await call(owner, toggle())).status, 200);
   assert.equal((await call(guest, null, "none")).status, 404);
   assert.equal((await call(guest, submit(), "limited")).status, 429);
@@ -154,7 +157,7 @@ test("ownership revocation, unavailable, republished, expired and withdrawn", as
     assert.equal((await call(guest)).status, 404);
     assert.equal((await call(guest, submit())).status, 404);
   }
-  assert.equal((await call("/guest/missing")).status, 404);
+  assert.equal((await call("/i/missing/guestbook")).status, 404);
 });
 import { copy, messages } from "../../src/lib/guestbook/locales.mjs";
 test("D03 defaults to English until complete reviewed resources arrive", () => {
@@ -163,6 +166,11 @@ test("D03 defaults to English until complete reviewed resources arrive", () => {
       Object.entries(messages).map(([k, v]) => [k, v[i]]),
     );
     assert.equal(copy(locale).lang, "en");
+    for (const pack of [
+      { reviewRef: " ", text },
+      { reviewRef: "fixture", text: { ...text, retry: "" } },
+    ])
+      assert.equal(copy(locale, { [locale]: pack }).lang, "en");
     assert.equal(
       copy(locale, { [locale]: { reviewRef: "fixture", text } }).lang,
       locale,
@@ -191,20 +199,22 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
       const options =
         path === "/host"
           ? {
-              endpoint: owner,
+              view: "owner",
+              id: "a",
               account: "user-a",
               invitation: "Asha & Kiran · Demo",
             }
-          : { endpoint: guest, locale: "kn" };
+          : { view: "guest", id: "card-a", locale: "kn" };
       return route.fulfill({
         contentType: "text/html",
-        body: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#ece5df;font-family:Georgia,serif}main{max-width:43rem;margin:auto;text-align:center;padding-top:1rem}</style><link rel="stylesheet" href="/src/styles/guestbook/panel.css"><main><h1>Asha &amp; Kiran</h1><section></section></main><script type="module">import {mountGuestbook} from '/src/lib/guestbook/panel.mjs';mountGuestbook(document.querySelector('section'),{...${JSON.stringify(options)},subscribe:fn=>{window.addEventListener('invalidate',fn);return ()=>window.removeEventListener('invalidate',fn)}})</script></html>`,
+        body: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#ece5df;font-family:Georgia,serif}main{max-width:43rem;margin:auto;text-align:center;padding-top:1rem}</style><link rel="stylesheet" href="/src/styles/guestbook/panel.css"><main><h1>Asha &amp; Kiran</h1><section></section></main><script type="module">import {mountInvitationGuestbook} from '/src/lib/guestbook/mount.mjs';mountInvitationGuestbook(document.querySelector('section'),{...${JSON.stringify(options)},subscribe:fn=>{window.addEventListener('invalidate',fn);return ()=>window.removeEventListener('invalidate',fn)}})</script></html>`,
       });
     }
     if (
       [
         "/src/styles/guestbook/panel.css",
         "/src/lib/guestbook/panel.mjs",
+        "/src/lib/guestbook/mount.mjs",
         "/src/lib/guestbook/locales.mjs",
         "/workers/shared/locales.mjs",
       ].includes(path)
@@ -240,10 +250,29 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
           view + width + scale,
         );
       }
-      if (process.env.GB_CAPTURE && [320, 1440].includes(width))
+      if (process.env.GB_AUDIT && width === 390) {
+        const { writeFileSync } = await import("node:fs");
+        const html = await page.evaluate(() => {
+          const clone = document.documentElement.cloneNode(true);
+          clone.querySelector("script").remove();
+          clone.querySelector("link").remove();
+          return clone.outerHTML;
+        });
+        writeFileSync(
+          process.env.GB_AUDIT + "/" + view + ".html",
+          "<!doctype html>" +
+            html.replace(
+              "</head>",
+              "<style>" +
+                read("src/styles/guestbook/panel.css") +
+                "</style></head>",
+            ),
+        );
+      }
+      if (process.env.GB_CAPTURE)
         await page.screenshot({
           path:
-            "docs/agents/agent-1/guestbook-wave4/" +
+            "docs/agents/agent-1/guestbook-wave5/" +
             view +
             "-" +
             width +
@@ -269,6 +298,15 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
   await page.keyboard.press("Tab");
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
+  assert.equal(
+    await button("Send wishes").evaluate(
+      (el) =>
+        el.matches(":focus-visible") &&
+        getComputedStyle(el).outlineColor ===
+          getComputedStyle(el.closest(".gb")).color,
+    ),
+    true,
+  );
   await page.keyboard.press("Enter");
   await page.getByRole("status").getByText("Saving…").waitFor();
   await button("Retry").click();
@@ -278,12 +316,22 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
   await call(guest, submit("ಕ".repeat(179)));
   await visit("/host");
   await see(wish);
+  assert.equal(await page.locator("article p").first().textContent(), wish);
   await sizes("owner");
   await button("Approve").first().click();
   await see("Approved · 1");
   await visit("/card");
   await see(wish);
   await sizes("guest");
+  assert.equal(
+    (
+      await call("/api/invitations/b/guestbook", toggle(), "pass=b", {
+        "x-invitation-context": "user-b",
+      })
+    ).status,
+    200,
+  );
+  assert.deepEqual((await call("/i/card-b/guestbook")).items, []);
   await visit("/host");
   await button("Approved · 1").click();
   page.once("dialog", (dialog) => dialog.accept());
@@ -292,8 +340,16 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
   await visit("/card");
   await page.reload();
   await see("No messages yet");
+  await field.fill("ephemeral draft");
+  await page.evaluate(() => window.dispatchEvent(new Event("invalidate")));
+  await see("No messages yet");
+  assert.equal(await field.inputValue(), "");
   await visit("/host");
   await see("Pending · 1");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button("Disable").click();
+  await see("Guestbook is off");
+  assert.equal((await call(guest, submit())).status, 404);
   await page.context().addCookies([{ url: origin, name: "pass", value: "b" }]);
   await page.evaluate(() => window.dispatchEvent(new Event("invalidate")));
   await see("Guestbook unavailable");
@@ -347,7 +403,10 @@ test("replay a newer suppression feed over a pre-removal database snapshot", asy
   assert.deepEqual((await suppressionPage(source.db, feed.after, 1)).ids, []);
 });
 import { resolveControlledInvitationAuthority } from "../../workers/delivery/optional/private-invitation/entry.mjs";
-import { guestbook } from "../../workers/application/guestbook/service.mjs";
+import {
+  routeGuestbook,
+  deliveryGate,
+} from "../../workers/application/guestbook/routes.mjs";
 import { createHash } from "node:crypto";
 test("#47 dedicated access D1 gates both methods and revokes a real scoped session", async (t) => {
   const { call, db, access } = await fixture(t);
@@ -408,36 +467,43 @@ test("#47 dedicated access D1 gates both methods and revokes a real scoped sessi
       body: post ? JSON.stringify(submit()) : undefined,
     });
     return (
-      await guestbook(
-        r,
-        db,
-        { view: "guest", id },
-        {
-          mode: "local-rehearsal",
-          origin,
-          ref: "DEMO-01",
-          max: 180,
-          page: 2,
-          bytes: 2048,
-          ttl: 3600000,
-          consent: "Test",
-          ready: () => true,
-          identity: () => null,
-          direct: () => false,
-          admit: () => true,
-          delivery: async (req, ctx) =>
-            !!(await resolveControlledInvitationAuthority(
+      await routeGuestbook(r, db, "guest", {
+        mode: "local-rehearsal",
+        origin,
+        ref: "DEMO-01",
+        max: 180,
+        page: 2,
+        bytes: 2048,
+        ttl: 3600000,
+        consent: "Test",
+        ready: () => true,
+        identity: () => null,
+        direct: () => false,
+        admit: () => true,
+        delivery: deliveryGate(
+          id,
+          () => ({
+            publicId: id,
+            kind: "live",
+            generation: 1,
+            revision: "r1",
+            expiresAt: null,
+            access: "controlled",
+            accessRevision: 1,
+          }),
+          (req, publicId, generation) =>
+            resolveControlledInvitationAuthority(
               req,
               env,
-              id,
-              ctx.generation,
-            )),
-        },
-      )
-    ).status;
+              publicId,
+              generation,
+            ),
+        ),
+      })
+    )?.status;
   }
   assert.equal(await run(""), 404);
-  assert.equal(await run(cookie, false, "/outside"), 404);
+  assert.equal(await run(cookie, false, "/outside"), undefined);
   assert.equal(await run(cookie), 200);
   assert.equal(await run(cookie, true), 202);
   await access
@@ -446,4 +512,64 @@ test("#47 dedicated access D1 gates both methods and revokes a real scoped sessi
     .run();
   assert.equal(await run(cookie), 404);
   assert.equal(await run(cookie, true), 404);
+});
+
+test("delivery proof rejects missing, expired or mismatched publication and access", async () => {
+  const ctx = { generation: 2, revision: "r" };
+  const live = {
+    kind: "live",
+    publicId: "card-a",
+    ...ctx,
+    expiresAt: null,
+    access: "public",
+  };
+  const check = (changes) =>
+    deliveryGate(
+      "card-a",
+      () => ({ ...live, ...changes }),
+      () => ({
+        publicId: "card-a",
+        mode: "password",
+        publicationGeneration: 2,
+        accessRevision: 3,
+      }),
+    )(new Request("https://example.invalid/i/card-a/guestbook"), ctx);
+  assert.equal(await check({}), true);
+  for (const change of [
+    { generation: 1 },
+    { publicId: "other" },
+    { revision: "old" },
+    { expiresAt: 1 },
+    { kind: "tombstone" },
+    { access: undefined },
+    { access: "controlled", accessRevision: 4 },
+  ])
+    assert.equal(await check(change), false);
+});
+
+test("D10 interrupted export resumes without text, replays deletion and expires evidence", async (t) => {
+  const { db, call } = await fixture(t);
+  await call(owner, toggle());
+  for (const text of ["  ಬಧಾಯಿ!  ", " बधाई!\n "]) {
+    await call(guest, submit(text));
+    const [message] = (await call(owner)).items;
+    assert.equal(message.body, text);
+    await call(owner, act(message));
+    const [visible] = (await call(owner + "?state=approved")).items;
+    await call(owner, act(visible, "deleted"));
+  }
+  const first = await suppressionPage(db, 0, 1);
+  assert.deepEqual(await suppressionPage(db, 0, 1), first);
+  const next = await suppressionPage(db, first.after, 1);
+  assert.ok(next.after > first.after);
+  const ids = [...first.ids, ...next.ids];
+  assert.equal(new Set(ids).size, 2);
+  assert.deepEqual(Object.keys(next).sort(), ["after", "ids"]);
+  const history = (await call(owner + "?state=history")).items;
+  assert.equal(history.length, 2);
+  assert.ok(history.every((x) => x.body === null && x.state === "deleted"));
+  await reconcile(db, ids);
+  assert.deepEqual((await call(guest)).items, []);
+  await reconcile(db, [], Date.now() + 4000000);
+  assert.deepEqual((await suppressionPage(db, 0, 1)).ids, []);
 });

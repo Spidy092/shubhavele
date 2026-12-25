@@ -22,15 +22,15 @@ export const seed = [
   ]),
 ];
 const entry = `
-import {guestbook} from './service.mjs'
+import {routeGuestbook} from './routes.mjs'
 export default {fetch(r,{DB}){
- const url=new URL(r.url), [,view,id]=url.pathname.split('/')
+ const url=new URL(r.url), view=url.pathname.startsWith('/api/')?'owner':'guest'
  const cookie=r.headers.get('cookie')
- return guestbook(r,DB,{view,id},{
+ return routeGuestbook(r,DB,view,{
  origin:url.origin,mode:'local-rehearsal',max:180,page:2,bytes:2048,ttl:3600000,ref:'DEMO-01',consent:'Test only · I agree to share this fictional message after review.',
  ready:()=>cookie!=='restore',admit:()=>cookie!=='limited',delivery:()=>cookie==='pass=yes'||cookie==='limited',
  direct:()=>cookie!=='studio',identity:()=>({emailVerified:cookie!=='unverified',id:cookie==='b'||cookie==='pass=b'?'user-b':'user-a'})
- })
+ }) ?? new Response(null,{status:404})
 }}
 `;
 export async function fixture(t) {
@@ -40,7 +40,7 @@ export async function fixture(t) {
         {
           name: "gb",
           compatibilityDate: "2026-12-10",
-          modules: ["entry", "service", "privacy"].map((name) => ({
+          modules: ["entry", "routes", "service", "privacy"].map((name) => ({
             type: "ESModule",
             path: name + ".mjs",
             contents:
