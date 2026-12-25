@@ -172,3 +172,17 @@ test('D13 native connected state: a response to a resolved changes request canno
   assert.equal((await read(p.id)).state,'approved');
   assert.equal((await history(p.id)).length,3);
 });
+
+test('D13 same-clock history uses existing transition order, not lexical receipt identity',async t=>{
+  const {DB,create}=await fixture(t),p=await create();
+  const first=t.mock.method(crypto,'randomUUID',()=> 'ffffffff-ffff-4fff-8fff-ffffffffffff');
+  try{assert.equal((await api.requestCustomerChanges(DB,{...customer,deliverableId:p.id,expectedVersion:1,expectedDigest:v1,note:'Review request.'},now+1)).ok,true);}
+  finally{first.mock.restore();}
+  const second=t.mock.method(crypto,'randomUUID',()=> '00000000-0000-4000-8000-000000000000');
+  try{assert.equal((await api.recordCustomerApproval(DB,{...customer,deliverableId:p.id,expectedVersion:1,expectedDigest:v1},now+1)).ok,true);}
+  finally{second.mock.restore();}
+  const current=await readHandoverReview(DB,{deliverableId:p.id,studioId:studio.studioId,projectId:studio.projectId,
+    designatedCustomerId:studio.designatedCustomerId,actorId:customer.actorId,audience:'customer',
+    invitationLabel:'Fictional invitation',reviewerLabel:'Fictional reviewer'});
+  assert.deepEqual(current.history.map(h=>h.action),['submitted_revision','changes_requested','approved']);
+});

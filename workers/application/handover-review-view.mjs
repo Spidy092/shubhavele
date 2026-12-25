@@ -22,7 +22,9 @@ export async function readHandoverReview(db, trustedContext) {
        FROM handover_history h JOIN handover_deliverables d ON d.id=h.deliverable_id AND h.studio_id=d.studio_id
        WHERE d.id=? AND d.studio_id=? AND d.project_id=? AND d.designated_customer_id=?
          AND h.action IN ('submitted_revision','changes_requested','approved','delivered')
-       ORDER BY h.work_version,h.recorded_at,h.id`).bind(c.audience,...scope),
+       ORDER BY h.work_version,h.recorded_at,
+         CASE h.action WHEN 'submitted_revision' THEN 0 WHEN 'changes_requested' THEN 1
+           WHEN 'approved' THEN 2 WHEN 'delivered' THEN 3 ELSE 4 END,h.id`).bind(c.audience,...scope),
   ]);
   const row=snapshot.results?.[0];
   if(!row||!knownStates.has(row.state)||!Number.isSafeInteger(row.current_version)||row.current_version<1||!hash.test(row.current_digest))return unavailable();
