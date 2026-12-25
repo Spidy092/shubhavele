@@ -45,12 +45,20 @@ export async function executeNativePricing(env,proof,b){
       ?db.prepare(`SELECT ${vcols} FROM operator_native_price_versions v WHERE v.revision=(SELECT MAX(w.revision) FROM operator_native_price_versions w WHERE w.offer_id=v.offer_id)
         AND EXISTS (${grant}) ORDER BY family, amount_paisa, offer_id`).bind(...bind)
       :db.prepare(`SELECT ${vcols} FROM operator_native_price_versions v WHERE v.offer_id=? AND (? IS NULL OR revision<?) AND EXISTS (${grant}) ORDER BY revision DESC LIMIT 51`).bind(b.offerId,b.beforeRevision,b.beforeRevision,...bind);
-    const [a,r]=await db.batch([audit,select]);
-    if(!a.success||!r.success)return json({error:'pricing_unavailable'},503);
-    if(a.meta?.changes!==1)return deny();
+    // A read may describe the *current* edit affordance using the
+    // identical native proof/grant predicate. It never delegates or changes a
+    // scope, and revise still checks pricing.edit in its own write transaction.
+    const capability=db.prepare(`SELECT EXISTS (${grant}) AS can_edit WHERE EXISTS (${grant})`)
+      .bind(proof.subject,'pricing.edit',proof.sessionId,proof.issuedAt,proof.expiresAt,...bind);
+    const [a,r,c]=await db.batch([audit,select,capability]);
+    if(!a.success||!r.success||!c.success)return json({error:'pricing_unavailable'},503);
+    if(a.meta?.changes!==1||c.results.length!==1)return deny();
+    const editCapability=c.results[0].can_edit;
+    if(editCapability!==0&&editCapability!==1)return json({error:'pricing_unavailable'},503);
     if(kind==='history'&&r.results.length===0&&b.beforeRevision===null)return json({error:'offer_not_found'},404);
     const rows=r.results.slice(0,50).map(present);
-    return json({offers:rows,nextBeforeRevision:r.results.length>50?rows.at(-1).revision:null,state:'private-draft',checkoutEnabled:false});
+    return json({offers:rows,nextBeforeRevision:r.results.length>50?rows.at(-1).revision:null,state:'private-draft',checkoutEnabled:false,
+      canEditDrafts:editCapability===1});
    }
    const insert=db.prepare(`INSERT INTO operator_native_price_versions(offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,actor_subject,reason,operation,recorded_at)
     SELECT v.offer_id,v.revision+1,v.label,v.family,v.billing_basis,?,?,?,?,?,?,?,?
