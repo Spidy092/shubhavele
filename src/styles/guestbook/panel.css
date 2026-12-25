@@ -53,10 +53,8 @@
 }
 .gb article,
 .gb form {
-  padding: clamp(0.8rem, 2vw, 1.4rem);
-  background: color-mix(in srgb, currentColor 5%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 1rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   margin: 1rem 0;
 }
 .gb button,

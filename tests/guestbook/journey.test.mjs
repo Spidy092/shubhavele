@@ -198,7 +198,7 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
           : { endpoint: guest, locale: "kn" };
       return route.fulfill({
         contentType: "text/html",
-        body: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#ece5df;font-family:Georgia,serif}main{max-width:43rem;margin:auto;text-align:center;padding-top:1rem}</style><link rel="stylesheet" href="/src/styles/guestbook/panel.css"><main><h1>Asha &amp; Kiran</h1><section></section></main><script type="module">import {mountGuestbook} from '/src/lib/guestbook/panel.mjs';mountGuestbook(document.querySelector('section'),${JSON.stringify(options)})</script></html>`,
+        body: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#ece5df;font-family:Georgia,serif}main{max-width:43rem;margin:auto;text-align:center;padding-top:1rem}</style><link rel="stylesheet" href="/src/styles/guestbook/panel.css"><main><h1>Asha &amp; Kiran</h1><section></section></main><script type="module">import {mountGuestbook} from '/src/lib/guestbook/panel.mjs';mountGuestbook(document.querySelector('section'),{...${JSON.stringify(options)},subscribe:fn=>{window.addEventListener('invalidate',fn);return ()=>window.removeEventListener('invalidate',fn)}})</script></html>`,
       });
     }
     if (
@@ -292,7 +292,12 @@ test("mobile keyboard, lost acknowledgement, moderation and revocation in Chromi
   await visit("/card");
   await page.reload();
   await see("No messages yet");
+  await visit("/host");
+  await see("Pending · 1");
   await page.context().addCookies([{ url: origin, name: "pass", value: "b" }]);
+  await page.evaluate(() => window.dispatchEvent(new Event("invalidate")));
+  await see("Guestbook unavailable");
+  assert.equal(await page.getByRole("article").count(), 0);
   await visit("/host");
   await see("Guestbook unavailable");
   assert.equal(await button("Approve").count(), 0);

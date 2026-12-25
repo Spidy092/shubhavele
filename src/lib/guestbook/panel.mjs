@@ -1,7 +1,7 @@
 import { copy } from "./locales.mjs";
 export function mountGuestbook(
   root,
-  { endpoint, account, invitation, locale, reviewed },
+  { endpoint, account, invitation, locale, reviewed, subscribe },
 ) {
   const { lang, text: t } = copy(locale, reviewed),
     owner = !!account;
@@ -181,8 +181,12 @@ export function mountGuestbook(
       request();
     });
     if (!d.items.length) add(content, "p", t.empty);
-    for (const item of d.items) {
+    for (const [index, item] of d.items.entries()) {
       const card = add(content, "article");
+      card.setAttribute(
+        "aria-label",
+        (owner ? t[state] : t.wishes) + " " + (index + 1),
+      );
       if (owner)
         add(
           card,
@@ -241,6 +245,11 @@ export function mountGuestbook(
     if (document.hidden) clear();
     else request(undefined, "", false);
   }
+  // The host signals access or moderation changes without sharing message data.
+  const unsubscribe = subscribe?.(() => {
+    clear();
+    refresh();
+  });
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pagehide", clear);
   window.addEventListener("pageshow", refresh);
@@ -248,6 +257,7 @@ export function mountGuestbook(
   return () => {
     clear();
     reset();
+    unsubscribe?.();
     root.replaceChildren();
     document.removeEventListener("visibilitychange", refresh);
     window.removeEventListener("pagehide", clear);
