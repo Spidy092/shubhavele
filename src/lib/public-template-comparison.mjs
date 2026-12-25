@@ -185,10 +185,13 @@ export function wirePublicTemplateComparison(root) {
     leftSelect.removeAttribute('aria-invalid');
     rightSelect.removeAttribute('aria-invalid');
   };
+  const failedThumbnailKeys = new WeakMap();
+  const thumbnailKey = (src, srcset) => JSON.stringify([src, srcset]);
   const renderThumbnail = (card, thumbnail) => {
     const image = card.thumbnail;
     const fallback = card['thumbnail-fallback'];
     if (!thumbnail) {
+      failedThumbnailKeys.delete(card);
       image.hidden = true;
       image.removeAttribute('srcset');
       image.removeAttribute('src');
@@ -199,14 +202,20 @@ export function wirePublicTemplateComparison(root) {
     const set = (name, value) => {
       if (image.getAttribute(name) !== value) image.setAttribute(name, value);
     };
+    const srcset = comparisonThumbnailSrcset(thumbnail);
+    const key = thumbnailKey(thumbnail.src, srcset);
+    const failed = failedThumbnailKeys.get(card) === key;
+    if (!failed) failedThumbnailKeys.delete(card);
     set('alt', thumbnail.alt);
-    set('srcset', comparisonThumbnailSrcset(thumbnail));
+    set('srcset', srcset);
     set('src', thumbnail.src);
-    image.hidden = false;
-    fallback.hidden = true;
+    image.hidden = failed;
+    fallback.hidden = !failed;
   };
   for (const card of [leftCard, rightCard]) {
     card.thumbnail.addEventListener('error', () => {
+      const src = card.thumbnail.getAttribute('src');
+      if (src) failedThumbnailKeys.set(card, thumbnailKey(src, card.thumbnail.getAttribute('srcset')));
       card.thumbnail.hidden = true;
       card['thumbnail-fallback'].hidden = false;
     });
