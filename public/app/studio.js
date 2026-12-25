@@ -563,6 +563,8 @@ const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const createMemory = new Map();
 let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
 let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
+let inviteListCursor = null, inviteListPaged = false;
+let inviteOpenState = null, inviteOpenRequest = 0;
 let scopeMask=null, scopeCheck=null, scopeEpoch=0;
 const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id : null;
 // On return to an ordinary signed-in dashboard, protect the previous account
@@ -570,7 +572,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
   clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
-  inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;
+  inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;inviteListCursor=null;inviteListPaged=false;inviteOpenRequest++;inviteOpenState=null;
   $('draft-form').reset();$('section-list').replaceChildren();$('preview-list').replaceChildren();$('publication-link').replaceChildren();$('private-preview').removeAttribute('href');$('account-email').textContent='';
   accountPanel(false);renderInvites();renderEditor();
 }
@@ -670,8 +672,12 @@ function renderTemplateSelect() {
     const option = element('option', label); option.value = ''; selector.append(option);
   } else {
     const placeholder = element('option', 'Choose a design'); placeholder.value = ''; selector.append(placeholder);
+    const labels={wedding:'Wedding',birthday:'Birthday',housewarming:'Housewarming','baby-shower':'Baby shower','new-year':'New Year'};
+    const groups=new Map();
     for (const t of state.templates) {
-      const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id; selector.append(option);
+      const category=Object.hasOwn(labels,t.category)?t.category:'other';
+      if(!groups.has(category)){const group=element('optgroup');group.label=labels[category]||'Other designs';groups.set(category,group);selector.append(group);}
+      const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id;groups.get(category).append(option);
     }
     const choice = state.templates.some(t=>t.id===selected) ? selected : preferredTemplate;
     if (choice && state.templates.some(t=>t.id===choice)) selector.value = choice;
@@ -727,79 +733,190 @@ function invitationListControls() {
   if (!$('invite-list-feedback')) {
     const box = $('invite-list').parentElement, note=element('p','','studio-small');note.id='invite-list-feedback';note.setAttribute('role','status');box.append(note);
     const retry=element('button','Retry invitations','studio-button');retry.id='invite-list-retry';retry.type='button';retry.hidden=true;box.append(retry);
-    retry.addEventListener('click',async()=>{try{await loadInvites();}catch{/* inline retry state */}if(retry.hidden) { const list=$('invite-list'); (list.querySelector('button')||$('invite-list-title')).focus(); } else retry.focus();});
+    const more=element('button','Load older saved drafts','studio-button');more.id='invite-list-more';more.type='button';more.hidden=true;box.append(more);
+    const refresh=element('button','Refresh saved drafts','studio-button');refresh.id='invite-list-refresh';refresh.type='button';refresh.hidden=true;box.append(refresh);
+    const openNote=element('p','','studio-small');openNote.id='invite-open-feedback';openNote.setAttribute('role','status');openNote.hidden=true;box.append(openNote);
+    const openRetry=element('button','Retry opening draft','studio-button');openRetry.id='invite-open-retry';openRetry.type='button';openRetry.hidden=true;box.append(openRetry);
+    const reopen=element('button','Reload selected draft','studio-button');reopen.id='invite-reopen';reopen.type='button';reopen.hidden=true;box.append(reopen);
+    // Keep current-list recovery and selection status visible before a long
+    // stack of records; older-page navigation belongs after those records.
+    const actions=element('div','','studio-actions');actions.append(refresh,reopen,retry);
+    $('invite-list').before(note,actions,openNote,openRetry);
+    retry.addEventListener('click',async()=>{
+      const owner=verifiedOwner(),focused=document.activeElement===retry;
+      try{await loadInvites();}catch{/* inline retry state */}
+      if(owner!==verifiedOwner()||!focused||![retry,document.body].includes(document.activeElement))return;
+      if(retry.hidden){const list=$('invite-list');(list.querySelector('button')||$('invite-list-title')).focus();}else retry.focus();
+    });
+    more.addEventListener('click',async()=>{
+      const owner=verifiedOwner(),focused=document.activeElement===more,seen=new Set(state.invites.map(valueId));
+      let loaded=false;try{loaded=await loadInvites({more:true});}catch{/* keep the page and exact retry cursor */}
+      if(owner!==verifiedOwner()||!focused||![more,document.body].includes(document.activeElement))return;
+      if(loaded){const first=[...$('invite-list').querySelectorAll('button[data-id]')].find(b=>!seen.has(b.dataset.id));(first||(!more.hidden?more:$('invite-list-title'))).focus();}
+      else if(!more.hidden)more.focus();
+    });
+    refresh.addEventListener('click',async()=>{try{await loadInvites();}catch{/* adjacent retry */}});
+    openRetry.addEventListener('click',async()=>{
+      const t=inviteOpenState,owner=verifiedOwner(),focused=document.activeElement===openRetry;
+      if(!owner||t?.owner!==owner)return;
+      let moved=false;const watch=event=>{if(![openRetry,document.body].includes(event.target))moved=true;};
+      document.addEventListener('focusin',watch);
+      try{await openDashboardInvitation(t.id,{reload:t.reload});}
+      finally{document.removeEventListener('focusin',watch);}
+      if(focused&&!moved&&owner===verifiedOwner()&&inviteOpenState?.owner===owner&&inviteOpenState.id===t.id&&inviteOpenState.status==='error'&&[openRetry,document.body].includes(document.activeElement))openRetry.focus();
+    });
+    reopen.addEventListener('click',()=>{if(state.inv)void openDashboardInvitation(state.inv.id,{reload:true});});
     $('invite-list-title').tabIndex=-1;
   }
-  return {note:$('invite-list-feedback'),retry:$('invite-list-retry')};
+  return {note:$('invite-list-feedback'),retry:$('invite-list-retry'),more:$('invite-list-more'),refresh:$('invite-list-refresh'),
+    openNote:$('invite-open-feedback'),openRetry:$('invite-open-retry'),reopen:$('invite-reopen')};
 }
-async function loadInvites() {
-  const owner=verifiedOwner(); if (!owner) return false;
-  const generation=++inviteListRequest;
+function inviteVersion(item){return Number.isSafeInteger(item?.version)&&item.version>0?item.version:null;}
+function newestVerifiedInvite(previous,item){
+  return inviteVersion(previous)!==null&&inviteVersion(item)!==null&&previous.version>item.version?previous:item;
+}
+function upsertVerifiedInvite(item){
+  const owner=verifiedOwner(),id=valueId(item);if(!owner||!id)return;
   if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;}
-  inviteListStatus='loading'; renderInvites();
+  const at=state.invites.findIndex(record=>valueId(record)===id);
+  if(at<0)state.invites.unshift(item);else state.invites[at]=newestVerifiedInvite(state.invites[at],item);
+}
+const validInviteCursor=value=>typeof value==='string'&&/^[0-9]{1,16}:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+async function loadInvites({more=false}={}) {
+  const owner=verifiedOwner(); if (!owner) return false;
+  if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;inviteListCursor=null;inviteListPaged=false;}
+  if(more&&(!inviteListCursor||inviteListStatus==='loading'||inviteListStatus==='loading-more'))return false;
+  const before=more?inviteListCursor:null,generation=++inviteListRequest;
+  inviteListStatus=more?'loading-more':'loading';renderInvites();
   try {
-    const data = await api('/api/invitations',{headers:{'x-invitation-context':encodeURIComponent(owner)}});
-    if (owner!==verifiedOwner() || generation!==inviteListRequest) return false;
-    if(data?.ownerId!==owner){state.invites=[];throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
+    const path='/api/invitations'+(before?'?before='+encodeURIComponent(before):'');
+    const data=await api(path,{headers:{'x-invitation-context':encodeURIComponent(owner)}});
+    if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
+    if(data?.ownerId!==owner){state.invites=[];inviteListCursor=null;inviteListPaged=false;throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
     const items=data.invitations;if(!Array.isArray(items))throw new ApiError(502,{});
-    state.invites=items; inviteListStatus='ready'; renderInvites(); return true;
-  } catch(error) {
-    if (owner!==verifiedOwner()||generation!==inviteListRequest)return false;
-    if(error?.data?.error==='invitation_account_changed'||error?.status===401){state.invites=[];maskCustomerScope();void revalidateDashboardScope({renew:true});}
-    inviteListStatus='error';renderInvites();throw error;
+    const paged=Object.hasOwn(data,'pageCursor')&&Object.hasOwn(data,'nextCursor');
+    if((more&&!paged)||(paged&&(data.pageCursor!==before||(data.nextCursor!==null&&(!validInviteCursor(data.nextCursor)||data.nextCursor===before))||
+      items.some(item=>!valueId(item)||inviteVersion(item)===null))))throw new ApiError(502,{});
+    const previous=new Map(state.invites.map(item=>[valueId(item),item]));
+    const next=more?[...state.invites]:[],seen=new Map(next.map((item,index)=>[valueId(item),index]));
+    for(const item of items){
+      const id=valueId(item);if(!id)continue;
+      const verified=newestVerifiedInvite(previous.get(id),item),at=seen.get(id);
+      if(at!==undefined)next[at]=newestVerifiedInvite(next[at],verified);else{seen.set(id,next.length);next.push(verified);}
+    }
+    // A specifically opened, verified older draft stays reachable when the
+    // recent page is refreshed; never put this tab's unsaved edits in the list.
+    const selected=state.inv&&previous.get(state.inv.id);
+    if(!more&&selected&&!seen.has(state.inv.id))next.unshift(selected);
+    state.invites=next;inviteListPaged=paged;inviteListCursor=paged?data.nextCursor:null;inviteListStatus='ready';renderInvites();return true;
+  }catch(error){
+    if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
+    if(error?.data?.error==='invitation_account_changed'||[401,403].includes(error?.status)){
+      state.invites=[];inviteListCursor=null;inviteListPaged=false;maskCustomerScope();void revalidateDashboardScope({renew:true});
+    }
+    inviteListStatus=more&&inviteListCursor?'more-error':'error';renderInvites();throw error;
   }
+}
+function renderInviteOpenState(){
+  const {openNote,openRetry,reopen}=invitationListControls(),active=inviteOpenState?.owner===verifiedOwner()?inviteOpenState:null;
+  openNote.textContent=active?.status==='loading'?'Opening saved draft…':active?.message||'';
+  show(openNote,Boolean(openNote.textContent));openRetry.hidden=active?.status!=='error';openRetry.disabled=active?.status==='loading';
+  reopen.hidden=!verifiedOwner()||!state.inv;reopen.disabled=active?.status==='loading';
 }
 function renderInvites() {
-  const list = $('invite-list'),{note,retry}=invitationListControls();
+  const list=$('invite-list'),{note,retry,more,refresh}=invitationListControls();
+  const focusedId=document.activeElement?.closest('#invite-list button[data-id]')?.dataset.id;
   list.replaceChildren();
-  const current = inviteListOwner===verifiedOwner(), records=current?state.invites:[];
-  const stale=current&&inviteListStatus==='error';
-  note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):current&&inviteListStatus==='loading'?'Checking saved invitations…':'';
-  show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=inviteListStatus==='loading';
-  if (!records.length) {
-    if (current&&inviteListStatus==='ready') list.append(element('li','No invitations yet.','studio-small'));
-    return;
+  const current=Boolean(verifiedOwner()&&inviteListOwner===verifiedOwner()),records=current?state.invites:[];
+  const stale=current&&inviteListStatus==='error',moreError=current&&inviteListStatus==='more-error',loading=current&&['loading','loading-more'].includes(inviteListStatus);
+  note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):
+    moreError?'Could not check older drafts. Retry loading older drafts; previously checked drafts are still here.':
+    loading?(inviteListStatus==='loading-more'?'Checking older saved drafts…':'Checking saved invitations…'):
+    current&&inviteListStatus==='ready'&&records.length?(records.length+' saved '+(records.length===1?'draft':'drafts')+' checked. '+(inviteListCursor?'More drafts are available. ':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service. ':'')+'Guest-link status is shown after opening a draft.'):'';
+  show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=loading;
+  more.hidden=!current||!inviteListCursor||stale;more.disabled=loading;more.textContent=moreError?'Retry loading older drafts':'Load older saved drafts';
+  refresh.hidden=!current||inviteListStatus==='idle';refresh.disabled=loading;
+  if(loading)list.setAttribute('aria-busy','true');else list.removeAttribute('aria-busy');
+  if(!records.length){if(current&&inviteListStatus==='ready')list.append(element('li','No invitations yet.','studio-small'));renderInviteOpenState();return;}
+  let restore=null;
+  for(const item of records){
+    const id=valueId(item);if(!id)continue;
+    const li=element('li'),b=element('button',plain(item.title||item.draft?.title)||'Untitled invitation');
+    b.type='button';b.dataset.action='open-invite';b.dataset.id=id;
+    if(state.inv?.id===id)b.setAttribute('aria-current','true');
+    const v=inviteVersion(item),meta=element('p',v===null?'Saved version unavailable':'Saved draft version '+v,'studio-small');
+    meta.id='invite-list-meta-'+list.childElementCount;b.setAttribute('aria-describedby',meta.id);
+    li.append(b,meta);list.append(li);if(id===focusedId)restore=b;
   }
-  for (const item of records) {
-    const id = valueId(item); if (!id) continue;
-    const li = element('li');
-    const b = element('button', plain(item.title || item.draft?.title) || 'Untitled invitation');
-    b.type = 'button'; b.dataset.action = 'open-invite'; b.dataset.id = id;
-    if (state.inv?.id === id) b.setAttribute('aria-current', 'true');
-    li.append(b); list.append(li);
-  }
+  if(restore&&!scopeMask&&document.activeElement===document.body)restore.focus({preventScroll:true});
+  renderInviteOpenState();
 }
-async function selectInvitation(id, { order = null, force = false, focusEditor = !force } = {}) {
-  if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
-  if (!force && state.inv?.id === id && !order) return;
-  const pick = ++state.choosing;
-  if (!force && state.inv && !(await ensureSaved())) return;
-  const item = unwrap(await api(invitePath(id)), 'invitation');
-  if (!force && state.inv && !(await ensureSaved())) return;
-  if (pick !== state.choosing) return;
-  if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
-  state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
-  publishingReturn = null;
-  renderReturnedPublishingShortcut();
-  setCheckoutPhoneError();
-  state.dirty = false;
-  state.saveConflict = null;
-  state.conflictRetained = null;
-  state.previewKey = null;
-  state.publishKey = null;
-  state.previews = [];
-  state.publication = null;
-  state.publicationUncertain = false;
-  state.order = order;
-  state.orderChecked = Boolean(order);
-  // A return URL is not payment confirmation. Hold checkout before the first editor render.
-  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.paymentCheckEnabled);
-  // Keep a draft outside the recent list reachable after its details are verified.
-  if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
-  renderInvites();
-  renderEditor({ focus: focusEditor });
-  // Do not replace an explicit provider return order with the invitation's latest-order summary.
-  await Promise.all([refreshPreviews(false), refreshPublication(false), order ? undefined : refreshCheckout(false)]);
+async function openDashboardInvitation(id,{reload=false}={}){
+  const owner=verifiedOwner(),request=++inviteOpenRequest;
+  if(!owner)return;
+  if(!reload&&state.inv?.id===id){
+    // Re-selecting the current draft cancels a pending dashboard selection,
+    // without invalidating unrelated operations when no selection is pending.
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading')state.choosing++;
+    inviteOpenState=null;renderInviteOpenState();return;
+  }
+  const expectedPick=state.choosing+1;
+  const current=()=>owner===verifiedOwner()&&request===inviteOpenRequest;
+  inviteOpenState={owner,id,reload,status:'loading'};renderInviteOpenState();
+  try{
+    const opened=await selectInvitation(id,{reload});
+    if(!current())return;
+    if(!opened&&state.choosing===expectedPick)inviteOpenState={owner,id,reload,status:'error',message:'The open draft could not be saved or switched. Finish saving or resolve the conflict, then retry this draft.'};
+    else inviteOpenState=null;
+  }catch(error){
+    if(!current()||state.choosing!==expectedPick)return;
+    const message=error?.data?.error==='invitation_read_stale'?'The draft changed while it was loading. Your current saved version is still here. Retry reloading.':
+      error?.status===404?'This saved draft is unavailable. Refresh saved drafts or choose another.':
+      'This saved draft could not be opened. Your current draft is still here. Check your account or connection and retry.';
+    inviteOpenState={owner,id,reload,status:'error',message};
+  }finally{if(current())renderInviteOpenState();}
+}
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false}={}){
+  if(state.uploading){tell('status','Wait for the image upload to finish.');return false;}
+  if(!force&&!reload&&state.inv?.id===id&&!order)return true;
+  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  const initialFocus=document.activeElement;let moved=false;
+  const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
+  document.addEventListener('focusin',watchFocus);
+  try{
+    if(!force&&state.inv&&!(await ensureSaved()))return false;
+    if(!current())return false;
+    let item;try{item=unwrap(await api(invitePath(id)),'invitation');}catch(error){if(!current())return false;throw error;}
+    if(!current())return false;
+    if(!force&&state.inv&&!(await ensureSaved()))return false;
+    if(!current())return false;
+    if(item?.id!==id||!Number.isInteger(Number(item.version))||!item.draft)throw new ApiError(502,{});
+    // Reload is also a selection: a delayed read of this same draft cannot
+    // replace a newer version acknowledged while the read was in flight.
+    if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft)};
+    publishingReturn=null;
+    renderReturnedPublishingShortcut();
+    setCheckoutPhoneError();
+    state.dirty=false;
+    state.saveConflict=null;
+    state.conflictRetained=null;
+    state.previewKey=null;
+    state.publishKey=null;
+    state.previews=[];
+    state.publication=null;
+    state.publicationUncertain=false;
+    state.order=order;
+    state.orderChecked=Boolean(order);
+    state.paymentCheckNeedsRetry=Boolean(order&&!serverPaid(order)&&state.features.paymentCheckEnabled);
+    upsertVerifiedInvite(item);
+    const shouldFocus=focusEditor&&!moved;
+    renderInvites();
+    renderEditor({focus:shouldFocus});
+    // Existing preview, publication and checkout interfaces remain read-only here.
+    await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
+    return current();
+  }finally{document.removeEventListener('focusin',watchFocus);}
 }
 async function createInvite(event) {
   event.preventDefault();
@@ -862,12 +979,19 @@ async function createInvite(event) {
     else {createNotice='';renderTemplateSelect();}
   }
 }
+function renderSavedDraftVersion(){
+  let node=$('editor-draft-version');
+  if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
+  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Editable working copy. Guest-link status is separate.';
+  show(node,Boolean(state.inv));
+}
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
+  renderSavedDraftVersion();
   renderOwnerCeremonies();
   if (!inv) return;
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
@@ -955,8 +1079,9 @@ async function flushDraft() {
       const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
       state.dirty = changedDuringSave;
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
-      const listRecord = state.invites.find((x) => valueId(x) === inv.id);
-      if (listRecord && listRecord.title !== sent.title) { listRecord.title = sent.title; renderInvites(); }
+      const acknowledgedDraft=updated.draft&&typeof updated.draft==='object'?updated.draft:sent;
+      upsertVerifiedInvite({...updated,id:inv.id,version:inv.version,draft:acknowledgedDraft,title:plain(acknowledgedDraft.title)});
+      renderInvites();renderSavedDraftVersion();
       setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
@@ -1158,7 +1283,7 @@ async function resolveConflict(action) {
     state.dirty = false;
     state.saveConflict = null;
     if (kept?.mine) state.conflictRetained = { inv, owner: conflict.owner, label: kept.label, mine: kept.mine };
-    renderEditor();
+    upsertVerifiedInvite(remote);renderInvites();renderEditor();
     (kept?.mine ? $('conflict-retained-heading') : $('editor-title')).focus();
   }
 }
@@ -2319,7 +2444,7 @@ document.addEventListener('click', (event) => {
     } else if (action === 'resend-account' && state.user?.email) {
       await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
-    } else if (action === 'open-invite' && id) await selectInvitation(id);
+    } else if (action === 'open-invite' && id) await openDashboardInvitation(id);
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
     else if (action === 'refresh-payment') await refreshOrder(true);
