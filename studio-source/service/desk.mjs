@@ -1299,6 +1299,7 @@ const officePages={
 .studio-office #calendar-search button{margin-top:5px}.studio-office #editor form>button,.studio-office #office-projects form>button,.studio-office #invite button{margin-top:6px}
 .studio-office #editor form{margin:0 0 14px}.studio-office #editor fieldset{border:1px solid var(--sp-control-line);border-radius:5px;padding:10px}
 .studio-office input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--sp-accent)}
+.studio-office #editor fieldset input[name=crew]{flex:0 0 20px}
 .studio-office fieldset label{display:flex;align-items:center;min-height:44px;margin:0;overflow-wrap:anywhere}
 .studio-office #people p,.studio-office .office-history p{overflow-wrap:anywhere;font-size:14px}
 .studio-office .office-booking-row{padding:11px 0;border-bottom:1px solid var(--sp-line);margin:0}
