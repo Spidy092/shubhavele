@@ -1,0 +1,172 @@
+Sequence,ID,Registered owner,Dispatch mode,Historical Agent 3 class,Open defect references,Exact file overlap,Related wave follow-ups,Local step
+1,REQ-025,Agent 1,Coordinate with reserved owner,,"A3-DEF-016, A3-DEF-022",#141 workers/application/auth.mjs | #23 workers/application/auth.mjs,#141,Exercise activated versus unbound actor locally
+2,REQ-091,Agent 1,Coordinate with reserved owner,,A3-DEF-016,#141 workers/application/auth.mjs | #23 workers/application/auth.mjs,#141,Switch roles and deny stale workspace tokens
+3,REQ-026,Agent 1,Coordinate with reserved owner,,A3-DEF-021,#141 workers/application/auth.mjs | #139 workers/application/index.mjs | #121 workers/application/index.mjs | #23 workers/application/auth.mjs,,Replay the same operation with assigned actors
+4,REQ-035,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Compare receipt with actual decoded type
+5,REQ-061,Agent 1,Local candidate,Awaiting integration,,,,Connect a fixture support intake to a scoped case and verify receipt attribution
+6,REQ-092,Agent 2,Coordinate with reserved owner,,,,#136,Link two projects to one scoped client
+7,REQ-094,Agent 2,Local candidate,Awaiting integration,,,,Apply finance denial to designer fixture
+8,REQ-036,Agent 1,Coordinate with reserved owner,Awaiting integration,A3-DEF-021,,,Deny attachment after Studio assignment removal
+9,REQ-127,Agent 2,Local candidate,,,,,Replay a purchased one-use owner activation
+10,REQ-059,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Check HTML API and media as unrelated client
+11,REQ-001,Agent 1,Coordinate with reserved owner,,,#118 src/pages/index.astro,"#139, #127",Compare supported filter results to published fixture set
+12,REQ-004,Agent 1,Coordinate with reserved owner,,,,,Test manifest reader against frozen synthetic versions
+13,REQ-037,Agent 1,Local candidate,,,,,Project job state through a fixture status reader
+14,REQ-005,Agent 1,Coordinate with reserved owner,,,,,Replay an existing site after a version addition
+15,REQ-007,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Round-trip ordered section IDs and values
+16,REQ-024,Agent 1,Local candidate,,,,,Decline audio and verify reduced-motion keyboard route
+17,REQ-034,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Plan runtime contract tests consuming reviewed #122 only
+18,REQ-038,Agent 1,Local candidate,,,,,Render a resized original with saved alternate text
+19,REQ-003,Agent 1,Local candidate,,,,,Compare one supported demo and saved equivalent
+20,REQ-006,Agent 1,Coordinate with reserved owner,,,,,Connect resolver and retain old pin on edit
+21,REQ-008,Agent 1,Coordinate with reserved owner,,,,,Exercise a non-wedding occasion with optional roles absent
+22,REQ-010,Agent 1,Local candidate,,,,,Reject incompatible revision without mutating original
+23,REQ-011,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,#132,Test focus return after valid URL correction
+24,REQ-012,Agent 1,Coordinate with reserved owner,,,,,Persist one allowed font and reject invalid scale
+25,REQ-013,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Round-trip focal point across preview sizes
+26,REQ-019,Agent 1,Coordinate with reserved owner,,,,,Delete a target and compare proof and published links
+27,REQ-020,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Consume #122 output only after review in a validation fixture
+28,REQ-022,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Compare saved snapshot at narrow and wide sizes
+29,REQ-009,Agent 1,Coordinate with reserved owner,,,#117 workers/shared/locales.mjs,"#135, #134",Round-trip a Unicode overnight event across viewer zones
+30,REQ-014,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Exercise allowed section creation at limit boundary
+31,REQ-015,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Hide then restore a filled section across reload
+32,REQ-016,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Compare persisted order after two input modes
+33,REQ-060,Agent 1,Coordinate with reserved owner,,A3-DEF-022,,,Define audited release transition from validated version
+34,REQ-017,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Edit hidden duplicate then reveal deliberately
+35,REQ-039,Agent 1,Local candidate,Awaiting integration,,,,Block release on one expired font grant
+36,REQ-066,Agent 1,Coordinate with reserved owner,In progress,,#137 workers/application/publication.mjs,,Reject placeholder on selected candidate
+37,REQ-086,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Trace imported sample through acknowledgement
+38,REQ-116,Agent 1,Coordinate with reserved owner,,,#117 workers/shared/locales.mjs,#132,Round-trip roles and function references in one locale
+39,REQ-023,Agent 1,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,#128,Repeat expired media read in separate session
+40,REQ-107,Agent 2,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Persist independent responsibility assignments
+41,REQ-027,Agent 1,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,#139,Create two sites and replay first intent after account switch
+42,REQ-028,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #139 workers/application/index.mjs | #121 public/app/studio.js | #121 workers/application/index.mjs,"#139, #134, #132",Replay a lost save acknowledgement
+43,REQ-029,Agent 1,Coordinate with reserved owner,,,#141 workers/application/auth.mjs | #139 workers/application/index.mjs | #121 workers/application/index.mjs | #23 workers/application/auth.mjs,"#139, #132",Read saved version in second session then reject stale edit
+44,REQ-031,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #139 workers/application/index.mjs | #121 public/app/studio.js | #121 workers/application/index.mjs,"#139, #132",Race owner and assigned editor on same revision
+45,REQ-030,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,"#139, #134, #132",Resume after a dropped response
+46,REQ-068,Agent 1,Local candidate,Awaiting integration,,,,Expire a pending invite and deny replay
+47,REQ-093,Agent 2,Local candidate,,,,,Model one scoped staff assignment and guest participant
+48,REQ-078,Agent 2,Coordinate with reserved owner,In progress,,,,Reject stale project context after access removal
+49,REQ-095,Agent 2,Local candidate,Awaiting integration,,,,Resume partial mobile intake with scoped token
+50,REQ-103,Agent 2,Local candidate,,,,,Compare permitted logo and attribution on frozen proof
+51,REQ-109,Agent 2,Local candidate,,,,,Withdraw staff access between enqueue and commit
+52,REQ-121,Agent 2,Local candidate,Awaiting integration,,,,Replace logo and preserve old proof bytes
+53,REQ-096,Agent 2,Coordinate with reserved owner,,,,"#136, #131",Repeat filtered refresh after stage and permission change
+54,REQ-113,Agent 2,Local candidate,Awaiting integration,,,,Resolve revoked Studio contact to platform fallback
+55,REQ-115,Agent 1,Coordinate with reserved owner,,A3-DEF-016,#139 public/app/studio.js | #121 public/app/studio.js,#136,Compare two local dashboards under one fixture identity
+56,REQ-033,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,"#139, #132",Compare live A and pending B before promotion
+57,REQ-049,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Race same slug then change template
+58,REQ-104,Agent 1,Local candidate,Awaiting integration,,,,Change custodian while preserving purchaser access
+59,REQ-021,Agent 1,Coordinate with reserved owner,,,,,Exit comparison and compare original bytes
+60,REQ-032,Agent 1,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Restore prior revision as a fresh draft
+61,REQ-040,Agent 1,Coordinate with reserved owner,,,#129 workers/application/operator-pricing.mjs,#129,Compare two synthetic payer scopes at exact UTC transition
+62,REQ-050,Agent 1,Coordinate with reserved owner,,,,,Reject reserved name before redirect write
+63,REQ-051,Agent 1,Coordinate with reserved owner,,,,,Test two tenants with same path after detach
+64,REQ-002,Agent 1,Coordinate with reserved owner,Awaiting integration,,#118 src/pages/index.astro,,Compare one versioned detail with checkout
+65,REQ-018,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #139 workers/application/index.mjs | #121 public/app/studio.js | #121 workers/application/index.mjs,,Separate undo before save from recovery after save
+66,REQ-041,Agent 1,Guardrail or fixture only,,,,,Render a complete synthetic quote and fail closed on missing tax or term.
+67,REQ-083,Agent 1,Local candidate,,,,,Bind confirmed function to download and map fallback
+68,REQ-085,Agent 1,Local candidate,,,,,Bind controlled delivery and repeat old-asset denial
+69,REQ-097,Agent 2,Coordinate with reserved owner,Awaiting integration,,#131 workers/application/handover-approval.mjs | #120 workers/application/handover-approval.mjs,,Freeze proof then replace source and compare
+70,REQ-112,Agent 2,Local candidate,,,,,Trace authorized finished export through rights fixture
+71,REQ-042,Agent 1,Local candidate,,,,,"Offline fixtures only — Compare synthetic provider order with immutable buyer, amount and currency"
+72,REQ-089,Agent 1,Coordinate with reserved owner,,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Supply default-off guest regression criteria to Agent 3 only
+73,REQ-098,Agent 2,Coordinate with reserved owner,Awaiting integration,,,#131,Resolve old comment without leaking internal notes
+74,REQ-099,Agent 2,Coordinate with reserved owner,Awaiting integration,,#131 workers/application/handover-approval.mjs | #120 workers/application/handover-approval.mjs,#131,Include crop and brand version in approval input
+75,REQ-110,Agent 2,Local candidate,Awaiting integration,,,,Define preset schema excluding client content
+76,REQ-043,Agent 1,Local candidate,,,,,Offline fixtures only — Replay local signed fixtures and verify capture state independently
+77,REQ-100,Agent 2,Coordinate with reserved owner,Awaiting integration,,#137 workers/application/publication.mjs | #131 workers/application/handover-approval.mjs | #120 workers/application/handover-approval.mjs,#131,Race approved job with changed asset
+78,REQ-111,Agent 2,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,,Add fixture requiring fresh IDs and empty grants
+79,REQ-044,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Offline fixtures only — Replay duplicate settlement against expired entitlement
+80,REQ-101,Agent 2,Local candidate,Awaiting integration,,,,Reject out-of-scope field and invalidate changed proof
+81,REQ-102,Agent 1,Coordinate with reserved owner,Awaiting integration,A3-DEF-021,#137 workers/application/publication.mjs | #131 workers/application/handover-approval.mjs | #120 workers/application/handover-approval.mjs,#131,Deny Studio promotion lacking exact client approval
+82,REQ-045,Agent 1,Local candidate,,,,,Offline fixtures only — Replay pending then verified result on same order
+83,REQ-046,Agent 1,Local candidate,,,,,Offline fixtures only — Simulate due recheck and ledger settlement
+84,REQ-047,Agent 1,Local candidate,Awaiting integration,,,,Bind receipt read to immutable purchaser
+85,REQ-105,Agent 1,Local candidate,Awaiting integration,,,,Prove a funded guest URL survives membership lapse alongside renewal intents
+86,REQ-048,Agent 1,Guardrail or fixture only,,,,,Add an inert dispute transition model with audit events and replay denial.
+87,REQ-052,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Evaluate grant against current candidate rights
+88,REQ-106,Agent 2,Local candidate,Awaiting integration,,,,Verify client cannot see Studio platform invoice
+89,REQ-120,Agent 2,Coordinate with reserved owner,Awaiting integration,,,,Revoke one source asset before transfer
+90,REQ-053,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,#137,Compare visible revision before and after failed promotion
+91,REQ-054,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Compare a paid correction with original term
+92,REQ-055,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #139 workers/application/index.mjs | #121 public/app/studio.js | #121 workers/application/index.mjs,,Decode QR against stable fixture URL
+93,REQ-056,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Revoke then request old controlled assets
+94,REQ-057,Agent 1,Local candidate,,,,,Reconcile synthetic renewal with previous pending intent
+95,REQ-087,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,,Bind sold duration and replay first promotion for one activation
+96,REQ-090,Agent 1,Coordinate with reserved owner,,,,,Give #110 reviewers the two prior layout deltas for comparison without updating their evidence
+97,REQ-084,Agent 1,Local candidate,Awaiting integration,,,,Postpone saved function and remove stale links
+98,REQ-088,Agent 1,Coordinate with reserved owner,,,#137 workers/application/publication.mjs,#137,Change custodian before final compare and swap
+99,REQ-114,Agent 2,Local candidate,Awaiting integration,,,,Suppress stale recipient before simulated dispatch
+100,REQ-058,Agent 1,Local candidate,Awaiting integration,,,,Exclude one licensed-only original from export
+101,REQ-108,Agent 2,Coordinate with reserved owner,,,#131 workers/application/handover-approval.mjs | #120 workers/application/handover-approval.mjs,,Rehearse accepted single-project transfer in fixture
+102,REQ-119,Agent 2,Local candidate,,,,,Trace one disputed custody case with audit trail
+103,REQ-062,Agent 1,Coordinate with reserved owner,,,#127 src/styles/home.css | #118 src/pages/index.astro,"#139, #132, #127",Collect editor focus cases away from reserved public UI
+104,REQ-063,Agent 1,Coordinate with reserved owner,,,#118 src/pages/index.astro,,Measure one narrow-device fixture under a documented network profile and propose thresholds
+105,REQ-064,Agent 1,Local candidate,,,,,Compare restored entitlement and deleted media access
+106,REQ-065,Agent 1,Local candidate,Awaiting integration,,,,Offline fixtures only — Separate checkout failure from publish failure without PII
+107,REQ-117,Agent 1,Local candidate,Awaiting integration,,,,Offline fixtures only — Separate creation from approval in synthetic funnel
+108,REQ-118,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,#136,Replay direct creation and Studio review with different users
+109,DEV-08,Agent 2,Coordinate with reserved owner,,,#130 workers/application/studio-trials.mjs,#130,Prepare trial-to-purchase fixture outside J validation
+110,DEV-01,Agent 1,Coordinate with reserved owner,,,#141 workers/application/auth.mjs | #139 workers/application/index.mjs | #121 workers/application/index.mjs | #23 workers/application/auth.mjs,#134,Cancel login then resume with a second fixture user
+111,DEV-04,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Round-trip two edits through undo and redo
+112,DEV-07,Agent 1,Coordinate with reserved owner,,,,#129,Trace one verified operator recovery in fixtures
+113,DEV-28,Agent 1,Guardrail or fixture only,Technically blocked,,,,Attach license and version evidence per fixture runtime
+114,DEV-05,Agent 1,Coordinate with reserved owner,,,#139 public/app/studio.js | #121 public/app/studio.js,,Exercise existing hide and restore on an eligible revision
+115,DEV-09,Agent 2,Coordinate with reserved owner,,,#138 studio-source/service/desk.mjs,#138,Compare booked interval with authorized schedule fixture
+116,DEV-02,Agent 1,Coordinate with reserved owner,Awaiting integration,,#139 workers/application/index.mjs | #121 workers/application/index.mjs,"#130, #128",Wire independent seat policy and race fourth share
+117,DEV-15,Agent 1,Coordinate with reserved owner,,,#130 workers/application/studio-trials.mjs,,Compare one synthetic plan lapse across services
+118,DEV-06,Agent 1,Local candidate,,,,,Offline fixtures only — Compare synthetic payment outcomes against callback checklist with all external calls disabled
+119,DEV-03,Agent 1,Coordinate with reserved owner,,,,,Compare selectable IDs with pinned renderers
+120,DEV-27,Agent 1,Coordinate with reserved owner,,,,,Diff local authorized routes and prepared assets against the retained release manifest
+121,DEV-10,Agent 2,Coordinate with reserved owner,,,#138 studio-source/service/desk.mjs,,Replay assigned review with a revoked participant
+122,DEV-12,Agent 2,Local candidate,,,,,Compare selection digest to photographer manifest
+123,DEV-13,Agent 2,Coordinate with reserved owner,,,,#126,Check synthetic spread against supplied fixture dimensions
+124,DEV-14,Agent 2,Coordinate with reserved owner,,,,#126,Replay revoked reviewer at zoom with motion off
+125,REQ-077,Agent 1,Coordinate with reserved owner,Awaiting integration,,,#140,Compare printable output with approved saved revision
+126,DEV-11,Agent 2,Coordinate with reserved owner,In progress,,,#140,Compare one frozen JPG PNG PDF set
+127,LIVE-01,Agent 2,Guardrail or fixture only,Technically blocked,,,,Pair same-name events and deny cross-studio reuse
+128,LIVE-04,Agent 2,Coordinate with reserved owner,Awaiting testing,,,,Race two devices at quota without auto-charging
+129,DEV-25,Agent 2,Local candidate,,,,,Reconcile synthetic active time and retained bytes
+130,LIVE-02,Agent 2,Local candidate,,,,,Run interrupted file fixtures and prepare an empty hardware observation sheet
+131,LIVE-03,Agent 2,Local candidate,,,,,Replay expired upload and compare pinned bytes
+132,LIVE-06,Agent 2,Local candidate,Awaiting integration,,,,Forward link between isolated browser profiles
+133,LIVE-07,Agent 2,Guardrail or fixture only,Technically blocked,,,,Persist refusal and verify manual path
+134,DEV-16,Agent 2,Local candidate,,,,,Simulate two source reconnects and define firmware receipt fields
+135,LIVE-05,Agent 2,Local candidate,Awaiting integration,,,,Deny superseded thumbnail on release change
+136,LIVE-13,Agent 2,Local candidate,,,,,Simulated outage only — Compare dashboard counts against interrupted ledger
+137,DEV-20,Agent 2,Local candidate,,,,,Expire queue and compare manifest against object versions
+138,LIVE-11,Agent 2,Local candidate,Awaiting integration,,,,Withdraw grant between thumbnail and download
+139,DEV-22,Agent 2,Local candidate,,,,,Exercise refusal in Kannada and English on narrow browser
+140,DEV-17,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Simulate second network with synthetic files only
+141,LIVE-08,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Test disabled job denial and temporary data cleanup
+142,LIVE-10,Agent 2,Guardrail or fixture only,,,,,Run synthetic forwarded-session budget regression
+143,LIVE-12,Agent 2,Coordinate with reserved owner,Awaiting integration,,,,Replay tombstone through synthetic backup restore
+144,DEV-18,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Fence early shutdown on acknowledged coverage
+145,DEV-19,Agent 2,Coordinate with reserved owner,,,,,Offline fixtures only — Switch twice with a pending synthetic job
+146,DEV-23,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Withdraw after approval before thumbnail read
+147,LIVE-09,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Separate missed matches from false releases in fixture report
+148,DEV-21,Agent 2,Guardrail or fixture only,,,,,Compare over 100 synthetic items with exhaustive permitted set
+149,DEV-24,Agent 2,Guardrail or fixture only,,,,,Offline fixtures only — Document synthetic denominators and exclusions
+150,DEV-29,Agent 1,Local candidate,,,,,Simulated outage only — Replay separate synthetic store manifests during outage
+151,DEV-26,Agent 2,Local candidate,,,,,Simulated outage only — Reconcile missing source IDs after restart
+152,LIVE-14,Agent 2,Guardrail or fixture only,,,,,Compare permitted and denied reads on synthetic rollback
+153,REQ-067,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Project pending verification and simulate failed TLS
+154,REQ-069,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Verify legacy disabled before mounting opt-in path
+155,REQ-074,Agent 1,Guardrail or fixture only,Awaiting integration,,,,Route a contact request without creating an order.
+156,REQ-075,Agent 1,Coordinate with reserved owner,Awaiting integration,,#117 workers/shared/locales.mjs,#135,Record missing labels in an isolated fixture for SYS-A. Fluent review remains separate
+157,REQ-076,Agent 1,Guardrail or fixture only,Awaiting integration,,,,"Test private pending, removal and abuse handling with fictional text only."
+158,REQ-079,Agent 1,Guardrail or fixture only,Awaiting integration,,,,Offline fixtures only — Generate synthetic aggregate projections with collection disabled.
+159,REQ-122,Agent 2,Guardrail or fixture only,,,,,Model synthetic portfolio removal without exposure
+160,REQ-123,Agent 1,Guardrail or fixture only,Awaiting integration,,,,"Extend reservation, reversal and expiry fixtures without selecting a commercial plan."
+161,REQ-126,Agent 1,Guardrail or fixture only,Awaiting integration,,,,Offline fixtures only — Retain negative test against client retail checkout
+162,DEV-30,Agent 1,Guardrail or fixture only,,,,,Offline fixtures only — Compare object and access parity after reversed delta
+163,REQ-070,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Swap function ID after revocation and deny
+164,REQ-072,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Dry-run duplicate and malformed rows separately
+165,REQ-082,Agent 1,Coordinate with reserved owner,Awaiting integration,,#117 workers/shared/locales.mjs,,"Offline fixtures only — Exercise draft review, rejection and failure with fixed local suggestions."
+166,REQ-124,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Deny reuse of customer verification for admin host
+167,REQ-125,Agent 2,Guardrail or fixture only,,,,,Assert checkout remains disabled for branded fixture
+168,REQ-071,Agent 1,Coordinate with reserved owner,Awaiting integration,,,,Race final companion slot through guest UI
+169,REQ-073,Agent 1,Guardrail or fixture only,Awaiting integration,,,,"Model suppression, deduplication and consent withdrawal with a fake channel."
+170,REQ-081,Agent 1,Guardrail or fixture only,Awaiting integration,,,,Prepare an offline read-only contract and disable test.
+171,REQ-080,Agent 1,Guardrail or fixture only,Awaiting integration,,,,Offline fixtures only — Prove isolation with synthetic order classes and no payment adapter.
