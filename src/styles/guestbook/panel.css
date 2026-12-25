@@ -1,0 +1,142 @@
+.gb {
+  --ink: #251b29;
+  --paper: #f8f4ef;
+  --accent: #623355;
+  --contrast: white;
+  box-sizing: border-box;
+  max-width: 43rem;
+  margin: 2rem auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border-radius: 1.4rem;
+  background: var(--guestbook-paper, var(--paper));
+  color: var(--guestbook-ink, var(--ink));
+  font-size: 1rem;
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.gb-owner {
+  --ink: #f6f2eb;
+  --paper: #17121a;
+  --accent: #efad61;
+  --contrast: #17121a;
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+.gb * {
+  box-sizing: border-box;
+}
+.gb h2,
+.gb h3 {
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0.4rem 0;
+}
+.gb h2 {
+  font-size: 2.1em;
+  letter-spacing: -0.025em;
+}
+.gb h3 {
+  font-size: 1.25em;
+}
+.gb header:before {
+  content: "";
+  display: block;
+  width: 2.6rem;
+  height: 3px;
+  background: var(--accent);
+  margin-bottom: 1rem;
+}
+.gb p {
+  margin: 0.7rem 0 1rem;
+  white-space: pre-wrap;
+}
+.gb article,
+.gb form {
+  padding: clamp(0.8rem, 2vw, 1.4rem);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 1rem;
+  margin: 1rem 0;
+}
+.gb button,
+.gb textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: 0.8rem;
+  background: transparent;
+  padding: 0.55rem 0.85rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.gb button {
+  min-height: 44px;
+  font-size: 0.94em;
+  cursor: pointer;
+  font-weight: 600;
+}
+.gb button:hover {
+  border-color: currentColor;
+}
+.gb .gb-main,
+.gb button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--contrast);
+  border-color: transparent;
+}
+.gb :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.gb textarea {
+  display: block;
+  width: 100%;
+  background: white;
+  color: #201322;
+  margin-top: 0.45rem;
+  resize: vertical;
+}
+.gb .gb-count {
+  display: block;
+  text-align: end;
+}
+.gb .gb-consent,
+.gb .gb-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+}
+.gb .gb-row {
+  flex-wrap: wrap;
+}
+.gb .gb-row h3,
+.gb .gb-row strong {
+  margin-inline-end: auto;
+}
+.gb .gb-consent {
+  align-items: start;
+  font-size: 0.92em;
+  min-height: 44px;
+}
+.gb input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+.gb form button {
+  width: 100%;
+}
+.gb small,
+.gb-status {
+  font-weight: 600;
+  color: var(--accent);
+}
+.gb-status:not(:empty) {
+  margin: 1rem 0;
+}
+.gb-status:empty {
+  outline: 0;
+}
