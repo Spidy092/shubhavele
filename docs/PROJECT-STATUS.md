@@ -1,6 +1,6 @@
 ## 25 December 2026 · Owner decisions
 
-[Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 16 directions and 139 linked requirements. D06 and D07 approved. 60 tickets moved from awaiting owner decision to prerequisite review, including LIVE-01 under D16. No release or acceptance change.
+[Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 16 owner directions and 139 linked requirements. The follow-up approves D06 and D07 for development. [Deployment preflight](phase0/d06-d07-production-preflight.md) records the boundaries for custom domains and opt-in RSVP. All 60 former owner-wait tickets moved to engineering prerequisite review, including LIVE-01 under D16. Implementation and acceptance states stay unchanged.
 
 ## 24 December 2026 · Professional UI/UX acceptance requirement
 
