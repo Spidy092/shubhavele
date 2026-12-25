@@ -481,8 +481,27 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(read){
    const context=request.headers.get('x-invitation-context');
    if(context!==null&&context!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
-   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
-   return asJSON({...((context!==null)?{ownerId:owner}:{}),invitations:list.results.map(invitationDTO)});
+   // Preserve the original unscoped DTO and recent-list contract for old clients.
+   if(context===null){
+    const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
+    return asJSON({invitations:list.results.map(invitationDTO)});
+   }
+   // Scoped clients can continue the existing recency order, even when multiple
+   // rows share a save timestamp. A cursor never replaces the owner predicate.
+   const cursors=url.searchParams.getAll('before'),before=cursors[0]??null;
+   if(cursors.length>1)fail(400,'invalid_invitation_cursor');
+   let limitClause='',args=[owner];
+   if(before!==null){
+    const cursor=before.match(new RegExp('^([0-9]{1,16}):('+ID+')$'));
+    const timestamp=Number(cursor?.[1]);
+    if(!cursor||!Number.isSafeInteger(timestamp)||timestamp<0)fail(400,'invalid_invitation_cursor');
+    limitClause=' AND (updated_at<? OR (updated_at=? AND id<?))';
+    args.push(timestamp,timestamp,cursor[2]);
+   }
+   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=?'+limitClause+' ORDER BY updated_at DESC,id DESC LIMIT 101',...args).all();
+   const page=list.results.slice(0,100),last=page[page.length-1];
+   const nextCursor=list.results.length>100?String(last.updated_at)+':'+last.id:null;
+   return asJSON({ownerId:owner,invitations:page.map(invitationDTO),pageCursor:before,nextCursor});
   }
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
