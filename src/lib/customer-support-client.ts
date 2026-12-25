@@ -36,7 +36,7 @@ function syncControls(){
   const locked=!!pending||busy;
   category.disabled=locked;subject.readOnly=locked;message.readOnly=locked;
   send.disabled=locked;retry.hidden=!pending;retry.disabled=busy;
-  find.disabled=busy;refresh.disabled=busy;
+  code.readOnly=busy;find.disabled=busy;refresh.disabled=busy;
 }
 function clearPrivate(){
   pending=null;form.reset();lookup.reset();clearReceipt();syncControls();
@@ -121,6 +121,11 @@ async function readCase(value:string){
 }
 form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())void submit()});
 retry.addEventListener('click',()=>void submit());
+code.addEventListener('input',()=>{
+  if(displayed&&code.value.trim().toUpperCase()!==displayed){
+    clearReceipt();say('Enter a case number to check status.');
+  }
+});
 lookup.addEventListener('submit',e=>{e.preventDefault();void readCase(code.value.trim().toUpperCase())});
 refresh.addEventListener('click',()=>void readCase(displayed));
 get('support-check-again').addEventListener('click',()=>void check());
