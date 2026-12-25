@@ -917,12 +917,10 @@ html.js .faq-panel-inner {
 .hero-options .editor-entry { background:#17121ac9; border-color:#fffb; color:var(--pearl); }
 .hero-options .editor-entry:hover { background:#17121a; }
 @media (max-width:620px) {
-  .site-header { flex-wrap:wrap; }
-  .site-header nav { display:contents; }
-  .site-header nav .account-entry { order:1; margin-left:auto; }
-  .site-header nav a:not(.account-entry) { order:2; justify-content:center; }
-  .site-header::after { content:""; flex-basis:100%; order:1; height:0; }
-  .site-header { row-gap:0; }
+  /* Keep a real navigation box and its visual rows in DOM/tab order. */
+  .site-header { align-items:flex-start; }
+  .site-header nav { flex:1 1 auto; }
+  .site-header nav a { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
   .hero-options { margin-top:1.2rem; gap:.6rem; }
   .hero-options .hero-action { font-size:.87rem; padding-inline:.75rem; }
 }
