@@ -1,0 +1,22 @@
+# DEV-08 — ordinary proof usage metadata contract evidence (25 Dec 2026)
+
+Exact main `10d50d593dd35134fd64229730fd9ce922141d88`. Wave6 reservation [#111 8071084122](https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8071084122); 36 complete current open PR changed-file lists, no overlap. Only new test/evidence, no production source, new migration, runtime route, helper or operation. Owner technical pilot 7 days / decimal 1 GB / 100 photos / one seat / one project remains a configurable draft, not an activation or measured entitlement. Counting semantics await exact owner/controller decision; this evidence does not infer them.
+
+## Existing ordinary persisted metadata, exact definitions
+
+- `studio-source/service/migrations/0001_photo_studio.sql` blob `8b2f81ded38650248224e02b9accf7511ee123d8`: photo_studios, photo_clients, photo_projects, photo_galleries; gallery belongs to exact studio/project; metadata only.
+- `studio-source/service/migrations/0002_private_review.sql` blob `a07d6d4f78bc1e9085e6fae2292de42647495b9f`: photo_proofs has composite (studio_id,gallery_id,asset_id) primary key and positive integer byte_size. Normalized private previews, not original camera files or all-product storage.
+- Proposed ordinary `studio-source/service/proposed/0011_proof_allowance.sql` blob `43e9b11970868bfdb6c2d60a04ae9adf8c4c7f13`: photo_proof_allowances and photo_proof_reservations. Reservation has its own positive integer byte_size and unique studio/gallery/asset tuple; pending and committed rows can overlap for a replacement. A retained reserve is not verified object delivery or actual settled bytes. #114 retained unresolved ordinary proof reservations separately; do not silently clear those.
+
+Only these **seven exact CREATE TABLE definitions** are extracted as text into in-memory Node SQLite. No full migration, triggers, existing protected service/auth route, album/preview operation, real grant, upload, storage, asset bytes, provider or network. Fictional metadata rows (including required inert placeholder fields to satisfy foreign keys) are inserted/updated locally; test-local descriptive SELECTs distinguish settled count/byte sum, pending count/byte sum and overlap count. No allowance value is evaluated and no quota enforcement performed.
+
+## Executed
+
+Node v24.24.0. Local isolated scratch copied precisely the seven original table declarations from the above source blobs, as inert source text only; no other DDL executed. `node --test tests/studio-proof-usage-metadata.test.mjs` — **4/4 pass, zero fail/cancel/skip, 299.736ms**.
+
+1. Exactly seven source-declared tables, foreign keys enabled, zero triggers.
+2. Separate Studio A settled 3 tuples / 1,000,000,601 fictional bytes, pending 2 tuples / 500 bytes (one overlaps an already settled tuple), Studio B settled 1 / 999, pending 1 / 888, no overlap; explicit seeded empty Studio returns zero in this fixture only. Large byte values intentionally demonstrate exact integer sums, not a cap or a permitted upload.
+3. Duplicate exact stored tuple fails the existing unique constraint; same asset label in different galleries is two stored tuples. Fictional same-tuple replacement changes exact settled byte sum to 1,000,000,851 without increasing settled count, pending remains unchanged; separate Studio unchanged. This is synthetic metadata mutation, not an actual replacement.
+4. Duplicate reservation tuple fails the existing uniqueness rule, distinct gallery reservation of the same asset label can be recorded in the fixture. Pending totals change independently; no converted allowance, union count, storage availability or actual photo eligibility inferred.
+
+This is a reproducible ordinary metadata measurement fixture, not a general access or cross-tenant authorization test, real usage ledger read, authoritative R2 inventory, operational quota check, Studio entitlement, actual trial storage or photo count, paid conversion, or DEV-08 acceptance. Existing Studio proof-only data can inform Controller's authorized trial usage integration when current verified tenant mapping, approved counting/units, expiry/usage scope, and trusted config revisions are established. Original files remain local; album files/other media, retained historical copies, outstanding reservations and retention policy require separate approved accounting treatment. No detached runtime helper, no prior held operation, deployment or main merge. Independent review separate.
