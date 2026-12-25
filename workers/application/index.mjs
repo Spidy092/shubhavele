@@ -17,6 +17,7 @@ import { handleOperatorPricing } from './operator-pricing.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
 import { handlePrintableLocalAccount } from './printable/local-account-adapter.mjs';
 import { handleCustomerSupport } from './customer-support-entry.mjs';
+import { handleStudioTrialStatus } from './studio-trial-status-entry.mjs';
 
 const ID='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const localQR=env=>env.APP_ENV==='development' && env.AUTH_LOCAL_DEV==='true' &&
@@ -403,6 +404,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
  const support=await handleCustomerSupport(request,env,identity,{readJson:json,asJSON});if(support)return support;
+ const trialStatus=await handleStudioTrialStatus(request,env,identity,{asJSON});if(trialStatus)return trialStatus;
  if(commerce.enabled(env)){
   if(path==='/api/account/orders' && read){
    if(identity.emailVerified!==true)fail(403,'verification_required');
