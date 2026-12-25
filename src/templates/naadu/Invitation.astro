@@ -618,7 +618,7 @@ const metaDescription = getTemplateMetaDescription(template);
       <section class="na-edit-section" aria-label="Personalization preview">
         <details data-edit-panel hidden>
           <summary>Try your own details</summary>
-          <p>Edits are temporary and visible on this page only. The share button sends the fictional demo. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
+          <p>Edits are temporary and visible on this page only. Share demo link uses your device’s share options, copies the original fictional demo link, or displays it for manual copying. Your edits are not included, saved or published by this action. Event time and schedule entries can be set separately in the template. Changes appear as you type.</p>
           <form class="na-edit-form" data-edit>
             <label>Names or event title<input name="title" required maxlength="160" value={template.title} /></label>
             <label>Date and time in India<input type="datetime-local" name="date" required value={localDate} /></label>
@@ -658,7 +658,8 @@ const metaDescription = getTemplateMetaDescription(template);
         <div class="studio-footer-links">
           <a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a>
           <a href="tel:+918861331340">+91 88613 31340</a>
-          <button type="button" data-share hidden>Share demo link</button>
+          <button type="button" data-share hidden aria-describedby="na-demo-share-hint">Share demo link</button>
+          <span id="na-demo-share-hint">Original fictional demo only; your edits are not included.</span>
           <a href={publicStudioEntry(Astro.site, { customize: true, target: publicBuild.target })}>Customize Naadu</a>
           <a href="/#collection">Browse more invitations</a>
         </div>
