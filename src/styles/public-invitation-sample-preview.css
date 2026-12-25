@@ -1,0 +1,63 @@
+/* Independent temporary card, never an invitation-wide editor. */
+[data-public-invitation-sample] {
+  --pis-ink: #17392c;
+  --pis-paper: #f5f1e5;
+  --pis-border: #748376;
+  color: var(--pis-ink);
+  background: var(--pis-paper);
+  font: 400 1rem/1.5 system-ui, sans-serif;
+  padding: clamp(2rem, 6vw, 4.5rem) clamp(1rem, 5vw, 3rem);
+  text-align: start;
+}
+[data-public-invitation-sample] *, [data-public-invitation-sample] *::before,
+[data-public-invitation-sample] *::after { box-sizing: border-box; }
+[data-public-invitation-sample][hidden], [data-public-invitation-sample] [hidden] { display: none !important; }
+[data-public-invitation-sample] .pis-inner { width: min(100%, 64rem); margin-inline: auto; }
+[data-public-invitation-sample] .pis-kicker { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+[data-public-invitation-sample] .pis-heading {
+  font: 650 clamp(1.5rem, 4vw, 2.25rem)/1.15 system-ui, sans-serif;
+  letter-spacing: normal; margin: .5rem 0;
+}
+[data-public-invitation-sample] .pis-help { max-width: 64ch; margin: .5rem 0 1.5rem; }
+[data-public-invitation-sample] .pis-layout {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 4vw, 2.5rem); align-items: start;
+}
+[data-public-invitation-sample] .pis-form {
+  min-width: 0; display: grid; gap: .45rem; margin: 0;
+}
+[data-public-invitation-sample] .pis-form label { font-weight: 650; }
+[data-public-invitation-sample] .pis-form input {
+  display: block; min-width: 0; width: 100%; min-height: 44px; margin: 0 0 .35rem;
+  color: var(--pis-ink); background: #fff; border: 1px solid var(--pis-border);
+  border-radius: .4rem; padding: .65rem; font: inherit; text-align: start;
+}
+[data-public-invitation-sample] .pis-form input[aria-invalid="true"] { border: 2px solid #982834; }
+[data-public-invitation-sample] .pis-error {
+  color: #982834; margin: 0 0 .4rem; font-size: .9rem;
+}
+[data-public-invitation-sample] .pis-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .35rem; }
+[data-public-invitation-sample] .pis-actions button {
+  min-height: 44px; min-width: 44px; max-width: 100%;
+  padding: .6rem 1rem; border: 1px solid var(--pis-ink); border-radius: .4rem;
+  font: 650 1rem/1.3 system-ui, sans-serif; text-align: center; text-decoration: none;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+[data-public-invitation-sample] .pis-update { color: #fff; background: var(--pis-ink); }
+[data-public-invitation-sample] .pis-reset { color: var(--pis-ink); background: transparent; }
+[data-public-invitation-sample] :is(input, button):focus-visible {
+  outline: 3px solid #1b5e49; outline-offset: 3px;
+}
+[data-public-invitation-sample] .pis-status { font-size: .9rem; min-height: 1.5em; margin: .15rem 0; }
+[data-public-invitation-sample] .pis-card {
+  min-width: 0; padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--pis-border);
+  border-radius: .6rem; background: #fffdf6; text-align: center; overflow-wrap: anywhere;
+}
+[data-public-invitation-sample] .pis-card-title {
+  font: 620 clamp(1.5rem, 4vw, 2.6rem)/1.2 Georgia, serif; margin: 1rem 0;
+  letter-spacing: normal; overflow-wrap: anywhere;
+}
+[data-public-invitation-sample] .pis-card p { margin: .6rem 0; overflow-wrap: anywhere; }
+@media (max-width: 42rem) {
+  [data-public-invitation-sample] .pis-layout { grid-template-columns: minmax(0, 1fr); }
+}
