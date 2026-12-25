@@ -993,6 +993,8 @@ function studioOffice() {
       const key = row?.id || crypto.randomUUID(),
         path = base + "bookings/" + key;
       async function saveBooking(body) {
+        const receiptEpoch=epoch,receiptActor=session.subject,receiptStudio=studio;
+        const stillCurrent=()=>receiptEpoch===epoch&&session?.subject===receiptActor&&studio===receiptStudio&&editor.isConnected;
         const terminal = ["cancelled", "delivered"].includes(body.state);
         const details = ["ceremony","location","notes","deliverables","terms","timeZone","depositReference"];
         const matches = current => current?.id === key &&
@@ -1012,9 +1014,37 @@ function studioOffice() {
         } catch (error) {
           if (!(error instanceof TypeError)) throw error;
           // Read back the same booking, without replaying a mutation or allocating a new ID.
-          const [current] = await api(path);
+          const fresh=!row&&body.expectedRevision===0;
+          const receipt=await api(path,undefined,"GET",fresh);
+          if(fresh&&receipt===null){
+            // The 404 is ambiguous: the fresh local key may be absent, or authority may have been lost.
+            // Retain only user-entered data after fresh owner-only and exact project checks. Never infer that no write occurred.
+            try {
+              if(!stillCurrent())throw unconfirmed();
+              const params=new URLSearchParams({from:String(body.starts),to:String(body.ends)});
+              const ownerRows=await api(base+"bookings?"+params);
+              if(!Array.isArray(ownerRows)||!stillCurrent())throw unconfirmed();
+              const currentProjects=await api(base+"projects");
+              if(!Array.isArray(currentProjects?.projects)||!currentProjects.projects.some(p=>p?.id===body.projectId)||!stillCurrent())throw unconfirmed();
+            } catch {
+              if(receiptEpoch===epoch){root.replaceChildren();bookingDirty=()=>false;}
+              throw Error("Booking access could not be reverified. Refresh access.");
+            }
+            // Explicit retry uses this same stable key and expected revision zero; the server rechecks authority and revision.
+            const retry=editor.querySelector("form button"),retryForm=retry?.form;
+            requestAnimationFrame(()=>{
+              if(stillCurrent()&&!root.inert&&retry?.isConnected&&retryForm===editor.querySelector("form")&&
+                retry.form===retryForm&&retryForm.elements.projectId.value===body.projectId&&
+                (document.activeElement===document.body||document.activeElement===document.documentElement))retry.focus();
+            });
+            throw Error("The booking could not be confirmed. Your entered details are kept. Retry this same booking when ready.");
+          }
+          const [current] = receipt;
           if (!matches(current)) throw unconfirmed();
           return {...current, recovered:true};
+        } finally {
+          // Authorization handling may already have removed this private form. Do not let a detached draft block Refresh access.
+          if(receiptEpoch===epoch&&!editor.isConnected)bookingDirty=()=>false;
         }
       }
       async function refreshAfterBooking(saved, message, resetPeriod=false) {
@@ -1033,6 +1063,18 @@ function studioOffice() {
           // Authorization failures already clear the root in api(). Do not restore a private editor into it.
           if(editor.isConnected)editor.replaceChildren(node("h2","Booking update confirmed"),node("p","Refresh access before editing this booking again."));
           return message+" Calendar or history could not be refreshed. Refresh access before another change.";
+        } finally {
+          // The submitted control may have been removed. Focus the new receipt only after act() releases the inert office.
+          const heading=editor.isConnected?editor.querySelector("h2"):null;
+          if(heading){
+            heading.tabIndex=-1;
+            const focusEpoch=epoch;
+            requestAnimationFrame(()=>{
+              // A later action, authorization change, or intentional focus on another control takes precedence.
+              if(focusEpoch===epoch&&!root.inert&&heading.isConnected&&heading===editor.querySelector("h2")&&
+                (document.activeElement===document.body||document.activeElement===document.documentElement))heading.focus();
+            });
+          }
         }
         return message;
       }
