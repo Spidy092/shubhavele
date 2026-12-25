@@ -3,6 +3,9 @@ const KEY = /^[a-zA-Z0-9_:-]{8,128}$/;
 const encoder = new TextEncoder();
 const MAX_HTML_BYTES = 512 * 1024; // Technical hold point, not a commercial allowance.
 const LEASE_MS = 90_000;
+// Fixed internal SQL literals; these record known uncertainty about immutable
+// history independently of the job's current lease or later queued intent.
+const RECOVERY_HISTORY_ERRORS = "('recovery-history-missing','recovery-history-conflict','recovery-history-malformed','recovery-history-unavailable')";
 export const PUBLICATION_MEDIA_UNAVAILABLE = 'publication-media-unavailable';
 const operation = (env, sql, ...params) => env.DB.prepare(sql).bind(...params);
 const date = () => Date.now();
@@ -308,23 +311,21 @@ export const queueUnpublication = options => queue(options.env, { ...options, re
 
 export async function getPublicationStatus(env, { ownerId, invitationId }) {
   const invitation = await ownerInvitation(env, ownerId, invitationId);
-  const [object, latest] = await Promise.all([
-    env.PUBLISHED_HTML.head(liveKey(invitation.public_id)),
-    operation(env, `
-      SELECT generation, kind, work_state, attempts, last_error, next_attempt_at, expires_at,
-        EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=j.invitation_id) AS was_observed
-      FROM publication_jobs j WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`, invitationId).first(),
-  ]);
+  const object = await env.PUBLISHED_HTML.head(liveKey(invitation.public_id));
   const live = readIdentity(object, invitation.public_id);
+  const latest = await operation(env, `
+    SELECT generation, kind, work_state, attempts, last_error, next_attempt_at, expires_at,
+      EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=j.invitation_id) AS was_observed,
+      EXISTS (SELECT 1 FROM publication_jobs held WHERE held.invitation_id=j.invitation_id
+        AND held.generation=? AND held.kind='live' AND held.last_error IN ${RECOVERY_HISTORY_ERRORS}) AS recovery_unverified
+    FROM publication_jobs j WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`,
+    live?.generation ?? 0, invitationId).first();
   const visible = live?.kind === 'live' && (live.expiresAt === null || live.expiresAt > date());
   // Known same-generation recovery failure is not an ordinary lost receipt.
   // Report the owner status as unconfirmed rather than certifying a permanent
   // link/QR from metadata alone. The independent guest object is not changed.
-  if (visible && latest?.generation === live.generation && latest.kind === 'live' &&
-      latest.work_state === 'retry' && ['recovery-history-missing', 'recovery-history-conflict'].includes(latest.last_error)) {
-    throw new PublicationError('publication-recovery-unverified');
-  }
-  const { expires_at: expiry, was_observed: wasObserved, ...summary } = latest ?? {};
+  if (visible && latest?.recovery_unverified) throw new PublicationError('publication-recovery-unverified');
+  const { expires_at: expiry, was_observed: wasObserved, recovery_unverified: recoveryUnverified, ...summary } = latest ?? {};
   const pending = latest?.generation > (live?.generation ?? 0)
     && !['done', 'superseded'].includes(latest.work_state) ? summary : null;
   const replaceable = !live && !wasObserved && pending?.kind === 'live' && pending.work_state === 'retry'
@@ -392,9 +393,10 @@ async function stillEligible(env, row, leaseId, now) {
 async function finish(env, row, leaseId, outcome, observed) {
   const now = date();
   const final = operation(env, `
-    UPDATE publication_jobs SET work_state=?, lease_id=NULL, lease_until=NULL, finished_at=?, last_error=NULL
+    UPDATE publication_jobs SET work_state=?, lease_id=NULL, lease_until=NULL, finished_at=?,
+      last_error=CASE WHEN ?<>'done' AND last_error IN ${RECOVERY_HISTORY_ERRORS} THEN last_error ELSE NULL END
     WHERE invitation_id=? AND generation=? AND lease_id=?`,
-    outcome, now, row.invitation_id, row.generation, leaseId);
+    outcome, now, outcome, row.invitation_id, row.generation, leaseId);
   if (observed) await env.DB.batch([observationStatement(env, row.invitation_id, observed, now), final]);
   else await final.run();
 }
@@ -413,7 +415,15 @@ async function processJob(env, row, leaseId, render) {
       // self-consistent live object alone cannot prove that a lost-ack retry
       // published those exact bytes, especially after an incomplete restore.
       // Do not render, recreate history or overwrite either existing object.
-      const archived = await readObject(env.PUBLISHED_HTML, historyKey(target), target.publicId);
+      let archived;
+      try {
+        archived = await readObject(env.PUBLISHED_HTML, historyKey(target), target.publicId);
+      } catch (error) {
+        // An unreadable archive is not evidence that the already-visible bytes
+        // were the authorized frozen artifact. Distinguish integrity from I/O.
+        throw new PublicationError(error instanceof PublicationError
+          ? 'recovery-history-malformed' : 'recovery-history-unavailable');
+      }
       if (!archived) throw new PublicationError('recovery-history-missing');
       if (!samePublication(archived, target) || archived.sha256 !== before.sha256) {
         throw new PublicationError('recovery-history-conflict');
@@ -465,9 +475,10 @@ export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } =
       const nextAttempt = date() + Math.min(900_000, 1_000 * 2 ** Math.min(row.attempts, 10));
       await operation(env, `
         UPDATE publication_jobs SET work_state='retry', lease_id=NULL, lease_until=NULL,
-          last_error=?, next_attempt_at=?
+          last_error=CASE WHEN last_error IN ${RECOVERY_HISTORY_ERRORS} AND ? NOT IN ${RECOVERY_HISTORY_ERRORS}
+            THEN last_error ELSE ? END, next_attempt_at=?
         WHERE invitation_id=? AND generation=? AND lease_id=?`,
-        code, nextAttempt, row.invitation_id, row.generation, leaseId).run();
+        code, code, nextAttempt, row.invitation_id, row.generation, leaseId).run();
       counts.retry = (counts.retry || 0) + 1;
     }
   }

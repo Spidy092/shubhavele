@@ -33,7 +33,7 @@ const workerSource = `
         throw error;
       }
     }
-    const render = mode === '/publish' ? () => original : () => { throw new Error('Recovery must not render'); };
+    const render = ['/publish','/promote-next'].includes(mode) ? () => original : () => { throw new Error('Recovery must not render'); };
     if (mode === '/publish') {
       const now=Date.now(), expiresAt=now+3600000;
       await env.DB.batch([
@@ -42,19 +42,40 @@ const workerSource = `
       ]);
     } else if(mode === '/withdraw') {
       await queueUnpublication({env, ownerId:'fixture-owner', invitationId:'11111111-1111-4111-8111-111111111111', idempotencyKey:'fixture-withdrawal'});
-    } else if(mode !== '/retry') {
+    } else if(!['/retry','/retry-held-history','/retry-fail-history','/retry-fail-live','/promote-next'].includes(mode)) {
       return new Response('fixture only',{status:404});
+    }
+    if(mode.startsWith('/retry-')){
+      const bucket=env.PUBLISHED_HTML;
+      env={...env,PUBLISHED_HTML:{
+        head:bucket.head.bind(bucket),put:bucket.put.bind(bucket),
+        async get(key,...args){
+          if(mode==='/retry-fail-live' && key.startsWith('live/')) throw new Error('Synthetic live read failure');
+          if(mode==='/retry-fail-history' && key.startsWith('history/')) throw new Error('Synthetic archive read failure');
+          if(mode==='/retry-held-history' && key.startsWith('history/')){
+            const gate=await env.PAUSE.fetch('https://fixture.test/claim');
+            if(!gate.ok)throw new Error('Synthetic gate unavailable');
+          }
+          return bucket.get(key,...args);
+        },
+      }};
     }
     return Response.json(await runPublicationJobs(env,{render,limit:1}));
   }};
 `;
 
+const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise,resolve}; };
 async function fixture(t, { withStatusApp = false } = {}) {
+  const gate={arrived:deferred(),release:deferred()};
   const workers = [
     {name:'publication-fixture', compatibilityDate:'2026-12-01', modules:[
       {type:'ESModule',path:'worker.mjs',contents:workerSource},
       {type:'ESModule',path:'publication.mjs',contents:source('../workers/application/publication.mjs')},
-    ], d1Databases:{DB:'fixture-publication-db'}, r2Buckets:{PUBLISHED_HTML:'fixture-publication-r2'}},
+    ], d1Databases:{DB:'fixture-publication-db'}, r2Buckets:{PUBLISHED_HTML:'fixture-publication-r2'},
+    serviceBindings:{async PAUSE(request){
+      if(new URL(request.url).pathname!=='/claim')return new Response(null,{status:404});
+      gate.arrived.resolve();await gate.release.promise;return new Response(null,{status:204});
+    }}},
     {name:'guest-fixture',compatibilityDate:'2026-12-01',modules:[
       {type:'ESModule',path:'delivery.mjs',contents:source('../workers/delivery/index.mjs')},
     ],r2Buckets:{PUBLISHED_HTML:'fixture-publication-r2'}},
@@ -81,7 +102,7 @@ async function fixture(t, { withStatusApp = false } = {}) {
       serviceBindings:{RECORD(request){outbound.push(new URL(request.url).hostname);return new Response(null,{status:502});}}});
   }
   const mf = new Miniflare(convertV4MiniflareOptions({cf:false,workers}));
-  t.after(async()=>{await mf.dispose();assert.deepEqual(outbound,[]);});
+  t.after(async()=>{gate.release.resolve();await mf.dispose();assert.deepEqual(outbound,[]);});
   const db = await mf.getD1Database('DB','publication-fixture');
   const bucket = await mf.getR2Bucket('PUBLISHED_HTML','publication-fixture');
   const app = await mf.getWorker('publication-fixture');
@@ -119,7 +140,7 @@ async function fixture(t, { withStatusApp = false } = {}) {
     }
     return counts;
   };
-  return {db,bucket,app,guest,statusApp,call,job,observed,due,exactObject,bills};
+  return {db,bucket,app,guest,statusApp,call,job,observed,due,exactObject,bills,gate};
 }
 
 async function lostAcknowledgement(t, options) {
@@ -335,4 +356,121 @@ for(const issue of ['missing','conflict']) test('known same-generation history '
   const deniedQR=await f.statusApp.fetch(root+'/qr');
   assert.equal(deniedQR.status,404);
   assert.equal((await f.guest.fetch(guestUrl)).status,404);
+});
+
+const statusRoot='https://localhost:8788/api/invitations/11111111-1111-4111-8111-111111111111';
+async function assertHeldStatus(f) {
+  const status=await f.statusApp.fetch(statusRoot+'/publication'), qr=await f.statusApp.fetch(statusRoot+'/qr');
+  const statuses=[status.status,qr.status];
+  const body=await status.text(), qrBody=await qr.text();
+  assert.deepEqual(statuses,[409,409],`status: ${body}; QR: ${qrBody.slice(0,120)}`);
+  for(const [r,text] of [[status,body],[qr,qrBody]]){
+    assert.deepEqual(JSON.parse(text),{error:'publication-recovery-unverified'});
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  }
+}
+test('known history hold survives an actual running lease and unrelated infrastructure error until exact history is verified',async t=>{
+  const {f,live,saved}=await lostAcknowledgement(t,{withStatusApp:true});
+  await f.bucket.delete(archive(1));
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry'),{retry:1});
+  assert.equal((await f.job(1)).last_error,'recovery-history-missing');
+  await assertHeldStatus(f);
+
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry-fail-live'),{retry:1});
+  assert.equal((await f.job(1)).last_error,'recovery-history-missing');
+  await assertHeldStatus(f);
+
+  // Synthetic fixture reinstates the exact original archived bytes, never
+  // authorization for an actual in-place repair or production restore.
+  await f.bucket.put(archive(1),saved.html,{customMetadata:saved.metadata});
+  await f.due(1);
+  const running=f.call('/retry-held-history');
+  try{
+    const arrived=await Promise.race([f.gate.arrived.promise.then(()=>true),running.then(()=>false)]);
+    assert.equal(arrived,true,'native claim must reach held archive read');
+    assert.equal((await f.job(1)).work_state,'running');
+    assert.equal((await f.job(1)).last_error,'recovery-history-missing');
+    await assertHeldStatus(f);
+    assert.deepEqual(await f.exactObject(liveKey),live);
+  }finally{f.gate.release.resolve();await running;}
+  assert.deepEqual(await running,{done:1});
+  assert.equal((await f.job(1)).last_error,null);
+  assert.equal((await f.job(1)).work_state,'done');
+  const confirmed=await f.statusApp.fetch(statusRoot+'/publication');
+  assert.equal(confirmed.status,200);
+  assert.equal((await confirmed.json()).state,'live');
+  const qr=await f.statusApp.fetch(statusRoot+'/qr');
+  assert.equal(qr.status,200);await qr.body?.cancel();
+  assert.deepEqual(await f.exactObject(liveKey),live);
+});
+
+test('known history hold survives a newer queued withdrawal until actual R2 tombstone and remains recorded for superseded job',async t=>{
+  const {f,live}=await lostAcknowledgement(t,{withStatusApp:true});
+  await f.bucket.delete(archive(1));
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry'),{retry:1});
+  await f.db.prepare("UPDATE publication_jobs SET next_attempt_at=? WHERE generation=1").bind(Date.now()+3600000).run();
+  assert.equal((await f.app.fetch('https://app.fixture/queue-withdraw')).status,200);
+  assert.equal((await f.job(2)).work_state,'queued');
+  assert.deepEqual(await f.exactObject(liveKey),live);
+  await assertHeldStatus(f);
+  assert.equal((await f.guest.fetch(guestUrl)).status,200);
+  await f.due(2);
+  assert.deepEqual(await f.call('/retry'),{done:1});
+  assert.equal((await f.exactObject(liveKey)).metadata.kind,'tombstone');
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry'),{superseded:1});
+  assert.equal((await f.job(1)).last_error,'recovery-history-missing');
+  const status=await f.statusApp.fetch(statusRoot+'/publication');
+  assert.equal(status.status,200);
+  assert.equal((await status.json()).state,'unpublished');
+  assert.equal((await f.statusApp.fetch(statusRoot+'/qr')).status,404);
+  assert.equal((await f.guest.fetch(guestUrl)).status,404);
+});
+
+for(const problem of ['malformed','unavailable']) test('known history '+problem+' fails owner status and QR closed without changing live bytes',async t=>{
+  const {f,live}=await lostAcknowledgement(t,{withStatusApp:true});
+  if(problem==='malformed'){
+    await f.bucket.put(archive(1),live.html.replace('Selected synthetic publication','Broken synthetic archive'),{customMetadata:live.metadata});
+  }
+  await f.due(1);
+  assert.deepEqual(await f.call(problem==='unavailable'?'/retry-fail-history':'/retry'),{retry:1});
+  assert.equal((await f.job(1)).last_error,'recovery-history-'+problem);
+  await assertHeldStatus(f);
+  assert.deepEqual(await f.exactObject(liveKey),live);
+  assert.equal((await f.guest.fetch(guestUrl)).status,200);
+});
+
+test('known history hold survives a newer queued publication and only actual newer valid live promotion can certify the link',async t=>{
+  const {f,live}=await lostAcknowledgement(t,{withStatusApp:true});
+  await f.bucket.delete(archive(1));
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry'),{retry:1});
+  await f.db.prepare("UPDATE publication_jobs SET next_attempt_at=? WHERE generation=1").bind(Date.now()+3600000).run();
+  assert.equal((await f.app.fetch('https://app.fixture/queue-publish')).status,200);
+  assert.equal((await f.job(2)).work_state,'queued');
+  assert.deepEqual(await f.exactObject(liveKey),live);
+  await assertHeldStatus(f);
+  await f.due(2);
+  assert.deepEqual(await f.call('/promote-next'),{done:1});
+  const newer=await f.exactObject(liveKey), archived=await f.exactObject(archive(2));
+  assert.equal(newer.metadata.generation,'2');
+  assert.equal(newer.metadata.kind,'live');
+  assert.equal(newer.html,archived.html);
+  assert.deepEqual(newer.metadata,archived.metadata);
+  assert.notEqual(newer.etag,live.etag);
+  await f.due(1);
+  assert.deepEqual(await f.call('/retry'),{superseded:1});
+  assert.equal((await f.job(1)).last_error,'recovery-history-missing');
+  const status=await f.statusApp.fetch(statusRoot+'/publication');
+  assert.equal(status.status,200);
+  const receipt=await status.json();
+  assert.equal(receipt.state,'live');
+  assert.equal(receipt.liveGeneration,2);
+  assert.equal(receipt.publicPath,'/i/'+publicId+'/');
+  const qr=await f.statusApp.fetch(statusRoot+'/qr');
+  assert.equal(qr.status,200);await qr.body?.cancel();
+  assert.equal(await (await f.guest.fetch(guestUrl)).text(),newer.html);
 });
