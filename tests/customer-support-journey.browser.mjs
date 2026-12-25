@@ -84,6 +84,29 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-receipt').waitFor({state:'visible'});
  assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');
+ // A displayed case is tied to the normalized lookup value. Editing to
+ // another value must not leave the previous receipt or its Refresh action
+ // visible, and an ordinary in-flight read must not overwrite an edit.
+ await page.locator('#support-code').fill(code.toLowerCase());
+ assert.equal(await page.locator('#support-receipt').isVisible(),true);
+ await page.locator('#support-code').fill('SV-SUP-');
+ assert.equal(await page.locator('#support-receipt').isVisible(),false);
+ assert.equal(await page.locator('#support-refresh').isVisible(),false);
+ assert.equal(await page.locator('#support-code').inputValue(),'SV-SUP-');
+ await page.locator('#support-code').fill(code);
+ let resume;const hold=new Promise(resolve=>{resume=resolve});
+ const existingCase=origin+'/api/support/requests/'+code;
+ await page.route(existingCase,async route=>{await hold;await route.continue()});
+ try{
+  const requested=page.waitForRequest(existingCase);
+  await page.locator('#support-find').click();await requested;
+  assert.equal(await page.locator('#support-code').evaluate(e=>e.readOnly),true);
+ }finally{resume();}
+ await page.locator('#support-receipt').waitFor({state:'visible'});
+ assert.equal(await page.locator('#support-code').evaluate(e=>e.readOnly),false);
+ assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
+ assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_requests').first()).n,1);
+ assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_events').first()).n,1);
  assert.deepEqual(blocked,[]);
  await context.close();
  const staticContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:800}});

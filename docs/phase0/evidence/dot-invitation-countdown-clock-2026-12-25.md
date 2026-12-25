@@ -1,0 +1,11 @@
+# Public invitation countdown duration — SYS-A, 25 Dec 2026
+
+REQ-009 / REQ-083 / AT-F02, UX-01. Source baseline `eb31d6998eeb2652622494329ec813f5034c5e8b`; reservation #111 comment 8063643101; 28 current open PR changed-file lists checked with zero overlapping paths. No shared router, template copy, localization, canonical time, calendar serializer, art, rights, policy or live data change.
+
+## Reproduction and fix
+Existing public guest countdown `src/templates/shared/invitation-client.ts` uses ceiling minutes for prose, then reuses those values for days/hours/minutes tiles while taking seconds from remaining milliseconds modulo one minute. The duration 61,000 ms rendered 00:00:02:01, 3,599,000 ms rendered 00:01:00:59, and 86,399,000 ms rendered 01:00:00:59. Seconds tiles are present e.g. Naadu, Classic Ivory, Little Moon, Woodland Birthday and Bengaluru in Bloom. This is UI arithmetic, not an event-time or locale change.
+
+The scoped tile block derives the entire display from a nonnegative ceiling of remaining whole seconds, so 61,000 ms displays 00:00:01:01; rollover, exact expiry, future <1s and past time are coherent. Prose retains its existing rounded-minute and elapsed-event wording; duplicate sets update equally. Canonical date parsing and tick scheduling remain unchanged.
+
+## Verification
+Node v24.24.0 executed the exact bounded refreshCountdown function using Node stripTypeScriptTypes in a disposable VM with a deterministic Date.now, ordinary synthetic timer cells and DOM-like text updates. The checked-in test command is `node --test tests/dot-invitation-countdown-clock.test.mjs`; read-only sandbox ran the same source/test in memory via node --input-type=module -e, replacing only readFileSync with the exact source bytes. Baseline 0/3 (three arithmetic assertions fail), candidate 3/3 with 0 skipped. Cases cover fractional-second, minute/hour/day rollover, duplicate tiles, tile-only, prose-only, exact expiry and past date with an explicit-offset fixture. Independent SYS-C baseline reproduced. No actual browser render, physical AT, localization fluency or full repository build claim; Chromium wrapper lacked executable. Controller owns integrated build and release.

@@ -242,6 +242,7 @@ const categories = templates.filter(
         <div>
           <details><summary>Do guests need an app?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>The demos open in a browser on your phone or computer.</p></div></div></details>
           <details><summary>Can guests skip the opening?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Every invitation has a direct link to the event details and respects the device’s reduced-motion setting. Wedding covers start music when guests open or touch the artwork. The sound control can pause it.</p></div></div></details>
+          <details data-assisted-design-information><summary>Can Shubhavele help design my invitation?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Paid Shubhavele design assistance is planned as a separate service from self-service and independent Studio work. It is not yet available to order. Deliverables, included revisions, approval and turnaround must be agreed before ordering. Out-of-scope changes would require a separate quote. <a href="#contact">See existing contact details for custom-design enquiries.</a></p></div></div></details>
           <details><summary>What happens to the details I edit?</summary><div class="faq-panel"><div class="faq-panel-inner"><p>Sharing a demo sends the original sample, not your edits. The separate Naadu editor can keep a draft in this browser; it does not publish it.</p></div></div></details>
         </div>
       </section>
@@ -250,7 +251,7 @@ const categories = templates.filter(
       <div class="wrap">
         <BrandLogo lightSurface />
         <p>Digital invitations for life’s celebrations.</p>
-        <div class="footer-links">
+        <div class="footer-links" id="contact">
           <a href="/">Made with Shubhavele</a>
           {officialSupport ? <><a href={'mailto:' + officialSupport.email}>{officialSupport.email}</a>{officialSupport.phone && <a href={'tel:' + officialSupport.phone}>{officialSupport.phone}</a>}</> : <><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a><a href="tel:+918861331340">+91 88613 31340</a></>}
           <a href="#collection">The collection</a>

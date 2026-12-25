@@ -1,4 +1,5 @@
 import { eventEstimate } from "./commercial-review.mjs";
+import { ownerPilotDraft, projectPilotDraft } from "../../tools/rehearsal/studio-pilot-configuration-draft.mjs";
 
 const eventFields = {
   start: "Start (UTC)",
@@ -93,6 +94,17 @@ main{padding:36px clamp(20px,3.5vw,52px) 64px;max-width:1440px;min-width:0;width
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 `;
 
+function engineeringPilotReferenceText(draft) {
+  const { quantities } = projectPilotDraft(draft);
+  const byUnit = Object.fromEntries(quantities.map(row => [row.unit, row]));
+  return "Engineering pilot draft reference (not actual configured allowance): " +
+    byUnit.days.value + " days · " + byUnit.bytes.display + " (decimal storage) · " +
+    byUnit.photos.value + " photos · " + byUnit.seats.value + (byUnit.seats.value === 1 ? " seat · " : " seats · ") +
+    byUnit.projects.value + (byUnit.projects.value === 1 ? " project. " : " projects. ") +
+    "Current trial configuration, measured usage, exhaustion and expiry are not available in this planner. " +
+    "Event count does not determine seats or projects; this draft does not activate access.";
+}
+
 function page(path) {
   const types={"/desk/costing/":"text/html","/desk/costing/app.js":"text/javascript","/desk/costing/style.css":"text/css"};
   if(!Object.hasOwn(types,path))return null;
@@ -104,7 +116,7 @@ function page(path) {
   <div class="status-box" id="status-box"><p id="status" role="status" aria-live="polite">Checking workspace access…</p><button class="secondary" id="refresh" type="button" hidden>Refresh access</button><div class="actions" id="access-actions" hidden><button id="retry" class="secondary" type="button">Refresh access</button><a id="signin" class="secondary" href="/app/?entry=studio" hidden>Sign in to your account</a></div></div>
   <form id="planner" hidden autocomplete="off"><div class="workspace"><div><label class="field" for="workspace"><span>Workspace</span><select id="workspace" required></select></label><p class="hint">Only active Studio owner workspaces are available.</p></div></div>
   <div class="form-layout" id="planning-inputs" hidden><div class="editor">
-  <section class="panel" aria-labelledby="events-title"><div class="section-head"><div><h2 id="events-title" tabindex="-1">1. Plan your events</h2><p>Enter additional usage after any allocated allowance. Use UTC for all dates and times.</p></div><span id="event-count" class="count"></span></div><p class="hint" id="event-cost-basis">Storage uses decimal GB (1 GB = 1,000,000,000 bytes). Choose whole months or days; days use a 30-day planning month approximation, not calendar-month billing. Enter an amount in the chosen unit; switching clears that amount rather than converting it. The 7-day engineering pilot remains a separate draft, not an actual allowance. Estimates cover only entered usage and dated rates.</p><div id="events"></div><div class="event-footer"><button class="secondary" id="add" type="button">Add event</button><p class="hint">Up to 20 events. Overlapping times determine peak gateway slots.</p></div></section>
+  <section class="panel" aria-labelledby="events-title"><div class="section-head"><div><h2 id="events-title" tabindex="-1">1. Plan your events</h2><p>Enter additional usage after any allocated allowance. Use UTC for all dates and times.</p></div><span id="event-count" class="count"></span></div><p class="hint" id="pilot-draft-reference">${engineeringPilotReferenceText(ownerPilotDraft)}</p><p class="hint" id="event-cost-basis">Storage uses decimal GB (1 GB = 1,000,000,000 bytes). Choose whole months or days; days use a 30-day planning month approximation, not calendar-month billing. Enter an amount in the chosen unit; switching clears that amount rather than converting it. The 7-day engineering pilot remains a separate draft, not an actual allowance. Estimates cover only entered usage and dated rates.</p><div id="events"></div><div class="event-footer"><button class="secondary" id="add" type="button">Add event</button><p class="hint">Up to 20 events. Overlapping times determine peak gateway slots.</p></div></section>
   <section class="panel" aria-labelledby="rates-legend"><fieldset id="rates"><legend id="rates-legend">2. Enter a dated rate sheet</legend><p class="hint">No prices or free allowances are assumed. Copy your reviewed rates and explicitly enter zero for any zero-cost item.</p><div class="fields" id="rate-meta"></div>
   <div class="rate-mode"><span id="mode-description">Rates in millionths of a currency unit</span><button class="secondary" id="mode" type="button">Enter currency units instead</button></div><p class="hint" id="mode-help">1 currency unit = 1,000,000 millionths. For example, a rate of 0.01 currency units is 10,000 millionths. These are unit conversions, not proposed prices.</p><div id="rate-groups"></div></fieldset></section>
   <section class="panel submit-row"><p class="hint">Confirm every input before calculating. Nothing is saved or purchased.</p><button id="calculate" class="primary" type="submit">Calculate estimate</button></section>

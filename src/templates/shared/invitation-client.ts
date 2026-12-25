@@ -1429,24 +1429,18 @@ export function wireInvitation(root: HTMLElement) {
       }
       countdown.hidden = false;
     }
-    // Extension point for per-template countdown tiles: a layout may render
-    // [data-cd-days], [data-cd-hours], [data-cd-mins] and [data-cd-secs]
-    // spans and they are kept in sync with the same remaining time.
+    // Seconds tiles share one rounded duration; the prose above intentionally
+    // rounds to minutes independently. This avoids borrowing a minute/hour/day
+    // from the prose while showing the remaining seconds of the earlier unit.
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
     const pad = (value: number) => String(value).padStart(2, '0');
     const tile = (selector: string, value: number) => {
       root.querySelectorAll<HTMLElement>(selector).forEach((node) => { node.textContent = pad(value); });
     };
-    if (remaining <= 0) {
-      tile('[data-cd-days]', 0);
-      tile('[data-cd-hours]', 0);
-      tile('[data-cd-mins]', 0);
-      tile('[data-cd-secs]', 0);
-    } else {
-      tile('[data-cd-days]', days);
-      tile('[data-cd-hours]', hours);
-      tile('[data-cd-mins]', minutes % 60);
-      tile('[data-cd-secs]', Math.floor((remaining % 60000) / 1000));
-    }
+    tile('[data-cd-days]', Math.floor(seconds / 86400));
+    tile('[data-cd-hours]', Math.floor(seconds / 3600) % 24);
+    tile('[data-cd-mins]', Math.floor(seconds / 60) % 60);
+    tile('[data-cd-secs]', seconds % 60);
   }
   if (countdown || root.querySelector('[data-cd-days]')) {
     refreshCountdown();
