@@ -10,21 +10,22 @@ const panel=source.match(/<section class="panel" aria-labelledby="events-title">
 assert.ok(fields && panel);
 const copy=panel.match(/<p class="hint" id="event-cost-basis">([^<]+)<\/p>/)?.[1] ?? '';
 
-test('actual retention input label states whole months',()=>{
+test('actual retention input labels distinguish whole months and days',()=>{
   assert.match(fields,/months: "Retention \(whole months\)"/);
+  assert.match(fields,/retentionDays: "Retention \(days\)"/);
 });
 test('existing event panel states the decimal GB basis',()=>{
   assert.match(copy,/decimal GB \(1 GB = 1,000,000,000 bytes\)/);
-  assert.match(copy,/whole retention months/);
+  assert.match(copy,/Choose whole months or days/);
+  assert.match(copy,/30-day planning month approximation, not calendar-month billing/);
 });
-test('actual event panel separates seven-day engineering draft, not a one-month substitute',()=>{
-  assert.match(copy,/7-day engineering pilot is a separate draft/);
-  assert.match(copy,/cannot estimate that shorter term/);
-  assert.match(copy,/Do not substitute one month/);
+test('actual event panel separates seven-day engineering draft and forbids implicit conversion',()=>{
+  assert.match(copy,/7-day engineering pilot remains a separate draft, not an actual allowance/);
+  assert.match(copy,/switching clears that amount rather than converting it/);
 });
 test('scope is entered usage and dated rates, not actual pilot allowance',()=>{
-  assert.match(copy,/Draft pilot limits are not actual allowances/);
-  assert.match(copy,/only the usage and dated rates you enter/);
+  assert.match(copy,/not an actual allowance/);
+  assert.match(copy,/only entered usage and dated rates/);
 });
 test('scope copy is visible static markup in the existing event panel, not an invented route',()=>{
   assert.match(panel,/<p class="hint" id="event-cost-basis">[^<]+<\/p><div id="events"><\/div>/);
