@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import * as trialModule from '../workers/application/studio-trials.mjs';
 import {
   submitStudioTrialRequest, activateApprovedTrial, checkStudioSeatAllocation,
   CUSTOMER_SHARED_PREVIEW_LIMIT,
@@ -178,4 +179,60 @@ test('seat capacity requires measured nonnegative integer usage and a positive i
   assert.equal(allowed.remainingSeats, 1);
   assert.equal(allowed.customerPreviewLimitUnchanged, CUSTOMER_SHARED_PREVIEW_LIMIT);
   assert.equal(CUSTOMER_SHARED_PREVIEW_LIMIT, 3);
+});
+
+test('applicant status uses exact persisted expiry without mutating custody or revealing reviewer details', async t => {
+  const db = await fixture(t);
+  const pending = await submitStudioTrialRequest(db, input(), NOW);
+  assert.equal(typeof trialModule.getOwnStudioTrialRequest, 'function', 'source-owned trial status projection is required');
+  const status = (applicantId = 'fixture-applicant', now = NOW) =>
+    trialModule.getOwnStudioTrialRequest(db, { applicantId, requestId: pending.id }, now);
+  const own = await status();
+  assert.equal(own.status, 200);
+  assert.equal(own.request.state, 'pending_review');
+  assert.equal(own.request.durationDays, null);
+  assert.equal(own.request.trialStartedAt, null);
+  assert.equal(own.request.trialExpiresAt, null);
+  assert.equal(own.request.productionAccessGranted, false);
+  assert.deepEqual(await status('unrelated-applicant'), {
+    ok: false, status: 404, error: 'trial_request_not_found',
+  });
+  assert.equal((await status('', NOW)).status, 400);
+  assert.equal((await status('fixture-applicant', NaN)).status, 400);
+
+  const active = await activateApprovedTrial(db, review(pending.id), NOW+2);
+  assert.equal(active.status, 200);
+  const cutoff = active.trialExpiresAt;
+  const activeStatus = await status('fixture-applicant', cutoff-1);
+  assert.equal(activeStatus.request.state, 'trial_active');
+  assert.equal(activeStatus.request.trialExpiresAt, cutoff);
+  assert.equal(activeStatus.request.productionAccessGranted, false);
+  assert.equal(activeStatus.request.autoPromoted, false);
+  assert.doesNotMatch(JSON.stringify(activeStatus.request), /fixture-reviewer|fixture-applicant|review_note|reviewed_by/);
+  assert.deepEqual(Object.keys(activeStatus.request).sort(), [
+    'autoPromoted','createdAt','durationDays','id','productionAccessGranted','seatLimit',
+    'state','storageLimitMb','studioName','trialExpiresAt','trialStartedAt',
+  ].sort());
+  const original = await find(db,pending.id);
+  for (const at of [cutoff,cutoff+DAY]) {
+    const expired = await status('fixture-applicant',at);
+    assert.equal(expired.status,200);
+    assert.equal(expired.request.state,'trial_expired');
+    assert.equal(expired.request.productionAccessGranted,false);
+    assert.deepEqual(await find(db,pending.id),original);
+  }
+  assert.equal((await status('unrelated-applicant',cutoff)).status,404);
+
+  // A separately persisted expiry is never converted back to active by a read.
+  await db.prepare("UPDATE studio_trial_requests SET state='trial_expired' WHERE id=?").bind(pending.id).run();
+  assert.equal((await status('fixture-applicant',cutoff-1)).request.state,'trial_expired');
+  // Corrupted active records must fail closed rather than look eligible.
+  await db.prepare("UPDATE studio_trial_requests SET state='trial_active',trial_expires_at=NULL WHERE id=?").bind(pending.id).run();
+  assert.deepEqual(await status('fixture-applicant',NOW+3),{
+    ok:false,status:503,error:'trial_status_unavailable',
+  });
+  await db.prepare("UPDATE studio_trial_requests SET trial_expires_at=? WHERE id=?").bind(cutoff+1,pending.id).run();
+  assert.equal((await status('fixture-applicant',NOW+3)).status,503);
+  // The synthetic corruption above is not repaired by the read.
+  assert.equal((await find(db,pending.id)).trial_expires_at,cutoff+1);
 });
