@@ -15,18 +15,20 @@ export function isApexOnlyPath(pathname = '/') {
 }
 
 function parseHostHeader(rawHeader) {
-  if (typeof rawHeader !== 'string' || !rawHeader.length || /[\s,/\\?#@]/.test(rawHeader)) {
+  if (typeof rawHeader !== 'string' || !rawHeader.length || /[\s,/\\?#@[\]]/.test(rawHeader)) {
     return null;
   }
   const parts = rawHeader.split(':');
   if (parts.length > 2) return null;
   if (parts.length === 2 && !/^\d{1,5}$/.test(parts[1])) return null;
   if (parts.length === 2 && (Number(parts[1]) < 1 || Number(parts[1]) > 65535)) return null;
-  return parts[0].toLowerCase();
+  const host = parts[0].toLowerCase();
+  if (!host || host.startsWith('.') || host.endsWith('.')) return null;
+  return host;
 }
 
 /**
- * Resolves an incoming Host header against custom_domain_bindings, entitlements,
+ * Resolves an incoming Host header against custom_domain_bindings, paid entitlements,
  * and live publication state. Fails closed to { mode: 'deny' }.
  */
 export async function resolveActiveCustomHostname(env, {
@@ -62,13 +64,20 @@ export async function resolveActiveCustomHostname(env, {
             l.generation, l.revision_id, l.expires_at, l.kind
      FROM custom_domain_bindings b
      JOIN invitations i ON i.id = b.site_id AND i.owner_id = b.owner_id AND i.public_id = b.public_id
-     JOIN entitlements e ON e.invitation_id = b.site_id
      JOIN publication_live l ON l.invitation_id = b.site_id AND l.public_id = b.public_id
      WHERE b.hostname = ?
        AND b.state = 'active'
        AND b.removed_at IS NULL
        AND l.kind = 'live'
-       AND (l.expires_at IS NULL OR l.expires_at > ?)`
+       AND (l.expires_at IS NULL OR l.expires_at > ?)
+       AND EXISTS (
+         SELECT 1 FROM entitlements e
+         JOIN payment_orders o ON o.id = e.order_id
+         WHERE e.invitation_id = b.site_id
+           AND o.invitation_id = b.site_id
+           AND o.state = 'paid'
+           AND (b.entitlement_order_id IS NULL OR o.id = b.entitlement_order_id)
+       )`
   ).bind(check.hostname, now).first();
 
   if (!row) {

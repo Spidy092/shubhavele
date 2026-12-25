@@ -2,16 +2,23 @@
 // with append-only hashed tombstones and backup-restore resurrection prevention.
 // Keeps deleted guest names, answers, and bearer capability tokens OUT of tombstones.
 //
-// Security invariants enforced here (PR #103 review #8056618032):
+// Security & reliability invariants (PR #103 review #8056618032 + final verification):
 // 1. Authorization ALWAYS executes BEFORE idempotency-key lookup (no receipt leak).
 // 2. Idempotent replay requires exact match on actor_id, actor_role, site_id,
 //    generation, scope_kind, target_digest, and reason (mismatch => 409 conflict).
 // 3. Privacy-operator authority is NEVER accepted from caller-supplied role strings;
 //    it must come from a server-injected authorizePrivacyOperator verifier.
-// 4. Household revocation and label/token clearing execute unconditionally even at
-//    the rsvp_households schema version ceiling (version = 50), preserving all CHECKs.
-// 5. Revocation is verified atomically inside D1 (BEFORE DELETE trigger on transient
-//    rsvp_erasure_authorizations) AND checked via meta.changes before returning success.
+// 4. Owner session validity is re-checked AT STATEMENT TIME inside the atomic db.batch();
+//    if revoked/expired mid-flight, zero tombstone/delete/update writes occur (403).
+// 5. Deleted-record counts (responses, grants, household) are computed INSIDE the exact
+//    same atomic db.batch() as the deletes, guaranteeing stored tombstone, first-call
+//    response, and idempotent replay ALWAYS report identical counts under concurrency.
+// 6. Household revocation and label/token clearing execute unconditionally even at
+//    version = 50, preserving CHECK(version BETWEEN 1 AND 50) and all schema constraints.
+// 7. Commit-time BEFORE DELETE trigger on rsvp_erasure_authorizations aborts & rolls back
+//    the entire transaction if ANY response, grant, active flag, token_digest, or label survives.
+// 8. Backup-restore reconciliation detects duplicate-vs-conflicting tombstones explicitly
+//    and never silently reuses a conflicting existing tombstone row.
 
 const VALID_REASONS = new Set(['consent_withdrawal', 'owner_request', 'retention_expiry', 'privacy_erasure']);
 const COPY_CLASSES = Object.freeze(['original', 'derivative', 'cache', 'log', 'backup']);
@@ -34,14 +41,6 @@ function buildCopyStatus(now) {
   };
 }
 
-/**
- * Resolves exact trusted actor identity and role.
- * - Owner path: verified directly against D1 rsvp_site_scopes + invitations + active
- *   non-expired session + emailVerified=1.
- * - Privacy-operator path: MUST be proven by a server-injected authorizePrivacyOperator
- *   callback returning { authorized: true, actorId, scope: 'rsvp.erase', siteId, generation,
- *   householdId, expiresMs > now }. Caller-supplied actorRole strings are NEVER trusted.
- */
 async function resolveAuthorizedErasureActor(db, {
   siteId,
   generation,
@@ -51,7 +50,6 @@ async function resolveAuthorizedErasureActor(db, {
   now,
   authorizePrivacyOperator,
 }) {
-  // Path A: server-injected privacy operator proof (checked only when verifier supplied)
   if (typeof authorizePrivacyOperator === 'function') {
     const grant = await authorizePrivacyOperator({
       action: 'rsvp.erase',
@@ -74,11 +72,10 @@ async function resolveAuthorizedErasureActor(db, {
       Number.isSafeInteger(grant.expiresMs) &&
       grant.expiresMs > now
     ) {
-      return { actorId: grant.actorId, actorRole: 'privacy_operator' };
+      return { actorId: grant.actorId, actorRole: 'privacy_operator', sessionId: null };
     }
   }
 
-  // Path B: verified site owner with active, non-expired session in D1
   if (typeof actorId === 'string' && ID_RE.test(actorId) && typeof sessionId === 'string' && sessionId.length > 0) {
     const auth = await db.prepare(
       `SELECT 1 AS ok
@@ -91,7 +88,7 @@ async function resolveAuthorizedErasureActor(db, {
          AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE unixepoch(s.expiresAt)*1000 END) > ?`
     ).bind(sessionId, actorId, siteId, generation, actorId, now).first();
     if (auth?.ok) {
-      return { actorId, actorRole: 'owner' };
+      return { actorId, actorRole: 'owner', sessionId };
     }
   }
 
@@ -110,10 +107,39 @@ function replayMatchesExactly(existing, expected) {
   );
 }
 
+function tombstoneMatchesIncoming(existing, incoming) {
+  return (
+    existing.id === incoming.id &&
+    existing.idempotency_key === incoming.idempotency_key &&
+    existing.site_id === incoming.site_id &&
+    existing.generation === incoming.generation &&
+    existing.scope_kind === incoming.scope_kind &&
+    existing.target_digest === incoming.target_digest &&
+    existing.reason === incoming.reason &&
+    existing.actor_id === incoming.actor_id &&
+    existing.actor_role === incoming.actor_role
+  );
+}
+
+function receiptFromRow(row, replayed) {
+  return {
+    ok: true,
+    status: 200,
+    replayed,
+    tombstoneId: row.id,
+    targetDigest: row.target_digest,
+    deletedResponses: row.deleted_responses,
+    deletedGrants: row.deleted_grants,
+    revokedHouseholds: row.revoked_households,
+    copyClasses: JSON.parse(row.copy_classes_json),
+    requiredCopyClasses: COPY_CLASSES,
+  };
+}
+
 /**
  * Erases targeted RSVP household responses and grants, revokes the household capability
  * token and clears its label unconditionally (including at version = 50), and records an
- * append-only hashed tombstone — all inside one atomic, self-verifying D1 batch.
+ * append-only hashed tombstone with atomic statement-time counts — all inside one D1 batch.
  *
  * NOTE: Any caller-supplied `actorRole` property is intentionally ignored.
  */
@@ -156,6 +182,14 @@ export async function eraseRsvpHouseholdData(db, input = {}, now = Date.now(), o
   }
 
   const targetDigest = await sha256Hex(`rsvp-hh:${siteId}:${generation}:${householdId}`);
+  const expectedReplay = {
+    actorId: actor.actorId,
+    actorRole: actor.actorRole,
+    siteId,
+    generation,
+    targetDigest,
+    reason,
+  };
 
   // 2. Bind idempotent replay to the exact authorized actor, role, site, generation, target, and reason.
   const existing = await db.prepare(
@@ -166,147 +200,138 @@ export async function eraseRsvpHouseholdData(db, input = {}, now = Date.now(), o
   ).bind(idempotencyKey).first();
 
   if (existing) {
-    if (!replayMatchesExactly(existing, {
-      actorId: actor.actorId,
-      actorRole: actor.actorRole,
-      siteId,
-      generation,
-      targetDigest,
-      reason,
-    })) {
+    if (!replayMatchesExactly(existing, expectedReplay)) {
       return { ok: false, status: 409, error: 'idempotency_key_conflict' };
     }
-    return {
-      ok: true,
-      status: 200,
-      replayed: true,
-      tombstoneId: existing.id,
-      targetDigest: existing.target_digest,
-      deletedResponses: existing.deleted_responses,
-      deletedGrants: existing.deleted_grants,
-      revokedHouseholds: existing.revoked_households,
-      copyClasses: JSON.parse(existing.copy_classes_json),
-      requiredCopyClasses: COPY_CLASSES,
-    };
+    return receiptFromRow(existing, true);
   }
 
   const tombstoneId = crypto.randomUUID();
-  const copyClasses = buildCopyStatus(now);
+  const copyClassesJson = JSON.stringify(buildCopyStatus(now));
 
-  // Measure rows to be erased (counts only; zero PII retained).
-  const [respCnt, grantCnt, hhRow] = await Promise.all([
-    db.prepare('SELECT count(*) AS n FROM rsvp_responses WHERE site_id = ? AND generation = ? AND household_id = ?')
-      .bind(siteId, generation, householdId).first(),
-    db.prepare('SELECT count(*) AS n FROM rsvp_grant_versions WHERE site_id = ? AND generation = ? AND household_id = ?')
-      .bind(siteId, generation, householdId).first(),
-    db.prepare('SELECT version, active FROM rsvp_households WHERE site_id = ? AND generation = ? AND household_id = ?')
-      .bind(siteId, generation, householdId).first(),
-  ]);
-  const deletedResponses = Number(respCnt?.n || 0);
-  const deletedGrants = Number(grantCnt?.n || 0);
-  const hadHousehold = Boolean(hhRow);
-
-  // 3. Atomic self-verifying batch:
-  //    - Inserts tombstone + transient authorization row.
-  //    - Deletes responses & grants.
-  //    - Unconditionally revokes household, clears token_digest & label — clamping version
-  //      at HOUSEHOLD_MAX_VERSION (50) so schema CHECK(version BETWEEN 1 AND 50) holds.
-  //    - Deletes transient authorization row, firing trg_rsvp_erasure_verify_revoked which
-  //      ABORTS & rolls back the ENTIRE transaction if any record or active flag survives.
-  let results;
-  try {
-    results = await db.batch([
-      db.prepare(
+  // Statement-time authorization fence inside the atomic batch:
+  // - For owners: re-verifies active non-expired session + emailVerified + site ownership.
+  // - For server-verified privacy operators: already proven above; always evaluates true.
+  const insertTombstoneStmt = actor.actorRole === 'owner'
+    ? db.prepare(
         `INSERT INTO rsvp_erasure_tombstones
          (id, idempotency_key, site_id, generation, scope_kind, target_digest, reason, actor_id, actor_role,
           deleted_responses, deleted_grants, revoked_households, copy_classes_json, recorded_ms)
-         VALUES (?, ?, ?, ?, 'household', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         SELECT ?, ?, ?, ?, 'household', ?, ?, ?, 'owner',
+                (SELECT count(*) FROM rsvp_responses WHERE site_id = ? AND generation = ? AND household_id = ?),
+                (SELECT count(*) FROM rsvp_grant_versions WHERE site_id = ? AND generation = ? AND household_id = ?),
+                (SELECT CASE WHEN EXISTS (SELECT 1 FROM rsvp_households WHERE site_id = ? AND generation = ? AND household_id = ?) THEN 1 ELSE 0 END),
+                ?, ?
+         WHERE EXISTS (
+           SELECT 1
+           FROM rsvp_site_scopes sc
+           JOIN invitations i ON i.id = sc.site_id AND i.owner_id = sc.owner_id
+           JOIN session s ON s.id = ? AND s.userId = ?
+           JOIN user u ON u.id = s.userId
+           WHERE sc.site_id = ? AND sc.generation = ? AND sc.owner_id = ?
+             AND u.emailVerified = 1
+             AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE unixepoch(s.expiresAt)*1000 END) > ?
+         )`
       ).bind(
-        tombstoneId, idempotencyKey, siteId, generation, targetDigest, reason, actor.actorId, actor.actorRole,
-        deletedResponses, deletedGrants, hadHousehold ? 1 : 0, JSON.stringify(copyClasses), now
-      ),
+        tombstoneId, idempotencyKey, siteId, generation, targetDigest, reason, actor.actorId,
+        siteId, generation, householdId,
+        siteId, generation, householdId,
+        siteId, generation, householdId,
+        copyClassesJson, now,
+        actor.sessionId, actor.actorId, siteId, generation, actor.actorId, now,
+      )
+    : db.prepare(
+        `INSERT INTO rsvp_erasure_tombstones
+         (id, idempotency_key, site_id, generation, scope_kind, target_digest, reason, actor_id, actor_role,
+          deleted_responses, deleted_grants, revoked_households, copy_classes_json, recorded_ms)
+         SELECT ?, ?, ?, ?, 'household', ?, ?, ?, 'privacy_operator',
+                (SELECT count(*) FROM rsvp_responses WHERE site_id = ? AND generation = ? AND household_id = ?),
+                (SELECT count(*) FROM rsvp_grant_versions WHERE site_id = ? AND generation = ? AND household_id = ?),
+                (SELECT CASE WHEN EXISTS (SELECT 1 FROM rsvp_households WHERE site_id = ? AND generation = ? AND household_id = ?) THEN 1 ELSE 0 END),
+                ?, ?`
+      ).bind(
+        tombstoneId, idempotencyKey, siteId, generation, targetDigest, reason, actor.actorId,
+        siteId, generation, householdId,
+        siteId, generation, householdId,
+        siteId, generation, householdId,
+        copyClassesJson, now,
+      );
+
+  const authGate = `EXISTS (SELECT 1 FROM rsvp_erasure_authorizations WHERE tombstone_id = ? AND site_id = ? AND generation = ? AND household_id = ?)`;
+
+  // 3. Atomic self-verifying batch with exact SQL-computed counts and mid-flight auth guard.
+  let results;
+  try {
+    results = await db.batch([
+      insertTombstoneStmt,
       db.prepare(
         `INSERT INTO rsvp_erasure_authorizations (tombstone_id, site_id, generation, household_id)
-         VALUES (?, ?, ?, ?)`
-      ).bind(tombstoneId, siteId, generation, householdId),
-      db.prepare('DELETE FROM rsvp_responses WHERE site_id = ? AND generation = ? AND household_id = ?')
-        .bind(siteId, generation, householdId),
-      db.prepare('DELETE FROM rsvp_grant_versions WHERE site_id = ? AND generation = ? AND household_id = ?')
-        .bind(siteId, generation, householdId),
+         SELECT ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM rsvp_erasure_tombstones WHERE id = ?)`
+      ).bind(tombstoneId, siteId, generation, householdId, tombstoneId),
+      db.prepare(`DELETE FROM rsvp_responses WHERE site_id = ? AND generation = ? AND household_id = ? AND ${authGate}`)
+        .bind(siteId, generation, householdId, tombstoneId, siteId, generation, householdId),
+      db.prepare(`DELETE FROM rsvp_grant_versions WHERE site_id = ? AND generation = ? AND household_id = ? AND ${authGate}`)
+        .bind(siteId, generation, householdId, tombstoneId, siteId, generation, householdId),
       db.prepare(
         `UPDATE rsvp_households
          SET active = 0,
              token_digest = NULL,
              label = '[erased]',
              version = CASE WHEN version < ? THEN version + 1 ELSE ? END
-         WHERE site_id = ? AND generation = ? AND household_id = ?`
-      ).bind(HOUSEHOLD_MAX_VERSION, HOUSEHOLD_MAX_VERSION, siteId, generation, householdId),
+         WHERE site_id = ? AND generation = ? AND household_id = ? AND ${authGate}`
+      ).bind(HOUSEHOLD_MAX_VERSION, HOUSEHOLD_MAX_VERSION, siteId, generation, householdId, tombstoneId, siteId, generation, householdId),
       db.prepare(
         'DELETE FROM rsvp_erasure_authorizations WHERE tombstone_id = ? AND site_id = ? AND generation = ? AND household_id = ?'
       ).bind(tombstoneId, siteId, generation, householdId),
+      db.prepare(
+        `SELECT id, site_id, generation, scope_kind, target_digest, reason, actor_id, actor_role,
+                deleted_responses, deleted_grants, revoked_households, copy_classes_json, recorded_ms
+         FROM rsvp_erasure_tombstones WHERE id = ?`
+      ).bind(tombstoneId),
     ]);
   } catch (err) {
     const msg = String(err?.message || '');
     if (msg.includes('UNIQUE constraint')) {
-      // Concurrent replay race: re-authorize & verify exact payload match before returning receipt.
       const raced = await db.prepare(
         `SELECT id, site_id, generation, scope_kind, target_digest, reason, actor_id, actor_role,
-                deleted_responses, deleted_grants, revoked_households, copy_classes_json
+                deleted_responses, deleted_grants, revoked_households, copy_classes_json, recorded_ms
          FROM rsvp_erasure_tombstones WHERE idempotency_key = ?`
       ).bind(idempotencyKey).first();
-      if (raced && replayMatchesExactly(raced, {
-        actorId: actor.actorId,
-        actorRole: actor.actorRole,
-        siteId,
-        generation,
-        targetDigest,
-        reason,
-      })) {
-        return {
-          ok: true,
-          status: 200,
-          replayed: true,
-          tombstoneId: raced.id,
-          targetDigest: raced.target_digest,
-          deletedResponses: raced.deleted_responses,
-          deletedGrants: raced.deleted_grants,
-          revokedHouseholds: raced.revoked_households,
-          copyClasses: JSON.parse(raced.copy_classes_json),
-          requiredCopyClasses: COPY_CLASSES,
-        };
+      if (raced && replayMatchesExactly(raced, expectedReplay)) {
+        return receiptFromRow(raced, true);
       }
       return { ok: false, status: 409, error: 'idempotency_key_conflict' };
     }
     return { ok: false, status: 503, error: 'erasure_failed_rolled_back' };
   }
 
-  const [, , delR, delG, updH, delA] = results;
-  const actualDeletedResponses = Number(delR?.meta?.changes || 0);
-  const actualDeletedGrants = Number(delG?.meta?.changes || 0);
-  const actualRevokedHouseholds = Number(updH?.meta?.changes || 0);
-  if ((hadHousehold && actualRevokedHouseholds !== 1) || Number(delA?.meta?.changes || 0) !== 1) {
+  const [insT, insA, delR, delG, updH, delA, selectT] = results;
+  if (Number(insT?.meta?.changes || 0) === 0) {
+    // Statement-time owner session fence rejected the write mid-flight. Zero mutations occurred.
+    return { ok: false, status: 403, error: 'erasure_denied' };
+  }
+  const committed = selectT?.results?.[0];
+  if (
+    !committed ||
+    Number(insA?.meta?.changes || 0) !== 1 ||
+    Number(delA?.meta?.changes || 0) !== 1 ||
+    Number(delR?.meta?.changes || 0) !== committed.deleted_responses ||
+    Number(delG?.meta?.changes || 0) !== committed.deleted_grants ||
+    Number(updH?.meta?.changes || 0) !== committed.revoked_households
+  ) {
     return { ok: false, status: 503, error: 'erasure_verification_incomplete' };
   }
 
-  return {
-    ok: true,
-    status: 200,
-    replayed: false,
-    tombstoneId,
-    targetDigest,
-    deletedResponses: actualDeletedResponses,
-    deletedGrants: actualDeletedGrants,
-    revokedHouseholds: actualRevokedHouseholds,
-    copyClasses,
-    requiredCopyClasses: COPY_CLASSES,
-  };
+  return receiptFromRow(committed, false);
 }
 
 /**
  * Backup-restore resurrection fence: given an exported list of erasure tombstones from
  * the authoritative tombstone ledger, re-applies erasure against any restored D1 copy so
  * withdrawn or deleted guest responses and bearer capability tokens cannot resurrect.
- * Fails honestly (ok: false) if any tombstone fails validation or revocation.
+ * Detects conflicting existing tombstone records (same id or idempotency_key with
+ * differing fields) instead of silently ignoring them.
  */
 export async function reconcileRsvpRestoreAgainstTombstones(db, tombstones = [], { now = Date.now() } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.batch !== 'function' || !Array.isArray(tombstones)) {
@@ -333,6 +358,17 @@ export async function reconcileRsvpRestoreAgainstTombstones(db, tombstones = [],
       typeof t.actor_id !== 'string' || !t.actor_id.trim()
     ) {
       errors.push({ tombstoneId: t?.id ?? null, error: 'invalid_tombstone_record' });
+      continue;
+    }
+
+    // Check for duplicate vs conflicting existing tombstone row by id OR idempotency_key.
+    const existingRows = await db.prepare(
+      `SELECT id, idempotency_key, site_id, generation, scope_kind, target_digest, reason, actor_id, actor_role
+       FROM rsvp_erasure_tombstones WHERE id = ? OR idempotency_key = ?`
+    ).bind(t.id, t.idempotency_key).all();
+    const conflicts = (existingRows.results || []).filter((row) => !tombstoneMatchesIncoming(row, t));
+    if (conflicts.length > 0) {
+      errors.push({ tombstoneId: t.id, error: 'conflicting_tombstone_record' });
       continue;
     }
 

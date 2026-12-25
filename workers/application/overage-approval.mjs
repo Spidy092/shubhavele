@@ -70,7 +70,7 @@ export async function recordExplicitOverageApproval(db, {
   ) {
     return { ok: false, status: 400, error: 'invalid_approval_scope', autoChargeEnabled: false };
   }
-  if (!Number.isInteger(amountMinor) || amountMinor <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !/^[A-Z]{3}$/.test(currency)) {
     return { ok: false, status: 400, error: 'invalid_amount_or_currency', autoChargeEnabled: false };
   }
   if (!Number.isSafeInteger(now) || now <= 0) {
