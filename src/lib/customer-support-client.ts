@@ -31,7 +31,7 @@ async function sessionOwner(){
 }
 const say=(text:string)=>{get('support-status').textContent=text};
 const error=(text:string)=>{const el=get('support-error');el.textContent=text;el.hidden=!text};
-function clearReceipt(){receipt.hidden=true;displayed='';for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true}
+function clearReceipt(){receipt.hidden=true;displayed='';for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true;clearHistory()}
 function syncControls(){
   const locked=!!pending||busy;
   category.disabled=locked;subject.readOnly=locked;message.readOnly=locked;
@@ -70,7 +70,35 @@ async function sameOwner(expected:string,token:number){
 }
 function time(value:number){return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value))}
 const validTime=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&Number.isFinite(new Date(value).getTime());
-function renderCase(value:Receipt){
+function clearHistory(){
+  get('support-history-list').replaceChildren();get('support-history-list').hidden=true;
+  get('support-history-note').textContent='';
+}
+function renderHistory(history:unknown,value:Receipt){
+  clearHistory();
+  const note=get('support-history-note'),list=get('support-history-list');
+  if(history===undefined){note.textContent='Check or refresh this case to see its recorded history.';return;}
+  if(!Array.isArray(history)||history.length<1||history.length>4){note.textContent='Case history is unavailable. Check status again.';return;}
+  const order=['submitted','acknowledged','routed','closed'];
+  let priorRank=-1,priorAt=-1;
+  const items:HTMLLIElement[]=[];
+  for(const item of history){
+    const rank=item&&typeof item.state==='string'?order.indexOf(item.state):-1;
+    if(rank<=priorRank||!validTime(item?.recordedAt)||item.recordedAt<priorAt||
+       (priorRank===-1&&(rank!==0||item.recordedAt!==value.createdAt))){
+      note.textContent='Case history is unavailable. Check status again.';return;
+    }
+    const li=document.createElement('li');
+    li.textContent=states[item.state]+' · '+time(item.recordedAt);
+    items.push(li);priorRank=rank;priorAt=item.recordedAt;
+  }
+  if(order[priorRank]!==value.state||priorAt!==value.updatedAt){
+    note.textContent='Case history is unavailable. Check status again.';return;
+  }
+  list.replaceChildren(...items);list.hidden=false;
+  note.textContent='Recorded workflow statuses only. These do not establish a transfer or resolve the underlying problem.';
+}
+function renderCase(value:Receipt,history?:unknown){
   if(!value||!number.test(value.acknowledgementCode)||!Object.hasOwn(labels,value.category)||!Object.hasOwn(states,value.state)||
     typeof value.subject!=='string'||!validTime(value.createdAt)||!validTime(value.updatedAt)||
     !(value.closedAt===null||validTime(value.closedAt))||!(value.resolutionNote===null||typeof value.resolutionNote==='string')||
@@ -79,7 +107,7 @@ function renderCase(value:Receipt){
   put('code',value.acknowledgementCode);put('state',states[value.state]);put('category',labels[value.category]);put('subject',value.subject);
   put('created',time(value.createdAt));put('updated',time(value.updatedAt));put('closed',value.closedAt===null?'':time(value.closedAt));
   get('support-closed-row').hidden=value.closedAt===null;put('note',value.resolutionNote||'');get('support-note-row').hidden=!value.resolutionNote;
-  put('notice',value.notice);displayed=value.acknowledgementCode;code.value=displayed;receipt.hidden=false;get('support-receipt-heading').focus();
+  put('notice',value.notice);renderHistory(history,value);displayed=value.acknowledgementCode;code.value=displayed;receipt.hidden=false;get('support-receipt-heading').focus();
 }
 function knownError(e:unknown){return e instanceof ApiError&&e.status>=400&&e.status<500;}
 async function submit(){
@@ -112,7 +140,7 @@ async function readCase(value:string){
     if(!await sameOwner(expected,token))return;
     const result=await api(root+'/'+encodeURIComponent(value));
     if(!await sameOwner(expected,token))return;
-    renderCase(result.case);say('Case status updated.');
+    renderCase(result.case,result.history);say('Case status updated.');
   }catch(e){
     if(token!==epoch)return;
     if(!await sameOwner(expected,token))return;
