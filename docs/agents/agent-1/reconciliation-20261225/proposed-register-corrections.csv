@@ -1,0 +1,116 @@
+ID,Current delivery,Current local,Proposed local,Blocker assessment,Recommended disposition,Rationale,Proposed next action,Acceptance
+DEV-01,Blocked,Partial,Partial,Still material,Testing required,Cross-account cancel and local photo loss,Cancel login then resume with a second fixture user,Keep acceptance open
+DEV-02,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Seat changes versus three one-hour customer shares,Wire independent seat policy and race fourth share,Keep acceptance open
+DEV-06,Blocked,Partial,Partial,Still material,External dependency,Authorized provider evidence and separate live credentials,Compare signed fixture ledger to provider checklist,Keep acceptance open
+DEV-11,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Approved revision and print geometry parity,Compare one frozen JPG PNG PDF set,Keep acceptance open
+DEV-14,Blocked,Partial,Partial,Still material,Testing required,Restricted viewer and fallback parity,Replay revoked reviewer at zoom with motion off,Keep acceptance open
+DEV-15,Blocked,Partial,Partial,Still material,Integration required,Unverified unified renewal/refund path or final rates,Compare one synthetic plan lapse across services,Keep acceptance open
+DEV-16,Blocked,Partial,Partial,Still material,External dependency,Verified mixed hardware matrix,Log one two-source reconnect with firmware IDs,Keep acceptance open
+DEV-17,Blocked,Partial,Partial,Still material,External dependency,Unattended network path plus D21 hold,Simulate second network with synthetic files only,Keep acceptance open
+DEV-18,Blocked,Partial,Partial,Still material,Integration required,Durable receiver visibility before shutdown and D21 hold,Fence early shutdown on acknowledged coverage,Keep acceptance open
+DEV-19,Blocked,Partial,Partial,Still material,Integration required,Atomic mode transitions and charge consent,Switch twice with a pending synthetic job,Keep acceptance open
+DEV-20,Blocked,Partial,Partial,Still material,Testing required,End-to-end expiry and replay evidence,Expire queue and compare manifest against object versions,Keep acceptance open
+DEV-21,Blocked,Partial,Partial,Still material,Testing required,Completeness after permission changes plus D21 hold,Compare over 100 synthetic items with exhaustive permitted set,Keep acceptance open
+DEV-22,Blocked,Partial,Partial,Still material,Testing required,Language and weak-device evidence,Exercise refusal in Kannada and English on narrow browser,Keep acceptance open
+DEV-23,Blocked,Partial,Partial,Still material,Integration required,Serving-time recheck across variants,Withdraw after approval before thumbnail read,Keep acceptance open
+DEV-24,Blocked,Partial,Partial,Still material,External dependency,Consented truth and model clearance under D21,Document synthetic denominators and exclusions,Keep acceptance open
+DEV-26,Blocked,Partial,Partial,Still material,Testing required,Full outage and handover drill,Reconcile missing source IDs after restart,Keep acceptance open
+DEV-27,Blocked,Partial,Partial,Superseded in part,Integration required,"Old TEST rollout superseded, archive delta unresolved",Diff authorized routes and asset allowlist locally,Keep acceptance open
+DEV-28,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Complete tool rights and fallback inventory,Attach license and version evidence per fixture runtime,Keep acceptance open
+DEV-30,Blocked,Partial,Partial,Still material,Testing required,Cross-service rollback coverage,Compare object and access parity after reversed delta,Keep acceptance open
+LIVE-01,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Studio session to event binding,Pair same-name events and deny cross-studio reuse,Keep acceptance open
+LIVE-02,Blocked,Partial,Partial,Still material,External dependency,Model and firmware verification,Record one actual interrupt and resume matrix,Keep acceptance open
+LIVE-03,Blocked,Partial,Partial,Superseded in part,Integration required,Real gateway and immutable receipt binding,Replay expired upload and compare pinned bytes,Keep acceptance open
+LIVE-04,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Shared reservation accounting,Race two devices at quota without auto-charging,Keep acceptance open
+LIVE-05,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Live variant gate unproven,Deny superseded thumbnail on release change,Keep acceptance open
+LIVE-06,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,QR to separate guest authority,Forward link between isolated browser profiles,Keep acceptance open
+LIVE-07,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,"Notice to withdrawal enforcement, D21 hold",Persist refusal and verify manual path,Keep acceptance open
+LIVE-08,Blocked,Partial,Partial,Still material,External dependency,D21 real matching prohibited pending reviews,Test disabled job denial and temporary data cleanup,Keep acceptance open
+LIVE-09,Blocked,Partial,Partial,Still material,External dependency,No authorized ground truth or release threshold,Separate missed matches from false releases in fixture report,Keep acceptance open
+LIVE-10,Blocked,Partial,Partial,Still material,Testing required,Independent abuse review and D21 hold,Run synthetic forwarded-session budget regression,Keep acceptance open
+LIVE-11,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Revocation through cache and download,Withdraw grant between thumbnail and download,Keep acceptance open
+LIVE-12,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Service durations and deletion receipts,Replay tombstone through synthetic backup restore,Keep acceptance open
+LIVE-13,Blocked,Partial,Partial,Still material,Testing required,Operator recovery measurements,Compare dashboard counts against interrupted ledger,Keep acceptance open
+LIVE-14,Blocked,Partial,Partial,Still material,Testing required,Independent target parity,Compare permitted and denied reads on synthetic rollback,Keep acceptance open
+REQ-002,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Detail to authorized pinned quote,Compare one versioned detail with checkout,Keep acceptance open
+REQ-006,Blocked,Partial,Partial,Still material,Integration required,New selection versus existing edit routes,Connect resolver and retain old pin on edit,Keep acceptance open
+REQ-010,Blocked,Partial,Partial,Still material,Integration required,Real draft commit and rollback fence,Reject incompatible revision without mutating original,Keep acceptance open
+REQ-012,Blocked,Partial,Partial,Still material,Integration required,Cross-template style contract,Persist one allowed font and reject invalid scale,Keep acceptance open
+REQ-019,Blocked,Partial,Partial,Still material,Testing required,Hidden target parity across renderers,Delete a target and compare proof and published links,Keep acceptance open
+REQ-023,Awaiting review,Partial,Partial,Owner wait removed in #98,Testing required,Retained links after sibling revocation,Repeat expired media read in separate session,Keep acceptance open
+REQ-024,Blocked,Partial,Partial,Still material,Testing required,Per-template accessible fallback,Decline audio and verify reduced-motion keyboard route,Keep acceptance open
+REQ-025,Blocked,Partial,Partial,Superseded in part,Integration required,Joined context after D16-A purchase,Exercise activated versus unbound actor locally,Keep acceptance open
+REQ-027,Awaiting review,Partial,Partial,Owner wait removed in #98,Testing required,Independent sites without Studio linkage,Create two sites and replay first intent after account switch,Keep acceptance open
+REQ-029,Blocked,Partial,Partial,Still material,Testing required,Two-device convergence,Read saved version in second session then reject stale edit,Keep acceptance open
+REQ-032,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Recoverable history preserving proofs,Restore prior revision as a fresh draft,Keep acceptance open
+REQ-036,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Common assignment enforcement,Deny attachment after Studio assignment removal,Keep acceptance open
+REQ-038,Blocked,Partial,Partial,Still material,Integration required,Editable alt text and private variant binding,Render a resized original with saved alternate text,Keep acceptance open
+REQ-039,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Rights proof per required asset,Block release on one expired font grant,Keep acceptance open
+REQ-041,Blocked,Partial,Partial,Superseded in part,Specific unresolved decision,"Final payer prices, taxes and sold rights",Add fail-closed missing-tax quote case,Keep acceptance open
+REQ-042,Blocked,Partial,Partial,Superseded in part,External dependency,"Genuine authorized sandbox checkout, obsolete host instruction",Reconcile fixture purchaser amount and currency,Keep acceptance open
+REQ-043,Blocked,Partial,Partial,Superseded in part,External dependency,"Genuine provider signature receipt, no new TEST host",Compare replay and forged fixture outcomes,Keep acceptance open
+REQ-044,Blocked,Partial,Partial,Still material,Testing required,Late event reconciliation,Replay duplicate settlement against expired entitlement,Keep acceptance open
+REQ-047,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Durable payer history across transfer,Bind receipt read to immutable purchaser,Keep acceptance open
+REQ-048,Blocked,Pending,Pending,Still material,Specific unresolved decision,"Refund authority, disputes and paid-site effect",Write denied transition matrix pending commercial terms,Keep acceptance open
+REQ-049,Blocked,Partial,Partial,Still material,Testing required,Concurrent identity stability,Race same slug then change template,Keep acceptance open
+REQ-050,Blocked,Partial,Partial,Still material,Integration required,Rename reservation and reuse enforcement,Reject reserved name before redirect write,Keep acceptance open
+REQ-051,Blocked,Partial,Partial,Superseded in part,Integration required,Verified host resolver absent from default delivery,Test two tenants with same path after detach,Keep acceptance open
+REQ-053,Blocked,Partial,Partial,Still material,Testing required,Signed-out route and failure parity,Compare visible revision before and after failed promotion,Keep acceptance open
+REQ-056,Blocked,Partial,Partial,Still material,Integration required,Studio and operator scope plus stale objects,Revoke then request old controlled assets,Keep acceptance open
+REQ-058,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Scoped JSON and owned-file bundle,Exclude one licensed-only original from export,Keep acceptance open
+REQ-059,Blocked,Partial,Partial,Still material,Testing required,Metadata and charge leakage matrix,Check HTML API and media as unrelated client,Keep acceptance open
+REQ-060,Blocked,Partial,Partial,Still material,Implementation incomplete,Authorized release mutation and rollback,Define audited release transition from validated version,Keep acceptance open
+REQ-061,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Case-bound actor authority,Connect intake to case and reject unrelated access,Keep acceptance open
+REQ-063,Blocked,Partial,Partial,Superseded in part,Testing required,Measured device budgets under D23,Measure first narrow-device load with named network profile,Keep acceptance open
+REQ-064,Blocked,Partial,Partial,Still material,Testing required,Consistent payments and denial after restore,Compare restored entitlement and deleted media access,Keep acceptance open
+REQ-065,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Private funnel correlation,Separate checkout failure from publish failure without PII,Keep acceptance open
+REQ-066,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Actionable missing-field and sample warnings,Reject placeholder on selected candidate,Keep acceptance open
+REQ-067,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,"Owner UI, DNS and managed TLS verification",Project pending verification and simulate failed TLS,Keep acceptance open
+REQ-068,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Scoped collaborator lifecycle,Expire a pending invite and deny replay,Keep acceptance open
+REQ-069,Awaiting review,Pending,Partial,Owner wait removed in #98,Integration required,Default-off routing and deletion wiring,Verify legacy disabled before mounting opt-in path,Keep acceptance open
+REQ-070,Awaiting review,Pending,Partial,Owner wait removed in #98,Integration required,Guest visibility through published surface,Swap function ID after revocation and deny,Keep acceptance open
+REQ-071,Awaiting review,Pending,Partial,Owner wait removed in #98,Integration required,Household editor to response versions,Race final companion slot through guest UI,Keep acceptance open
+REQ-072,Awaiting review,Pending,Partial,Owner wait removed in #98,Implementation incomplete,Validated deduplicated import mapping,Dry-run duplicate and malformed rows separately,Keep acceptance open
+REQ-073,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,Automatic messaging channel and consent terms unapproved,Specify opt-out suppression without sending,Keep acceptance open
+REQ-074,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,"Paid concierge scope, pricing and revision limits unset",Separate contact path from paid offer,Keep acceptance open
+REQ-075,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Catalogue through guest translation coverage,Audit missing labels and request fluent review,Keep acceptance open
+REQ-076,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,Submission scope and moderation authority unspecified,Define private pending state and abuse review,Keep acceptance open
+REQ-077,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Saved revision to rights-cleared export,Compare printable output with approved saved revision,Keep acceptance open
+REQ-078,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Client site operations on selected workspace,Reject stale project context after access removal,Keep acceptance open
+REQ-079,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,Customer tracking granularity and consent unset,Define aggregate-only mock report without collection,Keep acceptance open
+REQ-080,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,No demonstrated attendee commerce mandate or seller/refund rules,Document isolation from site entitlements,Keep acceptance open
+REQ-081,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,Target segment and planning modules unselected,List read-only data boundary before feature selection,Keep acceptance open
+REQ-082,Awaiting review,Pending,Pending,Owner wait removed in #98,Specific unresolved decision,AI provider and data-use authorization absent,Specify draft-only review with no external data,Keep acceptance open
+REQ-083,Blocked,Partial,Partial,Still material,Integration required,Owner-backed guest path and timezone parity,Bind confirmed function to download and map fallback,Keep acceptance open
+REQ-084,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Saved lifecycle through countdown and calendar,Postpone saved function and remove stale links,Keep acceptance open
+REQ-085,Blocked,Pending,Partial,Superseded in part,Integration required,"Optional route, owner controls and prior cache coverage",Bind controlled delivery and repeat old-asset denial,Keep acceptance open
+REQ-087,Blocked,Partial,Partial,Still material,Integration required,Sold term to first successful activation,Bind sold duration and replay first promotion for one activation,Keep acceptance open
+REQ-088,Blocked,Partial,Partial,Still material,Testing required,Custody change during promotion,Change custodian before final compare and swap,Keep acceptance open
+REQ-090,Blocked,Partial,Partial,Still material,Implementation incomplete,Current renderer and licensed asset inventory,Reconcile Mysuru Royal and Naadu layout hashes,Keep acceptance open
+REQ-091,Blocked,Partial,Partial,Superseded in part,Integration required,Shared verified context without staging dependency,Switch roles and deny stale workspace tokens,Keep acceptance open
+REQ-094,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Common designer publisher finance matrix,Apply finance denial to designer fixture,Keep acceptance open
+REQ-095,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Resumable brief upload and validation,Resume partial mobile intake with scoped token,Keep acceptance open
+REQ-096,Blocked,Partial,Partial,Still material,Testing required,Stage coverage and unsaved context,Repeat filtered refresh after stage and permission change,Keep acceptance open
+REQ-097,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Immutable media manifest association,Freeze proof then replace source and compare,Keep acceptance open
+REQ-098,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Internal versus client visibility across revisions,Resolve old comment without leaking internal notes,Keep acceptance open
+REQ-099,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Canonical guest-visible candidate coverage,Include crop and brand version in approval input,Keep acceptance open
+REQ-100,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Publish must recheck stale approval,Race approved job with changed asset,Keep acceptance open
+REQ-101,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Client form and reapproval binding,Reject out-of-scope field and invalidate changed proof,Keep acceptance open
+REQ-102,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Direct versus Studio publish gate,Deny Studio promotion lacking exact client approval,Keep acceptance open
+REQ-104,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Order custody and invoice enforcement,Change custodian while preserving purchaser access,Keep acceptance open
+REQ-105,Awaiting review,Pending,Partial,Owner wait removed in #98,Integration required,Membership lapse against sold term,Test downgrade without shortening paid site,Keep acceptance open
+REQ-106,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Studio purchaser binding and client privacy,Verify client cannot see Studio platform invoice,Keep acceptance open
+REQ-107,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Explicit custodian payer reviewer at creation,Persist independent responsibility assignments,Keep acceptance open
+REQ-110,Awaiting review,Partial,Partial,Owner wait removed in #98,Ready for engineering,No demonstrated versioned preset store,Define preset schema excluding client content,Keep acceptance open
+REQ-111,Awaiting review,Partial,Partial,Owner wait removed in #98,Ready for engineering,No proven sanitized clone path,Add fixture requiring fresh IDs and empty grants,Keep acceptance open
+REQ-113,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Project-specific contact and escalation UI,Resolve revoked Studio contact to platform fallback,Keep acceptance open
+REQ-114,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Participant-facing delivery and approved channel,Suppress stale recipient before simulated dispatch,Keep acceptance open
+REQ-115,Blocked,Partial,Partial,Still material,Integration required,Role switching and empty-state parity,Compare two local dashboards under one fixture identity,Keep acceptance open
+REQ-116,Blocked,Partial,Partial,Still material,Integration required,Editor and guest rendering with reviewed wording,Round-trip roles and function references in one locale,Keep acceptance open
+REQ-117,Awaiting review,Partial,Partial,Owner wait removed in #98,Implementation incomplete,Distinct Studio and direct event taxonomy,Separate creation from approval in synthetic funnel,Keep acceptance open
+REQ-118,Blocked,Partial,Partial,Superseded in part,Testing required,Joined actor and recovery scenario evidence,Replay direct creation and Studio review with different users,Keep acceptance open
+REQ-120,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Transfer execution with fresh rights,Revoke one source asset before transfer,Keep acceptance open
+REQ-121,Awaiting review,Partial,Partial,Owner wait removed in #98,Integration required,Actual project use and replacement pinning,Replace logo and preserve old proof bytes,Keep acceptance open
+REQ-123,Awaiting review,Partial,Partial,Owner wait removed in #98,Specific unresolved decision,Selection of credit model and reversal terms,Model two concurrent reservations without spending,Keep acceptance open
+REQ-124,Awaiting review,Pending,Partial,Owner wait removed in #98,Integration required,Studio admin hostname authority differs from D06,Deny reuse of customer verification for admin host,Keep acceptance open
+REQ-126,Awaiting review,Pending,Pending,Owner wait removed in #98,Explicitly deferred,D11 explicitly reserves platform retail collection for later,Retain negative test against client retail checkout,Keep acceptance open
