@@ -91,7 +91,17 @@ export async function guestbook(r, db, { view, id }, p) {
       const state = owner
         ? url.searchParams.get("state") || "pending"
         : "approved";
-      const after = Number(url.searchParams.get("after") || 0);
+      const cursor = url.searchParams.get("after");
+      let after = 0;
+      if (cursor && cursor !== "0") {
+        if (!/^[a-f0-9]{32}$/.test(cursor)) return reply(400);
+        after = await q(
+          "SELECT seq FROM gb_messages WHERE " + scope + " AND cursor=?",
+          ...args,
+          cursor,
+        ).first("seq");
+        if (!after) return conflict();
+      }
       if (
         !["approved", "pending", "history"].includes(state) ||
         !(after === 0 || positive(after))
@@ -105,7 +115,7 @@ export async function guestbook(r, db, { view, id }, p) {
       const now = Date.now();
       const [rows, counts] = await db.batch([
         q(
-          `SELECT seq,${owner ? "id,state,version,updated," : ""}body FROM gb_messages WHERE ${where} AND ${filter} AND seq>? ORDER BY seq LIMIT ?`,
+          `SELECT cursor,${owner ? "id,state,version,updated," : ""}body FROM gb_messages WHERE ${where} AND ${filter} AND seq>? ORDER BY seq LIMIT ?`,
           ...args,
           now,
           after,
@@ -138,8 +148,8 @@ export async function guestbook(r, db, { view, id }, p) {
               ),
             }
           : {}),
-        items: items.map(({ seq, ...item }) => item),
-        next: rows.results.length > p.page ? items.at(-1).seq : null,
+        items: items.map(({ cursor, ...item }) => item),
+        next: rows.results.length > p.page ? items.at(-1).cursor : null,
       });
     }
     const b = await payload(r, p.bytes);
@@ -162,6 +172,8 @@ export async function guestbook(r, db, { view, id }, p) {
       )
         return reply(400);
       if ((await p.admit(r, ctx, b.key)) !== true) return reply(429);
+      if (!(await authorized()) || (await p.ready()) !== true)
+        return reply(404);
       const saved = await q(
         `INSERT INTO gb_messages(site,owner,generation,revision,policy,id,request,body,created,expires,updated,action) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${valid} ON CONFLICT(site,request) DO NOTHING`,
         ...args,

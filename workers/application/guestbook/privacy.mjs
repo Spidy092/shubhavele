@@ -31,3 +31,25 @@ export async function reconcile(db, suppressed, now = Date.now()) {
     db.prepare("DELETE FROM gb_messages WHERE expires<=?").bind(now),
   ]);
 }
+
+// Read only from a trusted, current source outside the database being restored.
+// Export no messages, actor IDs or guest request keys.
+export async function suppressionPage(db, after, limit) {
+  if (
+    !Number.isSafeInteger(after) ||
+    after < 0 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1
+  )
+    throw new RangeError();
+  const { results } = await db
+    .prepare(
+      "SELECT seq,message FROM gb_events WHERE seq>? AND state IN ('removed','rejected','deleted') ORDER BY seq LIMIT ?",
+    )
+    .bind(after, limit)
+    .all();
+  return {
+    ids: results.map((row) => row.message),
+    after: results.at(-1)?.seq ?? after,
+  };
+}

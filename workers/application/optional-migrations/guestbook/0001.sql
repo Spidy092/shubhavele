@@ -8,6 +8,7 @@ CREATE TABLE gb_books (
 );
 CREATE TABLE gb_messages (
  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+ cursor TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
  id TEXT UNIQUE NOT NULL, site TEXT NOT NULL REFERENCES gb_books(site),
  owner TEXT NOT NULL, generation INTEGER NOT NULL, revision TEXT NOT NULL,
  policy TEXT NOT NULL, request TEXT NOT NULL, body TEXT,
