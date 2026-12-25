@@ -261,8 +261,8 @@ const metaDescription = getTemplateMetaDescription(template);
         <div class="wb-gallery">
           {galleryItems.map((item, idx) => (
             <figure class="wb-rv" data-scroll-reveal>
-              <button
-                type="button"
+              <a
+                href={item.src}
                 class="wb-gallery-trigger"
                 data-wb-gallery-item
                 data-full={item.src}
@@ -278,12 +278,12 @@ const metaDescription = getTemplateMetaDescription(template);
                   height="506"
                   loading="lazy"
                 />
-              </button>
+              </a>
               <figcaption>{item.caption}</figcaption>
             </figure>
           ))}
         </div>
-        <p class="wb-hint wb-rv" data-scroll-reveal>Tap any picture to view it full size</p>
+        <p class="wb-hint wb-rv" data-scroll-reveal>Open any picture to view it full size</p>
       </section>
 
       <!-- 6b. Bark/leaf-green scratch revealing the birthday wish -->
@@ -490,18 +490,15 @@ const metaDescription = getTemplateMetaDescription(template);
     </button>
 
     <!-- Lightbox dialog -->
-    <div
+    <dialog
       class="wb-lightbox"
       data-wb-lightbox
-      role="dialog"
-      aria-modal="true"
       aria-label="Enlarged artwork"
-      hidden
     >
       <button class="wb-lightbox-close" data-wb-lb-close type="button" aria-label="Close">✕</button>
       <img data-wb-lb-img alt="" />
       <p class="wb-lightbox-caption" data-wb-lb-caption></p>
-    </div>
+    </dialog>
   </div>
 </Base>
 
@@ -541,41 +538,52 @@ const metaDescription = getTemplateMetaDescription(template);
     }
 
     /* ---------- Gallery lightbox ---------- */
-    const lightbox = root.querySelector<HTMLElement>('[data-wb-lightbox]');
+    const lightbox = root.querySelector<HTMLDialogElement>('[data-wb-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-wb-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-wb-lb-caption]');
     const lbClose = root.querySelector<HTMLButtonElement>('[data-wb-lb-close]');
-    let lastGalleryTrigger: HTMLElement | null = null;
+    let lastGalleryTrigger: HTMLAnchorElement | null = null;
 
     const closeLightbox = () => {
-      if (!lightbox || lightbox.hidden) return;
-      lightbox.hidden = true;
-      lastGalleryTrigger?.focus({ preventScroll: true });
-      lastGalleryTrigger = null;
+      if (lightbox?.open && typeof lightbox.close === 'function') lightbox.close();
     };
 
-    const openLightbox = (trigger: HTMLElement) => {
-      if (!lightbox || !lbImg) return;
+    const openLightbox = (trigger: HTMLAnchorElement) => {
+      const source = trigger.getAttribute('href');
+      if (!lightbox || !lbImg || !lbClose || !source ||
+          typeof lightbox.showModal !== 'function' || typeof lightbox.close !== 'function' ||
+          lightbox.open) return false;
+      try {
+        lightbox.showModal();
+      } catch {
+        return false;
+      }
+      if (!lightbox.open) return false;
+
       const img = trigger.querySelector('img');
       lastGalleryTrigger = trigger;
-      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.src = source;
       lbImg.alt = img?.alt ?? '';
       if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
-      lightbox.hidden = false;
-      lbClose?.focus({ preventScroll: true });
+      lbClose.focus({ preventScroll: true });
+      return true;
     };
 
-    root.querySelectorAll<HTMLElement>('[data-wb-gallery-item]').forEach((trigger) => {
-      trigger.addEventListener('click', () => openLightbox(trigger));
+    root.querySelectorAll<HTMLAnchorElement>('[data-wb-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (openLightbox(trigger)) event.preventDefault();
+      });
     });
     lbClose?.addEventListener('click', closeLightbox);
     lightbox?.addEventListener('click', (event) => {
       if (event.target === lightbox) closeLightbox();
     });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
-        closeLightbox();
-      }
+    lightbox?.addEventListener('close', () => {
+      const trigger = lastGalleryTrigger;
+      lastGalleryTrigger = null;
+      trigger?.focus({ preventScroll: true });
     });
 
     /* ---------- Floating music button visibility (direct [data-music]) ---------- */
