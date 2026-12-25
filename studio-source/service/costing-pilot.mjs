@@ -7,6 +7,7 @@ const eventFields = {
   originalBytes: "Original bytes per photo",
   derivedBytes: "Proof bytes per photo",
   months: "Retention (whole months)",
+  retentionDays: "Retention (days)",
   downloadBytes: "Download bytes",
   writes: "Storage writes",
   reads: "Storage reads",
@@ -103,7 +104,7 @@ function page(path) {
   <div class="status-box" id="status-box"><p id="status" role="status" aria-live="polite">Checking workspace access…</p><button class="secondary" id="refresh" type="button" hidden>Refresh access</button><div class="actions" id="access-actions" hidden><button id="retry" class="secondary" type="button">Refresh access</button><a id="signin" class="secondary" href="/app/?entry=studio" hidden>Sign in to your account</a></div></div>
   <form id="planner" hidden autocomplete="off"><div class="workspace"><div><label class="field" for="workspace"><span>Workspace</span><select id="workspace" required></select></label><p class="hint">Only active Studio owner workspaces are available.</p></div></div>
   <div class="form-layout" id="planning-inputs" hidden><div class="editor">
-  <section class="panel" aria-labelledby="events-title"><div class="section-head"><div><h2 id="events-title" tabindex="-1">1. Plan your events</h2><p>Enter additional usage after any allocated allowance. Use UTC for all dates and times.</p></div><span id="event-count" class="count"></span></div><p class="hint" id="event-cost-basis">Storage uses decimal GB (1 GB = 1,000,000,000 bytes) and whole retention months. The 7-day engineering pilot is a separate draft: this planner cannot estimate that shorter term. Do not substitute one month. Draft pilot limits are not actual allowances; estimates cover only the usage and dated rates you enter.</p><div id="events"></div><div class="event-footer"><button class="secondary" id="add" type="button">Add event</button><p class="hint">Up to 20 events. Overlapping times determine peak gateway slots.</p></div></section>
+  <section class="panel" aria-labelledby="events-title"><div class="section-head"><div><h2 id="events-title" tabindex="-1">1. Plan your events</h2><p>Enter additional usage after any allocated allowance. Use UTC for all dates and times.</p></div><span id="event-count" class="count"></span></div><p class="hint" id="event-cost-basis">Storage uses decimal GB (1 GB = 1,000,000,000 bytes). Choose whole months or days; days use a 30-day planning month approximation, not calendar-month billing. Enter an amount in the chosen unit; switching clears that amount rather than converting it. The 7-day engineering pilot remains a separate draft, not an actual allowance. Estimates cover only entered usage and dated rates.</p><div id="events"></div><div class="event-footer"><button class="secondary" id="add" type="button">Add event</button><p class="hint">Up to 20 events. Overlapping times determine peak gateway slots.</p></div></section>
   <section class="panel" aria-labelledby="rates-legend"><fieldset id="rates"><legend id="rates-legend">2. Enter a dated rate sheet</legend><p class="hint">No prices or free allowances are assumed. Copy your reviewed rates and explicitly enter zero for any zero-cost item.</p><div class="fields" id="rate-meta"></div>
   <div class="rate-mode"><span id="mode-description">Rates in millionths of a currency unit</span><button class="secondary" id="mode" type="button">Enter currency units instead</button></div><p class="hint" id="mode-help">1 currency unit = 1,000,000 millionths. For example, a rate of 0.01 currency units is 10,000 millionths. These are unit conversions, not proposed prices.</p><div id="rate-groups"></div></fieldset></section>
   <section class="panel submit-row"><p class="hint">Confirm every input before calculating. Nothing is saved or purchased.</p><button id="calculate" class="primary" type="submit">Calculate estimate</button></section>
@@ -185,11 +186,29 @@ function client(eventFields,rateFields){
     $("add").disabled=all.length>=20;
     for(const [i,block] of all.entries()){block.querySelector("legend").textContent="Event "+(i+1);const remove=block.querySelector("button");remove.disabled=all.length===1;remove.setAttribute("aria-label","Remove event "+(i+1));}
   }
+  function retentionField(parent){
+    const label=el(parent,"label",undefined,"field");el(label,"span","Retention unit");
+    const select=el(label,"select");select.setAttribute("aria-describedby","event-cost-basis");
+    const month=el(select,"option","Whole months");month.value="months";
+    const day=el(select,"option","Days (30-day planning month)");day.value="retentionDays";
+    select.value="months";
+    const input=field(parent,"months",eventFields.months,"number",{min:1});
+    input.setAttribute("aria-describedby","event-cost-basis");
+    const caption=input.parentElement.querySelector("span");
+    select.onchange=()=>{
+      if(!["months","retentionDays"].includes(select.value)||select.value===input.name)return;
+      input.name=select.value;caption.textContent=eventFields[input.name];
+      input.value="";input.removeAttribute("aria-invalid");
+      formDirty=true;invalidate("Retention unit changed. Enter the amount in the chosen unit and calculate again.");
+      say("Retention unit changed. Enter the amount in the chosen unit.");input.focus();
+    };
+    return input;
+  }
   function addEvent(focus=false){
     if(events.children.length>=20)return;
     const block=el(events,"fieldset");el(block,"legend","Event");
     for(const [title,keys] of eventGroups){el(block,"h3",title,"group-title");const grid=el(block,"div",undefined,"fields");
-      for(const key of keys)field(grid,key,eventFields[key],["start","end"].includes(key)?"datetime-local":"number",{min:["photos","originalBytes","months"].includes(key)?1:0});
+      for(const key of keys){if(key==="months")retentionField(grid);else field(grid,key,eventFields[key],["start","end"].includes(key)?"datetime-local":"number",{min:["photos","originalBytes"].includes(key)?1:0});}
     }
     const footer=el(block,"div",undefined,"event-actions"),remove=el(footer,"button","Remove event","secondary");
     remove.type="button";remove.onclick=()=>{if(events.children.length<=1)return;if([...block.querySelectorAll("input")].some(f=>f.value)&&!window.confirm("Remove this event and its entered values?"))return;block.remove();refreshEvents();formDirty=true;invalidate();$("add").focus();};

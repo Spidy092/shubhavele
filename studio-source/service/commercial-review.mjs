@@ -152,13 +152,16 @@ export function eventEstimate(events, rate, now) {
   const bytes = { originalGBMonth: 0n, derivedGBMonth: 0n, downloadGB: 0n };
   const sweep = [];
   for (const e of events) {
+    const hasMonths = Object.hasOwn(e, "months");
+    const hasDays = Object.hasOwn(e, "retentionDays");
+    check(hasMonths !== hasDays && positive(hasMonths ? e.months : e.retentionDays));
+    const durationDays = hasMonths ? BigInt(e.months) * 30n : BigInt(e.retentionDays);
     check(
       positive(e.start) &&
         positive(e.end) &&
         e.end > e.start &&
         positive(e.photos) &&
-        positive(e.originalBytes) &&
-        positive(e.months),
+        positive(e.originalBytes),
     );
     for (const k of [
       "derivedBytes",
@@ -172,9 +175,9 @@ export function eventEstimate(events, rate, now) {
     ])
       check(integer(e[k]));
     bytes.originalGBMonth +=
-      BigInt(e.photos) * BigInt(e.originalBytes) * BigInt(e.months);
+      BigInt(e.photos) * BigInt(e.originalBytes) * durationDays;
     bytes.derivedGBMonth +=
-      BigInt(e.photos) * BigInt(e.derivedBytes) * BigInt(e.months);
+      BigInt(e.photos) * BigInt(e.derivedBytes) * durationDays;
     bytes.downloadGB += BigInt(e.downloadBytes);
     for (const k of [
       "writes",
@@ -191,18 +194,25 @@ export function eventEstimate(events, rate, now) {
     peak = 0;
   for (const [, delta] of sweep.sort((a, b) => a[0] - b[0] || a[1] - b[1]))
     peak = Math.max(peak, (active += delta));
+  // Storage entries accumulate exact byte-days; delivery remains bytes.
+  // Preserve the original whole-month Number conversion when remainder is zero.
   for (const [key, value] of Object.entries(bytes))
-    units[key] = Number(value) / 1e9;
+    units[key] = key === "downloadGB" ? Number(value) / 1e9
+      : Number(value / 30n) / 1e9 + Number(value % 30n) / 30e9;
   units.gatewaySlots = peak;
   const costs = {};
   let totalMicros = 0;
   for (const [unit, value] of Object.entries(units)) {
+    const divisor = unit === "downloadGB" ? 1_000_000_000n : 30_000_000_000n;
     check(
-      integer(rate.micros?.[unit]) && Number.isSafeInteger(Math.ceil(value)),
+      integer(rate.micros?.[unit]) && Number.isSafeInteger(Math.ceil(value)) &&
+        (!Object.hasOwn(bytes, unit) || bytes[unit] <= BigInt(Number.MAX_SAFE_INTEGER) * divisor),
     );
+    // Billing is not performed here. Ceil once to the existing microcurrency
+    // convention after summing exact usage for each dimension.
     const amount = Object.hasOwn(bytes, unit)
       ? Number(
-          (bytes[unit] * BigInt(rate.micros[unit]) + 999999999n) / 1000000000n,
+          (bytes[unit] * BigInt(rate.micros[unit]) + divisor - 1n) / divisor,
         )
       : value * rate.micros[unit];
     totalMicros += amount;
