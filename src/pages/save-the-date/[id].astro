@@ -36,8 +36,8 @@ const example = saveDateExample;
         <div class="svt-invite">
           <div class="svt-details">
             <p class="svt-eyebrow">Save the date</p>
-            <h2 id="wedding-date" tabindex="-1">{example.first} <em>&amp;</em> {example.second}</h2>
-            <time datetime={example.date} data-svt-preview-date>{example.dateLabel}</time>
+            <h2 id="wedding-date" tabindex="-1" aria-describedby="svt-wedding-date-value">{example.first} <em>&amp;</em> {example.second}</h2>
+            <time id="svt-wedding-date-value" datetime={example.date} data-svt-preview-date>{example.dateLabel}</time>
             <p class="svt-preview-city" data-svt-preview-city hidden></p>
           </div>
           <p class="svt-description">{design.note}</p>
