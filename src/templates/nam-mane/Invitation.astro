@@ -625,10 +625,9 @@ const metaDescription = getTemplateMetaDescription(template);
     </button>
 
     <!-- Lightbox dialog -->
-    <div
+    <dialog
       class="nm-lightbox"
       data-nm-lightbox
-      role="dialog"
       aria-modal="true"
       aria-label="Enlarged artwork"
       hidden
@@ -636,12 +635,13 @@ const metaDescription = getTemplateMetaDescription(template);
       <button class="nm-lightbox-close" data-nm-lb-close type="button" aria-label="Close">✕</button>
       <img data-nm-lb-img src={art.src} alt="" />
       <p class="nm-lightbox-caption" data-nm-lb-caption></p>
-    </div>
+    </dialog>
   </div>
 </Base>
 
 <script>
   import { wireInvitation } from '../shared/invitation-client';
+  import { bindGalleryDialog } from '../shared/gallery-dialog';
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
@@ -750,42 +750,25 @@ const metaDescription = getTemplateMetaDescription(template);
     }
 
     /* ---------- Gallery lightbox ---------- */
-    const lightbox = root.querySelector<HTMLElement>('[data-nm-lightbox]');
+    const lightbox = root.querySelector<HTMLDialogElement>('[data-nm-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-nm-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-nm-lb-caption]');
     const lbClose = root.querySelector<HTMLButtonElement>('[data-nm-lb-close]');
-    let lastGalleryTrigger: HTMLElement | null = null;
-
-    const closeLightbox = () => {
-      if (!lightbox || lightbox.hidden) return;
-      lightbox.hidden = true;
-      lastGalleryTrigger?.focus({ preventScroll: true });
-      lastGalleryTrigger = null;
-    };
+    const galleryModal = bindGalleryDialog(lightbox, lbClose);
 
     const openLightbox = (trigger: HTMLElement) => {
-      if (!lightbox || !lbImg) return;
+      if (!lightbox || lightbox.open || !lbImg) return;
       const img = trigger.querySelector('img');
-      lastGalleryTrigger = trigger;
       lbImg.src = trigger.dataset.full ?? '';
       lbImg.alt = img?.alt ?? '';
       if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
-      lightbox.hidden = false;
-      lbClose?.focus({ preventScroll: true });
+      galleryModal.open(trigger);
     };
 
     root.querySelectorAll<HTMLElement>('[data-nm-gallery-item]').forEach((trigger) => {
       trigger.addEventListener('click', () => openLightbox(trigger));
     });
-    lbClose?.addEventListener('click', closeLightbox);
-    lightbox?.addEventListener('click', (event) => {
-      if (event.target === lightbox) closeLightbox();
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
-        closeLightbox();
-      }
-    });
+
 
   }
 </script>
