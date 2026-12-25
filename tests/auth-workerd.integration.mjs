@@ -472,6 +472,10 @@ test('production owner pilot: explicit password-session link, Google return, no 
     const admin=await req('operator-capabilities',undefined,cookieFrom(signed));assert.equal(admin.status,200);
     assert.equal((await admin.json()).hasFreshAssurance,false);assert.equal(await count('operator_native_proof'),0);
     assert.equal(await count('auth_email_outbox'),0);
+    const googleCookie=cookieFrom(signed);
+    assert.equal((await req("sign-out",{},googleCookie)).status,200);
+    assert.equal(await (await req("get-session",undefined,googleCookie)).json(),null);
+    assert.equal((await (await req("get-session",undefined,ownerCookie)).json()).user.id,owner);
   });
   await t.test('changed Google claims, new subject, unverified local owner, removed local owner all denied',async()=>{
     // Independent case: reset only the synthetic rate windows in this disposable D1.
