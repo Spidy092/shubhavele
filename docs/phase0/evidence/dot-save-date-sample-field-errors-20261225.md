@@ -1,0 +1,17 @@
+# CU-04 / REQ-062 · Save the Date sample validation and focus (developer evidence)
+
+**Baseline:** [b98f55c901ab30599a2a3f4b06324dca464b2d53](https://github.com/Spidy092/shubhavele/tree/b98f55c901ab30599a2a3f4b06324dca464b2d53), 25 December 2026 UTC. Existing local-only sample dialog on `/save-the-date/[id]/`. Scope reserved through [coordination #111](https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8059864210); no home carousel or other team source changes. Related [UX-01.C](../requirements/professional-ui-ux-v1.md), [accessibility checklist](../design-readiness/08-accessibility.md), CU-04/REQ-062. The sample remains fictional, unsaved and local to the tab; no publishing, owner/account, storage, provider, network, pricing, art or new visual direction.
+
+## Reproduced and corrected
+
+Baseline Chromium fixture: submit blank required names. Browser native validation focuses the first invalid field, but there is no programmatically associated inline error or `aria-invalid` indicator; the generic summary disappears on an unrelated optional city edit even while required fields remain invalid. Preview remains unchanged.
+
+Bounded correction: field-specific visible remedy messages, associated with inputs through `aria-describedby`; mark only invalid fields `aria-invalid`. After a failed submit, subsequent edits update each error while unrelated or still-invalid values remain disclosed. Summary stays visible until errors are corrected. Invalid retry focuses and scrolls the first invalid field clear of the existing sticky action row, without losing edits or applying partial preview changes. Existing modal close/Escape/reset semantics remain unchanged. Error text uses existing error color/typography and is not conveyed by color alone.
+
+## Executed evidence
+
+- Targeted strict TypeScript 6.0.3, Node 24.24.0: `tsc --ignoreConfig --noEmit --strict --target es2022 --lib es2022,dom,dom.iterable src/lib/save-date-personalization.ts` passed with exact fetched dependency modules.
+- Isolated Chromium 158.0.8127.0 fixture using exact fetched component markup/controller/styles plus fictional sample and synthetic artwork. Baseline reproduced the failure above. Final checks passed: keyboard modal entry; three invalid fields with field-specific associated descriptions; first invalid focus unobscured; unrelated city edit preserves errors and values; correcting one leaves two errors; retry focuses next invalid field; unchanged preview until valid update; valid update/close restores opener focus; reopening clears old validation; Escape discards invalid edits; zero browser page errors. At 320, 360, 390, 768 and 1440 CSS pixels, with 568px test height, dialog and page did not horizontally overflow and focused invalid field remained clear of sticky actions. This is actual Chromium component evidence with synthetic artwork/fallback fonts, not built-route rendering or independent screen reader validation.
+- Added actual-page regression to `tests/save-date-personalization.spec.ts`. Full `npm ci`, `npm run check`, `npm run build` and `npx playwright test tests/save-date-personalization.spec.ts` remain unrun: GitHub connector supplied exact scoped source but private CLI clone is unavailable. Full rendered seven-route regression, axe, assistive technology, visual captures and independent final review remain pending. Do not infer formal acceptance or release.
+
+No branch, PR, merge or deployment operation performed. Existing main and team lanes remain untouched. Re-run at integrated revision before review acceptance.
