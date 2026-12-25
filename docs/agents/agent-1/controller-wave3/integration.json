@@ -1,0 +1,585 @@
+{
+  "main": "fce16766601d9a1fd781a1945da85f953811ef12",
+  "prior_draft": "7a330065f37eef00279374ec12d8a00c45a3dda0",
+  "source_issue": 111,
+  "comments_reviewed": 149,
+  "sys_review": "https://github.com/Spidy092/shubhavele/issues/111#issuecomment-8064157465",
+  "register": {
+    "Blocked": 55,
+    "In progress": 23,
+    "Awaiting review": 60,
+    "Awaiting integration": 11,
+    "Ready": 20,
+    "Explicitly deferred": 2
+  },
+  "recommendations": {
+    "Awaiting integration": 53,
+    "In progress": 37,
+    "Testing required": 14,
+    "Ready": 20,
+    "Partial, gate retained": 21,
+    "External or policy gate": 12,
+    "Offline engineering only": 12,
+    "Explicitly deferred": 2
+  },
+  "scenarios": {
+    "Partial evidence": 79,
+    "Exact registered local result, older build": 8,
+    "Analogue only": 18,
+    "Missing mapped exercise": 24
+  },
+  "execution": {
+    "Not run": 121,
+    "Passed": 8
+  },
+  "P0_longest_chain": [
+    "REQ-025",
+    "REQ-091",
+    "REQ-026",
+    "REQ-092",
+    "REQ-107",
+    "REQ-027",
+    "REQ-028",
+    "REQ-031",
+    "REQ-068",
+    "REQ-093",
+    "REQ-099",
+    "REQ-100",
+    "REQ-102",
+    "REQ-053",
+    "REQ-057",
+    "REQ-058",
+    "REQ-108",
+    "REQ-119"
+  ],
+  "merges": [
+    {
+      "pr": 110,
+      "sha": "08c5471a4946c7240e2936907d206a8f34010206",
+      "scope": "Recovered QA records and dated defects only",
+      "requirements": [
+        "DEV-03",
+        "REQ-025",
+        "REQ-026",
+        "REQ-036",
+        "REQ-060",
+        "REQ-091",
+        "REQ-102",
+        "REQ-115",
+        "REQ-118"
+      ],
+      "paths": [
+        "docs/agents/agent-3/defects.csv",
+        "docs/agents/agent-3/final-verification-fbad1ae-2026-12-25.md",
+        "docs/agents/agent-3/reconciliation-2026-12-25.md",
+        "docs/agents/agent-3/review-60-classification.csv",
+        "docs/agents/agent-3/review-60-classification.md",
+        "docs/agents/agent-3/template-approval-records-37.md",
+        "qa/agent-3/reports/quality-dashboard.html"
+      ]
+    },
+    {
+      "pr": 122,
+      "sha": "c41eced4bc5695f39f6133e014ab2fc2fb732b42",
+      "scope": "Four-design source inventory only",
+      "requirements": [
+        "REQ-004",
+        "REQ-011",
+        "REQ-020",
+        "REQ-034"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-invitation-field-capability-crosswalk-2026-12-25.md"
+      ]
+    },
+    {
+      "pr": 133,
+      "sha": "80eb1b7a116bb6a3dd2552401226844d3734bc31",
+      "scope": "37 routed design inventory and scoped render tests, no D18 sign-off",
+      "requirements": [
+        "DEV-03",
+        "DEV-11",
+        "DEV-27",
+        "REQ-001",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-007",
+        "REQ-011",
+        "REQ-020",
+        "REQ-034",
+        "REQ-090"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-template-capability-inventory-2026-12-25.json",
+        "docs/phase0/evidence/dot-template-capability-inventory-2026-12-25.md",
+        "docs/phase0/evidence/dot-template-content-parity-captures-2026-12-25.webp",
+        "tests/dot-template-capability-inventory.test.mjs",
+        "tests/dot-template-content-parity.browser.mjs"
+      ]
+    },
+    {
+      "pr": 140,
+      "sha": "2fe6dbf544503689a2e601fa23a17e2eb8dbc3c3",
+      "scope": "Normal printable account entry uses scoped local integration",
+      "requirements": [
+        "REQ-077",
+        "DEV-11",
+        "REQ-025"
+      ],
+      "paths": [
+        "docs/agents/agent-2/integration-wave2/printable.md",
+        "src/printable/local-astro-integration.mjs",
+        "src/printable/normal/AccountEntry.astro",
+        "src/studio/printable-owner-account-entry.mjs",
+        "tests/printable-normal-entry.workerd.test.mjs",
+        "tests/printable-protected-editor.workerd.test.mjs"
+      ]
+    },
+    {
+      "pr": 138,
+      "sha": "9377d5b35492074e709378b14bf1515c590a59c0",
+      "scope": "Booking receipt focus and draft recovery",
+      "requirements": [
+        "DEV-09",
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-booking-receipt-focus-2026-12-25.md",
+        "studio-source/service/desk.mjs",
+        "studio-source/service/tests/booking-draft-recovery.browser.cjs",
+        "studio-source/service/tests/booking-receipt-focus.browser.cjs"
+      ]
+    },
+    {
+      "pr": 137,
+      "sha": "198debea5c4319b7c8ec33762854aebe4c4191f1",
+      "scope": "Recovery history checks current public identity",
+      "requirements": [
+        "REQ-033",
+        "REQ-053",
+        "REQ-056",
+        "REQ-088"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-publication-recovery-history-2026-12-25.md",
+        "tests/publication-recovery-history.workerd.test.mjs",
+        "workers/application/publication.mjs"
+      ]
+    },
+    {
+      "pr": 127,
+      "sha": "4ec301b01ef8f839513c4acb587c4cbc08226f89",
+      "scope": "Mobile navigation geometry and focus",
+      "requirements": [
+        "REQ-001",
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-public-navigation-focus-2026-12-25.md",
+        "src/styles/home.css",
+        "tests/branding.spec.ts"
+      ]
+    },
+    {
+      "pr": 126,
+      "sha": "f515a4e9dffd1df4f5f913d4a9d09adc65602b87",
+      "scope": "Album control contrast",
+      "requirements": [
+        "DEV-13",
+        "DEV-14",
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave2-album-control-contrast-20261225.md",
+        "studio-source/album/control-contrast-static.test.mjs",
+        "studio-source/album/style.css"
+      ]
+    },
+    {
+      "pr": 118,
+      "sha": "9134544d3c0212fa9103ea566d19bf95d9171bc7",
+      "scope": "Public carousel pause and motion controls",
+      "requirements": [
+        "REQ-001",
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-public-showcase-motion-2026-12-25.md",
+        "src/lib/showcase-carousel.ts",
+        "src/pages/index.astro",
+        "tests/public-showcase-motion.spec.ts"
+      ]
+    },
+    {
+      "pr": 130,
+      "sha": "4319c1f1c37884758dd6d3db808ef98a6fce3f2d",
+      "scope": "Trial eligibility, seat and malformed input validation",
+      "requirements": [
+        "DEV-08",
+        "DEV-02"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-studio-trial-validation-2026-12-25.md",
+        "tests/studio-trial-validation.workerd.test.mjs",
+        "workers/application/studio-trials.mjs"
+      ]
+    },
+    {
+      "pr": 129,
+      "sha": "f7dd17f59d2fafed01827da28fad100260da8852",
+      "scope": "Operator pricing read and edit scopes distinguished",
+      "requirements": [
+        "REQ-040",
+        "DEV-07"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave2-pricing-scope-2026-12-25.md",
+        "tests/operator-pricing-read-scope.workerd.test.mjs",
+        "workers/application/operator-pricing.mjs",
+        "workers/application/pricing/index.mjs"
+      ]
+    },
+    {
+      "pr": 128,
+      "sha": "eb31d6998eeb2652622494329ec813f5034c5e8b",
+      "scope": "Preview recheck adapter after delayed read, default route linkage unproven",
+      "requirements": [
+        "REQ-023",
+        "DEV-02",
+        "REQ-059"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave2-preview-authority-2026-12-25.md",
+        "tests/preview-inflight-revocation.workerd.test.mjs",
+        "workers/application/shared-preview-read.mjs"
+      ]
+    },
+    {
+      "pr": 160,
+      "sha": "5460bb78a436a7046b1e125b33350bbcf7dc07e8",
+      "scope": "Isolated engineering configuration and storage display",
+      "requirements": [
+        "DEV-08",
+        "DEV-25"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev08-dev25-pure-configuration-2026-12-25.md",
+        "tests/studio-pilot-configuration-draft.test.mjs",
+        "tools/rehearsal/studio-pilot-configuration-draft.mjs"
+      ]
+    },
+    {
+      "pr": 163,
+      "sha": "1e196e01face80ad5f2f68e2b8256317a527c8a4",
+      "scope": "Paid continuity runbook only",
+      "requirements": [
+        "REQ-108",
+        "REQ-119",
+        "REQ-105"
+      ],
+      "paths": [
+        "docs/phase0/continuity-dispute-runbook-2026-12-25.md"
+      ]
+    },
+    {
+      "pr": 162,
+      "sha": "e1a1d27949d86d1fe6a6ef9e1e32bc72ae4364b7",
+      "scope": "Crew roster preservation",
+      "requirements": [
+        "DEV-09"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev09-booking-crew-roster-2026-12-25.md",
+        "studio-source/service/desk.mjs",
+        "studio-source/service/tests/booking-crew-roster-confirmation.browser.cjs"
+      ]
+    },
+    {
+      "pr": 164,
+      "sha": "d8258bcd091ddc023df00a980347e6053b58bfbb",
+      "scope": "Whole-month estimate disclosure",
+      "requirements": [
+        "DEV-25"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev25-costing-static-scope-2026-12-25.md",
+        "studio-source/service/costing-pilot.mjs",
+        "tests/studio-costing-static-scope.test.mjs"
+      ]
+    },
+    {
+      "pr": 165,
+      "sha": "9942d18f3cbec6a2576f52101aebd3d4282fce17",
+      "scope": "Local association schema and receipt without access grants",
+      "requirements": [
+        "REQ-092",
+        "REQ-107"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-req092-association-contract-2026-12-25.md",
+        "studio-source/service/project-invitation-association-fixture.mjs",
+        "studio-source/service/review-schema/project-invitation-association-fixture.sql",
+        "studio-source/service/tests/project-invitation-association-fixture.workerd.test.mjs"
+      ]
+    },
+    {
+      "pr": 117,
+      "sha": "0d05369cadaf30855c390c3c4c213d44fa9d34ed",
+      "scope": "Locale casing, fallback and duplicate validation",
+      "requirements": [
+        "REQ-009",
+        "REQ-075",
+        "REQ-116"
+      ],
+      "paths": [
+        "docs/agents/agent-5/qa-reconciliation-2026-12-25.md",
+        "tests/business-settings.workerd.test.mjs",
+        "tests/locales-and-retention.test.mjs",
+        "workers/operator-access/settings/index.mjs",
+        "workers/shared/locales.mjs"
+      ]
+    },
+    {
+      "pr": 159,
+      "sha": "a0147a7f450aaba3118a11c5134f4d33700b6bb9",
+      "scope": "Private settings keys for verified trial limits",
+      "requirements": [
+        "DEV-08",
+        "DEV-02"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev08-trial-settings-source-integration-2026-12-25.md",
+        "tests/dev08-trial-settings-keys.test.mjs",
+        "workers/operator-access/migrations/0004_business_settings.sql",
+        "workers/operator-access/settings/index.mjs"
+      ]
+    },
+    {
+      "pr": 172,
+      "sha": "3853a75a67c22093240b56c995664ff844e74efd",
+      "scope": "Pure projection from settings into pilot draft",
+      "requirements": [
+        "DEV-08"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev08-pilot-settings-projection-2026-12-25.md",
+        "tests/studio-pilot-configuration-draft.test.mjs",
+        "tools/rehearsal/studio-pilot-configuration-draft.mjs"
+      ]
+    },
+    {
+      "pr": 150,
+      "sha": "d97bd41c7d08178fefe2de4adc91e4bd6b9f85c9",
+      "scope": "Local receipt status timestamps",
+      "requirements": [
+        "REQ-061",
+        "REQ-113",
+        "REQ-074",
+        "REQ-119"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave4-support-receipt-2026-12-25.md",
+        "tests/support-intake-receipt-status.workerd.test.mjs",
+        "workers/application/support-intake.mjs"
+      ]
+    },
+    {
+      "pr": 174,
+      "sha": "f46a4594f07349655da65ea7e004fc972a9546ea",
+      "scope": "Day estimates alongside whole months",
+      "requirements": [
+        "DEV-25"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev25-retention-days-2026-12-25.md",
+        "studio-source/service/commercial-review.mjs",
+        "studio-source/service/costing-pilot.mjs",
+        "tests/studio-costing-retention-days.test.mjs",
+        "tests/studio-costing-static-scope.test.mjs"
+      ]
+    },
+    {
+      "pr": 173,
+      "sha": "7d01b0fc78487544eaee4818d5ca019406dfdf07",
+      "scope": "Audited booking designation and invalidation contract",
+      "requirements": [
+        "DEV-09",
+        "REQ-093",
+        "REQ-109"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev09-booking-manager-contract-2026-12-25.md",
+        "studio-source/service/booking-manager-contract.mjs",
+        "studio-source/service/proposed/0012_booking_manager_events.sql",
+        "studio-source/service/tests/booking-manager-contract.workerd.test.mjs"
+      ]
+    },
+    {
+      "pr": 175,
+      "sha": "5c62c53c0601e5249dcce53a9b810cd205a545a0",
+      "scope": "Restricted booking-manager backend behind default-off gate",
+      "requirements": [
+        "DEV-09",
+        "REQ-093",
+        "REQ-109"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev09-booking-manager-api-2026-12-25.md",
+        "studio-source/service/booking-manager-api.mjs",
+        "studio-source/service/tests/booking-manager-api.workerd.test.mjs",
+        "studio-source/service/worker.mjs"
+      ]
+    },
+    {
+      "pr": 149,
+      "sha": "19affcbc45b8b632e44d9c602b7110ee99d74448",
+      "scope": "Elapsed hosting term tests only",
+      "requirements": [
+        "REQ-057",
+        "REQ-087",
+        "REQ-105"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-hosting-date-term-regression-2026-12-25.md",
+        "tests/dot-hosting-date-term-regression.test.mjs"
+      ]
+    },
+    {
+      "pr": 151,
+      "sha": "526a97cd9315f0124de41e911b1ab5320d30ba89",
+      "scope": "Static layout geometry tests",
+      "requirements": [
+        "DEV-13"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave4-album-layout-geometry-20261225.md",
+        "studio-source/album/layout-geometry-static.test.mjs"
+      ]
+    },
+    {
+      "pr": 157,
+      "sha": "adc8b9710d4de6e5eebf25a934fbaa32255b51bc",
+      "scope": "Legal and footer browser regression harness",
+      "requirements": [
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave4-public-legal-presentation-2026-12-25.md",
+        "tests/public-legal-presentation.browser.mjs"
+      ]
+    },
+    {
+      "pr": 142,
+      "sha": "cbe255181c1dde20c652d176ff060721b41eba32",
+      "scope": "Unicode and explicit calendar offset tests",
+      "requirements": [
+        "REQ-009",
+        "REQ-075",
+        "REQ-083"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-d03-calendar-locale-2026-12-25.md",
+        "tests/dot-d03-calendar-locale.test.mjs"
+      ]
+    },
+    {
+      "pr": 145,
+      "sha": "f14b5b4a5f7b06434f394ca476d1d610187e68b6",
+      "scope": "Save-Date motion interruption tests",
+      "requirements": [
+        "REQ-024",
+        "REQ-062"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-save-date-motion-interruption-20261225.md",
+        "tests/save-date-motion-interruption.test.mjs"
+      ]
+    },
+    {
+      "pr": 148,
+      "sha": "af9af95ad5d219173ab798bd2521ababad6d7451",
+      "scope": "INR formatting fixture",
+      "requirements": [
+        "REQ-040",
+        "REQ-041",
+        "DEV-07"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave4-price-format-2026-12-25.md",
+        "tests/fixtures/price-admin/price-admin-ui.mjs",
+        "tests/price-admin-money-format.test.mjs"
+      ]
+    },
+    {
+      "pr": 166,
+      "sha": "54aeb350dc116280a3ab88d6794c37209c3be0d6",
+      "scope": "Fictional text moderation presentation only",
+      "requirements": [
+        "REQ-076"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-req076-guestbook-preview-2026-12-25.md",
+        "tests/fixtures/guestbook/guestbook-preview.mjs",
+        "tests/guestbook-preview.test.mjs"
+      ]
+    },
+    {
+      "pr": 167,
+      "sha": "f4a21b3f345cb6ef9658f296bae5e69b95ba9e20",
+      "scope": "Local wording review fixture without model",
+      "requirements": [
+        "REQ-082"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-assisted-wording-review-2026-12-25.md",
+        "tests/assisted-wording-review.test.mjs",
+        "tests/fixtures/assisted-wording/index.html",
+        "tests/fixtures/assisted-wording/review.mjs"
+      ]
+    },
+    {
+      "pr": 169,
+      "sha": "e6499df6f62ae5c09dd732fcaac64ed6b7645a5d",
+      "scope": "Fictional aggregate presentation with no event collection",
+      "requirements": [
+        "REQ-065",
+        "REQ-117",
+        "REQ-079"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-wave5-aggregate-presentation-20261225.md",
+        "tools/marketing/reporting/operational-presentation.mjs",
+        "tools/marketing/reporting/operational-presentation.test.mjs"
+      ]
+    },
+    {
+      "pr": 176,
+      "sha": "516461816eba6965b720a3db3dd06fdb7d63807a",
+      "scope": "Standalone finished invitation branding presentation contract",
+      "requirements": [
+        "REQ-103",
+        "REQ-112"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-req103-112-finished-brand-presentation-20261225.md",
+        "tests/finished-invitation-brand-presentation.test.mjs",
+        "tools/rehearsal/finished-invitation-brand-presentation.mjs"
+      ]
+    },
+    {
+      "pr": 177,
+      "sha": "fce16766601d9a1fd781a1945da85f953811ef12",
+      "scope": "Restricted booking-manager workspace with current designation checks",
+      "requirements": [
+        "DEV-09"
+      ],
+      "paths": [
+        "docs/phase0/evidence/dot-dev09-booking-manager-office-2026-12-25.md",
+        "studio-source/service/desk.mjs",
+        "studio-source/service/tests/booking-manager-office.browser.cjs",
+        "studio-source/service/worker.mjs"
+      ]
+    }
+  ]
+}
