@@ -93,10 +93,24 @@ test('actual normal production-shaped worker, native owner, exact private artifa
   if(process.env.PRINTABLE_OWNER_CAPTURE){
    const dir=process.env.PRINTABLE_OWNER_CAPTURE;
    await fs.mkdir(dir,{recursive:true});
+   await fs.writeFile(path.join(dir,'entry.html'),await entry.evaluate(el=>el.outerHTML));
    await entry.screenshot({path:path.join(dir,'entry-'+width+'.png')});
   }
  }
  assert.deepEqual((await new AxeBuilder({page}).include('#printable-owner-account-entry').analyze()).violations.map(v=>v.id),[]);
+ // A failed click-time recheck must conceal the stale link. Refocus retries.
+ const capRoute='**/api/printable/capabilities';
+ const unavailable=route=>route.fulfill({status:503,body:'{}'});
+ await page.route(capRoute,unavailable);
+ const failed=page.waitForResponse(r=>r.url().endsWith('/api/printable/capabilities')&&r.status()===503);
+ await ownerLink.click();
+ await failed;
+ await entry.waitFor({state:'hidden'});
+ assert.equal(page.url(),origin+'/app/');
+ assert.equal(await entry.locator('a').getAttribute('href'),null);
+ await page.unroute(capRoute,unavailable);
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await ownerLink.waitFor();
  // Another genuine verified customer sees no private product link.
  const otherCtx=await browser.newContext({viewport:{width:390,height:844}});await otherCtx.addCookies([{name:otherCookie.slice(0,otherCookie.indexOf('=')),value:otherCookie.slice(otherCookie.indexOf('=')+1),url:origin,secure:true,httpOnly:true,sameSite:'Lax'}]);await otherCtx.route('**/*',intercept);const otherPage=await otherCtx.newPage();await otherPage.goto(origin+'/app/');await otherPage.locator('#sign-out').waitFor();assert.equal(await otherPage.locator('#guest-workspace').getAttribute('data-account-id'),other);assert.equal(await otherPage.locator('#printable-owner-account-entry').isVisible(),false);await otherCtx.close();
  await page.bringToFront();await ownerLink.waitFor();holdNextOwnerCap=true;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));if(!document.querySelector('#printable-owner-account-entry').hidden)throw Error('owner link not masked synchronously');});await Promise.race([heldOwnerP,new Promise((_,j)=>setTimeout(()=>j(Error('fixture held old capability not reached')),15000))]);
