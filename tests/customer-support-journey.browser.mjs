@@ -90,6 +90,14 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  assert.equal(await page.locator('#support-history-list li').count(),1);
  assert.match(await page.locator('#support-history-list li').textContent(),/^Submitted · /);
  assert.match(await page.locator('#support-history-note').textContent(),/do not establish a transfer or resolve the underlying problem/);
+ // The actual recorded history remains readable at every existing width;
+ // this checks the same rendered receipt, with no further case request.
+ for(const width of [320,360,390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  assert.equal(await page.locator('#support-history-list').isVisible(),true);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.ok(await page.locator('#support-history-list li').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}));
+ }
  // A displayed case is tied to the normalized lookup value. Editing to
  // another value must not leave the previous receipt or its Refresh action
  // visible, and an ordinary in-flight read must not overwrite an edit.
