@@ -25,7 +25,7 @@ test('native separate trial proof metadata preserves current proof and atomicall
       await run('INSERT INTO studio_trial_projects VALUES(?,?,?,?)','project-'+w,w,'Fictional project',start);
       for(const gallery of ['gallery-1','gallery-2'])await run('INSERT INTO studio_trial_proof_galleries VALUES(?,?,?,?)',w,'project-'+w,gallery,start);
     };
-    for(const w of ['a','b','c','d','e'])await seed(w);
+    for(const w of ['a','b','c','d','e','f'])await seed(w);
     const seedProofs=(w,count,byteSize)=>db.batch(Array.from({length:count},(_,i)=>db.prepare('INSERT INTO studio_trial_proofs VALUES(?,?,?,?,?,?,?)')
       .bind(w,'project-'+w,'gallery-1','asset-'+i,'revision-'+i,byteSize,start)));
     await seedProofs('a',99,1000000);await seedProofs('b',100,1000000);await seedProofs('c',1,900000000);await seedProofs('e',1,900000000);
@@ -105,6 +105,19 @@ test('native separate trial proof metadata preserves current proof and atomicall
       assert.equal((await read('b')).settledTuples,100);
       await assert.rejects(run('UPDATE studio_trial_proof_galleries SET gallery_id=? WHERE workspace_id=? AND gallery_id=?','other','d','gallery-1'));
       await assert.rejects(run('INSERT OR REPLACE INTO studio_trial_proof_galleries SELECT * FROM studio_trial_proof_galleries WHERE workspace_id=? AND gallery_id=?','d','gallery-1'));
+    });
+
+    await t.test('a later-recorded current proof cannot be treated as prior during an earlier reservation observation',async()=>{
+      await run('INSERT INTO studio_trial_proofs VALUES(?,?,?,?,?,?,?)','f','project-f','gallery-1','asset-0','future-revision',100,start+100);
+      const input=request('f','reserve-f','asset-0',200,'replacement','future-revision');
+      const prior=await current('f','asset-0');
+      assert.equal((await reserveTrialProofMetadata(db,scope('f'),input,start+99)).ok,false);
+      assert.equal((await read('f')).reservedBytes,0);
+      assert.deepEqual(await current('f','asset-0'),prior);
+      assert.equal((await reserveTrialProofMetadata(db,scope('f'),input,start+100)).created,true);
+      assert.deepEqual(await current('f','asset-0'),prior);
+      assert.equal((await read('f')).countedTuples,1);
+      assert.equal((await read('f')).accountedBytes,300);
     });
 
     await t.test('concurrent pending reservations contend for the same remaining decimal bytes',async()=>{

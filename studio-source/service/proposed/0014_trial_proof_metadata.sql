@@ -73,7 +73,7 @@ WHEN NOT EXISTS(
     AND NEW.observed_at<w.expires_at
     AND (
       (NEW.kind='new' AND NOT EXISTS(SELECT 1 FROM studio_trial_proofs x WHERE x.workspace_id=NEW.workspace_id AND x.project_id=NEW.project_id AND x.gallery_id=NEW.gallery_id AND x.asset_id=NEW.asset_id))
-      OR (NEW.kind='replacement' AND EXISTS(SELECT 1 FROM studio_trial_proofs x WHERE x.workspace_id=NEW.workspace_id AND x.project_id=NEW.project_id AND x.gallery_id=NEW.gallery_id AND x.asset_id=NEW.asset_id AND x.revision_ref=NEW.expected_revision_ref))
+      OR (NEW.kind='replacement' AND EXISTS(SELECT 1 FROM studio_trial_proofs x WHERE x.workspace_id=NEW.workspace_id AND x.project_id=NEW.project_id AND x.gallery_id=NEW.gallery_id AND x.asset_id=NEW.asset_id AND x.revision_ref=NEW.expected_revision_ref AND x.recorded_at<=NEW.observed_at))
     )
     AND w.photo_limit >=
       (SELECT count(*) FROM studio_trial_proofs x WHERE x.workspace_id=w.workspace_id)
