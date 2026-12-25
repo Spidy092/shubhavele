@@ -2,11 +2,16 @@
 
 Resume without the previous chat. Snapshot of [main 37c710e50f](https://github.com/Spidy092/shubhavele/tree/37c710e50f64b8fa36dee9743ac156d988930883) and open PRs at collection time. Refresh remote state first. This handoff records decisions and evidence. It grants no new credentials, spend or release permissions.
 
+## Update after snapshot — read first
+
+[PR #100](https://github.com/Spidy092/shubhavele/pull/100) merged at 6c2f885372a7c909c21d953a45b9b50e9329bcbe while this handover was being written. **Both approvals are on main.** All 16 directions cover 139 requirements. Main deliberately retains 60 owner-wait rows for individual review. Treat #98 as a proposed triage diff only. Do not duplicate approval log entries or bulk-replace main with that branch. Preserve #100 preflight guidance and #93 evidence. Review each row against the actual remaining dependency and update the queue with evidence.
+[PR #101](https://github.com/Spidy092/shubhavele/pull/101) opened for D09 support, D13 handover, D15 branding and D17/D19 Studio trials at 665c32cafc660087c5e190b71945a361d142e5c8. Check before implementing overlapping work.
+
 ## First session
 
 1. Read [AGENTS.md](AGENTS.md), [engineering map](docs/phase0/README.md), [agent protocol](docs/phase0/01-agents.md), [status history](docs/PROJECT-STATUS.md) and the assigned ticket. Preserve uncommitted work. Run in a clean authorized checkout. Use a separate worktree per agent.
 2. Check git status, fetch remote refs and compare the live PR heads, base and file diffs. Check automatic Pages and Worker deployment triggers before pushing. Never force push, delete another agent's work or merge all historical branches.
-3. Resolve the #94/#98 discrepancy first. [#94](https://github.com/Spidy092/shubhavele/pull/94) merged a revision that omitted D06 and D07. The owner explicitly approved BOTH recommendations. [#98](https://github.com/Spidy092/shubhavele/pull/98) restores them and requeues 60 rows for review. Its contracts check passed at snapshot. Check current merge status before editing. Retain #93 evidence updates by requirement ID, not CSV line number. Verify all fields survive either merge order.
+3. Use #100 as the decision baseline. [#94](https://github.com/Spidy092/shubhavele/pull/94) merged a revision that omitted D06 and D07. The owner explicitly approved BOTH recommendations. [#98](https://github.com/Spidy092/shubhavele/pull/98) restores them and requeues 60 rows for review. Its contracts check passed at snapshot. Check current merge status before editing. Retain #93 evidence updates by requirement ID, not CSV line number. Verify all fields survive either merge order.
 4. Review the PR inventory below before writing code. Do not duplicate an existing change. Freeze an exact integrated revision for QA. Never infer deployed behavior from a branch name, receipt date, build, or a successful HTTP response alone.
 5. After every batch push the scoped branch, record SHA, PR, remaining blockers, exact test results and next action. Check remote SHA matches local HEAD. Never rely on a /tmp file or chat-only handoff. If an agent runs out of tokens, transfer ownership explicitly. Never wait on an inactive agent when independent work is available.
 
