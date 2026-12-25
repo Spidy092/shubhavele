@@ -88,17 +88,49 @@ test('business settings ledger enforces owner decisions, hard locks, scopes, imm
   assert.equal(listResp.status, 200);
   const { settings } = await listResp.json();
   const byKey = Object.fromEntries(settings.map((s) => [s.key, s]));
-  assert.equal(settings.length, 18);
+  assert.equal(settings.length, 21);
+  assert.deepEqual(Object.keys(byKey).sort(), [
+    'billing.auto_overage_enabled',
+    'biometrics.enabled',
+    'domains.custom_enabled',
+    'hosting.default_duration_days',
+    'hosting.grace_days',
+    'hosting.reminder_offsets_days',
+    'languages.additional',
+    'languages.launch',
+    'previews.shared_limit',
+    'retention.invitation_days',
+    'retention.live_event_days',
+    'retention.studio_proof_days',
+    'retention.support_case_days',
+    'rsvp.default_enabled',
+    'studio.default_seat_limit',
+    'studio.trial_duration_days',
+    'studio.trial_enabled',
+    'studio.trial_photo_limit',
+    'studio.trial_project_limit',
+    'studio.trial_seat_limit',
+    'studio.trial_storage_bytes',
+  ]);
   assert.deepEqual(byKey['languages.launch'].value, ['en', 'kn', 'hi']);
+  assert.deepEqual(byKey['languages.additional'].value, []);
   assert.equal(byKey['hosting.grace_days'].value, 15);
   assert.equal(byKey['hosting.default_duration_days'].value, null);
+  assert.deepEqual(byKey['hosting.reminder_offsets_days'].value, []);
   assert.equal(byKey['domains.custom_enabled'].value, false);
   assert.equal(byKey['rsvp.default_enabled'].value, false);
   assert.equal(byKey['previews.shared_limit'].value, 3);
   assert.equal(byKey['studio.default_seat_limit'].value, null);
+  assert.equal(byKey['studio.trial_enabled'].value, false);
   assert.equal(byKey['studio.trial_duration_days'].value, null);
   assert.equal(byKey['studio.trial_storage_bytes'].value, null);
+  assert.equal(byKey['studio.trial_seat_limit'].value, null);
+  assert.equal(byKey['studio.trial_project_limit'].value, null);
+  assert.equal(byKey['studio.trial_photo_limit'].value, null);
   assert.equal(byKey['retention.invitation_days'].value, null);
+  assert.equal(byKey['retention.studio_proof_days'].value, null);
+  assert.equal(byKey['retention.live_event_days'].value, null);
+  assert.equal(byKey['retention.support_case_days'].value, null);
   assert.equal(byKey['biometrics.enabled'].value, false);
   assert.equal(byKey['billing.auto_overage_enabled'].value, false);
 
