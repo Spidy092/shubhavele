@@ -10,6 +10,10 @@ const ROUTE_BY_CATEGORY = Object.freeze({
 });
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const isSafeId = (value) => typeof value === 'string' && SAFE_ID_RE.test(value);
+
+// Internal helpers only: callers must derive actor/requester identity and verify related
+// resource scope from trusted server authority before invoking them. Intake is not a grant.
 
 function dto(row) {
   return {
@@ -38,10 +42,11 @@ export async function submitSupportRequest(db, {
   relatedSiteId = null,
   relatedStudioId = null,
 }, now = Date.now()) {
-  if (!SAFE_ID_RE.test(requesterId || '') || !SAFE_ID_RE.test(clientRequestId || '')) {
+  if (!isSafeId(requesterId) || !isSafeId(clientRequestId)) {
     return { ok: false, status: 400, error: 'invalid_requester_or_key' };
   }
-  const routingQueue = ROUTE_BY_CATEGORY[category];
+  const routingQueue = typeof category === 'string' && Object.hasOwn(ROUTE_BY_CATEGORY, category)
+    ? ROUTE_BY_CATEGORY[category] : null;
   if (!routingQueue) {
     return { ok: false, status: 400, error: 'invalid_category' };
   }
@@ -54,32 +59,48 @@ export async function submitSupportRequest(db, {
     return { ok: false, status: 400, error: 'invalid_message' };
   }
 
-  // Idempotent replay check
-  const existing = await db.prepare(
-    'SELECT * FROM support_intake_requests WHERE requester_id = ? AND client_request_id = ?'
-  ).bind(requesterId, clientRequestId).first();
-  if (existing) {
-    return { ok: true, status: 200, replayed: true, request: dto(existing) };
+  if ((relatedSiteId !== null && !isSafeId(relatedSiteId)) ||
+      (relatedStudioId !== null && !isSafeId(relatedStudioId))) {
+    return { ok: false, status: 400, error: 'invalid_related_reference' };
   }
+
+  // The composite request key is the idempotency boundary. Insert, audit the
+  // actual winner, and read the canonical receipt in a single D1 transaction.
+  // A retry may not reinterpret this key as a different support request.
 
   const id = crypto.randomUUID();
   const ack = 'SV-SUP-' + id.slice(0, 8).toUpperCase();
-  await db.batch([
+  const [inserted, event, selected] = await db.batch([
     db.prepare(
       `INSERT INTO support_intake_requests
        (id, requester_id, client_request_id, category, routing_queue, subject, message,
         related_site_id, related_studio_id, state, acknowledgement_code, authorizes_charge,
         guarantees_deadline, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, 0, 0, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, 0, 0, ?, ?)
+       ON CONFLICT (requester_id, client_request_id) DO NOTHING`
     ).bind(id, requesterId, clientRequestId, category, routingQueue, cleanSubject, cleanMessage, relatedSiteId, relatedStudioId, ack, now, now),
     db.prepare(
       `INSERT INTO support_intake_events
        (id, request_id, actor_id, action, previous_state, next_state, note, recorded_at)
-       VALUES (?, ?, ?, 'submitted', NULL, 'submitted', ?, ?)`
-    ).bind(crypto.randomUUID(), id, requesterId, `routed:${routingQueue}`, now),
+       SELECT ?, id, requester_id, 'submitted', NULL, 'submitted', ?, ?
+       FROM support_intake_requests WHERE id = ?`
+    ).bind(crypto.randomUUID(), `routed:${routingQueue}`, now, id),
+    db.prepare(
+      'SELECT * FROM support_intake_requests WHERE requester_id = ? AND client_request_id = ?'
+    ).bind(requesterId, clientRequestId),
   ]);
-  const created = await db.prepare('SELECT * FROM support_intake_requests WHERE id = ?').bind(id).first();
-  return { ok: true, status: 201, replayed: false, request: dto(created) };
+  const saved = selected.results[0];
+  if (!saved || !inserted.success || !event.success || !selected.success ||
+      inserted.meta?.changes !== event.meta?.changes) {
+    throw new Error('support_intake_receipt_unavailable');
+  }
+  if (saved.category !== category || saved.routing_queue !== routingQueue ||
+      saved.subject !== cleanSubject || saved.message !== cleanMessage ||
+      saved.related_site_id !== relatedSiteId || saved.related_studio_id !== relatedStudioId) {
+    return { ok: false, status: 409, error: 'request_key_conflict' };
+  }
+  const replayed = inserted.meta.changes === 0;
+  return { ok: true, status: replayed ? 200 : 201, replayed, request: dto(saved) };
 }
 
 export async function getOwnSupportRequest(db, { requesterId, requestId }) {
@@ -96,6 +117,9 @@ export async function transitionSupportRequest(db, {
   nextState,
   note = null,
 }, now = Date.now()) {
+  if (!isSafeId(requestId) || !isSafeId(actorId)) {
+    return { ok: false, status: 400, error: 'invalid_request_or_actor' };
+  }
   const allowed = {
     submitted: ['acknowledged', 'routed', 'closed'],
     acknowledged: ['routed', 'closed'],
@@ -108,19 +132,29 @@ export async function transitionSupportRequest(db, {
     return { ok: false, status: 409, error: 'invalid_state_transition' };
   }
   const closedAt = nextState === 'closed' ? now : null;
-  const [upd] = await db.batch([
-    db.prepare(
-      `UPDATE support_intake_requests
-       SET state = ?, resolution_note = COALESCE(?, resolution_note), updated_at = ?, closed_at = COALESCE(?, closed_at)
-       WHERE id = ? AND state = ?`
-    ).bind(nextState, nextState === 'closed' ? note : null, now, closedAt, row.id, row.state),
+  const eventId = crypto.randomUUID();
+  // Reserve the one transition event only while the exact predecessor state
+  // still exists. State mutation is gated on that event inside the same batch.
+  // A competing transition cannot emit a false audit entry or advance state.
+  const [event, upd, selected] = await db.batch([
     db.prepare(
       `INSERT INTO support_intake_events
        (id, request_id, actor_id, action, previous_state, next_state, note, recorded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(crypto.randomUUID(), row.id, actorId, nextState, row.state, nextState, note, now),
+       SELECT ?, id, ?, ?, state, ?, ?, ?
+       FROM support_intake_requests WHERE id = ? AND state = ?`
+    ).bind(eventId, actorId, nextState, nextState, note, now, row.id, row.state),
+    db.prepare(
+      `UPDATE support_intake_requests
+       SET state = ?, resolution_note = COALESCE(?, resolution_note), updated_at = ?, closed_at = COALESCE(?, closed_at)
+       WHERE id = ? AND state = ?
+         AND EXISTS (SELECT 1 FROM support_intake_events WHERE id = ? AND request_id = support_intake_requests.id)`
+    ).bind(nextState, nextState === 'closed' ? note : null, now, closedAt, row.id, row.state, eventId),
+    db.prepare('SELECT * FROM support_intake_requests WHERE id = ?').bind(row.id),
   ]);
+  if (!event.success || !upd.success || !selected.success || event.meta?.changes !== upd.meta?.changes) {
+    throw new Error('support_intake_transition_unavailable');
+  }
   if (!upd.meta?.changes) return { ok: false, status: 409, error: 'request_state_changed' };
-  const updated = await db.prepare('SELECT * FROM support_intake_requests WHERE id = ?').bind(row.id).first();
-  return { ok: true, status: 200, request: dto(updated) };
+  return { ok: true, status: 200, request: dto(selected.results[0]) };
 }
+
