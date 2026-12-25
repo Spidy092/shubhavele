@@ -221,3 +221,54 @@ test('existing optional feature remains hidden when flag is off',async()=>{
   assert.equal(response.status,404,route);
  }
 });
+
+test('keyboard focus follows the opened event and returns to its history card',{timeout:120000},async t=>{
+ const x=await fixture(t),page=await x.visit(owner,390);
+ const settled=()=>page.waitForFunction(()=>!document.querySelector('#event-content').hidden&&!document.querySelector('#event-content').inert);
+ await page.getByText('Owner workspace verified',{exact:false}).waitFor();await settled();
+ assert.equal(await page.evaluate(()=>document.activeElement===document.body),true,'automatic initialization must not move focus');
+ const status=page.getByLabel('Status');
+ await status.focus();await status.selectOption('closed');await settled();
+ assert.equal(await status.evaluate(e=>document.activeElement===e),true,'status filter keeps keyboard context');
+ await status.selectOption('');await settled();
+ const card=page.locator('.event-card[data-code="'+x.event.code+'"]');
+ const open=card.getByRole('button',{name:/Manage event/});
+ // A recoverable read failure must leave the keyboard on its still-visible retry action.
+ await page.route('**/api/events/'+x.event.code+'/manage?*',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}),{times:1});
+ await open.focus();await open.press('Enter');await page.getByText('Connection or response unavailable.',{exact:false}).waitFor();await settled();
+ assert.equal(await open.isVisible(),true);assert.equal(await open.isEnabled(),true);
+ assert.equal(await open.evaluate(e=>document.activeElement===e),true,'failed read restores keyboard focus to the retry action');
+ await open.press('Enter');await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ const title=page.locator('#event-manage .event-panel h2').first();
+ assert.equal(await title.evaluate(e=>document.activeElement===e),true,'keyboard focus must reach the opened event heading after inert is lifted');
+ const back=page.getByRole('button',{name:'All events',exact:true});
+ await back.focus();await back.press('Enter');await open.waitFor();await settled();
+ assert.equal(await open.evaluate(e=>document.activeElement===e),true,'keyboard focus must return to exact event card');
+ const visibleFocus=el=>el.evaluate(e=>{const r=e.getBoundingClientRect();return document.activeElement===e&&r.width>0&&r.height>0&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth+1;});
+ for(const w of [320,360,390,768,1440]){
+  await page.setViewportSize({width:w,height:850});
+  await open.focus();await open.press('Enter');await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+  assert.equal(await visibleFocus(title),true,'opened heading focus in viewport '+w);
+  const returnButton=page.getByRole('button',{name:'All events',exact:true});await returnButton.focus();await returnButton.press('Enter');await open.waitFor();await settled();
+  assert.equal(await visibleFocus(open),true,'restored exact action focus in viewport '+w);
+ }
+ await page.setViewportSize({width:390,height:850});
+ await open.press('Enter');await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ await page.getByLabel('Guest request code').fill(x.mine.request.ticket);await page.getByRole('button',{name:'Find request'}).focus();await page.getByRole('button',{name:'Find request'}).press('Enter');
+ await page.getByText('Proofs from revision 1',{exact:true}).waitFor();await settled();
+ const proof=page.getByRole('heading',{name:'Proofs from revision 1'});
+ assert.equal(await proof.evaluate(e=>document.activeElement===e),true,'keyboard focus must reach proof heading after lookup');
+ // If someone moves to another visible control during an asynchronous read,
+ // the completion must not pull their focus back into the workspace.
+ await page.getByRole('button',{name:'All events',exact:true}).click();await open.waitFor();await settled();
+ let release,started;const gate=new Promise(r=>release=r),requestStarted=new Promise(r=>started=r);
+ await page.route('**/api/events/'+x.event.code+'/manage?*',async r=>{started();await gate;return r.continue();},{times:1});
+ await open.focus();await open.press('Enter');await requestStarted;
+ const account=page.getByRole('link',{name:'My Shubhavele account'});
+ await account.focus();release();await page.getByRole('img',{name:'Event QR'}).waitFor();await settled();
+ assert.equal(await account.evaluate(e=>document.activeElement===e),true,'completion must not steal focus from unrelated navigation');
+ const close=page.getByRole('button',{name:'Close event',exact:true});await close.focus();await close.press('Enter');
+ await page.getByText('Event closed.',{exact:true}).waitFor();await settled();
+ assert.equal(await page.locator('#event-list-heading').evaluate(e=>document.activeElement===e),true,'closed record has no action; focus falls back to history heading');
+ assert.equal(await card.locator('.event-state').textContent(),'Closed');
+});
