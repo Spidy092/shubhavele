@@ -2,6 +2,29 @@
 
 Resume without the original chat. [Source baseline](https://github.com/Spidy092/shubhavele/tree/c6976d46a3835fe546dd0a6bca7027057207be85) `c6976d46a3835fe546dd0a6bca7027057207be85`. This is a dated GitHub inventory. Refresh PRs, grants and provider state before acting. No new spending, credentials, deployment or access rights are granted here.
 
+## UI/UX workflow for every incoming agent
+
+[PR #106](https://github.com/Spidy092/shubhavele/pull/106) merged at [351afaef](https://github.com/Spidy092/shubhavele/commit/351afaef061ef9bd5c6412361b050de5fc90ed95). Apply this workflow to public pages, invitations, editors, Customer, Studio, Super Admin, client proofing and guest delivery. For backend work check the visible states affected by API or permission changes. A documentation or audit assignment does not authorize a redesign.
+
+1. Read [AGENTS.md](AGENTS.md), [DESIGN.md](DESIGN.md), [UX-01](docs/phase0/requirements/professional-ui-ux-v1.md) and the [Shubhavele design skill](.agents/skills/shubhavele-design/SKILL.md). If skills do not auto-load, open the files directly. Identify the actual role, route, task, approval and existing behavior. Preserve House Lights, original brand assets and each invitation’s identity. Obtain direction approval before implementing new visual concepts.
+2. Use the [skill and workflow reference library](.agents/skills/shubhavele-design/saas-references.md) to select one primary design playbook per pass. Use [Impeccable](.agents/skills/impeccable/SKILL.md) in Operate mode for dashboards and the [auditor setup](research/skills/design-auditor-setup.md) for source and rendered checks. Keep hooks off. For separate passes choose [Frontend Design](.agents/skills/frontend-design/SKILL.md) for concepts, [Avoid AI Design](.agents/skills/avoid-ai-design/SKILL.md) for repetitive patterns or [Design Taste](.agents/skills/design-taste-frontend/SKILL.md) for an approved alternative. Use Vercel guidelines as optional code review guidance. External references are not installed dependencies.
+3. Pick a reference by task from the linked library. Record the exact source, access date, observed interaction and one acceptance exercise. Preserve local design decisions and do not copy third-party artwork or code.
+
+| Task | Reference to study | Demonstrate |
+|---|---|---|
+| Authentication and MFA | GOV.UK error summary and Vercel forms | Keyboard recovery without disclosing credentials |
+| Editor and albums | W3C dragging alternatives | Reorder without dragging, undo and distinguish draft from published |
+| Publish, plans and approval | GOV.UK check answers | Correct details before committing the right version |
+| Booking calendar | W3C date picker | Resolve time-zone and conflict cases without losing context |
+| Event uploads | IBM Carbon uploader | Retry one failed upload without duplicating successes |
+| Photo proofing | Pixieset favorite lists | Keep selections separate from album approval |
+| Directory, RSVP and admin queues | IBM Carbon tables | Preserve filtering and selection scope across navigation |
+| Workspace lookup | Stripe Dashboard search and W3C combobox | Disambiguate authorized records by keyboard |
+| Domains and privilege changes | W3C modal dialog | Cancel safely, return focus and verify server-side denial |
+
+4. Follow the [SaaS review checklist](docs/phase0/requirements/saas-ui-review.md) for typography, Fontsource references and evidence. Inspect actual rendered fonts before proposing changes. Compare the existing system stack with DM Sans, Noto Sans Kannada and a Devanagari candidate for Hindi. No font switch is preapproved. Check mixed scripts, prices, dates, text scaling and fallback loading with fluent reviewers.
+5. Use [Webapp Testing](.agents/skills/webapp-testing/SKILL.md) separately with repository Playwright, axe and manual WCAG checks. Test 320, 360, 390, 768 and 1440 CSS pixels, keyboard, reduced motion, loading, empty, denied, failed and retry states. Record route, commit, locale, fixture, captures, failures and retest. For authorized changes compare before and after at equal sizes and obtain independent review before expanding. Never equate automated checks with visual approval.
+
 ## Read first
 
 Start with the [final preservation and fresh-clone recovery check](docs/agents/agent-4/final-preservation-2026-12-25.md), including the current archive locations and audited exceptions.
@@ -160,4 +183,4 @@ A new agent needs repository access, the pinned toolchain, provider authorizatio
 
 ## Copy into a new agent session
 
-> Read AGENT-HANDOFF.md and AGENTS.md in Spidy092/shubhavele. Check main, open PRs and provider evidence before editing. Report which scope you own, work on the highest unblocked item, test it, push the scoped branch and provide the verified remote SHA and handover. Preserve owner approvals, existing customer authentication and restricted release gates. Never claim deployed or accepted without evidence. If blocked, document the specific missing dependency and continue independent work.
+> Read AGENT-HANDOFF.md and AGENTS.md in Spidy092/shubhavele. Follow the UI/UX workflow above for every affected product surface. Read the Shubhavele design skill, its SaaS reference library and UX-01 before UI work. Check main, open PRs and provider evidence before editing. Report which scope you own, work on the highest unblocked item, test it, push the scoped branch and provide the verified remote SHA and handover. Preserve owner approvals, existing customer authentication and restricted release gates. Never claim deployed or accepted without evidence. If blocked, document the specific missing dependency and continue independent work.
