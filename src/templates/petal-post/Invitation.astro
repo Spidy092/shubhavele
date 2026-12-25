@@ -181,7 +181,7 @@ const metaDescription = getTemplateMetaDescription(template);
       </section>
       <section class="pp-section round-save" aria-labelledby="round-save-title">
         <h2 id="round-save-title">Save the date</h2>
-        <details><summary>Reveal the date</summary><p><time datetime={date}>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
+        <details><summary>Reveal the date</summary><p><time datetime={date} data-event-date>{formatDate(date)}</time> · {template.venue ?? template.city}</p></details>
         <div class="round-count" role="timer" aria-label="Countdown to the wedding"><span data-cd-days>--</span> days · <span data-cd-hours>--</span> hours · <span data-cd-mins>--</span> minutes · <span data-cd-secs>--</span> seconds</div>
         <a data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
       </section>
