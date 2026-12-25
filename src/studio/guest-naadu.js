@@ -83,7 +83,7 @@ function start(){
   });
   window.addEventListener('pagehide',clearLocalPhotos);
   let storage, view=null, draft=empty(), busy=false, discarding=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
-  let pendingMasked=false,sessionSuspended=false,sessionProbe=0;
+  let pendingMasked=false,sessionSuspended=false,sessionProbe=0,saveRevision=0;
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
   const panelOwner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
   const owner=()=>sessionSuspended?'':panelOwner();
@@ -164,11 +164,48 @@ function start(){
       'On a shared device, discard this draft when you’re done.';
   }
   const element=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
-  function input(caption,value,limit,onChange,multi=false,type="text"){
+  function input(caption,value,limit,onChange,multi=false,type="text",fieldKey=''){
     const label=element('label',caption), box=element(multi?'textarea':'input');
     if(!multi)box.type=type;
     if(type==='text')box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
-    box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
+    box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);if(fieldKey)registerFeedback(label,box,fieldKey,caption);return label;
+  }
+  function registerFeedback(label,box,key,caption){
+    const hint=element('span');hint.id='guest-error-'+key.replace(/[^a-zA-Z0-9_-]/g,'-');hint.className='studio-small';hint.hidden=true;
+    box.dataset.guestField=key;box.setAttribute('aria-label',caption);box.setAttribute('aria-describedby',hint.id);label.append(hint);
+  }
+  function applyFeedback(issues,focus=false){
+    let first=null;
+    for(const box of form.querySelectorAll('[data-guest-field]')){
+      const message=issues.get(box.dataset.guestField)||'',hint=$(box.getAttribute('aria-describedby'));
+      if(message){box.setAttribute('aria-invalid','true');if(!first)first=box;}else box.removeAttribute('aria-invalid');
+      if(hint){if(hint.textContent!==message)hint.textContent=message;hint.hidden=!message;}
+    }
+    if(focus&&first)revealFocus(first);
+  }
+  // Diagnose only after the canonical normalizer rejects. Each isolated
+  // candidate reuses its actual supported field constraints, not a new schema.
+  function diagnose(data){
+    const issues=new Map(),check=(key,value,message)=>{try{normalizeInvitation({templateId:'naadu',...value},{templateId:'naadu'});}catch{issues.set(key,message);}};
+    const textMessage=max=>'Use readable text up to '+max+' characters; remove unsupported control characters.';
+    const limits={title:160,celebrants:180,venue:260,description:1400};
+    for(const name of fields)check(name,{[name]:data[name]},name==='eventDate'?'Enter a valid event date.':name==='eventTime'?'Enter a valid event time.':textMessage(limits[name]));
+    if(data.eventTime&&!data.eventDate)issues.set('eventDate','Add an event date before entering a time.');
+    for(const section of data.sections||[]){for(const name of ['title','text'])check('section:'+section.id+':'+name,{sections:[{id:section.id,type:'text',enabled:section.enabled,[name]:section[name]}]},textMessage(name==='title'?160:1500));}
+    for(const ceremony of data.ceremonies||[]){
+      const prefix='ceremony:'+ceremony.id+':',base={id:ceremony.id,enabled:ceremony.enabled};
+      for(const name of ['title','venue'])check(prefix+name,{ceremonies:[{...base,[name]:ceremony[name]}]},textMessage(name==='title'?160:260));
+      check(prefix+'date',{eventDate:ceremony.date},'Enter a valid ceremony date.');
+      check(prefix+'time',{eventTime:ceremony.time},'Enter a valid ceremony time.');
+      check(prefix+'timeZone',{ceremonies:[{...base,timeZone:ceremony.timeZone}]},'Choose a supported named time zone, such as Asia/Kolkata or UTC.');
+      if(ceremony.time&&!ceremony.date)issues.set(prefix+'date','Add a date for this ceremony time.');
+      if(ceremony.time&&!ceremony.timeZone.trim())issues.set(prefix+'timeZone','Add a named time zone for this ceremony time.');
+    }
+    return issues;
+  }
+  function explainValidation(issues,fallback){
+    if(issues.size===1)return [...issues.values()][0];
+    return issues.size?'Correct the '+issues.size+' indicated fields before saving or previewing.':fallback;
   }
   const undoSection=$('guest-undo-section'), sectionStatus=$('guest-section-status');
   let removed=null;
@@ -212,7 +249,7 @@ function start(){
         draft.sections.splice(i,1);
         return Math.min(i,draft.sections.length-1);
       });
-      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true),visible,actions);list.append(row);
+      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v,false,'text','section:'+s.id+':title'),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true,'text','section:'+s.id+':text'),visible,actions);list.append(row);
     });
     add.disabled=draft.sections.length>=32;
   }
@@ -222,7 +259,7 @@ function start(){
       const n=i+1,row=element('li'),actions=element('div'),visible=element('label','Show ceremony '+n), check=element('input');
       actions.className='studio-actions';visible.className='studio-check';check.type='checkbox';check.checked=c.enabled;visible.prepend(check);
       check.addEventListener('change',()=>{if(!locked){c.enabled=check.checked;save();}});
-      const field=(label,key,limit,type='text')=>input('Ceremony '+n+' '+label,c[key],limit,v=>{c[key]=v;},false,type);
+      const field=(label,key,limit,type='text')=>input('Ceremony '+n+' '+label,c[key],limit,v=>{c[key]=v;},false,type,'ceremony:'+c.id+':'+key);
       const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
       const action=(label,disabled,change)=>{
         const b=element('button',label);b.type='button';b.className='studio-button';b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);
@@ -245,7 +282,7 @@ function start(){
   function fill(){
     removed=null;
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
-    renderSections();renderCeremonies();hidePreview();
+    renderSections();renderCeremonies();applyFeedback(new Map());hidePreview();
   }
   function hydrate(){
     if(storage){
@@ -257,25 +294,38 @@ function start(){
   }
   function save(){
     hidePreview();
-    if(!storage){unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);controls();return;}
-    const captured=structuredClone(draft);
+    const revision=++saveRevision,captured=structuredClone(draft);
+    unsaved=true;
+    let data;
+    try{data=clean(captured);applyFeedback(new Map());}
+    catch(e){
+      const issues=diagnose(captured);applyFeedback(issues);
+      note(storage?'Latest changes not saved':'Preview only · Not saved. '+temporaryDraftWarning);
+      alert(explainValidation(issues,'Couldn’t save these details to the browser.'));controls();return;
+    }
+    if(!storage){note('Preview only · Not saved. '+temporaryDraftWarning);alert();controls();return;}
+    note('Saving on this device…');alert();controls();
     sequence=sequence.then(async()=>{
+      if(conflict)return;
       try{
-        const data=clean(captured);
         view=await tx(()=>{
           const previous=read();
           if(previous?.pending||!same(previous,view))fail('concurrent');
           const next={schema:1,id:previous?.id||crypto.randomUUID(),version:(previous?.version||0)+1,draft:data,pending:null};
           put(next);return next;
         });
-        unsaved=false;note('Saved on this device');alert();
+        // An older acknowledged snapshot is valid storage history, not proof
+        // that the form's newest edit has been saved.
+        if(revision===saveRevision){unsaved=false;if(!discarding){note('Saved on this device');alert();}}
       }catch(e){
-        unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
-        const priorStillSaved=e.name==='QuotaExceededError'&&lastSavedDraftStillHere();
-        alert(conflict?'This draft changed in another tab. Reload before saving again.':
-          e.message==='date_required'?'Add an event date before entering a time.':
-          priorStillSaved?'Browser storage is full. The last saved version is still on this device. If you refresh now, your latest edits won’t be included.':
-          'Couldn’t save these details to the browser.');
+        if(e.message==='concurrent'){
+          unsaved=true;conflict=true;note('Latest changes not saved');alert('This draft changed in another tab. Reload before saving again.');
+        }else if(revision===saveRevision){
+          unsaved=true;note('Latest changes not saved');
+          const priorStillSaved=e.name==='QuotaExceededError'&&lastSavedDraftStillHere();
+          alert(priorStillSaved?'Browser storage is full. The last saved version is still on this device. If you refresh now, your latest edits won’t be included.':
+            'Couldn’t save these details to the browser.');
+        }
       }
       controls();
     });
@@ -288,7 +338,7 @@ function start(){
   form.addEventListener('submit',e=>{
     e.preventDefault();if(submit.disabled)return;
     try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;previewControls.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();revealFocus(previewHeading);}
-    catch{alert('Check your event details before opening the preview.');}
+    catch{const issues=diagnose(draft);applyFeedback(issues,true);alert(explainValidation(issues,'Check your event details before opening the preview.'));}
   });
   discard.addEventListener('click',async()=>{
     if(discard.disabled||busy||!confirm('Discard this draft from this browser?'))return;
@@ -379,5 +429,6 @@ function start(){
       catch{alert('The browser draft could not be read.');}
     });
   });
+  for(const name of fields){const box=form.elements.namedItem(name),label=box.closest('label');if(label)registerFeedback(label,box,name,label.textContent.trim());}
   root.hidden=false;hydrate();
 }
