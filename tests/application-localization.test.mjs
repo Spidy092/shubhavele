@@ -157,6 +157,41 @@ test('D03 date-only, wall time and event instant use deliberate formatting witho
   for (const zone of [undefined,'','+05:30','Asia/NotReal']) assert.throws(()=>formatEventInstant('2027-01-01T15:00:00Z',zone,'hi',config), /invalid_event_time_zone/);
 });
 
+test('D03 current UI inventory records immutable source anchors separately from historical email fragments', () => {
+  const rows = Object.entries(APPLICATION_MESSAGE_INVENTORY);
+  const ui = rows.filter(([, row]) => row.kind === 'ui');
+  const fragments = rows.filter(([, row]) => row.kind === 'template-fragment');
+  assert.equal(ui.length, 47);
+  assert.equal(fragments.length, 3);
+  for (const [, row] of ui) assert.equal(row.sourceRef, '10d50d593dd35134fd64229730fd9ce922141d88');
+  for (const [, row] of fragments) assert.equal(row.sourceRef, 'fbad1ae8f9d39c810159d0aec9f75a4334860bf4');
+  const shifted = {
+    "customer.draft.create": 210,
+    "customer.draft.template": 209,
+    "customer.draft.title": 253,
+    "customer.draft.message": 255,
+    "customer.draft.date": 257,
+    "customer.draft.time": 257,
+    "customer.draft.venue": 260,
+    "customer.draft.address": 261,
+    "customer.draft.save": 273,
+    "customer.draft.retry": 223,
+    "customer.preview.open": 111,
+    "customer.draft.discard": 111,
+    "customer.save_date.retry_list": 200,
+    "studio.booking.search": 803,
+    "studio.booking.loading": 996,
+    "studio.booking.status": 802
+  };
+  for (const [key, line] of Object.entries(shifted)) {
+    assert.equal(APPLICATION_MESSAGE_INVENTORY[key].line, line, key);
+  }
+  for (const [, row] of rows) {
+    assert.equal(row.locale, 'en');
+    assert.equal(row.translationApproval, 'not-translated');
+  }
+});
+
 // Exact native settings adapter; the locale layer consumes only its existing
 // projected response. No other setting, role or schema is changed.
 async function migrate(db, path) {

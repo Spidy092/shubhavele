@@ -53,3 +53,27 @@ Synthetic test captures:
 - Existing settings read is operator-scoped. Ordinary Customer/Studio must not receive privileged settings records or call operator settings. Controller must provide a verified non-sensitive locale projection via an approved interface; until available, mandatory launch locale fallback is explicit.
 - API handoff: project settings, initialize device session, mount native select + explicit leaf bindings, call refresh with new owned status bindings, format machine values without mutating them. Future keys from SYS-B saved-draft list/retry/version states, SYS-C Save-Date field validation/reopen states and SYS-E event revision/create/readback states were received as proposed source English only; they require exact merged anchors and resource review before adding inventory translations.
 - Outstanding: actual built Customer/Studio route adoption, complete source-key inventory, reviewed/final Kannada/Hindi and configured additional resource packs, speech/fluent proofing, approved fonts and actual responsive route captures, integrated build/acceptance. No approval inferred. If integration is not authorized, removing these new unused modules/tests/evidence leaves entrypoints unchanged; prior #117 remains independent.
+
+## Wave 5 current UI provenance refresh (25 December 2026)
+
+Existing #135 branch follow-up only, reservation #111 8067455813. Original parent candidate `718e820c1242fc6f3568545d52444c26b6541b92`, exact current public source inventory baseline `10d50d593dd35134fd64229730fd9ce922141d88`. All 47 existing non-email UI English strings were checked against fetched current specified source files and their intended context: 31 same line, 16 shifted. No new copy or fluent approval, no route/renderer/account/provider/settings logic. Historical email template fragments retain original source and line (no new audit of those modules). Source refs on individual rows now explicitly distinguish current UI evidence from historical template fragments; no runtime consumer or translation behavior changed.
+
+Shifted anchors (original → current):
+- `customer.draft.create`: 209 → 210
+- `customer.draft.template`: 208 → 209
+- `customer.draft.title`: 252 → 253
+- `customer.draft.message`: 254 → 255
+- `customer.draft.date`: 256 → 257
+- `customer.draft.time`: 256 → 257
+- `customer.draft.venue`: 259 → 260
+- `customer.draft.address`: 260 → 261
+- `customer.draft.save`: 272 → 273
+- `customer.draft.retry`: 222 → 223
+- `customer.preview.open`: 110 → 111
+- `customer.draft.discard`: 110 → 111
+- `customer.save_date.retry_list`: 199 → 200
+- `studio.booking.search`: 791 → 803
+- `studio.booking.loading`: 927 → 996
+- `studio.booking.status`: 790 → 802
+
+Node24.24.0 exact pure source fixture: existing five tests plus new inventory provenance test (native settings suite excluded, owned separately), source-dependent modules materialized in memory with current shared locale registry (unchanged blob 8987493579f1f58ec66c57485f5c7d1443f5aba2). New-test baseline 5/6, causal missing row sourceRef; candidate 6/6, zero skips/failures. No new browser, protected/native operator, route mount, deployment, actual app preference or translation approval claim. The prior native settings results are historical, not reasserted on current main; J owns the existing 18→21 settings test reconciliation. The 34 guestbook draft resource keys (#184) remain distinct, locale-only independent fallback reviewed separately without importing them or approving translations. Current app integration remains a separate approved non-sensitive locale projection and explicit owned leaf binding via existing delivery mechanism. Test records the immutable source revision rather than failing future unrelated line movements.
