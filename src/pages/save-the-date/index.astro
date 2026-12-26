@@ -71,14 +71,22 @@ const categories = [...new Set(saveDates.map((design) => design.category))];
         count!.textContent = `${visible} ${visible === 1 ? 'design' : 'designs'}`;
       }
       // The public category belongs to this catalogue history entry, not a sample or account.
-      const remembered = [...buttons].find(button => button.dataset.svtFilter === history.state?.shvSaveDateCategory);
+      const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+        if (value === null || typeof value !== 'object') return false;
+        const prototype = Object.getPrototypeOf(value);
+        return prototype === Object.prototype || prototype === null;
+      };
+      const entry = history.state;
+      const remembered = isPlainRecord(entry)
+        ? [...buttons].find(button => button.dataset.svtFilter === entry.shvSaveDateCategory)
+        : undefined;
       const initial = remembered ?? [...buttons].find(button => button.dataset.svtFilter === 'all');
       if (initial) applyFilter(initial);
       for (const button of buttons) {
         button.addEventListener('click', () => {
           applyFilter(button);
           const entry = history.state;
-          if (entry != null && (typeof entry !== 'object' || Array.isArray(entry))) return;
+          if (entry != null && !isPlainRecord(entry)) return;
           try { history.replaceState({ ...entry, shvSaveDateCategory: button.dataset.svtFilter }, ''); }
           catch { /* Filtering still works if the browser cannot retain entry state. */ }
         });

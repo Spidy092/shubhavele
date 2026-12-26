@@ -55,6 +55,19 @@ test('Save the Date catalogue retains a public category on a fresh Back document
   // The explicit All Save the Dates link opens a new catalogue history entry.
   await p.getByRole('link',{name:'All Save the Dates',exact:true}).press('Enter');await p.waitForURL(catalogue);await expectAll();
   await garden.press('Enter');await expectGarden();await all.press('Enter');await expectAll();
+  // Browser history can carry structured-cloned non-record values. Do not
+  // replace unrelated Map or Date state with an ordinary object to save a filter.
+  await p.evaluate(()=>history.replaceState(new Map([['fixture','unchanged']]),''));
+  await garden.press('Enter');await expectGarden();
+  const mapPreserved=await p.evaluate(()=>history.state instanceof Map&&history.state.get('fixture')==='unchanged'&&history.state.size===1);
+  await all.press('Enter');await expectAll();
+  await p.evaluate(()=>history.replaceState(new Date('2028-02-29T00:00:00Z'),''));
+  await garden.press('Enter');await expectGarden();
+  const datePreserved=await p.evaluate(()=>history.state instanceof Date&&history.state.toISOString()==='2028-02-29T00:00:00.000Z');
+  console.log('Non-record history preserved:',{mapPreserved,datePreserved});
+  assert.deepEqual({mapPreserved,datePreserved},{mapPreserved:true,datePreserved:true});
+  await p.reload();await expectAll();
+  assert.equal(await p.evaluate(()=>history.state instanceof Date&&history.state.toISOString()==='2028-02-29T00:00:00.000Z'),true);
   assert.deepEqual(await p.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),originalStorage);
   assert.equal(new URL(p.url()).search,'');
   assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
