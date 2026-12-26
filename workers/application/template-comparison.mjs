@@ -1,16 +1,19 @@
 import { INVITATION_TEMPLATES } from '../shared/invitation-themes.mjs';
-import { currentTemplatePins } from './template-version.mjs';
+import { currentTemplatePins, resolveTemplateVersion } from './template-version.mjs';
 
 // One reviewed, same-occasion renderer comparison. A catalogue ID is not proof
 // that its version, customer controls or demo animation can be switched.
 const pair=Object.freeze({source:'naadu',target:'classic-ivory'});
 const isV1=p=>p?.schema===1&&p.template===1&&p.renderer===1;
-const canCompare=id=>id===pair.source&&
- INVITATION_TEMPLATES[id].category==='wedding'&&INVITATION_TEMPLATES[pair.target].category==='wedding'&&
- isV1(currentTemplatePins(id))&&isV1(currentTemplatePins(pair.target));
+// The caller supplies the authoritative invitation pin. A current default
+// cannot establish that this saved draft uses the reviewed comparison pair.
+const canCompare=draft=>draft?.templateId===pair.source&&
+ INVITATION_TEMPLATES[pair.source].category==='wedding'&&INVITATION_TEMPLATES[pair.target].category==='wedding'&&
+ isV1(draft._versions)&&isV1(resolveTemplateVersion(pair.source,draft._versions.template))&&
+ isV1(currentTemplatePins(pair.target));
 
 export function privateLayoutComparison({draft,id,version,query}){
- if(!canCompare(draft.templateId))return query.has('compare')?{unsupported:true}:{draft};
+ if(!canCompare(draft))return query.has('compare')?{unsupported:true}:{draft};
  const base='/preview/'+id+'/';
  const offer={href:base+'?compare='+pair.target+'&v='+version,targetName:INVITATION_TEMPLATES[pair.target].name};
  if(!query.has('compare'))return {draft,notice:offer};
