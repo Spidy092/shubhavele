@@ -38,6 +38,10 @@
 .iv-editor-actions button{flex:1 1 auto}
 .iv-editor-actions .iv-editor-primary{background:var(--green);color:var(--paper)}
 .iv-editor-error{border-left:3px solid #8d352a;padding:.5rem;color:#76281e;margin:1rem 0}
+.iv-editor-dialog [data-iv-editor-corrections]{margin:.65rem 0 1rem;padding-inline-start:1.3rem}
+.iv-editor-dialog [data-iv-editor-corrections] li+li{margin-top:.5rem}
+.iv-editor-dialog [data-iv-editor-corrections] button{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:.65rem .85rem;border:1px solid var(--green);background:var(--paper);color:var(--green);font:650 .88rem/1.2 'DM Sans Variable',Arial,sans-serif;text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.iv-editor-dialog [data-iv-editor-corrections] button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .iv-sample-note{font-size:.83rem;line-height:1.4;margin-bottom:1rem;font-weight:650}
 .iv-cover-content h1 [data-iv-first],.iv-cover-content h1 [data-iv-second]{font-weight:inherit;overflow-wrap:anywhere}
 .ivory[data-iv-personalised] .iv-cover-content h1{max-width:100%;font-size:clamp(2.2rem,4.5vw,4.9rem);line-height:1.04}

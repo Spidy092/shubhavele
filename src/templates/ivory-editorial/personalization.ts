@@ -22,6 +22,7 @@ export function wireEditorialPreview(root: HTMLElement) {
   const opener = root.querySelector<HTMLButtonElement>('[data-iv-edit-open]');
   const status = root.querySelector<HTMLElement>('[data-iv-editor-status]');
   const error = root.querySelector<HTMLElement>('[data-iv-editor-error]');
+  const corrections = root.querySelector<HTMLUListElement>('[data-iv-editor-corrections]');
   const schedule = [...root.querySelectorAll<HTMLElement>('[data-iv-event]')];
   const weddingIndex = Number(form?.dataset.weddingIndex ?? -1);
   const countdownNodes = ['days', 'hours', 'mins', 'secs'].map(unit => root.querySelector<HTMLElement>(`[data-iv-cd-${unit}]`));
@@ -40,7 +41,7 @@ export function wireEditorialPreview(root: HTMLElement) {
   const interval = window.setInterval(refreshCountdown, 1000);
   window.addEventListener('pagehide', event => { if (!(event as PageTransitionEvent).persisted) window.clearInterval(interval); });
 
-  if (!form || !dialog || !bar || !opener || !status || !error || typeof dialog.showModal !== 'function' ||
+  if (!form || !dialog || !bar || !opener || !status || !error || !corrections || typeof dialog.showModal !== 'function' ||
       !Number.isInteger(weddingIndex) || weddingIndex < 0 || weddingIndex >= schedule.length) return;
 
   const field = (name: string) => {
@@ -56,7 +57,7 @@ export function wireEditorialPreview(root: HTMLElement) {
     }
     return value;
   }
-  function read(): Edition | undefined {
+  function read(report = true): Edition | undefined {
     const fields = [...form!.querySelectorAll<HTMLInputElement>('input')];
     fields.forEach(input => input.setCustomValidity(''));
     const first = normalize(field('first'), 80, true);
@@ -72,12 +73,56 @@ export function wireEditorialPreview(root: HTMLElement) {
       const dress = normalize(field(`dress-${index}`), 100, false);
       return instant && time !== undefined && venue !== undefined && dress !== undefined ? { day, time, venue, dress, instant } : undefined;
     });
-    if (!form!.reportValidity() || first === undefined || second === undefined || events.some(event => !event)) return;
+    if (!(report ? form!.reportValidity() : fields.every(input => input.validity.valid)) || first === undefined || second === undefined || events.some(event => !event)) return;
     return { first, second, events: events as Ceremony[] };
   }
   const baseline = read();
   if (!baseline) return;
   let applied = baseline;
+  let attempted = false;
+  let nativePending = false;
+  let reporting = false;
+  let feedbackEpoch = 0;
+  let feedbackSignature = '';
+  function clearFeedback() {
+    feedbackEpoch++;
+    attempted = false;
+    nativePending = false;
+    feedbackSignature = '';
+    error!.hidden = true;
+    error!.textContent = '';
+    corrections!.hidden = true;
+    corrections!.replaceChildren();
+  }
+  function showFeedback() {
+    const invalid = [...form!.querySelectorAll<HTMLInputElement>('input')].filter(input => !input.validity.valid);
+    const signature = JSON.stringify(invalid.map(input => [input.name, input.validationMessage]));
+    if (signature === feedbackSignature) return;
+    feedbackSignature = signature;
+    if (!invalid.length) {
+      error!.hidden = true;
+      error!.textContent = '';
+      corrections!.hidden = true;
+      corrections!.replaceChildren();
+      return;
+    }
+    const message = invalid.length === 1 ? 'Check the highlighted field. The current preview has not changed.' : 'Check the highlighted fields. The current preview has not changed.';
+    if (error!.textContent !== message) error!.textContent = message;
+    const items = invalid.map(input => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      const label = input.closest('label')?.textContent?.trim() || input.name;
+      const group = input.closest('fieldset')?.querySelector(':scope > legend')?.textContent?.trim();
+      button.textContent = [group, label, input.validationMessage].filter(Boolean).join(' — ');
+      button.addEventListener('click', () => input.focus());
+      item.append(button);
+      return item;
+    });
+    corrections!.replaceChildren(...items);
+    corrections!.hidden = false;
+    error!.hidden = false;
+  }
   const original = [...root.querySelectorAll<HTMLElement>('[data-iv-details-intro], [data-ticker]')].map(node => ({ node, text: node.textContent ?? '' }));
   const directions = root.querySelector<HTMLAnchorElement>('[data-iv-directions]');
   const directionHref = directions?.getAttribute('href');
@@ -95,7 +140,7 @@ export function wireEditorialPreview(root: HTMLElement) {
       field(`dress-${index}`).value = event.dress;
     });
     form!.querySelectorAll<HTMLInputElement>('input').forEach(input => input.setCustomValidity(''));
-    error!.hidden = true;
+    clearFeedback();
   }
 
   function render(edition: Edition, reset = false) {
@@ -153,24 +198,47 @@ export function wireEditorialPreview(root: HTMLElement) {
     fill(baseline);
     dialog.close();
   });
+  form.addEventListener('invalid', event => {
+    if (!(event.target instanceof HTMLInputElement) || reporting || nativePending || !dialog.open) return;
+    nativePending = true;
+    const epoch = feedbackEpoch;
+    window.setTimeout(() => {
+      if (epoch !== feedbackEpoch) return;
+      nativePending = false;
+      if (!dialog.open) return;
+      attempted = true;
+      read(false);
+      showFeedback();
+    }, 0);
+  }, true);
   form.addEventListener('input', event => {
     if (event.target instanceof HTMLInputElement) {
       event.target.setCustomValidity('');
       const paired = pairedPublicCeremonyField(event.target.name, schedule.length);
       if (paired) field(paired).setCustomValidity('');
+      if (attempted) {
+        read(false);
+        showFeedback();
+      }
     }
-    error.hidden = true;
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const edition = read();
+    attempted = true;
+    reporting = true;
+    let edition: Edition | undefined;
+    try { edition = read(); }
+    finally { reporting = false; }
     if (!edition) {
-      error.textContent = 'Check the highlighted field. The current preview has not changed.';
-      error.hidden = false;
+      showFeedback();
       return;
     }
+    clearFeedback();
     render(edition);
     dialog.close();
   });
-  dialog.addEventListener('close', () => { opener.focus({ preventScroll: true }); });
+  dialog.addEventListener('close', () => {
+    clearFeedback();
+    opener.focus({ preventScroll: true });
+  });
 }
