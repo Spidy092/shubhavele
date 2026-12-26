@@ -201,11 +201,12 @@ const metaDescription = getTemplateMetaDescription(template);
           <div class="mc-guest-panel" data-guest-panel>
             <p class="mc-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
-          <div class="mc-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+          <div class="mc-lang-toggle" role="group" aria-label="Language for selected demo labels" aria-describedby="mc-language-scope" data-lang-toggle>
             <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
             <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
           </div>
         </div>
+        <p id="mc-language-scope" class="mc-hint">Changes selected demo headings and labels only. Other invitation text stays as shown.</p>
 
       <!-- (2) Countdown as sunburst tiles -->
       <section class="mc-section mc-countdown-section" aria-labelledby="countdown-title">
