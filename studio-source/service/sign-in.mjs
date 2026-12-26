@@ -23,19 +23,19 @@ export function signInPage(request, path, enabled, sections = {}) {
   <nav id="studio-nav" aria-label="Studio modules" hidden><ul>${navigation}</ul></nav>
   <a class="studio-rail-account" href="/app/">My Shubhavele account</a>
   </aside><main id="studio-main" class="studio-main" tabindex="-1">
-  <header class="studio-top"><div><h1>${title}</h1><p>${home?'Manage your clients, projects and gallery deliveries.':'Use your existing Shubhavele account to open your workspace.'}</p></div>
-  <a id="workspace-open" class="studio-secondary studio-primary" href="/desk/" hidden>Open gallery desk</a></header>
+  <header class="studio-top"><div><h1>${title}</h1><p>${home?'Manage your clients, projects and gallery deliveries.':'Use your existing Shubhavele account to open your workspace.'}</p></div></header>
   <p role="status" id="notice" class="studio-notice" aria-live="polite">Studio access has not been checked.</p>
   <p id="access-help"><a class="studio-primary" href="/app/?entry=studio">Open shared account sign-in</a></p>
   <section id="account" hidden>
     <div id="workspaces" hidden>
       <div class="studio-workspace-bar"><div><h2>Your Studio workspaces</h2><ul id="workspace-names" class="studio-plain-list"></ul></div>
       <label id="workspace-choice" hidden for="workspace-select">Switch workspace<select id="workspace-select"></select></label></div>
+      <div id="workspace-actions" class="studio-account-actions" hidden><a class="studio-primary" id="new-project">Create a project</a><a id="workspace-open" class="studio-secondary studio-primary">Open gallery desk</a></div>
       <p id="evaluation-info" class="studio-evaluation" hidden></p>
       <section id="workspace-details" aria-labelledby="projects-heading" hidden>
         <dl class="studio-counts"><div><dt>Clients</dt><dd id="count-clients"></dd></div><div><dt>Projects</dt><dd id="count-projects"></dd></div><div><dt>Galleries</dt><dd id="count-galleries"></dd></div></dl>
         <p id="workspace-usage" class="studio-usage" hidden></p>
-        <div class="studio-section-head"><h2 id="projects-heading">Projects</h2><a class="studio-primary" id="new-project" href="/desk/">Create a project</a></div>
+        <div class="studio-section-head"><h2 id="projects-heading">Projects</h2></div>
         <label class="studio-project-search" id="search-label" hidden>Find a project or client<input id="project-search" type="search" placeholder="Search projects" autocomplete="off"></label><p id="project-search-status" role="status" hidden></p><div id="workspace-projects" role="list" class="studio-projects"></div>
       </section>
     </div>
@@ -87,26 +87,33 @@ function client() {
   const node = (tag,text) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);return el;};
   const deskHref = (studio,project,start) => '/desk/?'+new URLSearchParams({studio,...(project?{client:project.clientId,project:project.id}:{}),...(start?{start}: {})});
   const clearDetails = () => {
-    $("workspace-open").hidden=true;$("workspace-details").hidden=true;$("workspace-projects").replaceChildren();
+    $("workspace-actions").hidden=true;
+    for(const id of ["workspace-open","new-project"])$(id).removeAttribute("href");
+    $("workspace-details").hidden=true;$("workspace-projects").replaceChildren();
     $("project-search").value="";$("search-label").hidden=true;$("project-search-status").hidden=true;
     $("workspace-usage").hidden=true;$("workspace-usage").textContent="";
     for(const id of ["clients","projects","galleries"])$("count-"+id).textContent="";
   };
   async function loadWorkspace(ticket,studioId,session) {
     clearDetails();
-    if (!studioId || !session.studios.some(item=>item.id===studioId)) return;
+    const stillCurrent=()=>ticket===epoch&&currentSession===session&&$("workspace-select").value===studioId;
+    if (!studioId || !stillCurrent() || !session.studios.some(item=>item.id===studioId)) return;
+    // These existing scoped destinations need only the freshly verified selected workspace;
+    // the destination retains its own checks. Counts are not guessed while data loads.
+    $("workspace-open").href=deskHref(studioId);$("new-project").href=deskHref(studioId,null,"project");
+    $("workspace-actions").hidden=false;
     const base="/api/studios/"+encodeURIComponent(studioId);
+    try {
     const [clients,projects,galleries,usage] = await Promise.all([
       ...["clients","projects","galleries"].map(kind=>fetchJson(base+"/"+kind,undefined,session.subject)),
       fetchJson(base+"/galleries?usage",undefined,session.subject).catch(()=>null)
     ]);
-    if(ticket!==epoch||currentSession!==session||$("workspace-select").value!==studioId)return;
+    if(!stillCurrent())return;
     if(!Array.isArray(clients.clients)||!Array.isArray(projects.projects)||!Array.isArray(galleries.galleries))throw Error("Workspace response unavailable");
     const names=new Map(clients.clients.map(client=>[client.id,client.name]));
     const galleryCounts=new Map();
     for(const gallery of galleries.galleries)galleryCounts.set(gallery.projectId,(galleryCounts.get(gallery.projectId)||0)+1);
     $("count-clients").textContent=clients.clients.length;$("count-projects").textContent=projects.projects.length;$("count-galleries").textContent=galleries.galleries.length;
-    $("workspace-open").href=deskHref(studioId);$("workspace-open").hidden=false;$("new-project").href=deskHref(studioId,null,"project");
     const list=$("workspace-projects");
     if(!projects.projects.length){
       const empty=node("div");empty.className="studio-empty";empty.append(node("h3","Start your first project"),node("p","Add a client and create a project and gallery in the gallery desk."));
@@ -130,6 +137,10 @@ function client() {
       $("workspace-usage").hidden=false;
     }
     $("workspace-details").hidden=false;
+    } catch(error) {
+      if(stillCurrent())clearDetails();
+      throw error;
+    }
   }
   const fetchJson = async (path, body, subject) => {
     // Only read requests are bounded here. Existing sign-in/out POST semantics stay unchanged.
