@@ -466,6 +466,10 @@
   margin-top: .25rem;
 }
 .mg-editor label { min-width: 0; }
+.mg-editor [data-edit-corrections] { grid-column: 1 / -1; margin: 0; padding-inline-start: 1.3rem; }
+.mg-editor [data-edit-corrections] li+li { margin-top: .5rem; }
+.mg-editor [data-edit-corrections] button { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; background: var(--mg-paper); color: var(--mg-ink); border: 1px solid var(--mg-gold); font: inherit; padding: .65rem; text-align: start; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.mg-editor [data-edit-corrections] button:focus-visible { outline: 3px solid var(--mg-gold); outline-offset: 2px; }
 .mg-preview {
   grid-column: 1 / -1;
   display: grid;

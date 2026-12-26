@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {collectGrooveCorrectionFields} from '../src/templates/midnight-groove/edit-feedback.ts';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const root='src/templates/midnight-groove/';
+test('existing native validation order and live apply remain intact',()=>{
+ const markup=read(root+'Editor.astro'),s=read(root+'client.ts'),h=read(root+'edit-feedback.ts'),css=read(root+'styles.css');
+ const has=(a,b)=>assert.ok(a.includes(b),b);
+ has(markup,'<form data-edit autocomplete="off">');assert.doesNotMatch(markup,/\bnovalidate\b/i);
+ for(const key of ['host','title','artist','date','city','description']) has(markup,'name="'+key+'"');
+ has(markup,"data.artist && data.sections.includes('artist')");
+ has(markup,'<p role="status" data-edit-status></p>');has(markup,'<ul data-edit-corrections hidden></ul>');
+ for(const token of ["const value = (key: string) => String(fields.get(key) ?? '').trim();","const date = value('date') === lastTime ? instants[0] : localInstant(value('date'), timeZone);",'const times = date === instants[0] ? instants : date && programme(date, timeZone, tracks);',"const blank = [...editor.querySelectorAll<HTMLInputElement>('[required]')].some(input => !value(input.name));",'if (!times || blank || !editorFeedback.checkNativeValidity()) {','editorFeedback.show(state, focusInvalid);\n      return false;','editorFeedback.clear();\n    instants = times;',"editor.addEventListener('input', () => apply());","editor.addEventListener('reset', () => { editorFeedback.clear(); requestAnimationFrame(() => apply()); });",'if (!apply(true)) return;'])has(s,token);
+ const apply=s.slice(s.indexOf('  function apply('),s.indexOf('  panel.hidden = false;'));
+ has(apply,"if (directions) directions.hidden = ['city','venue'].some(key => value(key) !== initial.get(key));");has(apply,'calendar.href = initialLink!;');has(apply,'tick();\n    return true;');
+ for(const token of ['node.nodeType === Node.TEXT_NODE','button.textContent = label','if (focus && invalid[0]) invalid[0].focus();','if (expected !== epoch) return;','checking || pending','try { return editor.checkValidity(); }','finally { checking = false; }','if (next !== signature)'])has(h,token);
+ assert.doesNotMatch(h,/innerHTML|reportValidity\(|preventDefault\(|setCustomValidity\(|fetch\(|localStorage|sessionStorage/);
+ has(css,'min-height: 44px;');has(css,'[data-edit-corrections] button:focus-visible');
+});
+test('correction identities use existing required, native and schedule predicates only',()=>{
+ const field=(name,req=false,valid=true,will=true)=>({name,hasAttribute:key=>key==='required'&&req,validity:{valid},willValidate:will});
+ const fields=[field('guest'),field('host',true),field('title',true),field('date',true),field('city',true),field('venue'),field('description',true),field('barred',false,false,false)];
+ const v={host:'H',title:'T',date:'D',city:'C',description:'M'};
+ const result=(f,values,schedule=true)=>collectGrooveCorrectionFields(f,k=>values[k]??'',schedule).map(x=>x.name);
+ assert.deepEqual(result(fields,v),[]);
+ assert.deepEqual(result(fields,{...v,host:'',description:''}),['host','description']);
+ assert.deepEqual(result(fields,{...v,title:''},false),['title','date']);
+ assert.deepEqual(result(fields.map(f=>f.name==='city'?field('city',true,false):f),v),['city']);
+ assert.deepEqual(result(fields,{...v,date:''},false),['date']);
+ assert.deepEqual(result(fields,v,false),['date']);
+ assert.deepEqual(result(fields,{...v,guest:'',venue:''}),[]);
+ assert.deepEqual(result([...fields,field('artist',true)],v),['artist']);
+});
