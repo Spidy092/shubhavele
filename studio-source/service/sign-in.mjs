@@ -119,11 +119,14 @@ function client() {
       const empty=node("div");empty.className="studio-empty";empty.append(node("h3","Start your first project"),node("p","Add a client and create a project and gallery in the gallery desk."));
       const a=node("a","Create your first project");a.className="studio-primary";a.href=deskHref(studioId,null,"project");empty.append(a);list.append(empty);
     }else{
+      const projectNameCounts=new Map();
+      for(const project of projects.projects)projectNameCounts.set(project.name,(projectNameCounts.get(project.name)||0)+1);
       for(const project of projects.projects){
         const row=node("article");row.className="studio-project-row";row.setAttribute("role","listitem");row.dataset.search=(project.name+" "+(names.get(project.clientId)||"")).toLocaleLowerCase();
-        const title=node("div");title.append(node("h3",project.name),node("p",names.get(project.clientId)||"Client unavailable"));
+        const clientLabel=names.get(project.clientId)||"Client unavailable";
+        const title=node("div");title.append(node("h3",project.name),node("p",clientLabel));
         const n=galleryCounts.get(project.id)||0,more=node("span",n+" "+(n===1?"gallery":"galleries"));more.className="studio-project-count";
-        const a=node("a","Open project");a.href=deskHref(studioId,project);a.className="studio-text-action";a.setAttribute("aria-label","Open project "+project.name);
+        const a=node("a","Open project");a.href=deskHref(studioId,project);a.className="studio-text-action";a.setAttribute("aria-label","Open project "+project.name+(projectNameCounts.get(project.name)>1?" for "+clientLabel:""));
         row.append(title,more,a);list.append(row);
       }
       $("search-label").hidden=false;
