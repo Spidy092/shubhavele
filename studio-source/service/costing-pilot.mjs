@@ -352,6 +352,9 @@ function client(eventFields,rateFields){
     try{
       const result=await json("/api/costing/"+encodeURIComponent(scope),payload,subject);
       if(ticket!==sequence||subject!==actor||scope!==selected)return;
+      // The estimate must describe the exact rate context submitted for this calculation.
+      if(["currency","source","overage","validFrom","validUntil"].some(key=>result?.[key]!==payload.rate[key]))
+        throw Error("Estimate response could not be verified.");
       render(result);say("Planning estimate only. No spend authorized.");
     }catch(e){
       if(ticket!==sequence||subject!==actor||scope!==selected)return;
