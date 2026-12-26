@@ -1,0 +1,5 @@
+# REQ-013 Mallige demo artwork editing boundary (2026-12-26)
+
+Pinned base 22962381bffbbf372f08476bbd4a22127e4ee9f1. The public Mallige sample gallery stated “Sample imagery for the demo. Replace with your own shoot.” Existing form fields are title, date, venue and description only. Existing gallery figures display authored photos and labels/captions, and the viewer presents the selected picture with its existing alternative text; there are no photo/crop/focus/caption edit controls in this sample. The one-line disclosure now explains that sample photos and captions may be viewed but not edited.
+
+One unique copy replacement, reversed to exact original source bytes. No change to source photos, viewer code, labels, styles, controls, previous language disclosure or policy. Source-equivalent baseline 2/3→candidate 3/3 (11 assertions) checks visible disclosure position, four original form controls and existing caption/view/close wiring. Native Node, Astro build, actual browser/AT and saved image crop/focal/replacement/caption acceptance remain open. No actual image bytes fetched, no user upload/storage, no private workflow or deployment.
