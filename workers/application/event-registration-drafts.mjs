@@ -1,3 +1,4 @@
+import { resolveRegistrationDeadlineZone, inspectStoredRegistrationDeadlineZone } from '../shared/registration-deadline-zone.mjs';
 // Explicit fictional organizer-local draft only; no enabled offer publication,
 // checkout, admission, seller verification, payments, roles or policy writer.
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,code});};
@@ -57,12 +58,39 @@ function terms(p){
  return {currency:p.currency,precision:p.precision,minTicketMinor:p.minTicketMinor,maxTicketMinor:p.maxTicketMinor,maxCapacity:p.maxCapacity,quantityLimit:p.quantityLimit,
   feeMinor:p.feeMinor,feePayer:p.feePayer,feeBasis:p.feeBasis,reservationTtlMs:p.reservationTtlMs,maxDeadlineHorizonMs:p.maxDeadlineHorizonMs,nameLimit:p.nameLimit,maxEvents:p.maxEvents,allowDuplicateNames:p.allowDuplicateNames};
 }
+// A missing optional migration is not a zoned capability. When explicitly
+// enabled, fail unavailable rather than silently falling back to UTC writes.
+async function deadlineZoneAvailable(env){
+ if(env.EVENT_REGISTRATION_DEADLINE_ZONE_LOCAL!=='true')return false;
+ try{await stmt(env,'SELECT deadline_zone_contract,deadline_local_datetime,deadline_time_zone,deadline_offset_minutes FROM event_registration_offer_draft_versions LIMIT 0').all();}
+ catch{fail(503,'registration_draft_storage_unavailable');}
+ return true;
+}
+const zoneKeys=['contract','localDateTime','timeZone','offsetMinutes','registrationDeadlineMs'];
+function suppliedDeadlineZone(o){
+ if(!keys(o.deadlineZone,zoneKeys)||!Number.isInteger(o.deadlineZone.offsetMinutes)||o.deadlineZone.registrationDeadlineMs!==o.registrationDeadlineMs)
+  fail(400,'invalid_registration_deadline_zone');
+ const resolved=resolveRegistrationDeadlineZone({localDateTime:o.deadlineZone.localDateTime,timeZone:o.deadlineZone.timeZone,offsetMinutes:o.deadlineZone.offsetMinutes});
+ if(resolved.status!=='resolved'||!zoneKeys.every(k=>resolved.deadline[k]===o.deadlineZone[k]))fail(400,'invalid_registration_deadline_zone');
+ return resolved.deadline;
+}
+function storedDeadlineZone(row){
+ if(!row)return null;
+ const fields=['deadline_zone_contract','deadline_local_datetime','deadline_time_zone','deadline_offset_minutes'];
+ if(fields.every(k=>row[k]===undefined||row[k]===null))return null;
+ if(fields.some(k=>row[k]===undefined||row[k]===null))fail(503,'registration_draft_storage_unavailable');
+ const receipt={contract:row.deadline_zone_contract,localDateTime:row.deadline_local_datetime,timeZone:row.deadline_time_zone,
+  offsetMinutes:row.deadline_offset_minutes,registrationDeadlineMs:row.registration_deadline_ms};
+ const checked=inspectStoredRegistrationDeadlineZone({registrationDeadlineMs:row.registration_deadline_ms,deadlineZone:receipt});
+ if(!['stored','rules-changed'].includes(checked.status))fail(503,'registration_draft_storage_unavailable');
+ return {deadlineZone:checked.deadlineZone,deadlineZoneStatus:checked.status};
+}
 function draftDTO(row){
  if(!row)return null;
- return {version:row.version,state:row.state,configRef:row.config_ref,currency:row.currency,precision:row.precision,ticketMinor:row.ticket_minor,feeMinor:row.fee_minor,feePayer:row.fee_payer,feeBasis:row.fee_basis,capacity:row.capacity,quantityLimit:row.quantity_limit,reservationTtlMs:row.reservation_ttl_ms,registrationDeadlineMs:row.registration_deadline_ms,createdAt:row.created_at};
+ return {version:row.version,state:row.state,configRef:row.config_ref,currency:row.currency,precision:row.precision,ticketMinor:row.ticket_minor,feeMinor:row.fee_minor,feePayer:row.fee_payer,feeBasis:row.fee_basis,capacity:row.capacity,quantityLimit:row.quantity_limit,reservationTtlMs:row.reservation_ttl_ms,registrationDeadlineMs:row.registration_deadline_ms,createdAt:row.created_at,...(storedDeadlineZone(row)??{})};
 }
-function result(o,p,row){
- return {eventKey:o.eventKey,state:'draft-disabled',available:true,registrationEnabled:false,configRef:p.configRef,limits:terms(p),version:row?.version??0,draft:draftDTO(row)};
+function result(o,p,row,zoned=false){
+ return {eventKey:o.eventKey,state:'draft-disabled',available:true,registrationEnabled:false,configRef:p.configRef,limits:terms(p),version:row?.version??0,draft:draftDTO(row),...(zoned?{deadlineZoneAvailable:true}:{})};
 }
 function validateDraft(p,o,now){
  if(!positive(o.ticketMinor)||o.ticketMinor<p.minTicketMinor||o.ticketMinor>p.maxTicketMinor||
@@ -76,31 +104,34 @@ export async function readEventRegistrationDraftCapabilities(env,o){
  const p=await policy(o);
  try{await stmt(env,'SELECT invitation_id,owner_id,event_key,version,config_ref FROM event_registration_offer_draft_versions LIMIT 0').all();}
  catch{fail(503,'registration_draft_storage_unavailable');}
- await enforce(env,o);
- return {available:true,state:'draft-disabled',registrationEnabled:false,configRef:p.configRef,limits:terms(p)};
+ const zoned=await deadlineZoneAvailable(env);await enforce(env,o);
+ return {available:true,state:'draft-disabled',registrationEnabled:false,configRef:p.configRef,limits:terms(p),...(zoned?{deadlineZoneAvailable:true}:{})};
 }
 export async function readEventRegistrationDraft(env,o){
- requireScope(env,o);await enforce(env,o);const p=await policy(o),row=await head(env,o);await enforce(env,o);
- return result(o,p,row);
+ requireScope(env,o);await enforce(env,o);const p=await policy(o),zoned=await deadlineZoneAvailable(env),row=await head(env,o);await enforce(env,o);
+ return result(o,p,row,zoned);
 }
 export async function saveEventRegistrationDraft(env,o){
  requireScope(env,o);await enforce(env,o);
- if(!keys(o,['request','ownerId','sessionId','invitationId','eventKey','readPolicy','configRef','expectedVersion','ticketMinor','capacity','registrationDeadlineMs',...(o.namedRegistration===true?['namedRegistration']:[])])||
+ if(!keys(o,['request','ownerId','sessionId','invitationId','eventKey','readPolicy','configRef','expectedVersion','ticketMinor','capacity','registrationDeadlineMs',...(o.namedRegistration===true?['namedRegistration']:[]),...(Object.hasOwn(o,'deadlineZone')?['deadlineZone']:[])])||
     !ref(o.configRef)||!zero(o.expectedVersion)||o.expectedVersion===Number.MAX_SAFE_INTEGER)fail(400,'invalid_registration_draft_request');
- const p=await policy(o);
+ const p=await policy(o),zoned=await deadlineZoneAvailable(env);
  if(p.configRef!==o.configRef)fail(409,'registration_draft_configuration_changed');
  validateDraft(p,o,Date.now());
  const prev=await head(env,o);if((prev?.version??0)!==o.expectedVersion)fail(409,'registration_draft_version_changed');
+ const existingZone=storedDeadlineZone(prev);
+ if(!zoned&&(Object.hasOwn(o,'deadlineZone')||existingZone))fail(409,'registration_deadline_zone_unavailable');
+ const zone=zoned?suppliedDeadlineZone(o):null;
  const latest=await policy(o);if(latest.configRef!==p.configRef)fail(409,'registration_draft_configuration_changed');
  validateDraft(latest,o,Date.now());
  const row=await stmt(env,`INSERT INTO event_registration_offer_draft_versions
-  (invitation_id,owner_id,event_key,version,state,config_ref,policy_revision,policy_recorded_at,policy_observed_at,currency,precision,ticket_minor,fee_minor,fee_payer,fee_basis,capacity,quantity_limit,reservation_ttl_ms,registration_deadline_ms,created_at)
-  SELECT ?,?,?,?,'draft-disabled',?,?,?,?,?,?,?,?,?,?,?,?,?,?,${clock}
+  (invitation_id,owner_id,event_key,version,state,config_ref,policy_revision,policy_recorded_at,policy_observed_at,currency,precision,ticket_minor,fee_minor,fee_payer,fee_basis,capacity,quantity_limit,reservation_ttl_ms,registration_deadline_ms,created_at${zone?',deadline_zone_contract,deadline_local_datetime,deadline_time_zone,deadline_offset_minutes':''})
+  SELECT ?,?,?,?,'draft-disabled',?,?,?,?,?,?,?,?,?,?,?,?,?,?,${clock}${zone?',?,?,?,?':''}
   WHERE ${ownerFence} AND ${sessionFence}${namedSQL(o)} AND ? > ${clock} AND ?-${clock}<=?
   AND COALESCE((SELECT max(v.version) FROM event_registration_offer_draft_versions v WHERE v.invitation_id=? AND v.owner_id=? AND v.event_key=?),0)=?
-  RETURNING *`,o.invitationId,o.ownerId,o.eventKey,o.expectedVersion+1,latest.configRef,latest.revision,latest.recordedAt,latest.observedAt,latest.currency,latest.precision,o.ticketMinor,latest.feeMinor,latest.feePayer,latest.feeBasis,o.capacity,latest.quantityLimit,latest.reservationTtlMs,o.registrationDeadlineMs,
+  RETURNING *`,o.invitationId,o.ownerId,o.eventKey,o.expectedVersion+1,latest.configRef,latest.revision,latest.recordedAt,latest.observedAt,latest.currency,latest.precision,o.ticketMinor,latest.feeMinor,latest.feePayer,latest.feeBasis,o.capacity,latest.quantityLimit,latest.reservationTtlMs,o.registrationDeadlineMs,...(zone?[zone.contract,zone.localDateTime,zone.timeZone,zone.offsetMinutes]:[]),
   ...scopeArgs(o),...namedArgs(o),o.registrationDeadlineMs,o.registrationDeadlineMs,latest.maxDeadlineHorizonMs,o.invitationId,o.ownerId,o.eventKey,o.expectedVersion).first();
  await enforce(env,o);
  if(!row)fail(409,'registration_draft_version_changed');
- return result(o,latest,row);
+ return result(o,latest,row,zoned);
 }

@@ -723,7 +723,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   let input;
   if(method==='POST'){
    input=await json(request);
-   if(Object.keys(input).sort().join(',')!=='capacity,configRef,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor'||
+   const expected=Object.hasOwn(input,'deadlineZone')?'capacity,configRef,deadlineZone,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor':'capacity,configRef,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor';
+   if(Object.keys(input).sort().join(',')!==expected||
       typeof input.expectedOwnerId!=='string'||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0||
       typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef)||
       !Number.isSafeInteger(input.ticketMinor)||!Number.isSafeInteger(input.capacity)||!Number.isSafeInteger(input.registrationDeadlineMs))fail(400,'invalid_registration_draft_request');
@@ -732,7 +733,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const sessionId=await designCopyVerifiedSession(request,env,owner);
   const scope={request,ownerId:owner,sessionId,invitationId:registrationRow.id,eventKey:registrationPath[2],readPolicy:registrationOptions.readPolicy,namedRegistration:true};
   if(method==='GET')return asJSON(await readEventRegistrationDraft(env,scope));
-  return asJSON(await saveEventRegistrationDraft(env,{...scope,configRef:input.configRef,expectedVersion:input.expectedVersion,ticketMinor:input.ticketMinor,capacity:input.capacity,registrationDeadlineMs:input.registrationDeadlineMs}));
+  return asJSON(await saveEventRegistrationDraft(env,{...scope,configRef:input.configRef,expectedVersion:input.expectedVersion,ticketMinor:input.ticketMinor,capacity:input.capacity,registrationDeadlineMs:input.registrationDeadlineMs,...(Object.hasOwn(input,'deadlineZone')?{deadlineZone:input.deadlineZone}:{})}));
  }
  // Explicit exact current formal review is a private owner action, not an
  // approval grant, guest preview, purchase, publication or frozen receipt.
