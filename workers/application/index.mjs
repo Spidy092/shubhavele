@@ -358,9 +358,22 @@ async function publishedRender(env,{invitationId,revisionId}){
  for(const asset of assetRefs(draft,true))known.set(asset,await publicationMedia(env,invitationId,asset));
  return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
 }
-async function reconcileOwnedPayment(env,owner,orderId){
+// An external order mutation may only use its immutable, compatible legacy
+// revision. Never infer its version from the current mutable invitation.
+async function requirePaymentRevision(env,order){
+ const revision=await stmt(env,`SELECT r.snapshot,i.template_id FROM revisions r JOIN invitations i ON i.id=r.invitation_id
+   WHERE r.id=? AND r.invitation_id=?`,order.revisionId,order.invitationId).first();
+ try{if(!revision)throw Error();checkedRevisionDraft(revision.snapshot,revision.template_id);}
+ catch{fail(409,'payment_revision_unavailable');}
+}
+async function reconcileOwnedPayment(env,owner,orderId,paymentOptions={},verified=false){
  // Apply the cooldown after verifying order ownership; a different owner cannot block this order.
- await payments.readPaymentOrder(env,{ownerId:owner,orderId});
+ const recorded=await payments.readPaymentOrder(env,{ownerId:owner,orderId});
+ if(recorded.paymentProvider==='razorpay'){
+  if(!verified)fail(403,'verification_required');
+  if(!payments.razorpayTestRecoveryConfigured(env,paymentOptions))fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+ }
+ await requirePaymentRevision(env,recorded);
  const t=now(), window=payments.PAYMENT_CHECK_INTERVAL_MS;
  // Resume and scheduled maintenance also check the provider. Reserve a public
  // retry slot only when the original unpaid order is due for an actual recheck.
@@ -372,7 +385,9 @@ async function reconcileOwnedPayment(env,owner,orderId){
   WHERE reconciliation_cooldowns.available_at<=?
  `,t+window,orderId,owner,t-window,t).run();
  if(!op.meta.changes)fail(429,'payment_check_cooldown');
- return payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
+ return recorded.paymentProvider==='razorpay'
+  ? payments.reconcilePaymentOrder(env,{ownerId:owner,orderId},paymentOptions)
+  : payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
 }
 const genericPreview='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shubhavele private preview</title><h1>Shubhavele private preview</h1><p>Sign in with the email address invited to this preview.</p><a href="/app/">Sign in</a></html>';
 function safeMutation(req,env){
@@ -400,9 +415,11 @@ function primaryHostFence(request,env){
  if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
  return asJSON({error:'not_available_on_this_host'},404);
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx){
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={}){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
+ // Trusted local TEST transport is usable only on the actual configured origin.
+ if(url.origin!==env.APP_ORIGIN)paymentOptions={};
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
@@ -413,13 +430,19 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
   env=await commerce.checkoutEnvironment(env);
-  const quote=payments.sandboxCheckoutQuote(env);
-  const resumeOnly=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
-  const issues=quote||resumeOnly?checkoutStorageIssues(env):[];
-  const sandboxPrice=quote&&!issues.length?quote:null;
+  const selected=env.PAYMENT_TEST_PROVIDER,cashfreeSelected=selected===undefined||selected==='cashfree_sandbox';
+  const cfQuote=payments.sandboxCheckoutQuote(env);
+  const quote=cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
+  const legacyResume=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
+  // Existing-order readback is separate from selecting a provider for a new order.
+  const razorpayRecovery=payments.razorpayTestRecoveryConfigured(env,paymentOptions);
+  const recoverable=!!cfQuote||legacyResume||razorpayRecovery;
+  const issues=quote||recoverable?checkoutStorageIssues(env):[];
+  const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
+  const resumeOnly=(legacyResume||(!sandboxPrice&&recoverable))&&!issues.length;
   return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
-   ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
+   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
  const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
  if(pricingResponse)return pricingResponse;
@@ -556,9 +579,31 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    return asJSON(invitationDTO(await ownInvitation(env,id,owner)),201);
   }
  }
+ // Only the exact local TEST callback is admitted here; the existing same-origin
+ // mutation guard and resolved identity already ran. The persisted payer/order
+ // and provider signature are independently checked by the common writer.
+ const rzVerify=path.match(/^\/api\/orders\/(shv_[a-f0-9]{32})\/verify-razorpay$/);
+ if(rzVerify){
+  if(method!=='POST'||url.search||!payments.razorpayTestRecoveryConfigured(env,paymentOptions))return missing();
+  if(identity.emailVerified!==true)fail(403,'verification_required');
+  const callback=await json(request);
+  if(!callback||typeof callback!=='object'||Array.isArray(callback)||
+   Object.keys(callback).sort().join(',')!=='razorpay_order_id,razorpay_payment_id,razorpay_signature'||
+   typeof callback.razorpay_order_id!=='string'||!/^order_[A-Za-z0-9]{1,120}$/.test(callback.razorpay_order_id)||
+   typeof callback.razorpay_payment_id!=='string'||!/^pay_[A-Za-z0-9]{1,120}$/.test(callback.razorpay_payment_id)||
+   typeof callback.razorpay_signature!=='string'||!(/^[a-f0-9]{64}$/i).test(callback.razorpay_signature))fail(400,'invalid_payment_callback');
+  const order=await payments.readPaymentOrder(env,{ownerId:owner,orderId:rzVerify[1]});
+  if(order.paymentProvider!=='razorpay')fail(404,'PAYMENT_ORDER_NOT_FOUND');
+  await requirePaymentRevision(env,order);
+  return asJSON(await orderForStatus(env,await payments.verifyRazorpayCheckout(env,{orderId:rzVerify[1],ownerId:owner,callback},paymentOptions)));
+ }
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
- if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
- if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
+ if(ord&&read){
+  const order=await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]});
+  if(order.paymentProvider==='razorpay'&&identity.emailVerified!==true)fail(403,'verification_required');
+  return asJSON(await orderForStatus(env,order));
+ }
+ if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1],paymentOptions,identity.emailVerified===true)));
  // Explicit exact current formal review is a private owner action, not an
  // approval grant, guest preview, purchase, publication or frozen receipt.
  const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
@@ -650,13 +695,30 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
  }
- if(action==='orders'&&!child&&read)return asJSON({order:await orderForStatus(env,await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id}))});
+ if(action==='orders'&&!child&&read){
+  const order=await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id});
+  if(order?.paymentProvider==='razorpay'&&identity.emailVerified!==true)fail(403,'verification_required');
+  return asJSON({order:await orderForStatus(env,order)});
+ }
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
-  const {customerPhone,resumeOrderId,hostingOfferKey}=await json(request);
+  const input=await json(request);
+  const {customerPhone,resumeOrderId,hostingOfferKey}=input;
+  const validTestBody=input&&typeof input==='object'&&!Array.isArray(input)&&
+   Object.keys(input).every(k=>['customerPhone','resumeOrderId','hostingOfferKey'].includes(k));
   if(resumeOrderId!==undefined){
    const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
    if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
+   if(canHandOffPaymentSession(order))await requirePaymentRevision(env,order);
+   if(order.paymentProvider==='razorpay'){
+    if(identity.emailVerified!==true)fail(403,'verification_required');
+    if(!validTestBody)fail(400,'invalid_checkout_request');
+    if(!canHandOffPaymentSession(order))return asJSON(order);
+    if(!payments.razorpayTestRecoveryConfigured(env,paymentOptions))fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+    const issues=await recordedCheckoutIssues(env,order);
+    if(issues.length)blockUnconfiguredCheckout(issues);
+    return asJSON(await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone},paymentOptions));
+   }
    if(!canHandOffPaymentSession(order)){
     return asJSON({...order,paymentSessionId:null,paymentMode:'sandbox'});
    }
@@ -666,6 +728,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
   }
   env=await commerce.checkoutEnvironment(env);
+  if(env.PAYMENT_TEST_PROVIDER==='razorpay'){
+   if(identity.emailVerified!==true)fail(403,'verification_required');
+   if(!validTestBody)fail(400,'invalid_checkout_request');
+   const quote=payments.razorpayTestCheckoutQuote(env,paymentOptions);
+   if(!quote)fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+   if(quote.hostingOfferKey!==hostingOfferKey)fail(409,'hosting_offer_changed');
+   const issues=checkoutStorageIssues(env);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   const revision=await freeze(env,row,{checkout:true});
+   return asJSON(await payments.createPaymentOrder(env,{hostingOfferKey,invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name},paymentOptions));
+  }
+  if(env.PAYMENT_TEST_PROVIDER!==undefined&&env.PAYMENT_TEST_PROVIDER!=='cashfree_sandbox')fail(503,'payment_provider_unavailable');
   const offer=hostingOffer(env,payments.sandboxCheckoutQuote(env));
   if(offer?.key!==hostingOfferKey)fail(409,'hosting_offer_changed');
   payments.assertSandboxCheckoutConfigured(env);
@@ -709,7 +783,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
 }
 export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
-  try{return await handler(req,env,adapter.getIdentity,ctx);}
+  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher});}
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){

@@ -889,7 +889,14 @@ const formalCandidate = (inv = state.inv) => {
     pins?.schema===2||pins?.schema==='2'||pins?.template===8||pins?.template==='8'||pins?.renderer===8||pins?.renderer==='8';
 };
 const formalContext = inv => ({projectId:inv.id,pins:inv.draft._versions,manifest:inv.formalManifest,localEnabled:Boolean(inv.formalManifest),draft:inv.draft});
-const formalAvailable = (inv = state.inv) => Boolean(formalCandidate(inv) && state.inv === inv && !scopeMask &&
+// Cached pre-formal markup can run the newer stable editor script. A manifest
+// and technical bridge do not make missing required controls editable.
+const formalShellReady = () => Boolean(formalContract() && [
+  'formal-editor-unavailable','formal-sections-panel','formal-review-panel','formal-review-status',
+  'formal-review-check','formal-review-record','formal-sharing-panel','formal-share-controls',
+  'formal-permanent-controls','formal-release-note'
+].every(id=>$(id)));
+const formalAvailable = (inv = state.inv) => Boolean(formalCandidate(inv) && state.inv === inv && !scopeMask && formalShellReady() &&
   verifiedOwner() && verifiedOwner() === inv.formalOwnerId && formalEditorAvailable(formalContext(inv),formalContract()));
 let mountedFormal = {inv:null,items:[]}, formalPendingBefore = false, formalNeedsRefresh = false, formalReviewSeq = 0;
 const formalPending = () => mountedFormal.inv === state.inv && mountedFormal.items.some(item => item.hasPendingEdits());
@@ -973,13 +980,32 @@ async function refreshFormalReview(record=false) {
   }
 }
 function renderFormalAvailability() {
-  const candidate=formalCandidate(), editable=formalAvailable();
-  show($('formal-editor-unavailable'),candidate&&!editable);
+  const candidate=formalCandidate(), editable=formalAvailable(), unavailable=candidate&&!editable;
+  const notice=$('formal-editor-unavailable');
+  let cacheNotice=$('formal-editor-cache-unavailable');
+  if(unavailable&&!notice&&!cacheNotice){
+    cacheNotice=element('p','This formal invitation is unavailable in this editor version. Your saved draft has not been changed. Reload the page to use the current editor.','studio-notice');
+    cacheNotice.id='formal-editor-cache-unavailable';cacheNotice.setAttribute('role','status');
+    $('draft-form').before(cacheNotice);
+  }
+  show(notice,unavailable);show(cacheNotice,unavailable&&!notice);
   show($('draft-form'),!candidate||editable);
-  show($('formal-sections-panel'),!candidate||editable);
-  if(candidate&&!editable) {show($('owner-ceremony-panel'),false);$('private-preview').removeAttribute('href');}
-  show($('formal-sharing-panel'),!candidate||editable);
-  show($('formal-share-controls'),!candidate); show($('formal-permanent-controls'),!candidate);
+  // The actual older shell has the same two cards and heading associations,
+  // but not the new IDs. Hide only those corresponding cards for unreadable
+  // formal drafts; ordinary selections restore their existing rendering.
+  const sections=$('formal-sections-panel')||$('sections-title')?.closest('section[aria-labelledby="sections-title"]');
+  const sharing=$('formal-sharing-panel')||$('sharing-title')?.closest('section[aria-labelledby="sharing-title"]');
+  show(sections,!candidate||editable);show(sharing,!candidate||editable);
+  if(unavailable) {
+    show($('owner-ceremony-panel'),false);$('private-preview').removeAttribute('href');
+    const version=inviteVersion(state.inv),versionNote=$('editor-draft-version');
+    if(version!==null&&versionNote)versionNote.textContent='Saved draft version '+version+' · Read-only here. Guest-link status is separate.';
+  }
+  show($('formal-share-controls'),!candidate);show($('formal-permanent-controls'),!candidate);
+  // Explicitly suppress old status/action controls if their new wrapper does
+  // not exist. The ordinary renderers own their visibility again on selection.
+  if(candidate&&!$('formal-share-controls'))show($('share-preview'),false);
+  if(candidate&&!$('formal-permanent-controls'))for(const id of ['checkout','refresh-payment','publish','refresh-publication','publication-correction','review-publication-correction'])show($(id),false);
   show($('formal-release-note'),candidate&&editable);
   show($('private-preview-controls'),!candidate||editable);
   renderFormalReview();
@@ -2146,6 +2172,27 @@ function renderPublication() {
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
+  // Provider context is descriptive only: never infer it from the catalogue,
+  // browser callback, old invitation or a legacy session without a provider pin.
+  const contextOrder = !formalCandidate(inv) && matches && state.orderChecked && verifiedOwner() ? state.order : null;
+  const isExactRazorpayTest = contextOrder?.paymentProvider === 'razorpay' && contextOrder.paymentMode === 'test'
+    && contextOrder.invitationId === inv.id && /^shv_[a-f0-9]{32}$/.test(contextOrder.orderId)
+    && typeof contextOrder.revisionId === 'string' && contextOrder.revisionId.length > 0
+    && Number.isSafeInteger(contextOrder.amountPaisa) && contextOrder.amountPaisa >= 100 && contextOrder.amountPaisa <= 100000000
+    && contextOrder.currency === 'INR' && Number.isSafeInteger(contextOrder.expiresAt) && contextOrder.expiresAt > 0
+    && ['creating','active','paid_pending','paid','expired','superseded'].includes(contextOrder.status)
+    && contextOrder.paymentSessionId == null && !Object.hasOwn(contextOrder, 'payment_session_id')
+    && !Object.hasOwn(contextOrder, 'paid') && !Object.hasOwn(contextOrder, 'paymentVerified')
+    && typeof contextOrder.entitled === 'boolean'
+    && (contextOrder.entitled ? /^shv_[a-f0-9]{32}$/.test(contextOrder.entitlementOrderId) : contextOrder.entitlementOrderId === null)
+    && contextOrder.duplicateCapture === (contextOrder.status === 'paid' && contextOrder.entitled && contextOrder.entitlementOrderId !== contextOrder.orderId)
+    && (contextOrder.checkout == null || (contextOrder.checkout.provider === 'razorpay' && contextOrder.checkout.mode === 'test'
+      && contextOrder.checkout.amountPaisa === contextOrder.amountPaisa && contextOrder.checkout.currency === contextOrder.currency));
+  const providerContext = $('checkout-provider');
+  if (providerContext) {
+    providerContext.textContent = isExactRazorpayTest ? 'Razorpay · Test mode (no real charge)' : '';
+    show(providerContext, Boolean(providerContext.textContent));
+  }
   const resume = matches && resumableCheckout(state.order);
   const available = state.features.checkoutEnabled || (resume && state.features.resumeOnly);
   show($('checkout-disabled'), Boolean(inv) && !available && !paid);
@@ -2227,14 +2274,19 @@ function holdUnconfirmedPublication() {
 }
 async function refreshPublication(reportError = true) {
   if(formalCandidate())return;
-  const inv = state.inv;
+  const inv = state.inv, before = state.publication;
   if (!inv) return;
   try {
     const data = await api(invitePath(inv.id) + '/publication');
     if (state.inv !== inv) return;
     return acceptPublicationStatus(data);
   } catch (error) {
-    if (!reportError || state.inv !== inv) return;
+    if (!reportError || state.inv !== inv || state.publication !== before) return;
+    // A failed read cannot certify a previously confirmed guest link as current.
+    if (safeLocalUrl(before?.url) && ![401, 403, 404].includes(error?.status)) {
+      state.publicationUncertain = true;
+      renderPublication();
+    }
     if (state.publicationUncertain && ![401, 403].includes(error?.status)) {
       tell('error', 'Publishing status is still unavailable. Check again before sharing or retrying.');
     } else if (!(error instanceof ApiError && error.status === 404)) {
@@ -2292,6 +2344,9 @@ async function checkout(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
+    const owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
+    const currentScope = () => Boolean(owner && verifiedOwner() === owner && scopeEpoch === epoch
+      && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
     if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
@@ -2353,6 +2408,124 @@ async function checkout(event) {
     }
     const order = unwrap(data, 'order');
     if (state.inv !== inv) return;
+    // A bodyless/malformed acknowledgement cannot confirm that checkout
+    // creation or resumption failed. Keep a known resumed order for explicit
+    // status recovery; otherwise check the invitation's recorded checkout.
+    if (!order || typeof order !== 'object' || Array.isArray(order) || !orderId(order)) {
+      if (!currentScope()) return;
+      state.order = resume && orderId(prior) ? prior : null;
+      state.orderChecked = Boolean(state.order);
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+      return;
+    }
+    // Razorpay is selected only by the exact server order response. Neither a
+    // client plan selection nor an unknown/mixed provider can fall back.
+    const providerMarks = [order?.paymentProvider, data?.paymentProvider].filter(value => value != null);
+    const modeMarks = [order?.paymentMode, data?.paymentMode].filter(value => value != null);
+    const razorpayMarker = value => value?.paymentProvider === 'razorpay' || value?.paymentMode === 'test' || value?.checkout != null;
+    const legacyAlias = value => Boolean(value && (Object.hasOwn(value, 'payment_session_id')
+      || Object.hasOwn(value, 'paid') || Object.hasOwn(value, 'paymentVerified')));
+    // Keep only a known immutable provider order pin on the mounted invitation
+    // object. Status reads deliberately omit checkout metadata. A reload has
+    // no local provider-order pin and must rely on the authoritative server.
+    const remembered = resume && inv.razorpayCheckoutPin?.ownerId === owner
+      && inv.razorpayCheckoutPin.orderId === orderId(prior) ? inv.razorpayCheckoutPin : null;
+    const priorRazorpay = resume && prior.paymentProvider === 'razorpay' && prior.paymentMode === 'test'
+      && prior.paymentSessionId == null && !legacyAlias(prior);
+    const isRazorpay = razorpayMarker(order) || razorpayMarker(data) || (resume && razorpayMarker(prior)) || Boolean(remembered);
+    if (isRazorpay) {
+      if (!currentScope()) return;
+      const actualQuote = sandboxQuote(order);
+      const quoted = actualQuote && actualQuote.amountPaisa === displayedQuote.amountPaisa && actualQuote.currency === displayedQuote.currency;
+      const payable = order?.status === 'active' && order.entitled === false;
+      const candidate = order?.checkout;
+      const validCheckout = payable ? candidate && Object.keys(candidate).sort().join(',') === 'amountPaisa,currency,keyId,mode,provider,providerOrderId'
+        && candidate.provider === 'razorpay' && candidate.mode === 'test'
+        && typeof candidate.keyId === 'string' && /^rzp_test_[A-Za-z0-9]{1,100}$/.test(candidate.keyId)
+        && typeof candidate.providerOrderId === 'string' && /^order_[A-Za-z0-9]{1,120}$/.test(candidate.providerOrderId)
+        && candidate.amountPaisa === order.amountPaisa && candidate.currency === order.currency
+        && order.expiresAt > Date.now() && order.resumeBlocked !== true : candidate == null;
+      const samePrior = !resume || (priorRazorpay && orderId(prior) === order.orderId
+        && prior.invitationId === inv.id && prior.revisionId === order.revisionId && prior.expiresAt === order.expiresAt
+        && prior.amountPaisa === order.amountPaisa && prior.currency === order.currency
+        && (!payable || prior.checkout?.providerOrderId == null || prior.checkout.providerOrderId === candidate?.providerOrderId)
+        && (!remembered || (remembered.revisionId === order.revisionId && remembered.expiresAt === order.expiresAt
+          && remembered.amountPaisa === order.amountPaisa && remembered.currency === order.currency
+          && (!payable || remembered.providerOrderId === candidate?.providerOrderId))));
+      const exactOrder = order?.paymentProvider === 'razorpay' && order.paymentMode === 'test'
+        && providerMarks.every(value => value === 'razorpay') && modeMarks.every(value => value === 'test')
+        && !legacyAlias(order) && !legacyAlias(data)
+        && (data === order || (data?.paymentSessionId == null && data?.checkout == null))
+        && order.invitationId === inv.id && /^shv_[a-f0-9]{32}$/.test(order.orderId)
+        && typeof order.revisionId === 'string' && order.revisionId.length > 0
+        && order.paymentSessionId === null && typeof order.entitled === 'boolean'
+        && Number.isSafeInteger(order.expiresAt) && order.expiresAt > 0
+        && ['creating','active','paid_pending','paid','expired','failed','cancelled','canceled','terminated','superseded'].includes(order.status)
+        && (order.entitled ? /^shv_[a-f0-9]{32}$/.test(order.entitlementOrderId) : order.entitlementOrderId === null)
+        && order.duplicateCapture === (order.status === 'paid' && order.entitled && order.entitlementOrderId !== order.orderId)
+        && Boolean(quoted) && Boolean(validCheckout) && samePrior;
+      // Never display a mismatched response as an order in this invitation.
+      state.order = exactOrder ? { ...order } : null;
+      state.orderChecked = exactOrder;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      if (!exactOrder) {
+        tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+        return;
+      }
+      const recorded = state.order;
+      if (payable) inv.razorpayCheckoutPin = Object.freeze({
+        ownerId: owner, orderId: recorded.orderId, revisionId: recorded.revisionId, expiresAt: recorded.expiresAt,
+        providerOrderId: recorded.checkout.providerOrderId, amountPaisa: recorded.amountPaisa, currency: recorded.currency,
+      });
+      const current = pin => currentScope() && state.order === recorded && state.features.paymentCheckEnabled === true &&
+        pin.ownerId === owner && pin.invitationId === inv.id && pin.orderId === recorded.orderId
+        && pin.revisionId === recorded.revisionId && pin.providerOrderId === recorded.checkout?.providerOrderId
+        && pin.amountPaisa === displayedQuote.amountPaisa && pin.currency === displayedQuote.currency;
+      if (recorded.status === 'paid' || recorded.entitled === true) { state.paymentCheckNeedsRetry = false; renderPublication(); await refreshPublication(); return; }
+      if (!state.features.paymentCheckEnabled || !currentScope()) {
+        tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+        return;
+      }
+      try {
+        const { razorpayTestCheckout } = await import('./razorpay-test-checkout.js');
+        if (!currentScope() || state.order !== recorded) return;
+        const result = await razorpayTestCheckout.launch({
+          order: recorded, ownerId: owner, invitationId: inv.id, displayedQuote, eligible: true,
+          isCurrent: current,
+          verify: async ({ orderId: id, evidence }) => {
+            if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
+            return unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+          },
+          reconcile: async ({ orderId: id }) => {
+            if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
+            return unwrap(await api(orderPath(id), { method: 'POST', json: {} }), 'order');
+          },
+        });
+        if (!currentScope() || state.order !== recorded) return;
+        if (result.kind === 'checked') {
+          state.order = result.order;
+          state.orderChecked = true;
+          state.paymentCheckNeedsRetry = result.order.status !== 'paid' && result.order.entitled !== true;
+          renderPublication();
+          if (!state.paymentCheckNeedsRetry) { await refreshPublication(); return; }
+        }
+        tell('status', 'Payment isn’t confirmed yet. Check this order before paying.');
+      } catch {
+        if (currentScope() && state.order === recorded) tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+      }
+      return;
+    }
+    if (providerMarks.some(value => value !== 'cashfree_sandbox') || modeMarks.some(value => value !== 'sandbox')) {
+      state.order = null;
+      state.orderChecked = false;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+      return;
+    }
     if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
     state.order = { ...order, invitationId: inv.id };
     renderPublication();
@@ -2531,40 +2704,97 @@ function privatePreviewSaveFailure() {
   }
   return 'Preview didn’t open. Check the draft’s save message before trying again.';
 }
+// One mounted-invitation preview wait, shared by its preview links. The
+// link entry fences busy cleanup when that same DOM control is reused.
+const privatePreviewWaits = new WeakMap();
 async function openPrivatePreview(event) {
   if(!formalGuard()){event.preventDefault();return;}
   const link = event.currentTarget;
   if(formalCandidate()&&(link.id!=='private-preview'||link.getAttribute('href')!=='/preview/'+encodeURIComponent(state.inv.id)+'/')){event.preventDefault();return;}
-  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
   const inv = state.inv;
+  const existing = inv && privatePreviewWaits.get(inv);
+  if (existing) {
+    event.preventDefault();
+    if (existing.timedOut && existing.current()) {
+      setPrivatePreviewFeedback('Your draft is still saving. Keep this tab open, then choose Open private preview again.');
+    }
+    return;
+  }
+  const priorLink = privatePreviewWaits.get(link);
+  if (priorLink && priorLink.inv !== inv) {
+    privatePreviewWaits.delete(link);
+    link.removeAttribute('aria-busy');
+  }
+  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
   setPrivatePreviewFeedback();
   if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
   if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
   event.preventDefault();
   const next = link.href;
-  const selection = state.choosing;
+  const selection = state.choosing, owner = verifiedOwner();
+  const current = () => state.inv === inv && state.choosing === selection && Boolean(owner) && verifiedOwner() === owner;
+  const attempt = { inv, current, timedOut: false };
+  privatePreviewWaits.set(inv, attempt);
+  privatePreviewWaits.set(link, attempt);
   link.setAttribute('aria-busy', 'true');
   setPrivatePreviewFeedback('Saving your changes before opening the preview…');
+  let pending = null, timer;
+  const ownBlank = () => {
+    try { return Boolean(pending && !pending.closed && pending.location.href === 'about:blank'); }
+    catch { return false; }
+  };
+  const closeBlank = () => { if (ownBlank()) pending.close(); };
+  const releaseLink = () => {
+    if (privatePreviewWaits.get(link) !== attempt) return;
+    privatePreviewWaits.delete(link);
+    link.removeAttribute('aria-busy');
+  };
   try {
-    const pending = window.open('about:blank', '_blank');
-    if (pending) pending.opener = null;
-    const saved = await ensureSaved();
-    // A dismissed tab or a change of invitation cancels this preview attempt.
-    if (state.inv !== inv || state.choosing !== selection || pending?.closed) {
-      pending?.close();
-      setPrivatePreviewFeedback();
+    try {
+      pending = window.open('about:blank', '_blank');
+      if (pending) pending.opener = null;
+    } catch { pending = null; }
+    // Bound the preview wait, not saving. The original ensureSaved attempt
+    // remains responsible for acknowledgement and all existing save behavior.
+    const saving = Promise.resolve().then(() => ensureSaved()).then(
+      saved => ({ saved: Boolean(saved) }), () => ({ saved: false }));
+    const result = await Promise.race([saving, new Promise(resolve => {
+      timer = setTimeout(() => resolve({ timedOut: true }), 10000);
+    })]);
+    if (result.timedOut) {
+      attempt.timedOut = true;
+      closeBlank();
+      if (current()) setPrivatePreviewFeedback('Preview didn’t open. Your draft is still saving. Keep this tab open, then choose Open private preview again.');
+      // No duplicate popup/save while the original wait is still unsettled.
+      // A late acknowledgement never navigates the cancelled preview.
+      void saving.then(({ saved }) => {
+        if (privatePreviewWaits.get(inv) !== attempt) return;
+        privatePreviewWaits.delete(inv);
+        if (!current()) return;
+        setPrivatePreviewFeedback(saved
+          ? 'Save check finished. Choose Open private preview again.'
+          : privatePreviewSaveFailure());
+      });
       return;
     }
-    if (!saved) {
-      pending?.close();
+    // A dismissed/reused tab or a change of invitation cancels this preview.
+    if (!current() || scopeMask || (formalCandidate(inv) && (!formalAvailable(inv) || formalPending() || link.getAttribute('href')!=='/preview/'+encodeURIComponent(inv.id)+'/')) || (pending && !ownBlank())) {
+      closeBlank();
+      if (current()) setPrivatePreviewFeedback();
+      return;
+    }
+    if (!result.saved) {
+      closeBlank();
       setPrivatePreviewFeedback(privatePreviewSaveFailure());
       return;
     }
     setPrivatePreviewFeedback();
-    if (!pending) location.assign(next); // Popup blocked: keep the same-tab fallback.
+    if (!pending) location.assign(next); // Popup blocked: existing same-tab fallback.
     else pending.location.replace(next);
   } finally {
-    link.removeAttribute('aria-busy');
+    clearTimeout(timer);
+    releaseLink();
+    if (!attempt.timedOut && privatePreviewWaits.get(inv) === attempt) privatePreviewWaits.delete(inv);
   }
 }
 document.addEventListener('click', (event) => {

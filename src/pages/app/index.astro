@@ -372,15 +372,16 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                 <h3 id="publishing-heading" tabindex="-1">Permanent link</h3>
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
+                <p id="checkout-provider" class="studio-small" hidden></p>
                 <form id="checkout" class="studio-form" hidden>
                   <label id="hosting-choice" hidden>TEST hosting plan<select id="hosting-plan" disabled></select></label>
                   <p id="sandbox-price" class="studio-small"></p>
                   <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
                   <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>
-                  <button class="studio-button studio-primary" type="submit">Continue to checkout</button>
+                  <button class="studio-button studio-primary" type="submit" aria-describedby="checkout-provider sandbox-price">Continue to checkout</button>
                 </form>
                 <p id="payment-status" role="status" class="studio-small" hidden></p>
-                <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" hidden>Check payment status</button>
+                <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" aria-describedby="checkout-provider" hidden>Check payment status</button>
                 <div class="studio-actions">
                   <button class="studio-button studio-primary" type="button" data-action="publish" id="publish" hidden>Publish invitation</button>
                   <button class="studio-button" type="button" data-action="review-publication-correction" id="review-publication-correction" aria-controls="publication-correction" aria-expanded="false" hidden>Review a corrected version</button>
