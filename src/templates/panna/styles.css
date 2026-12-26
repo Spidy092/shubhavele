@@ -162,9 +162,11 @@
 
 @media (max-width: 760px) {
   .panna .panna-hero { min-height: 0; padding: 13px 22px 29px; }
-  .panna .panna-masthead .brand-lockup { min-width: 44px; padding: 0; }
+  .panna .panna-masthead { display: flex; flex-wrap: wrap; }
+  .panna .panna-masthead .brand-lockup { flex: none; min-width: 44px; padding: 0; }
   .panna .panna-masthead .brand-lockup picture { width: 2.25rem; }
-  .panna .panna-masthead > a:last-child { font-size: .68rem; }
+  .panna .panna-masthead p { flex: 1 1 10ch; min-width: 0; }
+  .panna .panna-masthead > a:last-child { flex: none; margin-inline-start: auto; font-size: .68rem; }
   .panna .panna-hero-inner { min-height: 0; display: flex; flex-direction: column; gap: .8rem; padding-top: .95rem; }
   .panna .panna-keepsake { order: -1; }
   .panna .panna-stone { height: clamp(190px, 53vw, 420px); }
