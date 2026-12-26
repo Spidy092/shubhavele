@@ -9,6 +9,12 @@ const category=get<HTMLSelectElement>('support-category'), subject=get<HTMLInput
 const code=get<HTMLInputElement>('support-code'), send=get<HTMLButtonElement>('support-send'), retry=get<HTMLButtonElement>('support-retry');
 const find=get<HTMLButtonElement>('support-find'), refresh=get<HTMLButtonElement>('support-refresh');
 const privatePage=get('support-private'), unavailable=get('support-unavailable'), receipt=get('support-receipt');
+const copyNumber=document.createElement('button'),copyStatus=document.createElement('p');
+copyNumber.type='button';copyNumber.id='support-copy-number';copyNumber.className='studio-button';
+copyNumber.textContent='Copy case number';copyNumber.disabled=true;
+copyStatus.id='support-copy-status';copyStatus.className='studio-small';copyStatus.setAttribute('role','status');
+get('support-receipt-notice').before(copyNumber,copyStatus);
+let copyGeneration=0,copying=false;
 const root='/api/support/requests', number=/^SV-SUP-[A-F0-9]{8}$/;
 const labels:Record<string,string>={self_service_help:'Self-service help',studio_assistance:'Studio assistance',platform_technical:'Platform technical support',custom_build_inquiry:'Custom build inquiry'};
 const states:Record<string,string>={submitted:'Submitted',acknowledged:'Acknowledged',routed:'Routed',closed:'Closed'};
@@ -31,12 +37,13 @@ async function sessionOwner(){
 }
 const say=(text:string)=>{get('support-status').textContent=text};
 const error=(text:string)=>{const el=get('support-error');el.textContent=text;el.hidden=!text};
-function clearReceipt(){receipt.hidden=true;displayed='';for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true;clearHistory()}
+function resetCopyState(){copyGeneration++;copying=false;copyStatus.textContent='';}
+function clearReceipt(){receipt.hidden=true;displayed='';resetCopyState();copyNumber.disabled=true;for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true;clearHistory()}
 function syncControls(){
   const locked=!!pending||busy;
   category.disabled=locked;subject.readOnly=locked;message.readOnly=locked;
   send.disabled=locked;retry.hidden=!pending;retry.disabled=busy;
-  code.readOnly=busy;find.disabled=busy;refresh.disabled=busy;
+  code.readOnly=busy;find.disabled=busy;refresh.disabled=busy;copyNumber.disabled=busy||!displayed;
 }
 function clearPrivate(){
   pending=null;form.reset();lookup.reset();clearReceipt();syncControls();
@@ -103,6 +110,7 @@ function renderCase(value:Receipt,history?:unknown){
     typeof value.subject!=='string'||!validTime(value.createdAt)||!validTime(value.updatedAt)||
     !(value.closedAt===null||validTime(value.closedAt))||!(value.resolutionNote===null||typeof value.resolutionNote==='string')||
     value.authorizesCharge!==false||value.guaranteesDeadline!==false||typeof value.notice!=='string')throw new ApiError(502,'request_failed');
+  if(displayed!==value.acknowledgementCode)resetCopyState();
   const put=(key:string,text:string)=>{get('support-receipt-'+key).textContent=text};
   put('code',value.acknowledgementCode);put('state',states[value.state]);put('category',labels[value.category]);put('subject',value.subject);
   put('created',time(value.createdAt));put('updated',time(value.updatedAt));put('closed',value.closedAt===null?'':time(value.closedAt));
@@ -147,6 +155,24 @@ async function readCase(value:string){
     clearReceipt();error(e instanceof ApiError&&e.status===404?'Case not found for this account.':'Could not check case status. Try again.');
   }finally{busy=false;syncControls();}
 }
+// Only an explicit user action on the displayed receipt may copy its opaque
+// number. Do not read the clipboard or persist/certify any other record.
+async function copyDisplayedNumber(){
+  if(copying||busy||!owner||!number.test(displayed)||receipt.hidden||privatePage.hidden)return;
+  const current=displayed,expected=owner,token=epoch,generation=++copyGeneration;
+  const stillDisplayed=()=>generation===copyGeneration&&token===epoch&&owner===expected&&displayed===current&&!receipt.hidden&&!privatePage.hidden;
+  copying=true;copyStatus.textContent='';
+  try{
+    if(typeof navigator.clipboard?.writeText!=='function')throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(current);
+    if(stillDisplayed())copyStatus.textContent='Case number copied.';
+  }catch{
+    if(stillDisplayed())copyStatus.textContent='Could not copy automatically. Select and copy the case number above.';
+  }finally{
+    if(generation===copyGeneration)copying=false;
+  }
+}
+copyNumber.addEventListener('click',()=>void copyDisplayedNumber());
 form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())void submit()});
 retry.addEventListener('click',()=>void submit());
 code.addEventListener('input',()=>{
