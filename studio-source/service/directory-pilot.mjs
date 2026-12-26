@@ -76,6 +76,7 @@ async function api({
   jsonBody,
   notFound,
   version,
+  includeAssociationClient=false,
 }) {
   if (request.headers.get("x-studio-context") !== encodeURIComponent(actor))
     reject(403, "Refresh account");
@@ -132,10 +133,13 @@ async function api({
     });
   }
   if (!id) notFound();
+  // Only the explicit engineering adapter adds the existing project client
+  // identifier, under the same owner predicate and same-Studio client tuple.
+  const associationProjection=includeAssociationClient&&get&&kind==="project";
   const read = () =>
     first(
       db,
-      `SELECT p.name,d.details,coalesce(d.revision,0) revision ${from} WHERE ${scope} AND p.id=? AND ${owner}`,
+      `SELECT p.name,d.details,coalesce(d.revision,0) revision ${associationProjection?",p.client_id AS clientId":""} ${from} ${associationProjection?"JOIN photo_clients c ON c.id=p.client_id AND c.studio_id=p.studio_id":""} WHERE ${scope} AND p.id=? AND ${owner}`,
       ...args,
       id,
       ...auth,
@@ -172,16 +176,16 @@ async function api({
   return json(saved);
 }
 
-function page(path,evaluation=false) {
+function page(path,evaluation=false,associationEngineering=false) {
   const script=path==="/desk/directory/app.js",stylesheet=path==="/desk/directory/style.css";
   if(!script&&!stylesheet&&path!=="/desk/directory/")return;
   const markup = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Studio directory · Shubhavele</title><link rel="stylesheet" href="/desk/style.css"><link rel="stylesheet" href="/desk/directory/style.css"></head>
-    <body class="studio-product studio-directory" data-evaluation-directory="${evaluation?"true":"false"}"><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
-    <aside class="studio-rail"><a class="studio-brand" href="/desk/home/"><span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span><span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul><li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li><li><a href="/desk/directory/" aria-current="page" ${evaluation?'aria-label="Studio directory"':""}>${evaluation?"Directory":"Studio directory"}</a></li></ul></nav><a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a></aside>
-    <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Studio directory</h1><p>Manage your projects, client details and Studio business profile.</p></div><button id="directory-retry" class="studio-secondary" type="button">Refresh access</button></header>
-    <p id="directory-status" role="status" class="studio-notice" aria-live="polite">Checking access…</p><p id="directory-sign-in" hidden><a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a></p>
+    <body class="studio-product studio-directory" data-evaluation-directory="${evaluation?"true":"false"}"${associationEngineering?' data-association-engineering="true"':""}><a class="studio-skip" href="#studio-main">Skip to directory</a><div class="studio-shell">
+    <aside class="studio-rail"><a class="studio-brand" href="${associationEngineering?"/desk/directory/":"/desk/home/"}">${associationEngineering?"":'<span class="studio-brand-mark"><img src="/brand/brand-symbol.webp" width="36" height="36" alt=""></span>'}<span>Shubhavele<small>Photo Studio</small></span></a><nav aria-label="Studio navigation"><ul>${associationEngineering?"":'<li><a href="/desk/home/">Projects</a></li><li><a href="/desk/">Galleries</a></li>'}<li><a href="/desk/directory/" aria-current="page" ${evaluation?'aria-label="Studio directory"':""}>${evaluation?"Directory":"Studio directory"}</a></li></ul></nav>${associationEngineering?"":'<a class="studio-rail-account studio-compact-account" href="/app/" aria-label="My Shubhavele account"><span class="studio-account-long">My Shubhavele account</span><span class="studio-account-short">Account</span></a>'}</aside>
+    <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>Studio directory</h1><p>${associationEngineering?"Read saved records and request an invitation connection. Directory editing is unavailable in this engineering workspace.":"Manage your projects, client details and Studio business profile."}</p></div><button id="directory-retry" class="studio-secondary" type="button">Refresh access</button></header>
+    <p id="directory-status" role="status" class="studio-notice" aria-live="polite">Checking access…</p><p id="directory-sign-in" hidden>${associationEngineering?"A verified Studio account is required. Refresh access after signing in.":'<a class="studio-primary" href="/app/?entry=studio">Sign in and return to Studio</a>'}</p>
     <div id="directory"></div></main></div>
     <script src="/desk/directory/app.js" defer></script></body></html>`;
   // Keep the verified evaluation module navigation compact on phones. At
@@ -204,9 +208,15 @@ function client() {
   const root = document.querySelector("#directory"),
     status = document.querySelector("#directory-status"),
     retry=document.querySelector("#directory-retry"),
-    signin=document.querySelector("#directory-sign-in"),evaluation=document.body.dataset.evaluationDirectory==="true";
+    signin=document.querySelector("#directory-sign-in"),evaluation=document.body.dataset.evaluationDirectory==="true",
+    associationEngineering=document.body.dataset.associationEngineering==="true";
   const stages = ["Planning", "In progress", "Awaiting approval", "Delivered"];
   let actor, epoch=0, busy=false, lastContext=null, dirtyCheck=()=>false;
+  // Only this engineering document holds request intent. No browser storage;
+  // preserve across Refresh access only after fresh same-account authority.
+  const associationIntents=associationEngineering?new Map():null;
+  let associationOwner=null;
+  function clearAssociationIntents(){associationIntents?.clear();associationOwner=null;}
   function element(parent, tag, value) {
     const n = document.createElement(tag);
     if (value) n.textContent = value;
@@ -249,7 +259,7 @@ function client() {
       if (ticket === epoch) status.textContent = msg || "";
     } catch (e) {
       if (ticket === epoch) {
-        if ([401, 403, 404].includes(e.status)){root.replaceChildren();dirtyCheck=()=>false;clearNavigation();}
+        if ([401, 403, 404].includes(e.status)){root.replaceChildren();dirtyCheck=()=>false;clearNavigation();if(associationEngineering)clearAssociationIntents();}
         signin.hidden=e.status!==401;
         status.textContent=e instanceof TypeError?"Connection lost. Keep your entered fields; reopen or refresh to verify before repeating a change.":e.message;
       }
@@ -283,11 +293,20 @@ function client() {
       if (ticket !== epoch) return;
       if(typeof session.subject!=="string"||!session.subject)throw Object.assign(Error("Studio access could not be verified."),{status:403});
       actor = encodeURIComponent(session.subject);
+      if(associationEngineering&&associationOwner!==actor){
+        clearAssociationIntents();associationOwner=actor;
+      }
       const sameOwner=prior?.actor===actor;
       if(!sameOwner)lastContext=null;
       if(evaluation&&(session.evaluation?.directory!==true||session.teamAdmin!==false||session.studios?.length!==1))return "Evaluation directory access is unavailable. Return to your Studio account or refresh access.";
       const studios = await request(evaluation?"/api/directory/":"/api/directory");
       if (ticket !== epoch) return;
+      if(associationEngineering){
+        if(!Array.isArray(studios))throw Error("Studio access could not be verified.");
+        const ownerStudios=new Set(studios.map(s=>s.id));
+        for(const [key,intent] of associationIntents)
+          if(!ownerStudios.has(intent.studioId))associationIntents.delete(key);
+      }
       if (!studios.length) return "An active Studio owner account is required.";
       if(evaluation){
         const nav=document.querySelector(".studio-rail nav ul");
@@ -326,11 +345,13 @@ function client() {
       const resultPanel=element(grid,"article");resultPanel.className="directory-results";
       const title=element(resultPanel,"div");title.className="studio-section-head";
       element(title,"h2","Records");
-      const create=element(title,"a","Open gallery desk");create.className="studio-text-action";create.href="/desk/";
+      const create=associationEngineering?null:element(title,"a","Open gallery desk");
+      if(create){create.className="studio-text-action";create.href="/desk/";}
       const count=element(resultPanel,"p");count.className="studio-hint";count.setAttribute("aria-live","polite");
       const results=element(resultPanel,"div");results.className="directory-record-list";
       const editor=element(grid,"article");editor.className="directory-editor";editor.setAttribute("aria-label","Selected record editor");
       let editing=null,scope=null;
+
       function clearEditor(){editing=null;dirtyCheck=()=>false;editor.replaceChildren();element(editor,"h2","Select a record");element(editor,"p","Open a project or client to review and edit its saved details.").className="studio-hint";}
       function rememberSelection(id=null){lastContext={actor,...scope,selectedId:id};}
       function saveScope(){scope={studio:studio.value,kind:kind.value,search:search.value,filter:filter.value};rememberSelection();}
@@ -355,6 +376,7 @@ function client() {
         if(selected)selected.setAttribute("aria-current","true");
         const heading=element(editor,"h2",row.name);heading.tabIndex=-1;
         const revisionNote=element(editor,"p",row.revision>0?"Saved record · revision "+row.revision:"Record details not yet saved.");revisionNote.className="studio-hint";
+        const associationPanel=associationEngineering&&selectedKind==="project"?element(editor,"section"):null;
         const form = element(editor, "form"),
           controls = {};
         function field(key, label, tag, type, max = 300) {
@@ -407,6 +429,13 @@ function client() {
         dirtyCheck=()=>!!editing&&editing.initial!==editing.values();
         const change=()=>{state.textContent=dirtyCheck()?"Unsaved changes. Save this record before leaving.":"No unsaved changes."};
         form.addEventListener("input",change);form.addEventListener("change",change);
+        if(associationEngineering){
+          for(const n of Object.values(controls))n.disabled=true;
+          form.onsubmit=e=>e.preventDefault();
+          if(associationPanel)await offerAssociation(associationPanel,row,id,selectedStudio,selectedKind);
+          if(matchMedia("(max-width:700px)").matches)heading.focus({preventScroll:false});
+          return;
+        }
         const actions=element(form,"div");actions.className="studio-account-actions";
         element(actions, "button", "Save record");
         button(actions,"Reload saved record",()=>edit(id));
@@ -464,6 +493,86 @@ function client() {
           });
         };
       }
+      // Engineering-only action; ordinary directory markup never opts in.
+      async function offerAssociation(panel,row,projectId,studioId,selectedKind){
+        const id=value=>typeof value==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
+        const exact=(value,keys)=>!!value&&typeof value==="object"&&!Array.isArray(value)&&
+          Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+        const clientId=row.clientId,owner=actor,opened=editing,
+          tuple={studioId,clientId,projectId},tupleKey=JSON.stringify([owner,studioId,clientId,projectId]);
+        const current=()=>ticket===epoch&&actor===owner&&panel.isConnected&&editing===opened&&
+          studio.value===studioId&&kind.value===selectedKind;
+        const message=element(panel,"p","Checking invitation request availability…");message.className="studio-hint";
+        const capability="/api/project-association-requests/capability?"+new URLSearchParams(tuple);
+        async function available(){
+          if(!Object.values(tuple).every(id))return false;
+          try{
+            const reply=await request(capability);
+            return exact(reply,["requestAvailable"])&&reply.requestAvailable===true;
+          }catch(error){
+            if([401,403].includes(error.status))throw error;
+            return false;
+          }
+        }
+        if(!await available()||!current()){
+          if(current())message.textContent="Invitation connection request unavailable for this project.";
+          return;
+        }
+        const title=element(panel,"h3","Invitation connection request");panel.prepend(title);
+        const previous=associationIntents.get(tupleKey);
+        function focusAfter(target){
+          requestAnimationFrame(()=>{
+            if(current()&&!root.inert&&target.isConnected&&panel.contains(target)&&
+              (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
+          });
+        }
+        function showReceipt(receipt,explicit=false){
+          panel.replaceChildren();
+          const heading=element(panel,"h3","Invitation connection request");heading.tabIndex=-1;
+          element(panel,"p","Request recorded as unlinked. This request did not send an invitation.");
+          element(panel,"p","Request reference: "+receipt.requestId).className="studio-hint";
+          if(explicit)focusAfter(heading);
+        }
+        if(previous?.receipt){showReceipt(previous.receipt);return;}
+        message.textContent=previous?"Earlier request could not be confirmed. Retry uses the same request.":"Record a connection request for this project. It does not link or send an invitation.";
+        const action=button(panel,previous?"Retry same request":"Request invitation connection",async()=>{
+          if(!current())return "Request unavailable. Reopen the project.";
+          let intent=associationIntents.get(tupleKey);
+          if(intent?.receipt){showReceipt(intent.receipt);return "Request already recorded.";}
+          if(!confirm(intent?"Retry the same invitation connection request? No invitation will be sent.":"Record an invitation connection request for "+row.name+"? This will not link or send an invitation."))
+            return intent?"Retry cancelled. Earlier request remains unconfirmed.":"Request cancelled.";
+          if(!await available()||!current()){
+            if(current()){action.remove();message.textContent="Invitation connection request unavailable for this project.";}
+            return "Request unavailable. Refresh access.";
+          }
+          if(!intent){intent={key:crypto.randomUUID(),studioId};associationIntents.set(tupleKey,intent);}
+          try{
+            const response=await fetch("/api/project-association-requests",{
+              method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
+              headers:{"content-type":"application/json","x-studio-context":owner},
+              body:JSON.stringify({...tuple,intentKey:intent.key})
+            });
+            if([401,403,404].includes(response.status))throw Object.assign(Error("Access unavailable. Refresh the page."),{status:response.status});
+            if(!response.ok)throw Error("Request could not be confirmed.");
+            const receipt=await response.json();
+            if(!exact(receipt,["requestId","state","replayed","createdAt"])||!id(receipt.requestId)||
+              receipt.state!=="unlinked"||typeof receipt.replayed!=="boolean"||
+              !Number.isSafeInteger(receipt.createdAt)||receipt.createdAt<0||receipt.createdAt>8640000000000000||
+              response.status!==(receipt.replayed?200:201))throw Error("Request could not be confirmed.");
+            if(!current())return;
+            intent.receipt=receipt;showReceipt(receipt,true);
+            return "Request recorded as unlinked. This request did not send an invitation.";
+          }catch(error){
+            if([401,403,404].includes(error.status))throw error;
+            if(current()){
+              action.textContent="Retry same request";
+              message.textContent="Request could not be confirmed. Retry uses the same request.";
+              focusAfter(action);
+            }
+            return "Request could not be confirmed. Retry the same request.";
+          }
+        });
+      }
       async function load(more) {
         // A page cursor belongs to the applied search, not text being entered.
         if(more&&!appliedScope()){
@@ -518,7 +627,7 @@ function client() {
           if(row.stage){const stage=element(meta,"span",row.stage);stage.className="directory-stage";stage.dataset.stage=row.stage;}
           if(row.deadline)element(meta,"span","Deadline "+row.deadline);
         }
-        if (!items.length && !more){element(results,"p","No matching records.");element(results,"p","Try another search or open the gallery desk to create a client or project.").className="studio-hint";}
+        if (!items.length && !more){element(results,"p","No matching records.");element(results,"p",associationEngineering?"Try another search.":"Try another search or open the gallery desk to create a client or project.").className="studio-hint";}
         const loaded=results.querySelectorAll("[data-record-id]").length;
         count.textContent=loaded?loaded+" "+(loaded===1?"record":"records")+" loaded"+(next?" · more available":""):"";
         cursor = next;
@@ -533,9 +642,11 @@ function client() {
         searchButton.hidden = kind.value === "studio";
         resultPanel.hidden=kind.value==="studio";grid.dataset.profile=String(resultPanel.hidden);
         searchButton.disabled=!studio.value;
-        create.href="/desk/?"+new URLSearchParams({studio:studio.value,...(kind.value==="project"?{start:"project"}:{})});
-        create.textContent=kind.value==="project"?"Create a project":"Open gallery desk";
-        create.hidden=!studio.value;
+        if(create){
+          create.href="/desk/?"+new URLSearchParams({studio:studio.value,...(kind.value==="project"?{start:"project"}:{})});
+          create.textContent=kind.value==="project"?"Create a project":"Open gallery desk";
+          create.hidden=!studio.value;
+        }
         saveScope();
         if(!studio.value){resultPanel.hidden=false;grid.dataset.profile="false";element(results,"p","Choose a workspace to see your directory.");return;}
         if (kind.value === "studio") await edit(studio.value,true);
@@ -575,6 +686,7 @@ function client() {
   window.addEventListener("pagehide", () => {
     epoch++;
     actor = null;busy=false;dirtyCheck=()=>false;retry.disabled=false;
+    if(associationEngineering)clearAssociationIntents();
     root.replaceChildren();clearNavigation();
   });
   window.addEventListener("pageshow", start);
