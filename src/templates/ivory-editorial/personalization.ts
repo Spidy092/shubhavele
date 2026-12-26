@@ -1,4 +1,5 @@
 import { formatTime } from '../shared/details';
+import { pairedPublicCeremonyField, validatePublicCeremonyDateTime } from '../shared/public-ceremony-time';
 
 type Ceremony = { day: string; time: string; venue: string; dress: string; instant: string };
 type Edition = { first: string; second: string; events: Ceremony[] };
@@ -6,17 +7,8 @@ const zone = 'Asia/Kolkata';
 const fullDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone });
 const shortDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: zone });
 const headlineDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone });
-const dateKey = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: zone });
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : undefined;
 const initial = (text: string) => (graphemes ? [...graphemes.segment(text)][0]?.segment : Array.from(text)[0])?.toLocaleUpperCase() ?? '';
-
-function instantOf(day: string, time: string): string | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000') || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return;
-  const instant = `${day}T${time}:00+05:30`;
-  const parsed = new Date(instant);
-  if (!Number.isFinite(parsed.getTime()) || dateKey.format(parsed) !== day) return;
-  return instant;
-}
 
 /**
  * The existing v1 magazine is a fictional sample, not an owner/published draft.
@@ -71,13 +63,14 @@ export function wireEditorialPreview(root: HTMLElement) {
     const second = normalize(field('second'), 80, true);
     const events = schedule.map((_, index) => {
       const dayInput = field(`date-${index}`);
+      const timeInput = field(`time-${index}`);
       const day = dayInput.value;
-      const time = field(`time-${index}`).value;
-      const instant = instantOf(day, time);
-      if (!instant) dayInput.setCustomValidity('Enter a valid date and time in IST.');
+      const { time, instant, dayError, timeError } = validatePublicCeremonyDateTime(day, timeInput.value);
+      dayInput.setCustomValidity(dayError);
+      timeInput.setCustomValidity(timeError);
       const venue = normalize(field(`venue-${index}`), 160, true);
       const dress = normalize(field(`dress-${index}`), 100, false);
-      return instant && venue !== undefined && dress !== undefined ? { day, time, venue, dress, instant } : undefined;
+      return instant && time !== undefined && venue !== undefined && dress !== undefined ? { day, time, venue, dress, instant } : undefined;
     });
     if (!form!.reportValidity() || first === undefined || second === undefined || events.some(event => !event)) return;
     return { first, second, events: events as Ceremony[] };
@@ -161,7 +154,11 @@ export function wireEditorialPreview(root: HTMLElement) {
     dialog.close();
   });
   form.addEventListener('input', event => {
-    if (event.target instanceof HTMLInputElement) event.target.setCustomValidity('');
+    if (event.target instanceof HTMLInputElement) {
+      event.target.setCustomValidity('');
+      const paired = pairedPublicCeremonyField(event.target.name, schedule.length);
+      if (paired) field(paired).setCustomValidity('');
+    }
     error.hidden = true;
   });
   form.addEventListener('submit', event => {
