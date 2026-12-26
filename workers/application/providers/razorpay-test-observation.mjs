@@ -93,7 +93,11 @@ export function observeRazorpayTestOrder(pin,observation){
  const captures=payments.filter(p=>p.status==='captured');
  const outstanding=payments.some(p=>p.status==='created'||p.status==='authorized');
  if(order.status!=='paid'){
-  return captures.length||order.amount_paid!==0?review():{kind:'pending'};
+  // A failed attempt can later be authorized. No terminal evidence lives
+  // here. Only a coherent never-attempted order with no observed payments
+  // may remain pending for a separately authorized handoff.
+  return order.status==='created'&&order.amount_paid===0&&payments.length===0
+   ?{kind:'pending'}:review();
  }
  if(order.amount_paid!==pin.amountPaisa||order.amount_due!==0||captures.length!==1||outstanding)return review();
  return {kind:'capture_candidate',providerOrderId:pin.providerOrderId,providerPaymentId:captures[0].id};

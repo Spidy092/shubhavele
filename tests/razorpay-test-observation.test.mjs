@@ -52,7 +52,7 @@ test('immutable order and fetched payment response mismatches deny',()=>{
 });
 test('paid alone, pending or late authorized, partial capture and refund never yield a capture candidate',()=>{
  const open=order({status:'attempted',amount_paid:0,amount_due:p.amountPaisa});
- assert.deepEqual(observeRazorpayTestOrder(p,read(open,list(failed,authorized))),pending);
+ assert.deepEqual(observeRazorpayTestOrder(p,read(open,list(failed,authorized))),review);
  assert.deepEqual(observeRazorpayTestOrder(p,read(order({status:'created',amount_paid:0,amount_due:p.amountPaisa}),list())),pending);
  assert.deepEqual(observeRazorpayTestOrder(p,read(open,list(payment()))),review);
  assert.deepEqual(observeRazorpayTestOrder(p,read(order(),list())),review);
@@ -105,4 +105,18 @@ test('lost acknowledgement recovery rejects paid/due contradiction and partial n
  assert.deepEqual(recoverRazorpayTestOrder(unknown,recover(cases[3])),{kind:'order_candidate',providerOrderId:p.providerOrderId});
  assert.deepEqual(recoverRazorpayTestOrder(unknown,recover(order())),{kind:'order_candidate',providerOrderId:p.providerOrderId});
  for(const row of [cases[0],cases[1],cases[2],cases[4]])assert.deepEqual(recoverRazorpayTestOrder(unknown,recover(row)),invalid);
+});
+
+test('existing-order pending is only a coherent never-attempted order; unresolved or possibly late-authorizing attempts hold',()=>{
+ const neverAttempted=order({status:'created',amount_paid:0,amount_due:p.amountPaisa});
+ const attempted={...neverAttempted,status:'attempted'};
+ const createdPayment=payment({id:'pay_created01',status:'created',captured:false});
+ assert.deepEqual(observeRazorpayTestOrder(p,read(neverAttempted,list())),pending);
+ for(const [o,items] of [[attempted,list(authorized)],[attempted,list(createdPayment)],[attempted,list(failed)],
+  [attempted,list(failed,authorized)],[attempted,list()],[neverAttempted,list(authorized)],
+  [neverAttempted,list(createdPayment)],[neverAttempted,list(failed)]])
+  assert.deepEqual(observeRazorpayTestOrder(p,read(o,items)),review);
+ // A previous failed attempt cannot authorize another checkout, but the
+ // independently confirmed unique full capture remains its own candidate.
+ assert.deepEqual(observeRazorpayTestOrder(p,read(order(),list(failed,payment()))),candidate);
 });
