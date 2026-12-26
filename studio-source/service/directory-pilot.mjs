@@ -334,7 +334,10 @@ function client() {
       function clearEditor(){editing=null;dirtyCheck=()=>false;editor.replaceChildren();element(editor,"h2","Select a record");element(editor,"p","Open a project or client to review and edit its saved details.").className="studio-hint";}
       function rememberSelection(id=null){lastContext={actor,...scope,selectedId:id};}
       function saveScope(){scope={studio:studio.value,kind:kind.value,search:search.value,filter:filter.value};rememberSelection();}
-      function restoreScope(){if(!scope)return;studio.value=scope.studio;kind.value=scope.kind;search.value=scope.search;filter.value=scope.filter;}
+      function appliedScope(){return !!scope&&scope.studio===studio.value&&scope.kind===kind.value&&
+        scope.search===search.value&&scope.filter===filter.value;}
+      function clearPaginationHint(){results.querySelector("#pagination-scope-hint")?.remove();}
+      function restoreScope(){if(!scope)return;studio.value=scope.studio;kind.value=scope.kind;search.value=scope.search;filter.value=scope.filter;clearPaginationHint();}
       function clearSelection(){for(const button of results.querySelectorAll("[aria-current]"))button.removeAttribute("aria-current");}
 
       const base = () =>
@@ -462,14 +465,30 @@ function client() {
         };
       }
       async function load(more) {
+        // A page cursor belongs to the applied search, not text being entered.
+        if(more&&!appliedScope()){
+          const pager=results.querySelector("#next-records");
+          if(pager&&!results.querySelector("#pagination-scope-hint")){
+            const hint=document.createElement("p");
+            hint.id="pagination-scope-hint";hint.className="studio-hint";
+            hint.textContent="Apply your search first.";
+            pager.before(hint);
+          }
+          return "Search or filters changed. Select Search directory to apply them before loading more records.";
+        }
+        clearPaginationHint();
+        // Readback after a save can call load(false) without applying a search.
+        // The applied tuple, not current unsubmitted controls, owns this list.
+        if(!scope?.studio)throw Error("Choose a workspace to load directory records.");
+        const listPath="/api/directory/"+encodeURIComponent(scope.studio)+"/"+scope.kind;
         const params = new URLSearchParams({
-          q: search.value,
-          filter: kind.value === "project" ? filter.value : "",
+          q: scope.search,
+          filter: scope.kind === "project" ? scope.filter : "",
         });
         if (more && cursor) params.set("after", cursor);
         if(!more){results.replaceChildren(element(document.createDocumentFragment(),"p","Loading directory records…"));count.textContent="";}
         let page;
-        try{page=await request(base() + "?" + params)}catch(e){if(!more){results.replaceChildren();element(results,"p","Could not load records. Refresh access or retry the search.");}throw e;}
+        try{page=await request(listPath + "?" + params)}catch(e){if(!more){results.replaceChildren();element(results,"p","Could not load records. Refresh access or retry the search.");}throw e;}
         const {items,next}=page;
         if (ticket !== epoch) return;
         if (!more) results.replaceChildren();
@@ -529,6 +548,7 @@ function client() {
         return refresh(true);
       });
       kind.onchange=filter.onchange=()=>act(()=>refresh());
+      search.oninput=()=>{if(appliedScope())clearPaginationHint();};
       search.onkeydown = (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
