@@ -27,3 +27,16 @@ test('frozen inventory, review disclaimer and earlier keyboard focus semantics r
  once(sa06,'role="region" tabindex="0" aria-labelledby="sa06-studio-table-heading"');
  once(source,'#studio-queue .table:focus-visible{outline:2px solid var(--accent);outline-offset:2px}');
 });
+
+test('only the two adjacent policy notes that overflowed can wrap long words',()=>{
+ const rule='#template-review .work > .intro + .intro,#privacy-media .work > .intro + .intro{overflow-wrap:anywhere}';
+ once(source,rule);
+ for(const [id,first,second] of [
+  ['template-review','Separate permission for read, submit, review, release request, and retirement request. Request ≠ actual release.','Retirement is intended to remove a design from new selection only. Existing owned drafts, paid invitations, saved/published version pins and their stable URLs must remain compatible.'],
+  ['privacy-media','Event/tenant access, original assets, retention and approved model/rights checks. No real face processing until approved.','Optional writing, translation and design suggestions (REQ-082): customer review required; separate from face matching. Configuration/availability unverified.']
+ ]) {
+  const scoped=section(id);
+  once(scoped,'<p class="intro">'+first+'</p><p class="intro">'+second+'</p>');
+  assert.equal([...scoped.matchAll(/<p class="intro">[^<]*<\/p><p class="intro">/g)].length,1,id);
+ }
+});
