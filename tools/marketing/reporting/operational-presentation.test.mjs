@@ -41,6 +41,7 @@ test('all-unavailable rehearsal uses relative root text sizing and wrapping',()=
  assert.match(html,/:root\{color-scheme:light;font:100%\/1\.5 system-ui,sans-serif;background:#f6f2eb;color:#221b19\}/);
  assert.doesNotMatch(html,/:root\{[^}]*font:\d+px/);
  assert.match(html,/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,180px\),1fr\)\)/);
+ assert.match(html,/h1,h2,h3\{line-height:1\.2;overflow-wrap:anywhere\}/);
  assert.match(html,/dt\{overflow-wrap:anywhere\}/);
  assert.match(html,/dd\{[^}]*overflow-wrap:anywhere\}/);
  assert.equal((html.match(/Counts unavailable, not zero\./g)||[]).length,2);
