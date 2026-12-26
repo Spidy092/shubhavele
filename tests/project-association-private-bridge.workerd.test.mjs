@@ -26,7 +26,7 @@ async function apply(db,path){
  }
  assert.equal(statement,'');
 }
-async function fixture(t,{studioEnabled=true,appEnabled=true,binding=true}={}){
+async function fixture(t,{studioEnabled=true,appEnabled=true,binding=true,associationSchema=true}={}){
  const appVars={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),
   ...(appEnabled?{APP_PROJECT_ASSOCIATION_LOCAL:'enabled'}:{})};
@@ -45,7 +45,7 @@ async function fixture(t,{studioEnabled=true,appEnabled=true,binding=true}={}){
  t.after(async()=>{await m.dispose();assert.deepEqual(outbound,[]);});
  const appDB=await m.getD1Database('DB','app'),studioDB=await m.getD1Database('DB','studio');
  const app=await m.getWorker('app'),studio=await m.getWorker('studio');
- for(const file of ['migrations/0001_auth.sql','migrations/0002_invitations.sql','optional-migrations/project-invitation-associations/0001.sql'])
+ for(const file of ['migrations/0001_auth.sql','migrations/0002_invitations.sql',...(associationSchema?['optional-migrations/project-invitation-associations/0001.sql']:[])])
   await apply(appDB,'workers/application/'+file);
  // Actual inert core metadata only; no activation/role operation.
  const core=await readFile(new URL('../studio-source/service/migrations/0001_photo_studio.sql',import.meta.url),'utf8');
@@ -118,4 +118,39 @@ test('local gates or named binding absent, no request stored',{timeout:120000},a
  const f=await fixture(t,{appEnabled:false}),owner=await f.verifiedAccount('request-off-owner');
  await f.seed(owner.id);assert.equal((await f.request(owner.cookie)).status,409);
  assert.deepEqual(await f.requests(),[]);assert.deepEqual(await f.events(),[]);
+});
+
+const capability=path+'/capability';
+const search=new URLSearchParams({studioId:tuple.studioId,clientId:tuple.clientId,projectId:tuple.projectId});
+const target=capability+'?'+search;
+const ctx=owner=>({'x-studio-context':encodeURIComponent(owner.id)});
+test('read-only capability reports only verified current tuple and actual local app gate',{timeout:120000},async t=>{
+ const f=await fixture(t),owner=await f.verifiedAccount('capability-owner'),other=await f.verifiedAccount('capability-other');
+ await f.seed(owner.id);const before=await f.studioRecords();
+ const get=(url=target,cookie=owner.cookie,headers=ctx(owner))=>f.studioCall(url,{cookie,headers});
+ const positive=await get();assert.equal(positive.status,200);assert.match(positive.headers.get('cache-control')||'',/no-store/);
+ assert.deepEqual(await f.json(positive,200),{requestAvailable:true});
+ assert.equal((await f.studioCall(target)).status,401);
+ assert.equal((await get(target,other.cookie,ctx(other))).status,404);
+ assert.equal((await get(target,owner.cookie,{})).status,404);
+ assert.equal((await get(target,owner.cookie,ctx(other))).status,403);
+ // Existing identity binding rejects an explicit conflicting Origin before the pilot.
+ assert.equal((await get(target,owner.cookie,{...ctx(owner),origin:'https://other.example.invalid'})).status,403);
+ assert.equal((await get(target+'&studioId='+tuple.studioId)).status,404);
+ assert.equal((await get(target+'&actor='+owner.id)).status,404);
+ assert.equal((await get(capability+'?studioId='+tuple.studioId+'&projectId='+tuple.projectId)).status,404);
+ assert.equal((await get(capability+'?'+new URLSearchParams({...Object.fromEntries(search),clientId:'fictional-other-client'}))).status,404);
+ assert.equal((await f.studioCall(target,{cookie:owner.cookie,headers:ctx(owner),method:'POST',data:tuple})).status,404);
+ assert.equal((await f.appCall(target,{cookie:owner.cookie,headers:ctx(owner)})).status,404);
+ assert.deepEqual(await f.requests(),[]);assert.deepEqual(await f.events(),[]);
+ assert.deepEqual(await f.studioRecords(),before);
+ assert.equal((await f.appDB.prepare('SELECT count(*) AS n FROM invitations').first()).n,0);
+});
+test('read-only capability fails closed when app gate, named binding or canonical request schema is absent',{timeout:120000},async t=>{
+ for(const options of [{studioEnabled:false},{binding:false},{appEnabled:false},{associationSchema:false}]){
+  const f=await fixture(t,options),owner=await f.verifiedAccount('capability-off-owner');await f.seed(owner.id);
+  assert.equal((await f.studioCall(target,{cookie:owner.cookie,headers:ctx(owner)})).status,404);
+  if(options.associationSchema!==false){assert.deepEqual(await f.requests(),[]);assert.deepEqual(await f.events(),[]);}
+  assert.equal((await f.appDB.prepare('SELECT count(*) AS n FROM invitations').first()).n,0);
+ }
 });

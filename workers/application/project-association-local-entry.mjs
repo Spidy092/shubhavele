@@ -18,6 +18,16 @@ export class StudioProjectAssociationEntrypoint extends WorkerEntrypoint {
  // The configured private Studio caller derives its actor & fresh tuple
  // through the existing verified session and current directory reader.
  // No browser actor, public fetch route, or authority can be inferred here.
+ // Pure observation of this engineering gate and the request storage shape.
+ // No request rows, actor, permission, or a promise of future write success.
+ async observeUnlinkedProjectInvitationRequestAvailability(){
+  if(!isLocal(this.env)||!this.env.DB)return unavailable();
+  try{
+   const result=await this.env.DB.prepare(`SELECT id,studio_id,client_id,project_id,intent_key,
+    requested_by,scope_observed_at,created_at FROM project_invitation_requests LIMIT 0`).all();
+   return result?.success===true?{ok:true,available:true}:unavailable();
+  }catch{return unavailable();}
+ }
  async requestUnlinkedProjectInvitationAssociation(input){
   if(!isLocal(this.env)||!this.env.DB)return unavailable();
   try{
