@@ -50,6 +50,8 @@ test('AT-F01 V4 mixed-script text remains exact through native save reload and i
  const signed=await post('/api/auth/sign-in/email',{email,password});
  const cookie=signed.headers.getSetCookie().find(h=>h.startsWith('__Secure-better-auth.session_token=')).split(';')[0];
  await json(signed,200);
+ const owner=(await json(await app.fetch(origin+'/api/auth/get-session',{headers:{cookie}}),200)).user;
+ assert.equal(owner.emailVerified,true);assert.equal(typeof owner.id,'string');assert.ok(owner.id);
  const blank=await json(await post('/api/invitations',{templateId:'classic-ivory'},cookie),201);
  const api='/api/invitations/'+blank.id;
  const currentSeed=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
@@ -73,6 +75,8 @@ test('AT-F01 V4 mixed-script text remains exact through native save reload and i
    }
    if(req.method()==='PUT')writes.push(req.postDataJSON());
    const headers={cookie,origin},type=req.headers()['content-type'];if(type)headers['content-type']=type;
+   const invitationContext=req.headers()['x-invitation-context'];
+   if(invitationContext!==undefined)headers['x-invitation-context']=invitationContext;
    const response=await app.fetch(req.url(),{method:req.method(),headers,redirect:'manual',body:req.postDataBuffer()||undefined});
    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   }
@@ -81,8 +85,24 @@ test('AT-F01 V4 mixed-script text remains exact through native save reload and i
   try{if((await stat(file)).isDirectory())file=resolve(file,'index.html');return route.fulfill({path:file});}
   catch{return route.fulfill({status:404,body:'Not present in existing static fixture'});}
  });
- await page.goto(origin+'/app/?invitation='+blank.id);
- await expect(page.getByRole('heading',{name:'Edit invitation'})).toBeVisible();
+ // Document navigation is not completion of the actual customer editor's
+ // asynchronous list and selected-detail reads. Observe both genuine native
+ // responses and the visible editor, never fabricate a saved/list receipt.
+ const ready=async(navigate,expected)=>{
+  const match=path=>r=>new URL(r.url()).pathname===path&&r.request().method()==='GET';
+  const [listResponse,detailResponse]=await Promise.all([
+   page.waitForResponse(match('/api/invitations')),page.waitForResponse(match(api)),navigate()
+  ]);
+  assert.equal(await listResponse.request().headerValue('x-invitation-context'),encodeURIComponent(owner.id));
+  assert.equal(listResponse.status(),200);const list=await listResponse.json();
+  assert.equal(list.ownerId,owner.id);const item=list.invitations.find(x=>x.id===blank.id);
+  assert.ok(item);assert.equal(item.version,expected.version);assert.deepEqual(item.draft,expected.draft);
+  assert.equal(detailResponse.status(),200);const detail=await detailResponse.json();
+  assert.equal(detail.id,blank.id);assert.equal(detail.version,expected.version);assert.deepEqual(detail.draft,expected.draft);
+  await expect(page.getByRole('heading',{name:'Edit invitation'})).toBeVisible();
+  t.diagnostic('Actual native list receipt and exact selected detail/editor ready at draft version '+expected.version);
+ };
+ await ready(()=>page.goto(origin+'/app/?invitation='+blank.id),currentSeed);
  // Deliberately preserve decomposed Latin e+acute and Kannada combining
  // sequences. Synthetic labels only; no translation/locale claim.
  const mixed='ಕನ್ನಡ ಸಂಭ್ರಮ Cafe\u0301';
@@ -116,7 +136,7 @@ test('AT-F01 V4 mixed-script text remains exact through native save reload and i
  const saved=await readDraft();verify(saved);assert.ok(saved.version>currentSeed.version);
  const stored=await db.prepare('SELECT draft_version AS version,draft FROM invitations WHERE id=?').bind(blank.id).first();
  assert.equal(stored.version,saved.version);assert.deepEqual(JSON.parse(stored.draft),saved.draft);
- await page.reload();
+ await ready(()=>page.reload(),saved);
  for(const [name,field] of Object.entries(fields))await expect(field).toHaveValue(values[name]);
  assert.deepEqual(await readDraft(),saved);assert.ok(writes.length>0);
  // Actual private HTML is rendered inertly at four widths in an isolated
