@@ -281,6 +281,10 @@ function client(eventFields,rateFields){
       return peak===reportedPeak?windows:null;
     }
     if(!Number.isSafeInteger(result.validFrom)||!Number.isSafeInteger(result.validUntil)||result.validFrom>Date.now()||result.validUntil<=Date.now()||typeof result.source!=="string"||typeof result.overage!=="string"||result.spendAuthorized!==false||!Number.isSafeInteger(result.totalMicros)||result.totalMicros<0||!Number.isSafeInteger(result.units?.gatewaySlots)||!/^[A-Z]{3}$/.test(result.currency)||!result.costs||!result.units||Object.keys(rateFields).some(key=>!Number.isSafeInteger(result.costs[key])||result.costs[key]<0||!Number.isFinite(result.units[key])||result.units[key]<0))throw Error("Estimate response could not be verified.");
+    // The displayed breakdown must reconcile exactly to the server total.
+    // Individual validated safe integer amounts may overflow when summed.
+    const reconciledTotal=Object.keys(rateFields).reduce((sum,key)=>sum+BigInt(result.costs[key]),0n);
+    if(reconciledTotal!==BigInt(result.totalMicros))throw Error("Estimate response could not be verified.");
     empty("");output.replaceChildren();el(output,"p","Server-calculated planning estimate","eyebrow");
     const total=el(output,"h3","Estimated total "+result.currency+" "+decimal(result.totalMicros),"total");total.tabIndex=-1;
     const grid=el(output,"div",undefined,"metric-grid");
