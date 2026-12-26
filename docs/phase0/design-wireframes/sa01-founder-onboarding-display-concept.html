@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Founder onboarding — display concept</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.55 system-ui, -apple-system, sans-serif;
+      --paper: #f6f2eb;
+      --surface: #fffcf7;
+      --ink: #221b19;
+      --muted: #655951;
+      --accent: #7a2335;
+      --line: #b6a99a;
+      --pending-bg: #fff1d5;
+      --pending-ink: #75430e;
+      --complete-bg: #e4f4e8;
+      --complete-ink: #15563b;
+      --unavailable-bg: #f1eaf0;
+      --unavailable-ink: #5d4b61;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    main { width: min(100%, 60rem); margin-inline: auto; padding: clamp(1rem, 4vw, 2.5rem); }
+    h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
+    h1 { font: 600 clamp(2rem, 5vw, 3.25rem)/1.12 Georgia, serif; letter-spacing: -.025em; }
+    h2 { font: 600 clamp(1.5rem, 3vw, 2rem)/1.2 Georgia, serif; }
+    h3 { font-size: 1.1rem; line-height: 1.35; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; text-transform: uppercase; letter-spacing: .07em; }
+    .header { display: grid; gap: .65rem; margin-bottom: 1.6rem; }
+    .lede, .muted { color: var(--muted); max-width: 68ch; }
+    section { min-width: 0; }
+    .current { background: var(--surface); border: 1px solid var(--line); border-inline-start: .35rem solid var(--accent); border-radius: .8rem; padding: clamp(1rem, 3vw, 1.6rem); display: grid; gap: .75rem; }
+    .current .eyebrow { color: var(--accent); }
+    .future { margin-top: 2rem; display: grid; gap: .8rem; }
+    .status { display: inline-block; justify-self: start; align-self: flex-start; width: fit-content; max-width: 100%; padding: .35rem .7rem; border-radius: .55rem; font-size: .82rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+    .status.pending { color: var(--pending-ink); background: var(--pending-bg); }
+    .status.complete { color: var(--complete-ink); background: var(--complete-bg); }
+    .status.unavailable { color: var(--unavailable-ink); background: var(--unavailable-bg); }
+    .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.2rem; padding-inline-start: 1.5rem; margin: .3rem 0 0; }
+    .steps > li { min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: .7rem; padding: clamp(.85rem, 2vw, 1.2rem); }
+    .steps > li::marker { color: var(--accent); font-weight: 750; }
+    .step-content { min-width: 0; display: grid; gap: .55rem; }
+    .step-content p { color: var(--muted); }
+    .boundary { display: grid; gap: .45rem; margin-top: 1.6rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+    .boundary h2 { font-size: 1.2rem; }
+    @media (max-width: 48rem) {
+      .steps { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 30rem) {
+      main { padding-inline: 8px; }
+      .current, .steps > li { padding-inline: 12px; }
+      .steps { padding-inline-start: 1rem; }
+      .status { padding-inline: .35rem; }
+      h1, h2, h3, .status { hyphens: auto; }
+      h1, h2, h3 { text-wrap: balance; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="header">
+      <p class="eyebrow">Shubhavele · Design concept</p>
+      <h1>Founder onboarding</h1>
+      <p class="lede">A display-only specimen for a clearer experience. Not connected to the application; no account, setup or access is changed here.</p>
+    </header>
+
+    <section class="current" aria-labelledby="current-heading">
+      <p class="eyebrow">Current reported screen</p>
+      <h2 id="current-heading">Setup not yet approved</h2>
+      <span class="status pending">Reported status: pending</span>
+      <p>Personal enrollment has not been confirmed. The current report is a pending setup state, not a successful enrollment or an Admin-readiness confirmation.</p>
+      <p class="muted">This specimen does not check the live application. The approved personal process must be completed separately.</p>
+    </section>
+
+    <section class="future" aria-labelledby="future-heading">
+      <p class="eyebrow">Future experience · illustration only</p>
+      <h2 id="future-heading">A simpler sequence</h2>
+      <p class="lede">These sample cards illustrate how clear progress labels could appear. They do not report the founder's actual progress.</p>
+      <ol class="steps">
+        <li><div class="step-content">
+          <h3>Sign in</h3>
+          <span class="status complete">Example state: complete</span>
+          <p>A completed sign-in would be clearly distinguishable from a step still waiting. No real sign-in is confirmed here.</p>
+        </div></li>
+        <li><div class="step-content">
+          <h3>Personal authenticator setup</h3>
+          <span class="status pending">Example state: pending</span>
+          <p>Show a clear status while personal setup is waiting. This specimen has no setup action or interactive controls.</p>
+        </div></li>
+        <li><div class="step-content">
+          <h3>Confirmation</h3>
+          <span class="status pending">Example state: not yet checked</span>
+          <p>Confirmation should be explicit rather than assumed. A verified result, when available, would have its own completion label.</p>
+        </div></li>
+        <li><div class="step-content">
+          <h3>Super Admin continuation</h3>
+          <span class="status unavailable">Example state: unavailable</span>
+          <p>Continuation remains unavailable until the appropriate separate checks and approval are confirmed. This card grants no access.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="boundary" aria-labelledby="boundary-heading">
+      <h2 id="boundary-heading">What this concept does not establish</h2>
+      <p class="muted">A design preference or ordinary sign-in is not confirmation of completed personal setup or approved Super Admin access. No current completion, readiness or availability is inferred from the illustrative cards.</p>
+    </section>
+  </main>
+</body>
+</html>
