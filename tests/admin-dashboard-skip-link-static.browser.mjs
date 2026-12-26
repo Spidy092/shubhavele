@@ -8,10 +8,12 @@ const src=readFileSync(new URL('../workers/application/admin-dashboard.mjs',impo
 const css=/^const css=`\n([\s\S]*?)\n`;/m.exec(src)?.[1];
 const skip=src.match(/<a class="skip" href="#dashboard-main">[^<]+<\/a>/)?.[0];
 const main=src.match(/<main class="shell" id="dashboard-main" tabindex="-1">/)?.[0];
-assert.ok(css&&skip&&main);
+const intro=src.match(/<header class="intro"><div><p class="kicker">([^<]+)<\/p><h1>([^<]+)<\/h1><p>([^<]+)<\/p><\/div><div class="intro-actions"><a class="button" href="[^"]*">([^<]+)<\/a><\/div><\/header>/);
+assert.ok(css&&skip&&main&&intro);
+assert.equal(intro[2],'Super Admin');
 assert.doesNotMatch(css,/@import|url\s*\(|\$\{|<\/style|<script/i);
 
-const html='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'\nhtml{font-size:200% !important}</style></head><body>'+skip+'<header class="mast"><div class="shell"><a class="brand" href="#fixture-brand" id="fixture-brand">Fixture site</a><nav class="nav" aria-label="Fixture navigation"><a href="#fixture-overview" id="fixture-overview" aria-current="page">Overview</a><a href="#fixture-other" id="fixture-other">Other section</a></nav></div></header>'+main+'<header class="intro"><div><p class="kicker">Fictional sample</p><h1>Operational overview</h1><p>Static keyboard fixture only.</p></div><div class="intro-actions"><a class="button" id="fixture-first-action" href="#fixture-end">First fixture action</a></div></header><section id="fixture-end"><h2>Fixture details</h2><a href="#fixture-middle">Next fixture action</a></section><section id="fixture-middle"><h2>Another fixture section</h2></section></main></body></html>';
+const html='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'\nhtml{font-size:200% !important}</style></head><body>'+skip+'<header class="mast"><div class="shell"><a class="brand" href="#fixture-brand" id="fixture-brand">Fixture site</a><nav class="nav" aria-label="Fixture navigation"><a href="#fixture-overview" id="fixture-overview" aria-current="page">Overview</a><a href="#fixture-other" id="fixture-other">Other section</a></nav></div></header>'+main+'<header class="intro"><div><p class="kicker">'+intro[1]+'</p><h1>'+intro[2]+'</h1><p>'+intro[3]+'</p></div><div class="intro-actions"><a class="button" id="fixture-first-action" href="#fixture-end">'+intro[4]+'</a></div></header><section id="fixture-end"><h2>Fixture details</h2><a href="#fixture-middle">Next fixture action</a></section><section id="fixture-middle"><h2>Another fixture section</h2></section></main></body></html>';
 
 test('static fixture contains only unique, resolvable internal fragments and display CSS',()=>{
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
