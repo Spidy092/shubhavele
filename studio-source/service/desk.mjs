@@ -1246,9 +1246,9 @@ function studioOffice() {
         fields.ends.value = wall(row.ends,fields.timeZone.value);
         form(
           editor,
-          '<label>Cancellation reason<input name="reason" required maxlength="500"></label><button>Cancel booking</button>',
+          '<label>Cancellation reason<input name="reason" required maxlength="500"></label><p id="booking-cancel-saved-revision-hint" class="studio-hint">Cancellation uses the last saved booking. Unsaved ceremony edits will not be saved. Recorded availability is released; saved time, crew, terms and external deposit reference remain in history. No payment is collected or refunded.</p><button aria-describedby="booking-cancel-saved-revision-hint">Cancel booking</button>',
           async (data) => {
-            if (!confirm("Cancel this booking and release the crew?")) return;
+            if (!confirm("Cancel the last saved booking and release its recorded availability? Unsaved ceremony edits will not be saved. Saved time, crew, terms and external deposit reference remain in history. No payment is collected or refunded.")) return;
             const saved=await saveBooking({
               ...data,
               state: "cancelled",
