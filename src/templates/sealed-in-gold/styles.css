@@ -1270,6 +1270,10 @@ html.js .sig-rv.in {
   color: var(--crimson);
 }
 
+html:not(.js) .sig [data-wish-form] {
+  display: none !important;
+}
+
 .sig-wish-form {
   margin-top: 20px;
   padding: 20px 18px;

@@ -1280,6 +1280,10 @@ html.js .td-rv.in {
   color: var(--terra-text);
 }
 
+html:not(.js) .td [data-wish-form] {
+  display: none !important;
+}
+
 .td-wish-form {
   margin-top: 20px;
   padding: 20px 18px;

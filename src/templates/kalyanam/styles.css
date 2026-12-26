@@ -1149,6 +1149,10 @@ html.js .ky-bloom-stage:not(.is-bloomed) .ky-bloom-art img {
 }
 
 /* ---------- Forms (Wishes, RSVP, Edit) ---------- */
+html:not(.js) .ky [data-wish-form] {
+  display: none !important;
+}
+
 .ky-form {
   display: grid;
   gap: var(--space-4);
