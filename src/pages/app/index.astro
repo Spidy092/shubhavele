@@ -354,6 +354,41 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               </div>
             </section>
           </section>
+          <section class="studio-card" id="customer-registration-panel" aria-labelledby="customer-registration-heading" hidden>
+            <h2 id="customer-registration-heading">Private registration drafts</h2>
+            <p class="studio-small">Prepare separate named event drafts. Registration is disabled: no guest enrolment, tickets, charges or admission. Nothing here is imported from RSVP or ceremonies.</p>
+            <p id="registration-drafts-status" class="studio-small" role="status"></p>
+            <div class="studio-actions">
+              <button id="registration-drafts-open" class="studio-button" type="button">Show registration drafts</button>
+              <button id="registration-check-create" class="studio-button" type="button" hidden>Check original create receipt</button>
+              <button id="registration-retry-create" class="studio-button" type="button" hidden>Retry same create attempt</button>
+              <button id="registration-open-confirmed" class="studio-button studio-primary" type="button" hidden>Open confirmed draft</button>
+            </div>
+            <div id="registration-drafts-content" class="studio-form" hidden>
+              <p id="registration-list-limits" class="studio-small"></p>
+              <ul id="registration-drafts-list" class="studio-link-list"></ul>
+              <label>New registration name<input id="registration-name-create" type="text" autocomplete="off" /></label>
+              <button id="registration-create" class="studio-button studio-primary" type="button">Create named draft</button>
+              <section id="registration-detail" class="studio-form" aria-labelledby="registration-detail-heading" hidden>
+                <h3 id="registration-detail-heading" tabindex="-1"></h3>
+                <p class="studio-small">Registration disabled</p>
+                <label>Registration name<input id="registration-name-edit" type="text" autocomplete="off" /></label>
+                <button id="registration-name-save" class="studio-button" type="button">Save name</button>
+                <p id="registration-terms-limits" class="studio-small"></p>
+                <p id="registration-fees" class="studio-small"></p>
+                <p id="registration-saved-terms" class="studio-small"></p>
+                <label><span id="registration-price-label">Ticket price</span><input id="registration-price" type="text" inputmode="decimal" /></label>
+                <label>Capacity<input id="registration-capacity" type="text" inputmode="numeric" /></label>
+                <label>Registration deadline (UTC)<input id="registration-deadline" type="datetime-local" step="0.001" /></label>
+                <p class="studio-small">Enter the date and time in UTC. No deadline is selected automatically.</p>
+                <div class="studio-actions">
+                  <button id="registration-terms-save" class="studio-button studio-primary" type="button">Save draft terms</button>
+                  <button id="registration-check" class="studio-button" type="button">Check saved draft</button>
+                  <button id="registration-discard" class="studio-button" type="button" hidden>Discard staged changes</button>
+                </div>
+              </section>
+            </div>
+          </section>
           <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
             <h2 id="owner-ceremony-title">Ceremonies</h2>
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>

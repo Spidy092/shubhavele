@@ -11,6 +11,8 @@ import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
 import { CUSTOMER_PLANNING_MODULES, customerPlanningLocalEnabled, readCustomerPlanningCapabilities, readCustomerPlanning, writeCustomerPlanning } from './customer-planning.mjs';
+import { eventRegistrationDraftLocalEnabled, readEventRegistrationDraft, saveEventRegistrationDraft } from './event-registration-drafts.mjs';
+import { readNamedRegistrationCapabilities, listNamedRegistrations, createNamedRegistration, renameNamedRegistration, readNamedRegistrationReceipt } from './event-registration-names.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
@@ -426,11 +428,11 @@ function primaryHostFence(request,env){
  if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
  return asJSON({error:'not_available_on_this_host'},404);
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={}){
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={}){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
  // Trusted local TEST transport is usable only on the actual configured origin.
- if(url.origin!==env.APP_ORIGIN){paymentOptions={};planningOptions={};}
+ if(url.origin!==env.APP_ORIGIN){paymentOptions={};planningOptions={};registrationOptions={};}
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
@@ -669,6 +671,69 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   return asJSON(await writeCustomerPlanning(env,{...scope,action:input.action,version:input.version,configRef:input.configRef,
    ...(input.action==='select'?{selected:input.selected}:{items:input.items})}));
  }
+ // Stable private named registration identities; never infer from a title,
+ // ceremony, date or guest record. The browser sees a name, not a raw key.
+ const namedRegistrationPath=path.match(new RegExp('^/api/invitations/('+ID+')/registration-drafts(?:/(receipt|('+ID+')/name))?$'));
+ if(namedRegistrationPath){
+  if(!eventRegistrationDraftLocalEnabled(env,request)||typeof registrationOptions.readPolicy!=='function'||!['GET','POST'].includes(method))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const row=await ownInvitation(env,namedRegistrationPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(row.draft)))return missing();
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:registrationOptions.readPolicy};
+  if(namedRegistrationPath[2]==='receipt'){
+   const intents=url.searchParams.getAll('createIntentId');
+   if(method!=='GET'||url.searchParams.size!==1||intents.length!==1||!createIntentPattern.test(intents[0]))return missing();
+   return asJSON(await readNamedRegistrationReceipt(env,{...scope,createIntentId:intents[0]}));
+  }
+  if(url.search)return missing();
+  if(method==='GET'&&!namedRegistrationPath[3])return asJSON(await listNamedRegistrations(env,scope));
+  if(method!=='POST')return missing();
+  const input=await json(request),rename=!!namedRegistrationPath[3];
+  if(Object.keys(input).sort().join(',')!==(rename?'configRef,expectedNameVersion,expectedOwnerId,name':'configRef,createIntentId,expectedOwnerId,name')||
+     typeof input.name!=='string'||typeof input.expectedOwnerId!=='string'||typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef))fail(400,'invalid_registration_name_request');
+  if(input.expectedOwnerId!==owner)fail(409,'registration_draft_account_changed');
+  if(rename){
+   if(!Number.isSafeInteger(input.expectedNameVersion)||input.expectedNameVersion<1)fail(400,'invalid_registration_name_request');
+   return asJSON(await renameNamedRegistration(env,{...scope,registrationId:namedRegistrationPath[3],name:input.name,configRef:input.configRef,expectedNameVersion:input.expectedNameVersion}));
+  }
+  if(typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId))fail(400,'invalid_registration_name_request');
+  try{
+   const receipt=await createNamedRegistration(env,{...scope,name:input.name,configRef:input.configRef,createIntentId:input.createIntentId});
+   return asJSON(receipt,receipt.replayed?200:201);
+  }catch(error){
+   // Only a definite non-writing create invocation under current verified
+   // scope can supply this narrow receipt; all ambiguous errors stay generic.
+   if(error?.noWrite===true&&error.createIntentId===input.createIntentId&&
+      (error.status===400&&error.code==='invalid_registration_name'||error.status===409&&['registration_draft_configuration_changed','registration_name_duplicate','registration_name_capacity_unavailable'].includes(error.code)))
+    return asJSON({error:error.code,noWrite:true,createIntentId:input.createIntentId},error.status);
+   throw error;
+  }
+ }
+ // Private organizer draft authoring only. No available offer, guest
+ // registration, checkout, payment, admission or seller authority.
+ const registrationPath=path.match(new RegExp('^/api/invitations/('+ID+')/registration-draft/('+ID+')$'));
+ if(registrationPath){
+  if(!eventRegistrationDraftLocalEnabled(env,request)||typeof registrationOptions.readPolicy!=='function'||!['GET','POST'].includes(method)||url.search)return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const registrationRow=await ownInvitation(env,registrationPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(registrationRow.draft)))return missing();
+  let input;
+  if(method==='POST'){
+   input=await json(request);
+   if(Object.keys(input).sort().join(',')!=='capacity,configRef,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor'||
+      typeof input.expectedOwnerId!=='string'||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0||
+      typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef)||
+      !Number.isSafeInteger(input.ticketMinor)||!Number.isSafeInteger(input.capacity)||!Number.isSafeInteger(input.registrationDeadlineMs))fail(400,'invalid_registration_draft_request');
+   if(input.expectedOwnerId!==owner)fail(409,'registration_draft_account_changed');
+  }
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:registrationRow.id,eventKey:registrationPath[2],readPolicy:registrationOptions.readPolicy,namedRegistration:true};
+  if(method==='GET')return asJSON(await readEventRegistrationDraft(env,scope));
+  return asJSON(await saveEventRegistrationDraft(env,{...scope,configRef:input.configRef,expectedVersion:input.expectedVersion,ticketMinor:input.ticketMinor,capacity:input.capacity,registrationDeadlineMs:input.registrationDeadlineMs}));
+ }
  // Explicit exact current formal review is a private owner action, not an
  // approval grant, guest preview, purchase, publication or frozen receipt.
  const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
@@ -743,6 +808,15 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     const capabilities=await readCustomerPlanningCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:planningOptions.readPolicy});
     if(CUSTOMER_PLANNING_MODULES.some(module=>capabilities.modules[module]?.available===true))dto.planning=capabilities;
    }catch{/* Optional capability unavailable; existing owned detail is unchanged. */}
+  }
+  // No event key or stored draft data in this optional capability.
+  if(method==='GET'&&identity.emailVerified===true&&!isFormalV8DraftReference(dto.draft)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&eventRegistrationDraftLocalEnabled(env,request)&&typeof registrationOptions.readPolicy==='function'){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const capability=await readNamedRegistrationCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:registrationOptions.readPolicy});
+    if(capability.available===true&&capability.registrationEnabled===false)dto.registrationDraft=capability;
+   }catch{/* The existing owned detail and other capabilities are unchanged. */}
   }
   return asJSON(dto);
  }
@@ -870,7 +944,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
 }
 export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
-  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},{readPolicy:adapter.customerPlanningReadPolicy});}
+  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},{readPolicy:adapter.customerPlanningReadPolicy},{readPolicy:adapter.eventRegistrationDraftReadPolicy});}
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){

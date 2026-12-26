@@ -1,7 +1,8 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
 import { createDesignCopyController } from './design-copy.js';
 import { createCustomerPlanningController } from './customer-planning.js';
-let designCopyUI=null,planningUI=null;
+import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
+let designCopyUI=null,planningUI=null,registrationUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
@@ -594,14 +595,14 @@ function maskCustomerScope() {
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
-  designCopyUI?.render();planningUI?.render();
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
     if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
   }
   show($('customer-scope-check'),false);
-  designCopyUI?.render();planningUI?.render();
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
@@ -863,7 +864,7 @@ async function openDashboardInvitation(id,{reload=false}={}){
   if(!reload&&state.inv?.id===id){
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
-    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;planningUI?.render();}
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;planningUI?.render();registrationUI?.render();}
     inviteOpenState=null;renderInviteOpenState();return;
   }
   const expectedPick=state.choosing+1;
@@ -1015,13 +1016,14 @@ function renderFormalAvailability() {
   show($('private-preview-controls'),!candidate||editable);
   renderFormalReview();
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null}={}){
   if(state.uploading){tell('status','Wait for the image upload to finish.');return false;}
   if(!force&&!reload&&state.inv?.id===id&&!order)return true;
   if(!formalGuard({write:false}))return false;
+  if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
   if(planningUI&&!planningUI.guardNavigation())return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
-  designCopyUI?.render();planningUI?.render();
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
   document.addEventListener('focusin',watchFocus);
@@ -1037,7 +1039,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     // replace a newer version acknowledged while the read was in flight.
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
-    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick};
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
     publishingReturn=null;
     renderReturnedPublishingShortcut();
     setCheckoutPhoneError();
@@ -1069,6 +1071,7 @@ async function createInvite(event) {
   let pending=pendingCreate(owner), firstSend=false, firstNoWrite=false, postError=null;
   const templateId=pending?.templateId||plain(getForm(event.currentTarget).templateId);
   if(!pending&&!state.templates.some(t=>t.id===templateId))return;
+  const registrationLeave=registrationUI?.prepareLeave();if(registrationLeave===false)return;
   if(planningUI&&!planningUI.guardNavigation())return;
   const createFocused=document.activeElement===$('create-submit');
   createInFlight=true;createNotice='Checking this draft attempt…';clearNotices();renderTemplateSelect();
@@ -1093,7 +1096,7 @@ async function createInvite(event) {
     try{fresh=await loadInvites();}catch{/* explicit list recovery remains visible */}
     if(!sameOwner())return;
     if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
-    await selectInvitation(id);
+    await selectInvitation(id,{registrationLeave});
     if(!sameOwner()||state.inv?.id!==id)return;
     clearCreate(owner);createNotice='';
     if(!fresh)tell('status','Your draft is open. Retry the invitation list to refresh the other saved drafts.');
@@ -1138,7 +1141,7 @@ function renderEditor({ focus = false } = {}) {
   show($('empty-editor'), !inv);
   renderSavedDraftVersion();
   renderOwnerCeremonies();
-  if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); return; }
+  if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
   const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   const housewarming = t?.category === 'housewarming';
@@ -1161,7 +1164,7 @@ function renderEditor({ focus = false } = {}) {
   renderSaveConflict();
   renderRetainedConflictText();
   renderFormalAvailability();
-  designCopyUI?.render();planningUI?.render();
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) $('editor-title').focus();
 }
@@ -1436,6 +1439,7 @@ async function resolveConflict(action) {
     inv.formalManifest=remote.formalManifest??null; inv.formalOwnerId=verifiedOwner(); inv.formalReview=null; formalReviewSeq++;
     inv.designCopy=remote.designCopy??null;inv.designCopyOwner=verifiedOwner();inv.designCopySelection=state.choosing;
     inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
+    inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
     state.dirty = false;
@@ -3010,7 +3014,7 @@ $('password-change').addEventListener('submit', (event) => {
   });
 });
 window.addEventListener('beforeunload', (event) => {
-  if (state.dirty || state.flight || state.uploading || formalPending() || planningUI?.hasPending()) {
+  if (state.dirty || state.flight || state.uploading || formalPending() || planningUI?.hasPending() || registrationUI?.hasPending()) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -3039,6 +3043,13 @@ planningUI=createCustomerPlanningController({
     const inv=state.inv,owner=verifiedOwner();
     if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.planningOwner!==owner||inv.planningSelection!==state.choosing)return null;
     return {inv,ownerId:owner,invitationId:inv.id,marker:inv.planning,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
+  },api
+});
+registrationUI=createCustomerRegistrationDraftController({
+  readContext:()=>{
+    const inv=state.inv,owner=verifiedOwner();
+    if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.registrationOwner!==owner||inv.registrationSelection!==state.choosing)return null;
+    return {inv,ownerId:owner,invitationId:inv.id,marker:inv.registrationDraft,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
   },api
 });
 
