@@ -847,6 +847,7 @@ function studioOffice() {
         });
       }
     }
+    let syncPristineProject=()=>{};
     function pick(wanted,forceChoice=false) {
       if(manager){select("project",projects,wanted,forceChoice);contextSummary();return;}
       select("project",projects.filter(p=>p.clientId===client.value),wanted,forceChoice);
@@ -900,11 +901,11 @@ function studioOffice() {
       return "Invitation available in the recipient’s Studio desk.";
     });
     select("client", clients,scope?.client,!!scope);
-    client.onchange = () => pick();
+    client.onchange = () => {pick();syncPristineProject();};
     }
     pick(scope?.project,!!scope);
     const scopeChanged=!!scope&&((!manager&&scope.client&&client.value!==scope.client)||(scope.project&&project.value!==scope.project));
-    project.onchange = () => {people();if(!personal&&!manager)$("invite").reset();};
+    project.onchange = () => {people();if(!personal&&!manager)$("invite").reset();syncPristineProject();};
     if(bookingContext?.role==="owner"&&!manager&&!personal){
       const panel=node("section","");panel.id="booking-manager-designations";$("crew").append(panel);
       const designationPath=base+"booking-manager-designations";
@@ -1059,8 +1060,10 @@ function studioOffice() {
       return [...candidates][0];
     }
     function edit(row) {
+      syncPristineProject=()=>{};
       const key = row?.id || crypto.randomUUID(),
         path = base + "bookings/" + key;
+      let attemptedSave=false;
       async function saveBooking(body) {
         const receiptEpoch=epoch,receiptActor=session.subject,receiptStudio=studio;
         const stillCurrent=()=>receiptEpoch===epoch&&session?.subject===receiptActor&&studio===receiptStudio&&editor.isConnected;
@@ -1077,6 +1080,7 @@ function studioOffice() {
             details.every(k => (current.details?.[k] || "") === (body[k] || "").trim())));
         const unconfirmed=()=>Error("The booking could not be confirmed. Open its history before retrying.");
         try {
+          attemptedSave=true;
           const current=await api(path, body);
           if(!matches(current))throw unconfirmed();
           return current;
@@ -1269,8 +1273,16 @@ function studioOffice() {
       }
       const draftState=node("p","No unsaved changes.");draftState.className="studio-hint";
       draftState.setAttribute("aria-live","polite");f.insertBefore(draftState,f.querySelector("button"));
-      const signature=()=>JSON.stringify([...editor.querySelectorAll("form")].map(form=>[...new FormData(form)])),initial=signature();
+      const signature=()=>JSON.stringify([...editor.querySelectorAll("form")].map(form=>[...new FormData(form)]));
+      let initial=signature();
       bookingDirty=()=>signature()!==initial;
+      // A workspace project choice may only rebind the same pristine, mounted new form.
+      // A recorded or dirty ceremony remains scoped to its exact editor project.
+      if(!row)syncPristineProject=()=>{
+        if(attemptedSave||!editor.isConnected||!f.isConnected||editor.querySelector("form")!==f||fields.projectId.disabled||bookingDirty())return;
+        fields.projectId.value=projects.some(p=>p.id===project.value)?project.value:"";
+        initial=signature();
+      };
       const noteChange=()=>{draftState.textContent=bookingDirty()?"Unsaved booking changes. Save to keep this ceremony.":"No unsaved changes.";};
       for(const form of editor.querySelectorAll("form")){form.addEventListener("input",noteChange);form.addEventListener("change",noteChange);}
     }
