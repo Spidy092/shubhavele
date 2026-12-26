@@ -9,6 +9,7 @@ import { recordNaaduFormalReview, prepareReviewedNaaduFormalSnapshot } from './f
 import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mjs';
 import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
+import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
@@ -141,6 +142,15 @@ async function createDashboardInvitation(request,env,identity){
  const row=await read();
  await enforce();if(!row||row.template_id!==templateId)fail(409,'create_intent_conflict');
  return asJSON({...invitationDTO(row),createIntentId:input.createIntentId},write.meta.changes===1?201:200);
+}
+// Fresh actual session receipt, matching existing dashboard creation.
+// A browser account assertion is a continuity fence, never authority.
+async function designCopyVerifiedSession(request,env,owner){
+ const authResponse=await handleAuth(new Request(env.APP_ORIGIN+'/api/auth/get-session?disableCookieCache=true',{headers:{cookie:request.headers.get('cookie')||''}}),env);
+ if(authResponse.status>=500)fail(503,'temporary_failure');
+ const authValue=authResponse.ok?await authResponse.json():null,session=authValue?.session;
+ if(authValue?.user?.id!==owner||authValue.user.emailVerified!==true||typeof session?.id!=='string'||session.userId!==owner||!Number.isFinite(Date.parse(session.expiresAt))||Date.parse(session.expiresAt)<=now())fail(401,'verified_sign_in_required');
+ return session.id;
 }
 // A frozen invitation retains its first pins forever, even after the new
 // source-capable renderer is released or disabled. Never upgrade a paid or
@@ -604,6 +614,36 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   return asJSON(await orderForStatus(env,order));
  }
  if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1],paymentOptions,identity.emailVerified===true)));
+ // A separately reviewed design copy creates one new unpaid private draft.
+ // It never changes the original or uses the comparison as permission.
+ const designCopyPath=path.match(new RegExp('^/api/invitations/('+ID+')/design-copy$'));
+ if(designCopyPath){
+  if(!templateDraftCopyLocalEnabled(env,request)||!['GET','POST'].includes(method))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  let sourceVersion,targetTemplateId,input;
+  if(method==='GET'){
+   const versions=url.searchParams.getAll('draftVersion'),targets=url.searchParams.getAll('targetTemplateId');
+   if(url.searchParams.size!==2||versions.length!==1||targets.length!==1||
+      !/^[1-9][0-9]{0,15}$/.test(versions[0]))fail(400,'invalid_design_copy_request');
+   sourceVersion=Number(versions[0]);targetTemplateId=targets[0];
+  }else{
+   if(url.search)fail(400,'invalid_design_copy_request');
+   input=await json(request);
+   if(Object.keys(input).sort().join(',')!=='copyIntentId,draftVersion,expectedOwnerId,planRef,reviewed,targetTemplateId'||
+      typeof input.copyIntentId!=='string'||!createIntentPattern.test(input.copyIntentId)||
+      typeof input.expectedOwnerId!=='string'||typeof input.planRef!=='string'||
+      !/^[a-f0-9]{64}$/.test(input.planRef)||input.reviewed!==true)fail(400,'invalid_design_copy_request');
+   if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
+   sourceVersion=input.draftVersion;targetTemplateId=input.targetTemplateId;
+  }
+  if(!Number.isSafeInteger(sourceVersion)||sourceVersion<1||targetTemplateId!=='classic-ivory')fail(400,'invalid_design_copy_request');
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,sourceId:designCopyPath[1],sourceVersion,targetTemplateId};
+  if(method==='GET')return asJSON(await readTemplateDraftCopyPlan(env,scope));
+  const receipt=await copyTemplateDraft(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
+  return asJSON(receipt,receipt.replayed?200:201);
+ }
  // Explicit exact current formal review is a private owner action, not an
  // approval grant, guest preview, purchase, publication or frozen receipt.
  const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
@@ -656,6 +696,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    dto.draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
    if(identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,row.created_at))
     return asJSON({...dto,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  }
+  // Optional capability only on the verified owner's ordinary detail GET.
+  // The storage helper checks actual current eligibility; missing/held
+  // capability never changes the existing detail response.
+  if(method==='GET'&&row.template_id==='naadu'&&identity.emailVerified===true&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&templateDraftCopyLocalEnabled(env,request)&&!isFormalV8DraftReference(dto.draft)){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const plan=await readTemplateDraftCopyPlan(env,{request,ownerId:owner,sessionId,sourceId:row.id,sourceVersion:row.draft_version,targetTemplateId:'classic-ivory'});
+    if(plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
+     return asJSON({...dto,designCopy:{targetTemplateId:'classic-ivory',sourceVersion:row.draft_version}});
+   }catch{/* Optional capability is unavailable; ordinary owned detail remains unchanged. */}
   }
   return asJSON(dto);
  }

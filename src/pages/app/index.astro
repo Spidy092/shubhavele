@@ -315,6 +315,26 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
             </form>
           </section>
+          <section class="studio-card" id="design-copy-panel" aria-labelledby="design-copy-heading" hidden>
+            <h2 id="design-copy-heading">Try a compatible design</h2>
+            <p class="studio-small">Keep this invitation. Review what will carry over before creating a separate unpaid draft in Classic Ivory.</p>
+            <p id="design-copy-status" class="studio-small" role="status"></p>
+            <div class="studio-actions">
+              <button id="design-copy-review" type="button" class="studio-button" aria-describedby="design-copy-status">Review a new design copy</button>
+              <button id="design-copy-retry" type="button" class="studio-button" aria-describedby="design-copy-status" hidden>Check the same copy attempt</button>
+              <button id="design-copy-open" type="button" class="studio-button studio-primary" aria-describedby="design-copy-status" hidden>Open copied draft</button>
+            </div>
+            <div id="design-copy-plan" hidden>
+              <h3 id="design-copy-plan-heading" tabindex="-1">Review the new draft</h3>
+              <h4>Will copy</h4>
+              <ul id="design-copy-will" class="studio-link-list"></ul>
+              <h4>Stays in the original</h4>
+              <ul id="design-copy-stays" class="studio-link-list"></ul>
+              <p class="studio-small">Your original invitation, design, guest links and any existing approvals stay unchanged. This step does not charge or publish anything.</p>
+              <button id="design-copy-confirm" type="button" class="studio-button studio-primary" disabled>Create new unpaid draft</button>
+            </div>
+            <div class="studio-actions"><button id="design-copy-cancel" type="button" class="studio-button" hidden>Cancel review</button></div>
+          </section>
           <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
             <h2 id="owner-ceremony-title">Ceremonies</h2>
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>

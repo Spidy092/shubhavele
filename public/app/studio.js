@@ -1,4 +1,6 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
+import { createDesignCopyController } from './design-copy.js';
+let designCopyUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
@@ -591,12 +593,14 @@ function maskCustomerScope() {
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
+  designCopyUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
     if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
   }
   show($('customer-scope-check'),false);
+  designCopyUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
@@ -1015,6 +1019,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(!force&&!reload&&state.inv?.id===id&&!order)return true;
   if(!formalGuard({write:false}))return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  designCopyUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
   document.addEventListener('focusin',watchFocus);
@@ -1030,7 +1035,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     // replace a newer version acknowledged while the read was in flight.
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
-    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner};
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick};
     publishingReturn=null;
     renderReturnedPublishingShortcut();
     setCheckoutPhoneError();
@@ -1130,7 +1135,7 @@ function renderEditor({ focus = false } = {}) {
   show($('empty-editor'), !inv);
   renderSavedDraftVersion();
   renderOwnerCeremonies();
-  if (!inv) { disposeFormal(); return; }
+  if (!inv) { disposeFormal(); designCopyUI?.render(); return; }
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
   const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   const housewarming = t?.category === 'housewarming';
@@ -1153,6 +1158,7 @@ function renderEditor({ focus = false } = {}) {
   renderSaveConflict();
   renderRetainedConflictText();
   renderFormalAvailability();
+  designCopyUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) $('editor-title').focus();
 }
@@ -1164,6 +1170,7 @@ function touch() {
     renderPublicationCorrection();
   }
   state.dirty = true;
+  designCopyUI?.render();
   if(formalCandidate())renderFormalReview();
   if (boundSaveConflict()) renderSaveConflict();
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
@@ -1258,6 +1265,7 @@ async function flushDraft() {
       state.flight = null;
       if (retry) retry.disabled = false;
       if(state.inv===inv&&formalCandidate(inv)) { renderFormalReview(); void refreshFormalReview(); }
+      if(state.inv===inv)designCopyUI?.render();
     }
   }
 }
@@ -1423,6 +1431,7 @@ async function resolveConflict(action) {
     if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
     if(!formalGuard())return;
     inv.formalManifest=remote.formalManifest??null; inv.formalOwnerId=verifiedOwner(); inv.formalReview=null; formalReviewSeq++;
+    inv.designCopy=remote.designCopy??null;inv.designCopyOwner=verifiedOwner();inv.designCopySelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
     state.dirty = false;
@@ -1900,6 +1909,7 @@ async function uploadFile(file, sectionId = '') {
     return;
   }
   state.uploading++;
+  designCopyUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
     const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
@@ -1931,6 +1941,7 @@ async function uploadFile(file, sectionId = '') {
     showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
   } finally {
     state.uploading--;
+    designCopyUI?.render();
     renderImageUploadControls();
   }
 }
@@ -3001,6 +3012,18 @@ for (const [type, label] of Object.entries(sectionNames)) {
   option.value = type;
   sectionSelect.append(option);
 }
+
+// Only the existing verified owned detail can carry the design-copy marker.
+// No pin, catalogue choice, comparison URL or local browser state offers it.
+designCopyUI=createDesignCopyController({
+  readContext:()=>{
+    const inv=state.inv,owner=verifiedOwner();
+    if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.designCopyOwner!==owner||inv.designCopySelection!==state.choosing)return null;
+    return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
+      blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))};
+  },
+  api,openInvitation:id=>openDashboardInvitation(id)
+});
 
 async function init() {
   const capabilities = await api('/api/auth/capabilities').catch(() => null);
