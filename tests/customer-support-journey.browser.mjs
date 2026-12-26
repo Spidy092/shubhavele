@@ -70,6 +70,8 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  assert.match(code,/^SV-SUP-[A-F0-9]{8}$/);
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');
  assert.match(await page.locator('#support-receipt-notice').textContent(),/does not authorize charges or guarantee a deadline/);
+ assert.equal(await page.locator('#support-history-list').isVisible(),false);
+ assert.match(await page.locator('#support-history-note').textContent(),/Check or refresh this case/);
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_requests').first()).n,1);
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_events').first()).n,1);
  for(const width of [320,360,390,768,1440]){
@@ -84,6 +86,18 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-receipt').waitFor({state:'visible'});
  assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');
+ assert.equal(await page.locator('#support-history-list').isVisible(),true);
+ assert.equal(await page.locator('#support-history-list li').count(),1);
+ assert.match(await page.locator('#support-history-list li').textContent(),/^Submitted · /);
+ assert.match(await page.locator('#support-history-note').textContent(),/do not establish a transfer or resolve the underlying problem/);
+ // The actual recorded history remains readable at every existing width;
+ // this checks the same rendered receipt, with no further case request.
+ for(const width of [320,360,390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  assert.equal(await page.locator('#support-history-list').isVisible(),true);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.ok(await page.locator('#support-history-list li').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}));
+ }
  // A displayed case is tied to the normalized lookup value. Editing to
  // another value must not leave the previous receipt or its Refresh action
  // visible, and an ordinary in-flight read must not overwrite an edit.
@@ -92,6 +106,7 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-code').fill('SV-SUP-');
  assert.equal(await page.locator('#support-receipt').isVisible(),false);
  assert.equal(await page.locator('#support-refresh').isVisible(),false);
+ assert.equal(await page.locator('#support-history-list li').count(),0);
  assert.equal(await page.locator('#support-code').inputValue(),'SV-SUP-');
  await page.locator('#support-code').fill(code);
  let resume;const hold=new Promise(resolve=>{resume=resolve});
@@ -105,6 +120,7 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-receipt').waitFor({state:'visible'});
  assert.equal(await page.locator('#support-code').evaluate(e=>e.readOnly),false);
  assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
+ assert.equal(await page.locator('#support-history-list li').count(),1);
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_requests').first()).n,1);
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_events').first()).n,1);
  assert.deepEqual(blocked,[]);

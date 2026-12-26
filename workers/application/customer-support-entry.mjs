@@ -22,6 +22,41 @@ function receipt(result){
     authorizesCharge:request.authorizesCharge,guaranteesDeadline:request.guaranteesDeadline,notice:request.notice,
   };
 }
+const historyStates=['submitted','acknowledged','routed','closed'];
+const validTime=value=>Number.isSafeInteger(value)&&value>=0&&Number.isFinite(new Date(value).getTime());
+
+// The existing intake states form a forward-only chain. Equal clock values
+// are valid; order by that chain, never by opaque event IDs or actor details.
+// A missing or inconsistent stored chain is unavailable, not reconstructed.
+export function projectCustomerSupportHistory(events,caseReceipt){
+  if(!Array.isArray(events)||!events.length||events.length>historyStates.length||
+     !caseReceipt||!validTime(caseReceipt.createdAt)||!validTime(caseReceipt.updatedAt)||
+     events.some(row=>!row||!historyStates.includes(row.next_state)||row.action!==row.next_state||
+       !validTime(row.recorded_at)))return null;
+  const ordered=[...events].sort((a,b)=>historyStates.indexOf(a.next_state)-historyStates.indexOf(b.next_state));
+  let previous=null,lastAt=-1,lastRank=-1;
+  const history=[];
+  for(const row of ordered){
+    const rank=historyStates.indexOf(row.next_state);
+    if(row.previous_state!==previous||rank<=lastRank||row.recorded_at<lastAt||
+       (previous===null&&(rank!==0||row.recorded_at!==caseReceipt.createdAt)))return null;
+    history.push({state:row.next_state,recordedAt:row.recorded_at});
+    previous=row.next_state;lastAt=row.recorded_at;lastRank=rank;
+  }
+  return previous===caseReceipt.state&&lastAt===caseReceipt.updatedAt?history:null;
+}
+async function readCaseHistory(db,requesterId,requestId,code,caseReceipt){
+  try{
+    // Restrict every selected event to the same verified requester's exact
+    // case. The public projection never returns actor, notes or internal IDs.
+    const result=await db.prepare(`SELECT e.action,e.previous_state,e.next_state,e.recorded_at
+      FROM support_intake_events e JOIN support_intake_requests r ON r.id=e.request_id
+      WHERE r.requester_id=? AND r.id=? AND r.acknowledgement_code=? LIMIT 5`)
+      .bind(requesterId,requestId,code).all();
+    return result.success?projectCustomerSupportHistory(result.results,caseReceipt):null;
+  }catch{return null}
+}
+
 export async function handleCustomerSupport(request,env,identity,{readJson,asJSON}){
   const url=new URL(request.url);
   if(url.pathname!==root&&!url.pathname.startsWith(root+'/'))return null;
@@ -52,5 +87,7 @@ export async function handleCustomerSupport(request,env,identity,{readJson,asJSO
   if(!row)return missing();
   const result=await getOwnSupportRequest(env.DB,{requesterId:identity.id,requestId:row.id});
   if(!result.ok)return result.status===404?missing():asJSON({error:result.error},result.status);
-  return asJSON({case:receipt(result)});
+  const caseReceipt=receipt(result);
+  const history=await readCaseHistory(env.DB,identity.id,row.id,code,caseReceipt);
+  return asJSON({case:caseReceipt,history});
 }
