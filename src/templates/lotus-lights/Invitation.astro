@@ -576,19 +576,24 @@ const metaDescription = getTemplateMetaDescription(template);
         if (musicFab) musicFab.hidden = false;
 
         const instant = reducedMotion.matches || initial || scene?.classList.contains('skipped') || scene?.dataset.instantOpen === 'true';
-        if (instant) {
-          cover.classList.add('ll-cover--open', 'll-cover--gone');
+        const retireCover = () => {
+          // Restore focus only for a reader still inside this retiring cover.
+          const displacedFocus = !initial && cover.contains(document.activeElement);
+          cover.classList.add('ll-cover--gone');
           cover.classList.remove('ll-cover--playing');
           cover.hidden = true;
-          if (!initial && document.activeElement === coverOpenBtn) {
-            heroOpenBtn?.focus({ preventScroll: true });
+          if (displacedFocus) {
+            const title = root.querySelector<HTMLElement>('#invite-title');
+            title?.setAttribute('tabindex', '-1');
+            title?.focus({ preventScroll: true });
           }
+        };
+        cover.classList.add('ll-cover--open');
+        if (instant) {
+          retireCover();
         } else {
-          cover.classList.add('ll-cover--open');
           hideCoverTimer = window.setTimeout(() => {
-            cover.classList.add('ll-cover--gone');
-            cover.classList.remove('ll-cover--playing');
-            cover.hidden = true;
+            retireCover();
           }, 280);
         }
       } else {
