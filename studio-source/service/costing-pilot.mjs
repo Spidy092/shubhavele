@@ -262,6 +262,24 @@ function client(eventFields,rateFields){
     return horizon>=BigInt(validUntil)?"recheck":"covered";
   }
   function render(result){
+    // Display-only explanation of the server's half-open concurrent slots.
+    // Input ordinals identify worksheet rows, not persisted booking IDs.
+    function peakWindowDetails(inputEvents,reportedPeak){
+      const validTime=value=>Number.isSafeInteger(value)&&value>0&&value<=8640000000000000;
+      if(!Array.isArray(inputEvents)||!inputEvents.length||inputEvents.length>20||
+         !Number.isSafeInteger(reportedPeak)||reportedPeak<1||reportedPeak>inputEvents.length||
+         inputEvents.some(event=>!event||!validTime(event.start)||!validTime(event.end)||event.end<=event.start))return null;
+      const boundaries=[...new Set(inputEvents.flatMap(event=>[event.start,event.end]))].sort((a,b)=>a-b);
+      let peak=0,windows=[];
+      for(let i=0;i+1<boundaries.length;i++){
+        const start=boundaries[i],end=boundaries[i+1];
+        const ordinals=inputEvents.flatMap((event,index)=>event.start<=start&&start<event.end?[index+1]:[]);
+        if(ordinals.length<peak||!ordinals.length)continue;
+        if(ordinals.length>peak){peak=ordinals.length;windows=[];}
+        windows.push({start,end,ordinals});
+      }
+      return peak===reportedPeak?windows:null;
+    }
     if(!Number.isSafeInteger(result.validFrom)||!Number.isSafeInteger(result.validUntil)||result.validFrom>Date.now()||result.validUntil<=Date.now()||typeof result.source!=="string"||typeof result.overage!=="string"||result.spendAuthorized!==false||!Number.isSafeInteger(result.totalMicros)||result.totalMicros<0||!Number.isSafeInteger(result.units?.gatewaySlots)||!/^[A-Z]{3}$/.test(result.currency)||!result.costs||!result.units||Object.keys(rateFields).some(key=>!Number.isSafeInteger(result.costs[key])||result.costs[key]<0||!Number.isFinite(result.units[key])||result.units[key]<0))throw Error("Estimate response could not be verified.");
     empty("");output.replaceChildren();el(output,"p","Server-calculated planning estimate","eyebrow");
     const total=el(output,"h3","Estimated total "+result.currency+" "+decimal(result.totalMicros),"total");total.tabIndex=-1;
@@ -272,6 +290,13 @@ function client(eventFields,rateFields){
     }
     // Retain the exact accessible result phrase used by existing desk workflows.
     el(output,"p",result.units.gatewaySlots+" simultaneous gateway slots","hint");
+    const peakWindows=peakWindowDetails([...events.children].map(read),result.units.gatewaySlots);
+    if(peakWindows){
+      el(output,"h3","Peak gateway planning windows (UTC)");
+      const peaks=el(output,"ul");
+      for(const window of peakWindows)el(peaks,"li",new Date(window.start).toISOString()+" until "+new Date(window.end).toISOString()+" (end not included): "+window.ordinals.map(index=>"Event "+index).join(", "));
+      el(output,"p","Planning windows only, from the current input event order. This is not actual booking demand, a reservation, or per-event cost allocation.","hint");
+    }else el(output,"p","Peak window details unavailable for this estimate.","hint");
     const jump=el(output,"a","Edit event inputs","step-link");jump.href="#events-title";
     el(output,"h3","Cost breakdown");
     const list=el(output,"ul",undefined,"breakdown");
