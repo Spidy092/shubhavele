@@ -1,0 +1,51 @@
+---
+import '../styles/public-photo-geometry-sample.css';
+---
+<section data-public-photo-geometry-sample hidden aria-label="Synthetic photo geometry sample">
+  <div class="pgs-inner">
+    <p class="pgs-kicker">Fictional geometry · no photo</p>
+    <h2 class="pgs-title">Try crop and focus controls</h2>
+    <p class="pgs-help">This abstract rectangle is not a photo. The sample has a 1600 by 1200 source grid and explicitly supports a square template frame and free aspect. Changes affect only this local geometry sample. Nothing is uploaded, saved remotely or published.</p>
+    <div class="pgs-layout">
+      <form data-pgs-form class="pgs-form" autocomplete="off" novalidate aria-label="Geometry sample controls">
+        <label>Crop mode<select data-pgs-input="mode" name="mode"><option value="template-frame">Template square</option><option value="free-aspect">Free aspect</option></select></label>
+        <fieldset><legend>Crop edges (0 to 1)</legend>
+          <div class="pgs-fields">
+            <label>Left<input data-pgs-input="left" type="number" name="left" required min="0" max="1" step="any" value="0.125" /></label>
+            <label>Right<input data-pgs-input="right" type="number" name="right" required min="0" max="1" step="any" value="0.875" /></label>
+            <label>Top<input data-pgs-input="top" type="number" name="top" required min="0" max="1" step="any" value="0" /></label>
+            <label>Bottom<input data-pgs-input="bottom" type="number" name="bottom" required min="0" max="1" step="any" value="1" /></label>
+          </div>
+          <p>Edges are measured across the source grid. Square mode requires equal crop width and height in source units; free aspect does not.</p>
+        </fieldset>
+        <fieldset><legend>Focal point (0 to 1)</legend>
+          <div class="pgs-fields">
+            <label>Horizontal<input data-pgs-input="x" type="number" name="x" required min="0" max="1" step="any" value="0.5" /></label>
+            <label>Vertical<input data-pgs-input="y" type="number" name="y" required min="0" max="1" step="any" value="0.5" /></label>
+          </div>
+        </fieldset>
+        <label>Caption<textarea data-pgs-input="caption" name="caption" rows="2">Fictional geometry caption</textarea></label>
+        <label>Alternative text description<textarea data-pgs-input="alt" name="alt" rows="2">Fictional geometry alternative text</textarea></label>
+        <p class="pgs-error" data-pgs-error role="alert" hidden></p>
+        <div class="pgs-actions">
+          <button type="submit" class="pgs-primary">Preview adjustment</button>
+          <button type="button" data-pgs-apply disabled>Apply local settings</button>
+          <button type="button" data-pgs-cancel>Cancel changes</button>
+        </div>
+        <p data-pgs-status role="status">Original synthetic settings.</p>
+      </form>
+      <article class="pgs-preview" aria-label="Geometry preview">
+        <p class="pgs-kicker">Abstract source grid</p>
+        <div class="pgs-grid" aria-hidden="true"><div class="pgs-crop" data-pgs-crop></div><div class="pgs-focus" data-pgs-focus></div></div>
+        <p>Crop outline and focal point are shown on the entire source grid.</p>
+        <p data-pgs-summary></p>
+        <p><strong>Caption:</strong> <span data-pgs-caption></span></p>
+        <p><strong>Alternative text:</strong> <span data-pgs-alt></span></p>
+      </article>
+    </div>
+  </div>
+</section>
+<script>
+  import { wirePublicPhotoGeometrySample } from '../lib/public-photo-geometry-sample.mjs';
+  document.querySelectorAll<HTMLElement>('[data-public-photo-geometry-sample]').forEach(wirePublicPhotoGeometrySample);
+</script>

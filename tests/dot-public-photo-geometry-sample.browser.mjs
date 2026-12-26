@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+const read = path => readFileSync(new URL('../' + path,import.meta.url),'utf8');
+const source=read('src/components/PublicPhotoGeometrySample.astro');
+const css=read('src/styles/public-photo-geometry-sample.css');
+const section=source.match(/<section data-public-photo-geometry-sample[\s\S]*?<\/section>/)?.[0];
+assert.ok(section);
+const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+css+'</style></head><body>'+section+'</body></html>';
+const bundle=await build({entryPoints:[fileURLToPath(new URL('../src/lib/public-photo-geometry-sample.mjs',import.meta.url))],bundle:true,write:false,format:'iife',globalName:'PhotoGeometryFixture',platform:'browser'});
+const adapter=bundle.outputFiles[0].text;
+
+test('isolated synthetic geometry fixture stages, rejects, applies and cancels at representative widths',{timeout:120000},async t=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
+  t.after(()=>browser.close());
+  for(const width of [320,360,390,768,1440]) {
+    const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    const requests=[],errors=[];
+    await context.route('**/*',route=>{requests.push(route.request().url());return route.abort();});
+    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+    await page.setContent(html);
+    const root=page.locator('[data-public-photo-geometry-sample]');
+    assert.equal(await root.isVisible(),false);
+    await page.addScriptTag({content:adapter});
+    assert.equal(await page.evaluate(()=>window.PhotoGeometryFixture.wirePublicPhotoGeometrySample(document.querySelector('[data-public-photo-geometry-sample]'))),true);
+    assert.equal(await page.evaluate(()=>window.PhotoGeometryFixture.wirePublicPhotoGeometrySample(document.querySelector('[data-public-photo-geometry-sample]'))),true);
+    assert.equal(await root.isVisible(),true);
+    const field=key=>page.locator(`[data-pgs-input="${key}"]`), preview=page.getByRole('button',{name:'Preview adjustment'}),apply=page.getByRole('button',{name:'Apply local settings'}),cancel=page.getByRole('button',{name:'Cancel changes'}),summary=page.locator('[data-pgs-summary]');
+    const initial=await summary.textContent();assert.match(initial,/Template square/);assert.equal(await apply.isEnabled(),false);
+    await field('mode').selectOption('free-aspect');
+    await field('left').fill('0.1');await field('right').fill('0.8');await field('top').fill('0.2');await field('bottom').fill('0.9');
+    await field('x').fill('0');await field('y').fill('1');await field('caption').fill('Fictional <b>caption</b>');await field('alt').fill('Separate alternative');
+    assert.equal(await apply.isEnabled(),false);
+    await preview.click();
+    const staged=await summary.textContent();assert.match(staged,/Free aspect.*left 0.1.*right 0.8.*horizontal 0.*vertical 1/);
+    assert.equal(await page.locator('[data-pgs-caption]').textContent(),'Fictional <b>caption</b>');
+    assert.equal(await page.locator('[data-pgs-caption] b').count(),0);
+    assert.equal(await page.locator('[data-pgs-alt]').textContent(),'Separate alternative');
+    assert.equal(await apply.isEnabled(),true);
+    const geometry=await page.locator('[data-pgs-crop]').evaluate(n=>({left:parseFloat(n.style.left),top:parseFloat(n.style.top),width:parseFloat(n.style.width),height:parseFloat(n.style.height)}));
+    assert.ok(Math.abs(geometry.left-10)<1e-8&&Math.abs(geometry.top-20)<1e-8&&Math.abs(geometry.width-70)<1e-8&&Math.abs(geometry.height-70)<1e-8);
+    await field('left').fill('0.9');await preview.click();
+    assert.equal(await page.locator('[data-pgs-error]').isVisible(),true);
+    assert.equal(await field('left').getAttribute('aria-invalid'),'true');
+    assert.equal(await field('left').evaluate(n=>n===document.activeElement),true);
+    assert.equal(await summary.textContent(),staged);assert.equal(await apply.isEnabled(),false);
+    await cancel.click();assert.equal(await summary.textContent(),initial);assert.equal(await field('mode').inputValue(),'template-frame');assert.equal(await field('left').inputValue(),'0.125');
+    await field('mode').selectOption('free-aspect');await field('caption').fill('Applied local caption');await field('alt').fill('Applied local alt');await preview.click();await apply.click();
+    const appliedSummary=await summary.textContent();assert.match(appliedSummary,/Free aspect/);
+    await field('caption').fill('Unapplied');await field('x').fill('0.2');await preview.click();await cancel.click();
+    assert.equal(await summary.textContent(),appliedSummary);assert.equal(await field('caption').inputValue(),'Applied local caption');assert.equal(await field('alt').inputValue(),'Applied local alt');assert.equal(await field('x').inputValue(),'0.5');
+    await field('mode').selectOption('template-frame');await field('left').fill('0');await field('right').fill('1');await preview.click();
+    assert.match(await page.locator('[data-pgs-error]').textContent(),/square/);assert.equal(await summary.textContent(),appliedSummary);assert.equal(await apply.isEnabled(),false);
+    assert.equal(await root.locator('img,video,audio,canvas').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    if(width===320) {
+      await page.addStyleTag({content:'html{font-size:200%}'});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    }
+    assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+    await context.close();
+  }
+  const noScript=await browser.newContext({viewport:{width:320,height:844},javaScriptEnabled:false,serviceWorkers:'block'});
+  const page=await noScript.newPage();
+  await noScript.route('**/*',route=>route.abort());
+  await page.setContent(html);
+  assert.equal(await page.locator('[data-public-photo-geometry-sample]').isVisible(),false);
+  await noScript.close();
+});
