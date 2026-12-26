@@ -85,7 +85,7 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
   const clearOrShowErrors = messages => {
     for (const key of keys) {
       const message = messages[key] || '';
-      errors[key].textContent = message;
+      if (errors[key].textContent !== message) errors[key].textContent = message;
       errors[key].hidden = !message;
       if (message) inputs[key].setAttribute('aria-invalid', 'true');
       else inputs[key].removeAttribute('aria-invalid');
@@ -99,20 +99,37 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
     previewDate.textContent = label;
     previewVenue.textContent = value.venue || 'Venue to be announced';
   };
+  // After a rejected Update, keep field feedback current while the visitor
+  // corrects inputs. Never apply the temporary card until an explicit Update.
+  let validationAttempted = false;
+  const correctionStatus = message => {
+    if (status.textContent !== message) status.textContent = message;
+  };
+  form.addEventListener('input', () => {
+    if (!validationAttempted) return;
+    const candidate = validatePublicSample(read());
+    clearOrShowErrors(candidate.errors);
+    correctionStatus(candidate.ok
+      ? 'Fields corrected. Update preview to apply changes.'
+      : 'Correct the highlighted fields. The preview has not changed.');
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const candidate = validatePublicSample(read());
     clearOrShowErrors(candidate.errors);
     if (!candidate.ok) {
-      status.textContent = 'Correct the highlighted fields. The preview has not changed.';
+      validationAttempted = true;
+      correctionStatus('Correct the highlighted fields. The preview has not changed.');
       const firstInvalid = keys.find(key => candidate.errors[key]);
       if (firstInvalid) inputs[firstInvalid].focus();
       return;
     }
+    validationAttempted = false;
     render(candidate.value);
     status.textContent = 'Preview updated · not saved';
   });
   reset.addEventListener('click', () => {
+    validationAttempted = false;
     for (const key of keys) inputs[key].value = original[key];
     clearOrShowErrors(initial.errors);
     render(initial.value);
