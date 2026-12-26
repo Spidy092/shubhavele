@@ -160,6 +160,15 @@
 .panna .panna-footer .panna-footer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem 1.2rem; margin: 0 0 .5rem; }
 .panna .panna-footer [data-panna-share-status]:not(:empty) { flex-basis: 100%; }
 
+/* Reflow the established tablet/desktop hero only when its available width
+   relative to the enlarged text cannot sustain two readable columns. */
+@media (min-width: 761px) {
+  .panna .panna-hero { container-type: inline-size; container-name: panna-hero; }
+  @container panna-hero (max-width: 25rem) {
+    .panna .panna-hero-inner { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
 @media (max-width: 760px) {
   .panna .panna-hero { min-height: 0; padding: 13px 22px 29px; }
   .panna .panna-masthead { display: flex; flex-wrap: wrap; }
