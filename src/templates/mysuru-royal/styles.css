@@ -1035,6 +1035,10 @@ html:not(.js) .layer-right {
   color: var(--mr-gold-hi);
 }
 
+html:not(.js) .mr [data-wish-form] {
+  display: none !important;
+}
+
 .mr-wish-form {
   margin-top: 18px;
   display: flex;

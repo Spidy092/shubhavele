@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8');
+for(const [id,p] of [['kalyanam','ky'],['temple-doors','td'],['sealed-in-gold','sig'],['mysuru-royal','mr']]) test(id+' gates only scriptless demo wish form',()=>{
+  const source=read('src/templates/'+id+'/Invitation.astro');
+  const css=read('src/templates/'+id+'/styles.css');
+  assert.match(source,new RegExp('class="'+p+'"\\s+data-invitation'));
+  assert.ok(source.includes("document.documentElement.classList.add('js');"));
+  const form=source.match(/<form\b[^>]*data-wish-form[^>]*>[\s\S]*?<\/form>/)?.[0];
+  assert.ok(form);
+  const opening=form.match(/<form[^>]*>/)?.[0];
+  assert.doesNotMatch(opening,/\bhidden\b/);
+  assert.match(form,/<button\b[^>]*type="submit"/);
+  const guard=new RegExp('html:not\\(\\.js\\)\\s+\\.'+p+'\\s+\\[data-wish-form\\]\\s*\\{\\s*display:\\s*none\\s*!important;\\s*\\}');
+  assert.match(css,guard);
+  assert.equal((css.match(new RegExp(guard.source,'g'))??[]).length,1);
+  assert.match(source,/<ul\b[^>]*data-wishes-list[^>]*>[\s\S]*?<\/ul>/);
+  assert.match(source,/id="details"/);
+  assert.match(source,/data-event-date/);
+  assert.match(source,/data-event-venue/);
+});
