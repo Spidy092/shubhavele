@@ -412,8 +412,8 @@ const metaDescription = getTemplateMetaDescription(template);
           {galleryItems.map((item, idx) => (
             <figure class="pp-stamp-frame pp-rv" data-scroll-reveal>
               <div class="pp-stamp-inner">
-                <button
-                  type="button"
+                <a
+                  href={item.src}
                   class="pp-gallery-trigger"
                   data-pp-gallery-item
                   data-full={item.src}
@@ -429,7 +429,7 @@ const metaDescription = getTemplateMetaDescription(template);
                     height="506"
                     loading="lazy"
                   />
-                </button>
+                </a>
                 <figcaption>
                   <span class="pp-stamp-code">{item.code}</span>
                   <span>{item.caption}</span>
@@ -571,18 +571,15 @@ const metaDescription = getTemplateMetaDescription(template);
     </button>
 
     <!-- Lightbox dialog -->
-    <div
+    <dialog
       class="pp-lightbox"
       data-pp-lightbox
-      role="dialog"
-      aria-modal="true"
       aria-label="Enlarged artwork"
-      hidden
     >
       <button class="pp-lightbox-close" data-pp-lb-close type="button" aria-label="Close">✕</button>
       <img data-pp-lb-img src={art.src} alt="" />
       <p class="pp-lightbox-caption" data-pp-lb-caption></p>
-    </div>
+    </dialog>
   </div>
 </Base>
 
@@ -670,41 +667,50 @@ const metaDescription = getTemplateMetaDescription(template);
     }
 
     /* ---------- Gallery lightbox ---------- */
-    const lightbox = root.querySelector<HTMLElement>('[data-pp-lightbox]');
+    const lightbox = root.querySelector<HTMLDialogElement>('[data-pp-lightbox]');
     const lbImg = root.querySelector<HTMLImageElement>('[data-pp-lb-img]');
     const lbCaption = root.querySelector<HTMLElement>('[data-pp-lb-caption]');
     const lbClose = root.querySelector<HTMLButtonElement>('[data-pp-lb-close]');
-    let lastGalleryTrigger: HTMLElement | null = null;
+    let lastGalleryTrigger: HTMLAnchorElement | null = null;
 
     const closeLightbox = () => {
-      if (!lightbox || lightbox.hidden) return;
-      lightbox.hidden = true;
-      lastGalleryTrigger?.focus({ preventScroll: true });
-      lastGalleryTrigger = null;
+      if (lightbox?.open && typeof lightbox.close === 'function') lightbox.close();
     };
 
-    const openLightbox = (trigger: HTMLElement) => {
-      if (!lightbox || !lbImg) return;
+    const openLightbox = (trigger: HTMLAnchorElement) => {
+      const source = trigger.getAttribute('href');
+      if (!lightbox || !lbImg || !lbClose || !source || typeof lightbox.showModal !== 'function' ||
+          typeof lightbox.close !== 'function' || lightbox.open) return false;
+      try {
+        lightbox.showModal();
+      } catch {
+        return false;
+      }
+      if (!lightbox.open) return false;
       const img = trigger.querySelector('img');
       lastGalleryTrigger = trigger;
-      lbImg.src = trigger.dataset.full ?? '';
+      lbImg.src = source;
       lbImg.alt = img?.alt ?? '';
       if (lbCaption) lbCaption.textContent = trigger.dataset.caption ?? '';
-      lightbox.hidden = false;
-      lbClose?.focus({ preventScroll: true });
+      lbClose.focus({ preventScroll: true });
+      return true;
     };
 
-    root.querySelectorAll<HTMLElement>('[data-pp-gallery-item]').forEach((trigger) => {
-      trigger.addEventListener('click', () => openLightbox(trigger));
+    root.querySelectorAll<HTMLAnchorElement>('[data-pp-gallery-item]').forEach((trigger) => {
+      trigger.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (openLightbox(trigger)) event.preventDefault();
+      });
     });
     lbClose?.addEventListener('click', closeLightbox);
     lightbox?.addEventListener('click', (event) => {
       if (event.target === lightbox) closeLightbox();
     });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && lightbox && !lightbox.hidden) {
-        closeLightbox();
-      }
+    lightbox?.addEventListener('close', () => {
+      if (lightbox.open) return;
+      const trigger = lastGalleryTrigger;
+      lastGalleryTrigger = null;
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     });
 
     /* ---------- Slide + book page-turn flip with drag-to-peek & interruptible spring ---------- */
