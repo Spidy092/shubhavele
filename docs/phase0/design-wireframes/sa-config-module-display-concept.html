@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shubhavele | Admin configuration display concept</title>
+<style>
+:root { color-scheme: light; font: 100%/1.5 system-ui, sans-serif; background: #fcf6ec; color: #4c1f2e; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 72rem; margin: auto; padding: clamp(12px, 3vw, 32px); }
+h1, h2, h3 { line-height: 1.2; margin: .4em 0; hyphens: auto; overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.6rem); }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1rem; }
+p { margin: .5em 0; overflow-wrap: anywhere; }
+.kicker { font-weight: 700; color: #6e4b56; }
+.panel, .card { border: 1px solid #ddccbc; background: #fffdf8; border-radius: 8px; padding: 16px; min-width: 0; }
+.panel { margin-block: 20px; }
+.status { font-weight: 700; color: #4c1f2e; background: #f7e7dc; border-radius: 4px; padding: 4px 8px; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; padding: 0; margin: 12px 0; list-style: none; }
+.key { font: .8rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; display: block; color: #6e4b56; }
+.boundaries { padding-inline-start: 1.2em; }
+.boundaries li { margin-block: .6em; overflow-wrap: anywhere; }
+@media (max-width: 30rem) {
+  main { padding-inline: 8px; }
+  .panel, .card { padding-inline: 12px; }
+  .status { padding-inline: 6px; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="kicker">SHUBHAVELE · Review-only display</p>
+  <h1>Admin configuration concept</h1>
+  <p>Future planning and AI module availability, with independent decisions for each module.</p>
+</header>
+<section class="panel" aria-labelledby="current-title">
+  <h2 id="current-title">Current configuration</h2>
+  <p class="status">Unverified</p>
+  <p>This document has no approved current settings or activation evidence. It is a static concept, not a working Admin screen or a source of customer availability.</p>
+</section>
+<section aria-labelledby="planning-title">
+  <h2 id="planning-title">Private planning modules</h2>
+  <p>Illustrative future display. Each proposed capability is independent, and customers would deliberately choose from approved available modules. All cards below show an example unavailable state, not a reading of current settings.</p>
+  <ul class="grid">
+    <li class="card"><h3>Seating</h3><code class="key">planning.seating_enabled</code><p class="status">Illustration: unavailable</p><p>Manual planning; not configured in this example.</p></li>
+    <li class="card"><h3>Accommodation</h3><code class="key">planning.accommodation_enabled</code><p class="status">Illustration: unavailable</p><p>Manual planning; not configured in this example.</p></li>
+    <li class="card"><h3>Tasks</h3><code class="key">planning.tasks_enabled</code><p class="status">Illustration: unavailable</p><p>Manual planning; not configured in this example.</p></li>
+    <li class="card"><h3>Budgets</h3><code class="key">planning.budgets_enabled</code><p class="status">Illustration: unavailable</p><p>Manual planning; not configured in this example.</p></li>
+  </ul>
+  <p>Private manual planning first; no assumed guest-list or RSVP import, payment, currency, limits or retention settings.</p>
+</section>
+<section aria-labelledby="ai-title">
+  <h2 id="ai-title">Optional AI suggestions</h2>
+  <p>Illustrative future display. Each proposed suggestion capability is independent and customer review is required before replacing copy. All cards below show the same example unavailable state.</p>
+  <ul class="grid">
+    <li class="card"><h3>Wording</h3><code class="key">ai.wording_enabled</code><p class="status">Illustration: unavailable</p><p>Optional suggestions; not configured in this example.</p></li>
+    <li class="card"><h3>Translation</h3><code class="key">ai.translation_enabled</code><p class="status">Illustration: unavailable</p><p>Optional suggestions; not configured in this example.</p></li>
+    <li class="card"><h3>Design</h3><code class="key">ai.design_enabled</code><p class="status">Illustration: unavailable</p><p>Optional suggestions; not configured in this example.</p></li>
+  </ul>
+  <p>Clear asset and data boundaries are required. No external processing, model readiness, charges, or actual availability are established here.</p>
+</section>
+<section class="panel" aria-labelledby="boundaries-title">
+  <h2 id="boundaries-title">Related owner-approved directions</h2>
+  <p>Policy direction only; implementation and current operation are not verified by this concept.</p>
+  <ul class="boundaries">
+    <li><strong>Guestbook:</strong> text only; consent notice before submission, owner moderation before display, removal requests and hide on unpublish. Retain while hosting is active, then at most 30 days for recovery unless removed earlier. Backup and restoration details still require verified infrastructure and independent archive.</li>
+    <li><strong>RSVP statistics:</strong> invitation-owner aggregates first: latest valid household responses and attendance counts, separately labelled. Visits remain off or unavailable until configured; no individual tracking or advertising.</li>
+    <li><strong>Reminders:</strong> manual sharing now; automated reminders disabled by direction. Actual current operation is not asserted.</li>
+    <li><strong>Event registration:</strong> organizer is the seller; organizer price and capacity subject to separately configured limits. Any platform fee is separately disclosed; free RSVP and hosting remain separate. No actual payment, admission or settlement readiness is asserted.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
