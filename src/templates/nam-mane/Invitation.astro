@@ -329,10 +329,11 @@ const metaDescription = getTemplateMetaDescription(template);
 
       <!-- (3) The Day — schedule as a relaxed timeline inside #details -->
       <section class="nm-section" id="details" aria-labelledby="details-title">
-        <div class="nm-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+        <div class="nm-lang-toggle" role="group" aria-label="Language for selected demo labels" aria-describedby="nm-language-scope" data-lang-toggle>
           <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
           <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
         </div>
+        <p id="nm-language-scope" class="nm-hint">Changes selected demo headings and labels only. Other invitation text stays as shown.</p>
         <div class="nm-section-head nm-rv" data-scroll-reveal>
           <p class="nm-kicker" data-en="An Unhurried Afternoon" data-kn="ದಿನದ ವೇಳಾಪಟ್ಟಿ">
             An Unhurried Afternoon
