@@ -237,11 +237,17 @@ function client(eventFields,rateFields){
   async function json(path,body,subject=actor){
     const headers={Accept:"application/json"};if(subject)headers["x-studio-context"]=subject;
     if(body)headers["content-type"]="application/json";
-    const response=await fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers,method:body?"POST":"GET",...(body?{body:JSON.stringify(body)}:{})});
-    const result=await response.json().catch(()=>null);
-    if(!response.ok)throw error(typeof result?.error==="string"?result.error:"Request unavailable.",response.status);
-    if(!result||typeof result!=="object")throw error("Response could not be verified.");
-    return result;
+    // Bound only the existing read requests, including JSON body consumption.
+    // Estimate POST semantics and its separately verified result stay unchanged.
+    const readDeadline=body?null:new AbortController();
+    const timer=readDeadline?setTimeout(()=>readDeadline.abort(),10000):null;
+    try{
+      const response=await fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers,method:body?"POST":"GET",...(body?{body:JSON.stringify(body)}:{}),...(readDeadline?{signal:readDeadline.signal}:{})});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok)throw error(typeof result?.error==="string"?result.error:"Request unavailable.",response.status);
+      if(!result||typeof result!=="object")throw error("Response could not be verified.");
+      return result;
+    }finally{if(timer!==null)clearTimeout(timer);}
   }
   function lock({message,signIn=false,clear=true}){
     accessSequence++;sequence++;release();form.hidden=true;workspace.replaceChildren();
