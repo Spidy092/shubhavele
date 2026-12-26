@@ -53,6 +53,8 @@ function parseAmount(text,places){
 function node(tag,text='',cls=''){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;}
 function button(label,handler){const b=node('button',label,'studio-button');b.type='button';b.addEventListener('click',handler);return b;}
 const sameScope=(a,b)=>Boolean(a&&b&&a.inv===b.inv&&a.ownerId===b.ownerId&&a.invitationId===b.invitationId&&a.selection===b.selection);
+const leaseKey=(c,m)=>c&&m?JSON.stringify([c.ownerId,c.invitationId,m]):null;
+const planningWaitMs=10000;
 
 export function createCustomerPlanningController({readContext,api,confirmLeave=message=>window.confirm(message)}){
  const panel=byId('customer-planning-panel'),choices=byId('customer-planning-modules'),detail=byId('customer-planning-detail'),heading=byId('customer-planning-tool-heading'),
@@ -61,6 +63,11 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  if(![panel,choices,detail,heading,note,limits,items,summary,select,add,save,check,discard].every(Boolean))return null;
  let context=null,active=null,data=null,draft=[],amountText=new Map(),dirty=false,loading=false,mutating=false,needsCheck=false,conflict=false,sequence=0,
   suppressed=new Set(),message='',attempt=null;
+ // A timed-out UI wait does not cancel the original POST. Keep its opaque
+ // exact-scope lease until the actual original promise settles, even if the
+ // customer leaves/reopens the invitation. It contains no planning values.
+ const leases=new Map();
+ const leaseFor=(c=context,m=active)=>leases.get(leaseKey(c,m));
  const hide=(e,v=true)=>{e.hidden=v;};
  const resetTool=()=>{sequence++;active=null;data=null;draft=[];amountText.clear();dirty=false;loading=false;mutating=false;needsCheck=false;conflict=false;attempt=null;message='';};
  const clear=()=>{resetTool();context=null;suppressed.clear();wipeDOM();hide(panel);};
@@ -69,8 +76,8 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  const canShow=c=>Boolean(c?.ready&&sameScope(c,context)&&c.epoch===context.epoch);
  const fresh=()=>{const c=scopeNow();return canShow(c)?c:null;};
  const validDraft=()=>Boolean(data&&validItems(active,draft,data.limits));
- const editable=()=>Boolean(fresh()&&data?.selected&&!loading&&!mutating&&!needsCheck&&!conflict);
- const pending=()=>dirty||mutating||Boolean(attempt);
+ const editable=()=>Boolean(fresh()&&data?.selected&&!loading&&!mutating&&!needsCheck&&!conflict&&!leaseFor());
+ const pending=()=>dirty||mutating||Boolean(attempt)||Boolean(leaseFor());
  function reconcileContext(){
   const c=scopeNow();
   if(!c){clear();return null;}
@@ -93,11 +100,11 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   heading.textContent=active?labels[active]:'';
   note.textContent=message;
   hide(detail,!active);
-  hide(select,!hasData||conflict);select.disabled=loading||mutating;select.textContent=data?.selected?'Hide this tool':'Choose this tool';
+  hide(select,!hasData||conflict);select.disabled=loading||mutating||Boolean(leaseFor());select.textContent=data?.selected?'Hide this tool':'Choose this tool';
   hide(add,!selected||conflict);add.disabled=!live||draft.length>=data?.limits.entryLimit;
   hide(save,!selected||conflict);save.disabled=!live||!dirty||!validDraft();
   hide(check,!active);check.disabled=loading||mutating;
-  hide(discard,!conflict);discard.disabled=loading||mutating;
+  hide(discard,!conflict);discard.disabled=loading||mutating||Boolean(leaseFor());
   hide(items,!selected);items.inert=!live;
   if(!hasData){limits.textContent='';summary.textContent='';return;}
   const l=data.limits;
@@ -160,6 +167,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   else{draft=clone(v.items);amountText.clear();dirty=false;}
   message=collided?'Saved planning changed. Your staged entries are kept locally. Discard them to load the current saved version.':
    keep?'Saved version checked. Your unsaved entries are still here.':v.selected?'Saved planning is current.':'This tool is hidden. Choose it to use its retained entries.';
+  if(read&&leaseFor())message+=' An earlier planning request is still pending. No new change can be sent until it settles.';
  }
  async function fetchCurrent(){
   const c=fresh(),m=active;if(!c||!m||loading||mutating)return;
@@ -180,11 +188,18 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   if(!allowLeave())return;resetTool();active=m;render();heading.focus();await fetchCurrent();
  }
  async function write(action){
-  const c=fresh(),m=active;if(!c||!m||!data||loading||mutating||needsCheck||conflict)return;
+  const c=fresh(),m=active;if(!c||!m||!data||loading||mutating||needsCheck||conflict||leaseFor(c,m))return;
   if(action==='save'&&(!editable()||!dirty||!validDraft()))return;
   if(action==='select'&&dirty&&!confirmLeave('Hide this planning tool and discard unsaved entries? Saved entries will be retained.'))return;
   const body={action,version:data.version,configRef:data.configRef,expectedOwnerId:c.ownerId,...(action==='select'?{selected:!data.selected}:{items:clone(draft)})};
-  const seq=++sequence;mutating=true;attempt=body;message=action==='save'?'Saving planning…':'Updating tool…';render();
+  const seq=++sequence,key=leaseKey(c,m),lease={};
+  leases.set(key,lease);mutating=true;attempt=body;message=action==='save'?'Saving planning…':'Updating tool…';render();
+  const wait=setTimeout(()=>{
+   if(!current(c,m,seq))return;
+   mutating=false;needsCheck=true;
+   message='Could not confirm the planning change yet. Check saved planning, or leave this tool. The earlier request is still pending; no new change can be sent.';
+   render();
+  },planningWaitMs);
   try{
    const v=await api(path(c,m),{method:'POST',json:body});if(!current(c,m,seq))return;
    if(!validRecord(m,v)||v.configRef!==body.configRef||v.version!==body.version+1||
@@ -195,12 +210,27 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    if(!current(c,m,seq))return;
    if(denied(error)){denyCurrent();}
    else{needsCheck=true;message='Could not confirm the planning change. Check saved planning before trying again. Your unsaved entries are kept in this tab.';}
-  }finally{if(current(c,m,seq)||context===c&&sequence===seq){mutating=false;render();}}
+  }finally{
+   clearTimeout(wait);
+   if(leases.get(key)===lease)leases.delete(key);
+   if(current(c,m,seq)){mutating=false;render();}
+   else{
+    // A check or selection after the deadline invalidates the old receipt.
+    // If this exact scope is open again, a new explicit GET is required; a
+    // GET begun before settlement may not confirm the post-settlement state.
+    const now=scopeNow();
+    if(now&&leaseKey(now,active)===key){
+     sequence++;loading=false;mutating=false;needsCheck=true;
+     message='The earlier planning request has settled. Check saved planning again to confirm the current result.';
+     render();
+    }
+   }
+  }
  }
  select.addEventListener('click',()=>void write('select'));
  save.addEventListener('click',()=>void write('save'));
  check.addEventListener('click',()=>void fetchCurrent());
- discard.addEventListener('click',()=>{if(!fresh()||!conflict||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});
+ discard.addEventListener('click',()=>{if(!fresh()||!conflict||leaseFor()||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});
  add.addEventListener('click',()=>{
   if(!editable()||draft.length>=data.limits.entryLimit)return;
   const id=crypto.randomUUID();draft.push({id,label:'',...(active==='tasks'?{done:false}:budget(active)?{amountMinor:0}:{})});
