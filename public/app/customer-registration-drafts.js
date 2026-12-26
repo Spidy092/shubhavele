@@ -11,21 +11,34 @@ const limitKeys=['currency','precision','minTicketMinor','maxTicketMinor','maxCa
 const moneyShape=x=>typeof x.currency==='string'&&/^[A-Z]{3}$/.test(x.currency)&&nn(x.precision)&&x.precision<=9&&nn(x.feeMinor)&&['attendee','organizer'].includes(x.feePayer)&&['per_ticket','per_registration'].includes(x.feeBasis);
 const validLimits=x=>exact(x,limitKeys)&&moneyShape(x)&&pos(x.minTicketMinor)&&pos(x.maxTicketMinor)&&x.minTicketMinor<=x.maxTicketMinor&&pos(x.maxCapacity)&&pos(x.quantityLimit)&&x.quantityLimit<=x.maxCapacity&&pos(x.reservationTtlMs)&&pos(x.maxDeadlineHorizonMs)&&pos(x.nameLimit)&&pos(x.maxEvents)&&typeof x.allowDuplicateNames==='boolean';
 const capKeys=['available','state','registrationEnabled','configRef','limits'];
+const capFields=x=>x?.deadlineZoneAvailable===true?[...capKeys,'deadlineZoneAvailable']:capKeys;
+const capFrom=x=>Object.fromEntries(capFields(x).map(k=>[k,x[k]]));
+const zoned=x=>x?.deadlineZoneAvailable===true;
+const zoneContract=()=>globalThis.shubhaveleRegistrationDeadlineZone;
+const zoneKeys=['contract','localDateTime','timeZone','offsetMinutes','registrationDeadlineMs'];
+const canonicalWall=x=>{const ms=Date.parse(x+'Z');return Number.isFinite(ms)&&new Date(ms).toISOString()===x+'Z';};
+const zoneShape=(x,instant)=>exact(x,zoneKeys)&&x.contract==='registration-deadline-zone/v1'&&typeof x.localDateTime==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}$/.test(x.localDateTime)&&typeof x.timeZone==='string'&&x.timeZone.length<=64&&/^(?:UTC|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/.test(x.timeZone)&&Number.isSafeInteger(x.offsetMinutes)&&Math.abs(x.offsetMinutes)<=1440&&epoch(x.registrationDeadlineMs)&&x.registrationDeadlineMs===instant&&canonicalWall(x.localDateTime)&&Date.parse(x.localDateTime+'Z')-x.offsetMinutes*60000===instant;
+const sameZone=(a,b)=>Boolean(a&&b&&zoneKeys.every(k=>a[k]===b[k]));
+const offsetText=n=>'UTC'+(n<0?'−':'+')+String(Math.floor(Math.abs(n)/60)).padStart(2,'0')+':'+String(Math.abs(n)%60).padStart(2,'0');
+const utcDisplay=ms=>new Date(ms).toISOString()+' (UTC)';
+const zoneText=z=>z.localDateTime.replace('T',' ')+' · '+z.timeZone+' ('+offsetText(z.offsetMinutes)+') · '+utcDisplay(z.registrationDeadlineMs);
 const sameLimits=(a,b)=>Boolean(a&&b&&limitKeys.every(k=>a[k]===b[k]));
 const matchesPolicy=(d,l)=>Boolean(d&&l&&['currency','precision','feeMinor','feePayer','feeBasis','quantityLimit','reservationTtlMs'].every(k=>d[k]===l[k])&&d.ticketMinor>=l.minTicketMinor&&d.ticketMinor<=l.maxTicketMinor&&d.capacity>=l.quantityLimit&&d.capacity<=l.maxCapacity);
-const validCap=x=>exact(x,capKeys)&&x.available===true&&x.state==='draft-disabled'&&x.registrationEnabled===false&&ref(x.configRef)&&validLimits(x.limits);
+const validCap=x=>exact(x,capFields(x))&&x.available===true&&x.state==='draft-disabled'&&x.registrationEnabled===false&&ref(x.configRef)&&validLimits(x.limits);
 const validDescriptor=x=>exact(x,['registrationId','name','nameVersion','draftVersion'])&&uuid(x.registrationId)&&nameValid(x.name)&&pos(x.nameVersion)&&nn(x.draftVersion);
 function validList(x){
- if(!exact(x,[...capKeys,'registrations'])||!validCap(Object.fromEntries(capKeys.map(k=>[k,x[k]])))||!Array.isArray(x.registrations)||!x.registrations.every(validDescriptor))return false;
+ if(!exact(x,[...capFields(x),'registrations'])||!validCap(capFrom(x))||!Array.isArray(x.registrations)||!x.registrations.every(validDescriptor))return false;
  return new Set(x.registrations.map(r=>r.registrationId)).size===x.registrations.length;
 }
 const epoch=x=>nn(x)&&x<=8640000000000000;
 function validDraft(x){
- return exact(x,['version','state','configRef','currency','precision','ticketMinor','feeMinor','feePayer','feeBasis','capacity','quantityLimit','reservationTtlMs','registrationDeadlineMs','createdAt'])&&
+ const base=['version','state','configRef','currency','precision','ticketMinor','feeMinor','feePayer','feeBasis','capacity','quantityLimit','reservationTtlMs','registrationDeadlineMs','createdAt'];
+ const stored=Object.hasOwn(x??{},'deadlineZone')||Object.hasOwn(x??{},'deadlineZoneStatus');
+ return exact(x,stored?[...base,'deadlineZone','deadlineZoneStatus']:base)&&(!stored||zoneShape(x.deadlineZone,x.registrationDeadlineMs)&&['stored','rules-changed'].includes(x.deadlineZoneStatus))&&
   pos(x.version)&&x.state==='draft-disabled'&&ref(x.configRef)&&moneyShape(x)&&pos(x.ticketMinor)&&pos(x.capacity)&&pos(x.quantityLimit)&&x.quantityLimit<=x.capacity&&pos(x.reservationTtlMs)&&epoch(x.registrationDeadlineMs)&&epoch(x.createdAt);
 }
 function validDetail(x,id){
- return exact(x,[...capKeys,'eventKey','version','draft'])&&validCap(Object.fromEntries(capKeys.map(k=>[k,x[k]])))&&x.eventKey===id&&nn(x.version)&&
+ return exact(x,[...capFields(x),'eventKey','version','draft'])&&validCap(capFrom(x))&&x.eventKey===id&&nn(x.version)&&
   (x.version===0?x.draft===null:validDraft(x.draft)&&x.draft.version===x.version&&(x.draft.configRef!==x.configRef||matchesPolicy(x.draft,x.limits)));
 }
 const receiptValid=x=>exact(x,['registrationId','nameVersion','draftVersion'])&&uuid(x.registrationId)&&x.nameVersion===1&&x.draftVersion===0;
@@ -55,10 +68,14 @@ function utcText(ms){
  const iso=new Date(ms).toISOString();return /^\d{4}-/.test(iso)?iso.slice(0,-1).replace(/:00\.000$/,'').replace(/\.000$/,''):'';
 }
 const fee=x=>x.currency+' '+fmt(x.feeMinor,x.precision)+' '+(x.feeBasis==='per_ticket'?'per ticket':'per registration')+' · paid by '+x.feePayer;
-const blankTerms=()=>({ticket:'',capacity:'',deadline:''});
-const inputsFrom=d=>d?{ticket:fmt(d.ticketMinor,d.precision),capacity:String(d.capacity),deadline:utcText(d.registrationDeadlineMs)}:blankTerms();
-const matching=(a,b)=>a.ticket===b.ticket&&a.capacity===b.capacity&&a.deadline===b.deadline;
-const matchesDraft=(a,d)=>d?amount(a.ticket,d.precision)===d.ticketMinor&&capacity(a.capacity)===d.capacity&&utcValue(a.deadline)===d.registrationDeadlineMs:matching(a,blankTerms());
+const blankTerms=()=>({ticket:'',capacity:'',deadline:'',timeZone:'',resolved:null});
+const inputsFrom=d=>d?{ticket:fmt(d.ticketMinor,d.precision),capacity:String(d.capacity),
+ deadline:d.deadlineZone?.localDateTime??utcText(d.registrationDeadlineMs),timeZone:d.deadlineZone?.timeZone??'',
+ resolved:d.deadlineZoneStatus==='stored'?d.deadlineZone:null}:blankTerms();
+const matching=(a,b)=>a.ticket===b.ticket&&a.capacity===b.capacity&&a.deadline===b.deadline&&a.timeZone===b.timeZone;
+const matchesDraft=(a,d)=>d?amount(a.ticket,d.precision)===d.ticketMinor&&capacity(a.capacity)===d.capacity&&
+ (d.deadlineZone?a.timeZone===d.deadlineZone.timeZone&&(a.resolved?sameZone(a.resolved,d.deadlineZone):a.deadline===d.deadlineZone.localDateTime):
+  !a.timeZone&&!a.resolved&&utcValue(a.deadline)===d.registrationDeadlineMs):matching(a,blankTerms());
 function duration(ms){
  let n=BigInt(ms),labels=[];
  for(const [unit,size] of [['day',86400000n],['hour',3600000n],['minute',60000n],['second',1000n],['ms',1n]]){
@@ -77,13 +94,16 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   checkCreate=byId('registration-check-create'),openConfirmed=byId('registration-open-confirmed'),limitText=byId('registration-list-limits'),
   detail=byId('registration-detail'),heading=byId('registration-detail-heading'),nameEdit=byId('registration-name-edit'),rename=byId('registration-name-save'),
   price=byId('registration-price'),priceLabel=byId('registration-price-label'),capInput=byId('registration-capacity'),deadline=byId('registration-deadline'),
+  zoneGroup=byId('registration-zone-group'),zoneReview=byId('registration-zone-review'),zoneSearch=byId('registration-zone-search'),zoneSearchStatus=byId('registration-zone-search-status'),zoneSelect=byId('registration-zone-select'),zoneCheck=byId('registration-zone-check'),
+  zoneResult=byId('registration-zone-result'),zonePreview=byId('registration-zone-preview'),zoneFold=byId('registration-zone-fold'),zoneOptions=byId('registration-zone-options'),
+  deadlineLabel=byId('registration-deadline-label'),deadlineHelp=byId('registration-deadline-help'),
   save=byId('registration-terms-save'),fees=byId('registration-fees'),termsLimits=byId('registration-terms-limits'),savedTerms=byId('registration-saved-terms'),
   check=byId('registration-check'),discard=byId('registration-discard');
  if(![panel,open,content,status,list,createName,create,retryCreate,checkCreate,openConfirmed,limitText,detail,heading,nameEdit,rename,price,priceLabel,capInput,deadline,save,fees,termsLimits,savedTerms,check,discard].every(Boolean))return null;
  let ctx=null,shown=false,cap=null,rows=[],selected=null,record=null,newName='',editingName='',editingTerms=blankTerms(),pendingMemory=null,receiptId=null,
-  loading=false,mutating=false,needsCheck=false,conflict=false,suppressed=false,scopeStale=false,message='',seq=0;
+  loading=false,mutating=false,needsCheck=false,conflict=false,suppressed=false,scopeStale=false,message='',seq=0,zoneCandidates=[],zoneNotice='',zoneFilter='',zoneInvalid=false;
  // Only the opaque same-tab in-flight lease survives navigation, never values.
- const leases=new Map();
+ const leases=new Map();let supportedZones=null;const baseDeadlineDescription=deadline.getAttribute('aria-describedby');
  const lease=()=>leases.has(ownerKey(ctx));
  function currentContext(){const c=readContext();return c&&validCap(c.marker)?c:null;}
  const fresh=()=>{const c=currentContext();return c&&c.ready&&same(c,ctx)&&c.epoch===ctx.epoch&&!suppressed?c:null;};
@@ -94,15 +114,17 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  const termsDirty=()=>Boolean(selected&&record&&!matchesDraft(editingTerms,record.draft));
  const unsaved=()=>nameDirty()||termsDirty()||Boolean(newName&&!pendingMemory);
  const pending=()=>unsaved()||mutating||lease()||Boolean(ctx&&pendingId(ctx));
- function clearDetail(){selected=null;record=null;editingName='';editingTerms=blankTerms();conflict=false;}
+ function resetZone(){zoneCandidates=[];zoneNotice='';zoneFilter='';zoneInvalid=false;}
+ function clearDetail(){selected=null;record=null;editingName='';editingTerms=blankTerms();conflict=false;resetZone();}
  function reset(){seq++;shown=false;cap=null;rows=[];clearDetail();newName='';pendingMemory=null;receiptId=null;loading=false;mutating=false;needsCheck=false;suppressed=false;scopeStale=false;message='';}
- function wipe(){list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
+ function wipeZoneDOM(){if(zoneGroup)hide(zoneGroup);if(zoneReview)hide(zoneReview);deadline.removeAttribute('aria-invalid');if(baseDeadlineDescription===null)deadline.removeAttribute('aria-describedby');else deadline.setAttribute('aria-describedby',baseDeadlineDescription);if(zoneSearchStatus){zoneSearchStatus.textContent='';hide(zoneSearchStatus);}if(zoneSearch)zoneSearch.value='';if(zoneSelect)zoneSelect.replaceChildren();if(zoneOptions)zoneOptions.replaceChildren();if(zoneResult)zoneResult.textContent='';if(zonePreview)zonePreview.textContent='';if(zoneFold)hide(zoneFold);}
+ function wipe(){wipeZoneDOM();list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
  function reconcileContext(){
   const c=currentContext();
   if(!c){reset();ctx=null;wipe();return null;}
   if(!same(c,ctx)){reset();ctx=c;}
-  else if(c.epoch!==ctx.epoch||c.marker.configRef!==ctx.marker.configRef||!c.ready){
-   if(c.epoch!==ctx.epoch||c.marker.configRef!==ctx.marker.configRef||ctx.ready){seq++;loading=false;mutating=false;if(shown){scopeStale=true;needsCheck=true;message='Check current registration drafts again before editing. Any staged values are kept only in this tab.';}}
+  else if(c.epoch!==ctx.epoch||c.marker.configRef!==ctx.marker.configRef||zoned(c.marker)!==zoned(ctx.marker)||!c.ready){
+   if(c.epoch!==ctx.epoch||c.marker.configRef!==ctx.marker.configRef||zoned(c.marker)!==zoned(ctx.marker)||ctx.ready){seq++;loading=false;mutating=false;if(shown){scopeStale=true;needsCheck=true;message='Check current registration drafts again before editing. Any staged values are kept only in this tab.';}}
    ctx=c;
   }else ctx=c;
   if(!c.ready){wipe();return null;}
@@ -111,10 +133,22 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  const canWrite=()=>Boolean(fresh()&&shown&&cap&&!loading&&!mutating&&!lease()&&!needsCheck&&!conflict);
  const currentNameValid=n=>Boolean(cap&&nameValid(n,cap.limits.nameLimit));
  function duplicate(n,id=null){return Boolean(cap&&!cap.limits.allowDuplicateNames&&rows.some(r=>r.registrationId!==id&&r.name===n));}
+ const zoneReady=()=>Boolean([zoneGroup,zoneReview,zoneSearch,zoneSearchStatus,zoneSelect,zoneCheck,zoneResult,zonePreview,zoneFold,zoneOptions,deadlineLabel,deadlineHelp].every(Boolean)&&
+  typeof Intl.supportedValuesOf==='function'&&['isRegistrationDeadlineTimeZone','resolveRegistrationDeadlineZone','projectRegistrationDeadlineInZone','inspectStoredRegistrationDeadlineZone'].every(k=>typeof zoneContract()?.[k]==='function'));
+ const zoneMode=()=>zoned(record);
+ const termsReadOnly=()=>Boolean(record&&(zoneMode()&&!zoneReady()||!zoneMode()&&record.draft?.deadlineZone));
+ function resolvedDeadline(){
+  if(!zoneMode()||!zoneReady()||!editingTerms.resolved)return null;
+  const z=editingTerms.resolved;
+  const checked=zoneContract().resolveRegistrationDeadlineZone({localDateTime:editingTerms.deadline,timeZone:editingTerms.timeZone,offsetMinutes:z.offsetMinutes});
+  return checked.status==='resolved'&&sameZone(checked.deadline,z)?z:null;
+ }
  function termsPayload(){
-  if(!record)return null;const l=record.limits,t=amount(editingTerms.ticket,l.precision),c=capacity(editingTerms.capacity),d=utcValue(editingTerms.deadline),now=Date.now();
+  if(!record||termsReadOnly())return null;
+  const l=record.limits,t=amount(editingTerms.ticket,l.precision),c=capacity(editingTerms.capacity),z=zoneMode()?resolvedDeadline():null,
+   d=zoneMode()?z?.registrationDeadlineMs:utcValue(editingTerms.deadline),now=Date.now();
   if(!pos(t)||t<l.minTicketMinor||t>l.maxTicketMinor||!pos(c)||c<l.quantityLimit||c>l.maxCapacity||!epoch(d)||d<=now||d-now>l.maxDeadlineHorizonMs)return null;
-  return {ticketMinor:t,capacity:c,registrationDeadlineMs:d};
+  return {ticketMinor:t,capacity:c,registrationDeadlineMs:d,...(zoneMode()?{deadlineZone:z}:{})};
  }
  function updateControls(){
   const c=fresh(),p=c&&pendingId(c),can=canWrite(),l=cap?.limits;
@@ -126,11 +160,90 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   createName.disabled=!can||Boolean(p)||!l||rows.length>=l.maxEvents;
   create.disabled=createName.disabled||!currentNameValid(newName)||duplicate(newName);
   nameEdit.disabled=!can||!record;rename.disabled=!can||!record||!nameDirty()||!currentNameValid(editingName)||duplicate(editingName,selected?.registrationId);
-  price.disabled=capInput.disabled=deadline.disabled=!can||!record;
+  price.disabled=capInput.disabled=!can||!record||termsReadOnly();
+  deadline.disabled=!can||!record||termsReadOnly()||zoneMode()&&!editingTerms.timeZone;
+  if(zoneGroup){const unavailable=!zoneMode()||!zoneReady()||!record||scopeStale||suppressed;hide(zoneGroup,unavailable);if(zoneReview)hide(zoneReview,unavailable);
+   if(zoneSearch)zoneSearch.disabled=!can||!zoneMode();
+   if(zoneSelect)zoneSelect.disabled=!can||!zoneMode();
+   if(zoneCheck)zoneCheck.disabled=!can||!zoneMode()||!zoneReady()||!editingTerms.timeZone||!editingTerms.deadline||!zoneContract()?.isRegistrationDeadlineTimeZone(editingTerms.timeZone);
+   if(zoneOptions)for(const input of zoneOptions.querySelectorAll('input'))input.disabled=!can;
+  }
   save.disabled=!can||!record||!termsDirty()||!termsPayload();
   check.disabled=loading||mutating;
   hide(discard,!conflict);discard.disabled=loading||mutating||lease();
   status.textContent=message;
+ }
+ function populateZones(){
+  if(!zoneReady()||!zoneMode())return;
+  const contract=zoneContract(),selectedZone=editingTerms.timeZone;
+  supportedZones??=['UTC','Asia/Kolkata',...Intl.supportedValuesOf('timeZone')].filter(z=>contract.isRegistrationDeadlineTimeZone(z));
+  const all=new Set(supportedZones),typed=zoneFilter.trim();
+  if(typed&&contract.isRegistrationDeadlineTimeZone(typed))all.add(typed);
+  if(selectedZone&&contract.isRegistrationDeadlineTimeZone(selectedZone))all.add(selectedZone);
+  const placeholder=new Option('Choose an event time zone','');placeholder.disabled=true;
+  zoneSelect.replaceChildren(placeholder);
+  const filter=zoneFilter.trim().toLowerCase();let matches=0;
+  for(const z of [...all].sort()){
+   const matched=!filter||z.toLowerCase().replaceAll('_',' ').includes(filter.replaceAll('_',' '));
+   if(matched)matches++;
+   if(!matched&&z!==selectedZone)continue;
+   zoneSelect.append(new Option(z,z));
+  }
+  const noMatches=Boolean(filter&&!matches);
+  zoneSearchStatus.textContent=noMatches?'No matching time zones. Search by city or region, or enter a supported IANA name.'+(selectedZone?' Your current choice is kept.':''):'';
+  hide(zoneSearchStatus,!noMatches);
+  // Unsupported stored zone is not silently replaced or relabelled as UTC.
+  zoneSelect.value=selectedZone&&all.has(selectedZone)?selectedZone:'';
+ }
+ function drawZone(){
+  if(deadlineLabel)deadlineLabel.textContent=zoneMode()?'Registration deadline (local event time)':record?.draft?.deadlineZone?'Saved deadline (local event time)':'Registration deadline (UTC)';
+  if(deadlineHelp)deadlineHelp.textContent=zoneMode()?'Choose an explicit event time zone. Check the local date and time, then save the shown UTC instant. No deadline is selected automatically.':record?.draft?.deadlineZone?'Time zone editing is unavailable here. The saved event time and UTC instant are unchanged.':'Enter the date and time in UTC. No deadline is selected automatically.';
+  if(!zoneGroup)return;
+  if(!zoneMode()||!zoneReady()){wipeZoneDOM();return;}
+  deadline.setAttribute('aria-describedby','registration-deadline-help registration-zone-result');
+  if(zoneInvalid)deadline.setAttribute('aria-invalid','true');else deadline.removeAttribute('aria-invalid');
+  zoneSearch.value=zoneFilter;populateZones();
+  const focused=zoneOptions.contains(document.activeElement)?document.activeElement.value:null;
+  zoneOptions.replaceChildren();hide(zoneFold,!zoneCandidates.length);
+  for(const [i,candidate] of zoneCandidates.entries()){
+   const label=node('label','','studio-check'),input=node('input');input.type='radio';input.name='registration-deadline-occurrence';input.value=String(candidate.offsetMinutes);input.checked=editingTerms.resolved?.offsetMinutes===candidate.offsetMinutes;
+   label.append(input,node('span','Occurrence '+(i+1)+': '+offsetText(candidate.offsetMinutes)+' · '+utcDisplay(candidate.registrationDeadlineMs)));
+   input.addEventListener('change',()=>{if(!canWrite()||!input.checked||!zoneMode())return;
+    const result=zoneContract().resolveRegistrationDeadlineZone({localDateTime:editingTerms.deadline,timeZone:editingTerms.timeZone,offsetMinutes:candidate.offsetMinutes});
+    if(result.status==='resolved'&&result.deadline.registrationDeadlineMs===candidate.registrationDeadlineMs){zoneInvalid=false;editingTerms.resolved=result.deadline;zoneNotice='Selected this occurrence. Review its UTC instant before saving.';}
+    else{zoneInvalid=true;editingTerms.resolved=null;zoneNotice='This occurrence could not be confirmed. Check the local deadline again.';}
+    drawZone();updateControls();
+   });zoneOptions.append(label);
+  }
+  if(focused!==null)zoneOptions.querySelector('input[value="'+focused+'"]')?.focus({preventScroll:true});
+  const resolved=resolvedDeadline();
+  zoneResult.textContent=editingTerms.resolved&&!resolved?'The selected deadline could not be confirmed under current time zone rules. Check again.':
+   zoneNotice||(!editingTerms.timeZone?'Choose the event time zone before saving.':!zoneContract().isRegistrationDeadlineTimeZone(editingTerms.timeZone)?'The saved zone is unsupported by this browser. Choose a supported zone to preserve the saved instant.':!editingTerms.resolved?'Check this local date and time before saving.':'Review the exact UTC instant before saving.');
+  zonePreview.textContent=resolved?'Proposed deadline: '+zoneText(resolved):'';
+ }
+ function chooseZone(value){
+  if(!canWrite()||!zoneMode()||!zoneReady()||!zoneContract().isRegistrationDeadlineTimeZone(value)){drawZone();return;}
+  const old=editingTerms.timeZone,previous=editingTerms.resolved,saved=record.draft;
+  // Explicitly choosing a zone for an already resolved or unchanged saved
+  // deadline keeps its instant. Never silently reinterpret a staged wall time.
+  const keep=previous?.registrationDeadlineMs??(saved&&!old&&utcValue(editingTerms.deadline)===saved.registrationDeadlineMs?saved.registrationDeadlineMs:
+   saved?.deadlineZone&&old===saved.deadlineZone.timeZone&&editingTerms.deadline===saved.deadlineZone.localDateTime?saved.registrationDeadlineMs:null);
+  editingTerms.timeZone=value;editingTerms.resolved=null;zoneCandidates=[];zoneInvalid=false;
+  if(keep!==null&&keep!==undefined){
+   const result=zoneContract().projectRegistrationDeadlineInZone({registrationDeadlineMs:keep,timeZone:value});
+   if(result.status==='resolved'){editingTerms.deadline=result.deadline.localDateTime;editingTerms.resolved=result.deadline;zoneNotice='Timezone chosen; the existing UTC instant is preserved. Review and save to apply.';}
+   else{editingTerms.deadline='';zoneNotice='Could not project the existing instant in this zone. Choose a supported zone or enter a new local deadline.';}
+  }else{editingTerms.deadline='';zoneNotice=old?'Timezone changed. Enter and check the local deadline again.':'Enter the local event date and time, then check it.';}
+  deadline.value=editingTerms.deadline;drawZone();updateControls();
+ }
+ function checkZone(){
+  if(!canWrite()||!zoneMode()||!zoneReady()||!editingTerms.timeZone||!editingTerms.deadline)return;
+  const result=zoneContract().resolveRegistrationDeadlineZone({localDateTime:editingTerms.deadline,timeZone:editingTerms.timeZone,offsetMinutes:null});
+  editingTerms.resolved=null;zoneCandidates=[];zoneInvalid=result.status==='gap'||result.status==='invalid';
+  if(result.status==='resolved'){editingTerms.resolved=result.deadline;zoneNotice='Local deadline checked. Review the exact UTC instant before saving.';}
+  else if(result.status==='ambiguous'){zoneCandidates=result.candidates;zoneNotice='This local time occurs more than once. Choose the intended occurrence before saving.';}
+  else zoneNotice=result.status==='gap'?'This local time does not exist in the selected time zone. Enter another time.':'This local date/time or time zone is unavailable. Choose a supported zone and check again.';
+  drawZone();updateControls();
  }
  function draw(){
   const c=reconcileContext();if(!c)return;
@@ -148,13 +261,15 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   if(cap?.limits.nameLimit<=2147483647)createName.maxLength=cap.limits.nameLimit;else createName.removeAttribute('maxlength');
   if(selected&&record&&!suppressed&&!scopeStale){
    heading.textContent=selected.name;nameEdit.value=editingName;if(record.limits.nameLimit<=2147483647)nameEdit.maxLength=record.limits.nameLimit;else nameEdit.removeAttribute('maxlength');
-   price.value=editingTerms.ticket;capInput.value=editingTerms.capacity;deadline.value=editingTerms.deadline;
+   price.value=editingTerms.ticket;capInput.value=editingTerms.capacity;deadline.value=!deadlineLabel&&record.draft?.deadlineZone?'':editingTerms.deadline;
    const l=record.limits;priceLabel.textContent='Ticket price ('+l.currency+')';
-   termsLimits.textContent='Ticket '+l.currency+' '+fmt(l.minTicketMinor,l.precision)+' to '+fmt(l.maxTicketMinor,l.precision)+'. Capacity '+l.quantityLimit+' to '+l.maxCapacity+'. Per-registration quantity limit '+l.quantityLimit+'. Deadline must be in the future within the configured '+duration(l.maxDeadlineHorizonMs)+' horizon (UTC).';
+   termsLimits.textContent='Ticket '+l.currency+' '+fmt(l.minTicketMinor,l.precision)+' to '+fmt(l.maxTicketMinor,l.precision)+'. Capacity '+l.quantityLimit+' to '+l.maxCapacity+'. Per-registration quantity limit '+l.quantityLimit+'. Deadline must be in the future within the configured '+duration(l.maxDeadlineHorizonMs)+' horizon'+(zoneMode()?'.':' (UTC).');
    fees.textContent='Configured platform fee: '+fee(l)+'. Registration disabled; no payment is taken.';
-   savedTerms.textContent=record.draft?'Saved terms v'+record.version+': '+record.draft.currency+' '+fmt(record.draft.ticketMinor,record.draft.precision)+' · capacity '+record.draft.capacity+' · deadline '+new Date(record.draft.registrationDeadlineMs).toISOString()+' (UTC) · fee '+fee(record.draft)+(record.draft.configRef!==record.configRef?' · Current configuration has changed. Review before saving.':''):'No terms saved yet.';
+   savedTerms.textContent=record.draft?'Saved terms v'+record.version+': '+record.draft.currency+' '+fmt(record.draft.ticketMinor,record.draft.precision)+' · capacity '+record.draft.capacity+' · deadline '+(record.draft.deadlineZone?zoneText(record.draft.deadlineZone):utcDisplay(record.draft.registrationDeadlineMs)+(zoneMode()?' · Legacy UTC only; event time zone unknown.':''))+' · fee '+fee(record.draft)+(record.draft.configRef!==record.configRef?' · Current configuration has changed. Review before saving.':'')+(record.draft.deadlineZoneStatus==='rules-changed'?' · Stored time zone rules changed. Check and choose again before saving.':''):'No terms saved yet.';
+   if(termsReadOnly())savedTerms.textContent+=' Deadline editing is unavailable. Reload the current app or wait for time zone capability; saved terms are unchanged.';
+   drawZone();
    if(record.draft&&(record.draft.currency!==l.currency||record.draft.precision!==l.precision)) {needsCheck=true;message='The saved currency or precision changed. This draft cannot be edited until the configured policy is reconciled.';}
-  }else{heading.textContent='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';}
+  }else{heading.textContent='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';wipeZoneDOM();}
   updateControls();
  }
  const sameRequest=(c,token)=>Boolean(fresh()&&same(c,ctx)&&c.epoch===ctx.epoch&&seq===token);
@@ -182,7 +297,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
    const v=await readTimed(base(c));if(!sameRequest(c,token))return;if(!validList(v))throw Error('Invalid registration list');
    let row=id?v.registrations.find(r=>r.registrationId===id):null,result=null;
    if(id&&row){result=await readTimed(detailPath(c,id));if(!sameRequest(c,token))return;if(!validDetail(result,id)||result.version<row.draftVersion)throw Error('Invalid registration draft');}
-   cap=Object.fromEntries(capKeys.map(k=>[k,v[k]]));rows=v.registrations;scopeStale=false;
+   cap=capFrom(v);rows=v.registrations;scopeStale=false;resetZone();
    if(row&&result){
     selected={...row,draftVersion:result.version};rows=rows.map(r=>r.registrationId===id?selected:r);record=result;
     let nameConflict=false,termsConflict=false;
@@ -193,7 +308,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
     if(reconcile&&before.selected?.registrationId===id&&before.dirtyTerms&&!matchesDraft(before.terms,record.draft)){
      editingTerms=before.terms;termsConflict=before.record?.version!==record.version||before.record?.configRef!==record.configRef;
     }else editingTerms=currentTerms;
-    conflict=nameConflict||termsConflict;needsCheck=record.configRef!==cap.configRef||!sameLimits(record.limits,cap.limits);
+    conflict=nameConflict||termsConflict;needsCheck=record.configRef!==cap.configRef||!sameLimits(record.limits,cap.limits)||zoneMode()!==zoned(cap);
     message=conflict?'Saved registration changed. Your staged edits remain here. Discard staged changes to use the current saved version.':needsCheck?'Registration configuration changed while checking. Check again before editing.':'Current disabled draft loaded.';
    }else{clearDetail();needsCheck=false;message=id?'That confirmed draft is not in the current list. Check again; no new draft was started.':'Current private registration drafts loaded.';}
    if(lease())message+=' An earlier request is still pending; no new change can be sent.';
@@ -267,8 +382,8 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   const c=fresh(),r=selected,d=record,terms=termsPayload();if(!c||!r||!d||!canWrite()||!termsDirty()||!terms)return;
   const body={...terms,expectedVersion:d.version,configRef:d.configRef,expectedOwnerId:c.ownerId};
   await mutate(detailPath(c,r.registrationId),body,v=>{
-   if(!validDetail(v,r.registrationId)||v.version!==d.version+1||v.configRef!==body.configRef||!sameLimits(v.limits,d.limits)||v.draft.ticketMinor!==body.ticketMinor||v.draft.capacity!==body.capacity||v.draft.registrationDeadlineMs!==body.registrationDeadlineMs||v.draft.configRef!==body.configRef)throw Error('Unconfirmed draft save');
-   record=v;selected={...r,draftVersion:v.version};rows=rows.map(x=>x.registrationId===r.registrationId?selected:x);editingTerms=inputsFrom(v.draft);message='Terms saved. Registration remains disabled.';
+   if(!validDetail(v,r.registrationId)||v.version!==d.version+1||v.configRef!==body.configRef||!sameLimits(v.limits,d.limits)||v.draft.ticketMinor!==body.ticketMinor||v.draft.capacity!==body.capacity||v.draft.registrationDeadlineMs!==body.registrationDeadlineMs||v.draft.configRef!==body.configRef||(body.deadlineZone?!sameZone(v.draft.deadlineZone,body.deadlineZone)||v.draft.deadlineZoneStatus!=='stored':Boolean(v.draft.deadlineZone)))throw Error('Unconfirmed draft save');
+   record=v;selected={...r,draftVersion:v.version};rows=rows.map(x=>x.registrationId===r.registrationId?selected:x);editingTerms=inputsFrom(v.draft);resetZone();message='Terms saved. Registration remains disabled.';
   },()=>{needsCheck=true;message='Could not confirm saved terms. Check current saved data before retrying.';});
  }
  open.addEventListener('click',()=>void readList({reconcile:Boolean(selected)}));
@@ -278,9 +393,14 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  nameEdit.addEventListener('input',()=>{if(!canWrite())return;editingName=nameEdit.value;updateControls();});
  price.addEventListener('input',()=>{if(!canWrite())return;editingTerms.ticket=price.value;updateControls();});
  capInput.addEventListener('input',()=>{if(!canWrite())return;editingTerms.capacity=capInput.value;updateControls();});
- deadline.addEventListener('input',()=>{if(!canWrite())return;editingTerms.deadline=deadline.value;updateControls();});
+ deadline.addEventListener('input',()=>{if(!canWrite()||termsReadOnly())return;editingTerms.deadline=deadline.value;
+  if(zoneMode()){editingTerms.resolved=null;zoneCandidates=[];zoneInvalid=false;zoneNotice='Check the changed local deadline before saving.';drawZone();}updateControls();});
+ zoneSearch?.addEventListener('input',()=>{if(!canWrite()||!zoneMode())return;zoneFilter=zoneSearch.value;populateZones();});
+ zoneSelect?.addEventListener('change',()=>chooseZone(zoneSelect.value));
+ zoneCheck?.addEventListener('click',checkZone);
+ window.addEventListener('shubhavele-registration-deadline-zone-ready',draw);
  rename.addEventListener('click',()=>void renameCurrent());save.addEventListener('click',()=>void saveCurrent());
  check.addEventListener('click',()=>void readList({reconcile:true}));
- discard.addEventListener('click',()=>{if(!fresh()||!conflict||lease()||!confirmLeave('Discard staged name and terms and use the current saved versions?'))return;editingName=selected.name;editingTerms=inputsFrom(record.draft);conflict=false;message='Current saved registration draft loaded.';draw();});
+ discard.addEventListener('click',()=>{if(!fresh()||!conflict||lease()||!confirmLeave('Discard staged name and terms and use the current saved versions?'))return;editingName=selected.name;editingTerms=inputsFrom(record.draft);resetZone();conflict=false;message='Current saved registration draft loaded.';draw();});
  return {render:draw,prepareLeave,guardNavigation,hasPending:pending};
 }

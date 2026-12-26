@@ -31,6 +31,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
       Object.defineProperty(globalThis, 'shubhaveleFormalV8Contract', { value: Object.freeze({ matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding }), configurable: false, writable: false });
       window.dispatchEvent(new Event('shubhavele-formal-v8-ready'));
     </script>
+    <script>
+      import { isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone } from '../../../workers/shared/registration-deadline-zone.mjs';
+      Object.defineProperty(globalThis, 'shubhaveleRegistrationDeadlineZone', { value: Object.freeze({ isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone }), configurable: false, writable: false });
+      window.dispatchEvent(new Event('shubhavele-registration-deadline-zone-ready'));
+    </script>
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
     <script>import "../../studio/trial-applicant-entry.mjs";</script>
@@ -379,8 +384,20 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                 <p id="registration-saved-terms" class="studio-small"></p>
                 <label><span id="registration-price-label">Ticket price</span><input id="registration-price" type="text" inputmode="decimal" /></label>
                 <label>Capacity<input id="registration-capacity" type="text" inputmode="numeric" /></label>
-                <label>Registration deadline (UTC)<input id="registration-deadline" type="datetime-local" step="0.001" /></label>
-                <p class="studio-small">Enter the date and time in UTC. No deadline is selected automatically.</p>
+                <div id="registration-zone-group" class="studio-form" hidden>
+                  <label>Search event time zones<input id="registration-zone-search" type="search" placeholder="e.g. Asia/Kolkata or region" aria-describedby="registration-zone-search-status" /></label>
+                  <p id="registration-zone-search-status" class="studio-small" role="status" hidden></p>
+                  <label>Event time zone<select id="registration-zone-select" aria-describedby="registration-deadline-help"><option value="" disabled>Choose an event time zone</option></select></label>
+                  <p class="studio-small">Choose the event’s time zone, not your device’s time zone.</p>
+                </div>
+                <label><span id="registration-deadline-label">Registration deadline (UTC)</span><input id="registration-deadline" type="datetime-local" step="0.001" aria-describedby="registration-deadline-help" /></label>
+                <p id="registration-deadline-help" class="studio-small">Enter the date and time in UTC. No deadline is selected automatically.</p>
+                <div id="registration-zone-review" class="studio-form" hidden>
+                  <button id="registration-zone-check" class="studio-button" type="button" aria-describedby="registration-zone-result">Check local deadline</button>
+                  <p id="registration-zone-result" class="studio-small" role="status"></p>
+                  <fieldset id="registration-zone-fold" class="studio-fieldset" hidden><legend>Choose the intended occurrence</legend><div id="registration-zone-options" class="studio-section-list"></div></fieldset>
+                  <p id="registration-zone-preview" class="studio-small"></p>
+                </div>
                 <div class="studio-actions">
                   <button id="registration-terms-save" class="studio-button studio-primary" type="button">Save draft terms</button>
                   <button id="registration-check" class="studio-button" type="button">Check saved draft</button>
