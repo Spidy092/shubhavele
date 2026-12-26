@@ -188,6 +188,8 @@ function client() {
     });
     if (ticket !== epoch) return;
     if (session) {
+      // A successful scope refresh invalidates a remembered choice that is no longer current.
+      if(previousWorkspace&&(previousWorkspace.subject!==session.subject||!session.studios.some(s=>s.id===previousWorkspace.id)))previousWorkspace=null;
       currentSession=session;account.hidden = false;
       $("studio-nav").hidden=!session.studios.length;
       for(const item of $("studio-nav").querySelectorAll("[data-module]")){
