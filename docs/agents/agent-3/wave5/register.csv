@@ -1,0 +1,15 @@
+scenario,related_scope,evidence,result,remaining
+AT-B06,unpublish and newer publish,retry.log,2 pass,other suspend and rollback branches unexecuted
+AT-B05,archive history and revoked access,matrix.log,partial pass,full changed-approval rollback unexecuted
+AT-D01,private invitation and requester isolation,matrix.log,partial pass,all resource classes unexecuted
+AT-D04,D10 and recovery isolation,restore.log + ind.log,19 plus 2 pass,full account purge and live restore unexecuted
+AT-E04,D06 ownership and scoped entitlement,focus.log,partial pass,provider path unexecuted
+AT-E05,domain detach and fallback,focus.log,partial pass,provider transfer unexecuted
+AT-G11,paid continuity #163,matrix.log,partial pass,activation and billing unexecuted
+AT-G12,DEV-09 and role withdrawal,matrix.log + restore.log,partial pass,connected relationship revocation unexecuted
+AT-G16,case reference and requester,matrix.log,partial pass,portal transfer and notification flows unexecuted
+AT-G17,REQ-092 #189,matrix.log,history only,connected dashboards and custody unexecuted
+AT-G20,customer creation and recovery,matrix.log + retry.log,customer subset passed after retry,full dual dashboard unexecuted
+REQ-076,A3-05 A3-06,gb.log + ind.log,8 original plus 2 independent pass,external checkpoint authority pending
+D07,default off and RSVP erasure,focus.log,21-suite total including domains and D22,private RSVP unmounted
+DEV-08,pricing and trial limits,matrix.log + base.log + settings.log,main failed settings line 91 and isolated #196 passed,controller integration pending

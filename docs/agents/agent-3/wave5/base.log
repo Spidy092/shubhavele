@@ -1,0 +1,28 @@
+✖ business settings ledger enforces owner decisions, hard locks, scopes, immutability, replay, and atomic audit rollback (3329.177387ms)
+✔ native owner-bound intent, concurrent transport, unchanged replay, exact session fence and legacy route (7189.569465ms)
+✖ ordinary customer native browser: catalogue/list recovery, unknown create outcome, reload/account switch and deliberate distinct creation (7939.996706ms)
+✖ native held A-list response followed by real B sign-in masks old view and never renders stale account records (4507.916835ms)
+✔ loopback TEST rehearsal recovers the exact private draft, preview and photo after account recovery (4548.316595ms)
+✖ ordinary Naadu draft survives real interrupted account claim and later retry; previous-account values never remain visible on sign-out or different login (7340.202824ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 2
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40316.557249
+✖ failing tests:
+test at tests/business-settings.workerd.test.mjs:77:1
+✖ business settings ledger enforces owner decisions, hard locks, scopes, immutability, replay, and atomic audit rollback (3329.177387ms)
+    actual: 21,
+    expected: 18,
+test at tests/customer-create-intent.workerd.test.mjs:34:1
+✖ ordinary customer native browser: catalogue/list recovery, unknown create outcome, reload/account switch and deliberate distinct creation (7939.996706ms)
+  page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at loopback/app/
+test at tests/customer-create-intent.workerd.test.mjs:58:1
+✖ native held A-list response followed by real B sign-in masks old view and never renders stale account records (4507.916835ms)
+  page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at loopback/app/
+test at tests/guest-pending-account-recovery.workerd.test.mjs:13:1
+✖ ordinary Naadu draft survives real interrupted account claim and later retry; previous-account values never remain visible on sign-out or different login (7340.202824ms)
+  page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at loopback/app/?template=naadu
