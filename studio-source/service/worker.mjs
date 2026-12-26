@@ -630,7 +630,7 @@ export async function sessionFromBinding(request,env) {
 }
 const confirmedPurchase=async(db,ref,owner)=>!!await first(db,'SELECT 1 ok FROM photo_verified_purchases WHERE purchase_reference=? AND owner_subject=? AND active=1',ref,owner);
 const reviewHelpers={requireGallery,jsonBody,reject,notFound,json,assetId};
-export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot, directoryPilot, costingPilot, signInPage } = {}) {
+export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, confirmPurchase = confirmedPurchase, guestPilot, albumPilot, directoryPilot, costingPilot, signInPage, projectAssociationRequestPilot } = {}) {
   return {
     async fetch(request, env) {
       try {
@@ -682,6 +682,7 @@ export function createPhotoStudioWorker({ resolveIdentity = sessionFromBinding, 
         const actor = identity.subject;
         const expectedActor=request.headers.get('x-studio-context');
         if(expectedActor!==null && expectedActor!==encodeURIComponent(actor))reject(403,'Account changed. Refresh access.');
+        if(projectAssociationRequestPilot && parts[1]==='project-association-requests')return await projectAssociationRequestPilot({request,db,actor,env,url,parts,json,jsonBody,reject,notFound});
         if(costing && parts[1]==="costing")return await costing.api({request,db,actor,parts,first,all,json,jsonBody,reject,notFound});
         if(directory && parts[1]==="directory")return await directory.api({request,db,actor,parts,url,all,first,json,reject,jsonBody,notFound,version});
         if(albums && parts[1]==="albums")return await albums.api({request,db,actor,env,parts,url,all,first,run,json,reject,jsonBody,notFound,subject,version});
