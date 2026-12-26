@@ -220,14 +220,21 @@ const eventDate = (day: string, time: string) => `${day}T${time}:00+05:30`;
     const audio = panna.querySelector<HTMLAudioElement>('[data-panna-audio]');
     const music = panna.querySelector<HTMLButtonElement>('[data-panna-music]');
     if (audio && music) {
+      const syncMusic = () => {
+        music.setAttribute('aria-pressed', String(!audio.paused));
+        music.textContent = audio.paused ? 'Play music' : 'Pause music';
+      };
+      syncMusic();
       music.hidden = false;
+      audio.addEventListener('play', syncMusic);
+      audio.addEventListener('pause', syncMusic);
+      audio.addEventListener('ended', syncMusic);
       music.addEventListener('click', async () => {
         if (audio.paused) {
           audio.volume = .35;
-          try { await audio.play(); } catch { return; }
+          try { await audio.play(); } catch { syncMusic(); return; }
         } else audio.pause();
-        music.setAttribute('aria-pressed', String(!audio.paused));
-        music.textContent = audio.paused ? 'Play music' : 'Pause music';
+        syncMusic();
       });
     }
 

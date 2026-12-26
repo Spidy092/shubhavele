@@ -1,0 +1,7 @@
+# REQ-024 Panna manual music control state labels (2026-12-26)
+
+Pinned base a4facb402eeae5f4f4dae8c00d0919bf0bc0f946. The existing public manual music button updates its Play/Pause accessible text and aria-pressed only after its own click. Source-level state changes through existing media events or a rejected manual request could leave stale presentation. This change is confined to the existing local button's state presentation, not the player or preference.
+
+Use the existing paused flag at initialization and on native play/pause/ended events, and resynchronize after the unchanged manual branch/rejection. All existing actual play/pause invocations, volume, asset references, default/preference/intent, unchanged hidden-until-wired behavior and rest of Panna source are preserved. Reversing exactly the local block restores original full source. No new automatic playback, new media, or shared client edits.
+
+Two native direct source test groups verify label synchronization listeners and unchanged manual action structure; source-equivalent baseline0/2→candidate2/2 (10 assertions). Independent synthetic state events with inert mock paused flags reproduce initial1/4 and stale play/pause/ended cases, candidate4/4; mock actual play/pause methods were never invoked and volume unchanged. No audio asset requested, played, synthesized or tested. Native Node/build and actual UI/AT with silent fixture remain separate. #242 default preference contract remains isolated; actual stored owner preference/guest projection and full acceptance open. No deployment.
