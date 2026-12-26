@@ -152,9 +152,9 @@ const qrRects: [number, number, number, number][] = [
 <section class="shoot" id="pre-wedding" aria-labelledby="shoot-title"><div class="wrap">
   <h2 id="shoot-title">Pre-wedding gallery</h2><p class="sample-label">These sample photos and captions can be viewed, but not edited in this demo.</p>
   <div class="shoot-gallery" role="region" aria-label="Sample pre-wedding photos" tabindex="0">
-    {photos.map(({src,alt,label,width,height}) => <figure><img src={src} alt={alt} width={width} height={height} loading="lazy" /><figcaption><span>{label}</span><button type="button" data-mallige-photo aria-label={`View photo: ${label.toLowerCase()}`} hidden>View photo</button></figcaption></figure>)}
+    {photos.map(({src,alt,label,width,height}) => <figure><img src={src} alt={alt} width={width} height={height} loading="lazy" /><figcaption><span data-mallige-photo-caption>{label}</span><button type="button" data-mallige-photo aria-label={`View photo: ${label.toLowerCase()}`} hidden>View photo</button></figcaption></figure>)}
   </div>
-</div><dialog class="shoot-modal" aria-label="Pre-wedding photo" data-mallige-viewer><form method="dialog"><button type="submit">Close photo</button></form><img src={photos[0]?.src ?? art.src} alt="" loading="lazy" /></dialog></section>
+</div><dialog class="shoot-modal" aria-label="Pre-wedding photo" aria-describedby="mallige-viewer-caption" data-mallige-viewer><form method="dialog"><button type="submit">Close photo</button></form><img src={photos[0]?.src ?? art.src} alt="" loading="lazy" /><p id="mallige-viewer-caption" data-mallige-viewer-caption></p></dialog></section>
 <section class="save-date" id="save-date" aria-labelledby="save-date-title"><div class="wrap">
   <span class="dayprint" data-mallige-day aria-hidden="true">{dayNumber}</span>
   <div class="save-actions"><p class="small">Save the date</p>

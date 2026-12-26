@@ -17,7 +17,7 @@ test('temporary editor retains exactly four original form fields',()=>{
 });
 test('gallery retains existing caption, view control, close control and viewer wiring',()=>{
  assert.match(src,/\{photos\.map\(\(\{src,alt,label,width,height\}\) => <figure><img src=\{src\} alt=\{alt\}/);
- assert.match(src,/<figcaption><span>\{label\}<\/span><button type="button" data-mallige-photo aria-label=\{\`View photo: \$\{label\.toLowerCase\(\)\}\`\} hidden>View photo<\/button><\/figcaption>/);
+ assert.match(src,/<figcaption><span data-mallige-photo-caption>\{label\}<\/span><button type="button" data-mallige-photo aria-label=\{\`View photo: \$\{label\.toLowerCase\(\)\}\`\} hidden>View photo<\/button><\/figcaption>/);
  assert.match(src,/data-mallige-viewer><form method="dialog"><button type="submit">Close photo<\/button><\/form>/);
- assert.match(viewer,/large\.src = photo\.currentSrc \|\| photo\.src;\s*large\.alt = photo\.alt;\s*viewer\.showModal\(\);/);
+ assert.match(viewer,/large\.src = photo\.currentSrc \|\| photo\.src;\s*large\.alt = photo\.alt;\s*caption\.textContent = label\.textContent \?\? '';\s*viewer\.showModal\(\);/);
 });
