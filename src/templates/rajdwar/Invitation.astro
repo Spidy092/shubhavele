@@ -135,7 +135,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           </header>
 
           <p class="round-eyebrow">A celebration within the palace gates</p>
-          <h1 id="invite-title" class="rj-hero-title" data-event-title>{template.title}</h1>
+          <h1 id="invite-title" class="rj-hero-title" data-event-title tabindex="-1">{template.title}</h1>
           <p class="rj-hero-sub">{template.subtitle}</p>
 
           <div class="rj-hero-actions">
@@ -571,6 +571,7 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
     const mainEl = root.querySelector<HTMLElement>('#main');
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const heroOpenBtn = root.querySelector<HTMLButtonElement>('[data-open]');
+    const invitationTitle = root.querySelector<HTMLElement>('#invite-title');
     const cover = root.querySelector<HTMLElement>('[data-rj-cover]');
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-rj-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-rj-music-fab]');
@@ -599,20 +600,29 @@ const roomKeys = ['sangeet', 'wedding', 'reception'] as const;
           isKeyboard ||
           scene?.classList.contains('skipped');
 
+        const isCoverFocused = () => {
+          const active = document.activeElement;
+          return !!active && (active === coverOpenBtn || cover.contains(active));
+        };
+        const restoreInvitationFocus = (focusWasInCover: boolean) => {
+          const active = document.activeElement;
+          if (!initial && focusWasInCover && (active === document.body || cover.contains(active))) {
+            invitationTitle?.focus({ preventScroll: true });
+          }
+        };
+
         if (instant) {
+          const focusWasInCover = isCoverFocused();
           cover.classList.add('rj-cover--open', 'rj-cover--gone');
           cover.hidden = true;
-          if (!initial && (document.activeElement === coverOpenBtn || cover.contains(document.activeElement))) {
-            heroOpenBtn?.focus({ preventScroll: true });
-          }
+          restoreInvitationFocus(focusWasInCover);
         } else {
           cover.classList.add('rj-cover--open');
           hideCoverTimer = window.setTimeout(() => {
+            const focusWasInCover = isCoverFocused();
             cover.classList.add('rj-cover--gone');
             cover.hidden = true;
-            if (document.activeElement === coverOpenBtn || cover.contains(document.activeElement)) {
-              heroOpenBtn?.focus({ preventScroll: true });
-            }
+            restoreInvitationFocus(focusWasInCover);
           }, 1040);
         }
       } else {
