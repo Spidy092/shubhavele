@@ -1,3 +1,8 @@
+import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
+import { createDesignCopyController } from './design-copy.js';
+import { createCustomerPlanningController } from './customer-planning.js';
+import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
+let designCopyUI=null,planningUI=null,registrationUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
@@ -563,6 +568,8 @@ const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const createMemory = new Map();
 let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
 let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
+let inviteListCursor = null, inviteListPaged = false;
+let inviteOpenState = null, inviteOpenRequest = 0;
 let scopeMask=null, scopeCheck=null, scopeEpoch=0;
 const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id : null;
 // On return to an ordinary signed-in dashboard, protect the previous account
@@ -570,7 +577,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
   clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
-  inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;
+  inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;inviteListCursor=null;inviteListPaged=false;inviteOpenRequest++;inviteOpenState=null;
   $('draft-form').reset();$('section-list').replaceChildren();$('preview-list').replaceChildren();$('publication-link').replaceChildren();$('private-preview').removeAttribute('href');$('account-email').textContent='';
   accountPanel(false);renderInvites();renderEditor();
 }
@@ -588,12 +595,14 @@ function maskCustomerScope() {
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
     if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
   }
   show($('customer-scope-check'),false);
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
@@ -670,8 +679,12 @@ function renderTemplateSelect() {
     const option = element('option', label); option.value = ''; selector.append(option);
   } else {
     const placeholder = element('option', 'Choose a design'); placeholder.value = ''; selector.append(placeholder);
+    const labels={wedding:'Wedding',birthday:'Birthday',housewarming:'Housewarming','baby-shower':'Baby shower','new-year':'New Year'};
+    const groups=new Map();
     for (const t of state.templates) {
-      const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id; selector.append(option);
+      const category=Object.hasOwn(labels,t.category)?t.category:'other';
+      if(!groups.has(category)){const group=element('optgroup');group.label=labels[category]||'Other designs';groups.set(category,group);selector.append(group);}
+      const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id;groups.get(category).append(option);
     }
     const choice = state.templates.some(t=>t.id===selected) ? selected : preferredTemplate;
     if (choice && state.templates.some(t=>t.id===choice)) selector.value = choice;
@@ -727,87 +740,339 @@ function invitationListControls() {
   if (!$('invite-list-feedback')) {
     const box = $('invite-list').parentElement, note=element('p','','studio-small');note.id='invite-list-feedback';note.setAttribute('role','status');box.append(note);
     const retry=element('button','Retry invitations','studio-button');retry.id='invite-list-retry';retry.type='button';retry.hidden=true;box.append(retry);
-    retry.addEventListener('click',async()=>{try{await loadInvites();}catch{/* inline retry state */}if(retry.hidden) { const list=$('invite-list'); (list.querySelector('button')||$('invite-list-title')).focus(); } else retry.focus();});
+    const more=element('button','Load older saved drafts','studio-button');more.id='invite-list-more';more.type='button';more.hidden=true;box.append(more);
+    const refresh=element('button','Refresh saved drafts','studio-button');refresh.id='invite-list-refresh';refresh.type='button';refresh.hidden=true;box.append(refresh);
+    const openNote=element('p','','studio-small');openNote.id='invite-open-feedback';openNote.setAttribute('role','status');openNote.hidden=true;box.append(openNote);
+    const openRetry=element('button','Retry opening draft','studio-button');openRetry.id='invite-open-retry';openRetry.type='button';openRetry.hidden=true;box.append(openRetry);
+    const reopen=element('button','Reload selected draft','studio-button');reopen.id='invite-reopen';reopen.type='button';reopen.hidden=true;box.append(reopen);
+    // Keep current-list recovery and selection status visible before a long
+    // stack of records; older-page navigation belongs after those records.
+    const actions=element('div','','studio-actions');actions.append(refresh,reopen,retry);
+    $('invite-list').before(note,actions,openNote,openRetry);
+    retry.addEventListener('click',async()=>{
+      const owner=verifiedOwner(),focused=document.activeElement===retry;
+      try{await loadInvites();}catch{/* inline retry state */}
+      if(owner!==verifiedOwner()||!focused||![retry,document.body].includes(document.activeElement))return;
+      if(retry.hidden){const list=$('invite-list');(list.querySelector('button')||$('invite-list-title')).focus();}else retry.focus();
+    });
+    more.addEventListener('click',async()=>{
+      const owner=verifiedOwner(),focused=document.activeElement===more,seen=new Set(state.invites.map(valueId));
+      let loaded=false;try{loaded=await loadInvites({more:true});}catch{/* keep the page and exact retry cursor */}
+      if(owner!==verifiedOwner()||!focused||![more,document.body].includes(document.activeElement))return;
+      if(loaded){const first=[...$('invite-list').querySelectorAll('button[data-id]')].find(b=>!seen.has(b.dataset.id));(first||(!more.hidden?more:$('invite-list-title'))).focus();}
+      else if(!more.hidden)more.focus();
+    });
+    refresh.addEventListener('click',async()=>{try{await loadInvites();}catch{/* adjacent retry */}});
+    openRetry.addEventListener('click',async()=>{
+      const t=inviteOpenState,owner=verifiedOwner(),focused=document.activeElement===openRetry;
+      if(!owner||t?.owner!==owner)return;
+      let moved=false;const watch=event=>{if(![openRetry,document.body].includes(event.target))moved=true;};
+      document.addEventListener('focusin',watch);
+      try{await openDashboardInvitation(t.id,{reload:t.reload});}
+      finally{document.removeEventListener('focusin',watch);}
+      if(focused&&!moved&&owner===verifiedOwner()&&inviteOpenState?.owner===owner&&inviteOpenState.id===t.id&&inviteOpenState.status==='error'&&[openRetry,document.body].includes(document.activeElement))openRetry.focus();
+    });
+    reopen.addEventListener('click',()=>{if(state.inv)void openDashboardInvitation(state.inv.id,{reload:true});});
     $('invite-list-title').tabIndex=-1;
   }
-  return {note:$('invite-list-feedback'),retry:$('invite-list-retry')};
+  return {note:$('invite-list-feedback'),retry:$('invite-list-retry'),more:$('invite-list-more'),refresh:$('invite-list-refresh'),
+    openNote:$('invite-open-feedback'),openRetry:$('invite-open-retry'),reopen:$('invite-reopen')};
 }
-async function loadInvites() {
-  const owner=verifiedOwner(); if (!owner) return false;
-  const generation=++inviteListRequest;
+function inviteVersion(item){return Number.isSafeInteger(item?.version)&&item.version>0?item.version:null;}
+function newestVerifiedInvite(previous,item){
+  return inviteVersion(previous)!==null&&inviteVersion(item)!==null&&previous.version>item.version?previous:item;
+}
+function upsertVerifiedInvite(item){
+  const owner=verifiedOwner(),id=valueId(item);if(!owner||!id)return;
   if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;}
-  inviteListStatus='loading'; renderInvites();
+  const at=state.invites.findIndex(record=>valueId(record)===id);
+  if(at<0)state.invites.unshift(item);else state.invites[at]=newestVerifiedInvite(state.invites[at],item);
+}
+const validInviteCursor=value=>typeof value==='string'&&/^[0-9]{1,16}:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+async function loadInvites({more=false}={}) {
+  const owner=verifiedOwner(); if (!owner) return false;
+  if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;inviteListCursor=null;inviteListPaged=false;}
+  if(more&&(!inviteListCursor||inviteListStatus==='loading'||inviteListStatus==='loading-more'))return false;
+  const before=more?inviteListCursor:null,generation=++inviteListRequest;
+  inviteListStatus=more?'loading-more':'loading';renderInvites();
   try {
-    const data = await api('/api/invitations',{headers:{'x-invitation-context':encodeURIComponent(owner)}});
-    if (owner!==verifiedOwner() || generation!==inviteListRequest) return false;
-    if(data?.ownerId!==owner){state.invites=[];throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
+    const path='/api/invitations'+(before?'?before='+encodeURIComponent(before):'');
+    const data=await api(path,{headers:{'x-invitation-context':encodeURIComponent(owner)}});
+    if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
+    if(data?.ownerId!==owner){state.invites=[];inviteListCursor=null;inviteListPaged=false;throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
     const items=data.invitations;if(!Array.isArray(items))throw new ApiError(502,{});
-    state.invites=items; inviteListStatus='ready'; renderInvites(); return true;
-  } catch(error) {
-    if (owner!==verifiedOwner()||generation!==inviteListRequest)return false;
-    if(error?.data?.error==='invitation_account_changed'||error?.status===401){state.invites=[];maskCustomerScope();void revalidateDashboardScope({renew:true});}
-    inviteListStatus='error';renderInvites();throw error;
+    const paged=Object.hasOwn(data,'pageCursor')&&Object.hasOwn(data,'nextCursor');
+    if((more&&!paged)||(paged&&(data.pageCursor!==before||(data.nextCursor!==null&&(!validInviteCursor(data.nextCursor)||data.nextCursor===before))||
+      items.some(item=>!valueId(item)||inviteVersion(item)===null))))throw new ApiError(502,{});
+    const previous=new Map(state.invites.map(item=>[valueId(item),item]));
+    const next=more?[...state.invites]:[],seen=new Map(next.map((item,index)=>[valueId(item),index]));
+    for(const item of items){
+      const id=valueId(item);if(!id)continue;
+      const verified=newestVerifiedInvite(previous.get(id),item),at=seen.get(id);
+      if(at!==undefined)next[at]=newestVerifiedInvite(next[at],verified);else{seen.set(id,next.length);next.push(verified);}
+    }
+    // A specifically opened, verified older draft stays reachable when the
+    // recent page is refreshed; never put this tab's unsaved edits in the list.
+    const selected=state.inv&&previous.get(state.inv.id);
+    if(!more&&selected&&!seen.has(state.inv.id))next.unshift(selected);
+    state.invites=next;inviteListPaged=paged;inviteListCursor=paged?data.nextCursor:null;inviteListStatus='ready';renderInvites();return true;
+  }catch(error){
+    if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
+    if(error?.data?.error==='invitation_account_changed'||[401,403].includes(error?.status)){
+      state.invites=[];inviteListCursor=null;inviteListPaged=false;maskCustomerScope();void revalidateDashboardScope({renew:true});
+    }
+    inviteListStatus=more&&inviteListCursor?'more-error':'error';renderInvites();throw error;
   }
+}
+function renderInviteOpenState(){
+  const {openNote,openRetry,reopen}=invitationListControls(),active=inviteOpenState?.owner===verifiedOwner()?inviteOpenState:null;
+  openNote.textContent=active?.status==='loading'?'Opening saved draft…':active?.message||'';
+  show(openNote,Boolean(openNote.textContent));openRetry.hidden=active?.status!=='error';openRetry.disabled=active?.status==='loading';
+  reopen.hidden=!verifiedOwner()||!state.inv;reopen.disabled=active?.status==='loading';
 }
 function renderInvites() {
-  const list = $('invite-list'),{note,retry}=invitationListControls();
+  const list=$('invite-list'),{note,retry,more,refresh}=invitationListControls();
+  const focusedId=document.activeElement?.closest('#invite-list button[data-id]')?.dataset.id;
   list.replaceChildren();
-  const current = inviteListOwner===verifiedOwner(), records=current?state.invites:[];
-  const stale=current&&inviteListStatus==='error';
-  note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):current&&inviteListStatus==='loading'?'Checking saved invitations…':'';
-  show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=inviteListStatus==='loading';
-  if (!records.length) {
-    if (current&&inviteListStatus==='ready') list.append(element('li','No invitations yet.','studio-small'));
-    return;
+  const current=Boolean(verifiedOwner()&&inviteListOwner===verifiedOwner()),records=current?state.invites:[];
+  const stale=current&&inviteListStatus==='error',moreError=current&&inviteListStatus==='more-error',loading=current&&['loading','loading-more'].includes(inviteListStatus);
+  note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):
+    moreError?'Could not check older drafts. Retry loading older drafts; previously checked drafts are still here.':
+    loading?(inviteListStatus==='loading-more'?'Checking older saved drafts…':'Checking saved invitations…'):
+    current&&inviteListStatus==='ready'&&records.length?(records.length+' saved '+(records.length===1?'draft':'drafts')+' checked. '+(inviteListCursor?'More drafts are available. ':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service. ':'')+'Guest-link status is shown after opening a draft.'):'';
+  show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=loading;
+  more.hidden=!current||!inviteListCursor||stale;more.disabled=loading;more.textContent=moreError?'Retry loading older drafts':'Load older saved drafts';
+  refresh.hidden=!current||inviteListStatus==='idle';refresh.disabled=loading;
+  if(loading)list.setAttribute('aria-busy','true');else list.removeAttribute('aria-busy');
+  if(!records.length){if(current&&inviteListStatus==='ready')list.append(element('li','No invitations yet.','studio-small'));renderInviteOpenState();return;}
+  let restore=null;
+  for(const item of records){
+    const id=valueId(item);if(!id)continue;
+    const li=element('li'),b=element('button',plain(item.title||item.draft?.title)||'Untitled invitation');
+    b.type='button';b.dataset.action='open-invite';b.dataset.id=id;
+    if(state.inv?.id===id)b.setAttribute('aria-current','true');
+    const v=inviteVersion(item),meta=element('p',v===null?'Saved version unavailable':'Saved draft version '+v,'studio-small');
+    meta.id='invite-list-meta-'+list.childElementCount;b.setAttribute('aria-describedby',meta.id);
+    li.append(b,meta);list.append(li);if(id===focusedId)restore=b;
   }
-  for (const item of records) {
-    const id = valueId(item); if (!id) continue;
-    const li = element('li');
-    const b = element('button', plain(item.title || item.draft?.title) || 'Untitled invitation');
-    b.type = 'button'; b.dataset.action = 'open-invite'; b.dataset.id = id;
-    if (state.inv?.id === id) b.setAttribute('aria-current', 'true');
-    li.append(b); list.append(li);
+  if(restore&&!scopeMask&&document.activeElement===document.body)restore.focus({preventScroll:true});
+  renderInviteOpenState();
+}
+async function openDashboardInvitation(id,{reload=false}={}){
+  const owner=verifiedOwner(),request=++inviteOpenRequest;
+  if(!owner)return;
+  if(!reload&&state.inv?.id===id){
+    // Re-selecting the current draft cancels a pending dashboard selection,
+    // without invalidating unrelated operations when no selection is pending.
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;planningUI?.render();registrationUI?.render();}
+    inviteOpenState=null;renderInviteOpenState();return;
+  }
+  const expectedPick=state.choosing+1;
+  const current=()=>owner===verifiedOwner()&&request===inviteOpenRequest;
+  inviteOpenState={owner,id,reload,status:'loading'};renderInviteOpenState();
+  try{
+    const opened=await selectInvitation(id,{reload});
+    if(!current())return;
+    if(!opened&&state.choosing===expectedPick)inviteOpenState={owner,id,reload,status:'error',message:'The open draft could not be saved or switched. Finish saving or resolve the conflict, then retry this draft.'};
+    else inviteOpenState=null;
+  }catch(error){
+    if(!current()||state.choosing!==expectedPick)return;
+    const message=error?.data?.error==='invitation_read_stale'?'The draft changed while it was loading. Your current saved version is still here. Retry reloading.':
+      error?.status===404?'This saved draft is unavailable. Refresh saved drafts or choose another.':
+      'This saved draft could not be opened. Your current draft is still here. Check your account or connection and retry.';
+    inviteOpenState={owner,id,reload,status:'error',message};
+  }finally{if(current())renderInviteOpenState();}
+}
+// A technical bundle alone is not capability. Only a current verified own
+// detail response with the exact local manifest and stored pins can edit.
+const formalContract = () => globalThis.shubhaveleFormalV8Contract;
+// Mirror the server's broad defensive formal-reference detection, not a
+// release decision. Malformed/mixed formal references must not become V1/V4.
+const formalCandidate = (inv = state.inv) => {
+  const draft=inv?.draft;if(!draft||typeof draft!=='object')return false;
+  const pins=draft._versions;
+  return Object.hasOwn(draft,'formalBindings')||Object.hasOwn(draft,'_formalReview')||
+    pins?.schema===2||pins?.schema==='2'||pins?.template===8||pins?.template==='8'||pins?.renderer===8||pins?.renderer==='8';
+};
+const formalContext = inv => ({projectId:inv.id,pins:inv.draft._versions,manifest:inv.formalManifest,localEnabled:Boolean(inv.formalManifest),draft:inv.draft});
+// Cached pre-formal markup can run the newer stable editor script. A manifest
+// and technical bridge do not make missing required controls editable.
+const formalShellReady = () => Boolean(formalContract() && [
+  'formal-editor-unavailable','formal-sections-panel','formal-review-panel','formal-review-status',
+  'formal-review-check','formal-review-record','formal-sharing-panel','formal-share-controls',
+  'formal-permanent-controls','formal-release-note'
+].every(id=>$(id)));
+const formalAvailable = (inv = state.inv) => Boolean(formalCandidate(inv) && state.inv === inv && !scopeMask && formalShellReady() &&
+  verifiedOwner() && verifiedOwner() === inv.formalOwnerId && formalEditorAvailable(formalContext(inv),formalContract()));
+let mountedFormal = {inv:null,items:[]}, formalPendingBefore = false, formalNeedsRefresh = false, formalReviewSeq = 0;
+const formalPending = () => mountedFormal.inv === state.inv && mountedFormal.items.some(item => item.hasPendingEdits());
+function disposeFormal() {
+  for (const item of mountedFormal.items) item.dispose();
+  mountedFormal = {inv:state.inv,items:[]}; formalPendingBefore=false; formalNeedsRefresh=false;
+}
+function formalGuard({write=true}={}) {
+  if (formalPending()) { tell('status','Apply or cancel the inviting-person edit before continuing.'); return false; }
+  if (write && formalCandidate() && !formalAvailable()) { tell('status','This formal version is not available for editing.'); return false; }
+  return true;
+}
+function formalSection(id) {
+  return formalCandidate() && Array.isArray(state.inv.draft.formalBindings) && state.inv.draft.formalBindings.some(b=>b?.sectionId===id);
+}
+function formalPlan(action, options) {
+  const inv=state.inv;
+  if (!formalAvailable(inv)) return null;
+  try {
+    const result=planFormalSectionChange(formalContext(inv),formalContract(),action,options);
+    inv.draft.sections=result.sections; inv.draft.formalBindings=result.formalBindings;
+    return result;
+  } catch { tell('error','The formal section could not be changed. Check its inviting people and selected ceremonies. Your edit has not been applied.'); return null; }
+}
+function refreshFormalControls() {
+  if (!formalCandidate()) return;
+  if (formalPending()) formalNeedsRefresh=true;
+  else renderSections();
+}
+function refreshFormalFunctionLabel(entry) {
+  // The component's function checkbox is keyed by the canonical ceremony ID.
+  // A title/visibility edit changes its label, not its selection or identity.
+  // Updating just text preserves the next pointer target and staged person DOM.
+  if(!formalAvailable())return;
+  for(const input of $('section-list').querySelectorAll('[data-formal-function]')){
+    if(input.dataset.formalFunction!==entry.id)continue;
+    const label=input.nextElementSibling;
+    if(label?.tagName==='SPAN')label.textContent=(entry.title||'Untitled function')+(entry.enabled?'':' (hidden)');
   }
 }
-async function selectInvitation(id, { order = null, force = false, focusEditor = !force } = {}) {
-  if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
-  if (!force && state.inv?.id === id && !order) return;
-  const pick = ++state.choosing;
-  if (!force && state.inv && !(await ensureSaved())) return;
-  const item = unwrap(await api(invitePath(id)), 'invitation');
-  if (!force && state.inv && !(await ensureSaved())) return;
-  if (pick !== state.choosing) return;
-  if (item?.id !== id || !Number.isInteger(Number(item.version)) || !item.draft) throw new ApiError(502, {});
-  state.inv = { id, version: Number(item.version), draft: cloneDraft(item.draft) };
-  publishingReturn = null;
-  renderReturnedPublishingShortcut();
-  setCheckoutPhoneError();
-  state.dirty = false;
-  state.saveConflict = null;
-  state.conflictRetained = null;
-  state.previewKey = null;
-  state.publishKey = null;
-  state.previews = [];
-  state.publication = null;
-  state.publicationUncertain = false;
-  state.order = order;
-  state.orderChecked = Boolean(order);
-  // A return URL is not payment confirmation. Hold checkout before the first editor render.
-  state.paymentCheckNeedsRetry = Boolean(order && !serverPaid(order) && state.features.paymentCheckEnabled);
-  // Keep a draft outside the recent list reachable after its details are verified.
-  if (!state.invites.some((entry) => valueId(entry) === id)) state.invites.unshift(item);
-  renderInvites();
-  renderEditor({ focus: focusEditor });
-  // Do not replace an explicit provider return order with the invitation's latest-order summary.
-  await Promise.all([refreshPreviews(false), refreshPublication(false), order ? undefined : refreshCheckout(false)]);
+function renderFormalReview() {
+  const inv=state.inv, enabled=formalAvailable(inv), panel=$('formal-review-panel');
+  show(panel, enabled);
+  if (!enabled) return;
+  const current=!state.dirty&&!state.flight&&!state.saveConflict&&!formalPending();
+  const result=inv.formalReview?.version===inv.version ? inv.formalReview : null;
+  const phase=current ? result?.state : 'unsaved';
+  const messages={unsaved:'Save and apply your edits before reviewing this version.',checking:'Checking the saved version…',
+    recording:'Recording your review…',reviewed:'Review recorded for this saved version. Later edits need another review.',
+    'needs-review':'Review needed for this saved version.', 'needs-edit':'Complete the visible formal invitation details before recording a review.',
+    'not-required':'No visible formal invitation requires review in this saved version.',
+    stale:'The saved version changed. Use Reload selected draft before reviewing.', unavailable:'Review status is unavailable. Check again when ready.'};
+  const message=messages[phase] || 'Check review status for this saved version.';
+  if($('formal-review-status').textContent!==message)$('formal-review-status').textContent=message;
+  $('formal-review-check').disabled=!current||phase==='checking'||phase==='recording'||phase==='stale'||Boolean(inv.formalReviewFlight);
+  $('formal-review-record').disabled=!current||phase!=='needs-review'||Boolean(inv.formalReviewFlight);
+}
+const formalReviewPath=(inv)=>invitePath(inv.id)+'/formal-review';
+async function refreshFormalReview(record=false) {
+  const inv=state.inv, version=inv?.version;
+  if (!formalAvailable(inv)||state.dirty||state.flight||state.saveConflict||formalPending()||!Number.isSafeInteger(version)||version<1) return;
+  if(inv.formalReviewFlight) return;
+  if (record && (inv.formalReview?.version!==version||inv.formalReview.state!=='needs-review')) return;
+  const epoch=scopeEpoch, seq=++formalReviewSeq, current=()=>epoch===scopeEpoch&&formalAvailable(inv)&&inv.version===version&&seq===formalReviewSeq&&!state.dirty&&!state.flight&&!state.saveConflict&&!formalPending();
+  const attempt={version,state:record?'recording':'checking'}; inv.formalReview=attempt; inv.formalReviewFlight=attempt; renderFormalReview();
+  try {
+    const data=await api(formalReviewPath(inv)+(record?'':'?draftVersion='+version),record?{method:'POST',json:{draftVersion:version}}:undefined);
+    if (!current()) return;
+    const shape=data&&typeof data==='object'&&!Array.isArray(data)?Object.keys(data).sort().join(','):'';
+    const simple=shape==='draftVersion,state';
+    const valid=data?.draftVersion===version && (record
+      ? (simple&&['not-required','needs-edit'].includes(data.state) ||
+        shape==='draftVersion,receiptId,replayed,state'&&data.state==='review-recorded'&&typeof data.receiptId==='string'&&createIntentId.test(data.receiptId)&&typeof data.replayed==='boolean')
+      : simple&&['reviewed','needs-review','not-required','needs-edit'].includes(data.state));
+    inv.formalReview={version,state:valid?(data.state==='review-recorded'?'reviewed':data.state):'unavailable'};
+  } catch(error) { if(current()) inv.formalReview={version,state:error instanceof ApiError&&error.status===409?'stale':'unavailable'}; }
+  finally {
+    if(inv.formalReviewFlight===attempt)inv.formalReviewFlight=null;
+    if(state.inv===inv&&inv.formalReview===attempt&&!current()) inv.formalReview=null;
+    if(state.inv===inv)renderFormalReview();
+  }
+}
+function renderFormalAvailability() {
+  const candidate=formalCandidate(), editable=formalAvailable(), unavailable=candidate&&!editable;
+  const notice=$('formal-editor-unavailable');
+  let cacheNotice=$('formal-editor-cache-unavailable');
+  if(unavailable&&!notice&&!cacheNotice){
+    cacheNotice=element('p','This formal invitation is unavailable in this editor version. Your saved draft has not been changed. Reload the page to use the current editor.','studio-notice');
+    cacheNotice.id='formal-editor-cache-unavailable';cacheNotice.setAttribute('role','status');
+    $('draft-form').before(cacheNotice);
+  }
+  show(notice,unavailable);show(cacheNotice,unavailable&&!notice);
+  show($('draft-form'),!candidate||editable);
+  // The actual older shell has the same two cards and heading associations,
+  // but not the new IDs. Hide only those corresponding cards for unreadable
+  // formal drafts; ordinary selections restore their existing rendering.
+  const sections=$('formal-sections-panel')||$('sections-title')?.closest('section[aria-labelledby="sections-title"]');
+  const sharing=$('formal-sharing-panel')||$('sharing-title')?.closest('section[aria-labelledby="sharing-title"]');
+  show(sections,!candidate||editable);show(sharing,!candidate||editable);
+  if(unavailable) {
+    show($('owner-ceremony-panel'),false);$('private-preview').removeAttribute('href');
+    const version=inviteVersion(state.inv),versionNote=$('editor-draft-version');
+    if(version!==null&&versionNote)versionNote.textContent='Saved draft version '+version+' · Read-only here. Guest-link status is separate.';
+  }
+  show($('formal-share-controls'),!candidate);show($('formal-permanent-controls'),!candidate);
+  // Explicitly suppress old status/action controls if their new wrapper does
+  // not exist. The ordinary renderers own their visibility again on selection.
+  if(candidate&&!$('formal-share-controls'))show($('share-preview'),false);
+  if(candidate&&!$('formal-permanent-controls'))for(const id of ['checkout','refresh-payment','publish','refresh-publication','publication-correction','review-publication-correction'])show($(id),false);
+  show($('formal-release-note'),candidate&&editable);
+  show($('private-preview-controls'),!candidate||editable);
+  renderFormalReview();
+}
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null}={}){
+  if(state.uploading){tell('status','Wait for the image upload to finish.');return false;}
+  if(!force&&!reload&&state.inv?.id===id&&!order)return true;
+  if(!formalGuard({write:false}))return false;
+  if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
+  if(planningUI&&!planningUI.guardNavigation())return false;
+  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  const initialFocus=document.activeElement;let moved=false;
+  const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
+  document.addEventListener('focusin',watchFocus);
+  try{
+    if(!force&&state.inv&&!(await ensureSaved()))return false;
+    if(!current())return false;
+    let item;try{item=unwrap(await api(invitePath(id)),'invitation');}catch(error){if(!current())return false;throw error;}
+    if(!current())return false;
+    if(!force&&state.inv&&!(await ensureSaved()))return false;
+    if(!current())return false;
+    if(item?.id!==id||!Number.isInteger(Number(item.version))||!item.draft)throw new ApiError(502,{});
+    // Reload is also a selection: a delayed read of this same draft cannot
+    // replace a newer version acknowledged while the read was in flight.
+    if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
+    if(!formalGuard({write:false}))return false;
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
+    publishingReturn=null;
+    renderReturnedPublishingShortcut();
+    setCheckoutPhoneError();
+    state.dirty=false;
+    state.saveConflict=null;
+    state.conflictRetained=null;
+    state.previewKey=null;
+    state.publishKey=null;
+    state.previews=[];
+    state.publication=null;
+    state.publicationUncertain=false;
+    state.order=order;
+    state.orderChecked=Boolean(order);
+    state.paymentCheckNeedsRetry=Boolean(order&&!serverPaid(order)&&state.features.paymentCheckEnabled);
+    upsertVerifiedInvite(item);
+    const shouldFocus=focusEditor&&!moved;
+    renderInvites();
+    renderEditor({focus:shouldFocus});
+    // Existing preview, publication and checkout interfaces remain read-only here.
+    if(formalCandidate()) void refreshFormalReview();
+    else await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
+    return current();
+  }finally{document.removeEventListener('focusin',watchFocus);}
 }
 async function createInvite(event) {
   event.preventDefault();
   const owner=verifiedOwner();if(!owner||createInFlight||catalogueStatus!=='ready'||!createIntentAvailable)return;
   const sameOwner=()=>verifiedOwner()===owner;
-  let pending=pendingCreate(owner);
+  let pending=pendingCreate(owner), firstSend=false, firstNoWrite=false, postError=null;
   const templateId=pending?.templateId||plain(getForm(event.currentTarget).templateId);
   if(!pending&&!state.templates.some(t=>t.id===templateId))return;
+  const registrationLeave=registrationUI?.prepareLeave();if(registrationLeave===false)return;
+  if(planningUI&&!planningUI.guardNavigation())return;
   const createFocused=document.activeElement===$('create-submit');
   createInFlight=true;createNotice='Checking this draft attempt…';clearNotices();renderTemplateSelect();
   try {
@@ -816,10 +1081,14 @@ async function createInvite(event) {
     if(!pending){
       pending={intentId:newCreateIntentId(),templateId};
       if(!persistCreate(owner,pending)){createNotice='A new draft was not started. This tab could not keep a retry reference. Enable browser session storage and try again.';return;}
+      firstSend=true;
     }
     // This new route cannot fall back to the legacy non-idempotent creation
     // endpoint. Partial deployments and network failures remain unresolved.
-    const result=unwrap(await api('/api/invitations/create-intent',{method:'POST',json:{templateId:pending.templateId,createIntentId:pending.intentId,expectedOwnerId:owner}}),'invitation');
+    let receipt;
+    try{receipt=await api('/api/invitations/create-intent',{method:'POST',json:{templateId:pending.templateId,createIntentId:pending.intentId,expectedOwnerId:owner}});}
+    catch(error){postError=error;throw error;}
+    const result=unwrap(receipt,'invitation');
     if(!sameOwner())return;
     const id=valueId(result);
     if(!id||result.createIntentId!==pending.intentId||result.templateId!==pending.templateId)throw new ApiError(502,{});
@@ -827,7 +1096,7 @@ async function createInvite(event) {
     try{fresh=await loadInvites();}catch{/* explicit list recovery remains visible */}
     if(!sameOwner())return;
     if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
-    await selectInvitation(id);
+    await selectInvitation(id,{registrationLeave});
     if(!sameOwner()||state.inv?.id!==id)return;
     clearCreate(owner);createNotice='';
     if(!fresh)tell('status','Your draft is open. Retry the invitation list to refresh the other saved drafts.');
@@ -837,15 +1106,32 @@ async function createInvite(event) {
     // this attempt. Only a receipt for the same stable intent resolves it.
     if(pending){const verified=await revalidateDashboardScope({renew:true});if(verified&&sameOwner()){try{await loadInvites();}catch{/* inline list retry */}}}
     if(!sameOwner())return;
-    const code=plain(error?.data?.error);
-    createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
+    const code=plain(error?.data?.error), data=error?.data;
+    const noWrite=error===postError&&error instanceof ApiError&&error.status===400&&
+      code==='create_intent_template_unavailable'&&data.noWrite===true&&data.ownerId===owner&&
+      data.templateId===pending?.templateId&&data.createIntentId===pending?.intentId;
+    if(noWrite&&firstSend){
+      // Only this tab's first send and an exact authenticated no-write receipt
+      // permit reselection. Never discard a transport-uncertain prior intent.
+      clearCreate(owner);firstNoWrite=true;
+      createNotice='That design is no longer available. No draft was started. Choose an available design.';
+      await loadCatalogue();
+    }else if(noWrite){
+      createNotice='That design is no longer available. An earlier draft attempt is still unconfirmed. This check did not start a draft; keep the retry reference and contact support if it cannot be recovered.';
+    }else createNotice=code==='create_account_changed'||error?.status===401||error?.status===403
       ?'This draft attempt could not be confirmed. Sign in to the same verified account, then check it again.'
       :'This draft attempt could not be confirmed. Check and open the same draft to recover it; this will not start another.';
   }finally{
     createInFlight=false;
-    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();if(createFocused&&pendingCreate(owner)&&!$('create-submit').disabled&&(document.activeElement===document.body||document.activeElement===$('create-submit')))$('create-submit').focus({preventScroll:true});}
+    if(sameOwner()){if(pendingCreate(owner)&&(!createNotice||createNotice==='Checking this draft attempt…'))createNotice='Check and open the same draft to confirm this attempt.';renderTemplateSelect();if(createFocused&&(document.activeElement===document.body||document.activeElement===$('create-submit'))){if(firstNoWrite&&!$('template-select').disabled)$('template-select').focus({preventScroll:true});else if(pendingCreate(owner)&&!$('create-submit').disabled)$('create-submit').focus({preventScroll:true});}}
     else {createNotice='';renderTemplateSelect();}
   }
+}
+function renderSavedDraftVersion(){
+  let node=$('editor-draft-version');
+  if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
+  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Editable working copy. Guest-link status is separate.';
+  show(node,Boolean(state.inv));
 }
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
@@ -853,8 +1139,9 @@ function renderEditor({ focus = false } = {}) {
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
+  renderSavedDraftVersion();
   renderOwnerCeremonies();
-  if (!inv) return;
+  if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   const t = state.templates.find((x) => x.id === inv.draft.templateId);
   const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   const housewarming = t?.category === 'housewarming';
@@ -876,16 +1163,21 @@ function renderEditor({ focus = false } = {}) {
   renderPreviews();
   renderSaveConflict();
   renderRetainedConflictText();
+  renderFormalAvailability();
+  designCopyUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) $('editor-title').focus();
 }
 function touch() {
-  if (!state.inv) return;
+  if (!state.inv || (formalCandidate()&&!formalAvailable())) return;
+  if(formalCandidate()) { formalReviewSeq++; state.inv.formalReview=null; }
   if (state.correctionReview) {
     state.correctionReview = null;
     renderPublicationCorrection();
   }
   state.dirty = true;
+  designCopyUI?.render();
+  if(formalCandidate())renderFormalReview();
   if (boundSaveConflict()) renderSaveConflict();
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
   clearTimeout(state.timer);
@@ -900,6 +1192,7 @@ window.addEventListener('online', () => {
 async function flushDraft() {
   clearTimeout(state.timer);
   if (!state.inv) return true;
+  if (!formalGuard({write:state.dirty})) return false;
   if (state.saveConflict) return false;
   if (state.flight) {
     const ok = await state.flight;
@@ -940,8 +1233,9 @@ async function flushDraft() {
       const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
       state.dirty = changedDuringSave;
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
-      const listRecord = state.invites.find((x) => valueId(x) === inv.id);
-      if (listRecord && listRecord.title !== sent.title) { listRecord.title = sent.title; renderInvites(); }
+      const acknowledgedDraft=updated.draft&&typeof updated.draft==='object'?updated.draft:sent;
+      upsertVerifiedInvite({...updated,id:inv.id,version:inv.version,draft:acknowledgedDraft,title:plain(acknowledgedDraft.title)});
+      renderInvites();renderSavedDraftVersion();
       setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
@@ -976,15 +1270,18 @@ async function flushDraft() {
     if (state.flight === job) {
       state.flight = null;
       if (retry) retry.disabled = false;
+      if(state.inv===inv&&formalCandidate(inv)) { renderFormalReview(); void refreshFormalReview(); }
+      if(state.inv===inv)designCopyUI?.render();
     }
   }
 }
 async function ensureSaved() {
+  if(!formalGuard({write:state.dirty}))return false;
   if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
   while (state.inv && (state.dirty || state.flight)) {
     if (!(await flushDraft())) return false;
   }
-  return !state.saveConflict;
+  return !state.saveConflict && formalGuard({write:state.dirty});
 }
 function optionalMapLinkValid(raw) {
   // Mirror the canonical map address contract before autosave; the Worker stays authoritative.
@@ -1016,7 +1313,7 @@ function ownerMapReady({ focus = false } = {}) {
 }
 function formChange(event) {
   const input = event.target;
-  if (!state.inv || !formFields.includes(input.name)) return;
+  if (!state.inv || !formFields.includes(input.name) || formalCandidate()&&!formalAvailable()) return;
   const next = input.value;
   if (state.inv.draft[input.name] === next) return;
   state.inv.draft[input.name] = next;
@@ -1107,7 +1404,7 @@ function renderRetainedConflictText() {
 async function resolveConflict(action) {
   const inv = state.inv;
   const conflict = boundSaveConflict();
-  if (!inv || !conflict) return;
+  if (!inv || !conflict || !formalGuard()) return;
   if (action === 'overwrite') {
     if (!Number.isInteger(conflict.version)) {
       tell('error', 'The saved version couldn’t be read. Use saved version to reload.');
@@ -1138,12 +1435,17 @@ async function resolveConflict(action) {
       return;
     }
     if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
+    if(!formalGuard())return;
+    inv.formalManifest=remote.formalManifest??null; inv.formalOwnerId=verifiedOwner(); inv.formalReview=null; formalReviewSeq++;
+    inv.designCopy=remote.designCopy??null;inv.designCopyOwner=verifiedOwner();inv.designCopySelection=state.choosing;
+    inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
+    inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
     state.dirty = false;
     state.saveConflict = null;
     if (kept?.mine) state.conflictRetained = { inv, owner: conflict.owner, label: kept.label, mine: kept.mine };
-    renderEditor();
+    upsertVerifiedInvite(remote);renderInvites();renderEditor();void refreshFormalReview();
     (kept?.mine ? $('conflict-retained-heading') : $('editor-title')).focus();
   }
 }
@@ -1248,15 +1550,18 @@ function renderOwnerCeremonies(focusId) {
   if(focusId!==undefined)([...list.children].find(li=>li.dataset.ceremony===focusId)?.querySelector('[data-field="title"]')||add).focus();
 }
 function ownerCeremonyChange(event) {
+  if(formalCandidate()&&!formalAvailable())return;
   const input=event.target, row=input.closest('[data-ceremony]'), field=input.dataset.field;
   const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
   if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
   const value=field==='enabled'?input.checked:input.value;
-  if(entry[field]!==value){entry[field]=value;ownerCeremonyReady();touch();}
+  if(entry[field]!==value){entry[field]=value;ownerCeremonyReady();touch();
+    if(field==='title'||field==='enabled')refreshFormalFunctionLabel(entry);
+  }
 }
 function ownerCeremonyAction(event) {
   const button=event.target.closest('button[data-ceremony-action]'), items=ownerCeremonies();
-  if(!button||button.disabled||!items)return;
+  if(!button||button.disabled||!items||!formalGuard())return;
   const id=button.closest('[data-ceremony]')?.dataset.ceremony, index=items.findIndex(x=>x.id===id);
   if(index<0)return;
   const action=button.dataset.ceremonyAction;
@@ -1268,7 +1573,7 @@ function ownerCeremonyAction(event) {
     const next=index+(action==='up'?-1:1);
     if(next<0||next>=items.length)return;
     [items[index],items[next]]=[items[next],items[index]];
-    touch();renderOwnerCeremonies();
+    touch();renderOwnerCeremonies();refreshFormalControls();
     const row=[...$('owner-ceremony-list').children].find(li=>li.dataset.ceremony===id);
     const primary=row?.querySelector('[data-ceremony-action="'+action+'"]');
     const alternate=row?.querySelector('[data-ceremony-action="'+(action==='up'?'down':'up')+'"]');
@@ -1277,13 +1582,13 @@ function ownerCeremonyAction(event) {
     if(movement)movement.textContent='Ceremony moved to position '+(next+1)+' of '+items.length+'.';
     return;
   }else return;
-  touch();renderOwnerCeremonies(focus);
+  touch();renderOwnerCeremonies(focus);refreshFormalControls();
 }
 function addOwnerCeremony() {
   const items=ownerCeremonies(), limit=Number($('owner-ceremony-panel').dataset.limit);
-  if(!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit)return;
+  if(!formalGuard()||!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit)return;
   const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
-  touch();renderOwnerCeremonies(id);
+  touch();renderOwnerCeremonies(id);refreshFormalControls();
 }
 function renderCover() {
   const has = Boolean(state.inv?.draft.coverImageAssetId);
@@ -1337,7 +1642,7 @@ function renderSectionUndo() {
 }
 function undoSectionDeletion() {
   const entry = currentSectionUndo();
-  if (!entry) return;
+  if (!entry || !formalGuard()) return;
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
   const { section, beforeId, afterId, index } = entry;
   const sections = state.inv.draft.sections;
@@ -1346,7 +1651,8 @@ function undoSectionDeletion() {
   const before = sections.findIndex(s => s.id === beforeId), after = sections.findIndex(s => s.id === afterId);
   // Reinsert near surviving neighbors without reverting later edits or moves.
   const position = after >= 0 && before < after ? after : before >= 0 && after < 0 ? before + 1 : Math.min(index, sections.length);
-  sections.splice(position, 0, section);
+  if(entry.formalReceipt) { if(!formalPlan('undo',{receipt:entry.formalReceipt})) return; }
+  else sections.splice(position, 0, section);
   removedSection = null;
   touch(); renderSections();
   const restored = [...$('section-list').children].find(li => li.dataset.section === section.id);
@@ -1355,6 +1661,12 @@ function undoSectionDeletion() {
 }
 let draggedSection = null;
 function renderSections({ resetUndo = false } = {}) {
+  if(formalPending()) { formalNeedsRefresh=true; return; }
+  disposeFormal();
+  const select=$('add-section').elements.namedItem('type');
+  const previous=select.value;
+  select.querySelector('option[value="formal-invitation"]')?.remove();
+  if(formalAvailable()) { const option=element('option','Formal invitation'); option.value='formal-invitation'; select.append(option); if(previous===option.value)select.value=previous; }
   draggedSection = null;
   if (resetUndo) removedSection = null;
   renderSectionUndo();
@@ -1368,10 +1680,11 @@ function renderSections({ resetUndo = false } = {}) {
   if (!state.inv) return;
   for (const [index, sec] of sections.entries()) {
     const id = sec.id;
+    const isFormal = formalSection(id);
     const card = element('li');
     card.dataset.section = id;
     const heading = element('p');
-    heading.append(element('strong', sectionNames[sec.type] || 'Section'));
+    heading.append(element('strong', isFormal?'Formal invitation':sectionNames[sec.type] || 'Section'));
     const visibility = element('span', ' · hidden');
     visibility.dataset.sectionVisibility = '';
     show(visibility, sec.enabled === false);
@@ -1424,6 +1737,21 @@ function renderSections({ resetUndo = false } = {}) {
     retry.dataset.sectionSaveRetry = '';
     row.append(saveLabel, retry);
     card.append(heading, titleLabel, textLabel, enabledLabel);
+    if(isFormal) {
+      const inv=state.inv;
+      try {
+        const editor=createFormalInvitationEditor({sectionId:id,contract:formalContract(),
+          readCurrent:()=>formalContext(inv), isCurrent:()=>formalAvailable(inv),
+          onApply:({projectId,sectionId,expectedBinding,nextBinding})=>{
+            if(!formalAvailable(inv)||projectId!==inv.id||sectionId!==id)return false;
+            const i=inv.draft.formalBindings.findIndex(b=>b.sectionId===id);
+            if(i<0||JSON.stringify(inv.draft.formalBindings[i])!==JSON.stringify(expectedBinding))return false;
+            inv.draft.formalBindings[i]=nextBinding;touch();return true;
+          }});
+        if(!editor)throw new Error('Formal details unavailable');
+        mountedFormal.items.push(editor);card.append(editor.element);
+      } catch {card.append(element('p','Formal details unavailable. Reload the saved draft.','studio-small'));}
+    }
     if (['image', 'text-image', 'gallery'].includes(sec.type)) {
       if (sec.type === 'gallery') {
         const gallery = element('ol', null, 'studio-link-list');
@@ -1468,13 +1796,15 @@ function sectionChange(event) {
   const id = target.closest('[data-section]')?.dataset.section;
   const sec = sectionFinder(id);
   const field = target.dataset.field;
-  if (!sec) return;
+  if (!sec || formalCandidate()&&!formalAvailable()) return;
   if (['title', 'text', 'imageAlt'].includes(field) && sec[field] !== target.value) {
     sec[field] = target.value;
     touch();
   } else if (field === 'enabled' && Boolean(sec.enabled !== false) !== target.checked) {
-    sec.enabled = target.checked;
-    show(target.closest('[data-section]')?.querySelector('[data-section-visibility]'), !sec.enabled);
+    if(formalSection(id)) {
+      if(!formalGuard()||!formalPlan('visibility',{sectionId:id,enabled:target.checked})){target.checked=sec.enabled!==false;return;}
+    } else sec.enabled = target.checked;
+    show(target.closest('[data-section]')?.querySelector('[data-section-visibility]'), !target.checked);
     touch();
   } else if (field === 'gallery-alt') {
     const i = Number(target.dataset.index);
@@ -1497,7 +1827,8 @@ function duplicateDraftSection(sections, index) {
   const copy = { id, type: source.type, enabled: false, title: source.title, text: source.text,
     imageAssetId: source.imageAssetId, imageAlt: source.imageAlt,
     images: (source.images || []).map(({ assetId, alt }) => ({ assetId, alt })) };
-  sections.splice(index + 1, 0, copy);
+  if(formalSection(source.id)) { if(!formalPlan('duplicate',{sectionId:source.id,newSectionId:id}))return; }
+  else sections.splice(index + 1, 0, copy);
   touch();
   renderSections();
   const card = [...$('section-list').children].find(li => li.dataset.section === id);
@@ -1507,7 +1838,7 @@ function duplicateDraftSection(sections, index) {
 }
 function changeSections(action, id, index) {
   const sections = state.inv?.draft.sections;
-  if (!sections) return;
+  if (!sections || !formalGuard()) return;
   const i = sections.findIndex((s) => s.id === id);
   if (i < 0) return;
   if (action === 'section-duplicate') { duplicateDraftSection(sections, i); return; }
@@ -1521,14 +1852,19 @@ function changeSections(action, id, index) {
   else if (action === 'section-remove') {
     if (state.uploading) { tell('status', 'Wait for the image upload to finish before deleting a section.'); return; }
     if (!window.confirm('Delete this section from the draft? To keep it without showing it, uncheck Show this section instead.')) return;
-    removedSection = { inv: state.inv, owner: state.user?.id, section: clone(sec), index: i,
+    const formalDelete=formalSection(id)?formalPlan('delete',{sectionId:id}):null;
+    if(formalSection(id)&&!formalDelete)return;
+    removedSection = { formalReceipt:formalDelete?.receipt, inv: state.inv, owner: state.user?.id, section: clone(sec), index: i,
       beforeId: sections[i - 1]?.id, afterId: sections[i + 1]?.id };
-    sections.splice(i, 1);
+    if(!formalDelete) sections.splice(i, 1);
     to = -1;
   } else {
     return;
   }
-  if (to >= 0 && to !== i) sections.splice(to, 0, ...sections.splice(i, 1));
+  if (to >= 0 && to !== i) {
+    if(formalSection(id)){if(!formalPlan('move',{sectionId:id,position:to}))return;}
+    else sections.splice(to, 0, ...sections.splice(i, 1));
+  }
   touch();
   renderSections();
   if (to === -1 && currentSectionUndo() && $('undo-section-delete')) {
@@ -1550,19 +1886,20 @@ function changeSections(action, id, index) {
 }
 function addSection(event) {
   event.preventDefault();
-  if (!state.inv) return;
+  if (!state.inv || !formalGuard()) return;
   const type = plain(getForm(event.currentTarget).type);
-  if (!sectionNames[type]) return;
+  if (!sectionNames[type] && !(type==='formal-invitation'&&formalAvailable())) return;
   if (state.inv.draft.sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
   const id = uid();
-  state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
+  if(type==='formal-invitation'){if(!formalPlan('add',{sectionId:id}))return;}
+  else state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
   touch();
   renderSections();
   $('section-list').lastElementChild?.querySelector('[data-field="title"]')?.focus();
 }
 async function uploadFile(file, sectionId = '') {
   const inv = state.inv;
-  if (!inv || state.uploading) return;
+  if (!inv || state.uploading || !formalGuard()) return;
   const section = sectionFinder(sectionId);
   if (sectionId && !section) return;
   if (section?.type === 'gallery' && (section.images?.length ?? 0) >= 12) {
@@ -1580,6 +1917,7 @@ async function uploadFile(file, sectionId = '') {
     return;
   }
   state.uploading++;
+  designCopyUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
     const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
@@ -1611,18 +1949,22 @@ async function uploadFile(file, sectionId = '') {
     showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
   } finally {
     state.uploading--;
+    designCopyUI?.render();
     renderImageUploadControls();
   }
 }
 
-function linkLine(parent, label, url, subtitle = '', li = element('li')) {
+function linkLine(parent, label, url, subtitle = '', li = element('li'), copy = true) {
   const href = safeLocalUrl(url);
   if (!href) return;
   const a = element('a', label);
   a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  const b = element('button', 'Copy link', 'studio-button');
-  b.type = 'button'; b.dataset.action = 'copy'; b.dataset.url = href;
-  li.append(a, b);
+  li.append(a);
+  if (copy) {
+    const b = element('button', 'Copy link', 'studio-button');
+    b.type = 'button'; b.dataset.action = 'copy'; b.dataset.url = href;
+    li.append(b);
+  }
   if (subtitle) li.append(element('span', subtitle, 'studio-small'));
   parent.append(li);
 }
@@ -1684,6 +2026,7 @@ function renderPreviews({ focusId, focusAction } = {}) {
   focusTarget?.focus({ preventScroll: true });
 }
 async function refreshPreviews(reportError = true) {
+  if(formalCandidate())return;
   const inv = state.inv;
   if (!inv || !state.features.sharedPreviewsEnabled) return;
   try {
@@ -1703,6 +2046,7 @@ async function refreshPreviews(reportError = true) {
   }
 }
 async function withdrawPreview(trigger) {
+  if(formalCandidate())return;
   const inv = state.inv, user = state.user, id = trigger.dataset.id;
   if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || !previewGrantId(id)) return;
   const grant = state.previews.find(p => p.id === id);
@@ -1743,6 +2087,7 @@ async function withdrawPreview(trigger) {
   repaint();
 }
 async function sharePreview(event) {
+  if(formalCandidate()){event.preventDefault();return;}
   event.preventDefault();
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
@@ -1826,6 +2171,7 @@ function renderPublicationCorrection() {
   $('saved-correction-preview').href = preview + '?correction=' + review.version;
 }
 async function reviewPublicationCorrection() {
+  if(formalCandidate())return;
   if (!canReviewCorrection() || !invitationTitlePresent()) return;
   const inv = state.inv, generation = state.publication.pending.generation;
   if (!(await ensureSaved()) || inv !== state.inv || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
@@ -1848,6 +2194,27 @@ function renderPublication() {
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
+  // Provider context is descriptive only: never infer it from the catalogue,
+  // browser callback, old invitation or a legacy session without a provider pin.
+  const contextOrder = !formalCandidate(inv) && matches && state.orderChecked && verifiedOwner() ? state.order : null;
+  const isExactRazorpayTest = contextOrder?.paymentProvider === 'razorpay' && contextOrder.paymentMode === 'test'
+    && contextOrder.invitationId === inv.id && /^shv_[a-f0-9]{32}$/.test(contextOrder.orderId)
+    && typeof contextOrder.revisionId === 'string' && contextOrder.revisionId.length > 0
+    && Number.isSafeInteger(contextOrder.amountPaisa) && contextOrder.amountPaisa >= 100 && contextOrder.amountPaisa <= 100000000
+    && contextOrder.currency === 'INR' && Number.isSafeInteger(contextOrder.expiresAt) && contextOrder.expiresAt > 0
+    && ['creating','active','paid_pending','paid','expired','superseded'].includes(contextOrder.status)
+    && contextOrder.paymentSessionId == null && !Object.hasOwn(contextOrder, 'payment_session_id')
+    && !Object.hasOwn(contextOrder, 'paid') && !Object.hasOwn(contextOrder, 'paymentVerified')
+    && typeof contextOrder.entitled === 'boolean'
+    && (contextOrder.entitled ? /^shv_[a-f0-9]{32}$/.test(contextOrder.entitlementOrderId) : contextOrder.entitlementOrderId === null)
+    && contextOrder.duplicateCapture === (contextOrder.status === 'paid' && contextOrder.entitled && contextOrder.entitlementOrderId !== contextOrder.orderId)
+    && (contextOrder.checkout == null || (contextOrder.checkout.provider === 'razorpay' && contextOrder.checkout.mode === 'test'
+      && contextOrder.checkout.amountPaisa === contextOrder.amountPaisa && contextOrder.checkout.currency === contextOrder.currency));
+  const providerContext = $('checkout-provider');
+  if (providerContext) {
+    providerContext.textContent = isExactRazorpayTest ? 'Razorpay · Test mode (no real charge)' : '';
+    show(providerContext, Boolean(providerContext.textContent));
+  }
   const resume = matches && resumableCheckout(state.order);
   const available = state.features.checkoutEnabled || (resume && state.features.resumeOnly);
   show($('checkout-disabled'), Boolean(inv) && !available && !paid);
@@ -1894,7 +2261,9 @@ function renderPublication() {
   }
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
-  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
+  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL,
+    state.publicationUncertain ? '' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
+    undefined, !state.publicationUncertain);
   if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
     const qr=element('a','Download invitation QR');
     qr.href=invitePath(inv.id)+'/qr';
@@ -1928,14 +2297,20 @@ function holdUnconfirmedPublication() {
   tell('error', 'The publishing status couldn’t be confirmed. Check publishing status before sharing or retrying. No extra payment is needed.');
 }
 async function refreshPublication(reportError = true) {
-  const inv = state.inv;
+  if(formalCandidate())return;
+  const inv = state.inv, before = state.publication;
   if (!inv) return;
   try {
     const data = await api(invitePath(inv.id) + '/publication');
     if (state.inv !== inv) return;
     return acceptPublicationStatus(data);
   } catch (error) {
-    if (!reportError || state.inv !== inv) return;
+    if (!reportError || state.inv !== inv || state.publication !== before) return;
+    // A failed read cannot certify a previously confirmed guest link as current.
+    if (safeLocalUrl(before?.url) && ![401, 403, 404].includes(error?.status)) {
+      state.publicationUncertain = true;
+      renderPublication();
+    }
     if (state.publicationUncertain && ![401, 403].includes(error?.status)) {
       tell('error', 'Publishing status is still unavailable. Check again before sharing or retrying.');
     } else if (!(error instanceof ApiError && error.status === 404)) {
@@ -1944,6 +2319,7 @@ async function refreshPublication(reportError = true) {
   }
 }
 async function refreshCheckout(reportError = true) {
+  if(formalCandidate())return;
   const inv = state.inv, before = state.order;
   if (!inv) return;
   try {
@@ -1987,10 +2363,14 @@ function setCheckoutPhoneError(message = '') {
   show(notice, Boolean(message));
 }
 async function checkout(event) {
+  if(formalCandidate()){event.preventDefault();return;}
   event.preventDefault();
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
+    const owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
+    const currentScope = () => Boolean(owner && verifiedOwner() === owner && scopeEpoch === epoch
+      && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
     if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
@@ -2052,6 +2432,124 @@ async function checkout(event) {
     }
     const order = unwrap(data, 'order');
     if (state.inv !== inv) return;
+    // A bodyless/malformed acknowledgement cannot confirm that checkout
+    // creation or resumption failed. Keep a known resumed order for explicit
+    // status recovery; otherwise check the invitation's recorded checkout.
+    if (!order || typeof order !== 'object' || Array.isArray(order) || !orderId(order)) {
+      if (!currentScope()) return;
+      state.order = resume && orderId(prior) ? prior : null;
+      state.orderChecked = Boolean(state.order);
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+      return;
+    }
+    // Razorpay is selected only by the exact server order response. Neither a
+    // client plan selection nor an unknown/mixed provider can fall back.
+    const providerMarks = [order?.paymentProvider, data?.paymentProvider].filter(value => value != null);
+    const modeMarks = [order?.paymentMode, data?.paymentMode].filter(value => value != null);
+    const razorpayMarker = value => value?.paymentProvider === 'razorpay' || value?.paymentMode === 'test' || value?.checkout != null;
+    const legacyAlias = value => Boolean(value && (Object.hasOwn(value, 'payment_session_id')
+      || Object.hasOwn(value, 'paid') || Object.hasOwn(value, 'paymentVerified')));
+    // Keep only a known immutable provider order pin on the mounted invitation
+    // object. Status reads deliberately omit checkout metadata. A reload has
+    // no local provider-order pin and must rely on the authoritative server.
+    const remembered = resume && inv.razorpayCheckoutPin?.ownerId === owner
+      && inv.razorpayCheckoutPin.orderId === orderId(prior) ? inv.razorpayCheckoutPin : null;
+    const priorRazorpay = resume && prior.paymentProvider === 'razorpay' && prior.paymentMode === 'test'
+      && prior.paymentSessionId == null && !legacyAlias(prior);
+    const isRazorpay = razorpayMarker(order) || razorpayMarker(data) || (resume && razorpayMarker(prior)) || Boolean(remembered);
+    if (isRazorpay) {
+      if (!currentScope()) return;
+      const actualQuote = sandboxQuote(order);
+      const quoted = actualQuote && actualQuote.amountPaisa === displayedQuote.amountPaisa && actualQuote.currency === displayedQuote.currency;
+      const payable = order?.status === 'active' && order.entitled === false;
+      const candidate = order?.checkout;
+      const validCheckout = payable ? candidate && Object.keys(candidate).sort().join(',') === 'amountPaisa,currency,keyId,mode,provider,providerOrderId'
+        && candidate.provider === 'razorpay' && candidate.mode === 'test'
+        && typeof candidate.keyId === 'string' && /^rzp_test_[A-Za-z0-9]{1,100}$/.test(candidate.keyId)
+        && typeof candidate.providerOrderId === 'string' && /^order_[A-Za-z0-9]{1,120}$/.test(candidate.providerOrderId)
+        && candidate.amountPaisa === order.amountPaisa && candidate.currency === order.currency
+        && order.expiresAt > Date.now() && order.resumeBlocked !== true : candidate == null;
+      const samePrior = !resume || (priorRazorpay && orderId(prior) === order.orderId
+        && prior.invitationId === inv.id && prior.revisionId === order.revisionId && prior.expiresAt === order.expiresAt
+        && prior.amountPaisa === order.amountPaisa && prior.currency === order.currency
+        && (!payable || prior.checkout?.providerOrderId == null || prior.checkout.providerOrderId === candidate?.providerOrderId)
+        && (!remembered || (remembered.revisionId === order.revisionId && remembered.expiresAt === order.expiresAt
+          && remembered.amountPaisa === order.amountPaisa && remembered.currency === order.currency
+          && (!payable || remembered.providerOrderId === candidate?.providerOrderId))));
+      const exactOrder = order?.paymentProvider === 'razorpay' && order.paymentMode === 'test'
+        && providerMarks.every(value => value === 'razorpay') && modeMarks.every(value => value === 'test')
+        && !legacyAlias(order) && !legacyAlias(data)
+        && (data === order || (data?.paymentSessionId == null && data?.checkout == null))
+        && order.invitationId === inv.id && /^shv_[a-f0-9]{32}$/.test(order.orderId)
+        && typeof order.revisionId === 'string' && order.revisionId.length > 0
+        && order.paymentSessionId === null && typeof order.entitled === 'boolean'
+        && Number.isSafeInteger(order.expiresAt) && order.expiresAt > 0
+        && ['creating','active','paid_pending','paid','expired','failed','cancelled','canceled','terminated','superseded'].includes(order.status)
+        && (order.entitled ? /^shv_[a-f0-9]{32}$/.test(order.entitlementOrderId) : order.entitlementOrderId === null)
+        && order.duplicateCapture === (order.status === 'paid' && order.entitled && order.entitlementOrderId !== order.orderId)
+        && Boolean(quoted) && Boolean(validCheckout) && samePrior;
+      // Never display a mismatched response as an order in this invitation.
+      state.order = exactOrder ? { ...order } : null;
+      state.orderChecked = exactOrder;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      if (!exactOrder) {
+        tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+        return;
+      }
+      const recorded = state.order;
+      if (payable) inv.razorpayCheckoutPin = Object.freeze({
+        ownerId: owner, orderId: recorded.orderId, revisionId: recorded.revisionId, expiresAt: recorded.expiresAt,
+        providerOrderId: recorded.checkout.providerOrderId, amountPaisa: recorded.amountPaisa, currency: recorded.currency,
+      });
+      const current = pin => currentScope() && state.order === recorded && state.features.paymentCheckEnabled === true &&
+        pin.ownerId === owner && pin.invitationId === inv.id && pin.orderId === recorded.orderId
+        && pin.revisionId === recorded.revisionId && pin.providerOrderId === recorded.checkout?.providerOrderId
+        && pin.amountPaisa === displayedQuote.amountPaisa && pin.currency === displayedQuote.currency;
+      if (recorded.status === 'paid' || recorded.entitled === true) { state.paymentCheckNeedsRetry = false; renderPublication(); await refreshPublication(); return; }
+      if (!state.features.paymentCheckEnabled || !currentScope()) {
+        tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+        return;
+      }
+      try {
+        const { razorpayTestCheckout } = await import('./razorpay-test-checkout.js');
+        if (!currentScope() || state.order !== recorded) return;
+        const result = await razorpayTestCheckout.launch({
+          order: recorded, ownerId: owner, invitationId: inv.id, displayedQuote, eligible: true,
+          isCurrent: current,
+          verify: async ({ orderId: id, evidence }) => {
+            if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
+            return unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+          },
+          reconcile: async ({ orderId: id }) => {
+            if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
+            return unwrap(await api(orderPath(id), { method: 'POST', json: {} }), 'order');
+          },
+        });
+        if (!currentScope() || state.order !== recorded) return;
+        if (result.kind === 'checked') {
+          state.order = result.order;
+          state.orderChecked = true;
+          state.paymentCheckNeedsRetry = result.order.status !== 'paid' && result.order.entitled !== true;
+          renderPublication();
+          if (!state.paymentCheckNeedsRetry) { await refreshPublication(); return; }
+        }
+        tell('status', 'Payment isn’t confirmed yet. Check this order before paying.');
+      } catch {
+        if (currentScope() && state.order === recorded) tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
+      }
+      return;
+    }
+    if (providerMarks.some(value => value !== 'cashfree_sandbox') || modeMarks.some(value => value !== 'sandbox')) {
+      state.order = null;
+      state.orderChecked = false;
+      state.paymentCheckNeedsRetry = true;
+      renderPublication();
+      tell('status', 'Checkout isn’t ready. Check payment status before trying to pay.');
+      return;
+    }
     if (orderInviteId(order) && orderInviteId(order) !== inv.id) throw new ApiError(502, {});
     state.order = { ...order, invitationId: inv.id };
     renderPublication();
@@ -2083,6 +2581,7 @@ function showUnconfirmedPayment(error) {
     : 'Payment status couldn’t be confirmed. Check this order again before paying.');
 }
 async function refreshOrder(reconcile = false) {
+  if(formalCandidate())return;
   const before = state.order;
   const inv = state.inv;
   if (!inv) return;
@@ -2123,6 +2622,7 @@ async function refreshOrder(reconcile = false) {
   else await refreshPublication();
 }
 async function publishInvitation(correction) {
+  if(formalCandidate())return;
   const inv = state.inv;
   if (!inv || state.publicationUncertain) return;
   if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
@@ -2228,38 +2728,97 @@ function privatePreviewSaveFailure() {
   }
   return 'Preview didn’t open. Check the draft’s save message before trying again.';
 }
+// One mounted-invitation preview wait, shared by its preview links. The
+// link entry fences busy cleanup when that same DOM control is reused.
+const privatePreviewWaits = new WeakMap();
 async function openPrivatePreview(event) {
+  if(!formalGuard()){event.preventDefault();return;}
   const link = event.currentTarget;
-  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
+  if(formalCandidate()&&(link.id!=='private-preview'||link.getAttribute('href')!=='/preview/'+encodeURIComponent(state.inv.id)+'/')){event.preventDefault();return;}
   const inv = state.inv;
+  const existing = inv && privatePreviewWaits.get(inv);
+  if (existing) {
+    event.preventDefault();
+    if (existing.timedOut && existing.current()) {
+      setPrivatePreviewFeedback('Your draft is still saving. Keep this tab open, then choose Open private preview again.');
+    }
+    return;
+  }
+  const priorLink = privatePreviewWaits.get(link);
+  if (priorLink && priorLink.inv !== inv) {
+    privatePreviewWaits.delete(link);
+    link.removeAttribute('aria-busy');
+  }
+  if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
   setPrivatePreviewFeedback();
   if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
   if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
   event.preventDefault();
   const next = link.href;
-  const selection = state.choosing;
+  const selection = state.choosing, owner = verifiedOwner();
+  const current = () => state.inv === inv && state.choosing === selection && Boolean(owner) && verifiedOwner() === owner;
+  const attempt = { inv, current, timedOut: false };
+  privatePreviewWaits.set(inv, attempt);
+  privatePreviewWaits.set(link, attempt);
   link.setAttribute('aria-busy', 'true');
   setPrivatePreviewFeedback('Saving your changes before opening the preview…');
+  let pending = null, timer;
+  const ownBlank = () => {
+    try { return Boolean(pending && !pending.closed && pending.location.href === 'about:blank'); }
+    catch { return false; }
+  };
+  const closeBlank = () => { if (ownBlank()) pending.close(); };
+  const releaseLink = () => {
+    if (privatePreviewWaits.get(link) !== attempt) return;
+    privatePreviewWaits.delete(link);
+    link.removeAttribute('aria-busy');
+  };
   try {
-    const pending = window.open('about:blank', '_blank');
-    if (pending) pending.opener = null;
-    const saved = await ensureSaved();
-    // A dismissed tab or a change of invitation cancels this preview attempt.
-    if (state.inv !== inv || state.choosing !== selection || pending?.closed) {
-      pending?.close();
-      setPrivatePreviewFeedback();
+    try {
+      pending = window.open('about:blank', '_blank');
+      if (pending) pending.opener = null;
+    } catch { pending = null; }
+    // Bound the preview wait, not saving. The original ensureSaved attempt
+    // remains responsible for acknowledgement and all existing save behavior.
+    const saving = Promise.resolve().then(() => ensureSaved()).then(
+      saved => ({ saved: Boolean(saved) }), () => ({ saved: false }));
+    const result = await Promise.race([saving, new Promise(resolve => {
+      timer = setTimeout(() => resolve({ timedOut: true }), 10000);
+    })]);
+    if (result.timedOut) {
+      attempt.timedOut = true;
+      closeBlank();
+      if (current()) setPrivatePreviewFeedback('Preview didn’t open. Your draft is still saving. Keep this tab open, then choose Open private preview again.');
+      // No duplicate popup/save while the original wait is still unsettled.
+      // A late acknowledgement never navigates the cancelled preview.
+      void saving.then(({ saved }) => {
+        if (privatePreviewWaits.get(inv) !== attempt) return;
+        privatePreviewWaits.delete(inv);
+        if (!current()) return;
+        setPrivatePreviewFeedback(saved
+          ? 'Save check finished. Choose Open private preview again.'
+          : privatePreviewSaveFailure());
+      });
       return;
     }
-    if (!saved) {
-      pending?.close();
+    // A dismissed/reused tab or a change of invitation cancels this preview.
+    if (!current() || scopeMask || (formalCandidate(inv) && (!formalAvailable(inv) || formalPending() || link.getAttribute('href')!=='/preview/'+encodeURIComponent(inv.id)+'/')) || (pending && !ownBlank())) {
+      closeBlank();
+      if (current()) setPrivatePreviewFeedback();
+      return;
+    }
+    if (!result.saved) {
+      closeBlank();
       setPrivatePreviewFeedback(privatePreviewSaveFailure());
       return;
     }
     setPrivatePreviewFeedback();
-    if (!pending) location.assign(next); // Popup blocked: keep the same-tab fallback.
+    if (!pending) location.assign(next); // Popup blocked: existing same-tab fallback.
     else pending.location.replace(next);
   } finally {
-    link.removeAttribute('aria-busy');
+    clearTimeout(timer);
+    releaseLink();
+    if (!attempt.timedOut && privatePreviewWaits.get(inv) === attempt) privatePreviewWaits.delete(inv);
   }
 }
 document.addEventListener('click', (event) => {
@@ -2288,6 +2847,7 @@ document.addEventListener('click', (event) => {
   if (action === 'withdraw-preview') { void withdrawPreview(b); return; }
   if (action === 'close-account') { accountPanel(false); return; }
   if (action === 'cover-remove' && state.inv) {
+    if(!formalGuard())return;
     state.inv.draft.coverImageAssetId = '';
     renderCover(); touch(); return;
   }
@@ -2304,7 +2864,7 @@ document.addEventListener('click', (event) => {
     } else if (action === 'resend-account' && state.user?.email) {
       await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
-    } else if (action === 'open-invite' && id) await selectInvitation(id);
+    } else if (action === 'open-invite' && id) await openDashboardInvitation(id);
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
     else if (action === 'refresh-payment') await refreshOrder(true);
@@ -2416,6 +2976,20 @@ document.addEventListener('pointerdown', holdFocusedSectionActionsLayout, { capt
 }
 $('section-list').addEventListener('input', sectionChange);
 $('section-list').addEventListener('change', sectionChange);
+for(const eventName of ['click','keydown','change','input']) $('section-list').addEventListener(eventName,()=>queueMicrotask(()=>{
+  if(!formalCandidate())return;
+  const pending=formalPending(), was=formalPendingBefore;formalPendingBefore=pending;
+  if(pending&&!was&&['checking','recording'].includes(state.inv.formalReview?.state)){formalReviewSeq++;state.inv.formalReview=null;}
+  renderFormalReview();
+  if(was&&!pending){
+    if(formalNeedsRefresh)renderSections();
+    if(state.dirty&&!state.flight&&!state.saveConflict){clearTimeout(state.timer);state.timer=setTimeout(()=>void flushDraft(),650);}
+    else void refreshFormalReview();
+  }
+}));
+$('formal-review-check')?.addEventListener('click',()=>void refreshFormalReview());
+$('formal-review-record')?.addEventListener('click',()=>void refreshFormalReview(true));
+window.addEventListener('shubhavele-formal-v8-ready',()=>{if(formalCandidate()&&!formalPending()){renderEditor();void refreshFormalReview();}});
 $('add-section').addEventListener('submit', addSection);
 $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
@@ -2440,7 +3014,7 @@ $('password-change').addEventListener('submit', (event) => {
   });
 });
 window.addEventListener('beforeunload', (event) => {
-  if (state.dirty || state.flight || state.uploading) {
+  if (state.dirty || state.flight || state.uploading || formalPending() || planningUI?.hasPending() || registrationUI?.hasPending()) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -2451,6 +3025,33 @@ for (const [type, label] of Object.entries(sectionNames)) {
   option.value = type;
   sectionSelect.append(option);
 }
+
+// Only the existing verified owned detail can carry the design-copy marker.
+// No pin, catalogue choice, comparison URL or local browser state offers it.
+designCopyUI=createDesignCopyController({
+  readContext:()=>{
+    const inv=state.inv,owner=verifiedOwner();
+    if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.designCopyOwner!==owner||inv.designCopySelection!==state.choosing)return null;
+    return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
+      blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))};
+  },
+  api,openInvitation:id=>openDashboardInvitation(id)
+});
+
+planningUI=createCustomerPlanningController({
+  readContext:()=>{
+    const inv=state.inv,owner=verifiedOwner();
+    if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.planningOwner!==owner||inv.planningSelection!==state.choosing)return null;
+    return {inv,ownerId:owner,invitationId:inv.id,marker:inv.planning,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
+  },api
+});
+registrationUI=createCustomerRegistrationDraftController({
+  readContext:()=>{
+    const inv=state.inv,owner=verifiedOwner();
+    if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.registrationOwner!==owner||inv.registrationSelection!==state.choosing)return null;
+    return {inv,ownerId:owner,invitationId:inv.id,marker:inv.registrationDraft,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
+  },api
+});
 
 async function init() {
   const capabilities = await api('/api/auth/capabilities').catch(() => null);

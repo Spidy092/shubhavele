@@ -1,10 +1,13 @@
 import { hostingOffer } from './hosting-offer.mjs';
+import { createRazorpayTestTransport } from './providers/razorpay-test-transport.mjs';
+import { verifyRazorpayTestCheckoutSignature } from './providers/razorpay-checkout-signature.mjs';
 // Cashfree Payments API (sandbox only). Keep credentials and payment verification server-side.
 import { initialPublicationStatement } from "./publication.mjs";
 
 const CASHFREE = "https://sandbox.cashfree.com/pg";
 const API_VERSION = "2025-01-01";
 const PROVIDER = "cashfree_sandbox";
+const RAZORPAY = "razorpay";
 const INR = "INR";
 export const CASHFREE_WEBHOOK_PATH = "/api/webhooks/cashfree";
 const ORDER_DURATION_MS = 30 * 60 * 1000;
@@ -165,6 +168,7 @@ function orderResult(order, entitlement = null) {
     entitled: Boolean(entitlement?.order_id),
     entitlementOrderId: entitlement?.order_id ?? null,
     duplicateCapture: order.state === "paid" && Boolean(entitlement?.order_id) && entitlement.order_id !== order.id,
+    ...(order.provider === RAZORPAY ? { paymentProvider: RAZORPAY, paymentMode: "test" } : {}),
   };
 }
 
@@ -179,7 +183,7 @@ export async function readPaymentOrder(env, { orderId, ownerId }) {
   if (!validOrderId(orderId) || !validKey(ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   const DB = store(env);
   const order = await first(DB, ownedOrderSql, orderId, ownerId);
-  if (!order) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  if (!order || (order.provider === RAZORPAY && order.payer_subject !== ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   return orderResult(order, await first(DB, entitlementSql, order.invitation_id));
 }
 
@@ -194,13 +198,13 @@ export async function readInvitationCheckout(env, { invitationId, ownerId }) {
     ORDER BY CASE WHEN o.id=e.order_id THEN 0
                   WHEN o.state IN ('creating','active','paid_pending') THEN 1 ELSE 2 END,
              o.created_at DESC, o.id DESC LIMIT 1`, invitationId, ownerId);
-  if (!order) return null;
+  if (!order || (order.provider === RAZORPAY && order.payer_subject !== ownerId)) return null;
   const { paymentSessionId, ...summary } = orderResult(order, { order_id: order.entitlement_order_id });
   return summary;
 }
 
 async function updateProviderOrder(DB, order, providerOrder) {
-  if (!matchingOrder(order, providerOrder)) throw problem(503, "CASHFREE_ORDER_MISMATCH");
+  if (order.provider !== PROVIDER || !matchingOrder(order, providerOrder)) throw problem(503, "CASHFREE_ORDER_MISMATCH");
   const providerId = String(providerOrder.cf_order_id);
   const status = providerOrder.order_status;
   if (status === "ACTIVE" && typeof providerOrder.payment_session_id === "string" &&
@@ -234,6 +238,9 @@ export async function createPaymentOrder(env, input, options = {}) {
   const allowed = await first(DB, `SELECT i.id FROM invitations i JOIN revisions r ON r.invitation_id=i.id
                                   WHERE i.id=? AND i.owner_id=? AND r.id=?`, invitationId, ownerId, revisionId);
   if (!allowed) throw problem(404, "INVITATION_REVISION_NOT_FOUND");
+  if (env.PAYMENT_TEST_PROVIDER === RAZORPAY) return createRazorpayOrder(env, input, options);
+  if (env.PAYMENT_TEST_PROVIDER !== undefined && env.PAYMENT_TEST_PROVIDER !== PROVIDER)
+    throw problem(503, "PAYMENT_PROVIDER_NOT_CONFIGURED");
   const config = createConfig(env);
   const phone = normalizePhone(input.customerPhone);
   let entitled = await first(DB, entitlementSql, invitationId);
@@ -242,6 +249,7 @@ export async function createPaymentOrder(env, input, options = {}) {
   const offer = hostingOffer(env, {currency:INR, amountPaisa:config.price});
   if (offer?.key !== input.hostingOfferKey) throw problem(409, "hosting_offer_changed");
   let order = await first(DB, openOrderSql, invitationId);
+  if (order && order.provider !== PROVIDER) throw problem(409, "PAYMENT_ORDER_ALREADY_OPEN");
   if (order && (order.expires_at <= now || order.state === "paid_pending")) {
     await reconcileOrder(env, order, options);
     entitled = await first(DB, entitlementSql, invitationId);
@@ -268,6 +276,7 @@ export async function createPaymentOrder(env, input, options = {}) {
     order = await first(DB, openOrderSql, invitationId);
     if (!order) throw problem(409, env.commerceSequence ? "hosting_offer_changed" : "INVITATION_ALREADY_ENTITLED");
   }
+  if (order.provider !== PROVIDER) throw problem(409, "PAYMENT_ORDER_ALREADY_OPEN");
   if ((order.hosting_offer ?? undefined) !== offer?.key) throw problem(409, "hosting_offer_changed");
   if (order.revision_id !== revisionId) throw problem(409, "PAYMENT_ORDER_ALREADY_OPEN");
   if (order.state === "active" && order.expires_at > now) {
@@ -285,7 +294,9 @@ export async function resumePaymentOrder(env, { invitationId, ownerId, orderId, 
   if (!validOrderId(orderId) || ![invitationId, ownerId].every(validKey)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   const DB = store(env);
   let order = await first(DB, ownedOrderSql, orderId, ownerId);
-  if (order?.invitation_id !== invitationId) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  if (order?.invitation_id !== invitationId || (order.provider === RAZORPAY && order.payer_subject !== ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  if (order.provider === RAZORPAY) return resumeRazorpayOrder(env, order, options);
+  if (order.provider !== PROVIDER) throw problem(503, "PAYMENT_PROVIDER_NOT_CONFIGURED");
   let entitled = await first(DB, entitlementSql, invitationId);
   if (entitled || !["creating", "active", "paid_pending"].includes(order.state)) return orderResult(order, entitled);
   const config = createConfig(env);
@@ -300,6 +311,7 @@ export async function resumePaymentOrder(env, { invitationId, ownerId, orderId, 
 }
 
 async function provisionPaymentOrder(env, order, config, phone, options) {
+  if (order.provider !== PROVIDER) throw problem(409, "PAYMENT_ORDER_PROVIDER_MISMATCH");
   const DB = store(env);
   // Use a pseudonymous per-order customer ID; store no contact details in D1.
   const orderMeta = { return_url: new URL("/app/", config.app).href + "?order_id={order_id}" };
@@ -326,22 +338,48 @@ async function provisionPaymentOrder(env, order, config, phone, options) {
 }
 
 async function verifyAndGrant(env, order, externalOrder, payment, now, discovered = []) {
-  if (!matchingOrder(order, externalOrder) || externalOrder.order_status !== "PAID" ||
+  if (order.provider !== PROVIDER || !matchingOrder(order, externalOrder) || externalOrder.order_status !== "PAID" ||
       !matchingCapture(order, payment)) {
     throw problem(503, "CASHFREE_PAYMENT_NOT_CONFIRMED");
   }
-  const DB = store(env);
   const p = String(payment.cf_payment_id);
+  const companions = new Set();
+  for (const candidate of discovered) if (matchingCapture(order, candidate)) companions.add(String(candidate.cf_payment_id));
+  companions.delete(p);
+  return commitVerifiedCapture(env, order, String(externalOrder.cf_order_id), p, now, companions);
+}
+
+// One common canonical settlement writer. Provider-specific proof is resolved
+// before calling. Bound Razorpay rows use a fresh in-batch identity/pin fence;
+// legacy Cashfree SQL and companion audit behavior remain as before.
+async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null) {
+  const DB = store(env);
+  const bound = razorpayPaymentId !== null;
+  const capture = bound ? bind(DB, `INSERT INTO payment_captures
+    (provider_payment_id,order_id,amount_paisa,currency,verified_at,provider,provider_mode,merchant_ref,external_payment_id)
+    VALUES (?,(SELECT o.id FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+      JOIN revisions r ON r.id=o.revision_id AND r.invitation_id=i.id
+      WHERE o.id=? AND i.owner_id=o.payer_subject AND o.payer_subject=? AND o.invitation_id=? AND o.revision_id=?
+        AND o.provider='razorpay' AND o.provider_mode='test' AND o.merchant_ref=? AND o.provider_receipt=?
+        AND o.provider_order_id=? AND o.amount_paisa=? AND o.currency='INR'
+        AND o.hosting_offer=? AND o.hosting_days=? AND o.created_at<=?),
+      ?,?,?, 'razorpay','test',?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
+    p, order.id, order.payer_subject, order.invitation_id, order.revision_id, order.merchant_ref,
+    order.provider_receipt, externalId, order.amount_paisa, order.hosting_offer, order.hosting_days, now,
+    order.amount_paisa, order.currency, now, order.merchant_ref, razorpayPaymentId)
+    : bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
+              VALUES (?,?,?,?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
+      p, order.id, order.amount_paisa, order.currency, now);
+  // A missing current bound row makes the NOT NULL order_id fail, rolling
+  // back the same D1 batch. A known capture on another order cannot grant.
   // Only this first verified capture controls settlement. Any companions from the
   // same provider list go into the same transaction as evidence, not grants.
   const effects = [
-    bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
-              VALUES (?,?,?,?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
-      p, order.id, order.amount_paisa, order.currency, now),
+    capture,
     bind(DB, `UPDATE payment_orders SET state='paid',paid_at=COALESCE(paid_at,?),
               provider_order_id=?,payment_session_id=NULL WHERE id=?
               AND EXISTS (SELECT 1 FROM payment_captures c WHERE c.provider_payment_id=? AND c.order_id=payment_orders.id)`,
-      now, String(externalOrder.cf_order_id), order.id, p),
+      now, externalId, order.id, p),
     bind(DB, `INSERT INTO entitlements (invitation_id,order_id,granted_at)
               SELECT o.invitation_id,o.id,? FROM payment_orders o
               JOIN payment_captures c ON c.order_id=o.id
@@ -354,10 +392,7 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
     initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now,
       expiresAt: order.hosting_days == null ? null : now + order.hosting_days * 86400000 }),
   ];
-  const companions = new Set();
-  for (const candidate of discovered) if (matchingCapture(order, candidate)) companions.add(String(candidate.cf_payment_id));
-  companions.delete(p);
-  if (companions.size) {
+  if (!bound && companions.size) {
     // Never adopt a secondary ID as a substitute if the primary belongs to another order.
     effects.push(bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
       SELECT candidate.value,?,?,?,? FROM json_each(?) candidate
@@ -366,11 +401,13 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
     order.id, order.amount_paisa, order.currency, now, JSON.stringify([...companions]), p, order.id));
   }
   await DB.batch(effects);
-  const capture = await first(DB, "SELECT order_id FROM payment_captures WHERE provider_payment_id=?", p);
-  if (capture?.order_id !== order.id) throw problem(409, "CASHFREE_PAYMENT_REFERENCE_CONFLICT");
+  const recordedCapture = await first(DB, "SELECT order_id FROM payment_captures WHERE provider_payment_id=?", p);
+  if (recordedCapture?.order_id !== order.id) throw problem(409, bound ? "RAZORPAY_PAYMENT_REFERENCE_CONFLICT" : "CASHFREE_PAYMENT_REFERENCE_CONFLICT");
 }
 
 async function reconcileOrder(env, order, options = {}) {
+  if (order.provider === RAZORPAY) return reconcileRazorpayOrder(env, order, options);
+  if (order.provider !== PROVIDER) throw problem(503, "PAYMENT_PROVIDER_NOT_CONFIGURED");
   gatewayConfig(env);
   const DB = store(env);
   const fetcher = options.fetcher ?? fetch;
@@ -399,7 +436,7 @@ async function reconcileOrder(env, order, options = {}) {
 export async function reconcilePaymentOrder(env, { orderId, ownerId }, options = {}) {
   if (!validOrderId(orderId) || !validKey(ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   const order = await first(store(env), ownedOrderSql, orderId, ownerId);
-  if (!order) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
+  if (!order || (order.provider === RAZORPAY && order.payer_subject !== ownerId)) throw problem(404, "PAYMENT_ORDER_NOT_FOUND");
   if (order.state !== "paid") {
     // Another check can refresh this row even after the customer's request reserved its retry slot.
     // Do not report a stale snapshot as the result of a new provider check.
@@ -413,15 +450,20 @@ export async function reconcilePaymentOrder(env, { orderId, ownerId }, options =
 export async function reconcilePendingPayments(env, options = {}) {
   const { limit = 8 } = options;
   // Missing credentials must fail closed, without repeated outbound attempts.
-  if (!env.CASHFREE_CLIENT_ID || !env.CASHFREE_CLIENT_SECRET ||
-      env.CASHFREE_MODE !== "sandbox") return { checked: 0, errors: 0, configured: false };
+  const cashfree = !!env.CASHFREE_CLIENT_ID && !!env.CASHFREE_CLIENT_SECRET && env.CASHFREE_MODE === "sandbox";
+  const razorpay = razorpayConfig(env, options);
+  if (!cashfree && !razorpay) return { checked: 0, errors: 0, configured: false };
   const DB = store(env);
   const now = requestClock(options);
-  const rows = await bind(DB, `SELECT * FROM payment_orders WHERE
+  // A different retained merchant must not consume this binding's polling
+  // slots. The legacy-only branch never references the optional schema fields.
+  const scope = razorpay ? "(provider=? OR (provider=? AND provider_mode='test' AND merchant_ref=?))" : "provider=?";
+  const args = razorpay ? [cashfree ? PROVIDER : "", RAZORPAY, razorpay.cfg.merchantRef] : [PROVIDER];
+  const rows = await bind(DB, `SELECT * FROM payment_orders WHERE ${scope} AND (
     (state IN ('creating','active','paid_pending') AND last_checked_at<=?) OR
-    (state IN ('expired','superseded') AND created_at>? AND last_checked_at<=?)
+    (state IN ('expired','superseded') AND created_at>? AND last_checked_at<=?))
     ORDER BY CASE WHEN state IN ('expired','superseded') THEN 1 ELSE 0 END,
-             last_checked_at,created_at LIMIT ?`, now - PAYMENT_CHECK_INTERVAL_MS,
+             last_checked_at,created_at LIMIT ?`, ...args, now - PAYMENT_CHECK_INTERVAL_MS,
   now - LATE_RECONCILE_MS, now - LATE_CHECK_INTERVAL_MS,
   Math.max(1, Math.min(20, Number.isSafeInteger(limit) ? limit : 8))).all();
   let checked = 0;
@@ -432,6 +474,200 @@ export async function reconcilePendingPayments(env, options = {}) {
     catch { errors++; }
   }
   return { checked, errors, configured: true };
+}
+
+// Proposed engineering-local TEST gate only; actual mounted config remains
+// controller-owned. No global Razorpay fetch fallback or browser-selected
+// provider. Resume/reconcile use original stored binding, not current offer.
+function razorpayConfig(env, options) {
+  if (env.RAZORPAY_TEST_ENABLED !== "true" || env.APP_ENV !== "development" ||
+      env.AUTH_LOCAL_DEV !== "true" || typeof options?.fetcher !== "function") return null;
+  let u;
+  try { u = new URL(env.APP_ORIGIN); } catch { return null; }
+  if (u.origin !== env.APP_ORIGIN || u.protocol !== "https:" ||
+      !["localhost","127.0.0.1"].includes(u.hostname)) return null;
+  const cfg = { enabled: true, provider: RAZORPAY, mode: "test",
+    merchantRef: env.RAZORPAY_TEST_MERCHANT_REF, keyId: env.RAZORPAY_TEST_KEY_ID, keySecret: env.RAZORPAY_TEST_KEY_SECRET };
+  const transport = createRazorpayTestTransport(cfg, options.fetcher);
+  return transport ? { cfg, transport } : null;
+}
+// Existing bound-order recovery readiness is independent of current
+// selected provider, price or offer. Per-order merchant scope remains checked
+// by the actual persisted-order operation, not this static hint.
+export function razorpayTestRecoveryConfigured(env, options = {}) {
+  return Boolean(env && razorpayConfig(env, options));
+}
+// Proposed local-only readiness hint for the existing catalogue/new-order
+// route. Uses the same trusted transport gate and server TEST offer; never
+// calls a provider or permits an order by itself. Resume is independent.
+export function razorpayTestCheckoutQuote(env, options = {}) {
+  if (env?.PAYMENT_TEST_PROVIDER !== RAZORPAY || !razorpayConfig(env, options)) return null;
+  const text = String(env.PAYMENT_PRICE_PAISA ?? "");
+  const price = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(price) || price < 100 || price > 100000000) return null;
+  try {
+    const offer = hostingOffer(env, {currency: INR, amountPaisa: price});
+    if (!offer || env.RAZORPAY_TEST_OFFER_KEY !== offer.key) return null;
+    return {amountPaisa: price, currency: INR, hostingOfferKey: offer.key};
+  } catch (error) {
+    if (error?.code === "hosting_offer_unavailable") return null;
+    throw error;
+  }
+}
+function requireRazorpayConfig(env, options, order = null) {
+  const ctx = razorpayConfig(env, options);
+  if (!ctx || (order && (order.provider !== RAZORPAY || order.provider_mode !== "test" ||
+    order.merchant_ref !== ctx.cfg.merchantRef))) throw problem(503, "RAZORPAY_TEST_UNAVAILABLE");
+  return ctx;
+}
+const rzOrderId = x => typeof x === "string" && /^order_[A-Za-z0-9]+$/.test(x) && x.length <= 128;
+const rzPaymentId = x => typeof x === "string" && /^pay_[A-Za-z0-9]+$/.test(x) && x.length <= 128;
+const rzPin = order => ({provider: RAZORPAY, mode: "test", merchantRef: order.merchant_ref,
+  receipt: order.provider_receipt, amountPaisa: order.amount_paisa, currency: order.currency,
+  providerOrderId: order.provider_order_id});
+const rzCaptureKey = (order, paymentId) => "razorpay:test:" + order.merchant_ref + ":" + paymentId;
+async function rzCurrent(DB, order) {
+  return first(DB, `SELECT o.* FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
+    JOIN revisions r ON r.id=o.revision_id AND r.invitation_id=i.id
+    WHERE o.id=? AND i.owner_id=o.payer_subject AND o.payer_subject=? AND o.provider='razorpay'
+      AND o.provider_mode='test' AND o.merchant_ref=? AND o.provider_receipt=?`,
+    order.id, order.payer_subject, order.merchant_ref, order.provider_receipt);
+}
+async function rzResponse(env, order, ctx, options, handoff = false) {
+  const DB = store(env), current = await rzCurrent(DB,order);
+  if (!current) throw problem(404,"PAYMENT_ORDER_NOT_FOUND");
+  const entitled = await first(DB,entitlementSql,current.invitation_id);
+  const result = orderResult(current,entitled);
+  if (handoff && ctx && !entitled && current.state === "active" && current.expires_at > requestClock(options) &&
+      rzOrderId(current.provider_order_id)) result.checkout = {provider:RAZORPAY, mode:"test",
+    keyId:ctx.cfg.keyId, providerOrderId:current.provider_order_id, amountPaisa:current.amount_paisa, currency:INR};
+  return result;
+}
+async function attachRazorpayOrder(env, order, providerId, fresh) {
+  if (!rzOrderId(providerId)) throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+  const DB = store(env);
+  await run(DB,`UPDATE payment_orders SET provider_order_id=?,state=?
+    WHERE id=? AND provider='razorpay' AND provider_mode='test' AND merchant_ref=? AND provider_receipt=?
+      AND state='creating' AND provider_order_id IS NULL
+      AND EXISTS(SELECT 1 FROM invitations i WHERE i.id=payment_orders.invitation_id AND i.owner_id=payment_orders.payer_subject)`,
+    providerId,fresh?"active":"creating",order.id,order.merchant_ref,order.provider_receipt);
+  const current = await rzCurrent(DB,order);
+  if (!current || current.provider_order_id !== providerId) throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+  return current;
+}
+function requireOriginalRazorpayOffer(order,offer,price) {
+  if (order.hosting_offer!==offer.key || order.amount_paisa!==price ||
+      order.hosting_days!==offer.days || order.currency!==INR) throw problem(409,"hosting_offer_changed");
+}
+async function createRazorpayOrder(env,input,options) {
+  const DB=store(env), ctx=requireRazorpayConfig(env,options);
+  const {invitationId,ownerId,revisionId}=input;
+  const price=Number(env.PAYMENT_PRICE_PAISA);
+  if (!/^\d+$/.test(String(env.PAYMENT_PRICE_PAISA??"")) || !Number.isSafeInteger(price) || price<100 || price>100000000)
+    throw problem(503,"PAYMENT_PRICE_NOT_CONFIGURED");
+  const offer=hostingOffer(env,{currency:INR,amountPaisa:price});
+  if (!offer || env.RAZORPAY_TEST_OFFER_KEY!==offer.key || input.hostingOfferKey!==offer.key)
+    throw problem(409,"hosting_offer_changed");
+  const now=requestClock(options);
+  if (!Number.isSafeInteger(now)||now<1) throw problem(503,"RAZORPAY_TEST_UNAVAILABLE");
+  if (await first(DB,entitlementSql,invitationId)) throw problem(409,"INVITATION_ALREADY_ENTITLED");
+  let order=await first(DB,openOrderSql,invitationId);
+  if (order) {
+    if (order.provider!==RAZORPAY || order.payer_subject!==ownerId || order.revision_id!==revisionId)
+      throw problem(409,"PAYMENT_ORDER_ALREADY_OPEN");
+    requireOriginalRazorpayOffer(order,offer,price);
+    return resumeRazorpayOrder(env,order,options);
+  }
+  const id="shv_"+crypto.randomUUID().replaceAll("-","");
+  // Only the winning INSERT RETURNING caller may make one create request.
+  // Unknown ACK, lost DB response or later resume recover by receipt only.
+  const inserted=await first(DB,`INSERT INTO payment_orders
+    (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at,
+      hosting_offer,hosting_days,provider_mode,merchant_ref,provider_receipt,payer_subject)
+    SELECT ?,i.id,r.id,?,?,'razorpay',?,'creating',?,?,?,?,'test',?,?,?
+    FROM invitations i JOIN revisions r ON r.invitation_id=i.id
+    WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+    ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
+        AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'
+          AND COALESCE(json_extract(terms,'$.validFrom'),0)<=?
+          AND COALESCE(json_extract(terms,'$.validUntil'),9007199254740991)>?)` : ''}
+    ON CONFLICT DO NOTHING RETURNING *`,
+    id,price,INR,crypto.randomUUID(),now,now+ORDER_DURATION_MS,offer.key,offer.days,ctx.cfg.merchantRef,id,ownerId,
+    invitationId,ownerId,revisionId,...(env.commerceSequence?[env.commerceSequence,env.commerceSequence,now,now]:[]));
+  if (!inserted) {
+    order=await first(DB,openOrderSql,invitationId);
+    if (!order || order.provider!==RAZORPAY || order.payer_subject!==ownerId || order.revision_id!==revisionId)
+      throw problem(409,"PAYMENT_ORDER_ALREADY_OPEN");
+    requireOriginalRazorpayOffer(order,offer,price);
+    return resumeRazorpayOrder(env,order,options);
+  }
+  const candidate=await ctx.transport.createOrder(rzPin(inserted));
+  if (candidate.kind!=="order_candidate") throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+  order=await attachRazorpayOrder(env,inserted,candidate.providerOrderId,true);
+  return rzResponse(env,order,ctx,options,true);
+}
+async function resumeRazorpayOrder(env,order,options) {
+  const DB=store(env);
+  if (await first(DB,entitlementSql,order.invitation_id) || order.state==="paid")
+    return rzResponse(env,order,null,options);
+  const ctx=requireRazorpayConfig(env,options,order);
+  const ready=await reconcileRazorpayOrder(env,order,options);
+  return rzResponse(env,order,ctx,options,ready);
+}
+async function reconcileRazorpayOrder(env,order,options={},expectedPaymentId=null) {
+  const DB=store(env), ctx=requireRazorpayConfig(env,options,order);
+  const now=requestClock(options);
+  order=await rzCurrent(DB,order);
+  if (!order) throw problem(404,"PAYMENT_ORDER_NOT_FOUND");
+  if (order.state==="paid") return false;
+  if (!Number.isSafeInteger(now)||now<order.created_at) throw problem(503,"RAZORPAY_TEST_UNAVAILABLE");
+  await run(DB,"UPDATE payment_orders SET last_checked_at=? WHERE id=?",now,order.id);
+  if (order.provider_order_id===null) {
+    if (expectedPaymentId!==null) throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+    const recovered=await ctx.transport.recoverOrder(rzPin(order));
+    if (recovered.kind!=="order_candidate") throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+    order=await attachRazorpayOrder(env,order,recovered.providerOrderId,false);
+  }
+  const observed=await ctx.transport.observeOrder(rzPin(order));
+  if (observed.kind==="capture_candidate" && observed.providerOrderId===order.provider_order_id &&
+      rzPaymentId(observed.providerPaymentId) && (expectedPaymentId===null||expectedPaymentId===observed.providerPaymentId)) {
+    await commitVerifiedCapture(env,order,order.provider_order_id,rzCaptureKey(order,observed.providerPaymentId),now,new Set(),observed.providerPaymentId);
+    return false;
+  }
+  if (observed.kind==="pending" && expectedPaymentId===null) {
+    // Never reopen a paid-pending or elapsed order from a later pending read.
+    await run(DB,"UPDATE payment_orders SET state='active' WHERE id=? AND state='creating' AND provider='razorpay' AND provider_order_id=? AND expires_at>?",order.id,order.provider_order_id,now);
+    return true;
+  }
+  if (observed.kind==="review_required" || observed.kind==="capture_candidate" || expectedPaymentId!==null) {
+    await run(DB,"UPDATE payment_orders SET state='paid_pending' WHERE id=? AND state IN ('creating','active') AND provider='razorpay'",order.id);
+  }
+  // Local expiry or unavailable observation is NOT terminal provider proof.
+  throw problem(503,"RAZORPAY_PAYMENT_UNCONFIRMED");
+}
+
+// Future existing verified-owner same-origin callback dispatch only. This
+// function is not mounted, accepts no client payer/amount/provider choice,
+// and never treats a callback signature as a captured payment.
+export async function verifyRazorpayCheckout(env,{orderId,ownerId,callback},options={}) {
+  if (!validOrderId(orderId)||!validKey(ownerId)) throw problem(404,"PAYMENT_ORDER_NOT_FOUND");
+  const DB=store(env), order=await first(DB,ownedOrderSql,orderId,ownerId);
+  if (!order||order.provider!==RAZORPAY||order.payer_subject!==ownerId||!callback||
+      !rzPaymentId(callback.razorpay_payment_id)||callback.razorpay_order_id!==order.provider_order_id)
+    throw problem(404,"PAYMENT_ORDER_NOT_FOUND");
+  const ctx=requireRazorpayConfig(env,options,order);
+  const previous=await first(DB,"SELECT order_id FROM payment_captures WHERE provider_payment_id=?",rzCaptureKey(order,callback.razorpay_payment_id));
+  // A claimed callback cannot become an unclaimed proof by replay. Never
+  // distinguish a prior reference (on this or any other order) from an
+  // invalid callback; the existing own-order status read is recovery.
+  if (previous) throw problem(401,"RAZORPAY_CALLBACK_INVALID");
+  const proof=await verifyRazorpayTestCheckoutSignature(rzPin(order),{
+    provider:RAZORPAY,mode:"test",merchantRef:ctx.cfg.merchantRef,keySecret:ctx.cfg.keySecret
+  },callback,{kind:"unclaimed",providerOrderId:order.provider_order_id,providerPaymentId:callback.razorpay_payment_id});
+  if (proof.kind!=="authenticated_callback") throw problem(401,"RAZORPAY_CALLBACK_INVALID");
+  if (order.state==="paid") throw problem(409,"RAZORPAY_PAYMENT_REVIEW_REQUIRED");
+  await reconcileRazorpayOrder(env,order,options,proof.providerPaymentId);
+  return rzResponse(env,order,null,options);
 }
 
 async function readWebhookBytes(request) {
@@ -494,7 +730,7 @@ export async function receivePaymentWebhook(env, request, options = {}) {
       notice?.payment_status !== "SUCCESS") return { received: true, ignored: "not_matching_payment" };
   const DB = store(env);
   const order = await first(DB, orderByIdSql, incoming.order_id);
-  if (!order) return { received: true, ignored: "unknown_order" };
+  if (!order || order.provider !== PROVIDER) return { received: true, ignored: "unknown_order" };
   if (incoming.order_currency !== order.currency || notice.payment_currency !== order.currency ||
       cashfreeAmountToPaise(incoming.order_amount) !== order.amount_paisa ||
       cashfreeAmountToPaise(notice.payment_amount) !== order.amount_paisa) {

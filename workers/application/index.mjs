@@ -2,9 +2,17 @@ import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
-import { currentTemplatePins, navigationPinsForNewInvitation } from './template-version.mjs';
-import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
+import { currentTemplatePins, navigationPinsForNewInvitation, formalNaaduLocalReleaseEnabled } from './template-version.mjs';
+import { checkedRevisionDraft, readPinnedPaidDraft, isFormalV8DraftReference, checkedCurrentNaaduFormalDraft } from './pinned-revision.mjs';
+import { NAADU_FORMAL_V8_PINS, NAADU_FORMAL_V8_MANIFEST, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition } from '../shared/naadu-formal-v8.mjs';
+import { recordNaaduFormalReview, prepareReviewedNaaduFormalSnapshot } from './formal-invitation-review.mjs';
+import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mjs';
+import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
+import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
+import { CUSTOMER_PLANNING_MODULES, customerPlanningLocalEnabled, readCustomerPlanningCapabilities, readCustomerPlanning, writeCustomerPlanning } from './customer-planning.mjs';
+import { eventRegistrationDraftLocalEnabled, readEventRegistrationDraft, saveEventRegistrationDraft } from './event-registration-drafts.mjs';
+import { readNamedRegistrationCapabilities, listNamedRegistrations, createNamedRegistration, renameNamedRegistration, readNamedRegistrationReceipt } from './event-registration-names.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
@@ -66,12 +74,17 @@ async function ownInvitation(env,id,owner){
 const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
 // Select at authoritative creation, not at a mutable later preview. V1 records
 // remain byte-identical; new source-capable pins persist in the draft JSON.
-function createdDraft(env,draft,at){
+function createdDraft(env,draft,at,identity,request,id){
+ if(draft.templateId==='naadu'&&identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,at,at))
+  return normalizeNaaduFormalV8Draft({...draft,formalBindings:[],_versions:NAADU_FORMAL_V8_PINS},{projectId:id});
  const pins=navigationPinsForNewInvitation(draft.templateId,env.INVITATION_NAVIGATION_RELEASE,at,at);
  return pins?.renderer!==currentTemplatePins(draft.templateId)?.renderer ? {...draft,_versions:pins} : draft;
 }
 function retainedDraftPins(row){
  const old=JSON.parse(row.draft);
+ // Temporary phase-1 guard: old preview/freeze paths must never render V8.
+ // Version-specific current GET/PUT below do not use this legacy helper.
+ if(isFormalV8DraftReference(old))fail(409,'revision_requires_compatible_renderer');
  return Object.hasOwn(old,'_versions') ? checkedRevisionDraft(row.draft,row.template_id)._versions : null;
 }
 // Scope the retry identifier to the verified account. Replays never replace saved edits.
@@ -92,7 +105,7 @@ async function claimLocalDraft(request,env,identity){
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
  const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
  const ts=now();
- const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(createdDraft(env,draft,ts)),ts,ts).run();
+ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(createdDraft(env,draft,ts,identity,request,id)),ts,ts).run();
  const row=await ownInvitation(env,id,owner);
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
@@ -105,7 +118,7 @@ const createSessionFence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.u
 async function createDashboardInvitation(request,env,identity){
  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
  const input=await json(request),{templateId}=input,owner=identity.id;
- if(typeof templateId!=='string'||!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
+ if(typeof templateId!=='string'||templateId.length<1||templateId.length>100)fail(400,'invalid_template');
  if(Object.keys(input).sort().join(',')!=='createIntentId,expectedOwnerId,templateId'||typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId)||typeof input.expectedOwnerId!=='string')fail(400,'invalid_create_intent');
  if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
  if(identity.emailVerified!==true)fail(403,'verified_email_required');
@@ -119,10 +132,28 @@ async function createDashboardInvitation(request,env,identity){
  const key=new TextEncoder().encode(JSON.stringify(['shubhavele:create-invitation:v1',owner,input.createIntentId]));
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-'),time=now();
- const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time,...scope).run();
- const row=await stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ const read=()=>stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ // A prior creation remains recoverable even if its design is no longer in
+ // the current catalogue. Authenticate and bind the request before readback.
+ const prior=await read();await enforce();
+ if(prior){if(prior.template_id!==templateId)fail(409,'create_intent_conflict');return asJSON({...invitationDTO(prior),createIntentId:input.createIntentId},200);}
+ // This response proves only that this invocation did not start a draft. An
+ // earlier transport-uncertain invocation on a different Worker may still
+ // commit; never advertise general cancellation of the stable intent.
+ if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))return asJSON({error:'create_intent_template_unavailable',noWrite:true,ownerId:owner,templateId,createIntentId:input.createIntentId},400);
+ const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time,identity,request,id)),time,time,...scope).run();
+ const row=await read();
  await enforce();if(!row||row.template_id!==templateId)fail(409,'create_intent_conflict');
  return asJSON({...invitationDTO(row),createIntentId:input.createIntentId},write.meta.changes===1?201:200);
+}
+// Fresh actual session receipt, matching existing dashboard creation.
+// A browser account assertion is a continuity fence, never authority.
+async function designCopyVerifiedSession(request,env,owner){
+ const authResponse=await handleAuth(new Request(env.APP_ORIGIN+'/api/auth/get-session?disableCookieCache=true',{headers:{cookie:request.headers.get('cookie')||''}}),env);
+ if(authResponse.status>=500)fail(503,'temporary_failure');
+ const authValue=authResponse.ok?await authResponse.json():null,session=authValue?.session;
+ if(authValue?.user?.id!==owner||authValue.user.emailVerified!==true||typeof session?.id!=='string'||session.userId!==owner||!Number.isFinite(Date.parse(session.expiresAt))||Date.parse(session.expiresAt)<=now())fail(401,'verified_sign_in_required');
+ return session.id;
 }
 // A frozen invitation retains its first pins forever, even after the new
 // source-capable renderer is released or disabled. Never upgrade a paid or
@@ -135,7 +166,28 @@ async function invitationPins(env,row){
  if(saved&&['schema','template','renderer'].some(k=>saved[k]!==pins[k]))fail(409,'revision_requires_compatible_renderer');
  return pins;
 }
-async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
+async function freeze(env,row,{checkVisibleMedia=false,checkout=false,formalContext}={}){
+ if(isFormalV8DraftReference(JSON.parse(row.draft))){
+  // No external HTTP caller supplies this internal verified local context.
+  // Share/checkout/publication remain held for V8 in the current local phase.
+  if(checkVisibleMedia||checkout||formalContext?.identity?.id!==row.owner_id||
+     formalContext.identity.emailVerified!==true||
+     !formalNaaduLocalReleaseEnabled(env,formalContext.request,row.created_at))fail(409,'formal_external_action_unavailable');
+  const input={actorId:row.owner_id,invitationId:row.id,expectedDraftVersion:row.draft_version};
+  const trusted={localReviewEnabled:true};
+  const prepared=await prepareReviewedNaaduFormalSnapshot(env,input,trusted);
+  if(!['reviewed','not-required'].includes(prepared.state))fail(409,'formal_review_required');
+  const plan=await prepareInvitationRender(prepared.snapshot,{projectId:row.id,draftVersion:row.draft_version,mode:'frozen',
+   formalEnabled:true,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  const estimate=await plan.render({mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
+  if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
+  await assertOwnedMedia(env,row.id,plan.draft);
+  // Atomic exact current owner/version/raw bytes and proof fence; never
+  // freeze from an independently validated but subsequently stale preflight.
+  const frozen=await commitReviewedNaaduFormalRevision(env,{...input,expectedSnapshotJson:JSON.stringify(prepared.snapshot)},trusted);
+  if(frozen.state!=='frozen')fail(409,'formal_review_required');
+  return frozen.revision;
+ }
  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
  const pins=await invitationPins(env,row);
  if(!pins)fail(409,'revision_requires_compatible_renderer');
@@ -319,9 +371,22 @@ async function publishedRender(env,{invitationId,revisionId}){
  for(const asset of assetRefs(draft,true))known.set(asset,await publicationMedia(env,invitationId,asset));
  return renderInvitationHtml(draft,{mediaUrl:a=>known.get(a)});
 }
-async function reconcileOwnedPayment(env,owner,orderId){
+// An external order mutation may only use its immutable, compatible legacy
+// revision. Never infer its version from the current mutable invitation.
+async function requirePaymentRevision(env,order){
+ const revision=await stmt(env,`SELECT r.snapshot,i.template_id FROM revisions r JOIN invitations i ON i.id=r.invitation_id
+   WHERE r.id=? AND r.invitation_id=?`,order.revisionId,order.invitationId).first();
+ try{if(!revision)throw Error();checkedRevisionDraft(revision.snapshot,revision.template_id);}
+ catch{fail(409,'payment_revision_unavailable');}
+}
+async function reconcileOwnedPayment(env,owner,orderId,paymentOptions={},verified=false){
  // Apply the cooldown after verifying order ownership; a different owner cannot block this order.
- await payments.readPaymentOrder(env,{ownerId:owner,orderId});
+ const recorded=await payments.readPaymentOrder(env,{ownerId:owner,orderId});
+ if(recorded.paymentProvider==='razorpay'){
+  if(!verified)fail(403,'verification_required');
+  if(!payments.razorpayTestRecoveryConfigured(env,paymentOptions))fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+ }
+ await requirePaymentRevision(env,recorded);
  const t=now(), window=payments.PAYMENT_CHECK_INTERVAL_MS;
  // Resume and scheduled maintenance also check the provider. Reserve a public
  // retry slot only when the original unpaid order is due for an actual recheck.
@@ -333,7 +398,9 @@ async function reconcileOwnedPayment(env,owner,orderId){
   WHERE reconciliation_cooldowns.available_at<=?
  `,t+window,orderId,owner,t-window,t).run();
  if(!op.meta.changes)fail(429,'payment_check_cooldown');
- return payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
+ return recorded.paymentProvider==='razorpay'
+  ? payments.reconcilePaymentOrder(env,{ownerId:owner,orderId},paymentOptions)
+  : payments.reconcilePaymentOrder(env,{ownerId:owner,orderId});
 }
 const genericPreview='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shubhavele private preview</title><h1>Shubhavele private preview</h1><p>Sign in with the email address invited to this preview.</p><a href="/app/">Sign in</a></html>';
 function safeMutation(req,env){
@@ -361,9 +428,11 @@ function primaryHostFence(request,env){
  if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
  return asJSON({error:'not_available_on_this_host'},404);
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx){
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={}){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
+ // Trusted local TEST transport is usable only on the actual configured origin.
+ if(url.origin!==env.APP_ORIGIN){paymentOptions={};planningOptions={};registrationOptions={};}
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
@@ -374,13 +443,19 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
   env=await commerce.checkoutEnvironment(env);
-  const quote=payments.sandboxCheckoutQuote(env);
-  const resumeOnly=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
-  const issues=quote||resumeOnly?checkoutStorageIssues(env):[];
-  const sandboxPrice=quote&&!issues.length?quote:null;
+  const selected=env.PAYMENT_TEST_PROVIDER,cashfreeSelected=selected===undefined||selected==='cashfree_sandbox';
+  const cfQuote=payments.sandboxCheckoutQuote(env);
+  const quote=cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
+  const legacyResume=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
+  // Existing-order readback is separate from selecting a provider for a new order.
+  const razorpayRecovery=payments.razorpayTestRecoveryConfigured(env,paymentOptions);
+  const recoverable=!!cfQuote||legacyResume||razorpayRecovery;
+  const issues=quote||recoverable?checkoutStorageIssues(env):[];
+  const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
+  const resumeOnly=(legacyResume||(!sandboxPrice&&recoverable))&&!issues.length;
   return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
-   ...(env.TEST_HOSTING_OFFER===undefined?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly&&!issues.length?{resumeOnly:true}:{}),paymentCheckEnabled:(!!quote||resumeOnly)&&!issues.includes('DB')});
+   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
  const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
  if(pricingResponse)return pricingResponse;
@@ -443,6 +518,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const p=path.match(new RegExp('^/preview/('+ID+')(?:/checkout/(shv_[a-f0-9]{32}))?/?$'));
  if(p&&read){
   const row=await ownInvitation(env,p[1],owner);
+  // Local V8 has exactly one ordinary owner preview. Never send a formal
+  // draft down legacy comparison, correction or checkout-snapshot paths.
+  if(isFormalV8DraftReference(JSON.parse(row.draft))){
+   if(p[2]||url.search)return missing();
+   if(identity.emailVerified!==true)fail(403,'verification_required');
+   const formalEnabled=formalNaaduLocalReleaseEnabled(env,request,row.created_at);
+   if(!formalEnabled)fail(409,'formal_renderer_unavailable');
+   const draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   const plan=await prepareInvitationRender(draft,{projectId:row.id,mode:'private',
+    formalEnabled,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+   return html(await plan.render({mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+  }
   let draft;
   if(p[2]){
    if(identity.emailVerified!==true)return missing();
@@ -476,28 +563,280 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(read){
    const context=request.headers.get('x-invitation-context');
    if(context!==null&&context!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
-   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
-   return asJSON({...((context!==null)?{ownerId:owner}:{}),invitations:list.results.map(invitationDTO)});
+   // Preserve the original unscoped DTO and recent-list contract for old clients.
+   if(context===null){
+    const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
+    return asJSON({invitations:list.results.map(invitationDTO)});
+   }
+   // Scoped clients can continue the existing recency order, even when multiple
+   // rows share a save timestamp. A cursor never replaces the owner predicate.
+   const cursors=url.searchParams.getAll('before'),before=cursors[0]??null;
+   if(cursors.length>1)fail(400,'invalid_invitation_cursor');
+   let limitClause='',args=[owner];
+   if(before!==null){
+    const cursor=before.match(new RegExp('^([0-9]{1,16}):('+ID+')$'));
+    const timestamp=Number(cursor?.[1]);
+    if(!cursor||!Number.isSafeInteger(timestamp)||timestamp<0)fail(400,'invalid_invitation_cursor');
+    limitClause=' AND (updated_at<? OR (updated_at=? AND id<?))';
+    args.push(timestamp,timestamp,cursor[2]);
+   }
+   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=?'+limitClause+' ORDER BY updated_at DESC,id DESC LIMIT 101',...args).all();
+   const page=list.results.slice(0,100),last=page[page.length-1];
+   const nextCursor=list.results.length>100?String(last.updated_at)+':'+last.id:null;
+   return asJSON({ownerId:owner,invitations:page.map(invitationDTO),pageCursor:before,nextCursor});
   }
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
    const id=uuid(), time=now();
-   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time).run();
+   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time,identity,request,id)),time,time).run();
    return asJSON(invitationDTO(await ownInvitation(env,id,owner)),201);
   }
  }
+ // Only the exact local TEST callback is admitted here; the existing same-origin
+ // mutation guard and resolved identity already ran. The persisted payer/order
+ // and provider signature are independently checked by the common writer.
+ const rzVerify=path.match(/^\/api\/orders\/(shv_[a-f0-9]{32})\/verify-razorpay$/);
+ if(rzVerify){
+  if(method!=='POST'||url.search||!payments.razorpayTestRecoveryConfigured(env,paymentOptions))return missing();
+  if(identity.emailVerified!==true)fail(403,'verification_required');
+  const callback=await json(request);
+  if(!callback||typeof callback!=='object'||Array.isArray(callback)||
+   Object.keys(callback).sort().join(',')!=='razorpay_order_id,razorpay_payment_id,razorpay_signature'||
+   typeof callback.razorpay_order_id!=='string'||!/^order_[A-Za-z0-9]{1,120}$/.test(callback.razorpay_order_id)||
+   typeof callback.razorpay_payment_id!=='string'||!/^pay_[A-Za-z0-9]{1,120}$/.test(callback.razorpay_payment_id)||
+   typeof callback.razorpay_signature!=='string'||!(/^[a-f0-9]{64}$/i).test(callback.razorpay_signature))fail(400,'invalid_payment_callback');
+  const order=await payments.readPaymentOrder(env,{ownerId:owner,orderId:rzVerify[1]});
+  if(order.paymentProvider!=='razorpay')fail(404,'PAYMENT_ORDER_NOT_FOUND');
+  await requirePaymentRevision(env,order);
+  return asJSON(await orderForStatus(env,await payments.verifyRazorpayCheckout(env,{orderId:rzVerify[1],ownerId:owner,callback},paymentOptions)));
+ }
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
- if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
- if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
+ if(ord&&read){
+  const order=await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]});
+  if(order.paymentProvider==='razorpay'&&identity.emailVerified!==true)fail(403,'verification_required');
+  return asJSON(await orderForStatus(env,order));
+ }
+ if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1],paymentOptions,identity.emailVerified===true)));
+ // A separately reviewed design copy creates one new unpaid private draft.
+ // It never changes the original or uses the comparison as permission.
+ const designCopyPath=path.match(new RegExp('^/api/invitations/('+ID+')/design-copy$'));
+ if(designCopyPath){
+  if(!templateDraftCopyLocalEnabled(env,request)||!['GET','POST'].includes(method))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  let sourceVersion,targetTemplateId,input;
+  if(method==='GET'){
+   const versions=url.searchParams.getAll('draftVersion'),targets=url.searchParams.getAll('targetTemplateId');
+   if(url.searchParams.size!==2||versions.length!==1||targets.length!==1||
+      !/^[1-9][0-9]{0,15}$/.test(versions[0]))fail(400,'invalid_design_copy_request');
+   sourceVersion=Number(versions[0]);targetTemplateId=targets[0];
+  }else{
+   if(url.search)fail(400,'invalid_design_copy_request');
+   input=await json(request);
+   if(Object.keys(input).sort().join(',')!=='copyIntentId,draftVersion,expectedOwnerId,planRef,reviewed,targetTemplateId'||
+      typeof input.copyIntentId!=='string'||!createIntentPattern.test(input.copyIntentId)||
+      typeof input.expectedOwnerId!=='string'||typeof input.planRef!=='string'||
+      !/^[a-f0-9]{64}$/.test(input.planRef)||input.reviewed!==true)fail(400,'invalid_design_copy_request');
+   if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
+   sourceVersion=input.draftVersion;targetTemplateId=input.targetTemplateId;
+  }
+  if(!Number.isSafeInteger(sourceVersion)||sourceVersion<1||targetTemplateId!=='classic-ivory')fail(400,'invalid_design_copy_request');
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,sourceId:designCopyPath[1],sourceVersion,targetTemplateId};
+  if(method==='GET')return asJSON(await readTemplateDraftCopyPlan(env,scope));
+  const receipt=await copyTemplateDraft(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
+  return asJSON(receipt,receipt.replayed?200:201);
+ }
+ // Independent optional private manual planning; no browser-supplied
+ // policy, guest data, spending, formal release or invitation mutation.
+ const planningPath=path.match(new RegExp('^/api/invitations/('+ID+')/planning/(tasks|seating|accommodation|budgets)$'));
+ if(planningPath){
+  if(!customerPlanningLocalEnabled(env,request)||typeof planningOptions.readPolicy!=='function'||!['GET','POST'].includes(method)||url.search)return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const planningRow=await ownInvitation(env,planningPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(planningRow.draft)))return missing();
+  let input;
+  if(method==='POST'){
+   input=await json(request);
+   const expected=input.action==='select'?'action,configRef,expectedOwnerId,selected,version':input.action==='save'?'action,configRef,expectedOwnerId,items,version':null;
+   if(!expected||Object.keys(input).sort().join(',')!==expected||typeof input.expectedOwnerId!=='string'||
+      !Number.isSafeInteger(input.version)||input.version<0||typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef))fail(400,'invalid_planning_request');
+   if(input.expectedOwnerId!==owner)fail(409,'planning_account_changed');
+   if(input.action==='select'?typeof input.selected!=='boolean':!Array.isArray(input.items))fail(400,'invalid_planning_request');
+  }
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:planningRow.id,module:planningPath[2],readPolicy:planningOptions.readPolicy};
+  if(method==='GET')return asJSON(await readCustomerPlanning(env,scope));
+  return asJSON(await writeCustomerPlanning(env,{...scope,action:input.action,version:input.version,configRef:input.configRef,
+   ...(input.action==='select'?{selected:input.selected}:{items:input.items})}));
+ }
+ // Stable private named registration identities; never infer from a title,
+ // ceremony, date or guest record. The browser sees a name, not a raw key.
+ const namedRegistrationPath=path.match(new RegExp('^/api/invitations/('+ID+')/registration-drafts(?:/(receipt|('+ID+')/name))?$'));
+ if(namedRegistrationPath){
+  if(!eventRegistrationDraftLocalEnabled(env,request)||typeof registrationOptions.readPolicy!=='function'||!['GET','POST'].includes(method))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const row=await ownInvitation(env,namedRegistrationPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(row.draft)))return missing();
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:registrationOptions.readPolicy};
+  if(namedRegistrationPath[2]==='receipt'){
+   const intents=url.searchParams.getAll('createIntentId');
+   if(method!=='GET'||url.searchParams.size!==1||intents.length!==1||!createIntentPattern.test(intents[0]))return missing();
+   return asJSON(await readNamedRegistrationReceipt(env,{...scope,createIntentId:intents[0]}));
+  }
+  if(url.search)return missing();
+  if(method==='GET'&&!namedRegistrationPath[3])return asJSON(await listNamedRegistrations(env,scope));
+  if(method!=='POST')return missing();
+  const input=await json(request),rename=!!namedRegistrationPath[3];
+  if(Object.keys(input).sort().join(',')!==(rename?'configRef,expectedNameVersion,expectedOwnerId,name':'configRef,createIntentId,expectedOwnerId,name')||
+     typeof input.name!=='string'||typeof input.expectedOwnerId!=='string'||typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef))fail(400,'invalid_registration_name_request');
+  if(input.expectedOwnerId!==owner)fail(409,'registration_draft_account_changed');
+  if(rename){
+   if(!Number.isSafeInteger(input.expectedNameVersion)||input.expectedNameVersion<1)fail(400,'invalid_registration_name_request');
+   return asJSON(await renameNamedRegistration(env,{...scope,registrationId:namedRegistrationPath[3],name:input.name,configRef:input.configRef,expectedNameVersion:input.expectedNameVersion}));
+  }
+  if(typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId))fail(400,'invalid_registration_name_request');
+  try{
+   const receipt=await createNamedRegistration(env,{...scope,name:input.name,configRef:input.configRef,createIntentId:input.createIntentId});
+   return asJSON(receipt,receipt.replayed?200:201);
+  }catch(error){
+   // Only a definite non-writing create invocation under current verified
+   // scope can supply this narrow receipt; all ambiguous errors stay generic.
+   if(error?.noWrite===true&&error.createIntentId===input.createIntentId&&
+      (error.status===400&&error.code==='invalid_registration_name'||error.status===409&&['registration_draft_configuration_changed','registration_name_duplicate','registration_name_capacity_unavailable'].includes(error.code)))
+    return asJSON({error:error.code,noWrite:true,createIntentId:input.createIntentId},error.status);
+   throw error;
+  }
+ }
+ // Private organizer draft authoring only. No available offer, guest
+ // registration, checkout, payment, admission or seller authority.
+ const registrationPath=path.match(new RegExp('^/api/invitations/('+ID+')/registration-draft/('+ID+')$'));
+ if(registrationPath){
+  if(!eventRegistrationDraftLocalEnabled(env,request)||typeof registrationOptions.readPolicy!=='function'||!['GET','POST'].includes(method)||url.search)return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const registrationRow=await ownInvitation(env,registrationPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(registrationRow.draft)))return missing();
+  let input;
+  if(method==='POST'){
+   input=await json(request);
+   const expected=Object.hasOwn(input,'deadlineZone')?'capacity,configRef,deadlineZone,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor':'capacity,configRef,expectedOwnerId,expectedVersion,registrationDeadlineMs,ticketMinor';
+   if(Object.keys(input).sort().join(',')!==expected||
+      typeof input.expectedOwnerId!=='string'||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0||
+      typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef)||
+      !Number.isSafeInteger(input.ticketMinor)||!Number.isSafeInteger(input.capacity)||!Number.isSafeInteger(input.registrationDeadlineMs))fail(400,'invalid_registration_draft_request');
+   if(input.expectedOwnerId!==owner)fail(409,'registration_draft_account_changed');
+  }
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:registrationRow.id,eventKey:registrationPath[2],readPolicy:registrationOptions.readPolicy,namedRegistration:true};
+  if(method==='GET')return asJSON(await readEventRegistrationDraft(env,scope));
+  return asJSON(await saveEventRegistrationDraft(env,{...scope,configRef:input.configRef,expectedVersion:input.expectedVersion,ticketMinor:input.ticketMinor,capacity:input.capacity,registrationDeadlineMs:input.registrationDeadlineMs,...(Object.hasOwn(input,'deadlineZone')?{deadlineZone:input.deadlineZone}:{})}));
+ }
+ // Explicit exact current formal review is a private owner action, not an
+ // approval grant, guest preview, purchase, publication or frozen receipt.
+ const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
+ if(formalReviewPath){
+  if(method!=='GET'&&method!=='POST')return missing();
+  if(identity.emailVerified!==true)fail(403,'verification_required');
+  const reviewRow=await ownInvitation(env,formalReviewPath[1],owner);
+  if(!formalNaaduLocalReleaseEnabled(env,request,reviewRow.created_at)||
+     !isFormalV8DraftReference(JSON.parse(reviewRow.draft)))return missing();
+  try{checkedCurrentNaaduFormalDraft(reviewRow.draft,reviewRow.template_id,reviewRow.id);}
+  catch{return missing();}
+  let draftVersion;
+  if(method==='GET'){
+   const values=url.searchParams.getAll('draftVersion');
+   if(url.searchParams.size!==1||values.length!==1||!/^([1-9][0-9]{0,15})$/.test(values[0]))fail(400,'draft_version_required');
+   draftVersion=Number(values[0]);
+  }else{
+   if(url.search)fail(400,'invalid_formal_review_request');
+   const input=await json(request);
+   if(Object.keys(input).sort().join(',')!=='draftVersion')fail(400,'invalid_formal_review_request');
+   draftVersion=input.draftVersion;
+  }
+  if(!Number.isSafeInteger(draftVersion)||draftVersion<1)fail(400,'draft_version_required');
+  if(draftVersion!==reviewRow.draft_version)fail(409,'version_conflict');
+  const input={actorId:owner,invitationId:reviewRow.id,expectedDraftVersion:draftVersion};
+  const trusted={localReviewEnabled:true};
+  const result=method==='POST'?await recordNaaduFormalReview(env,input,trusted):await prepareReviewedNaaduFormalSnapshot(env,input,trusted);
+  // A concurrent save can stale ANY result, including needs-review,
+  // not-required or an otherwise valid historical receipt. Confirm only
+  // the exact still-current owned version and original canonical bytes.
+  const current=await ownInvitation(env,reviewRow.id,owner);
+  if(current.draft_version!==draftVersion||current.draft!==reviewRow.draft)fail(409,'version_conflict');
+  if(result.state==='review-unavailable')fail(503,'formal_review_unavailable');
+  if(method==='POST'&&result.state==='review-recorded')
+   return asJSON({state:result.state,draftVersion,receiptId:result.receiptId,replayed:result.replayed});
+  if(['not-required','needs-edit'].includes(result.state)||(method==='GET'&&['reviewed','needs-review'].includes(result.state)))
+   return asJSON({state:result.state,draftVersion});
+  fail(503,'formal_review_unavailable');
+ }
  const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication|qr)(?:/('+ID+'))?)?/?$'));
  if(!m)return missing();
  const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
- if(!action&&read)return asJSON(invitationDTO(row));
+ // Local formal editing/review is not a release to share, charge or publish.
+ // Preserve visibility-reducing unpublish/revoke and all legacy paths.
+ if(method==='POST'&&['previews','orders','publish','publication'].includes(action)&&
+    isFormalV8DraftReference(JSON.parse(row.draft)))fail(409,'formal_external_action_unavailable');
+ if(!action&&read){
+  const dto=invitationDTO(row);
+  if(isFormalV8DraftReference(dto.draft)){
+   dto.draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   if(identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,row.created_at))
+    return asJSON({...dto,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  }
+  // Optional capability only on the verified owner's ordinary detail GET.
+  // The storage helper checks actual current eligibility; missing/held
+  // capability never changes the existing detail response.
+  if(method==='GET'&&row.template_id==='naadu'&&identity.emailVerified===true&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&templateDraftCopyLocalEnabled(env,request)&&!isFormalV8DraftReference(dto.draft)){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const plan=await readTemplateDraftCopyPlan(env,{request,ownerId:owner,sessionId,sourceId:row.id,sourceVersion:row.draft_version,targetTemplateId:'classic-ivory'});
+    if(plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
+     dto.designCopy={targetTemplateId:'classic-ivory',sourceVersion:row.draft_version};
+   }catch{/* Optional capability is unavailable; ordinary owned detail remains unchanged. */}
+  }
+  // Actual configured modules for this verified own invitation only; no
+  // items, provider data or implicit opt-in. Old/default-off detail unchanged.
+  if(method==='GET'&&identity.emailVerified===true&&!isFormalV8DraftReference(dto.draft)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&customerPlanningLocalEnabled(env,request)&&typeof planningOptions.readPolicy==='function'){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const capabilities=await readCustomerPlanningCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:planningOptions.readPolicy});
+    if(CUSTOMER_PLANNING_MODULES.some(module=>capabilities.modules[module]?.available===true))dto.planning=capabilities;
+   }catch{/* Optional capability unavailable; existing owned detail is unchanged. */}
+  }
+  // No event key or stored draft data in this optional capability.
+  if(method==='GET'&&identity.emailVerified===true&&!isFormalV8DraftReference(dto.draft)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&eventRegistrationDraftLocalEnabled(env,request)&&typeof registrationOptions.readPolicy==='function'){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const capability=await readNamedRegistrationCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:registrationOptions.readPolicy});
+    if(capability.available===true&&capability.registrationEnabled===false)dto.registrationDraft=capability;
+   }catch{/* The existing owned detail and other capabilities are unchanged. */}
+  }
+  return asJSON(dto);
+ }
  if(!action&&method==='PUT'){
   const input=await json(request);
   if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
-  const draft=normalized(input.draft,row.template_id);
-  const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+  let draft;
+  if(isFormalV8DraftReference(JSON.parse(row.draft))){
+   if(identity.emailVerified!==true||!formalNaaduLocalReleaseEnabled(env,request,row.created_at))fail(409,'formal_editor_unavailable');
+   const previous=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   if(input.version!==row.draft_version)return asJSON({error:'version_conflict',...invitationDTO(row)},409);
+   // Only the exact server-stored V8 pin selects this transition. A supplied
+   // pin must match the stored one and no supplied review proof is accepted.
+   try{draft=validateNaaduFormalV8Transition(previous,input.draft,{projectId:row.id});}
+   catch{fail(400,'invalid_invitation_content');}
+  }else{
+   draft=normalized(input.draft,row.template_id);
+   const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+  }
   await assertOwnedMedia(env,row.id,draft);
   // Acknowledge this write's row atomically, not a later save from another owner session.
   const saved=await stmt(env,`UPDATE invitations SET draft=?,draft_version=draft_version+1,updated_at=?
@@ -518,13 +857,30 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
  }
- if(action==='orders'&&!child&&read)return asJSON({order:await orderForStatus(env,await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id}))});
+ if(action==='orders'&&!child&&read){
+  const order=await payments.readInvitationCheckout(env,{ownerId:owner,invitationId:row.id});
+  if(order?.paymentProvider==='razorpay'&&identity.emailVerified!==true)fail(403,'verification_required');
+  return asJSON({order:await orderForStatus(env,order)});
+ }
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
-  const {customerPhone,resumeOrderId,hostingOfferKey}=await json(request);
+  const input=await json(request);
+  const {customerPhone,resumeOrderId,hostingOfferKey}=input;
+  const validTestBody=input&&typeof input==='object'&&!Array.isArray(input)&&
+   Object.keys(input).every(k=>['customerPhone','resumeOrderId','hostingOfferKey'].includes(k));
   if(resumeOrderId!==undefined){
    const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
    if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
+   if(canHandOffPaymentSession(order))await requirePaymentRevision(env,order);
+   if(order.paymentProvider==='razorpay'){
+    if(identity.emailVerified!==true)fail(403,'verification_required');
+    if(!validTestBody)fail(400,'invalid_checkout_request');
+    if(!canHandOffPaymentSession(order))return asJSON(order);
+    if(!payments.razorpayTestRecoveryConfigured(env,paymentOptions))fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+    const issues=await recordedCheckoutIssues(env,order);
+    if(issues.length)blockUnconfiguredCheckout(issues);
+    return asJSON(await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone},paymentOptions));
+   }
    if(!canHandOffPaymentSession(order)){
     return asJSON({...order,paymentSessionId:null,paymentMode:'sandbox'});
    }
@@ -534,6 +890,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
    return asJSON({...await payments.resumePaymentOrder(env,{ownerId:owner,invitationId:row.id,orderId:resumeOrderId,customerPhone}),paymentMode:'sandbox'});
   }
   env=await commerce.checkoutEnvironment(env);
+  if(env.PAYMENT_TEST_PROVIDER==='razorpay'){
+   if(identity.emailVerified!==true)fail(403,'verification_required');
+   if(!validTestBody)fail(400,'invalid_checkout_request');
+   const quote=payments.razorpayTestCheckoutQuote(env,paymentOptions);
+   if(!quote)fail(503,'RAZORPAY_TEST_UNAVAILABLE');
+   if(quote.hostingOfferKey!==hostingOfferKey)fail(409,'hosting_offer_changed');
+   const issues=checkoutStorageIssues(env);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   const revision=await freeze(env,row,{checkout:true});
+   return asJSON(await payments.createPaymentOrder(env,{hostingOfferKey,invitationId:row.id,ownerId:owner,revisionId:revision.id,customerPhone,customerEmail:identity.email,customerName:identity.name},paymentOptions));
+  }
+  if(env.PAYMENT_TEST_PROVIDER!==undefined&&env.PAYMENT_TEST_PROVIDER!=='cashfree_sandbox')fail(503,'payment_provider_unavailable');
   const offer=hostingOffer(env,payments.sandboxCheckoutQuote(env));
   if(offer?.key!==hostingOfferKey)fail(409,'hosting_offer_changed');
   payments.assertSandboxCheckoutConfigured(env);
@@ -577,7 +945,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
 }
 export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
-  try{return await handler(req,env,adapter.getIdentity,ctx);}
+  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},{readPolicy:adapter.customerPlanningReadPolicy},{readPolicy:adapter.eventRegistrationDraftReadPolicy});}
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){

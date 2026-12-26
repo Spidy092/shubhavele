@@ -15,7 +15,16 @@ function continuation(){
 }
 function clearContinuation(){try{sessionStorage.removeItem(key)}catch{}}
 const exactPins=p=>p&&Object.keys(p).sort().join(',')===Object.keys(SAVE_DATE_V1_PINS).sort().join(',')&&Object.entries(SAVE_DATE_V1_PINS).every(([k,v])=>p[k]===v);
-const acq=async(path,signal)=>{const r=await fetch('/api/save-date/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal,headers:{Accept:'application/json'}});if(!r.ok)throw Error('unavailable');return r.json()};
+const acq=async(path,signal)=>{
+ // Only the recoverable saved-card list read has a deadline. Capability
+ // checks retain their existing fail-closed behavior; scope loss aborts both.
+ const list=path==='drafts'?new AbortController():null;
+ const cancel=()=>list.abort();
+ let timer;
+ if(list){signal.addEventListener('abort',cancel,{once:true});if(signal.aborted)cancel();timer=setTimeout(cancel,10000)}
+ try{const r=await fetch('/api/save-date/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:list?.signal??signal,headers:{Accept:'application/json'}});if(!r.ok)throw Error('unavailable');return await r.json()}
+ finally{if(list){clearTimeout(timer);signal.removeEventListener('abort',cancel)}}
+};
 const validCap=(cap,owner)=>cap&&cap.privateDrafts===true&&cap.ownerId===owner&&exactPins(cap.pins)&&cap.sharedPreviewAvailable===false&&cap.checkoutAvailable===false&&['local-development','owner-evaluation'].includes(cap.mode)&&Array.isArray(cap.templates)&&cap.templates.length&&new Set(cap.templates).size===cap.templates.length&&cap.templates.every(id=>SAVE_DATE_IDS.includes(id))&&cap.artwork&&Object.keys(cap.artwork).sort().join(',')===[...cap.templates].sort().join(',')&&cap.templates.every(id=>/^[a-f0-9]{64}$/.test(cap.artwork[id]));
 const sameScope=(a,b)=>a.mode===b.mode&&JSON.stringify(a.templates)===JSON.stringify(b.templates)&&a.templates.every(id=>a.artwork[id]===b.artwork[id]);
 function install(){

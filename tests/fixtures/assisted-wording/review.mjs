@@ -1,24 +1,11 @@
 // Test-only fictional UX. No generated copy, provider, storage, publication, or production entry.
 const FIXED = 'Please join us for a celebration. We look forward to seeing you.';
-export const initialReview = (draft = 'We invite you to our celebration.') => ({
-  draft, proposal: null, status:'Manual editing is available.',
-});
+import {initialTextReview,reviewTextAction} from '../../../src/studio/assisted-suggestion-review.mjs';
+export const initialReview = (draft = 'We invite you to our celebration.') => initialTextReview(draft);
 export function reviewAction(state, action) {
-  switch (action.type) {
-    case 'edit':
-      return {...state,draft:action.value,proposal:null,status:state.proposal ? 'Draft edited. Review a fresh suggestion before using it.' : 'Draft edited.'};
-    case 'offer':
-      return {...state,proposal:{base:state.draft,text:FIXED},status:'Fixed sample suggestion ready for review. Your draft is unchanged.'};
-    case 'unavailable':
-      return {...state,proposal:null,status:'Suggestion unavailable. Your draft is unchanged; continue editing.'};
-    case 'accept':
-      if (!state.proposal || state.proposal.base !== state.draft) return state;
-      return {...state,draft:state.proposal.text,proposal:null,status:'Suggestion copied to the editable draft. Review and edit before use.'};
-    case 'reject':
-      if (!state.proposal) return state;
-      return {...state,proposal:null,status:'Suggestion dismissed. Your draft is unchanged.'};
-    default:return state;
-  }
+  return reviewTextAction(state,action.type==='offer'
+    ? {...action,text:FIXED,status:'Fixed sample suggestion ready for review. Your draft is unchanged.'}
+    : action);
 }
 export function mountReview(root) {
   const el=id=>root.querySelector('#'+id);

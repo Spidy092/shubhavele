@@ -26,6 +26,16 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="stylesheet" href="/app/studio.css" />
     <script is:inline src="/app/studio.js" type="module"></script>
+    <script>
+      import { matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding } from '../../../workers/shared/naadu-formal-v8.mjs';
+      Object.defineProperty(globalThis, 'shubhaveleFormalV8Contract', { value: Object.freeze({ matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding }), configurable: false, writable: false });
+      window.dispatchEvent(new Event('shubhavele-formal-v8-ready'));
+    </script>
+    <script>
+      import { isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone } from '../../../workers/shared/registration-deadline-zone.mjs';
+      Object.defineProperty(globalThis, 'shubhaveleRegistrationDeadlineZone', { value: Object.freeze({ isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone }), configurable: false, writable: false });
+      window.dispatchEvent(new Event('shubhavele-registration-deadline-zone-ready'));
+    </script>
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
     <script>import "../../studio/trial-applicant-entry.mjs";</script>
@@ -285,6 +295,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <div class="studio-form"><label><span id="conflict-retained-label"></span><textarea id="conflict-retained-text" rows="3" readonly></textarea></label></div>
               <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
             </div>
+            <p id="formal-editor-unavailable" class="studio-notice" role="status" hidden>This formal invitation is unavailable for editing here. Your saved draft has not been changed. Choose another invitation or check access again.</p>
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
               <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
@@ -309,6 +320,92 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
             </form>
           </section>
+          <section class="studio-card" id="design-copy-panel" aria-labelledby="design-copy-heading" hidden>
+            <h2 id="design-copy-heading">Try a compatible design</h2>
+            <p class="studio-small">Keep this invitation. Review what will carry over before creating a separate unpaid draft in Classic Ivory.</p>
+            <p id="design-copy-status" class="studio-small" role="status"></p>
+            <div class="studio-actions">
+              <button id="design-copy-review" type="button" class="studio-button" aria-describedby="design-copy-status">Review a new design copy</button>
+              <button id="design-copy-retry" type="button" class="studio-button" aria-describedby="design-copy-status" hidden>Check the same copy attempt</button>
+              <button id="design-copy-open" type="button" class="studio-button studio-primary" aria-describedby="design-copy-status" hidden>Open copied draft</button>
+            </div>
+            <div id="design-copy-plan" hidden>
+              <h3 id="design-copy-plan-heading" tabindex="-1">Review the new draft</h3>
+              <h4>Will copy</h4>
+              <ul id="design-copy-will" class="studio-link-list"></ul>
+              <h4>Stays in the original</h4>
+              <ul id="design-copy-stays" class="studio-link-list"></ul>
+              <p class="studio-small">Your original invitation, design, guest links and any existing approvals stay unchanged. This step does not charge or publish anything.</p>
+              <button id="design-copy-confirm" type="button" class="studio-button studio-primary" disabled>Create new unpaid draft</button>
+            </div>
+            <div class="studio-actions"><button id="design-copy-cancel" type="button" class="studio-button" hidden>Cancel review</button></div>
+          </section>
+          <section class="studio-card" id="customer-planning-panel" aria-labelledby="customer-planning-heading" hidden>
+            <h2 id="customer-planning-heading">Private planning</h2>
+            <p class="studio-small">Choose tools for this invitation. Planning stays private and separate from guest lists, RSVP and payments.</p>
+            <div id="customer-planning-modules" class="studio-actions"></div>
+            <p id="customer-planning-status" class="studio-small" role="status" aria-live="polite"></p>
+            <section id="customer-planning-detail" class="studio-form" aria-labelledby="customer-planning-tool-heading" hidden>
+              <h3 id="customer-planning-tool-heading" tabindex="-1"></h3>
+              <p id="customer-planning-limits" class="studio-small"></p>
+              <button id="customer-planning-select" class="studio-button" type="button" hidden>Choose this tool</button>
+              <ul id="customer-planning-items" class="studio-section-list" hidden></ul>
+              <p id="customer-planning-total" class="studio-small"></p>
+              <div class="studio-actions">
+                <button id="customer-planning-add" class="studio-button" type="button" hidden>Add entry</button>
+                <button id="customer-planning-save" class="studio-button studio-primary" type="button" hidden>Save planning</button>
+                <button id="customer-planning-check" class="studio-button" type="button">Check saved planning</button>
+                <button id="customer-planning-discard" class="studio-button" type="button" hidden>Discard staged entries</button>
+              </div>
+            </section>
+          </section>
+          <section class="studio-card" id="customer-registration-panel" aria-labelledby="customer-registration-heading" hidden>
+            <h2 id="customer-registration-heading">Private registration drafts</h2>
+            <p class="studio-small">Prepare separate named event drafts. Registration is disabled: no guest enrolment, tickets, charges or admission. Nothing here is imported from RSVP or ceremonies.</p>
+            <p id="registration-drafts-status" class="studio-small" role="status"></p>
+            <div class="studio-actions">
+              <button id="registration-drafts-open" class="studio-button" type="button">Show registration drafts</button>
+              <button id="registration-check-create" class="studio-button" type="button" hidden>Check original create receipt</button>
+              <button id="registration-retry-create" class="studio-button" type="button" hidden>Retry same create attempt</button>
+              <button id="registration-open-confirmed" class="studio-button studio-primary" type="button" hidden>Open confirmed draft</button>
+            </div>
+            <div id="registration-drafts-content" class="studio-form" hidden>
+              <p id="registration-list-limits" class="studio-small"></p>
+              <ul id="registration-drafts-list" class="studio-link-list"></ul>
+              <label>New registration name<input id="registration-name-create" type="text" autocomplete="off" /></label>
+              <button id="registration-create" class="studio-button studio-primary" type="button">Create named draft</button>
+              <section id="registration-detail" class="studio-form" aria-labelledby="registration-detail-heading" hidden>
+                <h3 id="registration-detail-heading" tabindex="-1"></h3>
+                <p class="studio-small">Registration disabled</p>
+                <label>Registration name<input id="registration-name-edit" type="text" autocomplete="off" /></label>
+                <button id="registration-name-save" class="studio-button" type="button">Save name</button>
+                <p id="registration-terms-limits" class="studio-small"></p>
+                <p id="registration-fees" class="studio-small"></p>
+                <p id="registration-saved-terms" class="studio-small"></p>
+                <label><span id="registration-price-label">Ticket price</span><input id="registration-price" type="text" inputmode="decimal" /></label>
+                <label>Capacity<input id="registration-capacity" type="text" inputmode="numeric" /></label>
+                <div id="registration-zone-group" class="studio-form" hidden>
+                  <label>Search event time zones<input id="registration-zone-search" type="search" placeholder="e.g. Asia/Kolkata or region" aria-describedby="registration-zone-search-status" /></label>
+                  <p id="registration-zone-search-status" class="studio-small" role="status" hidden></p>
+                  <label>Event time zone<select id="registration-zone-select" aria-describedby="registration-deadline-help"><option value="" disabled>Choose an event time zone</option></select></label>
+                  <p class="studio-small">Choose the event’s time zone, not your device’s time zone.</p>
+                </div>
+                <label><span id="registration-deadline-label">Registration deadline (UTC)</span><input id="registration-deadline" type="datetime-local" step="0.001" aria-describedby="registration-deadline-help" /></label>
+                <p id="registration-deadline-help" class="studio-small">Enter the date and time in UTC. No deadline is selected automatically.</p>
+                <div id="registration-zone-review" class="studio-form" hidden>
+                  <button id="registration-zone-check" class="studio-button" type="button" aria-describedby="registration-zone-result">Check local deadline</button>
+                  <p id="registration-zone-result" class="studio-small" role="status"></p>
+                  <fieldset id="registration-zone-fold" class="studio-fieldset" hidden><legend>Choose the intended occurrence</legend><div id="registration-zone-options" class="studio-section-list"></div></fieldset>
+                  <p id="registration-zone-preview" class="studio-small"></p>
+                </div>
+                <div class="studio-actions">
+                  <button id="registration-terms-save" class="studio-button studio-primary" type="button">Save draft terms</button>
+                  <button id="registration-check" class="studio-button" type="button">Check saved draft</button>
+                  <button id="registration-discard" class="studio-button" type="button" hidden>Discard staged changes</button>
+                </div>
+              </section>
+            </div>
+          </section>
           <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
             <h2 id="owner-ceremony-title">Ceremonies</h2>
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>
@@ -317,7 +414,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             <ol id="owner-ceremony-list" class="studio-section-list"></ol>
             <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
           </section>
-          <section class="studio-card" aria-labelledby="sections-title">
+          <section class="studio-card" id="formal-sections-panel" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
             <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.</p>
             <div id="section-undo" class="studio-notice" hidden>
@@ -332,7 +429,14 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <button class="studio-button" type="submit">Add section</button>
             </form>
           </section>
-          <section class="studio-card" aria-labelledby="sharing-title">
+          <section class="studio-card" id="formal-review-panel" aria-labelledby="formal-review-heading" hidden>
+            <h2 id="formal-review-heading">Review formal invitation</h2>
+            <p class="studio-small">Review the saved traditional wording, inviting people and selected ceremony details before recording your review. A later save requires another review. Nothing is published.</p>
+            <p id="formal-review-status" role="status" class="studio-small"></p>
+            <div class="studio-actions"><button class="studio-button" id="formal-review-check" type="button">Check review status</button><button class="studio-button studio-primary" id="formal-review-record" type="button" disabled>Record review</button></div>
+          </section>
+          <section class="studio-card" id="formal-sharing-panel" aria-labelledby="sharing-title">
+            <p id="formal-release-note" class="studio-small" hidden>Private editing and review only. Sharing, checkout and publishing are not available for this formal version.</p>
             <h2 id="sharing-title">Preview and publish</h2>
             <div class="studio-product-actions">
               <div>
@@ -344,7 +448,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                   <p id="private-preview-feedback" class="studio-small" hidden></p>
                 </div>
               </div>
-              <div>
+              <div id="formal-share-controls">
                 <h3>Shareable previews</h3>
                 <p>Share up to three free previews when sharing is available. Preview links expire after one hour.</p>
                 <p id="share-disabled" class="studio-small">Shareable previews aren’t enabled here yet.</p>
@@ -355,19 +459,20 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                 </form>
                 <ul class="studio-link-list" id="preview-list"></ul>
               </div>
-              <div>
+              <div id="formal-permanent-controls">
                 <h3 id="publishing-heading" tabindex="-1">Permanent link</h3>
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
+                <p id="checkout-provider" class="studio-small" hidden></p>
                 <form id="checkout" class="studio-form" hidden>
                   <label id="hosting-choice" hidden>TEST hosting plan<select id="hosting-plan" disabled></select></label>
                   <p id="sandbox-price" class="studio-small"></p>
                   <label>Customer phone<input name="customerPhone" type="tel" autocomplete="tel" maxlength="20" aria-describedby="checkout-phone-error" required /></label>
                   <p id="checkout-phone-error" class="studio-small studio-error" role="status" hidden></p>
-                  <button class="studio-button studio-primary" type="submit">Continue to checkout</button>
+                  <button class="studio-button studio-primary" type="submit" aria-describedby="checkout-provider sandbox-price">Continue to checkout</button>
                 </form>
                 <p id="payment-status" role="status" class="studio-small" hidden></p>
-                <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" hidden>Check payment status</button>
+                <button class="studio-button" type="button" data-action="refresh-payment" id="refresh-payment" aria-describedby="checkout-provider" hidden>Check payment status</button>
                 <div class="studio-actions">
                   <button class="studio-button studio-primary" type="button" data-action="publish" id="publish" hidden>Publish invitation</button>
                   <button class="studio-button" type="button" data-action="review-publication-correction" id="review-publication-correction" aria-controls="publication-correction" aria-expanded="false" hidden>Review a corrected version</button>
