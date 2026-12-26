@@ -342,6 +342,7 @@ function client() {
       let cursor = null;
       async function edit(id,force=false) {
         if(!force&&!keepWork())return "Unsaved edits kept.";
+        const selectedStudio=studio.value,selectedKind=kind.value;
         const path = base() + "/" + encodeURIComponent(id),
           row = await request(path);
         if (ticket !== epoch) return;
@@ -406,6 +407,17 @@ function client() {
         const actions=element(form,"div");actions.className="studio-account-actions";
         element(actions, "button", "Save record");
         button(actions,"Reload saved record",()=>edit(id));
+        if(selectedKind==="client"){
+          const links=element(editor,"div");links.className="studio-account-actions";
+          for(const [label,startProject] of [["View this client's projects",false],["Create a project for this client",true]]){
+            const link=element(links,"a",label);link.className="studio-text-action";
+            link.href="/desk/?"+new URLSearchParams({studio:selectedStudio,client:id,...(startProject?{start:"project"}:{})});
+            link.onclick=e=>{
+              if(ticket!==epoch||root.inert||!editor.isConnected||!editor.contains(link)||editing?.id!==id||
+                studio.value!==selectedStudio||kind.value!==selectedKind||!keepWork())e.preventDefault();
+            };
+          }
+        }
         if(matchMedia("(max-width:700px)").matches)heading.focus({preventScroll:false});
         form.onsubmit = (e) => {
           e.preventDefault();

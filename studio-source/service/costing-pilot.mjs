@@ -248,6 +248,19 @@ function client(eventFields,rateFields){
     if(clear){actor=null;selected=null;resetDraft();}else empty("Check access before calculating again.");
     $("access-actions").hidden=false;$("signin").hidden=!signIn;retry.disabled=false;refresh.disabled=false;refresh.hidden=true;say(message,"error");
   }
+  // Planning disclosure only: a chosen retention term projected from the
+  // entered event end, not a storage-start or supplier billing commitment.
+  function retentionValidity(event,validUntil){
+    const hasMonths=Object.hasOwn(event,"months"),hasDays=Object.hasOwn(event,"retentionDays");
+    const amount=hasMonths?event.months:event.retentionDays;
+    const validDate=value=>Number.isSafeInteger(value)&&value>0&&value<=8640000000000000;
+    if(hasMonths===hasDays||!Number.isSafeInteger(amount)||amount<=0||
+       !validDate(event.end)||!validDate(validUntil))return "unknown";
+    const days=BigInt(amount)*(hasMonths?30n:1n);
+    const horizon=BigInt(event.end)+days*86400000n;
+    if(horizon>8640000000000000n)return "unknown";
+    return horizon>=BigInt(validUntil)?"recheck":"covered";
+  }
   function render(result){
     if(!Number.isSafeInteger(result.validFrom)||!Number.isSafeInteger(result.validUntil)||result.validFrom>Date.now()||result.validUntil<=Date.now()||typeof result.source!=="string"||typeof result.overage!=="string"||result.spendAuthorized!==false||!Number.isSafeInteger(result.totalMicros)||result.totalMicros<0||!Number.isSafeInteger(result.units?.gatewaySlots)||!/^[A-Z]{3}$/.test(result.currency)||!result.costs||!result.units||Object.keys(rateFields).some(key=>!Number.isSafeInteger(result.costs[key])||result.costs[key]<0||!Number.isFinite(result.units[key])||result.units[key]<0))throw Error("Estimate response could not be verified.");
     empty("");output.replaceChildren();el(output,"p","Server-calculated planning estimate","eyebrow");
@@ -272,6 +285,9 @@ function client(eventFields,rateFields){
     el(receipt,"p","Valid from "+new Date(result.validFrom).toISOString());
     el(receipt,"p","Valid until "+new Date(result.validUntil).toISOString());
     if([...events.querySelectorAll("[name=end]")].some(input=>Date.parse(input.value+"Z")>result.validUntil))el(output,"p","One or more event windows extend beyond rate validity. Recheck the rate sheet before those events; this estimate is not a future price guarantee.","notice");
+    const retentionChecks=[...events.children].map(block=>retentionValidity(read(block),result.validUntil));
+    if(retentionChecks.includes("recheck"))el(output,"p","Illustrative post-event planning retention horizon reaches or extends beyond rate validity. Recheck rates for retained storage using the chosen days or 30-day planning months. This horizon is not an actual storage start, renewal or charge date.","notice");
+    if(retentionChecks.includes("unknown"))el(output,"p","Illustrative post-event planning retention horizon could not be represented. Recheck rates and retention dates before relying on this estimate.","notice");
     // Do not leave an expired estimate displayed if the planner stays open.
     const verifyTime=()=>{
       const remaining=result.validUntil-Date.now();

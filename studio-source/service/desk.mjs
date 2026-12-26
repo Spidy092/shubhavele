@@ -1016,7 +1016,7 @@ function studioOffice() {
       editor.append(list);
       list.append(node("h3", "Booking history"));
       function append(items) {
-        for (const r of items)
+        for (const r of items) {
           list.append(
             node(
               "p",
@@ -1030,6 +1030,16 @@ function studioOffice() {
                 (r.reason ? " · " + r.reason : ""),
             ),
           );
+          const recorded=node("details","");
+          recorded.append(
+            node("summary","Recorded details for revision #"+r.revision),
+            node("p","Ceremony end: "+wall(r.ends,r.details?.timeZone).replace("T"," ")+" "+(r.details?.timeZone||"(device time)")),
+            node("p","Photographers: "+(Array.isArray(r.crew)&&r.crew.length?r.crew.join(", "):"None recorded")),
+          );
+          if(r.details?.depositReference)recorded.append(node("p","Deposit reference (external only): "+r.details.depositReference));
+          if(r.details?.terms)recorded.append(node("p","Agreed terms: "+r.details.terms));
+          list.append(recorded);
+        }
         if (items.length === 100) {
           const older = button(list, "Earlier changes", async () => {
             const next = await api(
