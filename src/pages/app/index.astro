@@ -335,6 +335,25 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             </div>
             <div class="studio-actions"><button id="design-copy-cancel" type="button" class="studio-button" hidden>Cancel review</button></div>
           </section>
+          <section class="studio-card" id="customer-planning-panel" aria-labelledby="customer-planning-heading" hidden>
+            <h2 id="customer-planning-heading">Private planning</h2>
+            <p class="studio-small">Choose tools for this invitation. Planning stays private and separate from guest lists, RSVP and payments.</p>
+            <div id="customer-planning-modules" class="studio-actions"></div>
+            <p id="customer-planning-status" class="studio-small" role="status" aria-live="polite"></p>
+            <section id="customer-planning-detail" class="studio-form" aria-labelledby="customer-planning-tool-heading" hidden>
+              <h3 id="customer-planning-tool-heading" tabindex="-1"></h3>
+              <p id="customer-planning-limits" class="studio-small"></p>
+              <button id="customer-planning-select" class="studio-button" type="button" hidden>Choose this tool</button>
+              <ul id="customer-planning-items" class="studio-section-list" hidden></ul>
+              <p id="customer-planning-total" class="studio-small"></p>
+              <div class="studio-actions">
+                <button id="customer-planning-add" class="studio-button" type="button" hidden>Add entry</button>
+                <button id="customer-planning-save" class="studio-button studio-primary" type="button" hidden>Save planning</button>
+                <button id="customer-planning-check" class="studio-button" type="button">Check saved planning</button>
+                <button id="customer-planning-discard" class="studio-button" type="button" hidden>Discard staged entries</button>
+              </div>
+            </section>
+          </section>
           <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
             <h2 id="owner-ceremony-title">Ceremonies</h2>
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>

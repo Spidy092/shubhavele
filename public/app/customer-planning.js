@@ -1,0 +1,210 @@
+// Private manual planning, available only from an exact owned-detail capability.
+// No browser configuration, auto opt-in, payment, RSVP or guest-list import.
+const modules=['tasks','seating','accommodation','budgets'];
+const labels={tasks:'Tasks',seating:'Seating',accommodation:'Accommodation',budgets:'Budget'};
+const itemLabels={tasks:'Task',seating:'Seat / table note',accommodation:'Accommodation note',budgets:'Budget item'};
+const byId=id=>document.getElementById(id);
+const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const nn=n=>Number.isSafeInteger(n)&&n>=0;
+const pos=n=>nn(n)&&n>0;
+const ref=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
+const budget=m=>m==='budgets';
+const limitsValid=(m,v)=>exact(v,budget(m)?['entryLimit','labelLimit','currency','minorUnitPrecision','amountLimitMinor']:['entryLimit','labelLimit'])
+ && pos(v.entryLimit)&&pos(v.labelLimit)&&(!budget(m)||typeof v.currency==='string'&&/^[A-Z]{3}$/.test(v.currency)&&nn(v.minorUnitPrecision)&&v.minorUnitPrecision<=9&&pos(v.amountLimitMinor));
+const descriptor=(m,v)=>exact(v,['available','state','configRef','limits'])&&v.available===true&&v.state==='configured'&&ref(v.configRef)&&limitsValid(m,v.limits);
+const unavailable=v=>exact(v,['available','state'])&&v.available===false&&['disabled','incomplete','unavailable','configuration_changed'].includes(v.state);
+function capability(v){
+ if(!exact(v,['modules'])||!exact(v.modules,modules)||!modules.every(m=>descriptor(m,v.modules[m])||unavailable(v.modules[m])))return null;
+ return v.modules;
+}
+function validItems(m,rows,limits=null){
+ if(!Array.isArray(rows)||limits&&rows.length>limits.entryLimit)return false;
+ const seen=new Set();let total=0n;
+ for(const r of rows){
+  if(!exact(r,m==='tasks'?['id','label','done']:budget(m)?['id','label','amountMinor']:['id','label'])||!uuid(r.id)||seen.has(r.id)||typeof r.label!=='string'||!r.label.trim()||/[\u0000-\u001f\u007f]/.test(r.label)||limits&&r.label.length>limits.labelLimit)return false;
+  seen.add(r.id);
+  if(m==='tasks'&&typeof r.done!=='boolean')return false;
+  if(budget(m)){if(!nn(r.amountMinor))return false;total+=BigInt(r.amountMinor);}
+ }
+ return total<=BigInt(Number.MAX_SAFE_INTEGER)&&(!limits||!budget(m)||total<=BigInt(limits.amountLimitMinor));
+}
+function total(rows){return rows.reduce((n,r)=>n+BigInt(r.amountMinor),0n);}
+function validRecord(m,v){
+ const keys=['available','state','module','configRef','limits','version','selected','hasSavedItems','withinCurrentLimits','items'];
+ if(budget(m)&&v?.selected===true)keys.push('totalAmountMinor');
+ return exact(v,keys)&&v.available===true&&v.state==='configured'&&v.module===m&&ref(v.configRef)&&limitsValid(m,v.limits)&&nn(v.version)&&
+  typeof v.selected==='boolean'&&typeof v.hasSavedItems==='boolean'&&typeof v.withinCurrentLimits==='boolean'&&validItems(m,v.items)&&
+  (v.version!==0||!v.selected&&!v.hasSavedItems)&&(!v.selected?v.items.length===0:v.hasSavedItems===(v.items.length>0)&&v.withinCurrentLimits===validItems(m,v.items,v.limits))&&
+  (!budget(m)||!v.selected||nn(v.totalAmountMinor)&&BigInt(v.totalAmountMinor)===total(v.items));
+}
+const clone=items=>items.map(x=>({...x}));
+const sameItems=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function formatMinor(n,places){
+ const s=String(n).padStart(places+1,'0');return places?s.slice(0,-places)+'.'+s.slice(-places):s;
+}
+function parseAmount(text,places){
+ const pattern=places?new RegExp('^[0-9]+(?:\\.[0-9]{1,'+places+'})?$'):/^[0-9]+$/;
+ if(typeof text!=='string'||text.length>32||!pattern.test(text))return null;
+ const [whole,fraction='']=text.split('.');
+ const n=BigInt(whole)*10n**BigInt(places)+BigInt((fraction.padEnd(places,'0')||'0'));
+ return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null;
+}
+function node(tag,text='',cls=''){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;}
+function button(label,handler){const b=node('button',label,'studio-button');b.type='button';b.addEventListener('click',handler);return b;}
+const sameScope=(a,b)=>Boolean(a&&b&&a.inv===b.inv&&a.ownerId===b.ownerId&&a.invitationId===b.invitationId&&a.selection===b.selection);
+
+export function createCustomerPlanningController({readContext,api,confirmLeave=message=>window.confirm(message)}){
+ const panel=byId('customer-planning-panel'),choices=byId('customer-planning-modules'),detail=byId('customer-planning-detail'),heading=byId('customer-planning-tool-heading'),
+  note=byId('customer-planning-status'),limits=byId('customer-planning-limits'),items=byId('customer-planning-items'),summary=byId('customer-planning-total'),
+  select=byId('customer-planning-select'),add=byId('customer-planning-add'),save=byId('customer-planning-save'),check=byId('customer-planning-check'),discard=byId('customer-planning-discard');
+ if(![panel,choices,detail,heading,note,limits,items,summary,select,add,save,check,discard].every(Boolean))return null;
+ let context=null,active=null,data=null,draft=[],amountText=new Map(),dirty=false,loading=false,mutating=false,needsCheck=false,conflict=false,sequence=0,
+  suppressed=new Set(),message='',attempt=null;
+ const hide=(e,v=true)=>{e.hidden=v;};
+ const resetTool=()=>{sequence++;active=null;data=null;draft=[];amountText.clear();dirty=false;loading=false;mutating=false;needsCheck=false;conflict=false;attempt=null;message='';};
+ const clear=()=>{resetTool();context=null;suppressed.clear();wipeDOM();hide(panel);};
+ const wipeDOM=()=>{choices.replaceChildren();items.replaceChildren();heading.textContent='';note.textContent='';limits.textContent='';summary.textContent='';hide(detail);};
+ const scopeNow=()=>{const c=readContext();return c&&capability(c.marker)?c:null;};
+ const canShow=c=>Boolean(c?.ready&&sameScope(c,context)&&c.epoch===context.epoch);
+ const fresh=()=>{const c=scopeNow();return canShow(c)?c:null;};
+ const validDraft=()=>Boolean(data&&validItems(active,draft,data.limits));
+ const editable=()=>Boolean(fresh()&&data?.selected&&!loading&&!mutating&&!needsCheck&&!conflict);
+ const pending=()=>dirty||mutating||Boolean(attempt);
+ function reconcileContext(){
+  const c=scopeNow();
+  if(!c){clear();return null;}
+  if(!sameScope(c,context)){
+   resetTool();suppressed.clear();context=c;
+  }else if(c.epoch!==context.epoch||!c.ready){
+   if(c.epoch!==context.epoch||context.ready){
+    sequence++;loading=false;mutating=false;
+    if(active){needsCheck=true;message=dirty||attempt?'Account checked again. Your unsaved planning is kept in this tab; check saved planning before editing.':'Check saved planning again before editing.';}
+   }
+   context=c;
+  }else context=c;
+  if(!c.ready){wipeDOM();hide(panel);return null;}
+  const available=capability(c.marker);
+  if(active&&!descriptor(active,available[active])){resetTool();message='This planning tool is no longer available.';}
+  return available;
+ }
+ function paintControls(){
+  const live=editable(),hasData=Boolean(data&&!needsCheck),selected=hasData&&data.selected;
+  heading.textContent=active?labels[active]:'';
+  note.textContent=message;
+  hide(detail,!active);
+  hide(select,!hasData||conflict);select.disabled=loading||mutating;select.textContent=data?.selected?'Hide this tool':'Choose this tool';
+  hide(add,!selected||conflict);add.disabled=!live||draft.length>=data?.limits.entryLimit;
+  hide(save,!selected||conflict);save.disabled=!live||!dirty||!validDraft();
+  hide(check,!active);check.disabled=loading||mutating;
+  hide(discard,!conflict);discard.disabled=loading||mutating;
+  hide(items,!selected);items.inert=!live;
+  if(!hasData){limits.textContent='';summary.textContent='';return;}
+  const l=data.limits;
+  limits.textContent='Up to '+l.entryLimit+' entries, '+l.labelLimit+' characters per label.'+
+   (budget(active)?' Total limit '+l.currency+' '+formatMinor(l.amountLimitMinor,l.minorUnitPrecision)+'.':'')+
+   (!data.withinCurrentLimits?' Saved entries exceed the current limits. Adjust them before saving.':'')+
+   (!data.selected&&data.hasSavedItems?' Saved entries are retained while the tool is hidden.':'');
+  summary.textContent=selected&&budget(active)?(draft.every(x=>nn(x.amountMinor))?
+    'Total: '+l.currency+' '+formatMinor(total(draft).toString(),l.minorUnitPrecision):'Enter valid amounts to calculate the total.'):'';
+ }
+ function updateInput(){dirty=!sameItems(draft,data.items);message=dirty?'Unsaved planning changes.':'Saved planning is current.';paintControls();}
+ function drawRows(){
+  items.replaceChildren();
+  if(!data?.selected||needsCheck)return;
+  const l=data.limits;
+  for(const [index,row] of draft.entries()){
+   const card=node('li','','studio-form');card.dataset.planningItem=row.id;
+   const label=node('label',itemLabels[active]+' '+(index+1));
+   const field=node('input');field.type='text';field.value=row.label;if(l.labelLimit<=2147483647)field.maxLength=l.labelLimit;
+   field.addEventListener('input',()=>{if(!editable())return;row.label=field.value;updateInput();});label.append(field);card.append(label);
+   if(active==='tasks'){
+    const label=node('label','Done');const field=node('input');field.type='checkbox';field.checked=row.done;
+    field.addEventListener('change',()=>{if(!editable())return;row.done=field.checked;updateInput();});label.prepend(field);card.append(label);
+   }
+   if(budget(active)){
+    const label=node('label','Amount ('+l.currency+')');const field=node('input');field.type='text';field.inputMode=l.minorUnitPrecision?'decimal':'numeric';
+    field.value=amountText.get(row.id)??formatMinor(row.amountMinor??0,l.minorUnitPrecision);
+    field.addEventListener('input',()=>{if(!editable())return;amountText.set(row.id,field.value);row.amountMinor=parseAmount(field.value,l.minorUnitPrecision);updateInput();});label.append(field);card.append(label);
+   }
+   const remove=button('Remove '+itemLabels[active].toLowerCase()+' '+(index+1),()=>{
+    if(!editable())return;draft=draft.filter(x=>x!==row);amountText.delete(row.id);drawRows();updateInput();add.focus();
+   });card.append(remove);items.append(card);
+  }
+  if(!draft.length)items.append(node('li','No entries yet.','studio-small'));
+ }
+ function render(){
+  const offered=reconcileContext();if(!offered)return;
+  const enabled=modules.filter(m=>descriptor(m,offered[m])&&!suppressed.has(m));
+  hide(panel,!enabled.length&&!message);choices.replaceChildren();
+  for(const m of enabled){
+   const b=button(labels[m],()=>void open(m));b.dataset.planningModule=m;b.setAttribute('aria-pressed',String(m===active));b.disabled=mutating;choices.append(b);
+  }
+  drawRows();paintControls();
+ }
+ const path=(c,m)=>'/api/invitations/'+encodeURIComponent(c.invitationId)+'/planning/'+m;
+ const current=(c,m,seq)=>Boolean(fresh()&&sameScope(c,context)&&c.epoch===context.epoch&&active===m&&sequence===seq);
+ function denied(error){return [401,403,404].includes(error?.status)||error?.data?.error==='planning_account_changed';}
+ function denyCurrent(){resetTool();for(const m of modules)suppressed.add(m);message='Planning is unavailable for this account. Reopen the invitation to check availability.';render();}
+ function accept(v,{read=false}={}){
+  if(unavailable(v)){
+   const m=active;resetTool();suppressed.add(m);message='This planning tool is unavailable. Reopen the invitation to check availability.';return;
+  }
+  if(!validRecord(active,v))throw Error('Invalid planning response');
+  const old=data,retained=dirty,oldDraft=draft;
+  const keep=read&&retained&&v.selected&&old?.version===v.version&&old.configRef===v.configRef;
+  const matched=read&&retained&&v.selected&&sameItems(oldDraft,v.items);
+  const collided=read&&retained&&!keep&&!matched;
+  data=v;attempt=null;needsCheck=false;conflict=collided;
+  if(keep||collided){draft=oldDraft;dirty=true;}
+  else{draft=clone(v.items);amountText.clear();dirty=false;}
+  message=collided?'Saved planning changed. Your staged entries are kept locally. Discard them to load the current saved version.':
+   keep?'Saved version checked. Your unsaved entries are still here.':v.selected?'Saved planning is current.':'This tool is hidden. Choose it to use its retained entries.';
+ }
+ async function fetchCurrent(){
+  const c=fresh(),m=active;if(!c||!m||loading||mutating)return;
+  const seq=++sequence;loading=true;message='Checking saved planning…';render();
+  try{const v=await api(path(c,m));if(!current(c,m,seq))return;accept(v,{read:true});if(!active)render();}
+  catch(error){if(!current(c,m,seq))return;if(denied(error)){denyCurrent();}else{needsCheck=true;message='Could not check saved planning. Try Check saved planning again.';}}
+  finally{if(current(c,m,seq)||context===c&&sequence===seq){loading=false;render();}}
+ }
+ function allowLeave(){
+  if(mutating){message='Wait for the planning request to finish.';paintControls();return false;}
+  if(!pending())return true;
+  if(!confirmLeave('Leave this planning tool? Unsaved entries will be discarded. An unconfirmed request may already be saved.'))return false;
+  resetTool();render();return true;
+ }
+ async function open(m){
+  const c=fresh();if(!c||!descriptor(m,capability(c.marker)?.[m])||suppressed.has(m))return;
+  if(m===active){if(needsCheck)await fetchCurrent();return;}
+  if(!allowLeave())return;resetTool();active=m;render();heading.focus();await fetchCurrent();
+ }
+ async function write(action){
+  const c=fresh(),m=active;if(!c||!m||!data||loading||mutating||needsCheck||conflict)return;
+  if(action==='save'&&(!editable()||!dirty||!validDraft()))return;
+  if(action==='select'&&dirty&&!confirmLeave('Hide this planning tool and discard unsaved entries? Saved entries will be retained.'))return;
+  const body={action,version:data.version,configRef:data.configRef,expectedOwnerId:c.ownerId,...(action==='select'?{selected:!data.selected}:{items:clone(draft)})};
+  const seq=++sequence;mutating=true;attempt=body;message=action==='save'?'Saving planning…':'Updating tool…';render();
+  try{
+   const v=await api(path(c,m),{method:'POST',json:body});if(!current(c,m,seq))return;
+   if(!validRecord(m,v)||v.configRef!==body.configRef||v.version!==body.version+1||
+     (action==='select'?v.selected!==body.selected:!v.selected||!sameItems(v.items,body.items)))throw Error('Unconfirmed planning write');
+   accept(v);
+   message=action==='save'?'Planning saved.':v.selected?'Tool chosen.':'Tool hidden. Saved entries retained.';
+  }catch(error){
+   if(!current(c,m,seq))return;
+   if(denied(error)){denyCurrent();}
+   else{needsCheck=true;message='Could not confirm the planning change. Check saved planning before trying again. Your unsaved entries are kept in this tab.';}
+  }finally{if(current(c,m,seq)||context===c&&sequence===seq){mutating=false;render();}}
+ }
+ select.addEventListener('click',()=>void write('select'));
+ save.addEventListener('click',()=>void write('save'));
+ check.addEventListener('click',()=>void fetchCurrent());
+ discard.addEventListener('click',()=>{if(!fresh()||!conflict||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});
+ add.addEventListener('click',()=>{
+  if(!editable()||draft.length>=data.limits.entryLimit)return;
+  const id=crypto.randomUUID();draft.push({id,label:'',...(active==='tasks'?{done:false}:budget(active)?{amountMinor:0}:{})});
+  drawRows();updateInput();items.querySelector('[data-planning-item="'+id+'"] input')?.focus();
+ });
+ return {render,guardNavigation:allowLeave,hasPending:pending,clear};
+}

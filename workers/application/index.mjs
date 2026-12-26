@@ -10,6 +10,7 @@ import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mj
 import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
+import { CUSTOMER_PLANNING_MODULES, customerPlanningLocalEnabled, readCustomerPlanningCapabilities, readCustomerPlanning, writeCustomerPlanning } from './customer-planning.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
 import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot, renderFrozenWoodlandSnapshot, savePrivateWoodlandSnapshot } from './woodland-study-preview.mjs';
@@ -425,11 +426,11 @@ function primaryHostFence(request,env){
  if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
  return asJSON({error:'not_available_on_this_host'},404);
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={}){
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={}){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
  // Trusted local TEST transport is usable only on the actual configured origin.
- if(url.origin!==env.APP_ORIGIN)paymentOptions={};
+ if(url.origin!==env.APP_ORIGIN){paymentOptions={};planningOptions={};}
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
@@ -644,6 +645,30 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const receipt=await copyTemplateDraft(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
   return asJSON(receipt,receipt.replayed?200:201);
  }
+ // Independent optional private manual planning; no browser-supplied
+ // policy, guest data, spending, formal release or invitation mutation.
+ const planningPath=path.match(new RegExp('^/api/invitations/('+ID+')/planning/(tasks|seating|accommodation|budgets)$'));
+ if(planningPath){
+  if(!customerPlanningLocalEnabled(env,request)||typeof planningOptions.readPolicy!=='function'||!['GET','POST'].includes(method)||url.search)return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const planningRow=await ownInvitation(env,planningPath[1],owner);
+  if(isFormalV8DraftReference(JSON.parse(planningRow.draft)))return missing();
+  let input;
+  if(method==='POST'){
+   input=await json(request);
+   const expected=input.action==='select'?'action,configRef,expectedOwnerId,selected,version':input.action==='save'?'action,configRef,expectedOwnerId,items,version':null;
+   if(!expected||Object.keys(input).sort().join(',')!==expected||typeof input.expectedOwnerId!=='string'||
+      !Number.isSafeInteger(input.version)||input.version<0||typeof input.configRef!=='string'||! /^[a-f0-9]{64}$/.test(input.configRef))fail(400,'invalid_planning_request');
+   if(input.expectedOwnerId!==owner)fail(409,'planning_account_changed');
+   if(input.action==='select'?typeof input.selected!=='boolean':!Array.isArray(input.items))fail(400,'invalid_planning_request');
+  }
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:planningRow.id,module:planningPath[2],readPolicy:planningOptions.readPolicy};
+  if(method==='GET')return asJSON(await readCustomerPlanning(env,scope));
+  return asJSON(await writeCustomerPlanning(env,{...scope,action:input.action,version:input.version,configRef:input.configRef,
+   ...(input.action==='select'?{selected:input.selected}:{items:input.items})}));
+ }
  // Explicit exact current formal review is a private owner action, not an
  // approval grant, guest preview, purchase, publication or frozen receipt.
  const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
@@ -706,8 +731,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     const sessionId=await designCopyVerifiedSession(request,env,owner);
     const plan=await readTemplateDraftCopyPlan(env,{request,ownerId:owner,sessionId,sourceId:row.id,sourceVersion:row.draft_version,targetTemplateId:'classic-ivory'});
     if(plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
-     return asJSON({...dto,designCopy:{targetTemplateId:'classic-ivory',sourceVersion:row.draft_version}});
+     dto.designCopy={targetTemplateId:'classic-ivory',sourceVersion:row.draft_version};
    }catch{/* Optional capability is unavailable; ordinary owned detail remains unchanged. */}
+  }
+  // Actual configured modules for this verified own invitation only; no
+  // items, provider data or implicit opt-in. Old/default-off detail unchanged.
+  if(method==='GET'&&identity.emailVerified===true&&!isFormalV8DraftReference(dto.draft)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&customerPlanningLocalEnabled(env,request)&&typeof planningOptions.readPolicy==='function'){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const capabilities=await readCustomerPlanningCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:planningOptions.readPolicy});
+    if(CUSTOMER_PLANNING_MODULES.some(module=>capabilities.modules[module]?.available===true))dto.planning=capabilities;
+   }catch{/* Optional capability unavailable; existing owned detail is unchanged. */}
   }
   return asJSON(dto);
  }
@@ -835,7 +870,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
 }
 export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
-  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher});}
+  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},{readPolicy:adapter.customerPlanningReadPolicy});}
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
