@@ -2,8 +2,12 @@ import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
-import { currentTemplatePins, navigationPinsForNewInvitation } from './template-version.mjs';
-import { checkedRevisionDraft, readPinnedPaidDraft } from './pinned-revision.mjs';
+import { currentTemplatePins, navigationPinsForNewInvitation, formalNaaduLocalReleaseEnabled } from './template-version.mjs';
+import { checkedRevisionDraft, readPinnedPaidDraft, isFormalV8DraftReference, checkedCurrentNaaduFormalDraft } from './pinned-revision.mjs';
+import { NAADU_FORMAL_V8_PINS, NAADU_FORMAL_V8_MANIFEST, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition } from '../shared/naadu-formal-v8.mjs';
+import { recordNaaduFormalReview, prepareReviewedNaaduFormalSnapshot } from './formal-invitation-review.mjs';
+import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mjs';
+import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { handleAuth, getIdentity } from './auth.mjs';
 import * as auth from './auth.mjs';
@@ -66,12 +70,17 @@ async function ownInvitation(env,id,owner){
 const invitationDTO=(r)=>({id:r.id,templateId:r.template_id,version:r.draft_version,draft:JSON.parse(r.draft),updatedAt:r.updated_at});
 // Select at authoritative creation, not at a mutable later preview. V1 records
 // remain byte-identical; new source-capable pins persist in the draft JSON.
-function createdDraft(env,draft,at){
+function createdDraft(env,draft,at,identity,request,id){
+ if(draft.templateId==='naadu'&&identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,at,at))
+  return normalizeNaaduFormalV8Draft({...draft,formalBindings:[],_versions:NAADU_FORMAL_V8_PINS},{projectId:id});
  const pins=navigationPinsForNewInvitation(draft.templateId,env.INVITATION_NAVIGATION_RELEASE,at,at);
  return pins?.renderer!==currentTemplatePins(draft.templateId)?.renderer ? {...draft,_versions:pins} : draft;
 }
 function retainedDraftPins(row){
  const old=JSON.parse(row.draft);
+ // Temporary phase-1 guard: old preview/freeze paths must never render V8.
+ // Version-specific current GET/PUT below do not use this legacy helper.
+ if(isFormalV8DraftReference(old))fail(409,'revision_requires_compatible_renderer');
  return Object.hasOwn(old,'_versions') ? checkedRevisionDraft(row.draft,row.template_id)._versions : null;
 }
 // Scope the retry identifier to the verified account. Replays never replace saved edits.
@@ -92,7 +101,7 @@ async function claimLocalDraft(request,env,identity){
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
  const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
  const ts=now();
- const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(createdDraft(env,draft,ts)),ts,ts).run();
+ const write=await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,owner,uuid(),'naadu',JSON.stringify(createdDraft(env,draft,ts,identity,request,id)),ts,ts).run();
  const row=await ownInvitation(env,id,owner);
  if(row.template_id!=='naadu')fail(409,'claim_conflict');
  return asJSON(invitationDTO(row),write.meta.changes===1?201:200);
@@ -105,7 +114,7 @@ const createSessionFence=`EXISTS(SELECT 1 FROM session s JOIN user u ON u.id=s.u
 async function createDashboardInvitation(request,env,identity){
  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
  const input=await json(request),{templateId}=input,owner=identity.id;
- if(typeof templateId!=='string'||!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
+ if(typeof templateId!=='string'||templateId.length<1||templateId.length>100)fail(400,'invalid_template');
  if(Object.keys(input).sort().join(',')!=='createIntentId,expectedOwnerId,templateId'||typeof input.createIntentId!=='string'||!createIntentPattern.test(input.createIntentId)||typeof input.expectedOwnerId!=='string')fail(400,'invalid_create_intent');
  if(input.expectedOwnerId!==owner)fail(409,'create_account_changed');
  if(identity.emailVerified!==true)fail(403,'verified_email_required');
@@ -119,8 +128,17 @@ async function createDashboardInvitation(request,env,identity){
  const key=new TextEncoder().encode(JSON.stringify(['shubhavele:create-invitation:v1',owner,input.createIntentId]));
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key)).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-'),time=now();
- const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time,...scope).run();
- const row=await stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ const read=()=>stmt(env,'SELECT * FROM invitations WHERE id=? AND owner_id=? AND '+createSessionFence,id,owner,...scope).first();
+ // A prior creation remains recoverable even if its design is no longer in
+ // the current catalogue. Authenticate and bind the request before readback.
+ const prior=await read();await enforce();
+ if(prior){if(prior.template_id!==templateId)fail(409,'create_intent_conflict');return asJSON({...invitationDTO(prior),createIntentId:input.createIntentId},200);}
+ // This response proves only that this invocation did not start a draft. An
+ // earlier transport-uncertain invocation on a different Worker may still
+ // commit; never advertise general cancellation of the stable intent.
+ if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))return asJSON({error:'create_intent_template_unavailable',noWrite:true,ownerId:owner,templateId,createIntentId:input.createIntentId},400);
+ const write=await stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${createSessionFence} ON CONFLICT(id) DO NOTHING`,id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time,identity,request,id)),time,time,...scope).run();
+ const row=await read();
  await enforce();if(!row||row.template_id!==templateId)fail(409,'create_intent_conflict');
  return asJSON({...invitationDTO(row),createIntentId:input.createIntentId},write.meta.changes===1?201:200);
 }
@@ -135,7 +153,28 @@ async function invitationPins(env,row){
  if(saved&&['schema','template','renderer'].some(k=>saved[k]!==pins[k]))fail(409,'revision_requires_compatible_renderer');
  return pins;
 }
-async function freeze(env,row,{checkVisibleMedia=false,checkout=false}={}){
+async function freeze(env,row,{checkVisibleMedia=false,checkout=false,formalContext}={}){
+ if(isFormalV8DraftReference(JSON.parse(row.draft))){
+  // No external HTTP caller supplies this internal verified local context.
+  // Share/checkout/publication remain held for V8 in the current local phase.
+  if(checkVisibleMedia||checkout||formalContext?.identity?.id!==row.owner_id||
+     formalContext.identity.emailVerified!==true||
+     !formalNaaduLocalReleaseEnabled(env,formalContext.request,row.created_at))fail(409,'formal_external_action_unavailable');
+  const input={actorId:row.owner_id,invitationId:row.id,expectedDraftVersion:row.draft_version};
+  const trusted={localReviewEnabled:true};
+  const prepared=await prepareReviewedNaaduFormalSnapshot(env,input,trusted);
+  if(!['reviewed','not-required'].includes(prepared.state))fail(409,'formal_review_required');
+  const plan=await prepareInvitationRender(prepared.snapshot,{projectId:row.id,draftVersion:row.draft_version,mode:'frozen',
+   formalEnabled:true,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  const estimate=await plan.render({mediaUrl:()=> 'https://assets.test.invalid/'+ 'x'.repeat(330)});
+  if(new TextEncoder().encode(estimate).byteLength>380000)fail(413,'invitation_too_large_to_publish');
+  await assertOwnedMedia(env,row.id,plan.draft);
+  // Atomic exact current owner/version/raw bytes and proof fence; never
+  // freeze from an independently validated but subsequently stale preflight.
+  const frozen=await commitReviewedNaaduFormalRevision(env,{...input,expectedSnapshotJson:JSON.stringify(prepared.snapshot)},trusted);
+  if(frozen.state!=='frozen')fail(409,'formal_review_required');
+  return frozen.revision;
+ }
  const draft=normalized(JSON.parse(row.draft),row.template_id,true);
  const pins=await invitationPins(env,row);
  if(!pins)fail(409,'revision_requires_compatible_renderer');
@@ -443,6 +482,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
  const p=path.match(new RegExp('^/preview/('+ID+')(?:/checkout/(shv_[a-f0-9]{32}))?/?$'));
  if(p&&read){
   const row=await ownInvitation(env,p[1],owner);
+  // Local V8 has exactly one ordinary owner preview. Never send a formal
+  // draft down legacy comparison, correction or checkout-snapshot paths.
+  if(isFormalV8DraftReference(JSON.parse(row.draft))){
+   if(p[2]||url.search)return missing();
+   if(identity.emailVerified!==true)fail(403,'verification_required');
+   const formalEnabled=formalNaaduLocalReleaseEnabled(env,request,row.created_at);
+   if(!formalEnabled)fail(409,'formal_renderer_unavailable');
+   const draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   const plan=await prepareInvitationRender(draft,{projectId:row.id,mode:'private',
+    formalEnabled,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+   return html(await plan.render({mediaUrl:a=>'/api/invitations/'+row.id+'/uploads/'+a,preview:true}),request);
+  }
   let draft;
   if(p[2]){
    if(identity.emailVerified!==true)return missing();
@@ -476,28 +527,109 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx){
   if(read){
    const context=request.headers.get('x-invitation-context');
    if(context!==null&&context!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
-   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
-   return asJSON({...((context!==null)?{ownerId:owner}:{}),invitations:list.results.map(invitationDTO)});
+   // Preserve the original unscoped DTO and recent-list contract for old clients.
+   if(context===null){
+    const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
+    return asJSON({invitations:list.results.map(invitationDTO)});
+   }
+   // Scoped clients can continue the existing recency order, even when multiple
+   // rows share a save timestamp. A cursor never replaces the owner predicate.
+   const cursors=url.searchParams.getAll('before'),before=cursors[0]??null;
+   if(cursors.length>1)fail(400,'invalid_invitation_cursor');
+   let limitClause='',args=[owner];
+   if(before!==null){
+    const cursor=before.match(new RegExp('^([0-9]{1,16}):('+ID+')$'));
+    const timestamp=Number(cursor?.[1]);
+    if(!cursor||!Number.isSafeInteger(timestamp)||timestamp<0)fail(400,'invalid_invitation_cursor');
+    limitClause=' AND (updated_at<? OR (updated_at=? AND id<?))';
+    args.push(timestamp,timestamp,cursor[2]);
+   }
+   const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=?'+limitClause+' ORDER BY updated_at DESC,id DESC LIMIT 101',...args).all();
+   const page=list.results.slice(0,100),last=page[page.length-1];
+   const nextCursor=list.results.length>100?String(last.updated_at)+':'+last.id:null;
+   return asJSON({ownerId:owner,invitations:page.map(invitationDTO),pageCursor:before,nextCursor});
   }
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');
    const id=uuid(), time=now();
-   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time)),time,time).run();
+   await stmt(env,'INSERT INTO invitations (id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',id,owner,uuid(),templateId,JSON.stringify(createdDraft(env,emptyInvitation(templateId),time,identity,request,id)),time,time).run();
    return asJSON(invitationDTO(await ownInvitation(env,id,owner)),201);
   }
  }
  const ord=path.match(/^\/api\/orders\/([a-zA-Z0-9_-]{8,100})\/?$/);
  if(ord&&read)return asJSON(await orderForStatus(env,await payments.readPaymentOrder(env,{ownerId:owner,orderId:ord[1]})));
  if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1])));
+ // Explicit exact current formal review is a private owner action, not an
+ // approval grant, guest preview, purchase, publication or frozen receipt.
+ const formalReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/formal-review$'));
+ if(formalReviewPath){
+  if(method!=='GET'&&method!=='POST')return missing();
+  if(identity.emailVerified!==true)fail(403,'verification_required');
+  const reviewRow=await ownInvitation(env,formalReviewPath[1],owner);
+  if(!formalNaaduLocalReleaseEnabled(env,request,reviewRow.created_at)||
+     !isFormalV8DraftReference(JSON.parse(reviewRow.draft)))return missing();
+  try{checkedCurrentNaaduFormalDraft(reviewRow.draft,reviewRow.template_id,reviewRow.id);}
+  catch{return missing();}
+  let draftVersion;
+  if(method==='GET'){
+   const values=url.searchParams.getAll('draftVersion');
+   if(url.searchParams.size!==1||values.length!==1||!/^([1-9][0-9]{0,15})$/.test(values[0]))fail(400,'draft_version_required');
+   draftVersion=Number(values[0]);
+  }else{
+   if(url.search)fail(400,'invalid_formal_review_request');
+   const input=await json(request);
+   if(Object.keys(input).sort().join(',')!=='draftVersion')fail(400,'invalid_formal_review_request');
+   draftVersion=input.draftVersion;
+  }
+  if(!Number.isSafeInteger(draftVersion)||draftVersion<1)fail(400,'draft_version_required');
+  if(draftVersion!==reviewRow.draft_version)fail(409,'version_conflict');
+  const input={actorId:owner,invitationId:reviewRow.id,expectedDraftVersion:draftVersion};
+  const trusted={localReviewEnabled:true};
+  const result=method==='POST'?await recordNaaduFormalReview(env,input,trusted):await prepareReviewedNaaduFormalSnapshot(env,input,trusted);
+  // A concurrent save can stale ANY result, including needs-review,
+  // not-required or an otherwise valid historical receipt. Confirm only
+  // the exact still-current owned version and original canonical bytes.
+  const current=await ownInvitation(env,reviewRow.id,owner);
+  if(current.draft_version!==draftVersion||current.draft!==reviewRow.draft)fail(409,'version_conflict');
+  if(result.state==='review-unavailable')fail(503,'formal_review_unavailable');
+  if(method==='POST'&&result.state==='review-recorded')
+   return asJSON({state:result.state,draftVersion,receiptId:result.receiptId,replayed:result.replayed});
+  if(['not-required','needs-edit'].includes(result.state)||(method==='GET'&&['reviewed','needs-review'].includes(result.state)))
+   return asJSON({state:result.state,draftVersion});
+  fail(503,'formal_review_unavailable');
+ }
  const m=path.match(new RegExp('^/api/invitations/('+ID+')(?:/(uploads|previews|orders|publish|unpublish|publication|qr)(?:/('+ID+'))?)?/?$'));
  if(!m)return missing();
  const row=await ownInvitation(env,m[1],owner), action=m[2], child=m[3];
- if(!action&&read)return asJSON(invitationDTO(row));
+ // Local formal editing/review is not a release to share, charge or publish.
+ // Preserve visibility-reducing unpublish/revoke and all legacy paths.
+ if(method==='POST'&&['previews','orders','publish','publication'].includes(action)&&
+    isFormalV8DraftReference(JSON.parse(row.draft)))fail(409,'formal_external_action_unavailable');
+ if(!action&&read){
+  const dto=invitationDTO(row);
+  if(isFormalV8DraftReference(dto.draft)){
+   dto.draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   if(identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,row.created_at))
+    return asJSON({...dto,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  }
+  return asJSON(dto);
+ }
  if(!action&&method==='PUT'){
   const input=await json(request);
   if(!Number.isSafeInteger(input.version)||input.version<1)fail(400,'draft_version_required');
-  const draft=normalized(input.draft,row.template_id);
-  const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+  let draft;
+  if(isFormalV8DraftReference(JSON.parse(row.draft))){
+   if(identity.emailVerified!==true||!formalNaaduLocalReleaseEnabled(env,request,row.created_at))fail(409,'formal_editor_unavailable');
+   const previous=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
+   if(input.version!==row.draft_version)return asJSON({error:'version_conflict',...invitationDTO(row)},409);
+   // Only the exact server-stored V8 pin selects this transition. A supplied
+   // pin must match the stored one and no supplied review proof is accepted.
+   try{draft=validateNaaduFormalV8Transition(previous,input.draft,{projectId:row.id});}
+   catch{fail(400,'invalid_invitation_content');}
+  }else{
+   draft=normalized(input.draft,row.template_id);
+   const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+  }
   await assertOwnedMedia(env,row.id,draft);
   // Acknowledge this write's row atomically, not a later save from another owner session.
   const saved=await stmt(env,`UPDATE invitations SET draft=?,draft_version=draft_version+1,updated_at=?

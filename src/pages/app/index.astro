@@ -26,6 +26,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="stylesheet" href="/app/studio.css" />
     <script is:inline src="/app/studio.js" type="module"></script>
+    <script>
+      import { matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding } from '../../../workers/shared/naadu-formal-v8.mjs';
+      Object.defineProperty(globalThis, 'shubhaveleFormalV8Contract', { value: Object.freeze({ matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding }), configurable: false, writable: false });
+      window.dispatchEvent(new Event('shubhavele-formal-v8-ready'));
+    </script>
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
     <script>import "../../studio/trial-applicant-entry.mjs";</script>
@@ -285,6 +290,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <div class="studio-form"><label><span id="conflict-retained-label"></span><textarea id="conflict-retained-text" rows="3" readonly></textarea></label></div>
               <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
             </div>
+            <p id="formal-editor-unavailable" class="studio-notice" role="status" hidden>This formal invitation is unavailable for editing here. Your saved draft has not been changed. Choose another invitation or check access again.</p>
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
               <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
@@ -317,7 +323,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             <ol id="owner-ceremony-list" class="studio-section-list"></ol>
             <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
           </section>
-          <section class="studio-card" aria-labelledby="sections-title">
+          <section class="studio-card" id="formal-sections-panel" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
             <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.</p>
             <div id="section-undo" class="studio-notice" hidden>
@@ -332,7 +338,14 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <button class="studio-button" type="submit">Add section</button>
             </form>
           </section>
-          <section class="studio-card" aria-labelledby="sharing-title">
+          <section class="studio-card" id="formal-review-panel" aria-labelledby="formal-review-heading" hidden>
+            <h2 id="formal-review-heading">Review formal invitation</h2>
+            <p class="studio-small">Review the saved traditional wording, inviting people and selected ceremony details before recording your review. A later save requires another review. Nothing is published.</p>
+            <p id="formal-review-status" role="status" class="studio-small"></p>
+            <div class="studio-actions"><button class="studio-button" id="formal-review-check" type="button">Check review status</button><button class="studio-button studio-primary" id="formal-review-record" type="button" disabled>Record review</button></div>
+          </section>
+          <section class="studio-card" id="formal-sharing-panel" aria-labelledby="sharing-title">
+            <p id="formal-release-note" class="studio-small" hidden>Private editing and review only. Sharing, checkout and publishing are not available for this formal version.</p>
             <h2 id="sharing-title">Preview and publish</h2>
             <div class="studio-product-actions">
               <div>
@@ -344,7 +357,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                   <p id="private-preview-feedback" class="studio-small" hidden></p>
                 </div>
               </div>
-              <div>
+              <div id="formal-share-controls">
                 <h3>Shareable previews</h3>
                 <p>Share up to three free previews when sharing is available. Preview links expire after one hour.</p>
                 <p id="share-disabled" class="studio-small">Shareable previews aren’t enabled here yet.</p>
@@ -355,7 +368,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                 </form>
                 <ul class="studio-link-list" id="preview-list"></ul>
               </div>
-              <div>
+              <div id="formal-permanent-controls">
                 <h3 id="publishing-heading" tabindex="-1">Permanent link</h3>
                 <p>Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.</p>
                 <p id="checkout-disabled" class="studio-small">Checkout isn’t enabled here yet.</p>
