@@ -43,7 +43,7 @@
 .svt-card .svt-art{position:relative;aspect-ratio:1.04;overflow:hidden}
 .svt-card .svt-art svg{width:100%;height:100%}
 .svt-card-number{position:absolute;top:10px;left:10px;color:#f7e2c1;background:#1b111d;padding:4px 8px;border-radius:99px;font-size:.72rem}
-.svt-card-meta{padding:13px 15px 15px}
+.svt-card-meta{padding:13px 15px 15px;overflow-wrap:anywhere}
 .svt-card h3{font-size:clamp(1.4rem,2.5vw,2rem);margin:6px 0}
 .svt-card-meta span{color:#ddd1d0;font-size:.78rem}
 .svt-filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}

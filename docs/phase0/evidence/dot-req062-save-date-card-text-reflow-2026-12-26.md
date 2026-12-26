@@ -1,0 +1,7 @@
+# REQ-062 Save-Date catalogue card text reflow (2026-12-26)
+
+Pinned base a4facb402eeae5f4f4dae8c00d0919bf0bc0f946. Agent3 independent Chromium text-only inert baseline receipt #111 comment 8085972140 on current identical CSS blob 7ae2e92a79e14eb5f4b91062eef2c9f6b73c956b: at 320px and 390px normal 100%, 0/7 cards clipped. At 320px/200%, 4/7 clipped (Monsoon Plume, Blossom Passage, Wingbeat, Golden Coordinates); at 390px/200%, 3/7 clipped (Monsoon Plume, Wingbeat, Golden Coordinates). Document overflow was false throughout, so existing document-width checks missed clipping inside the card.
+
+Replace only the existing .svt-card-meta declaration with an additional inherited overflow-wrap:anywhere property, allowing long metadata text to break if needed without removing artwork or card clipping, changing grid column count, padding, design labels, routes, interactions or art. Reverse returns exact original stylesheet bytes. Three direct native source test groups verify the property, existing grid/padding/clips, exact seven original labels and native links; source-equivalent baseline2/3→candidate3/3, 11 assertions.
+
+Candidate actual independent Chromium rerun using the same inert text-only fixture is required: 0/7 card-local clips at 320 and 390 ×100/200%, normal layout/labels preserved, link/keyboard visibility, no document overflow. No actual images/media/network, hosted copy, real records, protected operation or deployment. No full accessibility acceptance claimed.
