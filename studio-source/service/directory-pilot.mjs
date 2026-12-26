@@ -542,7 +542,7 @@ function client() {
           if(!confirm(intent?"Retry the same invitation connection request? No invitation will be sent.":"Record an invitation connection request for "+row.name+"? This will not link or send an invitation."))
             return intent?"Retry cancelled. Earlier request remains unconfirmed.":"Request cancelled.";
           if(!await available()||!current()){
-            if(current()){action.remove();message.textContent="Invitation connection request unavailable for this project.";}
+            if(current()){action.remove();recovery.remove();message.textContent="Invitation connection request unavailable for this project.";}
             return "Request unavailable. Refresh access.";
           }
           if(!intent){intent={key:crypto.randomUUID(),studioId};associationIntents.set(tupleKey,intent);}
@@ -571,6 +571,58 @@ function client() {
             }
             return "Request could not be confirmed. Retry the same request.";
           }
+        });
+        // A typed original reference can only recover its creation receipt.
+        // It never confirms, changes or replaces this page's pending intent.
+        const recovery=element(panel,"details");
+        element(recovery,"summary","Recover original request receipt");
+        const privacy=element(recovery,"p","Enter the reference from an earlier request. Your verified account and this project are still required.");
+        privacy.className="studio-hint";privacy.id="association-known-receipt-privacy";
+        const reference=input(recovery,"Original request reference");
+        reference.maxLength=128;reference.autocomplete="off";reference.spellcheck=false;
+        reference.setAttribute("aria-describedby","association-known-receipt-privacy association-known-receipt-note");
+        const note=element(recovery,"p","");note.id="association-known-receipt-note";note.className="studio-hint";
+        const result=element(recovery,"div");result.id="association-known-receipt-result";
+        const unavailable="Original receipt unavailable. Check the reference and your access.";
+        const lookup=button(recovery,"Recover receipt",async()=>{
+          if(!current())return "Receipt unavailable. Reopen the project.";
+          result.replaceChildren();note.textContent="";
+          const requestId=reference.value;
+          if(!id(requestId)){
+            reference.setAttribute("aria-invalid","true");note.textContent="Enter a valid original request reference.";focusAfter(reference);
+            return "Enter a valid original request reference.";
+          }
+          reference.value=requestId;reference.removeAttribute("aria-invalid");
+          if(!await available()||!current()){
+            if(current()){action.remove();recovery.remove();message.textContent="Invitation connection request unavailable for this project.";}
+            return "Receipt unavailable. Refresh access.";
+          }
+          try{
+            const reply=await request("/api/project-association-requests/receipt?"+new URLSearchParams({...tuple,requestId}));
+            if(!current())return;
+            const receipt=reply?.receipt;
+            if(!exact(reply,["receipt"])||!exact(receipt,["requestId","initialState","createdAt"])||
+               receipt.requestId!==requestId||receipt.initialState!=="unlinked"||
+               !Number.isSafeInteger(receipt.createdAt)||receipt.createdAt<0||receipt.createdAt>8640000000000000)
+              throw Error(unavailable);
+            const heading=element(result,"h4","Original request receipt");heading.tabIndex=-1;
+            element(result,"p","Original request recorded as unlinked.");
+            element(result,"p","Request reference: "+receipt.requestId).className="studio-hint";
+            element(result,"p","Recorded (UTC): "+new Date(receipt.createdAt).toISOString()).className="studio-hint";
+            element(result,"p","This historical receipt does not confirm a current connection or invitation delivery.").className="studio-hint";
+            focusAfter(heading);
+            return "Original historical receipt recovered.";
+          }catch(error){
+            if([401,403].includes(error.status))throw error;
+            if(current()){result.replaceChildren();note.textContent=unavailable;focusAfter(reference);}
+            return unavailable;
+          }
+        });
+        reference.addEventListener("input",()=>{
+          result.replaceChildren();note.textContent="";reference.removeAttribute("aria-invalid");
+        });
+        reference.addEventListener("keydown",event=>{
+          if(event.key==="Enter"){event.preventDefault();lookup.click();}
         });
       }
       async function load(more) {
