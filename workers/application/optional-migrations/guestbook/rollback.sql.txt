@@ -1,0 +1,3 @@
+DROP TABLE gb_messages;
+DROP TABLE gb_events;
+DROP TABLE gb_books;
