@@ -476,7 +476,23 @@ function client() {
         results.querySelector("#next-records")?.remove();
         for (const row of items) {
           const entry=element(results,"div");entry.className="directory-record";
-          const open=button(entry,row.name,()=>edit(row.id));open.classList.add("directory-record-button");open.dataset.recordId=row.id;
+          const open=button(entry,row.name,async()=>{
+            const focusEpoch=epoch;
+            let target=open;
+            try{
+              const result=await edit(row.id);
+              if(!result&&editor.isConnected&&editing?.id===row.id)target=editor.querySelector("h2")||open;
+              return result;
+            }finally{
+              // The explicit selection runs while the directory is inert. Focus
+              // the exact current editor only after act has released it.
+              requestAnimationFrame(()=>{
+                if(focusEpoch===epoch&&!root.inert&&target.isConnected&&
+                  (target===open||(editing?.id===row.id&&target===editor.querySelector("h2")))&&
+                  (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
+              });
+            }
+          });open.classList.add("directory-record-button");open.dataset.recordId=row.id;
           if(editing?.id===row.id)open.setAttribute("aria-current","true");
           const meta=element(entry,"div");meta.className="directory-record-meta";
           if(row.client)element(meta,"span",row.client);
