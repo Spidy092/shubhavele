@@ -1,0 +1,53 @@
+name: QA AT-A04 V4 hidden-only payload verification
+
+on:
+  push:
+    branches:
+      - dot/qa-at-a04-v4-hidden-payload-20261226
+
+permissions:
+  contents: read
+
+jobs:
+  v4-fixture:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dot/qa-at-a04-v4-hidden-payload-20261226'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      CLOUDFLARE_CF_FETCH_ENABLED: 'false'
+    steps:
+      - name: Check out exact test-only commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify parent and test-only file identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = '6f8d1b8eb08aaf8ad6eb28601f76804e07bfa9f0'
+          test "$(git hash-object tests/hidden-duplicates-publish.browser.mjs)" = '120fc4a76c1c311f0edd87eb5b1926a8659db507'
+          test "$(git hash-object docs/phase0/evidence/dot-at-a04-v4-hidden-payload-2026-12-26.md)" = '0092886e28ca4f36c3bd050afcce8dbf9b2a1406'
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/dot-qa-at-a04-v4-hidden-payload-20261226.yml' 'docs/phase0/evidence/dot-at-a04-v4-hidden-payload-2026-12-26.md' 'tests/hidden-duplicates-publish.browser.mjs' | sort)"
+      - name: Install pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install exact locked dependencies
+        run: |
+          test "$(node --version)" = 'v24.24.0'
+          npm ci --no-audit --no-fund
+      - name: Compile exact apex-primary app
+        run: |
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+          cmp public/app/studio.js dist/app/studio.js
+      - name: Execute only V4 fictional local fixture using existing Chromium
+        run: |
+          set -euo pipefail
+          browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome || true)"
+          test -n "$browser"
+          "$browser" --version
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE="$browser" node --test --test-concurrency=1 --test-name-pattern='explicit navigation v4' tests/hidden-duplicates-publish.browser.mjs
