@@ -3,6 +3,7 @@ import { buildICS } from '../shared/ics';
 import { wireOpening } from './opening';
 import { dateLabels, localInstant, programme, type Track } from './time';
 import type { Copy } from './copy';
+import { createGrooveEditFeedback } from './edit-feedback';
 
 function wireMedia(root: HTMLElement, words: Copy, notify: (text: string) => void) {
   const audio = root.querySelector('audio');
@@ -76,6 +77,7 @@ export function wireGroove(root: HTMLElement) {
   const panel = root.querySelector<HTMLDetailsElement>('[data-edit-panel]')!;
   const editor = panel.querySelector('form')!;
   const feedback = panel.querySelector<HTMLElement>('[data-edit-status]')!;
+  const corrections = panel.querySelector<HTMLUListElement>('[data-edit-corrections]')!;
   const calendar = root.querySelector<HTMLAnchorElement>('[data-calendar]');
   const directions = root.querySelector<HTMLAnchorElement>('[data-directions]');
   const countdown = root.querySelector<HTMLElement>('[data-countdown]');
@@ -137,17 +139,23 @@ export function wireGroove(root: HTMLElement) {
     setField('year', labels[labels.length - 1].year);
   }
 
-  function apply() {
+  function inspectEditor() {
     const fields = new FormData(editor);
     const value = (key: string) => String(fields.get(key) ?? '').trim();
     const date = value('date') === lastTime ? instants[0] : localInstant(value('date'), timeZone);
     const times = date === instants[0] ? instants : date && programme(date, timeZone, tracks);
     const blank = [...editor.querySelectorAll<HTMLInputElement>('[required]')].some(input => !value(input.name));
-    if (!times || blank || !editor.checkValidity()) {
-      feedback.textContent = words.invalid;
+    return {value, times, blank, scheduleValid: !!times};
+  }
+  const editorFeedback = createGrooveEditFeedback(editor, feedback, corrections, words.invalid, inspectEditor);
+  function apply(focusInvalid = false) {
+    const state = inspectEditor();
+    const {value, times, blank} = state;
+    if (!times || blank || !editorFeedback.checkNativeValidity()) {
+      editorFeedback.show(state, focusInvalid);
       return false;
     }
-    feedback.textContent = '';
+    editorFeedback.clear();
     instants = times;
     const title = value('title');
     const [first, ...rest] = title.split(/\s+/);
@@ -184,12 +192,12 @@ export function wireGroove(root: HTMLElement) {
   panel.hidden = false;
   dedicate(guest.value);
   tick();
-  editor.addEventListener('input', apply);
+  editor.addEventListener('input', () => apply());
   // The reset event fires before the browser restores the controls.
-  editor.addEventListener('reset', () => requestAnimationFrame(apply));
+  editor.addEventListener('reset', () => { editorFeedback.clear(); requestAnimationFrame(() => apply()); });
   editor.addEventListener('submit', event => {
     event.preventDefault();
-    if (!apply()) return;
+    if (!apply(true)) return;
     panel.open = false;
     previewCover();
   });
