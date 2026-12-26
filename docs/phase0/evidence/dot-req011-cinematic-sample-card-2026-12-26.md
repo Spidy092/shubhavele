@@ -1,0 +1,7 @@
+# REQ-011 Cinematic Night independent public sample card (2026-12-26)
+
+Pinned base 79c4063a9bb6552ba760cad97dd0080fe0e9b4a2. Prior #219 evidence identified Cinematic separately among designs lacking the independent temporary card; #208 filmstrip and #245 canonical hero fixes are merged. Current exact leaf had no `PublicInvitationSamplePreview` import or mount. The existing component's Props accept id/name/title/date/venue and canonical Cinematic fictional fields validate.
+
+Add only the existing component import and one mount after the intro within main, before filmstrip. No component/helper/style/scene/art/music/link changes, no guest-wide edit, saved content or production route claims. The card describes its scope (only independent card changes, nothing saved/sent/published), hides unless wired, and preserves all original invitation content. Removing the two precise inserted lines restores original entire source byte-for-byte. Held #220/#221 are separate leaves and untouched.
+
+Two direct native groups test canonical fictional defaults, local three-field helper update with immutable original, single component mount and existing scoped card messaging. Source-equivalent baseline 1/2→candidate 2/2, 16 assertions. Actual native Node, Astro build, physical display, browser update/reset/no-media-safe acceptance and complete saved per-design editing/REQ022 parity remain separate. No actual media retrieval/playback, saved owner state, protected operation, new hosted site or deployment.
