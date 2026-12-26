@@ -11,6 +11,8 @@ import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
 const publicBuild = resolvePublicBuild(process.env);
 const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
 const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
+const trialOrigin=process.env.APP_ORIGIN;
+const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 ---
 <!doctype html>
 <html lang="en">
@@ -26,6 +28,7 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
     <script is:inline src="/app/studio.js" type="module"></script>
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
+    <script>import "../../studio/trial-applicant-entry.mjs";</script>
   </head>
   <body>
     <a class="skip" href="#studio-main">Skip to studio</a>
@@ -58,6 +61,39 @@ const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOri
         <p class="eyebrow">Paper collection</p><h2 id="printable-account-entry-title">Printable invitations</h2>
         <p>Choose a private illustrated card and preview it before saving to the authorized account. Pricing, checkout and print exports are not available.</p>
         <a class="studio-button studio-primary" data-printable-link>Open printable cards</a>
+      </section>}
+
+      {trialStatusLocal && <section id="trial-receipt-lookup" class="studio-card" aria-labelledby="trial-lookup-heading" data-local-origin={trialOrigin} hidden>
+        <h2 id="trial-lookup-heading">Check a Studio trial request</h2>
+        <p>Local receipt lookup only. Use a known request ID from your own existing receipt. This does not apply for a trial, approve access or show current usage.</p>
+        <form id="trial-lookup-form" class="studio-form">
+          <label for="trial-lookup-id">Request ID</label>
+          <input id="trial-lookup-id" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="trial-lookup-help" />
+          <p id="trial-lookup-help" class="studio-small">Sign in with the verified account that owns the receipt.</p>
+          <button id="trial-lookup-submit" type="submit" class="studio-button studio-primary">Check request status</button>
+        </form>
+        <p id="trial-lookup-status" role="status" class="studio-small"></p>
+        <p id="trial-lookup-error" role="alert" class="studio-notice studio-error" hidden></p>
+        <section id="trial-lookup-receipt" aria-labelledby="trial-receipt-heading" hidden>
+          <h3 id="trial-receipt-heading" tabindex="-1">Recorded request</h3>
+          <dl style="overflow-wrap:anywhere">
+            <dt>Request ID</dt><dd data-trial-field="id"></dd>
+            <dt>Studio name</dt><dd data-trial-field="studioName"></dd>
+            <dt>Request status</dt><dd data-trial-field="state"></dd>
+            <dt>Recorded</dt><dd data-trial-field="createdAt"></dd>
+          </dl>
+          <h3>Proposed terms from this receipt</h3>
+          <p>Historical proposed limits only, not approved access, available capacity or a production entitlement.</p>
+          <p id="trial-policy-unavailable" hidden>Proposed terms unavailable.</p>
+          <dl id="trial-policy-terms" hidden style="overflow-wrap:anywhere">
+            <dt>Observed</dt><dd data-trial-field="observedAt"></dd>
+            <dt>Duration</dt><dd data-trial-field="durationDays"></dd>
+            <dt>Stored normalized proof bytes</dt><dd data-trial-field="storageBytes"></dd>
+            <dt>Proof photos</dt><dd data-trial-field="photoLimit"></dd>
+            <dt>Seats</dt><dd data-trial-field="seatLimit"></dd>
+            <dt>Projects</dt><dd data-trial-field="projectLimit"></dd>
+          </dl>
+        </section>
       </section>}
 
       <section id="locked-local-entry" class="studio-card" aria-labelledby="locked-local-heading" hidden>
