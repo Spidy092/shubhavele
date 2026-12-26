@@ -278,11 +278,12 @@ const metaDescription = getTemplateMetaDescription(template);
             <div class="pp-guest-panel" data-guest-panel>
               <p class="pp-salutation">Dearest <span data-guest-name>Guest</span>,</p>
             </div>
-            <div class="pp-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+            <div class="pp-lang-toggle" role="group" aria-label="Language for selected demo labels" aria-describedby="pp-language-scope" data-lang-toggle>
               <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
               <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
             </div>
           </div>
+          <p id="pp-language-scope" class="pp-hint">Changes selected demo headings and labels only. Other invitation text stays as shown.</p>
 
           {families && (
             <div class="pp-families">
