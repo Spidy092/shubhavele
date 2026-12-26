@@ -88,6 +88,10 @@ export async function handleCustomerSupport(request,env,identity,{readJson,asJSO
   const result=await getOwnSupportRequest(env.DB,{requesterId:identity.id,requestId:row.id});
   if(!result.ok)return result.status===404?missing():asJSON({error:result.error},result.status);
   const caseReceipt=receipt(result);
+  // A second read must still identify the exact selected receipt. Never
+  // return a different receipt or reconstruct history on inconsistent readback.
+  if(result.request.id!==row.id||caseReceipt.acknowledgementCode!==code)
+    return asJSON({error:'support_intake_receipt_unavailable'},503);
   const history=await readCaseHistory(env.DB,identity.id,row.id,code,caseReceipt);
   return asJSON({case:caseReceipt,history});
 }
