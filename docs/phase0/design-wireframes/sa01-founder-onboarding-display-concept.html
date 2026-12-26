@@ -49,6 +49,14 @@
     @media (max-width: 48rem) {
       .steps { grid-template-columns: minmax(0, 1fr); }
     }
+    @media (max-width: 30rem) {
+      main { padding-inline: 8px; }
+      .current, .steps > li { padding-inline: 12px; }
+      .steps { padding-inline-start: 1rem; }
+      .status { padding-inline: .35rem; }
+      h1, h2, h3, .status { hyphens: auto; }
+      h1, h2, h3 { text-wrap: balance; }
+    }
   </style>
 </head>
 <body>
