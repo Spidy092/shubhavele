@@ -376,11 +376,12 @@ const metaDescription = getTemplateMetaDescription(template);
           <div class="ph-guest-panel" data-guest-panel>
             <p class="ph-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
-          <div class="ph-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+          <div class="ph-lang-toggle" role="group" aria-label="Language for selected demo labels" aria-describedby="ph-language-scope" data-lang-toggle>
             <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
             <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
           </div>
         </div>
+        <p id="ph-language-scope" class="ph-hint">Changes selected demo headings and labels only. Other invitation text stays as shown.</p>
 
         <div class="ph-dayof-banner" data-dayof-banner data-event-day={eventDay}>
           <p data-dayof-text>{`Save the date — ${formatDate(date)}`}</p>

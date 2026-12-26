@@ -180,11 +180,12 @@ const metaDescription = getTemplateMetaDescription(template);
           <div class="mr-guest-panel" data-guest-panel>
             <p class="mr-guest-greeting">Dear <span data-guest-name>Guest</span>,</p>
           </div>
-          <div class="mr-lang-toggle" role="group" aria-label="Language" data-lang-toggle>
+          <div class="mr-lang-toggle" role="group" aria-label="Language for selected demo labels" aria-describedby="mr-language-scope" data-lang-toggle>
             <button type="button" data-lang-btn="en" aria-pressed="true">English</button>
             <button type="button" data-lang-btn="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
           </div>
         </div>
+        <p id="mr-language-scope" class="mr-hint">Changes selected demo headings and labels only. Other invitation text stays as shown.</p>
 
         <p class="mr-kicker mr-rv" data-scroll-reveal>The Proclamation</p>
         <h2 id="details-title" class="mr-title mr-rv" data-scroll-reveal tabindex="-1" data-en="You’re invited." data-kn="ನಿಮ್ಮನ್ನು ಆಹ್ವಾನಿಸಲಾಗಿದೆ.">You’re invited.</h2>
