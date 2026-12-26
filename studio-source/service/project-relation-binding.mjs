@@ -4,6 +4,8 @@ import { readCurrentOwnerProjectRelationContext } from './project-relation-conte
 const method='requestUnlinkedProjectInvitationAssociation';
 const path='/api/project-association-requests';
 const capabilityPath=path+'/capability';
+const receiptPath=path+'/receipt';
+const receiptMethod='readOriginalUnlinkedProjectInvitationReceipt';
 const availabilityMethod='observeUnlinkedProjectInvitationRequestAvailability';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const exact=(value,keys)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
@@ -21,6 +23,28 @@ export function associationLocalScope(request,env){
  }catch{return false;}
 }
 export async function projectAssociationRequestPilot({request,db,actor,env,url,parts,json,jsonBody,reject,notFound}){
+ // Known historical acknowledgement only. No enumeration or lookup by
+ // contact/account supplied by the browser. The fresh actor comes from Worker.
+ if(url.pathname===receiptPath&&parts.length===3&&request.method==='GET'){
+  if(!associationLocalScope(request,env)||typeof env.PROJECT_ASSOCIATION?.[receiptMethod]!=='function'||
+    (request.headers.has('origin')&&request.headers.get('origin')!==url.origin)||
+    request.headers.get('x-studio-context')!==encodeURIComponent(actor))notFound();
+  const keys=['studioId','clientId','projectId','requestId'];
+  const params=[...url.searchParams.keys()];
+  if(params.length!==keys.length||!keys.every(key=>url.searchParams.getAll(key).length===1&&id(url.searchParams.get(key))))notFound();
+  const requestId=url.searchParams.get('requestId');
+  const scope=await readCurrentOwnerProjectRelationContext(db,{verifiedOwnerSubject:actor,
+   studioId:url.searchParams.get('studioId'),clientId:url.searchParams.get('clientId'),projectId:url.searchParams.get('projectId')});
+  if(!scope.ok)notFound();
+  let result;
+  try{result=await env.PROJECT_ASSOCIATION[receiptMethod]({verifiedStudioSubject:actor,scope,requestId});}
+  catch{notFound();}
+  if(!exact(result,['ok','receipt'])||result.ok!==true||
+     !exact(result.receipt,['requestId','initialState','createdAt'])||result.receipt.requestId!==requestId||
+     result.receipt.initialState!=='unlinked'||!Number.isSafeInteger(result.receipt.createdAt)||
+     result.receipt.createdAt<0||result.receipt.createdAt>scope.observedAt)notFound();
+  return json({receipt:result.receipt});
+ }
  // GET has no body and often no Origin header in same-origin browsers.
  // Exact URL origin is already checked by associationLocalScope; reject an
  // explicit conflicting Origin and require the existing account-context echo.
