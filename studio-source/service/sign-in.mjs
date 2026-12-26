@@ -25,7 +25,8 @@ export function signInPage(request, path, enabled, sections = {}) {
   </aside><main id="studio-main" class="studio-main" tabindex="-1">
   <header class="studio-top"><div><h1>${title}</h1><p>${home?'Manage your clients, projects and gallery deliveries.':'Use your existing Shubhavele account to open your workspace.'}</p></div>
   <a id="workspace-open" class="studio-secondary studio-primary" href="/desk/" hidden>Open gallery desk</a></header>
-  <p role="status" id="notice" class="studio-notice" aria-live="polite">Checking shared account access…</p>
+  <p role="status" id="notice" class="studio-notice" aria-live="polite">Studio access has not been checked.</p>
+  <p id="access-help"><a class="studio-primary" href="/app/?entry=studio">Open shared account sign-in</a></p>
   <section id="account" hidden>
     <div id="workspaces" hidden>
       <div class="studio-workspace-bar"><div><h2>Your Studio workspaces</h2><ul id="workspace-names" class="studio-plain-list"></ul></div>
@@ -131,24 +132,32 @@ function client() {
     $("workspace-details").hidden=false;
   }
   const fetchJson = async (path, body, subject) => {
-    const response = await fetch(path, {
-      method: body ? "POST" : "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      redirect: "error",
-      headers: {...(body ? { "content-type": "application/json" } : {}),...(subject?{"x-studio-context":encodeURIComponent(subject)}:{})},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok)
-      throw Object.assign(Error("Request failed"), { status: response.status });
-    return response.json();
+    // Only read requests are bounded here. Existing sign-in/out POST semantics stay unchanged.
+    const deadline=body?null:new AbortController();
+    const timer=deadline?setTimeout(()=>deadline.abort(),10000):null;
+    try {
+      const response = await fetch(path, {
+        method: body ? "POST" : "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        redirect: "error",
+        headers: {...(body ? { "content-type": "application/json" } : {}),...(subject?{"x-studio-context":encodeURIComponent(subject)}:{})},
+        body: body ? JSON.stringify(body) : undefined,
+        ...(deadline?{signal:deadline.signal}:{}),
+      });
+      if (!response.ok)
+        throw Object.assign(Error("Request failed"), { status: response.status });
+      return await response.json();
+    } finally {
+      if(timer!==null)clearTimeout(timer);
+    }
   };
   const hide = () => {
     $("workspaces").hidden = $("overview").hidden = true;
     if ($("apply")) $("apply").hidden = true;
     $("workspace-names").replaceChildren();$("workspace-select").replaceChildren();$("workspace-choice").hidden=true;
     $("studio-nav").hidden=true;$("evaluation-info").hidden=true;$("evaluation-info").textContent="";
-    $("signin-actions").hidden=true;clearDetails();currentSession=null;
+    $("signin-actions").hidden=true;$("access-help").hidden=false;clearDetails();currentSession=null;
     account.hidden =
       form.hidden =
       google.hidden =
@@ -198,10 +207,11 @@ function client() {
           ? "Your verified account is ready."
           : "Your account has no active Studio workspace. Open your team-issued activation link or contact the Shubhavele team.",
       );
+      $("access-help").hidden=true;
       return session;
     }
     previousWorkspace=null;
-    $("signin-actions").hidden=false;
+    $("signin-actions").hidden=false;$("access-help").hidden=true;
     if (home) {
       notice("Sign in to check your Studio workspace access.");
       const link = document.createElement("a");
@@ -231,7 +241,10 @@ function client() {
       try {
         await action(ticket);
       } catch {
-        if (ticket === epoch) notice(fallback);
+        if (ticket === epoch) {
+          notice(fallback);
+          $("access-help").hidden=!$("signin-actions").hidden;
+        }
       } finally {
         if (ticket === epoch) {
           busy = false;
