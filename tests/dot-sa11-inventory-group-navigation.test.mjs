@@ -45,12 +45,17 @@ test('inert SA11 native group and return links work without script',{skip:proces
    const requests=[],errors=[];
    page.on('request',r=>requests.push(r.url()));page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.abort());
    // Isolate only public frozen SA11 metadata and exact static stylesheet; no other mock Admin sections/routes.
-   await page.setContent('<style>html{font-size:'+font+'px}'+css+'</style>'+sa11);
+   await page.setContent('<!doctype html><html><head><style>'+css+'html{font-size:'+font+'px}</style></head><body>'+sa11+'</body></html>');
+   assert.equal(await page.evaluate(()=>document.compatMode),'CSS1Compat');
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).fontSize),font+'px');
    const nav=page.getByRole('navigation',{name:'Inventory groups'});
    await expect(nav.getByRole('link')).toHaveCount(4);
-   for(const [id,label] of groups){
+   const firstLink=nav.getByRole('link',{name:groups[0][1],exact:true});
+   await page.keyboard.press('Tab');await expect(firstLink).toBeFocused();
+   for(const [index,[id,label]] of groups.entries()){
+    for(let step=0;step<index;step++) await page.keyboard.press('Tab');
     const link=nav.getByRole('link',{name:label,exact:true}),heading=page.locator('#sa11-'+id+'-heading');
-    await link.focus();await expect(link).toBeFocused();
+    await expect(link).toBeFocused();
     const metrics=await link.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {height:r.height,outline:s.outlineStyle,within:r.left>=0&&r.right<=innerWidth}});
     assert.ok(metrics.height>=44);assert.equal(metrics.outline,'solid');assert.equal(metrics.within,true);
     await page.keyboard.press('Enter');
@@ -65,6 +70,7 @@ test('inert SA11 native group and return links work without script',{skip:proces
     await page.keyboard.press('Enter');
     await expect.poll(()=>page.evaluate(()=>location.hash)).toBe('#sa11-inventory-groups');
     await expect(nav).toBeInViewport();
+    await page.keyboard.press('Tab');await expect(firstLink).toBeFocused();
    }
    await nav.getByRole('link',{name:'Save-the-Date samples (7)',exact:true}).click();
    await expect.poll(()=>page.evaluate(()=>location.hash)).toBe('#sa11-savedate-heading');
@@ -72,6 +78,7 @@ test('inert SA11 native group and return links work without script',{skip:proces
    await page.locator('[data-sa11-group="savedate"]').getByRole('link',{name:'Back to inventory groups',exact:true}).click();
    await expect.poll(()=>page.evaluate(()=>location.hash)).toBe('#sa11-inventory-groups');
    await expect(nav).toBeInViewport();
+   await page.keyboard.press('Tab');await expect(firstLink).toBeFocused();
    assert.equal(await page.locator('html').evaluate(el=>el.scrollWidth<=innerWidth),true);
    assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
    await page.close();
