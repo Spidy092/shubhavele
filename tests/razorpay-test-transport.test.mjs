@@ -86,7 +86,7 @@ test('capture candidate requires exact order, complete payment list and matching
 });
 test('unknown, pending or partial/refunded/ambiguous observations do not trigger an individual capture lookup',async()=>{
  const p=payment(),attempt=order({status:'attempted',amount_paid:0,amount_due:pin.amountPaisa});
- for(const [o,items,expected] of [[attempt,list(),{kind:'pending'}],[order(),list(),{kind:'review_required'}],
+ for(const [o,items,expected] of [[attempt,list(),{kind:'review_required'}],[order(),list(),{kind:'review_required'}],
    [order(),list(payment({amount_refunded:1,refund_status:'partial'})),{kind:'review_required'}],
    [order(),list(p,payment({id:'pay_other'})),{kind:'review_required'}],
    [order(),list(payment({status:'authorized',captured:false})),{kind:'review_required'}],
@@ -126,4 +126,16 @@ test('redirect outcome and full payment collection are unavailable without secon
  assert.deepEqual(await r.api.fetchOrder(pin),unavailable);assert.equal(r.calls.length,1);
  const p=stub(json(order()),json(list(...Array.from({length:100},(_,i)=>payment({id:'pay_fixture'+i})))));
  assert.deepEqual(await p.api.observeOrder(pin),unavailable);assert.equal(p.calls.length,2);
+});
+
+
+test('unresolved or possibly late-authorizing attempts hold before any relaunch; only exact never-attempted observation stays pending',async()=>{
+ const neverAttempted=fresh();const attempted={...neverAttempted,status:'attempted'};
+ const failed=payment({status:'failed',captured:false}),authorized=payment({status:'authorized',captured:false}),created=payment({status:'created',captured:false});
+ for(const [o,items,expected] of [[neverAttempted,list(),{kind:'pending'}],[attempted,list(),{kind:'review_required'}],
+  [attempted,list(failed),{kind:'review_required'}],[attempted,list(authorized),{kind:'review_required'}],
+  [attempted,list(created),{kind:'review_required'}],[neverAttempted,list(failed),{kind:'review_required'}]]){
+  const {api,calls}=stub(json(o),json(items));assert.deepEqual(await api.observeOrder(pin),expected);
+  assert.deepEqual(calls.map(c=>[c.method,c.path]),[['GET','/v1/orders/'+pin.providerOrderId],['GET','/v1/orders/'+pin.providerOrderId+'/payments']]);
+ }
 });
