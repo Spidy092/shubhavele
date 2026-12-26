@@ -58,3 +58,21 @@ test('existing group navigation, frozen counts and table focus remain unchanged'
  once(atlas,'#template-review .work > .intro + .intro,#privacy-media .work > .intro + .intro{overflow-wrap:anywhere}');
  once(atlas,'#refunds .work > .intro + .intro,#publishing .work > .intro + .intro{overflow-wrap:anywhere}');
 });
+
+test('main skip leads to the named SA04 lookup scroller, then SA06 and SA11 in source order',()=>{
+ const customers=section('customers'),studio=section('studio-queue'),inventory=section('template-catalog');
+ once(customers,'<h4 id="sa04-customer-table-heading">Customer account lookup</h4><div class="table" role="region" tabindex="0" aria-labelledby="sa04-customer-table-heading"><table>');
+ once(atlas,'id="sa04-customer-table-heading"');
+ once(atlas,'#customers .table:focus-visible{outline:2px solid var(--accent);outline-offset:2px}');
+ const first='<div class="table" role="region" tabindex="0" aria-labelledby="sa04-customer-table-heading">';
+ const second='<div class="table" role="region" tabindex="0" aria-labelledby="sa06-studio-table-heading">';
+ once(studio,second);
+ const third='<a href="#sa11-conventional-heading">Conventional samples (20)</a>';
+ once(inventory,third);
+ const mainStart=atlas.indexOf('<main id="atlas-main" tabindex="-1">');
+ const sa11Start=atlas.indexOf(third,mainStart);
+ assert.ok(mainStart>=0&&sa11Start>mainStart);
+ const prefix=atlas.slice(mainStart,sa11Start+third.length);
+ assert.deepEqual([...prefix.matchAll(/<div class="table"[^>]*>|<a\b[^>]*href="[^"]+"[^>]*>[^<]*<\/a>/g)].map(x=>x[0]),[first,second,third]);
+ assert.doesNotMatch(customers,/<(?:script|form|input|button)\b/);
+});
