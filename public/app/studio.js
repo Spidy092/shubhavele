@@ -1946,14 +1946,17 @@ async function uploadFile(file, sectionId = '') {
   }
 }
 
-function linkLine(parent, label, url, subtitle = '', li = element('li')) {
+function linkLine(parent, label, url, subtitle = '', li = element('li'), copy = true) {
   const href = safeLocalUrl(url);
   if (!href) return;
   const a = element('a', label);
   a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  const b = element('button', 'Copy link', 'studio-button');
-  b.type = 'button'; b.dataset.action = 'copy'; b.dataset.url = href;
-  li.append(a, b);
+  li.append(a);
+  if (copy) {
+    const b = element('button', 'Copy link', 'studio-button');
+    b.type = 'button'; b.dataset.action = 'copy'; b.dataset.url = href;
+    li.append(b);
+  }
   if (subtitle) li.append(element('span', subtitle, 'studio-small'));
   parent.append(li);
 }
@@ -2250,7 +2253,9 @@ function renderPublication() {
   }
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
-  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL);
+  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL,
+    state.publicationUncertain ? '' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
+    undefined, !state.publicationUncertain);
   if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
     const qr=element('a','Download invitation QR');
     qr.href=invitePath(inv.id)+'/qr';

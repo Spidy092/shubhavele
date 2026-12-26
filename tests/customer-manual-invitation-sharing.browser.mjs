@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,sep} from 'node:path';
+import {chromium,expect} from '@playwright/test';
+
+// Actual compiled ordinary customer app, but entirely intercepted fictional
+// GET DTOs. No actual session/provider/checkout/guest/media or write.
+const dist=resolve(process.env.CUSTOMER_PUBLICATION_STATIC_DIST||'dist');
+const origin='http://fixture.invalid';
+const ids=['demo-invitation','demo-second'];
+const titles=['Sample invitation','Second fictional invitation'];
+const guest=['/i/example-permalink/','/i/second-fictional/'];
+const user={id:'demo-user',name:'Example Host',email:'host@example.invalid',emailVerified:true};
+const draft=i=>({templateId:'classic-ivory',title:titles[i],sections:[]});
+const dto=i=>({id:ids[i],version:1,draft:draft(i)});
+const publication=i=>({state:'live',entitled:true,url:guest[i],liveGeneration:1,pending:null,qrAvailable:true});
+const captureDir=process.env.CUSTOMER_PUBLICATION_CAPTURE_DIR;
+const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
+
+async function fixture(t) {
+  assert.ok(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,'Use existing designated Chromium');
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await context.addInitScript(() => { window.__fictionalClipboard=[]; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.__fictionalClipboard.push(text)}}); });
+  t.after(()=>context.close());
+  const page=await context.newPage(),requests=[],writes=[],outside=[],pageErrors=[];
+  let failure=null,held=null;
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),p=url.pathname,method=req.method();
+    if(url.origin!==origin){outside.push(url.origin);return route.abort();}
+    if(method!=='GET'){writes.push({p,method});return route.abort();}
+    if(p.startsWith('/api/')){
+      requests.push(p);
+      const reply=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+      if(p==='/api/auth/capabilities')return reply({google:false,password:true});
+      if(p==='/api/auth/get-session')return reply({user,session:{}});
+      if(p==='/api/templates')return reply({templates:[{id:'classic-ivory',name:'Classic Ivory'}],checkoutEnabled:false,sharedPreviewsEnabled:true});
+      if(p==='/api/invitations'){assert.equal(req.headers()['x-invitation-context'],encodeURIComponent(user.id));return reply({ownerId:user.id,invitations:ids.map((_,i)=>dto(i))});}
+      for(let i=0;i<ids.length;i++){
+        const path='/api/invitations/'+ids[i];
+        if(p===path)return reply(dto(i));
+        if(p===path+'/previews')return reply({previews:[{id:'00000000-0000-4000-8000-000000000011',url:'/preview/share-fictional/',expiresAt:Date.now()+3600000}]});
+        if(p===path+'/orders')return reply({order:null});
+        if(p===path+'/publication'){
+          if(i===0&&held){const h=held;held=null;h.started.resolve();await h.release.promise;return reply({error:'temporary_failure'},503);}
+          if(i===0&&failure==='network')return route.abort('failed');
+          if(i===0&&failure==='malformed')return reply({state:'not-a-real-state'});
+          if(i===0&&failure!==null)return reply({error:'publication-status-unavailable'},failure);
+          return reply(publication(i));
+        }
+      }
+      return reply({error:'not_found'},404);
+    }
+    // No guest link, QR, media, font or external request is followed.
+    if(p!=='/app/'&&!['/app/design-copy.js','/app/formal-invitation-editor.js','/app/razorpay-test-checkout.js'].includes(p)&&!/^\/app\/studio\.(?:js|css)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+    const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
+    assert.ok(file.startsWith(dist+sep));
+    try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await readFile(file)});}
+    catch{return route.abort();}
+  });
+  await page.goto(origin+'/app/?invitation='+ids[0]);
+  const current=page.getByRole('link',{name:'Open permanent invitation'}), last=page.getByRole('link',{name:'Open last known guest link'});
+  const qr=page.getByRole('link',{name:'Download invitation QR'}),publish=page.getByRole('button',{name:'Republish saved changes'});
+  const check=page.getByRole('button',{name:'Check publishing status'}),status=page.locator('#publication-status'),error=page.locator('#studio-error');
+  await expect(current).toHaveAttribute('href',origin+guest[0]);
+  await expect(current).toBeVisible();
+  await expect(qr).toBeVisible();await expect(publish).toBeVisible();
+  const checkAgain=async()=>{await check.click();await expect(check).toBeEnabled();};
+  const snapshot=async()=>({
+    current:await current.isVisible(),lastKnown:await last.isVisible(),qr:await qr.isVisible(),republish:await publish.isVisible(),
+    status:await status.textContent(),error:await error.textContent(),
+    href:await (await last.isVisible()?last:current).getAttribute('href')
+  });
+  return {page,current,last,qr,publish,check,status,error,checkAgain,snapshot,requests,writes,outside,pageErrors,
+    fail:value=>{failure=value},hold:()=>{const h={started:deferred(),release:deferred()};held=h;return h}};
+}
+
+test('manual sharing is available only from confirmed publication status; private review link stays unchanged',{timeout:90000},async t=>{
+  const f=await fixture(t);
+  const guestCopy=f.page.locator('#publication-link').getByRole('button',{name:'Copy link',exact:true});
+  const previewCopy=f.page.locator('#preview-list').getByRole('button',{name:'Copy link',exact:true});
+  await expect(guestCopy).toBeVisible();
+  await expect(previewCopy).toBeVisible();
+  await guestCopy.focus();await guestCopy.press('Enter');
+  await expect.poll(()=>f.page.evaluate(()=>window.__fictionalClipboard)).toEqual([origin+guest[0]]);
+  const observations=[];
+  for(const failure of [409,503,'network','malformed']){
+    f.fail(failure);await f.checkAgain();
+    await expect(f.last).toBeVisible();
+    await expect(f.qr).toBeHidden();
+    await expect(previewCopy).toBeVisible();
+    observations.push({failure,copyVisible:await guestCopy.isVisible(),lastKnown:await f.last.isVisible()});
+    t.diagnostic(JSON.stringify(observations.at(-1)));
+    if(captureDir&&failure===409){await f.check.scrollIntoViewIfNeeded();await f.page.screenshot({path:resolve(captureDir,'manual-uncertain-390.png')});}
+    f.fail(null);await f.checkAgain();
+    await expect(guestCopy).toBeVisible();
+    await expect(f.qr).toBeVisible();
+  }
+  if(captureDir){await f.current.scrollIntoViewIfNeeded();await f.page.screenshot({path:resolve(captureDir,'manual-confirmed-390.png')});}
+  await expect.poll(()=>f.page.evaluate(()=>window.__fictionalClipboard)).toEqual([origin+guest[0]]);
+  assert.deepEqual(f.writes,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
+  assert.deepEqual(observations.map(x=>x.copyVisible),[false,false,false,false],'unconfirmed guest link must not present a Copy link action');
+  await expect(f.page.locator('#publication-link')).toContainText('Share this link yourself');
+});
