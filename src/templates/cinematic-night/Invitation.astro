@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
 const { template } = Astro.props as { template: Template };
@@ -25,6 +26,7 @@ html, body { overflow-x: clip; } .cinema :focus-visible { outline: 3px solid var
       <div class="cn-marquee" aria-hidden="true">{Array.from({length: 24}, (_, i) => <i data-light style={`--i:${i}`}></i>)}</div>
     </section>
     <section class="cn-intro"><p>With their families</p><h2>{families?.groom}<br />&amp;<br />{families?.bride}</h2><p>invite you to the next chapter.</p></section>
+    <PublicInvitationSamplePreview {template} />
     <section class="cn-film-section"><div><h2>Every story has a beginning.</h2><p id="cn-film-help">Scroll sideways or focus the filmstrip and use the Left or Right arrow key to explore the scenes.</p></div><div class="cn-film-window" tabindex="0" role="group" aria-label="Story filmstrip" aria-describedby="cn-film-help"><div class="cn-film">{milestones.map((m) => <article><span>{m.year}</span><h3>{m.title}</h3><p>{m.body}</p></article>)}</div></div></section>
     <section id="details" class="cn-section cn-details"><div><h2>The wedding programme</h2><div class="cn-events">{events.map(event => <article><h3>{event.label}</h3><p>{shortDate(event.date)} · {formatTime(event.time).toUpperCase()} IST<br />{event.venue}<br />Dress: {event.dressCode}</p></article>)}</div><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(template.venue ?? '')}`}>Directions ↗</a></div>{gallery?.[0] && <figure><img src={gallery[0].src} alt={gallery[0].alt} width="900" height="600" loading="lazy" /></figure>}</section>
     {story && <section class="cn-section cn-story"><figure><img src={story.art.src} alt={story.art.alt} width="800" height="1000" loading="lazy" /></figure><div><h2>Meet the couple</h2><h3>{story.title}</h3><p>{story.body}</p></div></section>}
