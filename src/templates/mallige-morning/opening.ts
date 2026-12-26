@@ -112,14 +112,18 @@ export function wireMalligeMorning(root: HTMLElement) {
   }
   const viewer = root.querySelector<HTMLDialogElement>('[data-mallige-viewer]');
   const large = viewer?.querySelector('img');
-  if (!viewer?.showModal || !large) return;
+  const caption = viewer?.querySelector<HTMLElement>('[data-mallige-viewer-caption]');
+  if (!viewer?.showModal || !large || !caption) return;
   root.querySelectorAll<HTMLButtonElement>('[data-mallige-photo]').forEach(button => {
     button.hidden = false;
     button.addEventListener('click', () => {
-      const photo = button.closest('figure')?.querySelector('img');
-      if (!photo) return;
+      const figure = button.closest('figure');
+      const photo = figure?.querySelector('img');
+      const label = figure?.querySelector<HTMLElement>('[data-mallige-photo-caption]');
+      if (!photo || !label) return;
       large.src = photo.currentSrc || photo.src;
       large.alt = photo.alt;
+      caption.textContent = label.textContent ?? '';
       viewer.showModal();
     });
   });
