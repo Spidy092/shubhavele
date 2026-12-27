@@ -20,7 +20,14 @@ function fixture(t){
  const DB={
    prepare:sql=>({bind:(...args)=>{
      const stmt=db.prepare(sql);
-     return {first:()=>stmt.get(...args),run:()=>({success:true,meta:stmt.run(...args)}),
+     return {first:()=>stmt.get(...args),
+       all:()=>{
+         const before=db.prepare('SELECT total_changes() n').get().n;
+         const results=stmt.all(...args);
+         const changes=db.prepare('SELECT total_changes() n').get().n-before;
+         if(results.length)assert.equal(changes,2); // publication and trigger audit
+         return {success:true,results,meta:{changes}};
+       },
        execute:()=>stmt.columns().length ? {success:true,results:stmt.all(...args)} : {success:true,meta:stmt.run(...args)}};
    }}),
    batch:list=>{
