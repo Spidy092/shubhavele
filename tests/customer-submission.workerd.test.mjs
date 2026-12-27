@@ -115,3 +115,44 @@ test('no dispatch without current assurance, no false acknowledgement',async()=>
   assert.equal((await submitCustomerPolicy(env,proof,form)).reason,'unavailable');
   assert.equal(calls,1);
 });
+
+import {handlePolicySave} from '../workers/application/admin-policy-save.mjs';
+import {saveCustomerPolicy} from '../src/lib/admin-policy-save.mjs';
+
+test('Save client through native handler with fictional identity and simulated private acknowledgement',async t=>{
+  const origin='https://shubhavele.life';
+  const env={APP_ENV:'production',APP_ORIGIN:origin,OPERATOR_MFA_MODE:'native-owner',
+    OPERATOR_TOTP_OWNER_ID:'fiction',OPERATOR_NATIVE_OWNER_ID:'fiction',
+    CUSTOMER_POLICY_PUBLICATION:'enabled',NATIVE_POLICY_SAVE:'enabled'};
+  let calls=0;
+  env.CUSTOMER_POLICY_ADMIN={async fetch(req){
+    calls++;
+    const body=await req.json();
+    assert.equal(body.subject,'fiction');
+    assert.equal(body.sessionId,undefined);
+    assert.equal(body.action,'publishCustomerPolicy');
+    return Response.json({group:body.group,revision:1},{status:201});
+  }};
+  const user=()=>({emailVerified:true,id:'fiction'});
+  const proof=()=>({sessionId:'fake',subject:'fiction',issuedAt:Date.now()-50,expiresAt:Date.now()+5000});
+  let site='same-origin',verify=proof;
+  t.mock.method(globalThis,'fetch',(path,init)=>{
+    assert.equal(path,'/api/super-admin/customer-policy');
+    return handlePolicySave(new Request(origin+path,{...init,headers:{...init.headers,
+      origin,'sec-fetch-site':site}}),env,user,verify);
+  });
+  const save=()=>saveCustomerPolicy({group:'registrationDraft',expectedRevision:0,
+    operation:crypto.randomUUID(),value:{enabled:false}});
+  assert.deepEqual(await save(),{ok:true,group:'registrationDraft',revision:1});
+  site='cross-site';
+  assert.equal((await save()).reason,'denied');
+  site='same-origin';
+  verify=()=>null;
+  assert.equal((await save()).reason,'denied');
+  verify=()=>({...proof(),subject:'other'});
+  assert.equal((await save()).reason,'denied');
+  verify=proof;
+  delete env.NATIVE_POLICY_SAVE;
+  assert.equal((await save()).reason,'denied');
+  assert.equal(calls,1);
+});
