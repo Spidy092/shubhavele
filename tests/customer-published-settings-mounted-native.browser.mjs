@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {default as admin} from '../workers/operator-access/settings/customer-admin.mjs';
+import {readFile,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,sep} from 'node:path';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {chromium,expect} from '@playwright/test';
+import {readAuthEmail} from '../workers/application/auth-email.mjs';
+import {CUSTOMER_PLANNING_SETTING_KEYS} from '../workers/application/customer-planning.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url)),origin='https://localhost:8788';
+const dist=resolve(process.env.CUSTOMER_NATIVE_DIST||resolve(root,'dist'));
+const modulePath=(id,m)=>'/api/invitations/'+id+'/planning/'+m;
+const api=id=>'/api/invitations/'+id;
+const excluded=['revisions','payment_orders','payment_captures','entitlements','publication_jobs','publication_live','preview_grants','media'];
+
+test('actual published local settings reach Customer planning and disabled registration',{timeout:240000},async t=>{
+ const base={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex')};
+
+ const bundler=async entry=>(await build({entryPoints:[resolve(root,entry)],bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']})).outputFiles[0].text;
+ const appCode=await bundler('workers/application/index.mjs'),serviceCode=await bundler('workers/operator-access/settings/customer-service.mjs');
+ const fictional='fictional-published-settings-owner',operatorEnv={APP_ENV:'development',CUSTOMER_POLICY_PUBLICATION:'enabled',OPERATOR_BUSINESS_SETTINGS_ENABLED:'true',OPERATOR_NATIVE_OWNER_ID:fictional};
+ const egress=[],appSpec=(name,flags,hasBinding=true)=>({name,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:appCode}],bindings:{...base,...flags},d1Databases:{DB:'customer-disposable'},r2Buckets:{DRAFTS:'local-drafts',PUBLISHED_HTML:'local-live',PUBLIC_ASSETS:'local-assets'},...(hasBinding?{serviceBindings:{CUSTOMER_POLICY_SERVICE:'publication'}}:{}),outboundService:'deny'});
+ const flags={CUSTOMER_POLICY_PUBLICATION:'enabled',CUSTOMER_PLANNING_LOCAL:'true',EVENT_REGISTRATION_DRAFT_LOCAL:'true'};
+ const runtime=new Miniflare(convertV4MiniflareOptions({workers:[appSpec('on',flags),appSpec('missing',flags,false),appSpec('off',{...flags,CUSTOMER_POLICY_PUBLICATION:'off'}),{name:'publication',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'publication.mjs',contents:serviceCode}],bindings:operatorEnv,d1Databases:{DB:'operator-disposable'},outboundService:'deny'},{name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(req,env){return env.DENY.fetch(req)}}',serviceBindings:{DENY(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502})}}}]}));
+ t.after(async()=>{await runtime.dispose();assert.deepEqual(egress,[])});
+ const on=await runtime.getWorker('on'),missing=await runtime.getWorker('missing'),off=await runtime.getWorker('off'),db=await runtime.getD1Database('DB','on'),op=await runtime.getD1Database('DB','publication');
+ // Existing controller native fixture only: the browser never receives this
+ // disposable server-trusted envelope, operator D1 or private service entry.
+ async function ddl(target,file){const sql=await readFile(resolve(root,file),'utf8');let buf='',tr=false;for(const line of sql.split(/\r?\n/)){const v=line.trim();if(!v||v.startsWith('--'))continue;buf+=line+'\n';if(/\bBEGIN\b/i.test(v))tr=true;if(tr&&/\bEND\s*;$/i.test(v)||!tr&&v.endsWith(';')){await target.prepare(buf.trim()).run();buf='';tr=false;}}if(buf.trim())await target.prepare(buf.trim()).run();}
+ for(const n of ['0001_operator_access.sql','0002_native_dashboard.sql','0004_business_settings.sql'])await ddl(op,'workers/operator-access/migrations/'+n);
+ await ddl(op,'workers/operator-access/optional-migrations/customer-publication/0001.sql');
+ const now=Date.now();
+ await op.prepare("INSERT INTO operator_subjects (subject,role,active,mfa_enrolled_at,enrolled_by,created_at) VALUES (?, 'super_admin',1,?,'cli',?)").bind(fictional,now-60000,now-60000).run();
+ await op.prepare("INSERT INTO operator_settings_scopes(subject,action,granted_by,granted_at) VALUES (?,'settings.read','cli',?),(?,'settings.edit','cli',?)").bind(fictional,now-60000,fictional,now-60000).run();
+ const publish=async(group,value,expectedRevision)=>{const r=await admin.fetch(new Request('https://operator.internal/business-settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subject:fictional,issuedAt:Date.now()-100,expiresAt:Date.now()+10000,action:'publishCustomerPolicy',group,operation:randomUUID(),expectedRevision,value})}),{...operatorEnv,DB:op});assert.equal(r.status,201,await r.clone().text());assert.deepEqual(await r.json(),{group,revision:expectedRevision+1});};
+ const values=Object.fromEntries(CUSTOMER_PLANNING_SETTING_KEYS.map(k=>[k,k.endsWith('_enabled')?k==='planning.tasks_enabled':k.endsWith('_currency')?'INR':k.endsWith('_label_limit')?80:k.endsWith('_entry_limit')?3:k.endsWith('_precision')?2:10000]));
+ const registration={enabled:true,currency:'INR',precision:2,minTicketMinor:100,maxTicketMinor:10000,maxCapacity:10,quantityLimit:2,feeMinor:17,feePayer:'organizer',feeBasis:'per_registration',reservationTtlMs:30000,maxDeadlineHorizonMs:3650*86400000,nameLimit:60,maxEvents:3,allowDuplicateNames:false};
+ for(const n of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql','0005_hosting.sql','0006_commerce.sql']){const sql=await readFile(resolve(root,'workers/application/migrations',n),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));}
+ for(const file of ['customer-planning/0001.sql','event-registration/0001.sql','event-registration/0002_offer_drafts.sql','event-registration/0003_named_drafts.sql']){const sql=await readFile(resolve(root,'workers/application/optional-migrations',file),'utf8');await db.batch(sql.split(/^-- @statement\s*$/m).slice(1).map(x=>x.replace(/^\s*--.*$/gm,'').trim()).filter(Boolean).map(x=>db.prepare(x)));}
+ const json=async(res,status)=>{assert.equal(res.status,status,await res.clone().text());return res.json()};
+ const one=(q,...a)=>db.prepare(q).bind(...a).first(),all=async(q,...a)=>(await db.prepare(q).bind(...a).all()).results;
+ const send=(worker,cookie,path,method='GET',body)=>worker.fetch(origin+path,{method,redirect:'manual',headers:{origin,...(cookie?{cookie}:{}),...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function account(label){const email='published-config-'+label+'@example.invalid',password='Fictional-'+randomBytes(20).toString('hex');await json(await send(on,null,'/api/auth/sign-up/email','POST',{name:'Fictional config '+label,email,password}),200);const mail=await readAuthEmail(base,await one("SELECT * FROM auth_email_outbox WHERE purpose='verify' ORDER BY created_at DESC LIMIT 1"));assert.equal(mail.email,email);assert.equal(new URL(mail.url).origin,origin);const verified=await on.fetch(mail.url,{redirect:'manual'});assert.ok([302,303].includes(verified.status));await verified.body?.cancel();const auth=await send(on,null,'/api/auth/sign-in/email','POST',{email,password});const cookie=auth.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token=')).split(';')[0];await json(auth,200);return {cookie,owner:(await json(await send(on,cookie,'/api/auth/get-session?disableCookieCache=true'),200)).user};}
+ const a=await account('one'),b=await account('two');assert.equal(a.owner.emailVerified,true);assert.equal(b.owner.emailVerified,true);assert.notEqual(a.owner.id,b.owner.id);
+ const inv=await json(await send(on,a.cookie,'/api/invitations','POST',{templateId:'naadu'}),201),foreign=await json(await send(on,b.cookie,'/api/invitations','POST',{templateId:'naadu'}),201);
+ const own=(path,method='GET',body,worker=on)=>send(worker,a.cookie,path,method,body),task=modulePath(inv.id,'tasks'),names=api(inv.id)+'/registration-drafts';
+ const snapshot=()=>all('SELECT * FROM invitations ORDER BY id'),original=await snapshot(),row=()=>one("SELECT * FROM customer_planning_modules WHERE invitation_id=? AND module='tasks'",inv.id);
+ const excludedRows=async()=>Promise.all(excluded.map(table=>one('SELECT count(*) n FROM '+table)));const baseline=await excludedRows();
+ assert.equal((await json(await own(api(inv.id)),200)).planning,undefined);
+ await publish('planning',values,0);await publish('registrationDraft',registration,0);
+ const detailA=await json(await own(api(inv.id)),200);assert.equal(detailA.planning.modules.tasks.limits.labelLimit,80);assert.equal(detailA.registrationDraft.limits.feeMinor,17);
+ const created=await json(await own(names,'POST',{name:'Fictional registration',configRef:detailA.registrationDraft.configRef,createIntentId:randomUUID(),expectedOwnerId:a.owner.id}),201);
+ const terms=api(inv.id)+'/registration-draft/'+created.registrationId;
+ const draft=await json(await own(terms),200);
+ await json(await own(terms,'POST',{configRef:draft.configRef,expectedVersion:0,ticketMinor:1234,capacity:5,registrationDeadlineMs:Date.now()+86400000,expectedOwnerId:a.owner.id}),200);
+ const registrationRows=await all('SELECT * FROM event_registration_offer_draft_versions');
+ const browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});t.after(()=>browser.close());
+ const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());const i=a.cookie.indexOf('=');await ctx.addCookies([{name:a.cookie.slice(0,i),value:a.cookie.slice(i+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);
+ let active=on;const posts=[],reads=[],unexpected=[],pageErrors=[];
+ await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(u.origin!==origin){unexpected.push('outside '+u.origin);return route.abort();}if(['image','media'].includes(req.resourceType())||/^\/(art|brand|audio|music)\//.test(u.pathname)||u.pathname.startsWith('/api/save-date/scene-assets/'))return route.abort();if(u.pathname.startsWith('/api/')){if(method!=='GET'&&!(method==='POST'&&u.pathname===task)){unexpected.push(method+' '+u.pathname);return route.abort();}const h=await req.allHeaders();delete h['content-length'];const res=await active.fetch(req.url(),{method,headers:h,redirect:'manual',...(req.postDataBuffer()?{body:req.postDataBuffer()}:{})});const body=Buffer.from(await res.arrayBuffer());if(u.pathname===task){const result=JSON.parse(body);(method==='GET'?reads:posts).push({status:res.status,result});}const headers=Object.fromEntries(res.headers);delete headers['content-length'];delete headers['content-encoding'];return route.fulfill({status:res.status,headers,body});}if(method!=='GET'){unexpected.push(method+' '+u.pathname);return route.abort();}try{let file=resolve(dist,'.'+decodeURIComponent(u.pathname));assert.ok(file.startsWith(dist+sep));if((await stat(file)).isDirectory())file=resolve(file,'index.html');return route.fulfill({path:file});}catch{return route.fulfill({status:404,body:''});}});
+ const page=await ctx.newPage();page.on('pageerror',e=>pageErrors.push(e.message));page.setDefaultTimeout(20000);
+ const l=id=>page.locator('#'+id),panel=l('customer-planning-panel'),registrationPanel=l('customer-registration-panel'),status=l('customer-planning-status'),save=l('customer-planning-save'),items=page.locator('#customer-planning-items [data-planning-item]'),tasks=page.locator('#customer-planning-modules [data-planning-module="tasks"]');
+ const ready=async()=>{await page.goto(origin+'/app/?invitation='+inv.id,{waitUntil:'domcontentloaded'});await expect(page.locator('#draft-form')).toBeVisible();};
+ const clickPost=async button=>{const wait=page.waitForResponse(r=>new URL(r.url()).pathname===task&&r.request().method()==='POST');await button.click();return (await wait).status();};
+ active=missing;await ready();await expect(panel).toBeHidden();await expect(registrationPanel).toBeHidden();
+ active=off;await ready();await expect(panel).toBeHidden();await expect(registrationPanel).toBeHidden();
+ active=on;await ready();await expect(panel).toBeVisible();await tasks.click();await expect(l('customer-planning-detail')).toBeVisible();await expect(l('customer-planning-select')).toBeVisible();await expect(l('customer-planning-select')).toBeEnabled();assert.equal(reads.at(-1).result.limits.labelLimit,80);
+ assert.equal(await clickPost(l('customer-planning-select')),200);await l('customer-planning-add').click();await items.first().locator('input[type="text"]').fill('Fictional saved task');assert.equal(await clickPost(save),200);
+ const saved=await row();await expect(items.first().locator('input[type="text"]')).toHaveValue('Fictional saved task');
+ await items.first().locator('input[type="text"]').fill('Fictional staged task');
+ await publish('planning',{...values,'planning.tasks_label_limit':60},1);
+ assert.equal(await clickPost(save),409);assert.deepEqual(await row(),saved);
+ await l('customer-planning-check').click();await expect(status).toContainText('Your staged entries are kept in this tab');await expect(save).toBeHidden();assert.equal(reads.at(-1).result.limits.labelLimit,60);
+ page.once('dialog',d=>d.accept());await ready();await tasks.click();await expect(items.first().locator('input[type="text"]')).toHaveValue('Fictional saved task');assert.equal(await items.first().locator('input[type="text"]').getAttribute('maxlength'),'60');assert.deepEqual(await row(),saved);
+ const fee=async()=>{await l('registration-drafts-open').click();await page.getByRole('button',{name:/^Open Fictional registration · draft /}).click();await expect(l('registration-detail-heading')).toHaveText('Fictional registration');};
+ await fee();await expect(l('registration-fees')).toContainText('paid by organizer');
+ await publish('registrationDraft',{...registration,feeMinor:125,feePayer:'attendee',feeBasis:'per_ticket'},1);
+ await ready();await fee();await expect(l('registration-fees')).toContainText('guest total INR 13.59');await expect(l('registration-fees')).toContainText('Registration disabled; no payment is taken.');
+ await publish('planning',{...values,'planning.tasks_enabled':false},2);await publish('registrationDraft',{enabled:false},2);await ready();await expect(panel).toBeHidden();await expect(registrationPanel).toBeHidden();
+ assert.equal((await send(on,b.cookie,task)).status,404);assert.equal((await send(on,b.cookie,names)).status,404);
+ assert.deepEqual(await row(),saved);assert.deepEqual(await all('SELECT * FROM event_registration_offer_draft_versions'),registrationRows);assert.deepEqual(await snapshot(),original);assert.deepEqual(await excludedRows(),baseline);assert.equal(posts.length,3);assert.deepEqual(unexpected,[]);assert.deepEqual(egress,[]);assert.deepEqual(pageErrors,[]);
+ t.diagnostic('Actual private published settings binding, separate native D1; current Customer planning and disabled registration UI, stale hold and preserved saved rows, no actual activation.');
+});
