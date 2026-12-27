@@ -1,3 +1,4 @@
+import {customerSettingsPage} from './admin-customer-settings.mjs';
 // Production-compatible Super Admin module for shubhavele-live-application.
 // Completely disabled (returns null / 404) unless SUPER_ADMIN_ENABLED === 'true'
 // and OPERATOR_ACCESS service binding is attached. Zero dev bypasses or default passwords.
@@ -328,6 +329,8 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
   if (url.pathname === '/api/super-admin/customer-policy' && env.NATIVE_POLICY_SAVE === 'enabled') {
     return handlePolicySave(request,env,resolveIdentity,resolveNativeOperatorAssurance);
   }
+  if(url.pathname==='/admin/customer-settings/' && env.NATIVE_POLICY_SAVE==='enabled')
+    return customerSettingsPage(request,env,resolveIdentity,resolveNativeOperatorAssurance);
   const workbench=await handleNativeWorkbench(request,env,resolveIdentity);
   if(workbench)return workbench;
   if (!['GET','HEAD'].includes(request.method)) return json({ error: 'operator_access_required' }, 403);
@@ -374,7 +377,7 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
     const stillValid = await resolveNativeOperatorAssurance(request, env);
     if (!sameProof(stillValid)) return denied();
     const data = await readSummary(env.DB);
-    return page ? renderNativeAdminDashboard(data, { scopedTools: nativeWorkbenchLinks(env), head: request.method === 'HEAD' }) : json(data);
+    return page ? renderNativeAdminDashboard(data, { scopedTools: [...nativeWorkbenchLinks(env),...(env.NATIVE_POLICY_SAVE==='enabled' && env.CUSTOMER_POLICY_ADMIN?.fetch && env.CUSTOMER_POLICY_PUBLICATION==='enabled' ? [{href:'/admin/customer-settings/'}] : [])], head: request.method === 'HEAD' }) : json(data);
   } catch {
     return unavailable();
   }
