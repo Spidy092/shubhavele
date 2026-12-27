@@ -14,6 +14,11 @@ const limitsValid=(m,v)=>exact(v,budget(m)?['entryLimit','labelLimit','currency'
  && pos(v.entryLimit)&&pos(v.labelLimit)&&(!budget(m)||typeof v.currency==='string'&&/^[A-Z]{3}$/.test(v.currency)&&nn(v.minorUnitPrecision)&&v.minorUnitPrecision<=9&&pos(v.amountLimitMinor));
 const descriptor=(m,v)=>exact(v,['available','state','configRef','limits'])&&v.available===true&&v.state==='configured'&&ref(v.configRef)&&limitsValid(m,v.limits);
 const unavailable=v=>exact(v,['available','state'])&&v.available===false&&['disabled','incomplete','unavailable','configuration_changed'].includes(v.state);
+const statusLabel={disabled:'Disabled',incomplete:'Configuration incomplete',unavailable:'Unavailable',configuration_changed:'Configuration changed'};
+function sameOffer(m,a,b){
+ if(descriptor(m,a)&&descriptor(m,b))return a.configRef===b.configRef&&Object.keys(a.limits).every(k=>a.limits[k]===b.limits[k]);
+ return unavailable(a)&&unavailable(b)&&a.state===b.state;
+}
 function capability(v){
  if(!exact(v,['modules'])||!exact(v.modules,modules)||!modules.every(m=>descriptor(m,v.modules[m])||unavailable(v.modules[m])))return null;
  return v.modules;
@@ -62,7 +67,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   select=byId('customer-planning-select'),add=byId('customer-planning-add'),save=byId('customer-planning-save'),check=byId('customer-planning-check'),discard=byId('customer-planning-discard');
  if(![panel,choices,detail,heading,note,limits,items,summary,select,add,save,check,discard].every(Boolean))return null;
  let context=null,active=null,data=null,draft=[],amountText=new Map(),dirty=false,loading=false,mutating=false,needsCheck=false,conflict=false,sequence=0,
-  suppressed=new Set(),message='',attempt=null;
+  suppressed=new Set(),scopeDenied=false,message='',attempt=null;
  // A timed-out UI wait does not cancel the original POST. Keep its opaque
  // exact-scope lease until the actual original promise settles, even if the
  // customer leaves/reopens the invitation. It contains no planning values.
@@ -70,11 +75,14 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  const leaseFor=(c=context,m=active)=>leases.get(leaseKey(c,m));
  const hide=(e,v=true)=>{e.hidden=v;};
  const resetTool=()=>{sequence++;active=null;data=null;draft=[];amountText.clear();dirty=false;loading=false;mutating=false;needsCheck=false;conflict=false;attempt=null;message='';};
- const clear=()=>{resetTool();context=null;suppressed.clear();wipeDOM();hide(panel);};
+ const clear=()=>{resetTool();context=null;suppressed.clear();scopeDenied=false;wipeDOM();hide(panel);};
  const wipeDOM=()=>{choices.replaceChildren();items.replaceChildren();heading.textContent='';note.textContent='';limits.textContent='';summary.textContent='';hide(detail);};
  const scopeNow=()=>{const c=readContext();return c&&capability(c.marker)?c:null;};
  const canShow=c=>Boolean(c?.ready&&sameScope(c,context)&&c.epoch===context.epoch);
- const fresh=()=>{const c=scopeNow();return canShow(c)?c:null;};
+ const fresh=()=>{
+  const c=scopeNow();
+  return canShow(c)&&(!active||sameOffer(active,capability(c.marker)[active],capability(context.marker)[active]))?c:null;
+ };
  const validDraft=()=>Boolean(data&&validItems(active,draft,data.limits));
  const editable=()=>Boolean(fresh()&&data?.selected&&!loading&&!mutating&&!needsCheck&&!conflict&&!leaseFor());
  const pending=()=>dirty||mutating||Boolean(attempt)||Boolean(leaseFor());
@@ -82,17 +90,30 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   const c=scopeNow();
   if(!c){clear();return null;}
   if(!sameScope(c,context)){
-   resetTool();suppressed.clear();context=c;
-  }else if(c.epoch!==context.epoch||!c.ready){
-   if(c.epoch!==context.epoch||context.ready){
+   resetTool();suppressed.clear();scopeDenied=false;context=c;
+  }else{
+   const before=capability(context.marker),after=capability(c.marker);
+   const changed=modules.filter(m=>!sameOffer(m,before[m],after[m]));
+   if(!scopeDenied)for(const m of changed)suppressed.delete(m);
+   const activeChanged=active&&changed.includes(active);
+   if(c.epoch!==context.epoch||(!c.ready&&context.ready)||activeChanged){
     sequence++;loading=false;mutating=false;
-    if(active){needsCheck=true;message=dirty||attempt?'Account checked again. Your unsaved planning is kept in this tab; check saved planning before editing.':'Check saved planning again before editing.';}
+    if(active){
+     needsCheck=true;
+     message=activeChanged?'Planning configuration changed. Check saved planning before editing.'+(dirty||attempt?' Your staged entries are kept in this tab.':''):
+      dirty||attempt?'Account checked again. Your unsaved planning is kept in this tab; check saved planning before editing.':'Check saved planning again before editing.';
+    }
    }
    context=c;
-  }else context=c;
+  }
   if(!c.ready){wipeDOM();hide(panel);return null;}
   const available=capability(c.marker);
-  if(active&&!descriptor(active,available[active])){resetTool();message='This planning tool is no longer available.';}
+  if(active&&!descriptor(active,available[active])){
+   const m=active,state=available[m].state,uncertain=Boolean(leaseFor()||attempt);
+   resetTool();
+   message=labels[m]+' — '+statusLabel[state]+'. No new planning change will be sent.'+
+    (uncertain?' An earlier request may have been saved; check when the tool is available.':'');
+  }
   return available;
  }
  function paintControls(){
@@ -142,22 +163,35 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  }
  function render(){
   const offered=reconcileContext();if(!offered)return;
-  const enabled=modules.filter(m=>descriptor(m,offered[m])&&!suppressed.has(m));
-  hide(panel,!enabled.length&&!message);choices.replaceChildren();
-  for(const m of enabled){
-   const b=button(labels[m],()=>void open(m));b.dataset.planningModule=m;b.setAttribute('aria-pressed',String(m===active));b.disabled=mutating;choices.append(b);
+  hide(panel,false);choices.replaceChildren();
+  for(const m of scopeDenied?[]:modules){
+   if(descriptor(m,offered[m])&&!suppressed.has(m)){
+    const b=button(labels[m],()=>void open(m));b.dataset.planningModule=m;b.setAttribute('aria-pressed',String(m===active));b.disabled=mutating;choices.append(b);
+   }else{
+    // A present, validated owner-detail marker may describe unavailable
+    // modules. No marker means no panel, and no unavailable item is actionable.
+    const suffix=unavailable(offered[m])?statusLabel[offered[m].state]:'Unavailable — reopen invitation to check';
+    choices.append(node('span',labels[m]+' — '+suffix,'studio-small'));
+   }
   }
   drawRows();paintControls();
  }
  const path=(c,m)=>'/api/invitations/'+encodeURIComponent(c.invitationId)+'/planning/'+m;
  const current=(c,m,seq)=>Boolean(fresh()&&sameScope(c,context)&&c.epoch===context.epoch&&active===m&&sequence===seq);
  function denied(error){return [401,403,404].includes(error?.status)||error?.data?.error==='planning_account_changed';}
- function denyCurrent(){resetTool();for(const m of modules)suppressed.add(m);message='Planning is unavailable for this account. Reopen the invitation to check availability.';render();}
+ function denyCurrent(){resetTool();scopeDenied=true;for(const m of modules)suppressed.add(m);message='Planning is unavailable for this account. Reopen the invitation to check availability.';render();}
  function accept(v,{read=false}={}){
   if(unavailable(v)){
-   const m=active;resetTool();suppressed.add(m);message='This planning tool is unavailable. Reopen the invitation to check availability.';return;
+   const m=active,uncertain=Boolean(leaseFor()||attempt);resetTool();suppressed.add(m);
+   message=labels[m]+' — '+statusLabel[v.state]+'. Reopen the invitation to check availability.'+
+    (uncertain?' An earlier request may have been saved.':'');return;
   }
   if(!validRecord(active,v))throw Error('Invalid planning response');
+  const c=fresh(),offered=c&&capability(c.marker)[active];
+  const replyOffer={available:v.available,state:v.state,configRef:v.configRef,limits:v.limits};
+  // A well-shaped response is not a fresh owner-detail capability. Do not
+  // replace the current descriptor or clear staged values when they differ.
+  if(!offered||!sameOffer(active,offered,replyOffer))throw Object.assign(Error('Planning configuration differs from current invitation'),{code:'planning_marker_changed'});
   const old=data,retained=dirty,oldDraft=draft;
   const keep=read&&retained&&v.selected&&old?.version===v.version&&old.configRef===v.configRef;
   const matched=read&&retained&&v.selected&&sameItems(oldDraft,v.items);
@@ -173,7 +207,16 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   const c=fresh(),m=active;if(!c||!m||loading||mutating)return;
   const seq=++sequence;loading=true;message='Checking saved planning…';render();
   try{const v=await api(path(c,m));if(!current(c,m,seq))return;accept(v,{read:true});if(!active)render();}
-  catch(error){if(!current(c,m,seq))return;if(denied(error)){denyCurrent();}else{needsCheck=true;message='Could not check saved planning. Try Check saved planning again.';}}
+  catch(error){
+   if(!current(c,m,seq))return;
+   if(denied(error)){denyCurrent();}
+   else{
+    needsCheck=true;
+    message=error?.code==='planning_marker_changed'?'Planning configuration differs from this invitation. Reopen the invitation to check current availability.':
+     'Could not check saved planning. Try Check saved planning again.';
+    if(dirty&&error?.code==='planning_marker_changed')message+=' Your staged entries are kept in this tab.';
+   }
+  }
   finally{if(current(c,m,seq)||context===c&&sequence===seq){loading=false;render();}}
  }
  function allowLeave(){
@@ -209,7 +252,11 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   }catch(error){
    if(!current(c,m,seq))return;
    if(denied(error)){denyCurrent();}
-   else{needsCheck=true;message='Could not confirm the planning change. Check saved planning before trying again. Your unsaved entries are kept in this tab.';}
+   else{
+    needsCheck=true;
+    message=error?.code==='planning_marker_changed'?'Could not confirm the planning change: configuration differs from this invitation. Reopen the invitation to check current availability. Your staged entries are kept in this tab.':
+     'Could not confirm the planning change. Check saved planning before trying again. Your unsaved entries are kept in this tab.';
+   }
   }finally{
    clearTimeout(wait);
    if(leases.get(key)===lease)leases.delete(key);
