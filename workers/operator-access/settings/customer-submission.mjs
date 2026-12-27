@@ -1,9 +1,9 @@
-// Private development Admin server only. The caller must independently verify
+// Private Admin server only. The caller must independently verify
 // owner assurance. Never derive assurance from the submitted form or expose
 // this service binding to the Customer Worker.
 export async function submitCustomerPolicy(env, assurance, form) {
   const unavailable = {ok:false, reason:'unavailable'};
-  if (env?.APP_ENV !== 'development' || env.CUSTOMER_POLICY_PUBLICATION !== 'enabled' ||
+  if ((env?.APP_ENV !== 'development' && !(env?.APP_ENV === 'production' && env.NATIVE_POLICY_SAVE === 'enabled')) || env.CUSTOMER_POLICY_PUBLICATION !== 'enabled' ||
       !env.CUSTOMER_POLICY_ADMIN?.fetch) return unavailable;
   const {subject, issuedAt, expiresAt} = assurance ?? {};
   const now = Date.now();
