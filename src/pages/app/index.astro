@@ -5,6 +5,9 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/cormorant-garamond';
 import '../../styles/base.css';
 import '../../styles/save-date-account.css';
+import CustomerProof from '../../components/CustomerProof.astro';
+import '../../styles/customer-workspace.css';
+import '../../styles/customer-dashboard.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
 import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
@@ -44,7 +47,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     <a class="skip" href="#studio-main">Skip to studio</a>
     <header class="studio-header">
       <div class="studio-wrap studio-header-row">
-        <a class="studio-wordmark" href="/"><img src="/brand/brand-symbol.webp" width="28" height="28" alt="" />Shubhavele</a>
+        <a class="studio-wordmark" href="/"><picture><source media="(max-width: 420px)" srcset="/brand/brand-symbol.webp" /><img src="/brand/logo-transparent.webp" width="1062" height="646" alt="Shubhavele" /></picture></a>
         <nav aria-label="Studio" class="studio-nav">
           {publicBuild.target !== STAGING_TARGET && <a href="/product-readiness/">Availability</a>}
           {publicBuild.target === STAGING_TARGET && process.env.SHUBHAVELE_PRIVATE_PILOT === '1' && <>
@@ -59,8 +62,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     </header>
     <main id="studio-main" tabindex="-1" class="studio-wrap studio-main">
       <div class="studio-intro">
-        <p class="eyebrow">Shubhavele invitation studio</p>
-        <h1>Make it yours.</h1>
+        <h1>My invitations</h1>
         <p>{finalHostPreview ? 'Preview mode. Use sample details and images only. Do not upload private photos or enter payment information.' : 'Test version. Use fictional guest details and sample images only. Do not upload private photos or use real payment information.'}</p>
       </div>
       <noscript><p class="studio-notice">You need JavaScript to sign in and edit invitations. Existing public invitation pages do not require this editor.</p></noscript>
@@ -133,18 +135,19 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
       </section>
 
       <section id="guest-workspace" class="studio-card guest-naadu" aria-labelledby="guest-heading" hidden>
-        <p class="eyebrow">Naadu · Try before signing in</p><h2 id="guest-heading">Start your invitation</h2>
-        <p>Make your invitation on this device. It stays in this browser until you save it to a verified account.</p>
+        <p class="eyebrow">Naadu</p><h2 id="guest-heading">Create your invitation</h2>
+        <p>This draft stays in this browser until you save it to a verified account.</p>
         <p id="guest-save-status" class="studio-small" role="status">Nothing saved yet.</p>
         <div class="guest-grid">
           <form id="guest-form" class="studio-form">
-            <fieldset id="guest-fields" class="studio-fieldset"><legend>Invitation details</legend>
+            <fieldset id="guest-fields" class="studio-fieldset"><legend>Event details</legend>
               <label>Title for Naadu<input id="guest-title" name="title" maxlength="160" autocomplete="off" /></label>
               <label>Names<input id="guest-celebrants" name="celebrants" maxlength="180" autocomplete="off" /></label>
               <div class="studio-fields"><label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label></div>
               <label>Venue<input name="venue" maxlength="260" autocomplete="off" /></label>
               <label>Welcome message<textarea name="description" maxlength="1400" rows="3"></textarea></label>
             </fieldset>
+            <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
             <fieldset id="guest-ceremony-fields" class="studio-fieldset"><legend>Ceremonies</legend>
               <p class="studio-small">Add each ceremony separately. Hidden or unnamed entries stay in your draft and don’t appear to guests.</p>
               <ol id="guest-ceremonies" class="studio-section-list"></ol><button id="guest-add-ceremony" class="studio-button" type="button">Add a ceremony</button>
@@ -154,12 +157,13 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <button id="guest-undo-section" class="studio-button" type="button" hidden>Undo last removal</button>
               <p id="guest-section-status" class="studio-small" role="status"></p>
             </fieldset>
-            <div class="studio-actions"><button id="guest-open-preview" class="studio-button studio-primary" type="submit">Preview invitation</button><button id="guest-discard" class="studio-button" type="button">Discard local draft</button></div>
+
           </form>
           <div class="guest-preview-column">
-            <div id="guest-preview-empty" class="guest-preview-empty"><p class="eyebrow">Private preview</p><h3>See the guest view</h3>
-              <p>Fill in your details, then select Preview invitation. Nothing is shared or published.</p>
-              <p class="studio-small">This text preview uses the guest page renderer, not the animated Naadu demo.</p>
+            <div id="guest-preview-empty" class="guest-preview-empty"><img src="/art/naadu.webp" alt="" width="506" height="506" loading="lazy" />
+              <h3>Private text preview</h3>
+              <p>Select Preview invitation to check your wording. Nothing is shared or published.</p>
+              <p class="studio-small">The Naadu animation is only in the demo.</p>
             </div>
             <div id="guest-preview-controls" class="guest-preview-controls" hidden>
               <div><h3 id="guest-preview-heading" tabindex="-1">Private text preview</h3><p class="studio-small">Only on this device. Your invitation is not shared or published.</p></div>
@@ -204,6 +208,12 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           <button type="button" data-auth-mode="verify">Resend verification email</button>
         </nav>
         <p id="auth-result" class="studio-small" role="status"></p>
+        <div id="customer-trial" hidden>
+          <img src="/art/naadu.webp" width="506" height="506" alt="" loading="lazy" />
+          <div><a href={GUEST_DRAFT_ENTRY_URL}>Try Naadu without signing in</a>
+            <p class="studio-small">Use sample details to preview the wording on this device.</p>
+          </div>
+        </div>
       </section>
 
       <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
@@ -245,21 +255,28 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             <ul class="save-date-saved-list" data-save-date-drafts></ul>
             <button class="studio-button" type="button" data-save-date-retry hidden>Retry loading saved cards</button>
           </section>
-          <section class="studio-card" aria-labelledby="invite-list-title">
-            <h2 id="invite-list-title">Your invitations</h2>
+          <section class="studio-card customer-saved" aria-labelledby="invite-list-title">
+            <div class="collection-heading">
+              <h2 id="invite-list-title">Saved drafts</h2>
+              <a class="studio-button studio-primary" href="#template-title"><span aria-hidden="true">＋</span> New invitation</a>
+            </div>
             <ul class="studio-invite-list" id="invite-list"></ul>
           </section>
           <section class="studio-card" id="templates" aria-labelledby="template-title">
-            <h2 id="template-title">Start a design</h2>
+            <h2 id="template-title" tabindex="-1">Choose a design</h2>
+            <div id="customer-designs" hidden>
+              <div class="design-filters" role="group" aria-label="Filter by occasion"></div>
+              <div class="customer-options" role="group" aria-label="Available designs"></div>
+            </div>
             <form class="studio-form" id="create-invite">
-              <label>Invitation template<select name="templateId" id="template-select" required><option value="">Loading designs…</option></select></label>
+              <label>Selected design<select name="templateId" id="template-select" required><option value="">Loading designs…</option></select></label>
               <button class="studio-button studio-primary" type="submit" id="create-submit" disabled>Create a draft</button>
             </form>
           </section>
         </aside>
 
         <section id="editor" class="studio-editor" aria-labelledby="editor-title" hidden>
-          <section class="studio-card">
+          <section class="studio-card customer-compose">
             <div class="studio-row studio-editor-heading">
               <div><p class="eyebrow" id="chosen-template">Your design</p><h2 id="editor-title" tabindex="-1">Edit invitation</h2></div>
               <p id="save-state" class="studio-small studio-save-state" role="status" tabindex="-1">Saved</p>
@@ -296,6 +313,22 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
             </div>
             <p id="formal-editor-unavailable" class="studio-notice" role="status" hidden>This formal invitation is unavailable for editing here. Your saved draft has not been changed. Choose another invitation or check access again.</p>
+            <div class="customer-edit-actions" id="customer-edit-actions">
+              <div id="private-preview-controls">
+                <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
+                <p class="studio-actions" id="chapter-study-control" hidden><a id="chapter-study" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Try private storybook chapter settings</a></p>
+                <p id="private-preview-feedback" class="studio-small" hidden></p>
+              </div>
+              <div class="studio-actions"><button class="studio-button studio-primary" id="draft-save-primary" type="submit" form="draft-form">Save changes</button></div>
+            </div>
+            <nav class="customer-jump" aria-label="Invitation tools">
+              <a href="#invite-list-title">← My invitations</a>
+              <a href="#customer-cover">Cover</a>
+              <a href="#owner-ceremony-title">Ceremonies</a>
+              <a href="#sections-title">Sections</a>
+              <a href="#sharing-title">Sharing status</a>
+            </nav>
+            <CustomerProof />
             <form class="studio-form" id="draft-form">
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
               <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
@@ -310,14 +343,13 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <label>Map link <span class="studio-small">(optional HTTPS link)</span><input name="mapUrl" type="url" maxlength="2048" placeholder="https://" aria-describedby="map-link-error" /></label>
               <p id="map-link-error" class="studio-small studio-error" role="status" hidden></p>
               <fieldset class="studio-fieldset">
-                <legend>Cover image</legend>
+                <legend id="customer-cover" tabindex="-1">Cover image</legend>
                 <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-upload-feedback" /></label>
                 <p class="studio-small" id="cover-upload-feedback" role="status" hidden></p>
                 <p class="studio-small" id="cover-status"></p>
                 <label>Image description<input name="coverImageAlt" maxlength="240" /></label>
                 <button class="studio-button" type="button" data-action="cover-remove" id="cover-remove" hidden>Remove cover image</button>
               </fieldset>
-              <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
             </form>
           </section>
           <section class="studio-card" id="design-copy-panel" aria-labelledby="design-copy-heading" hidden>
@@ -437,17 +469,9 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
           <section class="studio-card" id="formal-sharing-panel" aria-labelledby="sharing-title">
             <p id="formal-release-note" class="studio-small" hidden>Private editing and review only. Sharing, checkout and publishing are not available for this formal version.</p>
-            <h2 id="sharing-title">Preview and publish</h2>
+            <h2 id="sharing-title" tabindex="-1">Share and publish</h2>
+            <p class="studio-actions"><a class="studio-button" href="#editor-title">Back to editing</a></p>
             <div class="studio-product-actions">
-              <div>
-                <h3>Private preview</h3>
-                <p>Open a preview for yourself. Editing and private previews are free.</p>
-                <div id="private-preview-controls">
-                  <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
-                  <p class="studio-actions" id="chapter-study-control" hidden><a id="chapter-study" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Try private storybook chapter settings</a></p>
-                  <p id="private-preview-feedback" class="studio-small" hidden></p>
-                </div>
-              </div>
               <div id="formal-share-controls">
                 <h3>Shareable previews</h3>
                 <p>Share up to three free previews when sharing is available. Preview links expire after one hour.</p>
@@ -497,8 +521,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
         </section>
         <section class="studio-card studio-empty" id="empty-editor">
-          <h2>Your designs start here</h2>
-          <p>Choose an invitation on your list, or select a template to begin a new draft.</p>
+          <p>Creating or editing a draft won’t publish it.</p>
         </section>
       </div>
     </main>

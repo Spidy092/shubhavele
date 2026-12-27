@@ -140,7 +140,9 @@ function setSectionSaveLabel(node, message) {
   node.classList.toggle('studio-error', message === 'Not saved' || message === 'Resolve conflict');
 }
 function setSave(message, { sectionRetry = false } = {}) {
-  $('save-state').textContent = message;
+  const receipt=$('save-state');
+  receipt.textContent = message;
+  receipt.dataset.saveStatus = message==='Saved'?'saved':message==='Saving…'?'saving':message==='Unsaved changes'?'unsaved':message==='Not saved'?'error':message==='Resolve conflict'?'conflict':'unknown';
   const sections = $('section-list');
   sections.toggleAttribute('data-section-retryable', sectionRetry);
   for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
@@ -193,6 +195,7 @@ function busy(target, job, { clearGlobalNotices = true } = {}) {
 function setAuthMode(mode, focus = true) {
   if (!['signin', 'signup', 'forgot', 'reset', 'verify', 'totp'].includes(mode)) mode = 'signin';
   state.mode = mode;
+  show($('customer-trial'), plainStudioEntry && mode === 'signin' && !state.user);
   const definitions = {
     signin: ['Sign in', 'Sign in to see and edit your invitations.', 'Sign in'],
     totp: ['Verify your sign-in', 'Enter the six-digit code displayed in your authenticator app. Your password has been checked; your sign-in is not complete yet.', 'Verify code'],
@@ -839,19 +842,39 @@ function renderInvites() {
   note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):
     moreError?'Could not check older drafts. Retry loading older drafts; previously checked drafts are still here.':
     loading?(inviteListStatus==='loading-more'?'Checking older saved drafts…':'Checking saved invitations…'):
-    current&&inviteListStatus==='ready'&&records.length?(records.length+' saved '+(records.length===1?'draft':'drafts')+' checked. '+(inviteListCursor?'More drafts are available. ':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service. ':'')+'Guest-link status is shown after opening a draft.'):'';
+    current&&inviteListStatus==='ready'&&records.length?(inviteListCursor?'More drafts are available.':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service.':''):'';
   show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=loading;
   more.hidden=!current||!inviteListCursor||stale;more.disabled=loading;more.textContent=moreError?'Retry loading older drafts':'Load older saved drafts';
   refresh.hidden=!current||inviteListStatus==='idle';refresh.disabled=loading;
   if(loading)list.setAttribute('aria-busy','true');else list.removeAttribute('aria-busy');
   if(!records.length){if(current&&inviteListStatus==='ready')list.append(element('li','No invitations yet.','studio-small'));renderInviteOpenState();return;}
+  const titleFor=item=>plain(item.title||item.draft?.title)||'Untitled invitation';
+  const contextFor=item=>{
+    const design=plain(item.templateId||item.draft?.templateId),template=state.templates.find(t=>t.id===design);
+    const name=plain(template?.name||template?.title||template?.label||design);
+    const version=inviteVersion(item),updated=item.updatedAt;
+    const date=Number.isSafeInteger(updated)&&updated>0&&Number.isFinite(new Date(updated).getTime())?new Date(updated).toLocaleString():'';
+    return [name,version===null?'Saved version unavailable':'Saved draft version '+version,date?'Updated '+date:''].filter(Boolean).join(' · ');
+  };
+  const titleCounts=new Map(),contextCounts=new Map(),currentIds=[];
+  for(const item of records){const id=valueId(item);if(!id)continue;const title=titleFor(item),key=JSON.stringify([title,contextFor(item)]);titleCounts.set(title,(titleCounts.get(title)||0)+1);contextCounts.set(key,(contextCounts.get(key)||0)+1);currentIds.push(id);}
+  const shortRef=id=>{let length=Math.min(8,id.length);while(length<id.length&&currentIds.some(other=>other!==id&&other.slice(0,length)===id.slice(0,length)))length++;return id.slice(0,length);};
   let restore=null;
   for(const item of records){
     const id=valueId(item);if(!id)continue;
-    const li=element('li'),b=element('button',plain(item.title||item.draft?.title)||'Untitled invitation');
+    const title=titleFor(item),li=element('li'),b=element('button');
+    b.append(element('span',title,'draft-title'));
     b.type='button';b.dataset.action='open-invite';b.dataset.id=id;
+    const design = plain(item.templateId || item.draft?.templateId);
+    if (design) b.dataset.design = design;
     if(state.inv?.id===id)b.setAttribute('aria-current','true');
-    const v=inviteVersion(item),meta=element('p',v===null?'Saved version unavailable':'Saved draft version '+v,'studio-small');
+    const edit=element('span','Edit invitation →','draft-action');
+    edit.setAttribute('aria-hidden','true');
+    b.append(edit);
+    const v=inviteVersion(item),duplicate=titleCounts.get(title)>1;
+    const context=duplicate?contextFor(item):v===null?'Saved version unavailable':'Saved draft version '+v;
+    const sameContext=duplicate&&contextCounts.get(JSON.stringify([title,context]))>1;
+    const meta=element('p',context+(sameContext?' · Ref '+shortRef(id):''),'studio-small');
     meta.id='invite-list-meta-'+list.childElementCount;b.setAttribute('aria-describedby',meta.id);
     li.append(b,meta);list.append(li);if(id===focusedId)restore=b;
   }
@@ -996,6 +1019,7 @@ function renderFormalAvailability() {
   }
   show(notice,unavailable);show(cacheNotice,unavailable&&!notice);
   show($('draft-form'),!candidate||editable);
+  show($('customer-edit-actions'),!candidate||editable);
   // The actual older shell has the same two cards and heading associations,
   // but not the new IDs. Hide only those corresponding cards for unreadable
   // formal drafts; ordinary selections restore their existing rendering.
@@ -1130,7 +1154,7 @@ async function createInvite(event) {
 function renderSavedDraftVersion(){
   let node=$('editor-draft-version');
   if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
-  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Editable working copy. Guest-link status is separate.';
+  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Saving won’t publish changes.';
   show(node,Boolean(state.inv));
 }
 function renderEditor({ focus = false } = {}) {
@@ -1146,6 +1170,8 @@ function renderEditor({ focus = false } = {}) {
   const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   const housewarming = t?.category === 'housewarming';
   const occasion = housewarming ? 'Housewarming' : t?.category === 'baby-shower' ? 'Baby shower' : '';
+  // Only ordinary drafts get the auxiliary wording proof.
+  $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   $('chosen-template').textContent = occasion ? name + ' · ' + occasion : name;
   const celebrationsLabel = $('draft-celebrants-label');
   if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
@@ -1166,7 +1192,10 @@ function renderEditor({ focus = false } = {}) {
   renderFormalAvailability();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
-  if (focus) $('editor-title').focus();
+  if (focus) {
+    $('editor-title').focus({ preventScroll: true });
+    $('editor').scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
 }
 function touch() {
   if (!state.inv || (formalCandidate()&&!formalAvailable())) return;
@@ -2909,7 +2938,7 @@ $('draft-form').addEventListener('submit', (event) => {
   if (!ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
   const retry = submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
-  void busy(submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
+  void busy(submitter || $('draft-save-primary') || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
 });
 $('cover-file').addEventListener('change', (event) => {
   const file = event.target.files?.[0];

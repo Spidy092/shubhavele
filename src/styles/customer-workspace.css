@@ -1,0 +1,422 @@
+/* Customer app only. Leave the real editor fields, save state and capability gates intact. */
+#studio-main:has(#workspace:not([hidden])) {
+  --ink: #401d29;
+  --line: #e3d8d4;
+  --muted: #685959;
+  width: min(calc(100% - 30px), 86rem);
+  padding-block: 1.25rem;
+}
+#workspace {
+  grid-template-columns: minmax(0,1fr);
+  gap: 1.5rem;
+}
+#workspace .studio-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr));
+}
+#workspace .studio-card {
+  background: #fffcf9;
+  border-radius: 1rem;
+  color: #2b2023;
+}
+#workspace .studio-button { border-radius: .625rem; padding: .66rem 1rem }
+#workspace .studio-primary:enabled { background: #731f39; color: white; border-color: #731f39 }
+#workspace :where(input,select,textarea) { background: white; border-radius: .55rem; color: #2b2023 }
+#workspace :focus-visible { outline: 3px solid #15617e; outline-offset: 3px }
+#workspace :where(h2,legend) { scroll-margin-top: 2rem }
+#workspace .customer-compose {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .75rem;
+  overflow-wrap: anywhere;
+  padding: clamp(1rem, 3vw, 3rem);
+}
+.customer-compose > * { min-width: 0; grid-column: 1 }
+.customer-compose .studio-editor-heading, .customer-compose #editor-title { margin: 0 }
+.customer-compose #editor-title { font-weight: 600; letter-spacing: -.035em; line-height: 1.1 }
+.customer-compose #draft-form { gap: 1rem }
+.customer-compose #draft-form label { font-size: .94rem; gap: .36rem }
+.customer-compose #draft-form :is(input,textarea) { min-height: 48px; padding: .68rem .8rem }
+.customer-jump { display: flex; gap: 0 1.1rem; flex-wrap: wrap; border-block: 1px solid var(--line) }
+.customer-jump a {
+  display: inline-flex;
+  align-items: center;
+  color: #731f39;
+  min-height: 44px;
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.customer-jump a:hover { text-decoration: underline }
+#workspace:has(#owner-ceremony-panel[hidden]) a[href="#owner-ceremony-title"],
+#workspace:has(#formal-sections-panel[hidden]) a[href="#sections-title"],
+#workspace:has(#formal-sharing-panel[hidden]) a[href="#sharing-title"],
+.customer-compose:has(#draft-form[hidden]) .customer-jump { display: none }
+.customer-proof button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  gap: 1rem;
+  border: 0;
+  border-radius: .65rem;
+  background: #f4ebe5;
+  color: #731f39;
+  font-weight: 600;
+  padding: 0 .8rem 0 0;
+}
+.customer-proof button img { width: 5.5rem; height: 4.6rem; object-fit: cover; border-radius: .65rem 0 0 .65rem }
+.customer-proof button::after { content: '+'; margin-left: auto; font-size: 1.4rem }
+.customer-proof button[aria-expanded=true]::after { content: '−' }
+#customer-paper {
+  border-radius: .75rem;
+  background: radial-gradient(ellipse at 46% 40%,#753248,#48142a 68%,#310f20);
+  padding: 1.6rem 6%;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 1.4rem;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+#customer-paper::before,#customer-paper::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 29rem;
+  aspect-ratio: 1;
+  top: -12rem;
+  right: -13rem;
+  opacity: .28;
+  background: url('./customer-rosette.svg') center/contain no-repeat;
+}
+#customer-paper::after { inset: auto auto -12rem -13rem }
+#customer-paper .proof-label { color: #fff5e9; font-size: .9rem }
+.proof-sheet {
+  max-width: 26rem;
+  width: 100%;
+  background: linear-gradient(115deg,#faeed6,#fffaf0 54%,#f9e9ce);
+  position: relative;
+  padding: 4px;
+  box-shadow: 0 28px 44px #19041066;
+}
+.proof-sheet::after { content: ''; position: absolute; inset: 12px; border: 1px solid #b28447; outline: 1px solid #d5b37e; outline-offset: 3px; pointer-events: none }
+.proof-sheet img { height: clamp(10rem,26vh,16rem); object-fit: cover; object-position: center 43%; mask-image: linear-gradient(black 65%,transparent) }
+.proof-copy { padding: 0 1.6rem 2rem; white-space: pre-line }
+.proof-sheet img[hidden] + .proof-copy { padding-top: 2rem }
+.proof-copy svg { margin-block: .75rem; color: #a36c30; max-width: 100% }
+#customer-paper .proof-copy p { color: #5c3929; font: 500 1.2rem/1.4 var(--serif); margin: 0 }
+#customer-paper .proof-copy p[data-field=celebrants] { color: #581e2b; font: italic 600 clamp(2.25rem,4vw,3.45rem)/1.08 var(--serif); letter-spacing: -.04em; margin-top: .6rem }
+#customer-paper .proof-copy p:is([data-field=eventDate],[data-field=eventTime],[data-field=title]) { color: #581e2b; font: 600 .8rem/1.6 var(--sans); letter-spacing: .09em; text-transform: uppercase }
+#customer-paper .proof-copy p[data-field=title] { margin-bottom: .45rem }
+#customer-paper .proof-copy p[data-field=venue] { font-size: 1.5rem; margin-top: .75rem; font-weight: 600 }
+@media (max-width: 54.99rem) {
+  .customer-proof button[aria-expanded=false] + #customer-paper { display: none }
+  #draft-form .studio-fields { grid-template-columns: minmax(0,1fr) }
+}
+@media (min-width: 55rem) {
+  #workspace .customer-compose:has(.customer-proof:not([hidden])) {
+    grid-template-columns: minmax(0,1fr) minmax(0,1.08fr);
+    column-gap: 4%;
+  }
+  .customer-proof button { display: none }
+  .customer-compose .customer-proof {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: start;
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+#editor { scroll-margin-top: .5rem }
+
+.customer-edit-actions { display: flex; align-items: start; gap: .6rem; flex-wrap: wrap }
+.customer-edit-actions > * { min-width: 0 }
+.customer-edit-actions .studio-button { padding-inline: .7rem }
+#customer-paper .proof-label { text-wrap: pretty }
+
+/* Keep secondary journeys on the same type, paper and control scale as the editor. */
+body:has(#studio-main) { --ink: #502032; --muted: #645553; --paper: #f8f4ef; --line: #e2d7d0 }
+.studio-header { background: #fffcf9 }
+.studio-header .studio-wordmark img { width: 5.75rem; height: 3.65rem }
+.studio-header .studio-nav { gap: .35rem 1rem }
+.studio-header .studio-nav :is(a,button) { font-weight: 600; text-decoration: none }
+.studio-header .studio-nav :is(a,button):hover { text-decoration: underline }
+#studio-main { overflow-wrap: anywhere }
+#studio-main p { text-wrap: pretty }
+#studio-main > .studio-intro { max-width: none; margin-bottom: 1.25rem }
+#studio-main > .studio-intro h1 { font-size: clamp(2rem,4vw,3.4rem); font-weight: 600; letter-spacing: -.035em; line-height: 1.05 }
+#studio-main > .studio-intro p { max-width: 68ch; font-size: .92rem }
+#studio-main .studio-button { border-radius: .6rem }
+#studio-main .studio-primary:enabled { background: #731f39; border-color: #731f39 }
+#studio-main .studio-primary:enabled:hover { background: #52132b }
+#studio-main :is(#auth,#account,#guest-workspace,#locked-local-entry) {
+  background: #fffcf9;
+  border-radius: 1rem;
+  box-shadow: 0 7px 20px #51251a07;
+}
+#studio-main :is(#auth,#account,#guest-workspace) :is(input,textarea,select) {
+  min-height: 48px;
+  background: white;
+  border-radius: .55rem;
+  color: #291d22;
+}
+#studio-main .studio-form input[type=checkbox] { min-height: auto }
+#studio-main .studio-card h2 { font-weight: 600; line-height: 1.1; letter-spacing: -.03em }
+#customer-trial {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+#customer-trial a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650 }
+#customer-trial img { width: min(24%,6rem); border-radius: 50% 50% .3rem .3rem }
+#customer-trial > div { min-width: 0 }
+#workspace .studio-side { align-items: stretch }
+#workspace .customer-saved { background: #fffcf9 }
+#workspace #invite-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: 1.25rem; margin-block: 1rem }
+#invite-list li { min-width: 0 }
+#templates #create-invite { margin-top: 1rem }
+#workspace #empty-editor { padding: 1rem .25rem; border: none; background: transparent }
+#workspace #empty-editor h2 { font-size: 1.55rem }
+#guest-preview-empty {
+  border: 0;
+  text-align: center;
+  background: radial-gradient(ellipse at top,#78334b,#401326);
+  border-radius: .85rem;
+  color: #fff6e9;
+  padding: 1.5rem;
+}
+#guest-preview-empty img { width: min(72%,17rem); border-radius: 50% 50% .35rem .35rem }
+#guest-preview-empty p { color: #fff1de; max-width: 36ch }
+#guest-preview-empty h3 { font-size: 2rem; line-height: 1.1 }
+#guest-fields,#guest-form .studio-fieldset { min-width: 0; border-radius: .75rem }
+#guest-preview { border-radius: .8rem; min-height: 65svh }
+#guest-form .studio-actions { align-items: center }
+@media (max-width: 420px) {
+  .studio-header .studio-wordmark img { width: 2.5rem; height: 2.5rem }
+  .studio-header .studio-nav { gap: .15rem .55rem; font-size: .9rem }
+  #studio-main .studio-card { padding: .9rem }
+}
+@media (min-width: 67rem) {
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden]))) {
+    max-width: 67rem;
+    display: grid;
+    align-content: center;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    column-gap: 3.5rem;
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden]))) > * { grid-column: 2 }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden]))) > .studio-intro {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    align-self: center;
+  }
+  #studio-main:has(>#auth:not([hidden])):not(:has(>#guest-workspace:not([hidden]))) > .studio-intro::before {
+    display: block;
+    content: '';
+    max-width: 26rem;
+    aspect-ratio: 1.15;
+    margin-bottom: 1.5rem;
+    border-radius: 50% 50% .6rem .6rem;
+    background: url('/art/mallige-morning.webp') center center / cover;
+  }
+}
+@media (prefers-reduced-motion: reduce) { html:has(#studio-main) { scroll-behavior: auto } }
+
+/* Keep work controls in DM Sans. Reserve the display lettering for invitation art. */
+body:has(#studio-main) { --paper: #faf9f8; --line: #e7e2e3; --muted: #655e63 }
+#studio-main .studio-intro h1, #studio-main .studio-card :is(h2,h3) {
+  font-family: var(--sans);
+  font-weight: 650;
+  letter-spacing: -.04em;
+  line-height: 1.15;
+}
+#studio-main .studio-card h2 { font-size: clamp(1.35rem,2.1vw,1.8rem) }
+#studio-main .studio-card h3 { font-size: 1.15rem }
+#studio-main .studio-intro h1 { font-size: clamp(1.8rem,3.4vw,2.85rem) }
+#studio-main:has(#workspace:not([hidden])) { max-width: 76rem; padding-block: 2.25rem }
+#studio-main:has(#workspace:not([hidden])) .studio-intro { margin-bottom: 2rem }
+#studio-main:has(#workspace:not([hidden])) .studio-intro p { font-size: .85rem }
+#workspace .studio-side { display: flex; flex-direction: column; gap: 2.5rem }
+#workspace .customer-saved, #workspace #templates { background: transparent; border: none; padding: 0 }
+#workspace .collection-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem }
+#workspace .collection-heading .studio-primary { gap: .5rem; font-weight: 600 }
+#workspace .collection-heading h2 { margin-bottom: 0 }
+#workspace .customer-saved > .studio-actions { gap: 1rem; margin-top: 0 }
+#workspace .customer-saved :is(#invite-list-refresh,#invite-reopen) {
+  font-size: .88rem; padding: 0; border: none; font-weight: 500; text-decoration: underline; text-underline-offset: .25rem;
+}
+#workspace #invite-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,21rem),1fr)); margin-block: .4rem 0 }
+#invite-list li:has(button) { position: relative; min-width: 0 }
+#invite-list li button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 3vw, 2.65rem) 44% clamp(1.25rem, 3vw, 2.65rem) 5%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  align-items: start;
+  justify-content: center;
+  min-height: 14rem;
+  background: linear-gradient(115deg, #351123, #702640);
+  color: #fff9ec;
+  font-size: clamp(1.5rem, 3vw, 2.65rem);
+  line-height: 1.15;
+  font-weight: 550;
+  letter-spacing: -.04em;
+  border: none;
+  border-radius: 1.25rem;
+}
+#invite-list li button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  opacity: .26;
+  /* Bound the decorative box to the card; paint the same 26rem square at
+     27% of the card width and -8rem from the top. Background percentages
+     use the available space after image size, so add 27% of 26rem. */
+  background: url('./customer-rosette.svg') calc(27% + 7.02rem) -8rem / 26rem 26rem no-repeat;
+}
+#invite-list li button:not(:has(img)) { padding-right: 8% }
+#invite-list li button img {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 53%;
+  height: 100%;
+  z-index: -1;
+  object-fit: cover;
+  object-position: center 43%;
+  mask-image: linear-gradient(90deg,transparent,#000 36%);
+}
+#invite-list .draft-action {
+  font-size: .94rem;
+  font-weight: 650;
+  letter-spacing: normal;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .6rem 1rem;
+  color: #49172a;
+  background: #fffaf3;
+  border-radius: .65rem;
+  transition: background .18s;
+}
+#invite-list li button:hover .draft-action { background: #f8dcba }
+#invite-list li button[aria-current=true] { box-shadow: 0 0 0 2px white, 0 0 0 4px #731f39 }
+#invite-list li .studio-small { font-size: .82rem; margin: .45rem 0 0; color: #695e63 }
+#workspace #templates { border-radius: 0; border-top: 1px solid var(--line); padding-top: 1.8rem }
+#customer-designs .customer-options {
+  display: grid;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  gap: 1rem;
+  max-height: 32rem;
+  padding: .5rem;
+  margin: 0;
+}
+#customer-designs button { color: #36272e }
+#customer-designs .customer-options button {
+  padding: 0; min-width: 0; overflow-wrap: anywhere; max-width: 14rem; align-self: start; border: 0; text-align: start; font-weight: 600; background: none;
+}
+#customer-designs .customer-options img { pointer-events: none; border-radius: .95rem; margin-bottom: .65rem; border: 1px solid #33232812 }
+#customer-designs .customer-options button:is(:hover,[aria-pressed=true]) img { outline: 2px solid #731f39; outline-offset: 3px }
+#customer-designs .customer-options [aria-pressed=true] { color: #731f39; text-decoration: underline; text-underline-offset: .25rem }
+.design-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem }
+.design-filters:not(:empty) { margin-block: .75rem }
+.design-filters button { min-height: 44px; padding: .4rem 1rem; background: white; border-radius: 2rem; border: 1px solid #cdbec4; font-size: .92rem }
+#customer-designs .design-filters [aria-pressed=true] { background: #4a172a; color: white }
+#workspace #create-invite {
+  display: flex; align-items: end; gap: 1rem; flex-wrap: wrap;
+}
+#workspace #create-invite label { flex: 1 1 15rem; max-width: 26rem }
+#workspace #create-submit { align-self: end; min-height: 48px }
+#workspace #template-select { min-height: 48px }
+#workspace #empty-editor { padding-top: 0 }
+#workspace .customer-compose { background: #fff; border-color: #e7e2e3; padding: clamp(1rem,2.4vw,2.25rem) }
+#workspace #editor-title { font-size: clamp(1.5rem,2.5vw,2.1rem); line-height: 1.2 }
+#chosen-template { font: 600 .9rem/1.45 var(--sans); color: #731f39; text-transform: none; letter-spacing: normal; margin-bottom: .25rem }
+#workspace #editor-draft-version { font-size: .84rem }
+#workspace #save-state { background: #f0f4f2; color: #304a40; font-size: .85rem; border-color: transparent }
+#workspace .customer-jump { gap: 0 1.15rem; border-top: 0 }
+#workspace .customer-jump a { font-size: .9rem; padding-block: .35rem }
+#workspace .customer-jump a:hover { text-decoration: underline }
+#workspace .studio-form :is(input,textarea,select) { border: 1px solid #9b9095; border-radius: .65rem }
+#workspace .studio-form label { color: #352c31 }
+#workspace .customer-edit-actions { justify-content: space-between }
+#workspace .customer-edit-actions .studio-button { font-weight: 600; min-height: 46px }
+#workspace #private-preview { border-color: #bda7af; background: #fff }
+#workspace #private-preview:hover { background: #f5ebef }
+#workspace .customer-proof button { border-radius: .85rem; background: #f7f2f4; font-size: .94rem }
+#workspace .customer-proof button img { border-radius: .85rem 0 0 .85rem }
+#studio-main:has(#guest-workspace:not([hidden])) { padding-top: 1rem }
+#studio-main:has(:is(#guest-workspace,#auth):not([hidden])) .studio-intro h1 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+#studio-main #auth, #studio-main #guest-workspace, #studio-main #account { background: white }
+#studio-main #auth-heading { font-size: clamp(1.8rem,3vw,2.4rem) }
+#guest-workspace #guest-preview-empty { padding: clamp(1rem,3vw,2rem) }
+#guest-workspace #guest-preview-empty h3 { color: white; font-size: 1.45rem }
+#guest-workspace .guest-grid { gap: 2rem }
+#guest-workspace #guest-fields { margin: 0; border: none; padding: 0 }
+#guest-workspace #guest-fields legend { padding: 0; font: 600 1.1rem/1.4 var(--sans) }
+#guest-workspace #guest-open-preview { min-height: 48px; padding-inline: 1.25rem }
+@media (max-width: 42rem) {
+  #studio-main:has(#workspace:not([hidden])) { padding-top: 1rem }
+  #studio-main:has(#workspace:not([hidden])) .studio-intro { margin-bottom: 1rem }
+  #workspace .collection-heading .studio-primary { padding-inline: .7rem }
+  #workspace .collection-heading h2 { font-size: 1.08rem }
+  #workspace .studio-side { gap: 1.2rem }
+  #invite-list li button { padding: 1.4rem 35% 1.4rem 1rem; gap: 1rem; min-height: 11rem }
+  #invite-list li button img { width: 48%; mask-image: linear-gradient(90deg, transparent, #000 64%) }
+  #invite-list .draft-action { padding-inline: .65rem; font-size: .87rem; max-width: 100% }
+  #customer-designs .customer-options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #workspace .customer-jump { column-gap: .85rem }
+  #workspace .customer-jump a { font-size: .84rem }
+  #workspace .customer-edit-actions { gap: .5rem }
+  #workspace .customer-edit-actions .studio-button { padding-inline: .6rem; font-size: .85rem }
+  #workspace .customer-proof button img { height: 4rem; width: 4.75rem }
+}
+
+/* Keep actual draft actions accessible before optional wording and task navigation. */
+#workspace .customer-edit-actions { align-items:start; min-width:0; }
+#workspace .customer-edit-actions > div { min-width:0; }
+#workspace .customer-edit-actions .studio-button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+#workspace #save-state { background:#f1eeeb; color:#4c373e; white-space:normal; max-width:100%; overflow-wrap:anywhere; }
+#workspace #save-state[data-save-status="saved"] { background:#f0f4f2; color:#304a40; }
+#workspace #save-state:is([data-save-status="unsaved"],[data-save-status="saving"]) { background:#fff0d9; color:#66451f; }
+#workspace #save-state:is([data-save-status="error"],[data-save-status="conflict"]) { background:#ffebe9; color:#7c2230; }
+.customer-compose .customer-proof { min-width:0; max-width:100%; }
+.customer-proof button { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(6px,2vw,12px); padding:.5rem; text-align:start; }
+.customer-proof button img { grid-column:1; width:min(5.5rem,100%); max-width:100%; height:auto; }
+.customer-proof button span { grid-column:2; min-width:0; overflow-wrap:normal; word-break:normal; }
+.customer-proof button::after { grid-column:3; margin:0; }
+.customer-proof button:has(img[hidden]) { grid-template-columns:minmax(0,1fr) auto; }
+.customer-proof button:has(img[hidden]) span { grid-column:1; }
+.customer-proof button:has(img[hidden])::after { grid-column:2; }
+#customer-paper { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
+#customer-paper::before,#customer-paper::after { inset:0; width:auto; aspect-ratio:auto; background-size:29rem; background-position:right -13rem top -12rem; }
+#customer-paper::after { background-position:left -13rem bottom -13rem; }
+.proof-sheet,.proof-copy,#customer-paper .proof-label { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.proof-copy { padding-inline:clamp(10px,3vw,1.6rem); }
+#customer-paper .proof-copy p { overflow-wrap:anywhere; min-width:0; }
+#workspace #sharing-title:focus { outline:3px solid #15617e; outline-offset:3px; }
+@media(min-width:55rem) { .customer-proof button { display:none; } .customer-compose .customer-proof { grid-row:1 / span 5; } }
+@media(max-width:24rem) {
+  #workspace .customer-compose { padding-inline:clamp(10px,3vw,16px); }
+  .customer-proof button { grid-template-columns:minmax(0,1fr) auto; }
+  #workspace .customer-proof button img { display:none; }
+  .customer-proof button span { grid-column:1; }
+  .customer-proof button::after { grid-column:2; }
+  #workspace .customer-edit-actions { gap:8px; }
+  #guest-workspace.studio-card { padding-inline:clamp(8px,2vw,14px); }
+  #guest-workspace .guest-preview-column { min-width:0; }
+}

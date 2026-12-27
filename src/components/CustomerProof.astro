@@ -1,0 +1,91 @@
+---
+import { templates } from '../templates/shared/catalogue';
+const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src]));
+---
+<aside class="customer-proof" data-artwork={JSON.stringify(artwork)} aria-label="Draft wording" hidden>
+  <button type="button" aria-controls="customer-paper" aria-expanded="false" aria-labelledby="customer-proof-toggle-label">
+    <img width="76" height="76" alt="" hidden />
+    <span id="customer-proof-toggle-label">View draft wording</span>
+  </button>
+  <div id="customer-paper">
+    <p class="proof-label">Draft wording · Not the full invitation</p>
+    <div class="proof-sheet">
+      <img alt="" width="506" height="506" hidden />
+      <div class="proof-copy">
+        <p data-field="title"></p>
+        <p data-field="description"></p>
+        <p data-field="celebrants"></p>
+        <svg aria-hidden="true" width="144" height="28" viewBox="0 0 144 28" fill="none" stroke="currentColor" stroke-width="1.4">
+          <path d="M1 15h49m44 0h49M72 24Q61 15 72 2Q83 15 72 24ZM72 24Q58 24 58 9Q69 11 72 24ZM72 24Q86 24 86 9Q75 11 72 24Z"/>
+        </svg>
+        <p data-field="eventDate"></p>
+        <p data-field="eventTime"></p>
+        <p data-field="venue"></p>
+        <p data-field="address"></p>
+      </div>
+    </div>
+    <p class="proof-label">Editing and private previews are free.</p>
+  </div>
+</aside>
+<script>
+  import { connectCollection } from "../studio/customer-collection";
+  const proof = document.querySelector<HTMLElement>('.customer-proof')!;
+  const workspace = document.getElementById('workspace')!;
+  const editor = document.getElementById('editor')!;
+  const choice = document.getElementById('chosen-template')!;
+  const draft = document.querySelector<HTMLFormElement>('#draft-form')!;
+  const toggle = proof.querySelector('button')!;
+  const art: Record<string, string> = JSON.parse(proof.dataset.artwork!);
+  const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'UTC' });
+  const fields = proof.querySelectorAll<HTMLElement>('[data-field]');
+  const images = proof.querySelectorAll<HTMLImageElement>('img');
+  function updateArtwork(image: HTMLImageElement) {
+    const id = choice.dataset.design || '';
+    const current = !proof.hidden && !editor.hidden && !draft.hidden && !workspace.hidden && !workspace.inert;
+    image.hidden = !(current && Object.hasOwn(art,id) && image.getAttribute('src') === art[id] && image.complete && image.naturalWidth > 0);
+  }
+  for (const image of images) {
+    image.addEventListener('load', () => updateArtwork(image));
+    image.addEventListener('error', () => { image.hidden = true; });
+  }
+
+
+  function refresh() {
+    const id = choice.dataset.design || '';
+    // Never retain a duplicate of a hidden, masked or unavailable draft.
+    const active = id && !editor.hidden && !draft.hidden && !workspace.hidden && !workspace.inert;
+    proof.hidden = !active;
+    const src = active && Object.hasOwn(art, id) ? art[id] : '';
+    for (const image of images) {
+      if (!src) { image.hidden = true; image.removeAttribute('src'); }
+      else if (image.getAttribute('src') !== src) { image.hidden = true; image.setAttribute('src', src); }
+      else updateArtwork(image);
+    }
+    for (const field of fields) {
+      const key = field.dataset.field!;
+      const input = draft.elements.namedItem(key);
+      let value = active && (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)
+        ? input.value.trim() : '';
+      if (value && key === 'eventDate' && input instanceof HTMLInputElement && input.valueAsDate) {
+        value = date.format(input.valueAsDate);
+      }
+      field.textContent = value;
+      field.hidden = !value;
+    }
+  }
+  function expand(open: boolean) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.querySelector('span')!.textContent = open ? 'Hide draft wording' : 'View draft wording';
+  }
+  toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
+  draft.addEventListener('input', refresh);
+  draft.addEventListener('change', refresh);
+  const observer = new MutationObserver(records => {
+    if (records.some(record => record.target === choice || record.target === editor)) expand(false);
+    refresh();
+  });
+  observer.observe(choice, { childList: true, attributeFilter: ['data-design'] });
+  for (const node of [editor, draft, workspace]) observer.observe(node, { attributeFilter: ['hidden', 'inert'] });
+  refresh();
+  connectCollection(art);
+</script>
