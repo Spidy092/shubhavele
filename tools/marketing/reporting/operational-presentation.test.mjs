@@ -19,7 +19,7 @@ test('distinct direct and Studio totals keep zero, grouping and live counts',()=
 test('owner totals and absent operational aggregates remain explicitly unavailable',()=>{
  const html=renderOperationalPresentation();
  assert.match(html,/<dt>Total visits<\/dt><dd>Unavailable<\/dd>/);
- assert.match(html,/<dt>RSVP totals<\/dt><dd>Unavailable<\/dd>/);
+ assert.match(html,/<div><dt>Latest valid household responses<\/dt><dd>Unavailable<\/dd><\/div><div><dt>Attendance counts<\/dt><dd>Unavailable<\/dd><\/div><div><dt>Total visits<\/dt><dd>Unavailable<\/dd><\/div>/);
  assert.equal((html.match(/Counts unavailable, not zero\./g)||[]).length,2);
  assert.doesNotMatch(html,/<dd>0<\/dd>/);
  assert.match(renderOperationalPresentation(fixture()),/<dt>Total visits<\/dt><dd>Unavailable<\/dd>/);
@@ -46,6 +46,6 @@ test('all-unavailable rehearsal uses relative root text sizing and wrapping',()=
  assert.match(html,/dd\{[^}]*overflow-wrap:anywhere\}/);
  assert.equal((html.match(/Counts unavailable, not zero\./g)||[]).length,2);
  assert.match(html,/<dt>Total visits<\/dt><dd>Unavailable<\/dd>/);
- assert.match(html,/<dt>RSVP totals<\/dt><dd>Unavailable<\/dd>/);
+ assert.match(html,/<div><dt>Latest valid household responses<\/dt><dd>Unavailable<\/dd><\/div><div><dt>Attendance counts<\/dt><dd>Unavailable<\/dd><\/div><div><dt>Total visits<\/dt><dd>Unavailable<\/dd><\/div>/);
  assert.doesNotMatch(html,/<(?:script|form|input|button|iframe|img|link)\b|\bhref=|\bsrc=/i);
 });
