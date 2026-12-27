@@ -37,21 +37,26 @@ test('private submission through operator D1 and restricted Customer binding',as
     type:'ESModule',path,contents:await fs.readFile(path,'utf8')
   })));
   const bindings={APP_ENV:'development',CUSTOMER_POLICY_PUBLICATION:'enabled'};
-  const owner={...bindings,OPERATOR_NATIVE_OWNER_ID:'fiction'};
+  const owner={...bindings,OPERATOR_NATIVE_OWNER_ID:'fiction',APP_ENV:'production',
+    NATIVE_POLICY_SAVE:'enabled',OPERATOR_TOTP_OWNER_ID:'fiction',OPERATOR_MFA_MODE:'native-owner',
+    APP_ORIGIN:'https://shubhavele.life'};
   const base={compatibilityDate:'2026-12-10'};
   const operator=async name=>({...base,name,d1Databases:{DB:'fixture'},
-    bindings:{...owner,OPERATOR_BUSINESS_SETTINGS_ENABLED:'true'},
+    bindings:{...(name==='customer-admin'?owner:bindings),OPERATOR_BUSINESS_SETTINGS_ENABLED:'true'},
     modules:await modules([dir+name+'.mjs',dir+'index.mjs',dir+'customer-store.mjs',
       dir+'customer-publication.mjs',...shared])});
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[
     {...base,name:'admin',bindings:owner,serviceBindings:{CUSTOMER_POLICY_ADMIN:'customer-admin'},
       modules:[{type:'ESModule',path:'fixture.mjs',contents:`
-        import {submitCustomerPolicy} from './workers/operator-access/settings/customer-submission.mjs';
+        import {handlePolicySave} from './workers/application/admin-policy-save.mjs';
         export default {async fetch(req,env){
           const now=Date.now();
-          return Response.json(await submitCustomerPolicy(env,
-            {subject:'fiction',issuedAt:now-100,expiresAt:now+10000},await req.json()));
-        }};`},...await modules([dir+'customer-submission.mjs'])]},
+          return handlePolicySave(new Request(env.APP_ORIGIN+'/api/super-admin/customer-policy',{
+            method:'POST',headers:{origin:env.APP_ORIGIN,'content-type':'application/json',
+              'sec-fetch-site':'same-origin','x-policy-action':'save'},body:await req.text()}),env,
+            ()=>({id:'fiction',emailVerified:true}),
+            ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
+        }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs'])]},
     {...base,name:'customer',bindings:{...bindings,AUTH_LOCAL_DEV:'true'},
       serviceBindings:{CUSTOMER_POLICY_SERVICE:'customer-service'},
       modules:[{type:'ESModule',path:'read.mjs',contents:`
