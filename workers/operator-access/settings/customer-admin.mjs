@@ -3,7 +3,7 @@
 import {handleBusinessSettings} from './index.mjs';
 export default {
   async fetch(request,env) {
-    if(env.APP_ENV!=='development'||env.CUSTOMER_POLICY_PUBLICATION!=='enabled')
+    if((env.APP_ENV!=='development'&&!(env.APP_ENV==='production'&&env.NATIVE_POLICY_SAVE==='enabled'))||env.CUSTOMER_POLICY_PUBLICATION!=='enabled')
       return new Response(null,{status:404});
     // Do not re-export unrelated private settings operations.
     if(request.method!=='POST'||request.url!=='https://operator.internal/business-settings')
