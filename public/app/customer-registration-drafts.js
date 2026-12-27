@@ -261,7 +261,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
    for(const [i,r] of rows.entries()){
     const li=node('li'),b=node('button',r.name,'studio-button');b.type='button';b.setAttribute('aria-label','Open '+r.name+' · draft '+(i+1));b.dataset.registrationDraft='true';
     b.setAttribute('aria-current',String(r.registrationId===selected?.registrationId));b.disabled=mutating||loading;
-    b.addEventListener('click',()=>void openRow(r.registrationId));li.append(b,node('p','Draft '+(i+1)+' · '+(r.draftVersion?'Saved terms v'+r.draftVersion:'Terms not saved')+' · Registration disabled','studio-small'));list.append(li);
+    b.addEventListener('click',()=>void openRow(r.registrationId,b));li.append(b,node('p','Draft '+(i+1)+' · '+(r.draftVersion?'Saved terms v'+r.draftVersion:'Terms not saved')+' · Registration disabled','studio-small'));list.append(li);
    }
   }else limitText.textContent='';
   createName.value=scopeStale?'':newName;
@@ -322,11 +322,34 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   }catch(e){if(!sameRequest(c,token))return;if(denied(e)){deny();return;}needsCheck=true;message='Could not check registration drafts. Refresh or check again before editing.';}
   finally{if(sameRequest(c,token)){loading=false;draw();}}
  }
- async function openRow(id){
-  if(!fresh()||loading||mutating||!rows.some(r=>r.registrationId===id))return;
-  if(selected?.registrationId===id){if(needsCheck)await readList({reconcile:true});return;}
-  if((nameDirty()||termsDirty())&&!confirmLeave('Open another named draft and discard unsaved changes?'))return;
-  clearDetail();needsCheck=false;await readList({target:id});
+ async function openRow(id,trigger){
+  const c=fresh();if(!c||loading||mutating||!rows.some(r=>r.registrationId===id))return;
+  const sameRow=selected?.registrationId===id;
+  if(sameRow&&!needsCheck)return;
+  const focused=trigger===document.activeElement;
+  if(!sameRow&&(nameDirty()||termsDirty())&&!confirmLeave('Open another named draft and discard unsaved changes?'))return;
+  // The list redraw removes its initiating button. Only this explicit open
+  // may restore its focus, and never after the customer moves elsewhere.
+  let moved=false;
+  const watchFocus=e=>{if(e.target!==trigger&&e.target!==document.body)moved=true;};
+  const watchPointer=()=>{moved=true;};
+  if(focused){document.addEventListener('focusin',watchFocus);document.addEventListener('pointerdown',watchPointer,true);}
+  const token=seq+1;
+  try{
+   if(sameRow)await readList({reconcile:true});
+   else{clearDetail();needsCheck=false;await readList({target:id});}
+   const now=currentContext();
+   if(!focused||moved||!sameRequest(c,token)||!now||now.marker.configRef!==c.marker.configRef||
+      !sameLimits(now.marker.limits,c.marker.limits)||zoned(now.marker)!==zoned(c.marker)||
+      (document.activeElement!==trigger&&document.activeElement!==document.body))return;
+   if(selected?.registrationId===id&&record&&!needsCheck&&!scopeStale&&!detail.hidden)heading.focus();
+   else{
+    const index=rows.findIndex(r=>r.registrationId===id),opener=index>=0?list.children[index]?.querySelector('button[data-registration-draft]'):null;
+    if(opener&&!opener.disabled&&!content.hidden)opener.focus();
+   }
+  }finally{
+   if(focused){document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);}
+  }
  }
  // The UI wait is bounded, not the actual operation. Keep one opaque lease
  // for this owner's invitation until the original fetch settles.
