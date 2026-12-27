@@ -7,6 +7,7 @@ import '../../styles/base.css';
 import '../../styles/save-date-account.css';
 import CustomerProof from '../../components/CustomerProof.astro';
 import '../../styles/customer-workspace.css';
+import '../../styles/customer-account.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
 import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
@@ -182,8 +183,8 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </div>
         </div>
         <div class="guest-resume">
-          <div><h3>Keep your draft</h3><p id="guest-account-note" class="studio-small">Discard this draft after using a shared computer.</p></div>
-          <div class="studio-actions"><button id="guest-sign-in" class="studio-button" type="button">Sign in to save</button><button id="guest-claim" class="studio-button studio-primary" type="button" hidden>Save draft to this account</button><a id="guest-saved-link" class="studio-button" href="/app/" hidden>Open saved draft</a></div>
+          <div><h3><span>Keep your draft</span><span>Draft saved</span></h3><p id="guest-account-note" class="studio-small">Discard this draft after using a shared computer.</p></div>
+          <div class="studio-actions"><button id="guest-sign-in" class="studio-button" type="button">Sign in to save</button><button id="guest-claim" class="studio-button studio-primary" type="button" hidden>Save draft to this account</button><a id="guest-saved-link" class="studio-button studio-primary" href="/app/" hidden>Open saved draft</a></div>
         </div>
         <p id="guest-error" class="studio-notice studio-error" role="alert" hidden></p>
       </section>
@@ -216,16 +217,15 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
       </section>
 
       <section id="account" class="studio-card studio-account" aria-labelledby="account-heading" tabindex="-1" hidden>
-        <div class="studio-row"><h2 id="account-heading">Your account</h2><button class="studio-button" type="button" data-action="close-account">Close</button></div>
-        <p id="account-email"></p>
+        <div class="studio-row account-banner"><div><h2 id="account-heading">Your account</h2><p id="account-email"></p></div><button class="studio-button" type="button" data-action="close-account">Close</button></div>
         <section id="order-history" hidden>
-          <h3>TEST order history</h3>
+          <h3>Order history <small>TEST</small></h3>
           <div class="studio-actions">
             <button type="button" class="studio-button" id="orders-load">View orders</button>
             <button type="button" class="studio-button" id="orders-back" hidden>Previous orders</button>
             <button type="button" class="studio-button" id="orders-next" hidden>Next orders</button>
           </div>
-          <p id="orders-message" role="status" class="studio-small"></p>
+          <p id="orders-message" tabindex="-1" role="status" class="studio-small"></p>
           <ol id="account-orders" class="studio-small" style="overflow-wrap:anywhere"></ol>
         </section>
         <p id="subscription-status" role="status" hidden></p>
@@ -235,10 +235,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           <button class="studio-button" type="button" data-action="operator-mfa" id="operator-mfa-entry" hidden>Operator security</button>
         </div>
         <details>
-          <summary>Change a password</summary>
+          <summary>Change password</summary>
           <form id="password-change" class="studio-form">
+            <p>Changing your password signs you out of all other sessions.</p>
             <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>
-            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+            <label>New password (at least 12 characters)<input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
             <button class="studio-button studio-primary" type="submit">Update password</button>
           </form>
         </details>

@@ -318,23 +318,42 @@ function resetOrders() {
   show($('orders-back'),false);
   show($('orders-next'),false);
 }
+let historyPage=0;
 async function loadOrders(page=0) {
+  historyPage=page;
+  const paging=['orders-back','orders-next'].includes(document.activeElement?.id);
   resetOrders();
   const request=historyRequest, user=state.user;
   if (!user?.emailVerified || !state.features.testSubscriptionsEnabled) return;
   $('orders-message').textContent='Loading orders…';
+  if (paging) $('orders-message').focus();
   try {
     const data=await api('/api/account/orders?page='+page);
     if (request!==historyRequest || user!==state.user) return;
     const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+    const payments=new Map([['creating','Preparing order'],['active','Awaiting payment'],['paid_pending','Confirmation pending'],
+      ['paid','Paid'],['expired','Order expired'],['superseded','Replaced']]);
+    const publication=new Map([['live','Live'],['withdrawn','Withdrawn'],['unpublished','Unpublished'],['expired','Expired']]);
+    $('orders-load').textContent='Refresh orders';
     for (const order of data.orders) {
       const item=document.createElement('li');
-      const fields=[formatTime(order.createdAt),order.template,money.format(order.amountPaisa/100),
-        order.status.replaceAll('_',' '),order.days && order.days+' hosting days purchased',
-        order.hosting && 'Publication '+order.hosting,
-        order.hostingEndsAt && (order.hosting==='expired'?'Expired ':'Hosting ends ')+formatTime(order.hostingEndsAt),
-        'Order '+order.orderId];
-      item.textContent=fields.filter(Boolean).join(' · ');
+      const template=state.templates.find(t=>t.id===order.template);
+      const title=template?.name || template?.title || template?.label ||
+        order.template?.replaceAll('-',' ').replace(/\b[a-z]/g,c=>c.toUpperCase()) || 'Invitation';
+      const price=order.currency==='INR' && Number.isSafeInteger(order.amountPaisa)
+        ? money.format(order.amountPaisa/100) : 'Amount unavailable';
+      const heading=element('div',null,'order-heading');
+      heading.append(element('strong',title),element('strong',price));
+      const badge=element('span',payments.get(order.status)||'Payment status unavailable','payment-state');
+      if (order.status==='paid') badge.classList.add('confirmed');
+      item.append(heading,element('div',formatTime(order.createdAt)),badge);
+      if (order.days) item.append(element('div','Hosting duration · '+order.days+' days'));
+      if (order.hosting) {
+        item.append(element('div','Publication · '+(publication.get(order.hosting)||'Status unavailable')));
+        if (order.hostingEndsAt) item.append(element('div',
+          (order.hosting==='expired'?'Expired ':'Hosting ends ')+formatTime(order.hostingEndsAt)));
+      }
+      item.append(element('small','Order '+order.orderId));
       $('account-orders').append(item);
     }
     $('orders-message').textContent=data.orders.length?'Page '+(page+1):'No orders found.';
@@ -345,16 +364,25 @@ async function loadOrders(page=0) {
   } catch {
     if (request===historyRequest && user===state.user) {
       resetOrders();
-      $('orders-message').textContent='Order history unavailable. Try again.';
+      $('orders-load').textContent='Retry';
+      $('orders-message').textContent='Couldn’t load page '+(page+1)+'. Try again.';
+      show($('orders-back'),page>0);
+      $('orders-back').onclick=()=>loadOrders(page-1);
     }
   }
 }
-$('orders-load').onclick=()=>loadOrders();
+$('orders-load').onclick=()=>loadOrders(historyPage);
 let subscriptionRequest = 0;
 function accountPanel(visible) {
   const request = ++subscriptionRequest;
   const user = state.user;
   resetOrders();
+  historyPage=0;
+  $('orders-load').textContent='View orders';
+  if (!visible) {
+    $('password-change').reset();
+    $('password-change').closest('details').open=false;
+  }
   show($('order-history'),Boolean(visible && user?.emailVerified && state.features.testSubscriptionsEnabled));
   const status = $('subscription-status');
   status.textContent = '';
@@ -362,13 +390,15 @@ function accountPanel(visible) {
   if (visible && user?.emailVerified && state.features.testSubscriptionsEnabled) {
     void api('/api/subscription').then(data => {
       if (request !== subscriptionRequest || state.user !== user) return;
-      const label = data.state === 'active' ? 'Active until ' + new Date(data.until).toUTCString()
-        : data.state === 'suspended' ? 'Suspended · term ends ' + new Date(data.until).toUTCString()
-        : data.state === 'scheduled' ? 'Scheduled for ' + new Date(data.from).toUTCString()
-        : data.state === 'expired' ? 'Expired on ' + new Date(data.until).toUTCString() : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
+      const label = data.state === 'active' ? 'Active until ' + formatTime(data.until)
+        : data.state === 'suspended' ? 'Suspended · term ends ' + formatTime(data.until)
+        : data.state === 'scheduled' ? 'Scheduled for ' + formatTime(data.from)
+        : data.state === 'expired' ? 'Expired on ' + formatTime(data.until) : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
       const extension = data.periodEndsAt < data.until
-        ? ' Current period ends ' + new Date(data.periodEndsAt).toUTCString() + '. An extension is recorded.' : '';
-      status.textContent = 'TEST subscription · ' + label + '.' + extension + ' Invitation hosting is separate.';
+        ? 'Current period ends ' + formatTime(data.periodEndsAt) + '. An extension is recorded.' : '';
+      status.replaceChildren(element('strong','TEST subscription'),element('span',label));
+      if (extension) status.append(element('span',extension));
+      status.append(element('small','Invitation hosting is separate.'));
       show(status, true);
     }).catch(() => {
       if (request !== subscriptionRequest || state.user !== user) return;
