@@ -445,8 +445,8 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Enter a named time zone if you set a time.</p>
             <p class="studio-notice studio-error" id="owner-ceremony-error" role="alert" hidden></p>
             <p id="owner-ceremony-move-status" class="studio-small" role="status" aria-atomic="true"></p>
-            <ol id="owner-ceremony-list" class="studio-section-list"></ol>
             <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
+            <ol id="owner-ceremony-list" class="studio-section-list"></ol>
           </section>
           <section class="studio-card" id="formal-sections-panel" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
@@ -457,11 +457,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             </div>
             <p id="section-move-status" class="studio-small" role="status" aria-atomic="true"></p>
             <p id="section-copy-limit" class="studio-small" hidden>This draft has 32 sections. Delete a section to make room for a copy.</p>
-            <ol id="section-list" class="studio-section-list"></ol>
             <form class="studio-form studio-add-section" id="add-section">
               <label>Section type<select name="type"></select></label>
               <button class="studio-button" type="submit">Add section</button>
             </form>
+            <ol id="section-list" class="studio-section-list"></ol>
           </section>
           <section class="studio-card" id="formal-review-panel" aria-labelledby="formal-review-heading" hidden>
             <h2 id="formal-review-heading">Review formal invitation</h2>
