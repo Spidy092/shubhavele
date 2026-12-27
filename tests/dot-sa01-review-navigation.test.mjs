@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const atlasURL=new URL('../docs/phase0/design-wireframes/super-admin.html',import.meta.url);
+const conceptURL=new URL('../docs/phase0/design-wireframes/sa01-founder-onboarding-display-concept.html',import.meta.url);
+const atlas=readFileSync(atlasURL,'utf8'),concept=readFileSync(conceptURL,'utf8');
+const hrefs=html=>[...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(x=>x[1]);
+const once=(text,needle)=>assert.equal(text.split(needle).length-1,1,needle);
+test('SA01 review documents have descriptive local reciprocal links',()=>{
+ const cover=atlas.match(/<header class="cover">[\s\S]*?<\/header>/)?.[0]??'';
+ once(cover,'<p class="sa01-review-link"><a href="sa01-founder-onboarding-display-concept.html">Review-only SA01 founder onboarding concept</a></p>');
+ once(atlas,'<section id="mfa" class="screen">');
+ once(concept,'<p class="review-link"><a href="super-admin.html#mfa">Back to the Super Admin atlas: SA01 overview</a></p>');
+ assert.deepEqual(hrefs(cover),['sa01-founder-onboarding-display-concept.html']);
+ assert.deepEqual(hrefs(concept),['super-admin.html#mfa']);
+ assert.equal(new URL(hrefs(cover)[0],atlasURL).href,conceptURL.href);
+ assert.equal(new URL(hrefs(concept)[0],conceptURL).href,atlasURL.href+'#mfa');
+ assert.match(concept,/Not connected to the application; no account, setup or access is changed here/);
+ assert.doesNotMatch(concept,/<(?:script|form|button|input|iframe|img|audio|video)\b|\b(?:src|action|on\w+)\s*=|url\s*\(/i);
+ once(atlas,'.cover .sa01-review-link a{display:inline-block;min-height:44px;max-width:100%;padding:8px 0;overflow-wrap:anywhere}.cover .sa01-review-link a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}');
+ assert.match(concept,/\.review-link a \{[^}]*min-height: 44px;[^}]*overflow-wrap: anywhere;/);
+});
+test('cover review link leaves existing main skip and inventory sequence intact',()=>{
+ assert.equal(hrefs(atlas)[0],'#atlas-main');
+ const contents=atlas.match(/<nav class="contents">[\s\S]*?<\/nav>/)?.[0]??'';
+ assert.equal(hrefs(contents).length,23);
+ once(atlas,'<main id="atlas-main" tabindex="-1">');
+ const first='<div class="table" role="region" tabindex="0" aria-labelledby="sa04-customer-table-heading">';
+ const second='<div class="table" role="region" tabindex="0" aria-labelledby="sa06-studio-table-heading">';
+ const third='<a href="#sa11-conventional-heading">Conventional samples (20)</a>';
+ const start=atlas.indexOf('<main id="atlas-main"'),end=atlas.indexOf(third,start);
+ assert.ok(start>=0&&end>start);
+ assert.deepEqual([...atlas.slice(start,end+third.length).matchAll(/<div class="table"[^>]*>|<a\b[^>]*href="[^"]+"[^>]*>[^<]*<\/a>/g)].map(x=>x[0]),[first,second,third]);
+ assert.equal(hrefs(atlas.slice(start)).includes('sa01-founder-onboarding-display-concept.html'),false);
+});
