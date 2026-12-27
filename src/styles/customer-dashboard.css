@@ -1,0 +1,93 @@
+/* Ordinary Customer dashboard only. Preserve saved-list identity, picker and
+   server-selected eligibility. No editor/preview or shared card change. */
+#workspace .customer-saved .collection-heading > * { min-width: 0 }
+#workspace .customer-saved .collection-heading .studio-primary {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#workspace .customer-saved :is(#invite-list-refresh,#invite-reopen) {
+  min-height: 44px;
+  padding-block: .3rem;
+}
+#invite-list li:has(> button) { container-type: inline-size }
+#invite-list li > button { width: 100%; min-width: 0; text-align: start }
+#invite-list .draft-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+#invite-list .draft-action {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#invite-list li .studio-small { overflow-wrap: anywhere; word-break: normal }
+/* Preserve the approved wide hero while letting enlarged text occupy the card.
+   The artwork is decorative; its compact lower row never narrows title/actions. */
+@container (max-width: 20rem) {
+  #invite-list li > button {
+    min-height: 0;
+    padding: 1rem;
+    gap: .85rem;
+    align-items: start;
+  }
+  #invite-list li > button:has(img) { padding-right: 1rem }
+  #invite-list li button img {
+    position: static;
+    display: block;
+    width: 100%;
+    height: 3.5rem;
+    z-index: auto;
+    mask-image: none;
+    order: 3;
+    border-radius: .6rem;
+  }
+}
+/* Known and unknown artwork entries retain the exact available select option.
+   A failed image leaves a usable, distinctly selected text tile. */
+#customer-designs .customer-options button {
+  min-height: 44px;
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: .65rem;
+}
+#customer-designs .design-tile-label {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+#customer-designs .design-art-fallback:not([hidden]) {
+  display: grid;
+  place-items: center;
+  min-height: 4rem;
+  margin-bottom: .65rem;
+  padding: .5rem;
+  border: 1px solid #cdbec4;
+  border-radius: .8rem;
+  background: #f7f2f4;
+  color: #685959;
+  font-size: .85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#customer-designs .customer-options button[aria-pressed=true] {
+  outline: 2px solid #731f39;
+  outline-offset: 2px;
+}
+#customer-designs .design-filters button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  #customer-designs .customer-options {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr));
+  }
+}

@@ -7,6 +7,7 @@ import '../../styles/base.css';
 import '../../styles/save-date-account.css';
 import CustomerProof from '../../components/CustomerProof.astro';
 import '../../styles/customer-workspace.css';
+import '../../styles/customer-dashboard.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
 import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
 import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
@@ -312,23 +313,23 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <p class="studio-actions"><button type="button" class="studio-button" data-action="conflict-clear-retained">Clear kept text</button></p>
             </div>
             <p id="formal-editor-unavailable" class="studio-notice" role="status" hidden>This formal invitation is unavailable for editing here. Your saved draft has not been changed. Choose another invitation or check access again.</p>
+            <div class="customer-edit-actions" id="customer-edit-actions">
+              <div id="private-preview-controls">
+                <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
+                <p class="studio-actions" id="chapter-study-control" hidden><a id="chapter-study" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Try private storybook chapter settings</a></p>
+                <p id="private-preview-feedback" class="studio-small" hidden></p>
+              </div>
+              <div class="studio-actions"><button class="studio-button studio-primary" id="draft-save-primary" type="submit" form="draft-form">Save changes</button></div>
+            </div>
             <nav class="customer-jump" aria-label="Invitation tools">
               <a href="#invite-list-title">← My invitations</a>
               <a href="#customer-cover">Cover</a>
               <a href="#owner-ceremony-title">Ceremonies</a>
               <a href="#sections-title">Sections</a>
-              <a href="#sharing-title">Publish &amp; share</a>
+              <a href="#sharing-title">Sharing status</a>
             </nav>
             <CustomerProof />
             <form class="studio-form" id="draft-form">
-              <div class="customer-edit-actions">
-                <div id="private-preview-controls">
-                  <p class="studio-actions"><a class="studio-button" id="private-preview" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Open private preview</a></p>
-                  <p class="studio-actions" id="chapter-study-control" hidden><a id="chapter-study" href="#" target="_blank" rel="noopener noreferrer" aria-describedby="private-preview-feedback">Try private storybook chapter settings</a></p>
-                  <p id="private-preview-feedback" class="studio-small" hidden></p>
-                </div>
-                <div class="studio-actions"><button class="studio-button studio-primary" type="submit">Save changes</button></div>
-              </div>
               <label>Invitation title<input name="title" maxlength="160" placeholder="Our celebration" /></label>
               <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
               <label>Your invitation message<textarea name="description" maxlength="1400" rows="4"></textarea></label>
@@ -468,7 +469,8 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
           <section class="studio-card" id="formal-sharing-panel" aria-labelledby="sharing-title">
             <p id="formal-release-note" class="studio-small" hidden>Private editing and review only. Sharing, checkout and publishing are not available for this formal version.</p>
-            <h2 id="sharing-title">Share and publish</h2>
+            <h2 id="sharing-title" tabindex="-1">Share and publish</h2>
+            <p class="studio-actions"><a class="studio-button" href="#editor-title">Back to editing</a></p>
             <div class="studio-product-actions">
               <div id="formal-share-controls">
                 <h3>Shareable previews</h3>
