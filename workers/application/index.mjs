@@ -1,3 +1,4 @@
+import {boundCustomerSettings} from './customer-settings-binding.mjs';
 import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
@@ -945,7 +946,12 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
 }
 export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
-  try{return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},{readPolicy:adapter.customerPlanningReadPolicy},{readPolicy:adapter.eventRegistrationDraftReadPolicy});}
+  try{
+    const bound=boundCustomerSettings(env)?.appOptions;
+    return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},
+      {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
+      {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy});
+  }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
