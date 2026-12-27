@@ -61,7 +61,7 @@ export async function customerSettingsPage(request,env,identity,assurance){
    if(!again||['subject','sessionId','issuedAt','expiresAt'].some(k=>again[k]!==proof[k])||again.expiresAt<=Date.now())return deny();
    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
    <title>Customer settings</title><style>body{font:1rem/1.5 system-ui;margin:2rem auto;padding:0 1rem;max-width:48rem;color:#402132;background:#fffaf4}
-   form{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}
+   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}
    fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
    label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
    label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
