@@ -85,9 +85,13 @@ export async function customerSettingsAction(env,b,grantSql,json) {
     const result=await db.prepare(`INSERT INTO customer_policy_publications(kind,revision,payload,actor,operation,recorded_at)
       SELECT ?,?,?,?,?,? WHERE EXISTS (${grantSql})
       AND COALESCE((SELECT MAX(revision) FROM customer_policy_publications WHERE kind=?),0)=?
-      AND NOT EXISTS(SELECT 1 FROM customer_policy_publications WHERE operation=?)`)
-      .bind(b.group,revision+1,JSON.stringify(value),b.subject,b.operation,now,...scope,b.group,revision,b.operation).run();
-    if(!result.success||result.meta.changes!==1)return error('publication_not_committed',409);
+      AND NOT EXISTS(SELECT 1 FROM customer_policy_publications WHERE operation=?)
+      RETURNING kind,revision`)
+      .bind(b.group,revision+1,JSON.stringify(value),b.subject,b.operation,now,...scope,b.group,revision,b.operation).all();
+    // D1 changes includes the audit trigger. Only the inserted row is the acknowledgement.
+    if(!result.success)return error('settings_unavailable',503);
+    if(result.results?.length!==1||result.results[0].kind!==b.group||
+       result.results[0].revision!==revision+1)return error('publication_not_committed',409);
     return json({group:b.group,revision:revision+1},201);
   }catch{return error('settings_unavailable',503);}
 }
