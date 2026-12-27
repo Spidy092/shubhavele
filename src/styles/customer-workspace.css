@@ -275,14 +275,14 @@ body:has(#studio-main) { --paper: #faf9f8; --line: #e7e2e3; --muted: #655e63 }
 }
 #invite-list li button::before {
   content: "";
-  width: 26rem;
-  aspect-ratio: 1;
   position: absolute;
+  inset: 0;
   z-index: -2;
   opacity: .26;
-  top: -8rem;
-  left: 27%;
-  background: url('./customer-rosette.svg') center/contain no-repeat;
+  /* Bound the decorative box to the card; paint the same 26rem square at
+     27% of the card width and -8rem from the top. Background percentages
+     use the available space after image size, so add 27% of 26rem. */
+  background: url('./customer-rosette.svg') calc(27% + 7.02rem) -8rem / 26rem 26rem no-repeat;
 }
 #invite-list li button:not(:has(img)) { padding-right: 8% }
 #invite-list li button img {

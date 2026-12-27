@@ -3,9 +3,9 @@ import { templates } from '../templates/shared/catalogue';
 const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src]));
 ---
 <aside class="customer-proof" data-artwork={JSON.stringify(artwork)} aria-label="Draft wording" hidden>
-  <button type="button" aria-controls="customer-paper" aria-expanded="false">
+  <button type="button" aria-controls="customer-paper" aria-expanded="false" aria-labelledby="customer-proof-toggle-label">
     <img width="76" height="76" alt="" hidden />
-    <span>View draft wording</span>
+    <span id="customer-proof-toggle-label">View draft wording</span>
   </button>
   <div id="customer-paper">
     <p class="proof-label">Draft wording · Not the full invitation</p>
