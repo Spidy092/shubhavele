@@ -1708,6 +1708,8 @@ function addOwnerCeremony() {
 }
 function renderCover() {
   const has = Boolean(state.inv?.draft.coverImageAssetId);
+  const label=$('cover-file-label');
+  if(label)label.textContent=has ? 'Replace cover image' : 'Add cover image';
   $('cover-status').textContent = has ? 'Cover image attached.' : 'No cover image attached.';
   show($('cover-remove'), has);
 }
@@ -1875,19 +1877,25 @@ function renderSections({ resetUndo = false } = {}) {
           const item = element('li');
           const [label, alt] = labeledInput('Photo ' + (i + 1) + ' description', image.alt, { field: 'gallery-alt', limit: 240 });
           alt.dataset.index = String(i);
+          const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
+          help.id='section-alt-help-'+(index+1)+'-photo-'+(i+1);
+          alt.setAttribute('aria-describedby',help.id);
           const btn = sectionButton('Remove photo ' + (i + 1), 'gallery-remove', id);
           btn.dataset.index = String(i);
-          item.append(label, btn);
+          item.append(label, help, btn);
           gallery.append(item);
         }
         card.append(gallery);
       } else {
         const caption = element('p', sec.imageAssetId ? 'Image attached.' : 'No image attached.', 'studio-small');
-        const [alt] = labeledInput('Image description', sec.imageAlt, { field: 'imageAlt', limit: 240 });
-        card.append(caption, alt);
+        const [altLabel,alt] = labeledInput('Image description', sec.imageAlt, { field: 'imageAlt', limit: 240 });
+        const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
+        help.id='section-alt-help-'+(index+1);
+        alt.setAttribute('aria-describedby',help.id);
+        card.append(caption, altLabel, help);
         if (sec.imageAssetId) card.append(sectionButton('Remove section image', 'section-image-remove', id));
       }
-      const fileLabel = element('label', sec.type === 'gallery' ? 'Add photo' : 'Upload an image');
+      const fileLabel = element('label', sec.type === 'gallery' ? 'Add photo' : sec.imageAssetId ? 'Replace image' : 'Add an image');
       const file = element('input');
       file.type = 'file';
       file.accept = 'image/jpeg,image/png,image/webp';

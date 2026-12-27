@@ -346,10 +346,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <p id="map-link-error" class="studio-small studio-error" role="status" hidden></p>
               <fieldset class="studio-fieldset">
                 <legend id="customer-cover" tabindex="-1">Cover image</legend>
-                <label>Upload a cover image<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-upload-feedback" /></label>
+                <label><span id="cover-file-label">Upload a cover image</span><input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-upload-feedback" /></label>
                 <p class="studio-small" id="cover-upload-feedback" role="status" hidden></p>
                 <p class="studio-small" id="cover-status"></p>
-                <label>Image description<input name="coverImageAlt" maxlength="240" /></label>
+                <label>Image description<input name="coverImageAlt" maxlength="240" aria-describedby="cover-alt-help" /></label>
+                <p id="cover-alt-help" class="studio-small">Describe the image for guests who use a screen reader.</p>
                 <button class="studio-button" type="button" data-action="cover-remove" id="cover-remove" hidden>Remove cover image</button>
               </fieldset>
             </form>
