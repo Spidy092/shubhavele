@@ -193,6 +193,7 @@ function busy(target, job, { clearGlobalNotices = true } = {}) {
 function setAuthMode(mode, focus = true) {
   if (!['signin', 'signup', 'forgot', 'reset', 'verify', 'totp'].includes(mode)) mode = 'signin';
   state.mode = mode;
+  show($('customer-trial'), plainStudioEntry && mode === 'signin' && !state.user);
   const definitions = {
     signin: ['Sign in', 'Sign in to see and edit your invitations.', 'Sign in'],
     totp: ['Verify your sign-in', 'Enter the six-digit code displayed in your authenticator app. Your password has been checked; your sign-in is not complete yet.', 'Verify code'],
@@ -839,7 +840,7 @@ function renderInvites() {
   note.textContent=stale?(records.length?'Could not refresh saved invitations. Showing drafts already verified in this tab.':'Could not check saved invitations. Retry to load the list.'):
     moreError?'Could not check older drafts. Retry loading older drafts; previously checked drafts are still here.':
     loading?(inviteListStatus==='loading-more'?'Checking older saved drafts…':'Checking saved invitations…'):
-    current&&inviteListStatus==='ready'&&records.length?(records.length+' saved '+(records.length===1?'draft':'drafts')+' checked. '+(inviteListCursor?'More drafts are available. ':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service. ':'')+'Guest-link status is shown after opening a draft.'):'';
+    current&&inviteListStatus==='ready'&&records.length?(inviteListCursor?'More drafts are available.':!inviteListPaged&&records.length>=100?'Older drafts cannot be checked by this service.':''):'';
   show(note,Boolean(note.textContent));retry.hidden=!stale;retry.disabled=loading;
   more.hidden=!current||!inviteListCursor||stale;more.disabled=loading;more.textContent=moreError?'Retry loading older drafts':'Load older saved drafts';
   refresh.hidden=!current||inviteListStatus==='idle';refresh.disabled=loading;
@@ -850,7 +851,12 @@ function renderInvites() {
     const id=valueId(item);if(!id)continue;
     const li=element('li'),b=element('button',plain(item.title||item.draft?.title)||'Untitled invitation');
     b.type='button';b.dataset.action='open-invite';b.dataset.id=id;
+    const design = plain(item.templateId || item.draft?.templateId);
+    if (design) b.dataset.design = design;
     if(state.inv?.id===id)b.setAttribute('aria-current','true');
+    const edit=element('span','Edit invitation →','draft-action');
+    edit.setAttribute('aria-hidden','true');
+    b.append(edit);
     const v=inviteVersion(item),meta=element('p',v===null?'Saved version unavailable':'Saved draft version '+v,'studio-small');
     meta.id='invite-list-meta-'+list.childElementCount;b.setAttribute('aria-describedby',meta.id);
     li.append(b,meta);list.append(li);if(id===focusedId)restore=b;
@@ -1130,7 +1136,7 @@ async function createInvite(event) {
 function renderSavedDraftVersion(){
   let node=$('editor-draft-version');
   if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
-  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Editable working copy. Guest-link status is separate.';
+  const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Saving won’t publish changes.';
   show(node,Boolean(state.inv));
 }
 function renderEditor({ focus = false } = {}) {
@@ -1146,6 +1152,8 @@ function renderEditor({ focus = false } = {}) {
   const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
   const housewarming = t?.category === 'housewarming';
   const occasion = housewarming ? 'Housewarming' : t?.category === 'baby-shower' ? 'Baby shower' : '';
+  // Only ordinary drafts get the auxiliary wording proof.
+  $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   $('chosen-template').textContent = occasion ? name + ' · ' + occasion : name;
   const celebrationsLabel = $('draft-celebrants-label');
   if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
@@ -1166,7 +1174,10 @@ function renderEditor({ focus = false } = {}) {
   renderFormalAvailability();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
-  if (focus) $('editor-title').focus();
+  if (focus) {
+    $('editor-title').focus({ preventScroll: true });
+    $('editor').scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
 }
 function touch() {
   if (!state.inv || (formalCandidate()&&!formalAvailable())) return;
