@@ -86,6 +86,14 @@ export async function guestbook(r, db, { view, id }, p) {
     const guard = `EXISTS(SELECT 1 FROM (${live}) WHERE site=? AND owner=? AND generation=? AND revision=?)`;
     const valid = `${guard} AND EXISTS(SELECT 1 FROM gb_books WHERE ${scope} AND version=?)`;
     const check = () => [Date.now(), ...args.slice(0, 4), ...args, version];
+    // Public freshness marker, never authority. Keep internal IDs out of the DTO.
+    const noticeRef = async () => {
+      const bytes = new TextEncoder().encode(JSON.stringify([
+        "guestbook-notice-v1", id, ctx.generation, ctx.revision, p.ref, p.consent, version,
+      ]));
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+    };
     const conflict = () => reply(409);
     if (!post) {
       const state = owner
@@ -135,7 +143,7 @@ export async function guestbook(r, db, { view, id }, p) {
         return reply(404);
       const items = rows.results.slice(0, p.page);
       return reply(200, {
-        ...(owner ? { generation: ctx.generation } : {}),
+        ...(owner ? { generation: ctx.generation } : { noticeRef: await noticeRef() }),
         version,
         max: p.max,
         consent: p.consent,
@@ -163,7 +171,7 @@ export async function guestbook(r, db, { view, id }, p) {
     if (!owner) {
       const body = typeof b.body === "string" && b.body;
       if (
-        !only(["body", "consent"]) ||
+        !only(["body", "consent", "noticeRef"]) ||
         b.consent !== true ||
         !body ||
         !body.replace(/[\p{C}\p{Z}]/gu, "") ||
@@ -171,6 +179,7 @@ export async function guestbook(r, db, { view, id }, p) {
         [...body].length > p.max
       )
         return reply(400);
+      if (b.noticeRef !== await noticeRef()) return conflict();
       if ((await p.admit(r, ctx, b.key)) !== true) return reply(429);
       if (!(await authorized()) || (await p.ready()) !== true)
         return reply(404);
