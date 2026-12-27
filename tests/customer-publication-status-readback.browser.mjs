@@ -54,7 +54,7 @@ async function fixture(t) {
       return reply({error:'not_found'},404);
     }
     // No guest link, QR, media, font or external request is followed.
-    if(p!=='/app/'&&!['/app/formal-invitation-editor.js','/app/design-copy.js','/app/customer-planning.js','/app/customer-registration-drafts.js','/app/customer-registration-presentation.js','/app/customer-hosting-presentation.js'].includes(p)&&!/^\/app\/studio\.(?:js|css)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+    if(p!=='/app/'&&!['/app/formal-invitation-editor.js','/app/design-copy.js','/app/customer-planning.js','/app/customer-registration-drafts.js','/app/customer-registration-presentation.js','/app/customer-hosting-presentation.js','/app/customer-payment-presentation.js'].includes(p)&&!/^\/app\/studio\.(?:js|css)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
     const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
     assert.ok(file.startsWith(dist+sep));
     try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await readFile(file)});}
