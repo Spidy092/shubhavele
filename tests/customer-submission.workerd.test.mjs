@@ -157,6 +157,16 @@ test('Save client through native handler with fictional identity and simulated p
   verify=()=>({...proof(),subject:'other'});
   assert.equal((await save()).reason,'denied');
   verify=proof;
+  const malformed=()=>new Request(origin+'/api/super-admin/customer-policy',{
+    method:'POST',headers:{origin,'sec-fetch-site':'same-origin','x-policy-action':'save',
+      'content-type':'application/json'},body:'{'});
+  const anonymous=malformed();
+  assert.equal((await handlePolicySave(anonymous,env,()=>null,proof)).status,403);
+  assert.equal(anonymous.bodyUsed,false);
+  const unverified=malformed();
+  assert.equal((await handlePolicySave(unverified,env,user,()=>null)).status,403);
+  assert.equal(unverified.bodyUsed,false);
+  assert.equal((await handlePolicySave(malformed(),env,user,proof)).status,400);
   delete env.NATIVE_POLICY_SAVE;
   assert.equal((await save()).reason,'denied');
   assert.equal(calls,1);
