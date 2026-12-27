@@ -14,7 +14,7 @@ const guest=['/i/example-permalink/','/i/second-fictional/'];
 const user={id:'demo-user',name:'Example Host',email:'host@example.invalid',emailVerified:true};
 const draft=i=>({templateId:'classic-ivory',title:titles[i],sections:[]});
 const dto=i=>({id:ids[i],version:1,draft:draft(i)});
-const publication=i=>({state:'live',entitled:true,url:guest[i],liveGeneration:1,pending:null,qrAvailable:true});
+const publication=i=>({state:'live',entitled:true,publicId:guest[i].split('/')[2],publicPath:guest[i],url:guest[i],liveGeneration:1,pending:null,qrAvailable:true});
 const captureDir=process.env.CUSTOMER_PUBLICATION_CAPTURE_DIR;
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 
@@ -25,7 +25,7 @@ async function fixture(t) {
   const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   t.after(()=>context.close());
   const page=await context.newPage(),requests=[],writes=[],outside=[],pageErrors=[];
-  let failure=null,held=null;
+  let failure=null,held=null,publicationOverride=null;
   page.on('pageerror',error=>pageErrors.push(error.message));
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),p=url.pathname,method=req.method();
@@ -48,13 +48,13 @@ async function fixture(t) {
           if(i===0&&failure==='network')return route.abort('failed');
           if(i===0&&failure==='malformed')return reply({state:'not-a-real-state'});
           if(i===0&&failure!==null)return reply({error:'publication-status-unavailable'},failure);
-          return reply(publication(i));
+          return reply(i===0&&publicationOverride ? publicationOverride : publication(i));
         }
       }
       return reply({error:'not_found'},404);
     }
     // No guest link, QR, media, font or external request is followed.
-    if(p!=='/app/'&&p!=='/app/formal-invitation-editor.js'&&!/^\/app\/studio\.(?:js|css)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+    if(p!=='/app/'&&!['/app/formal-invitation-editor.js','/app/design-copy.js','/app/customer-planning.js','/app/customer-registration-drafts.js','/app/customer-registration-presentation.js','/app/customer-hosting-presentation.js'].includes(p)&&!/^\/app\/studio\.(?:js|css)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
     const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
     assert.ok(file.startsWith(dist+sep));
     try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await readFile(file)});}
@@ -74,7 +74,7 @@ async function fixture(t) {
     href:await (await last.isVisible()?last:current).getAttribute('href')
   });
   return {page,current,last,qr,publish,check,status,error,checkAgain,snapshot,requests,writes,outside,pageErrors,
-    fail:value=>{failure=value},hold:()=>{const h={started:deferred(),release:deferred()};held=h;return h}};
+    override:value=>{publicationOverride=value},fail:value=>{failure=value},hold:()=>{const h={started:deferred(),release:deferred()};held=h;return h}};
 }
 const known=(i=0)=>({current:true,lastKnown:false,qr:true,republish:true,status:'',error:'',href:origin+guest[i]});
 const heldExpected={current:false,lastKnown:true,qr:false,republish:false,
@@ -125,4 +125,26 @@ test('late failed read for prior selection does not change a newly confirmed fic
   await expect(f.check).toBeEnabled();
   assert.deepEqual(await f.snapshot(),known(1));
   assert.deepEqual(f.writes,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
+});
+
+test('manual link controls hold queued withdrawal and malformed or elapsed status without asserting new access',{timeout:90000},async t=>{
+ const f=await fixture(t),copy=f.page.locator('#publication-link [data-action=copy]'),viewOnly=f.page.getByRole('link',{name:'Open current guest link (view only)'});
+ await expect(copy).toHaveCount(1);
+ f.override({...publication(0),pending:{generation:2,kind:'tombstone',work_state:'queued'}});
+ await f.checkAgain();
+ await expect(viewOnly).toHaveAttribute('href',origin+guest[0]);
+ await expect(f.status).toContainText('take the invitation offline is pending');
+ await expect(f.page.locator('#publication-link')).toContainText('Do not share this link');
+ await expect(copy).toHaveCount(0);await expect(f.qr).toHaveCount(0);
+ for(const value of [{...publication(0),url:'/app/'},{...publication(0),state:'expired'},{...publication(0),hostingExpiresAt:Date.now()-1}]){
+  f.override(value);await f.checkAgain();
+  await expect(f.current).toHaveCount(0);await expect(viewOnly).toHaveCount(0);await expect(copy).toHaveCount(0);await expect(f.qr).toHaveCount(0);
+  await expect(f.status).toContainText('not confirmed');
+ }
+ f.override(publication(0));await f.checkAgain();await expect(f.current).toHaveAttribute('href',origin+guest[0]);await expect(copy).toHaveCount(1);
+ f.fail(503);await f.checkAgain();await expect(f.last).toHaveAttribute('href',origin+guest[0]);await expect(copy).toHaveCount(0);await expect(f.qr).toHaveCount(0);
+ f.fail(null);
+ await f.page.getByRole('button',{name:titles[1],exact:true}).click();
+ await expect(f.current).toHaveAttribute('href',origin+guest[1]);await expect(copy).toHaveCount(1);
+ assert.deepEqual(f.writes,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
 });
