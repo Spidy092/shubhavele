@@ -48,15 +48,20 @@ test('private submission through operator D1 and restricted Customer binding',as
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[
     {...base,name:'admin',bindings:owner,serviceBindings:{CUSTOMER_POLICY_ADMIN:'customer-admin'},
       modules:[{type:'ESModule',path:'fixture.mjs',contents:`
+        import {customerSettingsPage} from './workers/application/admin-customer-settings.mjs';
         import {handlePolicySave} from './workers/application/admin-policy-save.mjs';
         export default {async fetch(req,env){
           const now=Date.now();
+          if(req.method==='GET')return customerSettingsPage(req,env,
+            ()=>({id:'fiction',emailVerified:true}),
+            ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
           return handlePolicySave(new Request(env.APP_ORIGIN+'/api/super-admin/customer-policy',{
             method:'POST',headers:{origin:env.APP_ORIGIN,'content-type':'application/json',
               'sec-fetch-site':'same-origin','x-policy-action':'save'},body:await req.text()}),env,
             ()=>({id:'fiction',emailVerified:true}),
             ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
-        }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs'])]},
+        }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs',
+          'workers/application/admin-customer-settings.mjs','src/lib/admin-setting-form-state.mjs',...shared])]},
     {...base,name:'customer',bindings:{...bindings,AUTH_LOCAL_DEV:'true'},
       serviceBindings:{CUSTOMER_POLICY_SERVICE:'customer-service'},
       modules:[{type:'ESModule',path:'read.mjs',contents:`
@@ -105,6 +110,56 @@ test('private submission through operator D1 and restricted Customer binding',as
   assert.equal(ai.reason,'disabled');
   assert.equal((await write('registrationDraft',{enabled:false},1)).revision,2);
   assert.equal((await read())[1],null);
+  const pageResponse=await mf.dispatchFetch('https://localhost/admin/customer-settings/');
+  assert.equal(pageResponse.status,200);
+  assert.match(await pageResponse.text(),/data-policy="planning" data-revision="1"/);
+  if(process.env.POLICY_BROWSER_TEST==='1'){
+    const {chromium}=await import('playwright');
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+    t.after(()=>browser.close());
+    const page=await browser.newPage({serviceWorkers:'block'});
+    page.setDefaultTimeout(5000);
+    const origin='https://fiction.invalid';
+    await page.route('**/*',async route=>{
+      const req=route.request();
+      const url=new URL(req.url());
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname==='/admin-policy-save.mjs')return route.fulfill({
+        contentType:'text/javascript',body:await fs.readFile('public/admin-policy-save.mjs','utf8')});
+      if(!['/admin/customer-settings/','/api/super-admin/customer-policy'].includes(url.pathname))return route.abort();
+      const res=await mf.dispatchFetch('https://localhost'+url.pathname,
+        {method:req.method(),body:req.postData()??undefined});
+      await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+    });
+    await page.goto(origin+'/admin/customer-settings/');
+    const tasks=page.locator('[name="planning.tasks_enabled"]');
+    assert.equal(await tasks.inputValue(),'true');
+    await tasks.selectOption('false');
+    await page.getByRole('button',{name:'Save planning modules'}).click();
+    await page.getByText('Saved revision 2.',{exact:true}).waitFor();
+    assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
+    await page.reload();
+    assert.equal(await tasks.inputValue(),'false');
+    const suggestions=page.locator('[data-policy="suggestions"]');
+    await suggestions.locator('[name="ai.wording_enabled"]').selectOption('true');
+    await suggestions.getByRole('button').click();
+    await suggestions.getByText('Saved revision 2.',{exact:true}).waitFor();
+    assert.equal((await read())[2].reason,'policy-unavailable');
+    const registration=page.locator('[data-policy="registrationDraft"]');
+    for(const [key,v] of Object.entries(value)){
+      const field=registration.locator('[name="'+key+'"]');
+      if(typeof v==='number')await field.fill(String(v));
+      else await field.selectOption(String(v));
+    }
+    await registration.getByRole('button').click();
+    await registration.getByText('Saved revision 3.',{exact:true}).waitFor();
+    assert.equal((await read())[1].maxCapacity,10);
+    await tasks.selectOption('true');
+    assert.equal((await write('planning',plan,2)).ok,true);
+    await page.getByRole('button',{name:'Save planning modules'}).click();
+    await page.getByText(/Settings changed/).waitFor();
+    assert.equal(await tasks.inputValue(),'true');
+  }
 });
 
 test('no dispatch without current assurance, no false acknowledgement',async()=>{
