@@ -3,6 +3,7 @@
 // and OPERATOR_ACCESS service binding is attached. Zero dev bypasses or default passwords.
 // Preserves mandatory Cloudflare Access edge identity verification and email matching (70695d8).
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import {handlePolicySave} from './admin-policy-save.mjs';
 import { handleAuth, resolveNativeOperatorAssurance } from './auth.mjs';
 import { renderAdminEntry } from './admin-entry.mjs';
 import { renderNativeAdminDashboard } from './admin-dashboard.mjs';
@@ -323,6 +324,9 @@ async function handleNativeAdmin(request, env, resolveIdentity) {
   if (env.OPERATOR_TOTP_ENABLED !== 'true' || env.REQUIRE_CLOUDFLARE_ACCESS === 'true' ||
       env.APP_ORIGIN !== 'https://shubhavele.life' || env.APP_ENV !== 'production') {
     return unavailable('operator_mode_unavailable');
+  }
+  if (url.pathname === '/api/super-admin/customer-policy' && env.NATIVE_POLICY_SAVE === 'enabled') {
+    return handlePolicySave(request,env,resolveIdentity,resolveNativeOperatorAssurance);
   }
   const workbench=await handleNativeWorkbench(request,env,resolveIdentity);
   if(workbench)return workbench;
