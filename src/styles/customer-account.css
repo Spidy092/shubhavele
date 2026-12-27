@@ -1,0 +1,41 @@
+#studio-main #account {
+  --inset: clamp(1rem, 4vw, 2rem);
+  padding: 0 var(--inset) var(--inset);
+  overflow-wrap: anywhere;
+  color: #30222a;
+  box-shadow: 0 12px 36px #44132a0c;
+}
+#account .account-banner {
+  background: linear-gradient(105deg,#641934 15%,#64193444 80%), #641934 url('./customer-rosette.svg') no-repeat 88% center / 15rem;
+  color: white;
+  margin: 0 calc(-1 * var(--inset)) 1.5rem;
+  padding: var(--inset);
+  border-radius: 1rem 1rem 0 0;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+#studio-main #account-heading { color: white; font: 600 1.65rem/1.2 'DM Sans Variable', sans-serif; letter-spacing: -.035em }
+#account-email { margin: .3rem 0 0; color: #ffe6de }
+#account .account-banner > div { min-width: 0 }
+#account .account-banner button { background: white; color: #641934 }
+#account h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .85rem }
+#account h3 small { font: 700 .75rem/1.6 sans-serif; letter-spacing: .08em; background: #f4e8d5; color: #67441e; padding: .1rem .5rem; border-radius: .35rem }
+#account-orders { list-style: none; padding: 0; margin: 0; color: #66565d; line-height: 1.55 }
+#account-orders li { border-top: 1px solid #eadfdf; padding: 1rem 0 }
+#account-orders .order-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; font-size: 1.1rem; color: #30222a }
+#account-orders small { display: block; margin-top: .55rem; font-size: .83rem }
+#account .payment-state { display: inline-block; border-radius: 1rem; padding: .15rem .7rem; margin: .55rem 0; background: #fff1d8; color: #744219; font-weight: 650 }
+#account .confirmed { background: #def2e8; color: #18513d }
+#subscription-status { padding: 1rem; background: #faf5f2; border-radius: .7rem; font-size: .95rem }
+#account summary { padding: .8rem 0; color: #731f39; cursor: pointer; font-weight: 650 }
+#account summary:focus-visible, #account .account-banner button:focus-visible { outline: 3px solid #b47924; outline-offset: 3px }
+#studio-main #account .studio-button, #guest-workspace .guest-resume .studio-button { white-space: normal; max-width: 100%; min-height: 44px }
+#guest-workspace .guest-resume { background: #fcf2ef; border: 0; border-radius: 1rem; padding: 1.1rem; overflow-wrap: anywhere }
+.guest-resume h3 span:last-child, .guest-resume:has(#guest-saved-link:not([hidden])) h3 span:first-child { display: none }
+.guest-resume:has(#guest-saved-link:not([hidden])) h3 span:last-child { display: inline }
+#guest-workspace .guest-resume:has(#guest-saved-link:not([hidden])) { background: #edf7f1 }
+#guest-workspace #guest-saved-link { background: #19513d; color: white; border-color: #19513d }
+#account #orders-message:not(:empty) { margin: .8rem 0 .55rem }
+#subscription-status strong, #subscription-status span { display: block }
+#subscription-status strong { color: #641934; margin-bottom: .3rem }
+#subscription-status small { display: block; margin-top: .5rem; font-size: .9rem }
