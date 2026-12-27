@@ -69,7 +69,7 @@ test('actual published local settings reach Customer planning and disabled regis
  const clickPost=async button=>{const wait=page.waitForResponse(r=>new URL(r.url()).pathname===task&&r.request().method()==='POST');await button.click();return (await wait).status();};
  active=missing;await ready();await expect(panel).toBeHidden();await expect(registrationPanel).toBeHidden();
  active=off;await ready();await expect(panel).toBeHidden();await expect(registrationPanel).toBeHidden();
- active=on;await ready();await expect(panel).toBeVisible();await tasks.click();await expect(l('customer-planning-detail')).toBeVisible();assert.equal(reads.at(-1).result.limits.labelLimit,80);
+ active=on;await ready();await expect(panel).toBeVisible();await tasks.click();await expect(l('customer-planning-detail')).toBeVisible();await expect(l('customer-planning-select')).toBeVisible();await expect(l('customer-planning-select')).toBeEnabled();assert.equal(reads.at(-1).result.limits.labelLimit,80);
  assert.equal(await clickPost(l('customer-planning-select')),200);await l('customer-planning-add').click();await items.first().locator('input[type="text"]').fill('Fictional saved task');assert.equal(await clickPost(save),200);
  const saved=await row();await expect(items.first().locator('input[type="text"]')).toHaveValue('Fictional saved task');
  await items.first().locator('input[type="text"]').fill('Fictional staged task');
