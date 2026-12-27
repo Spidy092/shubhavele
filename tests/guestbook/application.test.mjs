@@ -285,7 +285,7 @@ export default {fetch(r,env,ctx){
     );
     const body = "  ಶುಭಾಶಯಗಳು\nबधाई हो!   ";
     assert.equal(
-      (await book(card, { body, consent: true, version: 1 })).status,
+      (await book(card, { body, consent: true, version: 1, noticeRef: (await book(card)).noticeRef })).status,
       202,
     );
     assert.deepEqual((await book(card)).items, []);
