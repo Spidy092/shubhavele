@@ -1,3 +1,4 @@
+import { enrollmentStep } from './fixtures/operator-enrollment-step.mjs';
 // Native D1 and Better Auth browser coverage; all identities and authenticator material are disposable fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,7 +72,9 @@ test('native Admin entry states, private setup and permission boundaries in actu
  const en=await request(ownerJar,'/api/auth/two-factor/enable',{password,enrollmentKey:key});assert.equal(en.status,200);const setup=await en.json();
  const totp=createOTP(base32.decode(new URL(setup.totpURI).searchParams.get('secret')));
  await render(ownerJar,390,'Finish authenticator setup.','/app/operator-mfa/');
- assert.equal((await request(ownerJar,'/api/auth/two-factor/verify-totp',{code:await totp.hotp(Math.floor(Date.now()/30000)-1),trustDevice:false})).status,200);
+ const enrollmentWindow=await enrollmentStep(totp);
+ assert.equal((await request(ownerJar,'/api/auth/two-factor/verify-totp',{code:enrollmentWindow.code,trustDevice:false})).status,200);
+ await enrollmentWindow.waitForLogin();
  await render(ownerJar,390,'Verify your sign-in.','/app/operator-mfa/');
  assert.equal((await request(ownerJar,'/api/auth/sign-out',{})).status,200);ownerJar.clear();
  const challenge=await login(ownerJar,owner);assert.equal(challenge.status,200);assert.equal((await challenge.json()).twoFactorRedirect,true);

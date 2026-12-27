@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -101,6 +101,9 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await ctx.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
     if(u.origin!==origin){outside.push(u.origin);return route.abort();}
+    // The V4 regression examines only stored fictional metadata and public HTML.
+    // No browser image or media retrieval, including private upload URLs.
+    if(navigation&&['image','media'].includes(req.resourceType()))return route.abort();
     if(u.pathname.startsWith('/api/')||u.pathname.startsWith('/preview/')){
       const h={'cookie':cookie,origin};const type=req.headers()['content-type'];if(type)h['content-type']=type;
       const response=await appWorker.fetch(req.url(),{method:req.method(),headers:h,body:req.postDataBuffer()||undefined,redirect:'manual'});
@@ -111,6 +114,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
     return route.fulfill({path:p});
   });
   await page.goto(origin+'/app/?invitation='+blank.id);
+  if(navigation)assert.equal(await page.getByText('Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.',{exact:true}).count(),1);
   const sections=page.locator('#section-list > [data-section]');
   const card=id=>sections.locator('xpath=self::*[@data-section="'+id+'"]');
   await card('opening-note').getByRole('button',{name:/^Duplicate section/}).press('Enter');
@@ -122,6 +126,26 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await card(copy).locator('[data-field="title"]').fill('Family-only message');
   await card(copy).locator('[data-field="text"]').fill('Private text of our working copy');
   await card(gallery).locator('[data-field="title"]').fill('Private family album');
+  let hiddenAsset,hiddenAssetKey,hiddenAssetUrl,originalAssetKey,assets,publications;
+  if(navigation){
+    // Independently generated, distinct valid red 1×1 PNG, not a real photograph.
+    await card(gallery).getByRole('button',{name:'Remove photo 1',exact:true}).click();
+    await card(gallery).getByLabel('Photo 1 description').waitFor({state:'detached'});
+    await card(gallery).getByLabel('Add photo').setInputFiles({name:'fictional-hidden-pixel.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64')});
+    await card(gallery).getByLabel('Photo 1 description').waitFor({state:'visible'});
+    hiddenAsset=await db.prepare('SELECT id,sha256,storage_key,bytes,width,height FROM media WHERE invitation_id=? AND id<>?').bind(blank.id,uploaded.id).first();
+    assert.ok(hiddenAsset);
+    assert.notEqual(hiddenAsset.id,uploaded.id);
+    assert.equal(hiddenAsset.width,1);assert.equal(hiddenAsset.height,1);
+    const original=await db.prepare('SELECT sha256,storage_key FROM media WHERE id=?').bind(uploaded.id).first();
+    assert.notEqual(hiddenAsset.sha256,original.sha256);
+    originalAssetKey='customers/'+blank.id+'/'+original.sha256+'.'+original.storage_key.split('.').at(-1);
+    hiddenAssetKey='customers/'+blank.id+'/'+hiddenAsset.sha256+'.png';
+    hiddenAssetUrl='https://assets.example.test/'+hiddenAssetKey;
+    assets=await runtime.getR2Bucket('PUBLIC_ASSETS','app-fixture');
+    publications=await runtime.getR2Bucket('PUBLISHED_HTML','guest-fixture');
+    assert.equal(await assets.head(hiddenAssetKey),null);
+  }
   await card(gallery).getByLabel('Photo 1 description').fill('Private family photo caption');
   const save=async()=>{await page.getByRole('button',{name:'Save changes',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#save-state')?.textContent==='Saved');};
@@ -130,7 +154,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   assert.deepEqual(draft.sections.map(x=>x.id),ids);
   for(const [index,orig] of [[0,0],[2,1]])assert.deepEqual(draft.sections[index],saved.draft.sections[orig]);
   assert.equal(draft.sections[1].enabled,false);assert.equal(draft.sections[3].enabled,false);
-  assert.equal(draft.sections[3].images[0].assetId,uploaded.id);
+  assert.equal(draft.sections[3].images[0].assetId,navigation?hiddenAsset.id:uploaded.id);
   assert.equal(draft.sections[3].images[0].alt,'Private family photo caption');
   await page.reload();await card(copy).getByLabel('Show this section').waitFor();
   const priv=async()=>(await appWorker.fetch(origin+'/preview/'+blank.id+'/',{headers:{cookie}})).text();
@@ -147,6 +171,35 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   const link=publication.publicPath;assert.ok(link?.startsWith('/i/'));
   const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);return {html:await r.text(),etag:r.headers.get('etag')};};
   const publicA=await guest();hidden(publicA.html);
+  const pubId=link.split('/')[2];
+  const liveKey='live/'+pubId+'/index.html';
+  const history=async generation=>publications.get('history/'+pubId+'/'+generation+'/index.html');
+  const assetMetadata=object=>({key:object.key,size:object.size,etag:object.etag,httpMetadata:object.httpMetadata,customMetadata:object.customMetadata});
+  const omitHiddenAsset=markup=>{for(const value of [hiddenAsset.id,hiddenAsset.sha256,hiddenAssetKey,hiddenAssetUrl])assert.ok(!markup.includes(value),'hidden-only asset reference '+value);};
+  const exactAssetKeys=async expected=>{
+    const listed=await assets.list({prefix:'customers/'+blank.id+'/'});
+    assert.deepEqual(listed.objects.map(item=>item.key).sort(),[...expected].sort());
+  };
+  const checkLive=async markup=>{
+    const object=await publications.head(liveKey);assert.ok(object);
+    assert.equal(object.key,liveKey);
+    assert.equal(object.customMetadata.publicId,pubId);
+    assert.equal(object.customMetadata.kind,'live');
+    assert.equal(object.customMetadata.sha256,createHash('sha256').update(markup).digest('hex'));
+    assert.ok(object.customMetadata.generation);
+    return object;
+  };
+  let generationA,historyA;
+  if(navigation){
+    omitHiddenAsset(publicA.html);
+    assert.equal(await assets.head(hiddenAssetKey),null);
+    await exactAssetKeys([originalAssetKey]);
+    const liveA=await checkLive(publicA.html);generationA=liveA.customMetadata.generation;
+    omitHiddenAsset(JSON.stringify(liveA.customMetadata));
+    const archivedA=await history(generationA);assert.ok(archivedA);historyA=await archivedA.text();
+    assert.equal(historyA,publicA.html);omitHiddenAsset(historyA);
+    assert.ok(!JSON.stringify(publication).includes(hiddenAssetUrl));
+  }
   const anchors=html=>page.evaluate(markup=>{
     const doc=new DOMParser().parseFromString(markup,'text/html');
     const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);
@@ -160,6 +213,11 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   for(const id of [copy,gallery])await card(id).getByLabel('Show this section').check();
   await save();
   const privateB=await priv();assert.ok(privateB.includes('Private family photo caption'));
+  if(navigation){
+    const shown=await readDraft();
+    assert.deepEqual(shown.sections[3],{...draft.sections[3],enabled:true});
+    assert.equal(await assets.head(hiddenAssetKey),null);
+  }
   assert.deepEqual(await guest(),publicA,'saving does not publish');
   await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates'},cookie),202);
   await promote();
@@ -172,5 +230,41 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   if(navigation)for(const id of ids)assert.ok(B.ids.includes('guest-section-'+id),id);
   t.diagnostic('Visible-section anchors linked by the served guest page: '+linked.length+'/'+ids.length);
   assert.ok(publicB.html.includes('Private text of our working copy'));assert.ok(publicB.html.includes('Private family photo caption'));
+  if(navigation){
+    assert.ok(publicB.html.includes(hiddenAssetUrl));
+    assert.equal((await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
+    const exposed=await assets.head(hiddenAssetKey);assert.ok(exposed);
+    assert.equal(exposed.customMetadata.sha256,hiddenAsset.sha256);assert.equal(exposed.size,hiddenAsset.bytes);
+    await exactAssetKeys([originalAssetKey,hiddenAssetKey]);
+    const priorAsset=assetMetadata(exposed);
+    const liveB=await checkLive(publicB.html);
+    const generationB=liveB.customMetadata.generation;assert.notEqual(generationB,generationA);
+    const archivedB=await history(generationB);assert.ok(archivedB);assert.equal(await archivedB.text(),publicB.html);
+    // Hide the same two copies again; retained private values do not imply erasure of earlier shared assets.
+    for(const id of [copy,gallery])await card(id).getByLabel('Show this section').uncheck();
+    await save();
+    assert.deepEqual((await readDraft()).sections,draft.sections);
+    assert.deepEqual(await guest(),publicB,'hiding in draft alone does not publish');
+    await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates-again'},cookie),202);
+    await promote();
+    const publicC=await guest();assert.notEqual(publicC.etag,publicB.etag);hidden(publicC.html);omitHiddenAsset(publicC.html);
+    const C=await anchors(publicC.html);
+    for(const id of [copy,gallery])for(const target of ['section-'+id,'guest-section-'+id]){
+      assert.ok(!C.ids.includes(target));assert.ok(!C.links.includes(target));
+    }
+    for(const target of C.links)assert.ok(C.ids.includes(target),target);
+    assert.equal((await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
+    const liveC=await checkLive(publicC.html);
+    const generationC=liveC.customMetadata.generation;
+    assert.notEqual(generationC,generationA);assert.notEqual(generationC,generationB);
+    omitHiddenAsset(JSON.stringify(liveC.customMetadata));
+    const archivedC=await history(generationC);assert.ok(archivedC);
+    assert.equal(await archivedC.text(),publicC.html);omitHiddenAsset(publicC.html);
+    assert.equal(await (await history(generationA)).text(),historyA);
+    assert.equal(await (await history(generationB)).text(),publicB.html);
+    assert.deepEqual(assetMetadata(await assets.head(hiddenAssetKey)),priorAsset,'already released asset remains immutable; hiding is not revocation');
+    await exactAssetKeys([originalAssetKey,hiddenAssetKey]);
+    t.diagnostic('V4 hidden-only asset excluded from current guest HTML and newly published asset keys; prior released object remained unchanged.');
+  }
   assert.deepEqual(pageErrors,[]);assert.deepEqual(outside,[]);
 });

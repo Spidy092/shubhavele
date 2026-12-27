@@ -12,10 +12,14 @@ const toggle = (enabled = true, version = 0) => ({
   generation: 1,
   key: key(),
 });
+const fixtureRef = (id, notice) => createHash("sha256").update(JSON.stringify([
+  "guestbook-notice-v1", id, 1, "r1", "DEMO-01", notice, 1,
+])).digest("hex");
 const submit = (body = "ಶುಭಾಶಯಗಳು • बधाई ❤️") => ({
   key: key(),
   version: 1,
   consent: true,
+  noticeRef: fixtureRef("card-a", "Test only · I agree to share this fictional message after review."),
   body,
 });
 const act = (item, state = "approved") => ({
@@ -101,6 +105,7 @@ test("exact transitions, audit, stable public pages and restore barrier", async 
     "items",
     "max",
     "next",
+    "noticeRef",
     "status",
     "version",
   ]);
@@ -149,6 +154,9 @@ test("ownership revocation, unavailable, republished, expired and withdrawn", as
   assert.equal((await call(guest)).status, 404);
   assert.equal((await call(owner, { ...toggle(), generation: 2 })).status, 200);
   assert.deepEqual((await call(owner)).items, []);
+  assert.equal((await call(guest, submit())).status, 409);
+  const fresh = await call(guest);
+  assert.equal((await call(guest, { ...submit(), version: fresh.version, noticeRef: fresh.noticeRef })).status, 202);
   for (const change of [
     "expires_at=1",
     "kind='tombstone',revision_id=NULL,expires_at=NULL",
@@ -474,7 +482,7 @@ test("#47 dedicated access D1 gates both methods and revokes a real scoped sessi
     const r = new Request(origin + path, {
       method: post ? "POST" : "GET",
       headers: { cookie: auth, origin, "content-type": "application/json" },
-      body: post ? JSON.stringify(submit()) : undefined,
+      body: post ? JSON.stringify({ ...submit(), noticeRef: fixtureRef(id, "Test") }) : undefined,
     });
     return (
       await routeGuestbook(r, db, "guest", {

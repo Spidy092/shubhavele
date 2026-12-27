@@ -130,11 +130,17 @@ for (const width of [320, 390]) {
       const elements = [...document.querySelectorAll<HTMLElement>('#invite-list button, #invite-list .draft-title, #invite-list .draft-action, #customer-designs .customer-options button, #create-submit')];
       return { root: parseFloat(getComputedStyle(document.documentElement).fontSize), document: document.documentElement.scrollWidth,
         overflowed: elements.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1).map(e => e.className),
+        overflowDetails: elements.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1).map(e => {
+          const r = e.getBoundingClientRect();
+          return { id: e.id, tag: e.tagName, className: e.className, text: (e.textContent || '').trim(),
+            bounds: { x: r.x, y: r.y, width: r.width, height: r.height, left: r.left, right: r.right },
+            scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, viewport: { width: innerWidth, height: innerHeight } };
+        }),
         small: elements.filter(e => e.matches('button') && e.getBoundingClientRect().height < 44).map(e => e.className) };
     });
     expect(geometry.root).toBe(32);
     expect(geometry.document).toBeLessThanOrEqual(width);
-    expect(geometry.overflowed).toEqual([]);
+    expect(geometry.overflowed, JSON.stringify(geometry.overflowDetails, null, 2)).toEqual([]);
     expect(geometry.small).toEqual([]);
     expect(outside).toEqual([]);
     expect(errors).toEqual([]);

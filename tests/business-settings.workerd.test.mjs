@@ -201,3 +201,33 @@ test('business settings ledger enforces owner decisions, hard locks, scopes, imm
   await DB.prepare('UPDATE operator_subjects SET active = 0, revoked_at = ? WHERE subject = ?').bind(Date.now(), OWNER).run();
   assert.equal((await call({ ...proof(), action: 'list' })).status, 403);
 });
+
+test('Customer publication acknowledges the inserted revision despite the D1 audit trigger', async t => {
+  const { DB, env, proof } = await setup(t);
+  await execSqlFile(DB, 'workers/operator-access/optional-migrations/customer-publication/0001.sql');
+  const { default: admin } = await import('../workers/operator-access/settings/customer-admin.mjs');
+  const { default: service } = await import('../workers/operator-access/settings/customer-service.mjs');
+  const local = { ...env, APP_ENV: 'development', CUSTOMER_POLICY_PUBLICATION: 'enabled' };
+  const group = 'suggestions', operation = opId();
+  const value = { 'ai.wording_enabled': true, 'ai.translation_enabled': false, 'ai.design_enabled': false };
+  const publish = (expectedRevision, id = operation) => admin.fetch(
+    new Request('https://operator.internal/business-settings', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...proof(), action: 'publishCustomerPolicy', group, expectedRevision, operation: id, value })
+    }), local);
+  const ack = await publish(0);
+  assert.equal(ack.status, 201);
+  assert.deepEqual(await ack.json(), { group, revision: 1 });
+  assert.equal((await publish(0)).status, 409);
+  assert.equal((await publish(1)).status, 409);
+  const rows = await DB.prepare('SELECT kind,revision FROM customer_policy_publications').all();
+  assert.deepEqual(rows.results, [{ kind: group, revision: 1 }]);
+  const audit = await DB.prepare("SELECT count(*) n FROM operator_audit_log WHERE reason='customer_policy:suggestions:1'").first();
+  assert.equal(audit.n, 1);
+  const published = await service.fetch(new Request('https://publication.internal/suggestions'), local);
+  assert.equal(published.status, 200);
+  assert.equal((await published.json()).rows.find(row=>row.key==='ai.wording_enabled').value, true);
+  await DB.prepare("CREATE TRIGGER reject_publication_audit BEFORE INSERT ON operator_audit_log WHEN NEW.reason LIKE 'customer_policy:%' BEGIN SELECT RAISE(ABORT,'fixture'); END;").run();
+  assert.equal((await publish(1, opId())).status, 503);
+  assert.equal((await DB.prepare('SELECT MAX(revision) AS n FROM customer_policy_publications').first()).n, 1);
+});

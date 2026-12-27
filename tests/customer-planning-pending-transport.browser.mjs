@@ -68,7 +68,7 @@ async function fixture(t,{marker=true,cached=false,width=390}={}){
    }
    unexpected.push(method+' '+p);return reply({},404);
   }
-  if(method!=='GET'||(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|razorpay-test-checkout\.js|design-copy\.js|customer-planning\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p)))return route.abort();
+  if(method!=='GET'||(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|razorpay-test-checkout\.js|design-copy\.js|customer-planning\.js|customer-registration-drafts\.js|customer-registration-presentation\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p)))return route.abort();
   const base=cached&&p==='/app/'?oldDist:dist;let file=resolve(base,'.'+p);
   if(!file.startsWith(base+sep))return route.abort();
   try{if((await stat(file)).isDirectory())file=resolve(file,'index.html');return route.fulfill({contentType:mime[extname(file)],body:await readFile(file)});}catch{return route.abort();}

@@ -94,11 +94,13 @@ export function mountGuestbook(
         content.replaceChildren();
         return request(undefined, owner ? t.saved : t.received);
       }
-      if (revision !== data.version) {
+      if (!owner && !/^[a-f0-9]{64}$/.test(data.noticeRef)) throw Error();
+      const current = owner ? data.version : data.noticeRef;
+      if (revision !== current) {
         if (revision !== undefined) reset();
         accepted = false;
         key = crypto.randomUUID();
-        revision = data.version;
+        revision = current;
       }
       status.textContent = notice;
       render(data);
@@ -174,7 +176,7 @@ export function mountGuestbook(
           (!draft.trim() || accepted ? field : box).focus();
           return;
         }
-        request({ body: draft, key, consent: accepted, version: d.version });
+        request({ body: draft, key, consent: accepted, version: d.version, noticeRef: d.noticeRef });
       };
     }
     const row = add(content, "div", "", "gb-row");

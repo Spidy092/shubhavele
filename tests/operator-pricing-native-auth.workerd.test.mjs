@@ -1,3 +1,4 @@
+import { enrollmentStep } from './fixtures/operator-enrollment-step.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -38,7 +39,9 @@ test('actual Better Auth password and authenticator receipt can authorize same-D
  assert.equal((await browse()).status,403); // password session is not native assurance
  const enrollment=await auth('two-factor/enable',{password,enrollmentKey});assert.equal(enrollment.status,200);
  const otp=createOTP(base32.decode(new URL(enrollment.data.totpURI).searchParams.get('secret')));
- assert.equal((await auth('two-factor/verify-totp',{code:await otp.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
+ const enrollmentWindow=await enrollmentStep(otp);
+ assert.equal((await auth('two-factor/verify-totp',{code:enrollmentWindow.code})).status,200);
+ await enrollmentWindow.waitForLogin();
  await auth('sign-out',{});jar.clear();
  assert.equal((await login()).data.twoFactorRedirect,true);
  assert.equal((await auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
