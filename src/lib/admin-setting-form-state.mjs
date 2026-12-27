@@ -1,0 +1,9 @@
+// Local presentation only; supplied simple primitives, not trusted policy or configuration.
+// Call transition helpers with a state returned by this module. No I/O or save action.
+function isPrimitive(value){return value===undefined||typeof value==='string'||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value));}
+function feedback(kind,value){if(value===undefined)return 'missing';if(kind==='text'&&typeof value==='string')return 'none';if(kind==='boolean'&&typeof value==='boolean')return 'none';if(kind==='number'&&typeof value==='number'&&Number.isFinite(value))return 'none';return 'expected-'+kind;}
+function snapshot(state,draft,validation,notice){return Object.freeze({kind:state.kind,source:state.source,sourceStatus:state.sourceStatus,draft,dirty:!Object.is(draft,state.source),validation,notice});}
+export function createLocalFormField(kind,source){if(!['text','boolean','number'].includes(kind))throw new RangeError('Unsupported local field kind');const supported=isPrimitive(source),display=supported?source:undefined;const validation=supported?feedback(kind,display):'unsupported-source';const sourceStatus=!supported?'unsupported':display===undefined?'missing':validation==='none'?'matching-kind':'wrong-kind';return snapshot({kind,source:display,sourceStatus},display,validation,'none');}
+export function editLocalFormField(state,draft){if(!isPrimitive(draft))return snapshot(state,state.draft,'unsupported-draft',state.notice);return snapshot(state,draft,feedback(state.kind,draft),state.notice);}
+export function cancelLocalFormField(state){return snapshot(state,state.source,state.sourceStatus==='unsupported'?'unsupported-source':feedback(state.kind,state.source),'none');}
+export function reportLocalFormOutcome(state,outcome){if(!['failure','conflict','clear'].includes(outcome))throw new RangeError('Unsupported local outcome');return snapshot(state,state.draft,state.validation,outcome==='clear'?'none':outcome);}
