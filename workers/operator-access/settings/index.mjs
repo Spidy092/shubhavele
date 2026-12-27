@@ -121,7 +121,7 @@ export async function handleBusinessSettings(request, env, {publicationOnly=fals
   }
 
   const kind = b.action;
-  if (publicationOnly && env.APP_ENV === 'development' && env.CUSTOMER_POLICY_PUBLICATION === 'enabled' &&
+  if (publicationOnly && (env.APP_ENV === 'development' || (env.APP_ENV === 'production' && env.NATIVE_POLICY_SAVE === 'enabled')) && env.CUSTOMER_POLICY_PUBLICATION === 'enabled' &&
       (kind === 'publishCustomerPolicy' || kind === 'readCustomerPolicy')) {
     return customerSettingsAction(env,b,grantSql,json);
   }
