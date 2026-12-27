@@ -1,15 +1,40 @@
-/* Native app-side Save-the-Date entry; ordinary invitation layout remains unchanged. */
-#save-date-account .save-date-template-grid{list-style:none;padding:0;margin:14px 0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#save-date-account .save-date-template-grid li{min-width:0}
-#save-date-account .save-date-design{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%;border:1px solid #b69da2;border-radius:8px;padding:7px;color:#583240;background:#fffaf1;text-decoration:none}
-#save-date-account .save-date-design:focus-visible{outline:3px solid #733e50;outline-offset:3px}
-#save-date-account .save-date-design img{display:block;width:100%;height:124px;object-fit:cover;object-position:center 46%;border-radius:4px;background:#e6d8d0}
-#save-date-account .save-date-design span{min-height:38px;display:flex;align-items:center;font-size:.84rem;font-weight:700;line-height:1.32;overflow-wrap:anywhere}
-#save-date-account .save-date-saved-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
-#save-date-account .save-date-saved-list li{display:block}
-#save-date-account .save-date-saved-list a{display:block;min-height:44px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:left;width:100%}
-#save-date-account .save-date-saved-list p{margin:4px 0 0}
-#save-date-account h3{margin-top:8px}
-@media(max-width:390px){#save-date-account .save-date-design img{height:116px}}
-@media(min-width:900px){#save-date-account .save-date-design img{height:94px}}
-
+/* Customer account Save-the-Date collection only. Preserve the existing native
+   capability, saved links, design IDs and artwork error fallback. */
+#save-date-account { min-width:0; overflow-wrap:anywhere }
+#save-date-account h3 { margin:1rem 0 .5rem; line-height:1.3 }
+#save-date-account .save-date-template-grid {
+  list-style:none; padding:0; margin:.75rem 0 0; display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:.75rem;
+}
+#save-date-account .save-date-template-grid li,
+#save-date-account .save-date-saved-list li { min-width:0 }
+#save-date-account .save-date-design {
+  display:flex; flex-direction:column; justify-content:center; gap:.5rem;
+  min-width:0; min-height:44px; height:100%; box-sizing:border-box;
+  border:1px solid #b69da2; border-radius:.75rem; padding:.5rem;
+  color:#583240; background:#fffaf1; text-decoration:none;
+}
+#save-date-account .save-date-design:focus-visible { outline:3px solid #733e50; outline-offset:3px }
+#save-date-account .save-date-design img {
+  display:block; width:100%; height:auto; aspect-ratio:4/5; max-height:9rem;
+  object-fit:contain; border-radius:.5rem; background:#e6d8d0;
+}
+#save-date-account .save-date-design span {
+  display:block; min-width:0; font-size:.94rem; font-weight:700;
+  line-height:1.4; overflow-wrap:anywhere; word-break:normal;
+}
+#save-date-account .save-date-saved-list {
+  list-style:none; padding:0; margin:.75rem 0; display:grid; gap:.75rem;
+}
+#save-date-account .save-date-saved-list li {
+  border:1px solid #e3d8d4; border-radius:.75rem; padding:.65rem;
+  background:#fffcf9;
+}
+#save-date-account .save-date-saved-list a,
+#save-date-account [data-save-date-retry] {
+  box-sizing:border-box; width:100%; min-height:44px; min-width:0;
+  max-width:100%; line-height:1.4; white-space:normal;
+  overflow-wrap:anywhere; word-break:normal; text-align:start;
+}
+#save-date-account .save-date-saved-list a { display:block; font-weight:650 }
+#save-date-account .save-date-saved-list p { margin:.4rem .5rem 0; overflow-wrap:anywhere }
