@@ -8,7 +8,7 @@ export function boundCustomerSettings(env) {
     async readPublished({group}) {
       if(!['planning','registrationDraft','suggestions'].includes(group))return null;
       const response=await env.CUSTOMER_POLICY_SERVICE.fetch(
-        new Request('https://publication.internal/'+group,{redirect:'error'}));
+        new Request('https://publication.internal/'+group,{redirect:'manual'}));
       return response.status===200 ? response.json() : null;
     }
   });
