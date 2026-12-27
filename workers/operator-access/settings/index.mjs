@@ -1,3 +1,4 @@
+import {customerSettingsAction} from './customer-store.mjs';
 // Private service-binding adapter for Super Admin configurable business settings.
 // Implements owner-2026-12-25.md decisions D03, D04, D05, D06, D07, D10, D17, D19, D21, D22.
 // Never bind to a public route. Unapproved numeric limits remain null (never guessed).
@@ -102,7 +103,7 @@ const present = (row) => ({
   locked: LOCKED_KEYS.has(row.setting_key),
 });
 
-export async function handleBusinessSettings(request, env) {
+export async function handleBusinessSettings(request, env, {publicationOnly=false}={}) {
   const url = new URL(request.url);
   if (url.origin !== 'https://operator.internal' || url.pathname !== '/business-settings' || url.search || request.method !== 'POST') {
     return json({ error: 'not_found' }, 404);
@@ -120,6 +121,11 @@ export async function handleBusinessSettings(request, env) {
   }
 
   const kind = b.action;
+  if (publicationOnly && env.APP_ENV === 'development' && env.CUSTOMER_POLICY_PUBLICATION === 'enabled' &&
+      (kind === 'publishCustomerPolicy' || kind === 'readCustomerPolicy')) {
+    return customerSettingsAction(env,b,grantSql,json);
+  }
+  if (publicationOnly) return deny();
   const baseKeys = ['subject', 'issuedAt', 'expiresAt', 'action'];
   const extra =
     kind === 'list' ? [] :
