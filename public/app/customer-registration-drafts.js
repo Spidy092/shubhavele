@@ -1,3 +1,4 @@
+import { registrationDraftFeeIllustration } from './customer-registration-presentation.js';
 // Private named organizer drafts only. No enabled registration, guest lists,
 // ceremony association, seller approval, checkout or payment.
 const byId=id=>document.getElementById(id);
@@ -167,6 +168,12 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
    if(zoneSelect)zoneSelect.disabled=!can||!zoneMode();
    if(zoneCheck)zoneCheck.disabled=!can||!zoneMode()||!zoneReady()||!editingTerms.timeZone||!editingTerms.deadline||!zoneContract()?.isRegistrationDeadlineTimeZone(editingTerms.timeZone);
    if(zoneOptions)for(const input of zoneOptions.querySelectorAll('input'))input.disabled=!can;
+  }
+  // Never show a stale illustration during a held, denied or changing scope.
+  if(record){
+   const current=record.limits;
+   const illustration=can&&!termsReadOnly()?registrationDraftFeeIllustration(current,amount(editingTerms.ticket,current.precision),capacity(editingTerms.capacity)):null;
+   fees.textContent='Configured platform fee: '+fee(current)+'. Registration disabled; no payment is taken.'+(illustration?' '+illustration:'');
   }
   save.disabled=!can||!record||!termsDirty()||!termsPayload();
   check.disabled=loading||mutating;
