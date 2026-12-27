@@ -3,6 +3,7 @@ import { createDesignCopyController } from './design-copy.js';
 import { createCustomerPlanningController } from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
+import { customerPaymentPresentation } from './customer-payment-presentation.js';
 let designCopyUI=null,planningUI=null,registrationUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
@@ -446,8 +447,15 @@ function renderReturnedPublishingShortcut() {
   const summary = $('returned-publishing-summary');
   const link = $('returned-publishing-link');
   const title = plain(state.inv?.draft.title).trim();
+  // Descriptive only: the existing returned-order shortcut eligibility is unchanged.
+  const projection=visible && verifiedOwner() && !scopeMask
+    ? customerPaymentPresentation(state.order,{invitationId:state.inv.id,orderId:returnedOrder}) : null;
+  const heading=$('returned-publishing-heading');
+  if(heading)heading.textContent=visible ? projection?.heading ?? 'Payment status unavailable' : 'Payment status';
   $('returned-publishing-note').textContent = visible
-    ? (title ? 'For “' + title + '”. ' : '') + 'Go to publishing to see what happens next.'
+    ? (title ? 'For “' + title + '”. ' : '')
+      + (projection?.kind==='confirmed' ? '' : (projection?.message ?? 'Payment status is unavailable. Check this order before paying.')+' ')
+      + 'Go to publishing to see what happens next.'
     : '';
   show(summary, visible);
   show(link, visible);
@@ -2240,13 +2248,17 @@ function showPaymentState(order, scoped = true) {
   const notice = $('payment-status');
   if (!order) { show(notice, false); return; }
   const status = checkoutStatus(order);
-  const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
+  // Keep the existing payment/entitlement checks for actions; only clarify the
+  // actual current order's own payment vs a separately recorded entitlement.
+  const projection=scoped && state.inv && verifiedOwner() && !scopeMask && order===state.order && orderInviteId(order)===state.inv.id
+    ? customerPaymentPresentation(order,{invitationId:state.inv.id,orderId:orderId(order)}) : null;
+  const text = projection?.message ?? (serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
     : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
     : order.resumeBlocked ? 'Checkout for this order is unavailable. You can still check its payment status.'
     : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
     : ['failed', 'cancelled', 'canceled', 'expired', 'terminated'].includes(status)
       ? 'This checkout ended without a confirmed payment. Check an expected payment before starting another checkout.'
-      : 'Payment is still being checked. Do not start another checkout.';
+      : 'Payment is still being checked. Do not start another checkout.');
   if (!scoped) { tell('status', text); return; }
   notice.textContent = text;
   show(notice);
@@ -2357,17 +2369,27 @@ function renderPublication() {
   show($('publish'), Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
   $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
+  // Publication is invitation-scoped. Do not describe a different or malformed
+  // current order as paid merely because this invitation has an entitlement.
+  const orderProjection=matches && state.orderChecked && verifiedOwner() && !scopeMask && !formalCandidate(inv)
+    ? customerPaymentPresentation(state.order,{invitationId:inv.id,orderId:orderId(state.order)}) : null;
+  const ownPaymentConfirmed=orderProjection?.kind==='confirmed';
+  const invitationFunding=ownPaymentConfirmed ? 'Payment is confirmed.'
+    : orderProjection?.kind==='other-order-entitlement' ? 'This invitation is already paid through another order. This order’s payment is not confirmed.'
+    : orderProjection?.kind==='additional-payment' ? 'An additional payment is recorded for this order. A different order provides this invitation’s hosting entitlement.'
+    : p?.entitled===true ? 'This invitation has a hosting entitlement.' : '';
+  const fundingPrefix=invitationFunding ? invitationFunding+' ' : '';
   status.textContent = state.publicationUncertain
     ? 'The current publishing status is not confirmed. Check it again before sharing or retrying.'
     : canReviewCorrection()
-    ? 'Payment is confirmed. A photo in the purchased version is unavailable. After replacing or removing it, review a corrected version. Nothing has been published.'
+    ? fundingPrefix+'A photo in the purchased version is unavailable. After replacing or removing it, review a corrected version. Nothing has been published.'
     : retry
-    ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.')
+    ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : ownPaymentConfirmed ? 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.' : fundingPrefix+'Your invitation couldn’t be published yet. Retry the same version without paying again.')
     : pending?.kind === 'tombstone' ? 'Your request to take the invitation offline is pending.'
     : pending ? (live ? 'Your new version is being published. The current link still shows the last published version.' : 'Your invitation is being published. Check the status to get the link.')
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
     : p?.state === 'unpublished' ? 'Your invitation is not public.'
-    : p?.entitled && !live ? 'Payment is confirmed. You do not need to pay again.' : '';
+    : p?.entitled && !live ? fundingPrefix+'You do not need to pay again.' : '';
   if (inv && (p?.state === 'live' || p?.url) && hostingView.state === 'unavailable' && !state.publicationUncertain) {
     status.textContent = 'The current guest link is not confirmed. Check publishing status before sharing.';
   }

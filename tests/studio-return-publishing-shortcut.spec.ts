@@ -9,9 +9,19 @@ const invitation = { id, version: 1, draft };
 const sibling = { id: other, version: 1, draft: { ...draft, title: 'Another saved invitation' } };
 const orderPath = '/api/orders/' + orderId;
 const reply = (r: Route, json: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
-const order = (paid: boolean) => ({ orderId, invitationId: id, currency: 'INR', amountPaisa: 10000, status: paid ? 'paid' : 'active', entitled: paid });
+const entitlementOrderId = 'shv_' + '3'.repeat(32);
+const order = (paid: boolean) => ({ orderId, invitationId: id, currency: 'INR', amountPaisa: 10000, status: paid ? 'paid' : 'active', entitled: paid, entitlementOrderId: paid ? orderId : null, duplicateCapture: false });
+const otherEntitlementCases = [
+  { status: 'superseded', heading: 'Invitation already paid', message: 'This invitation is already paid through another order. This order’s payment is not confirmed.' },
+  { status: 'paid_pending', heading: 'Invitation already paid', message: 'This invitation is already paid through another order. This order’s payment is not confirmed.' },
+  { status: 'paid', heading: 'Additional payment recorded', message: 'A payment is recorded for this order. A different order provides this invitation’s hosting entitlement.' },
+] as const;
+const otherEntitlementOrder = (status: typeof otherEntitlementCases[number]['status']) => ({
+  ...order(true), status, entitlementOrderId, duplicateCapture: status === 'paid',
+});
 
-const scenarios = [
+type Scenario = { name: string; outcome: string; width: number; ready?: boolean; touch?: boolean; outage?: boolean; moved?: boolean; choose?: boolean; initial?: boolean; retry?: boolean; otherEntitlement?: typeof otherEntitlementCases[number] };
+const scenarios: Scenario[] = [
   { name: 'verified pending publication and a keyboard shortcut', outcome: 'paid', width: 320 },
   { name: 'verified publication not started with touch', outcome: 'paid', ready: true, touch: true, width: 390 },
   { name: 'verified payment but publication read unavailable', outcome: 'paid', outage: true, width: 390 },
@@ -24,6 +34,7 @@ const scenarios = [
   { name: 'signed-out order return', outcome: 'signed-out', width: 390 },
   { name: 'unverified account return', outcome: 'unverified', width: 390 },
   { name: 'ordinary paid dashboard', outcome: 'no-return', width: 390 },
+  ...otherEntitlementCases.flatMap(x => [false, true].map(ready => ({ name: 'existing entitlement through another order: ' + x.status + (ready ? ' (publication not started)' : ' (publication pending)'), outcome: 'other-entitlement', width: 390, initial: true, otherEntitlement: x, ready }))),
 ];
 for (const scenario of scenarios) test('confirmed return publishing shortcut: ' + scenario.name, async ({ browser, baseURL }) => {
   const context = await browser.newContext({
@@ -51,7 +62,7 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
         await held;
         paid = scenario.outcome === 'paid';
       }
-      return reply(r, order(paid));
+      return reply(r, scenario.otherEntitlement ? otherEntitlementOrder(scenario.otherEntitlement.status) : order(paid));
     }
     expect(method).toBe('GET');
     if (path === '/api/auth/capabilities') return reply(r, { password: true });
@@ -60,10 +71,10 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
       return reply(r, { user: { ...owner, emailVerified: scenario.outcome !== 'unverified' }, session: {} });
     }
     if (path === '/api/templates') return reply(r, { templates: [{ id: 'classic-ivory', name: 'Classic Ivory' }], checkoutEnabled: true, sandboxPrice: { amountPaisa: 10000, currency: 'INR' } });
-    if (path === '/api/invitations') return reply(r, { invitations: [invitation, sibling] });
+    if (path === '/api/invitations') return reply(r, { ownerId: owner.id, invitations: [invitation, sibling], pageCursor: null, nextCursor: null });
     if (path === '/api/invitations/' + id) return reply(r, invitation);
     if (path === '/api/invitations/' + other) return reply(r, sibling);
-    if (path === '/api/invitations/' + id + '/orders') return reply(r, { order: paid ? order(true) : null });
+    if (path === '/api/invitations/' + id + '/orders') return reply(r, { order: paid ? (scenario.otherEntitlement ? { ...order(true), orderId: entitlementOrderId, entitlementOrderId } : order(true)) : null });
     if (path === '/api/invitations/' + other + '/orders') return reply(r, { order: null });
     if (path === '/api/invitations/' + other + '/publication') return reply(r, { state: 'not-published', entitled: false, url: null });
     if (path === '/api/invitations/' + id + '/publication') {
@@ -86,7 +97,38 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
       await retry.focus();
       await retry.press('Enter');
     }
-    if (scenario.outcome === 'paid' || scenario.outcome === 'active') {
+    if (scenario.otherEntitlement) {
+      await expect(shortcut).toBeVisible();
+      await expect(heading).toHaveText(scenario.otherEntitlement.heading);
+      await expect(page.locator('#returned-publishing-note')).toContainText(scenario.otherEntitlement.message);
+      await expect(page.locator('#payment-status')).toContainText(scenario.otherEntitlement.message);
+      await expect(page.locator('#payment-status')).not.toContainText('Payment confirmed.');
+      await expect(page.locator('#returned-publishing-note')).toContainText('Keep this order reference');
+      if (scenario.otherEntitlement.status === 'paid') {
+        await expect(page.locator('#payment-status')).toContainText('refund status is not confirmed here.');
+      }
+      await expect(page.locator('#checkout')).toBeHidden();
+      await expect(page.locator('#refresh-payment')).toBeHidden();
+      await expect(page.locator('#publication-status')).not.toContainText(/payment (?:is )?confirmed/i);
+      if (scenario.ready) await expect(page.locator('#publication-status')).toHaveText(scenario.otherEntitlement.status === 'paid'
+        ? 'An additional payment is recorded for this order. A different order provides this invitation’s hosting entitlement. You do not need to pay again.'
+        : 'This invitation is already paid through another order. This order’s payment is not confirmed. You do not need to pay again.');
+      else await expect(page.locator('#publication-status')).toContainText('Your invitation is being published.');
+      const target = page.getByRole('button', { name: scenario.ready ? 'Publish invitation' : 'Check publishing status', exact: true });
+      await expect(target).toBeVisible();
+      callsAtShortcut = [...calls];
+      const before = page.url();
+      await shortcut.focus();
+      await shortcut.press('Enter');
+      await expect(target).toBeFocused();
+      await expect(page).toHaveURL(before);
+      expect(calls).toEqual(callsAtShortcut);
+      await page.getByRole('button', { name: 'Another saved invitation' }).click();
+      await expect(page.getByLabel('Invitation title')).toHaveValue(sibling.draft.title);
+      await expect(shortcut).toBeHidden();
+      await expect(page.locator('#payment-status')).toBeHidden();
+      expect(calls.filter(c => !c.startsWith('GET '))).toEqual([]);
+    } else if (scenario.outcome === 'paid' || scenario.outcome === 'active') {
       if (!scenario.initial) {
         await expect.poll(() => verifying).toBe(true);
         await expect(shortcut).toBeHidden();
@@ -102,6 +144,7 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
         if (scenario.moved) await expect(account).toBeFocused();
         await expect(shortcut).toBeVisible();
         await expect(heading).toHaveText('Payment confirmed');
+        if (scenario.ready) await expect(page.locator('#publication-status')).toContainText('Payment is confirmed. You do not need to pay again.');
         if (scenario.moved) await expect(account).toBeFocused();
         else if (!scenario.touch) await expect(heading).toBeFocused();
         if (scenario.choose) {
