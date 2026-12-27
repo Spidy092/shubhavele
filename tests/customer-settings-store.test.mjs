@@ -90,7 +90,61 @@ test('immutable audit rollback, AI manual safeguards and registration disable',a
   maxDeadlineHorizonMs:1000,nameLimit:30,maxEvents:2,allowDuplicateNames:false};
  assert.equal((await publish('registrationDraft',{...value,quantityLimit:11})).status,400);
  assert.equal((await publish('registrationDraft',value)).status,201);
- assert.equal((await appOptions.eventRegistrationDraftReadPolicy(request())).maxCapacity,10);
+ const customer=customerFixture(t);
+ const readDraft=()=>readNamedRegistrationCapabilities(customer.env,{...customer.scope,readPolicy:appOptions.eventRegistrationDraftReadPolicy});
+ const draft=await readDraft();
+ assert.equal(draft.limits.maxCapacity,10);
+ assert.equal(draft.registrationEnabled,false);
  assert.equal((await publish('registrationDraft',{enabled:false},1)).status,201);
- assert.equal(await appOptions.eventRegistrationDraftReadPolicy(request()),null);
+ await assert.rejects(readDraft(),{status:503});
+});
+
+import {readCustomerPlanningCapabilities} from '../workers/application/customer-planning.mjs';
+import {readNamedRegistrationCapabilities} from '../workers/application/event-registration-names.mjs';
+function customerFixture(t){
+ const db=new DatabaseSync(':memory:');
+ t.after(()=>db.close());
+ const invitationId='11111111-1111-4111-8111-111111111111';
+ db.exec(`
+ CREATE TABLE user(id,emailVerified);
+ CREATE TABLE session(id,userId,expiresAt);
+ CREATE TABLE invitations(id,owner_id);
+ CREATE TABLE customer_planning_modules(invitation_id,owner_id,module,selected,version,items_json,currency,minor_unit_precision,config_ref);
+ CREATE TABLE event_registration_offer_draft_versions(invitation_id,owner_id,event_key,version,config_ref);
+ CREATE TABLE event_registration_named_ids(registration_id,invitation_id,owner_id,create_intent_id);
+ CREATE TABLE event_registration_name_versions(registration_id,version,name);
+ INSERT INTO user VALUES('fiction',1);
+ INSERT INTO session VALUES('sid','fiction',4102444800000);
+ INSERT INTO invitations VALUES('${invitationId}','fiction');
+ INSERT INTO customer_planning_modules VALUES('${invitationId}','fiction','tasks',1,3,'["keep"]',null,null,'old');
+ `);
+ const env={APP_ENV:'development',AUTH_LOCAL_DEV:'true',APP_ORIGIN:'https://localhost',
+ CUSTOMER_PLANNING_LOCAL:'true',EVENT_REGISTRATION_DRAFT_LOCAL:'true',
+ DB:{prepare:sql=>({bind:(...args)=>({first:()=>db.prepare(sql).get(...args),all:()=>db.prepare(sql).all(...args)})})}};
+ return {db,env,scope:{invitationId,ownerId:'fiction',sessionId:'sid',request:new Request(env.APP_ORIGIN)}};
+}
+
+test('separate operator and customer stores: publishing changes only capabilities, never saved entries',async t=>{
+ const {publish,appOptions}=fixture(t);
+ const {env,db,scope}=customerFixture(t);
+ const saved=()=>db.prepare('SELECT * FROM customer_planning_modules').all();
+ const before=saved();
+ const read=()=>readCustomerPlanningCapabilities(env,{...scope,readPolicy:appOptions.customerPlanningReadPolicy});
+ assert.equal((await read()).modules.tasks.available,false);
+ const data=plan();
+ data['planning.tasks_enabled']=true;
+ assert.equal((await publish('planning',data)).status,201);
+ const first=await read();
+ assert.equal(first.modules.tasks.available,true);
+ assert.equal(first.modules.seating.available,false);
+ data['planning.tasks_entry_limit']=7;
+ assert.equal((await publish('planning',data,1)).status,201);
+ const next=await read();
+ assert.equal(next.modules.tasks.limits.entryLimit,7);
+ assert.notEqual(next.modules.tasks.configRef,first.modules.tasks.configRef);
+ assert.equal((await publish('planning',plan(),2)).status,201);
+ assert.equal((await read()).modules.tasks.available,false);
+ assert.deepEqual(saved(),before);
+ db.exec("UPDATE invitations SET owner_id='unrelated'");
+ await assert.rejects(read(),{status:404});
 });
