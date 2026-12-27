@@ -39,7 +39,8 @@ async function localTlsServer(t) {
   return https.createServer({ key: await fs.readFile(key), cert: await fs.readFile(cert) });
 }
 
-async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = mediaJourney) {
+async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = mediaJourney, recoveryJourney = false) {
+  if (recoveryJourney) assert.ok(!withCheckout && !mediaJourney && !commerce);
   await fs.access(path.join(dist, 'index.html'));
   const server = withCheckout ? await localTlsServer(t) : http.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -173,6 +174,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   let sdkLoads = 0;
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
+    if (recoveryJourney && (['image','media'].includes(route.request().resourceType()) || /\.(?:mp3|wav|ogg|m4a)$/i.test(url.pathname))) return route.abort('blockedbyclient');
     if (url.origin === origin || url.origin === providerOrigin) return route.continue();
     if (withCheckout && url.href === 'https://sdk.cashfree.com/js/v3/cashfree.js') {
       sdkLoads++;
@@ -188,6 +190,10 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   });
   const page = await context.newPage();
 
+  if (recoveryJourney) {
+    // Existing direct ordinary entry: no unrelated catalogue/demo/media journey.
+    await page.goto(origin + '/app/?template=naadu');
+  } else {
   await page.goto(origin + '/#collection');
   const collection = page.locator('#collection');
   const card = collection.locator('article').filter({ has: page.getByRole('heading', { name: 'Naadu', exact: true }) });
@@ -209,6 +215,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   await expect(page).toHaveURL(origin + '/invitations/naadu/');
   await page.getByRole('link', { name: 'Customize Naadu' }).click();
   await expect(page).toHaveURL(origin + '/app/?template=naadu');
+  }
   await expect(page.getByRole('heading', { name: 'Start your invitation' })).toBeVisible();
   await expect(page.locator('#auth')).toBeHidden();
   await page.locator('#guest-title').fill('A private invitation');
@@ -291,6 +298,11 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   await expect(ownerEditor.getByLabel('Invitation title')).toHaveValue('A private invitation');
 
   const id = new URL(href, origin).searchParams.get('invitation');
+  if (recoveryJourney) {
+    assert.equal((await db.prepare('SELECT count(*) AS n FROM invitations').first()).n, 1);
+    assert.equal(backendWrites.filter(name => name.endsWith('/claim-local')).length, 1);
+    return { page, context, browser, db, origin, id, href, backendWrites, email, password };
+  }
   if (mediaJourney) {
     assert.equal(backendWrites.filter(name=>name.endsWith('/uploads')).length, 0);
     await expect(page.locator('#guest-local-photo-list img')).toHaveCount(0);
@@ -940,4 +952,130 @@ test('AT-C04 recovers the original paid order after an abandoned checkout return
   assert.equal(f.backendWrites.filter(path => path === exactOrderRoute).length, 0);
   assert.equal(f.sdkLoads(), 1);
   assert.deepEqual(await stats(), { creates: 1, confirmations: 1, statusReads: 1, captureReads: 1 });
+});
+
+
+// AT-B01: only the genuine local ordinary editor, no checkout/commerce or media.
+test('AT-B01 reload before save acknowledgement and independently reopen the same fictional account', { timeout: 150_000 }, async t => {
+  const f = await catalogueOwner(t, false, false, false, true);
+  const {page,context,browser,db,origin,id,href,backendWrites,email,password}=f;
+  const apiPath='/api/invitations/'+id, apiUrl=origin+apiPath;
+  const title=page.locator('#editor').getByLabel('Invitation title');
+  const status=page.locator('#save-state');
+  const confirmed=async()=>{
+    const row=await db.prepare('SELECT draft_version AS version,draft FROM invitations WHERE id=?').bind(id).first();
+    assert.ok(row);return {version:row.version,draft:JSON.parse(row.draft)};
+  };
+  const read=async(ctx)=>{
+    const response=await ctx.request.get(apiUrl);assert.equal(response.status(),200);
+    const value=await response.json();return {version:value.version,draft:value.draft};
+  };
+  const countWrites=()=>backendWrites.filter(name=>name===apiPath).length;
+  const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
+  const initial=await confirmed();assert.deepEqual(await read(context),initial);
+  const oldTitle=initial.draft.title,attempted='Fictional edit interrupted before save acknowledgement';
+  const beforeWrites=countWrites();
+  await expect(title).toHaveValue(oldTitle);
+  await expect(status).toHaveText('Saved');
+
+  // Hold the exact ordinary PUT before it reaches any native Worker.
+  const entered=deferred(),drop=deferred();
+  const beforeCommit=async route=>{
+    if(route.request().method()!=='PUT')return route.fallback();
+    try{assert.equal(route.request().url(),apiUrl);
+      assert.deepEqual(route.request().postDataJSON(),{version:initial.version,draft:{...initial.draft,title:attempted}});
+      entered.resolve();await drop.promise;await route.abort('failed');
+    }catch(error){entered.reject(error);throw error;}
+  };
+  await page.route(apiUrl,beforeCommit);
+  await title.click();await title.fill(attempted);
+  await expect(status).toHaveText('Unsaved changes');
+  await entered.promise;
+  await expect(status).toHaveText('Saving…');
+  assert.equal(countWrites(),beforeWrites);
+  assert.deepEqual(await confirmed(),initial);
+  drop.resolve();
+  await expect(status).toHaveText('Not saved');
+  await expect(title).toHaveValue(attempted);
+  await expect(page.locator('#draft-save-failure')).toBeVisible();
+  await expect(page.locator('#draft-save-failure-message')).toHaveText('Changes couldn’t be saved. Try again. Your edits are still in this tab.');
+  assert.deepEqual(await confirmed(),initial);
+  await page.unroute(apiUrl,beforeCommit);
+
+  // The declared policy retains unacknowledged edits only in the open tab.
+  // Explicitly accept discard through the real browser beforeunload event.
+  async function reloadAfterWarning(afterAccept=()=>{}){
+    const seen=deferred();
+    page.once('dialog',async dialog=>{
+      try{assert.equal(dialog.type(),'beforeunload');await dialog.accept();afterAccept();seen.resolve();}
+      catch(error){seen.reject(error);}
+    });
+    await Promise.all([page.reload(),seen.promise]);
+  }
+  await reloadAfterWarning();
+  await expect(title).toHaveValue(oldTitle);
+  await expect(status).toHaveText('Saved');
+  assert.deepEqual(await read(context),initial);
+  assert.equal(countWrites(),beforeWrites,'reload must not automatically resubmit discarded text');
+
+  // New browser context with ordinary independent local sign-in, not copied
+  // cookies/storage state or a new owner. This is not a second physical device.
+  const other=await browser.newContext({viewport:{width:320,height:800},reducedMotion:'reduce'});
+  t.after(()=>other.close());
+  await other.route('**/*',route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==origin || ['image','media'].includes(req.resourceType()) || /\.(?:mp3|wav|ogg|m4a)$/i.test(url.pathname))return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  assert.deepEqual(await other.cookies(origin),[]);
+  const login=await other.request.post(origin+'/api/auth/sign-in/email',{headers:{origin},data:{email,password}});
+  assert.equal(login.status(),200);
+  const token=async ctx=>(await ctx.cookies(origin)).find(cookie=>cookie.name.endsWith('session_token'))?.value;
+  const originalToken=await token(context),otherToken=await token(other);
+  assert.ok(originalToken&&otherToken&&originalToken!==otherToken,'separate actual verified sessions required');
+  const otherPage=await other.newPage();
+  await otherPage.goto(origin+href);
+  const otherTitle=otherPage.locator('#editor').getByLabel('Invitation title');
+  await expect(otherTitle).toHaveValue(oldTitle);
+  assert.deepEqual(await read(other),initial);
+
+  // Reapply the intended fictional text manually. The actual native Worker
+  // commits exactly one next draft version, but its acknowledgement is held.
+  const committed=deferred(),discardAck=deferred();
+  const afterCommit=async route=>{
+    if(route.request().method()!=='PUT')return route.fallback();
+    try{
+      assert.deepEqual(route.request().postDataJSON(),{version:initial.version,draft:{...initial.draft,title:attempted}});
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      const value=await response.json();assert.equal(value.version,initial.version+1);
+      assert.equal(value.draft.title,attempted);
+      committed.resolve();await discardAck.promise;
+      // Never provide the held 200 to the old editor; reload cancels it.
+      await route.abort('failed').catch(()=>{});
+    }catch(error){committed.reject(error);throw error;}
+  };
+  await page.route(apiUrl,afterCommit);
+  await title.click();await title.fill(attempted);
+  await expect(status).toHaveText('Unsaved changes');
+  await committed.promise;
+  await expect(status).toHaveText('Saving…');
+  const final=await confirmed();
+  assert.deepEqual(final,{version:initial.version+1,draft:{...initial.draft,title:attempted}});
+  assert.equal(countWrites(),beforeWrites+1);
+  await otherPage.reload();
+  await expect(otherTitle).toHaveValue(attempted);
+  assert.deepEqual(await read(other),final);
+  await expect(status).toHaveText('Saving…');
+  await reloadAfterWarning(()=>discardAck.resolve());
+  await page.unroute(apiUrl,afterCommit);
+  await expect(title).toHaveValue(attempted);
+  await expect(status).toHaveText('Saved');
+  assert.deepEqual(await read(context),final);
+  assert.deepEqual(await confirmed(),final);
+  assert.equal(countWrites(),beforeWrites+1,'no duplicate revision or stale auto-save after reload');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM invitations').first()).n,1);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+  assert.ok(!backendWrites.some(name=>/\/(?:orders|publish)\/?$/.test(name)));
+  t.diagnostic('AT-B01 local: before-commit failure discarded by confirmed reload; independent same-account reopen retained last confirmed revision; held acknowledgement reload recovered exactly one committed draft version.');
 });
