@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4322';
 const stage = process.env.CUSTOMER_CAPTURE;
@@ -164,3 +164,134 @@ test('A delayed response cannot overwrite a reopened empty account history', asy
   await expect(page.locator('#orders-next')).toBeHidden();
   await expect(page.locator('#orders-message')).toHaveText('No orders found.');
 });
+
+/* Supplemental independent K review candidates. Local fictional only. 
+ * No actual password submit, provider, account mutation or checkout. */
+test('Expired order-history session does not retain the previous account or retry protected reads', async ({page}) => {
+  await fixture(page);
+  let expired=false, orderReads=0;
+  await page.route('**/api/auth/get-session', async route => expired
+    ? route.fulfill({contentType:'application/json',body:'null'}) : route.fallback());
+  await page.route('**/api/account/orders?*', async route => {
+    orderReads++;
+    if (!expired) return route.fallback();
+    return route.fulfill({status:401,json:{error:'sign_in_required'}});
+  });
+  await page.goto('/app/');
+  await page.locator('#show-account').press('Enter');
+  await expect(page.locator('#subscription-status')).toContainText('TEST subscription');
+  await page.locator('#orders-load').press('Enter');
+  await expect(page.locator('#account-orders')).toContainText(order.orderId);
+  expired=true;
+  await page.locator('#orders-load').press('Enter');
+  await expect(page.locator('#auth')).toBeVisible();
+  await expect(page.locator('#account')).toBeHidden();
+  await expect(page.locator('#account-orders li')).toHaveCount(0);
+  await expect(page.locator('#subscription-status')).toHaveText('');
+  await expect(page.locator('#account-email')).toHaveText('');
+  await expect(page.locator('#order-history')).toBeHidden();
+  expect(orderReads).toBe(2);
+});
+
+test('Revalidated different fictional account cannot inherit held prior order or subscription data', async ({page}) => {
+  await fixture(page);
+  const other={id:'sample-account-two',email:'second@example.invalid',emailVerified:true};
+  let switched=false, releaseOrder!:()=>void, releaseSub!:()=>void;
+  const heldOrder=new Promise<void>(r=>{releaseOrder=r}), heldSub=new Promise<void>(r=>{releaseSub=r});
+  let orderReads=0, subReads=0;
+  await page.route('**/api/auth/get-session',async r=>switched
+    ?r.fulfill({json:{user:other}}):r.fallback());
+  await page.route('**/api/invitations',async r=>switched
+    ?r.fulfill({json:{ownerId:other.id,invitations:[],pageCursor:null,nextCursor:null}}):r.fallback());
+  await page.route('**/api/subscription',async r=>{
+    subReads++;if(switched)return r.fulfill({json:{state:'unconfigured'}});
+    await heldSub;return r.fulfill({json:{state:'active',until:Date.UTC(2030,0,1),periodEndsAt:Date.UTC(2029,0,1)}});
+  });
+  await page.route('**/api/account/orders?*',async r=>{
+    orderReads++;if(switched)return r.fulfill({json:{orders:[],more:false}});
+    await heldOrder;return r.fulfill({json:{orders:[order],more:true}});
+  });
+  await page.goto('/app/');
+  await page.locator('#show-account').press('Enter');
+  await page.locator('#orders-load').press('Enter');
+  await expect.poll(()=>[subReads,orderReads]).toEqual([1,1]);
+  switched=true;
+  // Trigger the actual existing dashboard lifecycle listener with a synthetic
+  // focus event in this disposable fixture; not physical browser switching.
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#account')).toBeHidden();
+  await expect(page.locator('#account-email')).not.toContainText(owner.email);
+  await page.locator('#show-account').press('Enter');
+  await expect(page.locator('#account-email')).toHaveText(other.email);
+  await page.locator('#orders-load').press('Enter');
+  await expect(page.locator('#orders-message')).toHaveText('No orders found.');
+  await expect(page.locator('#subscription-status')).toContainText('No subscription');
+  const oldOrders=page.waitForEvent('requestfinished',r=>r.url().includes('/api/account/orders'));
+  const oldSub=page.waitForEvent('requestfinished',r=>r.url().endsWith('/api/subscription'));
+  releaseOrder();releaseSub();
+  await Promise.all([oldOrders,oldSub]);
+  await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  await expect(page.locator('#account-orders li')).toHaveCount(0);
+  await expect(page.locator('#orders-next')).toBeHidden();
+  await expect(page.locator('#account-email')).toHaveText(other.email);
+  await expect(page.locator('#subscription-status')).not.toContainText(/Active until|extension/i);
+});
+
+test('Known order amounts and payment/hosting states are distinct; missing record dates do not invent dates', async ({page}) => {
+  await fixture(page);
+  await page.route('**/api/account/orders?*',r=>r.fulfill({json:{orders:[
+    {...order, status:'paid_pending', hosting:null, hostingEndsAt:null, createdAt:null,days:null},
+    {...order, orderId:'sample-unknown',currency:'XYZ',amountPaisa:49900,status:'unknown',hosting:'unknown',hostingEndsAt:null,createdAt:null,days:null},
+  ],more:false}}));
+  await page.goto('/app/');
+  await page.locator('#show-account').press('Enter');
+  await page.locator('#orders-load').press('Enter');
+  const rows=page.locator('#account-orders li');await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Confirmation pending');
+  await expect(rows.first()).not.toContainText(/Publication|Hosting ends|1970/);
+  await expect(rows.last()).toContainText('Amount unavailable');
+  await expect(rows.last()).toContainText('Payment status unavailable');
+  await expect(rows.last()).toContainText('Status unavailable');
+  await expect(rows.last()).not.toContainText(/1970|Hosting ends/);
+});
+
+for(const width of [320,390]) {
+  test.describe('True native font preference on account at '+width,()=>{
+    test('32px native label/target bounds, readable order rows and keyboard return',async()=>{
+      const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});
+      try {
+      const context=await browser.newContext({baseURL:origin,serviceWorkers:'block',reducedMotion:'reduce',timezoneId:'Asia/Kolkata'});
+      const page=await context.newPage();
+      await page.setViewportSize({width,height:844});
+      await page.goto('about:blank');
+      expect(await page.evaluate(()=>getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+      await fixture(page);
+      await page.goto('/app/');
+      expect(await page.evaluate(()=>getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+      await page.locator('#show-account').press('Enter');
+      await expect(page.locator('#account')).toBeFocused();
+      await page.locator('#orders-load').press('Enter');
+      await expect(page.locator('#account-orders li')).toHaveCount(2);
+      const bounds=await page.locator('#account').evaluate(root=>{
+        const items=[...root.querySelectorAll('h2,h3,p,small,strong,button,summary,.payment-state')].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+        const tooSmall=[...root.querySelectorAll('button:enabled,summary')].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
+          const r=el.getBoundingClientRect();return r.height<44||r.width<44
+            ?[{tag:el.tagName,text:el.textContent?.trim().slice(0,100),width:r.width,height:r.height}]:[];
+        });
+        return {doc:document.documentElement.scrollWidth,tooSmall,issues:items.flatMap(el=>{
+          const r=el.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el);
+          const rects=[...range.getClientRects()];return r.left<-.5||r.right>innerWidth+.5||el.scrollWidth>el.clientWidth+1&&el.clientWidth>0||
+            rects.some(x=>x.left<r.left-.5||x.right>r.right+.5)
+            ?[{tag:el.tagName,text:el.textContent?.trim().slice(0,100),left:r.left,right:r.right}]:[];
+        })};
+      });
+      expect(bounds.doc).toBeLessThanOrEqual(width);expect(bounds.issues).toEqual([]);expect(bounds.tooSmall).toEqual([]);
+      await page.locator('#orders-next').press('Enter');
+      await expect(page.locator('#orders-message')).toBeFocused();
+      await expect(page.locator('#account-orders li')).toHaveCount(1);
+      await page.locator('[data-action=close-account]').press('Enter');
+      await expect(page.locator('#show-account')).toBeFocused();
+      } finally { await browser.close(); }
+    });
+  });
+}

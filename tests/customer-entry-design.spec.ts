@@ -67,3 +67,76 @@ for (const [width, height] of [[320,740], [360,800], [390,844], [768,1024], [144
     });
   }
 }
+
+
+// Dashboard-only: actual compiled controls, deliberately intercepted fictional
+// owner/catalogue records. This does not exercise native authorization or writes.
+for (const width of [320, 390]) {
+  test('Dashboard duplicate titles and unavailable artwork remain usable at ' + width + ' enlarged text', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const owner = { id: 'dashboard-owner-fixture', email: 'dashboard@example.invalid', emailVerified: true };
+    const name = 'Fictional ಕುಟುಂಬ celebration — a very long saved invitation title';
+    const one = { id: 'a1111111-1111-4111-8111-111111111111', templateId: 'mysuru-royal', version: 2, updatedAt: 1798350000000,
+      draft: { templateId: 'mysuru-royal', title: name, sections: [] } };
+    const two = { id: 'b2222222-2222-4222-8222-222222222222', templateId: 'fictional-design-no-art', version: 3, updatedAt: 1798350060000,
+      draft: { templateId: 'fictional-design-no-art', title: name, sections: [] } };
+    const errors: string[] = [], writes: string[] = [], outside: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      const request = route.request(), url = new URL(request.url());
+      if (url.origin !== origin) { outside.push(url.origin); return route.abort(); }
+      if (request.method() !== 'GET') { writes.push(url.pathname); return route.abort(); }
+      if (url.pathname.startsWith('/art/')) return route.abort('blockedbyclient');
+      if (!url.pathname.startsWith('/api/')) return route.continue();
+      if (url.pathname === '/api/auth/capabilities') return route.fulfill({ json: { password: true, google: false } });
+      if (url.pathname === '/api/auth/get-session') return route.fulfill({ json: { user: owner } });
+      if (url.pathname === '/api/templates') return route.fulfill({ json: { invitationCreateIntentVersion: 1, templates: [
+        { id: 'mysuru-royal', name: 'Mysuru Royal', category: 'wedding' },
+        { id: 'fictional-design-no-art', name: 'Fictional design without artwork', category: 'other' }
+      ] } });
+      if (url.pathname === '/api/invitations') return route.fulfill({ json: { ownerId: owner.id, invitations: [one, two], pageCursor: null, nextCursor: null } });
+      return route.fulfill({ status: 404, json: { error: 'not_found' } });
+    });
+    await page.goto(origin + '/app/');
+    await page.addStyleTag({ content: 'html {font-size: 200% !important}' });
+    for (const row of [one, two]) {
+      const button = page.locator('#invite-list button[data-id="' + row.id + '"]');
+      await expect(button).toBeVisible();
+      await expect(button.locator('.draft-title')).toHaveText(name);
+      await expect(button).toHaveAccessibleName(name);
+      await expect(button.locator('..')).toContainText('Saved draft version ' + row.version);
+      const metadata = button.locator('..').locator('.studio-small');
+      await expect(button).toHaveAttribute('aria-describedby', (await metadata.getAttribute('id'))!);
+      await expect(button).toHaveAccessibleDescription((await metadata.innerText()).trim());
+    }
+    const descriptions = await page.locator('#invite-list li .studio-small').allTextContents();
+    expect(descriptions).toHaveLength(2);
+    expect(descriptions[0]).not.toEqual(descriptions[1]);
+    await expect(page.locator('#invite-list li').nth(0)).toContainText('Mysuru Royal');
+    await expect(page.locator('#invite-list li').nth(1)).toContainText('Fictional design without artwork');
+    const known = page.locator('#customer-designs button[value="mysuru-royal"]');
+    await known.scrollIntoViewIfNeeded();
+    await expect(known.locator('.design-art-fallback')).toBeVisible();
+    await expect(known.locator('img')).toHaveCount(0);
+    const unknown = page.locator('#customer-designs button[value="fictional-design-no-art"]');
+    await expect(unknown.locator('.design-art-fallback')).toBeVisible();
+    await expect(unknown).toHaveAccessibleName('Fictional design without artwork');
+    await unknown.focus(); await unknown.press('Enter');
+    await expect(page.locator('#template-select')).toHaveValue('fictional-design-no-art');
+    await expect(unknown).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#create-submit')).toBeEnabled();
+    expect(writes).toEqual([]); // choosing a tile is not creating a draft.
+    const geometry = await page.evaluate(() => {
+      const elements = [...document.querySelectorAll<HTMLElement>('#invite-list button, #invite-list .draft-title, #invite-list .draft-action, #customer-designs .customer-options button, #create-submit')];
+      return { root: parseFloat(getComputedStyle(document.documentElement).fontSize), document: document.documentElement.scrollWidth,
+        overflowed: elements.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1).map(e => e.className),
+        small: elements.filter(e => e.matches('button') && e.getBoundingClientRect().height < 44).map(e => e.className) };
+    });
+    expect(geometry.root).toBe(32);
+    expect(geometry.document).toBeLessThanOrEqual(width);
+    expect(geometry.overflowed).toEqual([]);
+    expect(geometry.small).toEqual([]);
+    expect(outside).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

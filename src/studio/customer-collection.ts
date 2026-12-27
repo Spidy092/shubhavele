@@ -6,12 +6,12 @@ export function connectCollection(art: Record<string, string>) {
   const filters = shelf.querySelector<HTMLElement>('.design-filters')!;
   const saved = document.getElementById('invite-list')!;
 
-  function thumbnail(id: string) {
-    if (!Object.hasOwn(art, id)) return;
+  function thumbnail(id: string, unavailable?: () => void) {
+    if (!Object.hasOwn(art, id)) { unavailable?.(); return; }
     const img = new Image(506, 506);
     img.alt = '';
     img.loading = 'lazy';
-    img.addEventListener('error', () => img.remove(), { once: true });
+    img.addEventListener('error', () => { img.remove(); unavailable?.(); }, { once: true });
     img.src = art[id];
     return img;
   }
@@ -41,15 +41,23 @@ export function connectCollection(art: Record<string, string>) {
     if (select.disabled) return;
     for (const option of select.options) {
       if (!option.value || option.matches(':disabled')) continue;
-      const image = thumbnail(option.value);
-      if (!image) continue;
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.value = option.value;
       const group = option.closest('optgroup')?.label ?? 'Other';
       groups.add(group);
       tile.dataset.group = group;
-      tile.append(image, option.text);
+      const fallback = document.createElement('span');
+      fallback.className = 'design-art-fallback';
+      fallback.textContent = 'Artwork unavailable';
+      fallback.setAttribute('aria-hidden', 'true');
+      fallback.hidden = true;
+      const image = thumbnail(option.value, () => { fallback.hidden = false; });
+      if (image) tile.append(image);
+      const label = document.createElement('span');
+      label.className = 'design-tile-label';
+      label.textContent = option.text;
+      tile.append(fallback, label);
       tile.addEventListener('click', () => {
         if (select.disabled || !select.contains(option) || option.matches(':disabled')) return;
         select.value = option.value;

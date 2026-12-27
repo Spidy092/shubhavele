@@ -140,7 +140,9 @@ function setSectionSaveLabel(node, message) {
   node.classList.toggle('studio-error', message === 'Not saved' || message === 'Resolve conflict');
 }
 function setSave(message, { sectionRetry = false } = {}) {
-  $('save-state').textContent = message;
+  const receipt=$('save-state');
+  receipt.textContent = message;
+  receipt.dataset.saveStatus = message==='Saved'?'saved':message==='Saving…'?'saving':message==='Unsaved changes'?'unsaved':message==='Not saved'?'error':message==='Resolve conflict'?'conflict':'unknown';
   const sections = $('section-list');
   sections.toggleAttribute('data-section-retryable', sectionRetry);
   for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
@@ -319,6 +321,25 @@ function resetOrders() {
   show($('orders-next'),false);
 }
 let historyPage=0;
+// The native account DTO uses positive epoch milliseconds. Missing or malformed
+// dates are never coerced to the Unix epoch or used to describe a term.
+function accountDate(value) {
+  return Number.isSafeInteger(value) && value>0 && Number.isFinite(new Date(value).valueOf())
+    ? formatTime(value) : '';
+}
+function accountReadUnauthorized(error) {
+  if (!(error instanceof ApiError) || error.status!==401) return false;
+  // The caller has already checked the exact current user and request. Invalidate
+  // both private reads before masking; no old response or automatic retry may paint.
+  resetOrders();
+  ++subscriptionRequest;
+  $('orders-load').textContent='Retry';
+  $('orders-message').textContent='Order history unavailable. Check your account before retrying.';
+  $('subscription-status').textContent='';
+  show($('subscription-status'),false);
+  if (ordinaryVerifiedDashboard()) void revalidateDashboardScope({renew:true});
+  return true;
+}
 async function loadOrders(page=0) {
   historyPage=page;
   const paging=['orders-back','orders-next'].includes(document.activeElement?.id);
@@ -340,18 +361,19 @@ async function loadOrders(page=0) {
       const template=state.templates.find(t=>t.id===order.template);
       const title=template?.name || template?.title || template?.label ||
         order.template?.replaceAll('-',' ').replace(/\b[a-z]/g,c=>c.toUpperCase()) || 'Invitation';
-      const price=order.currency==='INR' && Number.isSafeInteger(order.amountPaisa)
+      const price=order.currency==='INR' && Number.isSafeInteger(order.amountPaisa) && order.amountPaisa>=0
         ? money.format(order.amountPaisa/100) : 'Amount unavailable';
       const heading=element('div',null,'order-heading');
       heading.append(element('strong',title),element('strong',price));
       const badge=element('span',payments.get(order.status)||'Payment status unavailable','payment-state');
       if (order.status==='paid') badge.classList.add('confirmed');
-      item.append(heading,element('div',formatTime(order.createdAt)),badge);
-      if (order.days) item.append(element('div','Hosting duration · '+order.days+' days'));
+      item.append(heading,element('div',accountDate(order.createdAt)||'Date unavailable'),badge);
+      if (Number.isSafeInteger(order.days) && order.days>0) item.append(element('div','Hosting duration · '+order.days+' days'));
       if (order.hosting) {
         item.append(element('div','Publication · '+(publication.get(order.hosting)||'Status unavailable')));
-        if (order.hostingEndsAt) item.append(element('div',
-          (order.hosting==='expired'?'Expired ':'Hosting ends ')+formatTime(order.hostingEndsAt)));
+        const end=accountDate(order.hostingEndsAt);
+        if (publication.has(order.hosting) && end) item.append(element('div',
+          (order.hosting==='expired'?'Expired ':'Hosting ends ')+end));
       }
       item.append(element('small','Order '+order.orderId));
       $('account-orders').append(item);
@@ -361,11 +383,13 @@ async function loadOrders(page=0) {
     show($('orders-next'),data.more);
     $('orders-back').onclick=()=>loadOrders(page-1);
     $('orders-next').onclick=()=>loadOrders(page+1);
-  } catch {
+  } catch (error) {
     if (request===historyRequest && user===state.user) {
+      if (accountReadUnauthorized(error)) return;
       resetOrders();
       $('orders-load').textContent='Retry';
-      $('orders-message').textContent='Couldn’t load page '+(page+1)+'. Try again.';
+      $('orders-message').textContent=error instanceof ApiError && error.status===403
+        ? 'Order history is not available for your account.' : 'Couldn’t load page '+(page+1)+'. Try again.';
       show($('orders-back'),page>0);
       $('orders-back').onclick=()=>loadOrders(page-1);
     }
@@ -390,18 +414,21 @@ function accountPanel(visible) {
   if (visible && user?.emailVerified && state.features.testSubscriptionsEnabled) {
     void api('/api/subscription').then(data => {
       if (request !== subscriptionRequest || state.user !== user) return;
-      const label = data.state === 'active' ? 'Active until ' + formatTime(data.until)
-        : data.state === 'suspended' ? 'Suspended · term ends ' + formatTime(data.until)
-        : data.state === 'scheduled' ? 'Scheduled for ' + formatTime(data.from)
-        : data.state === 'expired' ? 'Expired on ' + formatTime(data.until) : data.state === 'cancelled' ? 'Cancelled' : 'No subscription';
-      const extension = data.periodEndsAt < data.until
-        ? 'Current period ends ' + formatTime(data.periodEndsAt) + '. An extension is recorded.' : '';
+      const until=accountDate(data.until), from=accountDate(data.from), periodEnd=accountDate(data.periodEndsAt);
+      const label = data.state === 'active' && until ? 'Active until ' + until
+        : data.state === 'suspended' && until ? 'Suspended · term ends ' + until
+        : data.state === 'scheduled' && from ? 'Scheduled for ' + from
+        : data.state === 'expired' && until ? 'Expired on ' + until
+        : data.state === 'cancelled' ? 'Cancelled' : data.state === 'unconfigured' ? 'No subscription' : 'Subscription status unavailable';
+      const extension = ['active','suspended'].includes(data.state) && periodEnd && until && data.periodEndsAt < data.until
+        ? 'Current period ends ' + periodEnd + '. An extension is recorded.' : '';
       status.replaceChildren(element('strong','TEST subscription'),element('span',label));
       if (extension) status.append(element('span',extension));
       status.append(element('small','Invitation hosting is separate.'));
       show(status, true);
-    }).catch(() => {
+    }).catch(error => {
       if (request !== subscriptionRequest || state.user !== user) return;
+      if (accountReadUnauthorized(error)) return;
       status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
       show(status, true);
     });
@@ -876,10 +903,22 @@ function renderInvites() {
   refresh.hidden=!current||inviteListStatus==='idle';refresh.disabled=loading;
   if(loading)list.setAttribute('aria-busy','true');else list.removeAttribute('aria-busy');
   if(!records.length){if(current&&inviteListStatus==='ready')list.append(element('li','No invitations yet.','studio-small'));renderInviteOpenState();return;}
+  const titleFor=item=>plain(item.title||item.draft?.title)||'Untitled invitation';
+  const contextFor=item=>{
+    const design=plain(item.templateId||item.draft?.templateId),template=state.templates.find(t=>t.id===design);
+    const name=plain(template?.name||template?.title||template?.label||design);
+    const version=inviteVersion(item),updated=item.updatedAt;
+    const date=Number.isSafeInteger(updated)&&updated>0&&Number.isFinite(new Date(updated).getTime())?new Date(updated).toLocaleString():'';
+    return [name,version===null?'Saved version unavailable':'Saved draft version '+version,date?'Updated '+date:''].filter(Boolean).join(' · ');
+  };
+  const titleCounts=new Map(),contextCounts=new Map(),currentIds=[];
+  for(const item of records){const id=valueId(item);if(!id)continue;const title=titleFor(item),key=JSON.stringify([title,contextFor(item)]);titleCounts.set(title,(titleCounts.get(title)||0)+1);contextCounts.set(key,(contextCounts.get(key)||0)+1);currentIds.push(id);}
+  const shortRef=id=>{let length=Math.min(8,id.length);while(length<id.length&&currentIds.some(other=>other!==id&&other.slice(0,length)===id.slice(0,length)))length++;return id.slice(0,length);};
   let restore=null;
   for(const item of records){
     const id=valueId(item);if(!id)continue;
-    const li=element('li'),b=element('button',plain(item.title||item.draft?.title)||'Untitled invitation');
+    const title=titleFor(item),li=element('li'),b=element('button');
+    b.append(element('span',title,'draft-title'));
     b.type='button';b.dataset.action='open-invite';b.dataset.id=id;
     const design = plain(item.templateId || item.draft?.templateId);
     if (design) b.dataset.design = design;
@@ -887,7 +926,10 @@ function renderInvites() {
     const edit=element('span','Edit invitation →','draft-action');
     edit.setAttribute('aria-hidden','true');
     b.append(edit);
-    const v=inviteVersion(item),meta=element('p',v===null?'Saved version unavailable':'Saved draft version '+v,'studio-small');
+    const v=inviteVersion(item),duplicate=titleCounts.get(title)>1;
+    const context=duplicate?contextFor(item):v===null?'Saved version unavailable':'Saved draft version '+v;
+    const sameContext=duplicate&&contextCounts.get(JSON.stringify([title,context]))>1;
+    const meta=element('p',context+(sameContext?' · Ref '+shortRef(id):''),'studio-small');
     meta.id='invite-list-meta-'+list.childElementCount;b.setAttribute('aria-describedby',meta.id);
     li.append(b,meta);list.append(li);if(id===focusedId)restore=b;
   }
@@ -1032,6 +1074,7 @@ function renderFormalAvailability() {
   }
   show(notice,unavailable);show(cacheNotice,unavailable&&!notice);
   show($('draft-form'),!candidate||editable);
+  show($('customer-edit-actions'),!candidate||editable);
   // The actual older shell has the same two cards and heading associations,
   // but not the new IDs. Hide only those corresponding cards for unreadable
   // formal drafts; ordinary selections restore their existing rendering.
@@ -2950,7 +2993,7 @@ $('draft-form').addEventListener('submit', (event) => {
   if (!ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
   const retry = submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
-  void busy(submitter || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
+  void busy(submitter || $('draft-save-primary') || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
 });
 $('cover-file').addEventListener('change', (event) => {
   const file = event.target.files?.[0];
