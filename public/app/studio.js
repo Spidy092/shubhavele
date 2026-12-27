@@ -1805,7 +1805,16 @@ function renderSections({ resetUndo = false } = {}) {
   list.replaceChildren();
   const sections = state.inv?.draft.sections || [];
   const atLimit = sections.length >= maxDraftSections;
-  show($('section-copy-limit'), atLimit && sections.some(sec => copyableSectionTypes.has(sec.type)));
+  const capacityNote=$('section-copy-limit'), add=$('add-section').querySelector('button[type="submit"]');
+  if(capacityNote){
+    capacityNote.textContent='This draft has 32 sections. Delete a section before adding or duplicating another.';
+    show(capacityNote,atLimit);
+  }
+  if(add){
+    add.disabled=atLimit;
+    if(atLimit&&capacityNote)add.setAttribute('aria-describedby',capacityNote.id);
+    else add.removeAttribute('aria-describedby');
+  }
   if (!state.inv) return;
   for (const [index, sec] of sections.entries()) {
     const id = sec.id;
