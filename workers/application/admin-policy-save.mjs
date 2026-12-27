@@ -39,13 +39,13 @@ export async function handlePolicySave(request,env,identity,assurance) {
      request.headers.get('sec-fetch-site')!=='same-origin'||
      request.headers.get('x-policy-action')!=='save')return reply(403,'denied');
   try {
-    const form=await boundedJson(request);
-    if(!form)return reply(400,'invalid');
     const user=await identity(request,env);
     if(user?.emailVerified!==true||!user.id||user.id!==env.OPERATOR_TOTP_OWNER_ID)
       return reply(403,'denied');
     const proof=await assurance(request,env);
     if(!proof?.sessionId||proof.subject!==user.id)return reply(403,'denied');
+    const form=await boundedJson(request);
+    if(!form)return reply(400,'invalid');
     const result=await submitCustomerPolicy(env,proof,form);
     if(!result.ok)return reply(({invalid:400,denied:403,conflict:409})[result.reason]??503,result.reason);
     return Response.json(result,{status:201,headers:{'Cache-Control':'private, no-store'}});
