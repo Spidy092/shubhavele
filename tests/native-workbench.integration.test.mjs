@@ -104,6 +104,16 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    const form=new URLSearchParams({offerId:'printable-invitation',expectedRevision:'1',operation:crypto.randomUUID(),reason:'owner-adjustment',price:'200.00'});
    const price=await a.send('/admin/pricing/revise',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:String(form)});
    assert.equal(price.status,403);assert.deepEqual(await stats(),[before[0]+1,before[1]+1,before[2]]);
+   // An existing write-only support grant can receive the same minimal
+   // confirmed revision in the HTML form receipt, but still cannot read.
+   const writeForm=revision=>a.send('/admin/support/record',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id:'case-write-only',expectedRevision:String(revision),state:'escalated',reason:'technical_escalation'}).toString()});
+   const htmlReceipt=await writeForm(1);assert.equal(htmlReceipt.status,200);
+   const receiptText=await htmlReceipt.text();assert.match(receiptText,/Recorded revision 2\\. This receipt confirms the recorded workflow step, not the latest case status\\./);
+   assert.doesNotMatch(receiptText,/target-case-write-only|fixture-native-owner|fixture-authority|authority-ref|technical_escalation/);
+   assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(casePath+'/history')).status,403);
+   assert.deepEqual(await stats(),[before[0]+2,before[1]+1,before[2]]);
+   const staleForm=await writeForm(1);assert.equal(staleForm.status,403);assert.doesNotMatch(await staleForm.text(),/Recorded revision/);
+   assert.deepEqual(await stats(),[before[0]+2,before[1]+1,before[2]]);
  });
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
@@ -209,6 +219,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   await p.getByRole('link',{name:'Operator tools',exact:true}).click();await p.getByRole('link',{name:'Open support cases →'}).click();
   await p.getByRole('textbox',{name:'Case reference'}).fill('case-a');await p.getByRole('button',{name:'Open assigned record'}).click();
   await p.getByRole('button',{name:'Record review started',exact:true}).click();assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
+  assert.equal(await p.getByText('Recorded revision 1. This receipt confirms the recorded workflow step, not the latest case status.',{exact:true}).count(),1);
   assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a/);
   await p.getByRole('link',{name:'Open the latest record'}).click();assert.match(await p.locator('main').innerText(),/review · revision 1/);
   assert.equal(await p.getByRole('button',{name:'Record Studio referral',exact:true}).count(),1);
