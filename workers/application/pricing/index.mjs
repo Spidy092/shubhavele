@@ -28,6 +28,14 @@ const extendedCols=termColumns.join(',')+',draft_terms_version';
 const nullableAmount=x=>x===null||(Number.isSafeInteger(x)&&x>=0);
 const hostedOffer=id=>['standard-invitation','premium-invitation','signature-invitation'].includes(id);
 const termsEnabled=env=>env.APP_ENV==='development'&&env.AUTH_LOCAL_DEV==='true'&&env.OPERATOR_PRICING_TERMS_DRAFT_ENABLED==='true';
+const advertisedKeys=['referenceAmountPaisa','advertisedTotalTaxInclusive'];
+const advertisedColumns='reference_amount_paisa,advertised_total_tax_inclusive,draft_advertised_price_version';
+const invitationOffer=id=>['printable-invitation','animated-save-the-date','standard-invitation','premium-invitation','signature-invitation'].includes(id);
+function validAdvertised(b){
+ return (b.referenceAmountPaisa===null||(positive(b.referenceAmountPaisa)&&invitationOffer(b.offerId)&&b.referenceAmountPaisa>=b.amountPaisa))
+ &&[null,true].includes(b.advertisedTotalTaxInclusive)
+ &&(b.advertisedTotalTaxInclusive===null||(invitationOffer(b.offerId)&&b.amountPaisa>0&&[null,'inclusive'].includes(b.taxTreatment)));
+}
 function validTerms(b){
  if(![null,'inclusive','exclusive','not-applicable'].includes(b.taxTreatment)||!nullableAmount(b.taxRateBasisPoints)||
     ![null,12].includes(b.initialHostingMonths)||!nullableAmount(b.renewalAmountPaisa)||!nullable(b.renewalMonths))return false;
@@ -38,12 +46,13 @@ function validTerms(b){
  if(b.offerId==='studio-trial'&&termKeys.some(k=>b[k]!==null))return false;
  return true;
 }
-function present(row,withTerms){const base= {id:row.offer_id,revision:row.revision,label:row.label,family:row.family,billingBasis:row.billing_basis,amountPaisa:row.amount_paisa,
+function present(row,withTerms,withAdvertised=false){const base= {id:row.offer_id,revision:row.revision,label:row.label,family:row.family,billingBasis:row.billing_basis,amountPaisa:row.amount_paisa,
  storageBytes:row.storage_bytes,photoCount:row.photo_count,trialDays:row.trial_days,reason:row.reason,recordedAt:row.recorded_at,
  currency:'INR',state:'private-draft',publicDisplay:false,liveCheckout:false,taxTreatment:null,hostingDays:null,guestAccessDays:null,retentionDays:null,seatCount:null};
  if(!withTerms)return base;
  return {...base,...Object.fromEntries(termKeys.map((k,i)=>[k,row[termColumns[i]]])),
   termsDraftRecorded:row.draft_terms_version===1,
+  ...(withAdvertised?{referenceAmountPaisa:row.reference_amount_paisa,advertisedTotalTaxInclusive:row.advertised_total_tax_inclusive===1?true:null,advertisedPriceDraftRecorded:row.draft_advertised_price_version===1}:{}),
   initialHostingStartBasis:row.initial_hosting_months===null?null:'first-successful-publication'};
 }
 export async function executeNativePricing(env,proof,b){
@@ -52,14 +61,15 @@ export async function executeNativePricing(env,proof,b){
  const now=Date.now();
  if(!proof||proof.subject!==env.OPERATOR_TOTP_OWNER_ID||typeof proof.sessionId!=='string'||proof.sessionId.length===0||proof.sessionId.length>128
  ||!positive(proof.issuedAt)||!positive(proof.expiresAt)||proof.issuedAt>now||proof.expiresAt<=now||proof.expiresAt-proof.issuedAt>300000)return deny();
- const kind=b?.action, withTerms=termsEnabled(env);
- const columns=withTerms?vcols+','+extendedCols:vcols;
- const extra=kind==='catalogue'?[]:kind==='history'?['offerId','beforeRevision']:kind==='revise'?['offerId','expectedRevision','operation','reason','amountPaisa','storageBytes','photoCount','trialDays',...(withTerms?termKeys:[])]:null;
+ const kind=b?.action, withTerms=termsEnabled(env), withAdvertised=withTerms&&env.OPERATOR_PRICING_ADVERTISED_PRICE_DRAFT_ENABLED==='true';
+ const columns=withTerms?vcols+','+extendedCols+(withAdvertised?','+advertisedColumns:''):vcols;
+ const extra=kind==='catalogue'?[]:kind==='history'?['offerId','beforeRevision']:kind==='revise'?['offerId','expectedRevision','operation','reason','amountPaisa','storageBytes','photoCount','trialDays',...(withTerms?termKeys:[]),...(withAdvertised?advertisedKeys:[])]:null;
  if(extra===null||!shape(b,[...baseKeys,...extra]))return json({error:'invalid_pricing_request'},400);
  if(kind!=='catalogue'&&!id(b.offerId))return json({error:'invalid_pricing_request'},400);
  if(kind==='history'&&!nullable(b.beforeRevision))return json({error:'invalid_pricing_request'},400);
  if(kind==='revise'&&(!positive(b.expectedRevision)||b.expectedRevision===Number.MAX_SAFE_INTEGER||!operation(b.operation)||!reasons.has(b.reason)||!Number.isSafeInteger(b.amountPaisa)||b.amountPaisa<0||![b.storageBytes,b.photoCount,b.trialDays].every(nullable)))return json({error:'invalid_pricing_request'},400);
  if(kind==='revise'&&withTerms&&!validTerms(b))return json({error:'invalid_pricing_request'},400);
+ if(kind==='revise'&&withAdvertised&&!validAdvertised(b))return json({error:'invalid_pricing_request'},400);
  const scope=kind==='revise'?'pricing.edit':'pricing.read', bind=[proof.subject,scope,proof.sessionId,proof.issuedAt,proof.expiresAt],db=env.DB;
  // Scope check, audit and read/write run as a single D1 batch. Failed audit causes rollback.
  const audit=db.prepare(`INSERT INTO operator_native_pricing_audit(event_type,actor_subject,target_subject,action,reason,recorded_at)
@@ -81,12 +91,13 @@ export async function executeNativePricing(env,proof,b){
     const editCapability=c.results[0].can_edit;
     if(editCapability!==0&&editCapability!==1)return json({error:'pricing_unavailable'},503);
     if(kind==='history'&&r.results.length===0&&b.beforeRevision===null)return json({error:'offer_not_found'},404);
-    const rows=r.results.slice(0,50).map(row=>present(row,withTerms));
+    const rows=r.results.slice(0,50).map(row=>present(row,withTerms,withAdvertised));
     return json({offers:rows,nextBeforeRevision:r.results.length>50?rows.at(-1).revision:null,state:'private-draft',checkoutEnabled:false,
-      canEditDrafts:editCapability===1,...(withTerms?{termsDraftEnabled:true}:{})});
+      canEditDrafts:editCapability===1,...(withTerms?{termsDraftEnabled:true}:{}),...(withAdvertised?{advertisedPriceDraftEnabled:true}:{})});
    }
-   const termInsertCols=withTerms?','+extendedCols:'', termInsertValues=withTerms?',?,?,?,?,?,1':'';
-   const termBindings=withTerms?termKeys.map(k=>b[k]):[];
+   const recordAdvertised=withAdvertised&&invitationOffer(b.offerId);
+   const termInsertCols=withTerms?','+extendedCols+(recordAdvertised?','+advertisedColumns:''):'', termInsertValues=withTerms?',?,?,?,?,?,1'+(recordAdvertised?',?,?,1':''):'';
+   const termBindings=withTerms?[...termKeys.map(k=>b[k]),...(recordAdvertised?[b.referenceAmountPaisa,b.advertisedTotalTaxInclusive===true?1:null]:[])]:[];
    const insert=db.prepare(`INSERT INTO operator_native_price_versions(offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,actor_subject,reason,operation,recorded_at${termInsertCols})
     SELECT v.offer_id,v.revision+1,v.label,v.family,v.billing_basis,?,?,?,?,?,?,?,?${termInsertValues}
     FROM operator_native_price_versions v WHERE v.offer_id=? AND v.revision=? AND v.revision=(SELECT MAX(w.revision) FROM operator_native_price_versions w WHERE w.offer_id=v.offer_id)
@@ -102,10 +113,11 @@ export async function executeNativePricing(env,proof,b){
    if(a.meta?.changes!==1)return deny();
    const saved=r.results[0];
    if(!saved||saved.actor_subject!==proof.subject||saved.offer_id!==b.offerId||saved.revision!==b.expectedRevision+1||saved.reason!==b.reason||saved.amount_paisa!==b.amountPaisa||saved.storage_bytes!==b.storageBytes||saved.photo_count!==b.photoCount||saved.trial_days!==b.trialDays||
-      (withTerms&&(saved.draft_terms_version!==1||termKeys.some((k,i)=>saved[termColumns[i]]!==b[k])))||(!withTerms&&saved.draft_terms_version===1))
+      (withTerms&&(saved.draft_terms_version!==1||termKeys.some((k,i)=>saved[termColumns[i]]!==b[k])))||(!withTerms&&saved.draft_terms_version===1)||
+      (recordAdvertised&&(saved.draft_advertised_price_version!==1||saved.reference_amount_paisa!==b.referenceAmountPaisa||saved.advertised_total_tax_inclusive!==(b.advertisedTotalTaxInclusive===true?1:null)))||(!recordAdvertised&&saved.draft_advertised_price_version===1))
      return json({error:'conflict_or_unapproved_draft_fields'},409);
    if(!Number.isSafeInteger(w.meta?.changes)||w.meta.changes<0)return json({error:'pricing_unavailable'},503);
    const created=w.meta.changes>0; // D1 may count the atomic audit trigger alongside the version insert.
-   return json({offer:present(saved,withTerms),replayed:!created},created?201:200);
+   return json({offer:present(saved,withTerms,withAdvertised),replayed:!created},created?201:200);
  }catch{return json({error:'pricing_unavailable'},503)}
 }
