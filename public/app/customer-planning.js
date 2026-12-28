@@ -145,7 +145,27 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    const card=node('li','','studio-form');card.dataset.planningItem=row.id;
    const label=node('label',itemLabels[active]+' '+(index+1));
    const field=node('input');field.type='text';field.value=row.label;if(l.labelLimit<=2147483647)field.maxLength=l.labelLimit;
-   field.addEventListener('input',()=>{if(!editable())return;row.label=field.value;updateInput();});label.append(field);card.append(label);
+   label.append(field);card.append(label);
+   let labelGuidance=()=>{};
+   if(active==='tasks'){
+    const guidance=node('p','','studio-small studio-error');guidance.id='customer-planning-task-label-error-'+(index+1);guidance.hidden=true;guidance.setAttribute('role','status');
+    card.append(guidance);
+    let marked=false;
+    labelGuidance=()=>{
+     const invalid=row.label.length>0&&!row.label.trim();
+     const refs=new Set((field.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
+     if(invalid){
+      const message='Enter a task label that is not blank.';
+      if(guidance.textContent!==message)guidance.textContent=message;
+      guidance.hidden=false;field.setAttribute('aria-invalid','true');refs.add(guidance.id);marked=true;
+     }else{
+      guidance.hidden=true;guidance.textContent='';if(marked)field.removeAttribute('aria-invalid');refs.delete(guidance.id);marked=false;
+     }
+     if(refs.size)field.setAttribute('aria-describedby',[...refs].join(' '));else field.removeAttribute('aria-describedby');
+    };
+    labelGuidance();
+   }
+   field.addEventListener('input',()=>{if(!editable())return;row.label=field.value;labelGuidance();updateInput();});
    if(active==='tasks'){
     const label=node('label','Done','studio-check');const field=node('input');field.type='checkbox';field.checked=row.done;
     if(draft.length>1)field.setAttribute('aria-label','Done — Task '+(index+1));
