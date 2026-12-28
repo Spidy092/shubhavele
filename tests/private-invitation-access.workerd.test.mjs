@@ -6,6 +6,8 @@ import {makeInvitationPasswordVerifier,handleControlledInvitation,resolveControl
 
 const base='https://invitation-fixture.example.invalid',a='synthetic-site-a_001',b='synthetic-site-b_002',c='synthetic-link-c_003',d='synthetic-short-d_004';
 const pass='Synthetic long invitation passphrase 34!';
+const calendarAsset='fixturecalendar',calendarDate='2030-01-02',calendarStart='20300102T040000Z';
+const calendar=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fictional fixture//EN','BEGIN:VEVENT','UID:fictional-calendar-fixture@example.invalid','DTSTAMP:20291231T000000Z','DTSTART:'+calendarStart,'SUMMARY:Fictional invitation event','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 const table='controlled_invitation_access';
 const source='workers/delivery/optional/private-invitation/';
 const exec=(db,q,...args)=>db.prepare(q).bind(...args).run();
@@ -29,10 +31,19 @@ test('optional private invitation uses native password verification, access revo
  assert.notEqual(verifier.passwordSalt,verifierB.passwordSalt);assert.notEqual(verifier.passwordHash,verifierB.passwordHash);
  const write=async(id,mode,generation=1,vr=verifier,ttl=120000,expiry=Date.now()+3600000)=>exec(db,`INSERT INTO ${table}(public_id,access_revision,publication_generation,mode,expires_ms,password_salt,password_hash,session_ttl_ms,updated_by)
  VALUES(?,1,?,?,?,?,?,?,?)`,id,generation,mode,expiry,mode==='password'?vr.passwordSalt:null,mode==='password'?vr.passwordHash:null,mode==='password'?ttl:null,'synthetic-operator');
- const publish=async(id,generation=1)=>html.put('live/'+id+'/index.html','<html><title>Confidential '+id+'</title><meta property="og:title" content="Secret couple"><p>Private body</p></html>',{customMetadata:{kind:'live',publicId:id,generation:String(generation),expiresAt:String(Date.now()+3600000)}});
+ const publish=async(id,generation=1)=>html.put('live/'+id+'/index.html','<html><title>Confidential '+id+'</title><meta property="og:title" content="Secret couple"><p>Private body</p>'+(id===a&&generation===1?'<p>'+calendarDate+'</p><a href="/i/'+a+'/assets/'+calendarAsset+'">Add to calendar</a>':'')+'</html>',{customMetadata:{kind:'live',publicId:id,generation:String(generation),expiresAt:String(Date.now()+3600000)}});
  await write(a,'password');await write(b,'password',1,verifierB);await write(c,'link');await write(d,'password',1,verifier,50);
  for(const id of [a,b,c,d])await publish(id);
  const asset='samplepic';await media.put('live/'+a+'/1/assets/'+asset,new Uint8Array([1,2,3]),{customMetadata:{kind:'guest-media',publicId:a,generation:'1',assetId:asset},httpMetadata:{contentType:'image/png'}});
+ await media.put('live/'+a+'/1/assets/'+calendarAsset,calendar,{customMetadata:{kind:'guest-media',publicId:a,generation:'1',assetId:calendarAsset},httpMetadata:{contentType:'text/calendar'}});
+ const calendarPath='/i/'+a+'/assets/'+calendarAsset;
+ const assertCalendarUnavailable=async response=>{
+  assert.equal(response.status,404);
+  assert.equal(response.headers.get('content-disposition'),null);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const body=await response.text();
+  assert.ok(!body.includes(calendarStart)&&!body.includes(calendarDate)&&!body.includes('BEGIN:VCALENDAR'));
+ };
  const call=(path,opts={})=>mf.dispatchFetch(base+path,opts);
  const login=(id,p=pass,ip='192.0.2.10',origin=base)=>call('/i/'+id+'/access',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded','cf-connecting-ip':ip},body:new URLSearchParams({password:p}),redirect:'manual'});
  const cookie=resp=>resp.headers.get('set-cookie').split(';')[0];
@@ -43,12 +54,18 @@ test('optional private invitation uses native password verification, access revo
   assert.match(locked.headers.get('cache-control'),/no-store/);assert.equal(locked.headers.get('etag'),null);
   const head=await call('/i/'+a+'/',{method:'HEAD'});assert.equal(await head.text(),'');
   assert.equal((await call('/i/'+a+'/assets/'+asset)).status,404);
+  const neutral=await (await call('/i/'+a+'/')).text();
+  assert.ok(!neutral.includes(calendarDate)&&!neutral.includes(calendarAsset)&&!neutral.includes('Add to calendar'));
+  await assertCalendarUnavailable(await call(calendarPath));
+  await assertCalendarUnavailable(await call(calendarPath,{method:'HEAD'}));
   assert.equal((await call('/i/'+a+'/?password=secret')).status,404);
   assert.equal((await call('/i/'+a+'/guest-photos')).status,404);
   assert.equal((await call('/live/'+a+'/index.html')).status,404);
   assert.equal((await mf.dispatchFetch('https://alternate-fixture.example.invalid/i/'+a+'/')).status,404);
-  const off={...bindings,PRIVATE_INVITATION_ACCESS:'disabled',INVITATION_ACCESS_DB:db,PUBLISHED_HTML:html};
+  const off={...bindings,PRIVATE_INVITATION_ACCESS:'disabled',INVITATION_ACCESS_DB:db,PUBLISHED_HTML:html,CONTROLLED_INVITATION_MEDIA:media};
   assert.equal((await handleControlledInvitation(new Request(base+'/i/'+a+'/'),off)).status,404);
+  await assertCalendarUnavailable(await handleControlledInvitation(new Request(base+calendarPath),off));
+  await assertCalendarUnavailable(await handleControlledInvitation(new Request(base+calendarPath),{...off,PRIVATE_INVITATION_ACCESS:'enabled',PRIVATE_INVITATION_POLICY_APPROVED:undefined}));
  });
  await t.test('cross-origin login denied, password never returned or recorded, native correct password mints scoped secure opaque cookie',async()=>{
   assert.equal((await login(a,pass,'192.0.2.11','https://cross-site.example.invalid')).status,404);
@@ -68,6 +85,17 @@ test('optional private invitation uses native password verification, access revo
   assert.equal((await call('/i/'+b+'/',{headers:{cookie:auth.replace(a,b)}})).status,200);
   assert.doesNotMatch(await (await call('/i/'+b+'/',{headers:{cookie:auth.replace(a,b)}})).text(),/Secret couple|Confidential/);
   assert.doesNotMatch(await (await call('/i/'+a+'/',{headers:{cookie:auth+'; '+auth}})).text(),/Secret couple|Confidential/);
+  const unlocked=await (await call('/i/'+a+'/',{headers:{cookie:auth}})).text();
+  assert.ok(unlocked.includes(calendarDate)&&unlocked.includes(calendarPath));
+  const download=await call(calendarPath,{headers:{cookie:auth}});
+  assert.equal(download.status,200);
+  assert.equal(download.headers.get('content-type'),'text/calendar');
+  assert.equal(download.headers.get('content-disposition'),'attachment; filename="invitation.ics"');
+  assert.match(download.headers.get('cache-control'),/private, no-store/);
+  assert.deepEqual(new Uint8Array(await download.arrayBuffer()),new TextEncoder().encode(calendar));
+  const headCalendar=await call(calendarPath,{method:'HEAD',headers:{cookie:auth}});
+  assert.equal(headCalendar.status,200);assert.equal(await headCalendar.text(),'');
+  assert.equal(headCalendar.headers.get('content-disposition'),'attachment; filename="invitation.ics"');
   const picture=await call('/i/'+a+'/assets/'+asset,{headers:{cookie:auth}});assert.equal(picture.status,200);assert.deepEqual([...new Uint8Array(await picture.arrayBuffer())],[1,2,3]);
   assert.equal((await call('/i/'+b+'/assets/'+asset,{headers:{cookie:auth}})).status,404);
   assert.equal((await call('/api/events/guest/photo',{headers:{cookie:auth}})).status,404);
@@ -95,6 +123,7 @@ test('optional private invitation uses native password verification, access revo
   assert.doesNotMatch(await (await call('/i/'+c+'/',{headers:{'if-none-match':'*'}})).text(),/Secret couple/);
   await exec(db,'UPDATE controlled_invitation_sessions SET revoked_ms=CAST(unixepoch(\'subsec\')*1000 AS INTEGER) WHERE public_id=?',a);
   assert.doesNotMatch(await (await call('/i/'+a+'/',{headers:{cookie:auth}})).text(),/Secret couple/);
+  await assertCalendarUnavailable(await call(calendarPath,{headers:{cookie:auth}}));
   await assert.rejects(exec(db,'UPDATE controlled_invitation_sessions SET revoked_ms=NULL WHERE public_id=?',a),/cannot be reactivated/);
   const fresh=await login(a,pass,'192.0.2.61');assert.equal(fresh.status,303);
   await exec(db,`UPDATE ${table} SET access_revision=2,publication_generation=2 WHERE public_id=?`,a);
@@ -103,6 +132,7 @@ test('optional private invitation uses native password verification, access revo
   assert.equal((await call('/i/'+a+'/',{headers:{cookie:cookie(newCookie)}})).status,404); // still old generation object
   await publish(a,2);assert.match(await (await call('/i/'+a+'/',{headers:{cookie:cookie(newCookie)}})).text(),/Secret couple/);
   assert.equal((await call('/i/'+a+'/assets/'+asset,{headers:{cookie:cookie(newCookie)}})).status,404);
+  await assertCalendarUnavailable(await call(calendarPath,{headers:{cookie:cookie(newCookie)}}));
   await exec(db,`UPDATE ${table} SET access_revision=3,mode='unpublished',password_salt=NULL,password_hash=NULL,session_ttl_ms=NULL WHERE public_id=?`,a);
   assert.equal((await call('/i/'+a+'/',{headers:{cookie:cookie(newCookie)}})).status,404);
   await assert.rejects(exec(db,`UPDATE ${table} SET access_revision=4,mode='link' WHERE public_id=?`,a),/Stale access/);
