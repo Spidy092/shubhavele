@@ -73,7 +73,24 @@ test('continuous fictional Admin Save publication reaches actual Customer read-o
  const purposes=['wording','translation','design'],reasons=active=>Object.fromEntries(purposes.map(k=>[k,{available:false,reason:active.includes(k)?'policy-unavailable':'disabled'}]));
  const unavailable=Object.fromEntries(purposes.map(k=>[k,{available:false,reason:'settings-unavailable'}]));
  const marker=async(active,missing=false)=>{const d=await readDetail();assert.deepEqual(d.suggestionStatus,{draftVersion:inv.version,purposes:missing?unavailable:reasons(active)});assert.deepEqual(d.draft,inv.draft);};
- const assertSettings=async(revision,active)=>{const p=await readPublication();assert.equal(p.rows.length,3);assert.deepEqual(Object.fromEntries(p.rows.map(r=>[r.key,r.value])),values(active));assert.ok(p.rows.every(r=>r.revision===revision));return p;};
+
+ const history=async()=>(await op.prepare("SELECT revision,payload FROM customer_policy_publications WHERE kind='suggestions' ORDER BY revision").all()).results.map(r=>({revision:r.revision,rows:JSON.parse(r.payload)}));
+ const expectedHistory=[];
+ const assertSettings=async(revision,active)=>{
+   const p=await readPublication();assert.equal(p.rows.length,3);
+   assert.deepEqual(Object.fromEntries(p.rows.map(r=>[r.key,r.value])),values(active));
+   const previous=expectedHistory.at(-1)?.rows||[];
+   for(const row of p.rows){
+     const prior=previous.find(r=>r.key===row.key);
+     if(prior&&prior.value===row.value)assert.deepEqual(row,prior);
+     else{assert.equal(row.revision,revision);assert.ok(Number.isSafeInteger(row.recordedAt)&&row.recordedAt>0);}
+   }
+   expectedHistory.push({revision,rows:p.rows});
+   assert.deepEqual(await history(),expectedHistory);
+   assert.equal(expectedHistory.length,revision);
+   return p;
+ };
+
  await marker([],true);
  assert.equal((await readDetail(off)).suggestionStatus,undefined);
  const browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
@@ -130,7 +147,9 @@ test('continuous fictional Admin Save publication reaches actual Customer read-o
  const customer=await newCustomer(on);
  await customer.check([],true);
  for(const k of purposes)await expect(field(k)).toHaveValue('');
- await stage([]);await expect(status).toHaveText('Unsaved changes.');assert.equal(browserWrites,0);
+ await stage([]);await expect(status).toHaveText('');assert.equal(browserWrites,0);
+ for(const k of purposes)await expect(field(k)).toHaveValue('false');
+ assert.deepEqual(await history(),[]);
  await customer.check([],true);
  await confirm(1,[]);assert.equal(browserWrites,1);await customer.check([]);
  for(const [index,key] of purposes.entries()){
