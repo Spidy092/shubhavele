@@ -35,7 +35,7 @@ const invitationOffer=id=>['printable-invitation','animated-save-the-date','stan
 function validAdvertised(o){
  return (o.referenceAmountPaisa===null||(positive(o.referenceAmountPaisa)&&invitationOffer(o.id??o.offerId)&&o.referenceAmountPaisa>=o.amountPaisa))
  &&[null,true].includes(o.advertisedTotalTaxInclusive)
- &&(o.advertisedTotalTaxInclusive===null||((o.id??o.offerId)!=='studio-trial'&&o.amountPaisa>0&&[null,'inclusive'].includes(o.taxTreatment)));
+ &&(o.advertisedTotalTaxInclusive===null||(invitationOffer(o.id??o.offerId)&&o.amountPaisa>0&&[null,'inclusive'].includes(o.taxTreatment)));
 }
 const taxLabels={inclusive:'Tax inclusive',exclusive:'Tax exclusive','not-applicable':'Not applicable'};
 function validTerms(o){
@@ -50,12 +50,12 @@ function validTerms(o){
 function validOffer(o,terms=false,advertised=false){return o&&id(o.id)&&positive(o.revision)&&typeof o.label==='string'&&o.label.length<=80&&['invitation','studio','event-media'].includes(o.family)&&['one-time','monthly','per-event','trial'].includes(o.billingBasis)&&Number.isSafeInteger(o.amountPaisa)&&o.amountPaisa>=0&&[o.storageBytes,o.photoCount,o.trialDays].every(nullable)&&o.state==='private-draft'&&o.publicDisplay===false&&o.liveCheckout===false&&o.currency==='INR'&&[o.hostingDays,o.guestAccessDays,o.retentionDays,o.seatCount].every(v=>v===null)&&
  (terms?validTerms(o)&&typeof o.termsDraftRecorded==='boolean'&&(o.termsDraftRecorded||termKeys.every(k=>o[k]===null))&&o.initialHostingStartBasis===(o.initialHostingMonths===null?null:'first-successful-publication'):
  o.taxTreatment===null&&[...termKeys.slice(1),'termsDraftRecorded','initialHostingStartBasis'].every(k=>!Object.hasOwn(o,k)))&&
- (advertised?terms&&validAdvertised(o)&&typeof o.advertisedPriceDraftRecorded==='boolean'&&(o.advertisedPriceDraftRecorded?o.termsDraftRecorded:o.referenceAmountPaisa===null&&o.advertisedTotalTaxInclusive===null):advertisedKeys.every(k=>!Object.hasOwn(o,k)))}
+ (advertised?terms&&validAdvertised(o)&&typeof o.advertisedPriceDraftRecorded==='boolean'&&(o.advertisedPriceDraftRecorded?invitationOffer(o.id)&&o.termsDraftRecorded:o.referenceAmountPaisa===null&&o.advertisedTotalTaxInclusive===null):advertisedKeys.every(k=>!Object.hasOwn(o,k)))}
 const readTermsCapability=data=>data?.termsDraftEnabled===true?true:data?.termsDraftEnabled===undefined||data?.termsDraftEnabled===false?false:null;
 const unset='Not set';
 function commercialCaps(o,terms,advertised=false){
  if(!terms)return '<p class="help">Tax and hosting draft settings are unavailable here.</p>';
- return `<dl><dt>Draft tax treatment</dt><dd>${esc(o.taxTreatment===null?unset:taxLabels[o.taxTreatment])}</dd><dt>Draft tax rate</dt><dd>${esc(o.taxRateBasisPoints===null?unset:toDecimal(o.taxRateBasisPoints,2)+'%')}</dd><dt>Initial hosting term</dt><dd>${esc(o.initialHostingMonths===null?unset:'12 months from first successful publication')}</dd><dt>Draft renewal price</dt><dd>${esc(o.renewalAmountPaisa===null?unset:'₹'+showMoney(o.renewalAmountPaisa))}</dd><dt>Draft renewal period</dt><dd>${esc(o.renewalMonths===null?unset:o.renewalMonths+' months')}</dd></dl><p class="help">${o.termsDraftRecorded?'Draft terms recorded in this version.':'No draft terms recorded in this version.'} No rate, renewal or hosting entitlement is activated.</p>${advertised?`<dl><dt>Draft reference price</dt><dd>${esc(o.referenceAmountPaisa===null?unset:'₹'+showMoney(o.referenceAmountPaisa))}</dd><dt>Advertised total tax-inclusive intent</dt><dd>${o.advertisedTotalTaxInclusive===true?'Tax inclusive (draft intent)':unset}</dd></dl><p class="help">${o.advertisedPriceDraftRecorded?'Advertised price metadata recorded in this version.':'No advertised price metadata recorded in this version.'} Reference price does not confirm a discount. Tax-inclusive intent does not establish a tax rate or exemption.</p>`:''}`;
+ return `<dl><dt>Draft tax treatment</dt><dd>${esc(o.taxTreatment===null?unset:taxLabels[o.taxTreatment])}</dd><dt>Draft tax rate</dt><dd>${esc(o.taxRateBasisPoints===null?unset:toDecimal(o.taxRateBasisPoints,2)+'%')}</dd><dt>Initial hosting term</dt><dd>${esc(o.initialHostingMonths===null?unset:'12 months from first successful publication')}</dd><dt>Draft renewal price</dt><dd>${esc(o.renewalAmountPaisa===null?unset:'₹'+showMoney(o.renewalAmountPaisa))}</dd><dt>Draft renewal period</dt><dd>${esc(o.renewalMonths===null?unset:o.renewalMonths+' months')}</dd></dl><p class="help">${o.termsDraftRecorded?'Draft terms recorded in this version.':'No draft terms recorded in this version.'} No rate, renewal or hosting entitlement is activated.</p>${advertised&&invitationOffer(o.id)?`<dl><dt>Draft reference price</dt><dd>${esc(o.referenceAmountPaisa===null?unset:'₹'+showMoney(o.referenceAmountPaisa))}</dd><dt>Advertised total tax-inclusive intent</dt><dd>${o.advertisedTotalTaxInclusive===true?'Tax inclusive (draft intent)':unset}</dd></dl><p class="help">${o.advertisedPriceDraftRecorded?'Advertised price metadata recorded in this version.':'No advertised price metadata recorded in this version.'} Reference price does not confirm a discount. Tax-inclusive intent does not establish a tax rate or exemption.</p>`:''}`;
 }
 function card(o,canEdit,terms){return `<article class="card"><span class="tag">Private draft · v${o.revision}</span><h3>${esc(o.label)}</h3><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${caps(o)}${commercialCaps(o,terms)}<a href="${ROOT}?offer=${esc(o.id)}">${canEdit?'Edit draft or see history':'View draft and history'} →</a></article>`}
 function catalogue(offers,canEdit,terms){return page('Pricing drafts',`<p class="eyebrow">Commercial settings</p><h1>Pricing drafts</h1><p class="muted">${canEdit?'Manage future offers and review earlier versions. Editing requires a separate pricing permission and fresh MFA.':'Read-only pricing access. Review private drafts and earlier versions; a separate pricing edit permission and fresh MFA are required to save changes.'}</p>${notice}${[['invitation','Invitation websites and cards'],['studio','Photo Studio plans'],['event-media','Live event photos']].map(([family,title])=>`<section class="group"><h2>${title}</h2><div class="grid">${offers.filter(o=>o.family===family).map(o=>card(o,canEdit,terms)).join('')||'<p>No offers available.</p>'}</div></section>`).join('')}`)}
@@ -74,7 +74,7 @@ function termFields(o,terms){
  ${optionalInput('Renewal period (months)','renewalMonths',o.renewalMonths??'','Whole positive months; enter with renewal price and initial term.')}`:'<p class="help">Initial hosting and renewal settings are not supported for this offer.</p>'}</div></fieldset>`;
 }
 function advertisedFields(o,advertised){
- if(!advertised||o.billingBasis==='trial')return '';
+ if(!advertised||!invitationOffer(o.id))return '';
  return `<fieldset><legend>Private advertised price metadata</legend><div class="fields">${invitationOffer(o.id)?optionalInput('Reference price in ₹','referencePrice',o.referenceAmountPaisa===null?'':toDecimal(o.referenceAmountPaisa,2),'Optional, at least the selling amount. It does not establish a discount.'):''}
  <label>Advertised total tax-inclusive intent<select name="advertisedTotalTaxInclusive"><option value="" ${o.advertisedTotalTaxInclusive===null?'selected':''}>Not set</option><option value="true" ${o.advertisedTotalTaxInclusive===true?'selected':''}>Tax inclusive (draft intent)</option></select><span class="help">This is not a tax rate, exemption, calculation or published offer.</span></label></div></fieldset>`;
 }
@@ -107,7 +107,7 @@ export async function parseOperatorPricingForm(req,terms=false,advertised=false)
  const full={...command,taxTreatment:get('taxTreatment')||null,taxRateBasisPoints,initialHostingMonths:rawInitial==='12'?12:null,renewalAmountPaisa,renewalMonths};
  if(!validTerms(full))return null;
  if(!advertised)return full;
- const fields=offer==='studio-trial'?[]:invitationOffer(offer)?advertisedInputs:advertisedInputs.slice(1);
+ const fields=invitationOffer(offer)?advertisedInputs:[];
  if(advertisedInputs.some(k=>seen.has(k)!==fields.includes(k)))return null;
  const rawReference=get('referencePrice'),rawInclusive=get('advertisedTotalTaxInclusive');
  const referenceAmountPaisa=rawReference===null||rawReference===''?null:fromDecimal(rawReference,2);
