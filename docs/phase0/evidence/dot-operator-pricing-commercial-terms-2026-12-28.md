@@ -1,0 +1,28 @@
+# Private commercial terms draft extension — D04/D05, REQ-041
+
+Scope: controller reservation #111 comment 8146409587; exact main `ffb4e5b89f3a9dfd27fc608442d6c88450714a70`. Owner decision #8146334049 authorizes configurable private pricing/tax/renewal and preserves the initial 12 calendar month term from first successful publication; it does not supply an actual price, tax rate/treatment, renewal charge or legal formula and does not authorize deployment. Prior #8099281977 and #8102357410 protected holds remain. 80 open PR file sets checked, no overlap with the four exact paths. No live migration, actual merchant/payment, publication, customer/order/receipt/authority, new grant/route, or external communication.
+
+## Actual private persistence and compatibility
+
+Existing same-APP-D1 pricing writer `workers/application/pricing/index.mjs` preimage `bb8779cb4a13ec06445de605e5b72bbb2d2afb5e` retains the exact native proof, read/edit grant predicate, immutable version and audit transaction. Existing `optional-migrations/native-pricing/0001.sql` `ae5919df653778875cba8ae51156852c3bf0408a` unchanged. New optional **local only** 0002 adds nullable columns and a draft-version marker, plus successor validation; no UPDATE, seed, actual value or old schema removal. Old schema with opt-in absent remains compatible, response shape unchanged. Opt-in requires exact development + AUTH_LOCAL_DEV + OPERATOR_PRICING_TERMS_DRAFT_ENABLED true; existing separate native pricing flags still required. Opt-in without optional schema returns unavailable, no draft write. No configuration or deployed setting is changed.
+
+New exact revise fields under the local gate:
+- taxTreatment null/inclusive/exclusive/not-applicable, taxRateBasisPoints null or explicitly supplied nonnegative safe integer. Tax treatment paired with rate as appropriate; explicit zero is not missing, not-applicable is a separate proposed label, no tax calculation or statutory assertion.
+- initialHostingMonths null or exactly 12, only explicit configured standard/premium/signature animated invitation website draft offers. On those configured values initialHostingStartBasis is derived as first-successful-publication. No default retroactive term or inferred hosting on another product.
+- renewalAmountPaisa null or explicitly supplied nonnegative safe integer, renewalMonths null or positive safe integer; both set/unset together, only on a configured initial website term. No inherited renewal rate or term, no automatic charge.
+- termsDraftRecorded false on old rows, true on new explicit draft revisions; all existing visible current commercial state remains private-draft/publicDisplay false/liveCheckout false. Old initial amount/cap rows preserved. Revised terms append atomically in the same price row and original audit, comparison includes exact fields on operation replay. An old-mode retry cannot acknowledge an explicitly recorded terms revision; an old-mode successor cannot silently unset recorded terms (schema fence). Legacy resolver checks the already-authorized immutable row marker internally if present but exposes only the legacy allowlist when gate off; no old schema dependence.
+- Catalogue/history gate-on return termsDraftEnabled true and existing canEditDrafts only under existing permissions. No public reader or consumer in order/quote/payment. SYS owns future UI consumer; actual mounted admin form and end-to-end persistence via it still pending independent integration. The current UI does not support these fields; no fake Save is claimed.
+
+## Measured tests, scope
+
+Node24 syntax check via stdin exits 0 for exact source and focused test. Native Workerd/Miniflare cannot be run here (private checkout/dependencies unavailable). Independently execute designated local runner:
+```sh
+node --test --test-concurrency=1 tests/operator-pricing-commercial-terms.workerd.test.mjs
+```
+
+Author ran Node24 native SQLite :memory: using D1-like prepare/bind/batch adapter, exact candidate pricing source and exact test assertions, replacing only Miniflare setup, file reads and manifest import with in-memory exact files. Auth schema `66e890ff37920d5bd7b39fcd6166159d689cfc0a`, TOTP `647da95d4ec96af369a95466b837a08bc3efabda`, native pricing 0001 above, and exact new 0002 used. Test data are entirely fictional; SQL executes in memory, transactional batch rollback and SQLite constraints/triggers exercised, no provider. This is SQL/logic evidence, not actual D1/Workerd runtime proof.
+- Exact baseline first focused case: original preimage returned 200 rather than required unavailable 503 for opt-in without migration; 0/1 focused, parent also failed, 86.824ms.
+- Exact candidate **7/7** (six focused subtests + parent), 348.158ms, 0 failed/skipped/cancelled. Legacy old schema/off state, missing optional schema, original row equality, null vs explicit zero, supported initial 12 and renewal fields, invalid/pair/unknown input, immutable historical versions, exact replay vs changes, stale/racing writers, disabled mode, audit rollback, existing revoked edit scope denial.
+- No actual migration applied to deployed database, real roles/grants/identities, provider requests, order/quote/payment/refund/entitlement writes or deployment. Independent exact source review and native disposable D1 test remain mandatory before any integration. Formal acceptance remains open.
+
+The optional migration is not a rollout instruction; the freeze explicitly excludes live migration/configuration. If ever proposed beyond this review-only candidate, require separate exact authorized source/schema/backup/rollback/real policy and merchant verification.
