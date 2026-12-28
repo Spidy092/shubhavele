@@ -117,7 +117,7 @@ function renderHistory(history:unknown,value:Receipt){
   list.replaceChildren(...items);list.hidden=false;
   note.textContent='Recorded workflow statuses only. These do not establish a transfer or resolve the underlying problem.';
 }
-function renderCase(value:Receipt,history?:unknown){
+function renderCase(value:Receipt,history?:unknown,focusReceipt=true){
   if(!value||!number.test(value.acknowledgementCode)||!Object.hasOwn(labels,value.category)||!Object.hasOwn(states,value.state)||
     typeof value.subject!=='string'||!validTime(value.createdAt)||!validTime(value.updatedAt)||
     !(value.closedAt===null||validTime(value.closedAt))||!(value.resolutionNote===null||typeof value.resolutionNote==='string')||
@@ -127,7 +127,7 @@ function renderCase(value:Receipt,history?:unknown){
   put('code',value.acknowledgementCode);put('state',states[value.state]);put('category',labels[value.category]);put('subject',value.subject);
   put('created',time(value.createdAt));put('updated',time(value.updatedAt));put('closed',value.closedAt===null?'':time(value.closedAt));
   get('support-closed-row').hidden=value.closedAt===null;put('note',value.resolutionNote||'');get('support-note-row').hidden=!value.resolutionNote;
-  put('notice',value.notice);renderHistory(history,value);displayed=value.acknowledgementCode;code.value=displayed;receipt.hidden=false;get('support-receipt-heading').focus();
+  put('notice',value.notice);renderHistory(history,value);displayed=value.acknowledgementCode;code.value=displayed;receipt.hidden=false;if(focusReceipt)get('support-receipt-heading').focus();
 }
 function knownError(e:unknown){return e instanceof ApiError&&e.status>=400&&e.status<500;}
 async function submit(){
@@ -175,7 +175,9 @@ async function readCase(value:string){
     if(!await verifiedForRead())return;
     if(code.value.trim().toUpperCase()!==value)return;
     if(result?.case?.acknowledgementCode!==value)throw new ApiError(502,'request_failed');
-    renderCase(result.case,result.history);say('Case status updated.');
+    const focusReceipt=!trackLookupFocus||(!focusMoved&&document.hasFocus()&&
+      (document.activeElement===invoking||document.activeElement===document.body));
+    renderCase(result.case,result.history,focusReceipt);say('Case status updated.');
   }catch(e){
     if(token!==epoch)return;
     if(!await verifiedForRead())return;
