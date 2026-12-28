@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {executeNativePricing} from '../workers/application/pricing/index.mjs';
 import {projectPublicInvitationOffer as project} from '../tools/rehearsal/public-invitation-offer-projection.mjs';
+import {formatPublicOfferAmountPaisa as format} from '../tools/rehearsal/public-invitation-offer-minor-units.mjs';
 const owner='fixture-owner';
 async function ddl(db,file){
  let buf='',trigger=false;
@@ -79,6 +80,7 @@ test('actual private pricing revisions stay isolated from separately supplied fi
  const frozen1=publicSnapshot,public1=project(publicSnapshot,pointer);assert.deepEqual(Object.keys(public1).sort(),safeKeys);
  assert.deepEqual(public1,{state:'available',offerId,version:11,currency:'INR',sellingAmountPaisa:17239,referenceAmountPaisa:28613,
   hostingCalendarMonths:12,hostingStartBasis:'first-successful-publication',advertisedTotalTaxInclusive:true});
+ assert.equal(format(public1.sellingAmountPaisa),'₹172.39');assert.equal(format(public1.referenceAmountPaisa),'₹286.13');
  assert.notEqual(private1.revision,public1.version);assert.equal(Object.hasOwn(public1,'taxRateBasisPoints'),false);assert.equal(Object.hasOwn(public1,'liveCheckout'),false);
  const second=command({expectedRevision:2,amountPaisa:18347,referenceAmountPaisa:18347});
  const saved2=await call(second,v2);assert.equal(saved2.status,201);const private2=(await saved2.json()).offer;
@@ -94,6 +96,7 @@ test('actual private pricing revisions stay isolated from separately supplied fi
  pointer=Object.freeze({state:'published',offerId,version:12});
  const public2=project(publicSnapshot,pointer);assert.deepEqual(Object.keys(public2).sort(),safeKeys);
  assert.deepEqual(public2,{...public1,version:12,sellingAmountPaisa:18347,referenceAmountPaisa:null});
+ assert.equal(format(public2.sellingAmountPaisa),'₹183.47');assert.equal(format(public2.referenceAmountPaisa),null);
  assert.deepEqual(project(frozen1,pointer),unavailable);
  // Both actual private tax terms still unknown, no tax data or checkout claim
  // leaves projection. Invalid explicit fixture fragments never infer anything.
