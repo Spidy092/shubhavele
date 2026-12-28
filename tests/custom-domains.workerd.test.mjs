@@ -29,6 +29,24 @@ async function applySql(db, filePath) {
   assert.equal(buf, '');
 }
 
+function assertFallbackPanel(options,fallbackUrl,privateToken=''){
+  const html=renderCustomDomainPanel({...options,fallbackUrl});
+  assert.ok(html.includes('<a href="'+fallbackUrl+'">'+fallbackUrl+'</a>'));
+  assert.match(html,/the platform address stays the same/);
+  assert.match(html,/Current publication and guest access are not confirmed by this domain status\./);
+  assert.doesNotMatch(html,/always active|fallback link remains active/i);
+  if(privateToken)assert.ok(!html.includes(privateToken));
+  return html;
+}
+
+test('D06 panel preserves the stable fallback address without claiming current guest availability',()=>{
+  const fallbackUrl='https://shubhavele.life/i/fictional-public/';
+  for(const eligible of [false,true]){
+    const html=assertFallbackPanel({eligible},fallbackUrl);
+    assert.match(html,eligible?/Request domain verification/:/Status: <strong>unavailable<\/strong>/);
+  }
+});
+
 test('D06 hostname validation and plan eligibility enforce strict boundaries', () => {
   assert.equal(validateCustomHostname('invites.couple-example.com').ok, true);
   assert.equal(validateCustomHostname('example.org').ok, true);
@@ -141,9 +159,15 @@ test('D06 custom-domains lifecycle on native D1: collision prevention, TXT diges
   // Append-only trigger blocks tampering
   await assert.rejects(() => DB.prepare("DELETE FROM custom_domain_events").run());
 
-  // Accessible HTML panel renders fallback cleanly
-  const html = renderCustomDomainPanel({ eligible: true, binding: suspended.binding, fallbackUrl: suspended.binding.fallbackUrl });
-  assert.ok(html.includes('https://shubhavele.life/i/pub-a/'));
-  assert.ok(html.includes('suspended'));
-  assert.ok(!html.includes(created.verification.recordValue));
+  // Actual stored lifecycle DTOs keep the identical fallback identity. The
+  // local panel reports the recorded state, not unverified live guest access.
+  for(const [state,binding] of [['pending_verification',created.binding],['verified',verified.binding],['suspended',suspended.binding],['removed',removed.binding]]){
+    assert.equal(binding.state,state);
+    assert.equal(binding.fallbackUrl,'https://shubhavele.life/i/pub-a/');
+    const html=assertFallbackPanel({eligible:true,binding},binding.fallbackUrl,created.verification.recordValue);
+    assert.ok(html.includes('<dt>Status</dt><dd><strong>'+state.replace(/_/g,' ')+'</strong></dd>'));
+    if(state==='pending_verification')assert.match(html,/Add this DNS <code>TXT<\/code> record/);
+    if(state==='removed')assert.doesNotMatch(html,/Remove custom domain/);
+    else assert.match(html,/Remove custom domain/);
+  }
 });
