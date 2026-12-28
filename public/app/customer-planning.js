@@ -147,7 +147,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    const field=node('input');field.type='text';field.value=row.label;if(l.labelLimit<=2147483647)field.maxLength=l.labelLimit;
    field.addEventListener('input',()=>{if(!editable())return;row.label=field.value;updateInput();});label.append(field);card.append(label);
    if(active==='tasks'){
-    const label=node('label','Done');const field=node('input');field.type='checkbox';field.checked=row.done;
+    const label=node('label','Done','studio-check');const field=node('input');field.type='checkbox';field.checked=row.done;
     field.addEventListener('change',()=>{if(!editable())return;row.done=field.checked;updateInput();});label.prepend(field);card.append(label);
    }
    if(budget(active)){
