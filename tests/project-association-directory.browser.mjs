@@ -109,7 +109,7 @@ async function browserFixture(t,f,account,{loseAck=false}={}){
   }
  }
  await setAccount(account);
- const posts=[],unexpected=[],errors=[],seen=[];let discarded,temporarySessionFailure=false;
+ const posts=[],unexpected=[],errors=[],seen=[],receiptReads=[];let discarded,temporarySessionFailure=false;
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),method=req.method();
   if(url.origin!==origin||!['GET','POST'].includes(method)||(method==='POST'&&url.pathname!==path)){
@@ -122,6 +122,7 @@ async function browserFixture(t,f,account,{loseAck=false}={}){
   const headers=await req.allHeaders();
   const response=await f.studio.fetch(url,{method,headers,redirect:'manual',...(method==='POST'?{body:req.postDataBuffer()}:{})});
   seen.push([method,url.pathname,response.status]);
+  if(method==='GET'&&url.pathname===path+'/receipt')receiptReads.push({params:Object.fromEntries(url.searchParams),keyCount:[...url.searchParams.keys()].length,context:headers['x-studio-context'],status:response.status});
   if(method==='POST'){
    const body=JSON.parse(req.postData());const receipt=await response.clone().json();
    posts.push({body,status:response.status,receipt,origin:headers.origin});
@@ -136,7 +137,7 @@ async function browserFixture(t,f,account,{loseAck=false}={}){
   await page.waitForFunction(()=>!document.querySelector('#directory')?.inert&&document.querySelector('#directory-status')?.textContent!=='Checking access…');
  };
  const settled=()=>page.waitForFunction(()=>!document.querySelector('#directory').inert&&!document.querySelector('#directory-retry').disabled);
- return {page,open,settled,posts,unexpected,errors,seen,discarded:()=>discarded,
+ return {page,open,settled,posts,unexpected,errors,seen,receiptReads,discarded:()=>discarded,
   setAccount,failSessionOnce:()=>{temporarySessionFailure=true;} };
 }
 const capture=process.env.ASSOCIATION_DIRECTORY_CAPTURE;
@@ -242,4 +243,83 @@ test('local Directory remains unavailable without gate and request action absent
  assert.equal((await f.studioCall('/api/directory/'+tuple.studioId+'/project/'+tuple.projectId,{cookie:other.cookie,headers:contextHeader(other)})).status,404);
  assert.deepEqual(await f.requests(),[]);assert.deepEqual(await f.events(),[]);
  for(const x of [ui,unrelated,signedOut]){assert.deepEqual(x.unexpected,[]);assert.deepEqual(x.errors,[]);assert.equal(x.posts.length,0);}
+});
+
+test('known receipt local consumer checks exact explicit reference and suppresses stale result in source fixture',async()=>{
+ const source=await readFile(new URL('../studio-source/service/directory-pilot.mjs',import.meta.url),'utf8');
+ const first=source.indexOf('        function offerKnownReceipt(){'),last=source.indexOf('        function showReceipt(',first);
+ assert.ok(first>=0&&last>first,'existing verified local panel has an explicit lookup consumer');
+ let active=true,mode='valid',reads=[],control,click,result;
+ const panel={children:[]},tuple={studioId:'fictional-studio',clientId:'fictional-client',projectId:'fictional-project'};
+ const mk=()=>({children:[],textContent:'',value:'',hidden:false,addEventListener(k,fn){this[k]=fn;}});
+ const element=(parent,tag,text)=>{const n=mk();n.textContent=text||'';parent.children.push(n);if(tag==='p'&&!text)result=n;return n;};
+ const input=parent=>{control=mk();parent.children.push(control);return control;};
+ const button=(parent,label,fn)=>{click=fn;return mk();};
+ const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
+ const exact=(x,keys)=>!!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+ const request=async url=>{
+   reads.push(url);const known=new URL(url,origin).searchParams.get('requestId');
+   if(mode==='stale')active=false;
+   return {receipt:{requestId:mode==='wrong'?'different':known,initialState:'unlinked',createdAt:1000}};
+ };
+ const offer=new Function('panel','element','input','button','current','available','request','tuple','id','exact','focusAfter',
+  source.slice(first,last)+'return offerKnownReceipt;')(panel,element,input,button,()=>active,async()=>true,request,tuple,id,exact,()=>{});
+ offer();assert.equal(control.value,'');assert.equal(result.hidden,true);assert.deepEqual(reads,[]);
+ control.value='invalid reference';await click();assert.deepEqual(reads,[]);assert.match(result.textContent,/Enter a valid/);
+ control.value='fictional-known';control.input();assert.equal(result.hidden,true);
+ await click();assert.deepEqual(Object.fromEntries(new URL(reads[0],origin).searchParams),{...tuple,requestId:'fictional-known'});
+ assert.match(result.textContent,/historical acknowledgement only/);
+ control.input();assert.equal(result.hidden,true);assert.equal(result.textContent,'');
+ mode='wrong';await click();assert.equal(result.textContent,'Original receipt unavailable for this project and reference.');
+ control.input();mode='stale';await click();assert.equal(result.hidden,true);assert.equal(result.textContent,'');
+});
+
+test('actual local Directory looks up original known receipt only for verified requester and current tuple',{timeout:180000},async t=>{
+ const f=await fixture(t),owner=await f.verifiedAccount('known-directory-owner'),other=await f.verifiedAccount('known-directory-other');
+ await f.seed(owner.id);
+ const known='fictional-known-reference',otherRef='fictional-other-requester',createdAt=Date.now()-1000;
+ // Inert prerecorded rows, not requests or any new current association.
+ for(const [ref,actor,intent] of [[known,owner,'historical-one'],[otherRef,other,'historical-two']]){
+  await f.appDB.prepare('INSERT INTO project_invitation_requests(id,studio_id,client_id,project_id,intent_key,requested_by,scope_observed_at,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(ref,tuple.studioId,tuple.clientId,tuple.projectId,intent,actor.id,createdAt-1,createdAt).run();
+ }
+ const before={requests:await f.requests(),events:await f.events(),studio:await f.studioRecords()};
+ const ui=await browserFixture(t,f,owner),p=ui.page;
+ const entry=p.getByRole('button',{name:'Fictional project',exact:true}),otherEntry=p.getByRole('button',{name:'Fictional other project',exact:true});
+ const lookup=p.getByRole('button',{name:'Look up original receipt',exact:true}),reference=p.getByLabel('Known request reference',{exact:true});
+ const editor=p.locator('.directory-editor');
+ const historical=editor.getByText(/Original request recorded as unlinked\. Reference:/);
+ const unavailable=editor.getByText('Original receipt unavailable for this project and reference.',{exact:true});
+ const open=async target=>{await target.waitFor();await ui.settled();await target.click();await lookup.waitFor();await ui.settled();};
+ const search=async value=>{await reference.fill(value);await lookup.click();await ui.settled();};
+ await ui.open();await open(entry);
+ assert.equal(await reference.inputValue(),'');assert.equal(await historical.count(),0);assert.equal(ui.receiptReads.length,0);
+ await search('invalid reference');await editor.getByText('Enter a valid known request reference.',{exact:true}).waitFor();
+ assert.equal(ui.receiptReads.length,0);
+ await search(known);await historical.waitFor();assert.match(await historical.textContent(),new RegExp(known));
+ assert.match(await historical.textContent(),/historical acknowledgement only, not a current connection or permission/);
+ assert.ok((await historical.textContent()).includes(new Date(createdAt).toISOString()));
+ assert.deepEqual(ui.receiptReads[0],{params:{studioId:tuple.studioId,clientId:tuple.clientId,projectId:tuple.projectId,requestId:known},keyCount:4,context:encodeURIComponent(owner.id),status:200});
+ // A different or unknown reference clears the old result before any new read.
+ await reference.fill(otherRef);assert.equal(await historical.count(),0);await lookup.click();await unavailable.waitFor();await ui.settled();
+ assert.equal(ui.receiptReads.at(-1).status,404);assert.equal(await historical.count(),0);
+ await search('fictional-missing-reference');await unavailable.waitFor();assert.equal(ui.receiptReads.at(-1).status,404);
+ await search(known);await historical.waitFor();assert.equal(ui.receiptReads.at(-1).status,200);
+ const priorReads=ui.receiptReads.length;
+ await ui.open();await open(entry);assert.equal(await historical.count(),0);assert.equal(await reference.inputValue(),'');assert.equal(ui.receiptReads.length,priorReads);
+ await search(known);await historical.waitFor();
+ const countAfterRead=ui.receiptReads.length;
+ await open(otherEntry);assert.equal(await historical.count(),0);assert.equal(await reference.inputValue(),'');assert.equal(ui.receiptReads.length,countAfterRead);
+ await search(known);await unavailable.waitFor();assert.equal(ui.receiptReads.at(-1).status,404);
+ assert.equal(ui.receiptReads.at(-1).params.projectId,'fictional-other-project');
+ await open(entry);await search(known);await historical.waitFor();
+ const beforeActorSwitch=ui.receiptReads.length;
+ await ui.setAccount(other);await p.getByRole('button',{name:'Refresh access',exact:true}).click();
+ await p.getByText('An active Studio owner account is required.',{exact:true}).waitFor();await ui.settled();
+ assert.equal(await lookup.count(),0);assert.equal(await historical.count(),0);assert.equal(ui.receiptReads.length,beforeActorSwitch);
+ await ui.setAccount(owner);await p.getByRole('button',{name:'Refresh access',exact:true}).click();
+ await open(entry);assert.equal(await reference.inputValue(),'');assert.equal(await historical.count(),0);assert.equal(ui.receiptReads.length,beforeActorSwitch);
+ assert.deepEqual(ui.posts,[]);assert.deepEqual({requests:await f.requests(),events:await f.events(),studio:await f.studioRecords()},before);
+ assert.equal((await f.appDB.prepare('SELECT count(*) n FROM invitations').first()).n,0);
+ assert.deepEqual(ui.unexpected,[]);assert.deepEqual(ui.errors,[]);
+ t.diagnostic('Actual local browser + existing verified Studio and application named private RPC; explicit original reference only; no current association or request write.');
 });
