@@ -75,3 +75,68 @@ test("dependency, model and shared renderer drift remain visible", () => {
   assert.deepEqual(diff.models, ["synthetic.onnx"]);
   assert.equal(diff.templates.length, current.templates.length);
 });
+
+import { openPrivateMigrationDesk } from "../../tools/rehearsal/template-migration-desk.mjs";
+import { renderInvitationHtml } from "../../workers/shared/invitations.mjs";
+
+test("only supported migration source enters review and mixed-script content survives exact rollback", (t) => {
+  const desk = openPrivateMigrationDesk();
+  t.after(() => desk.close());
+  for (const { id, pins } of current.templates) {
+    const draft = {
+      templateId: id,
+      _versions: pins,
+      title: "Synthetic gathering",
+      sections: [
+        {
+          type: "gallery",
+          id: "archived",
+          enabled: false,
+          images: [{ assetId: "demo_media_a", alt: "ಖಾಸಗಿ चित्र" }],
+        },
+        { type: "text", text: "ಶುಭಾಶಯಗಳು • बधाई", enabled: true },
+      ],
+      ceremonies: [
+        {
+          id: "demo-fn",
+          title: "Fictional ceremony",
+          enabled: false,
+          venue: "Hidden hall",
+        },
+      ],
+    };
+    if (id !== "naadu") {
+      assert.throws(() => desk.seed("draft", draft), {
+        code: "source_pins_not_supported",
+      });
+      continue;
+    }
+    const original = renderInvitationHtml(draft);
+    desk.seed("draft", draft);
+    const plan = desk.plan("draft");
+    assert.equal(plan.losses.length, 1);
+    assert.doesNotMatch(
+      JSON.stringify(plan),
+      /demo_media_a|Hidden hall|ಖಾಸಗಿ|बधाई/,
+    );
+    desk.apply({
+      draftId: "draft",
+      opId: "apply",
+      expectedRevision: 1,
+      planRef: plan.planRef,
+    });
+    const migrated = desk.read("draft").payload;
+    assert.equal(migrated.blocks[0].sourcePosition, 1);
+    assert.equal(migrated.blocks[0].data.text, draft.sections[1].text);
+    assert.equal(compatibleRevisionPins(migrated), false);
+    desk.rollback({
+      draftId: "draft",
+      opId: "rollback",
+      expectedRevision: 2,
+      appliedOp: "apply",
+    });
+    const restored = desk.read("draft").payload;
+    assert.deepEqual(restored, draft);
+    assert.equal(renderInvitationHtml(restored), original);
+  }
+});

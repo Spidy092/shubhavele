@@ -119,6 +119,12 @@ export async function measureDemos({ runs = 3 } = {}) {
               const section = page
                 .locator("#details, #aa-events, #panna-programme, #thv-welcome")
                 .first();
+              // Some covers expose a native fragment link with scripts off.
+              // Exercise the real control. Never force visibility or alter DOM.
+              if (!(await section.isVisible())) {
+                const open = page.locator('a[data-open][href="#invitation"]');
+                if (await open.isVisible()) await open.click({ timeout: 3000 });
+              }
               if (
                 !(await section.isVisible()) ||
                 !(await section.innerText()).trim()
