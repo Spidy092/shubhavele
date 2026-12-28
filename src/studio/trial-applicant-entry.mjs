@@ -12,11 +12,25 @@ if(root&&panel&&location.origin===root.dataset.localOrigin&&/^https?:\/\/(localh
  const reset=()=>{epoch++;abort?.abort();abort=null;clear();sayError('');status.textContent='';button.disabled=false;input.readOnly=false};
  const conceal=()=>{reset();form.reset();root.hidden=true};
  async function getJSON(path,signal){
-  const r=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal});
-  if(!r.ok||!(r.headers.get('content-type')||'').includes('application/json'))throw Object.assign(Error('unavailable'),{status:r.status});
-  return r.json();
+  // Bound each ordinary read, including JSON body consumption. The parent
+  // controller still cancels immediately when the verified context changes.
+  const controller=new AbortController(),cancel=()=>controller.abort();
+  if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;cancel()},10000);
+  try{
+   const r=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:controller.signal});
+   if(!r.ok||!(r.headers.get('content-type')||'').includes('application/json'))throw Object.assign(Error('unavailable'),{status:r.status});
+   return await r.json();
+  }catch(e){
+   if(timedOut&&!signal.aborted)throw Object.assign(Error('read timed out'),{readTimedOut:true});
+   throw e;
+  }finally{clearTimeout(deadline);signal.removeEventListener('abort',cancel)}
  }
- const sessionOwner=async signal=>{const data=await getJSON('/api/auth/get-session',signal);return typeof data?.user?.id==='string'&&data.user.emailVerified===true?data.user.id:null};
+ const sessionOwner=async signal=>{
+  try{const data=await getJSON('/api/auth/get-session',signal);return typeof data?.user?.id==='string'&&data.user.emailVerified===true?data.user.id:null}
+  catch(e){if(e?.readTimedOut)e.sessionReadTimedOut=true;throw e}
+ };
  async function refresh(){
   conceal();const expected=owner(),token=epoch;if(!expected||document.hidden)return;
   const controller=new AbortController();abort=controller;
@@ -53,10 +67,10 @@ if(root&&panel&&location.origin===root.dataset.localOrigin&&/^https?:\/\/(localh
    render(result.request,id);status.textContent='Recorded request status updated.';
    if(document.activeElement===button||document.activeElement===input||document.activeElement===document.body)heading.focus();
   }catch(e){if(still()){
-   if([401,403].includes(e?.status)){conceal();return;}
+   if([401,403].includes(e?.status)||e?.sessionReadTimedOut){conceal();return;}
    try{if(await sessionOwner(controller.signal)!==expected){if(token===epoch)conceal();return}}
    catch{if(token===epoch)conceal();return}
-   if(still()){clear();status.textContent='';sayError('Could not check this request. Check the ID and try again.');}
+   if(still()){clear();status.textContent='';sayError(e?.readTimedOut?'Request check timed out. Check request status again.':'Could not check this request. Check the ID and try again.');}
   }}
   finally{if(token===epoch){abort=null;button.disabled=false;input.readOnly=false}}
  });
