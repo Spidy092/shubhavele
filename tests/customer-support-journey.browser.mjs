@@ -86,6 +86,7 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-receipt').waitFor({state:'visible'});
  assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'support-receipt-heading');
  assert.equal(await page.locator('#support-history-list').isVisible(),true);
  assert.equal(await page.locator('#support-history-list li').count(),1);
  assert.match(await page.locator('#support-history-list li').textContent(),/^Submitted · /);
@@ -116,9 +117,13 @@ test('actual local in-app support shell submits, recovers same receipt and looks
   const requested=page.waitForRequest(existingCase);
   await page.locator('#support-find').click();await requested;
   assert.equal(await page.locator('#support-code').evaluate(e=>e.readOnly),true);
+  // A deliberate focus move during a pending successful lookup must not be undone by its result.
+  await page.locator('#support-subject').focus();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'support-subject');
  }finally{resume();}
  await page.locator('#support-receipt').waitFor({state:'visible'});
  assert.equal(await page.locator('#support-code').evaluate(e=>e.readOnly),false);
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'support-subject');
  assert.equal((await page.locator('#support-receipt-code').textContent()).trim(),code);
  assert.equal(await page.locator('#support-history-list li').count(),1);
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_requests').first()).n,1);
