@@ -639,6 +639,8 @@ const createIntentKey = owner => 'shv:invitation-create-intent:v1:' + encodeURIC
 const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const createMemory = new Map();
 let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
+// Only an explicit current-owner design choice is retained in this mounted tab.
+let catalogueChoice = null;
 let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
 let inviteListCursor = null, inviteListPaged = false;
 let inviteOpenState = null, inviteOpenRequest = 0;
@@ -782,7 +784,11 @@ function createDashboardControls() {
   return { note: $('create-intent-feedback'), retry: $('catalogue-retry') };
 }
 function renderTemplateSelect() {
-  const selector = $('template-select'), submit = $('create-submit'), selected = selector.value, pending = pendingCreate();
+  const selector = $('template-select'), submit = $('create-submit'), owner=verifiedOwner();
+  if(catalogueChoice&&catalogueChoice.owner!==owner){catalogueChoice=null;selector.value='';}
+  if(catalogueStatus==='ready'&&catalogueChoice&&!state.templates.some(t=>t.id===catalogueChoice.id))catalogueChoice=null;
+  const selected=selector.value,pending=pendingCreate();
+  const remembered=catalogueStatus==='ready'&&ordinaryVerifiedDashboard()&&!scopeMask&&catalogueChoice?.owner===owner?catalogueChoice.id:'';
   const { note, retry } = createDashboardControls();
   selector.replaceChildren();
   if (!state.templates.length) {
@@ -797,7 +803,7 @@ function renderTemplateSelect() {
       if(!groups.has(category)){const group=element('optgroup');group.label=labels[category]||'Other designs';groups.set(category,group);selector.append(group);}
       const option = element('option', t.name || t.title || t.label || t.id); option.value = t.id;groups.get(category).append(option);
     }
-    const choice = state.templates.some(t=>t.id===selected) ? selected : preferredTemplate;
+    const choice = state.templates.some(t=>t.id===selected) ? selected : remembered||preferredTemplate;
     if (choice && state.templates.some(t=>t.id===choice)) selector.value = choice;
   }
   if (pending) {
@@ -3104,6 +3110,12 @@ $('guest-workspace')?.addEventListener('guest-request-sign-in', () => {
 });
 $('auth-form').addEventListener('submit', authSubmit);
 $('create-invite').addEventListener('submit', createInvite);
+$('template-select').addEventListener('change',event=>{
+  const selector=event.currentTarget,owner=verifiedOwner();
+  if(!ordinaryVerifiedDashboard()||scopeMask||document.hidden||catalogueStatus!=='ready'||selector.disabled)return;
+  const id=selector.value;
+  catalogueChoice=owner&&state.templates.some(t=>t.id===id)?{owner,id}:null;
+});
 $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
 // Native date segments can clear badInput without changing the exposed blank value or emitting input/change.
