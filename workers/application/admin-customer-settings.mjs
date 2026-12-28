@@ -83,6 +83,7 @@ export async function customerSettingsPage(request,env,identity,assurance){
    button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
    <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>
    <p>Save each group separately. Blank planning limits are unset. Registration drafts do not enable ticket sales. Enter amounts in minor units and durations in milliseconds.</p>
+   <noscript><p>Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.</p></noscript>
    ${forms.join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
  }catch{return deny();}
 }
