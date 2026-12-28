@@ -178,7 +178,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   if(viewingHistory)return validHistory(kind,data)?renderHistory(kind,id,data):unavailable(root);
   if(!validRow(kind,data,id))return unavailable(root);
   // A transition grant does not create read authority; do not render record metadata on mutation.
-  if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p>${isSupport?`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded workflow step, not the latest case status.</p>`:''}<p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
+  if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p>${isSupport?`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded workflow step, not the latest case status.</p>`:`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded review step, not the latest candidate status.</p>`}<p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
   return renderRecord(kind,data);
  }catch{return unavailable(isHub?HUB:root)}
 }

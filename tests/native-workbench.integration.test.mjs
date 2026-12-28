@@ -189,6 +189,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   await p.getByRole('link',{name:'Open current candidate'}).click();
   await p.getByRole('button',{name:'Request review',exact:true}).click();
   assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
+  assert.equal(await p.getByText('Recorded revision 1. This receipt confirms the recorded review step, not the latest candidate status.',{exact:true}).count(),1);
   assert.doesNotMatch(await p.locator('main').innerText(),/fictional-evidence/);
   await p.getByRole('link',{name:'Open the latest record'}).click();
   assert.match(await p.locator('main').innerText(),/submitted · revision 1/);
@@ -196,8 +197,11 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   assert.equal(await p.getByRole('heading',{name:'Review requested',exact:true}).count(),1);
   assert.match(await p.locator('main').innerText(),/Draft → Submitted for review/);
   await p.getByRole('link',{name:'Open current candidate'}).click();
+  const beforeDeniedReview=await stats();
   await p.getByRole('button',{name:'Record review complete'}).click();
   assert.equal(await p.getByRole('heading',{name:'Access not confirmed'}).count(),1);
+  assert.doesNotMatch(await p.locator('main').innerText(),/Recorded revision|fixture-native-owner|fictional-evidence/);
+  assert.deepEqual(await stats(),beforeDeniedReview);
   const releaseApi='/api/super-admin/template-reviews/candidate-release-history';
   for(const [expectedRevision,decision] of [[0,'submit'],[1,'review'],[2,'release']]){
    const result=await a.post(releaseApi,{expectedRevision,decision});assert.equal(result.status,200);assert.deepEqual(await result.json(),{recorded:true,revision:expectedRevision+1});
