@@ -2930,6 +2930,12 @@ async function openPrivatePreview(event) {
   if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
   setPrivatePreviewFeedback();
   if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
+  if (!formalCandidate(inv) && (!ownerDateReady({ focus: true }) || !ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true }))) {
+    event.preventDefault();
+    setSave('Not saved');
+    setPrivatePreviewFeedback('Preview didn’t open. Correct the highlighted field before trying again.');
+    return;
+  }
   if (!state.dirty && !state.flight && !state.uploading && !state.saveConflict) return;
   event.preventDefault();
   const next = link.href;
