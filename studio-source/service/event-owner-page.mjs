@@ -55,7 +55,7 @@ export function eventOwnerPage(path,internalOnly=false){
  <main class="studio-main" id="studio-main" tabindex="-1"><header class="studio-top"><div><h1>${internalOnly?"Event workspace":"Event photo releases"}</h1><p>${internalOnly?"Private evaluation event records · no guest links, camera connection or AI matching.":"Manual proof release · camera connection and AI matching not enabled here."}</p></div><div class="event-top-actions"><button id="event-new-jump" type="button" hidden>New event</button><button class="studio-secondary" id="refresh" type="button">Refresh access</button></div></header>
  <p id="event-status" class="studio-notice event-status" role="status" aria-live="polite">Checking Studio owner access…</p><p id="event-signin" hidden><a href="/app/?entry=studio" class="studio-primary">Sign in to your account</a></p>
  <section id="event-content" hidden>
- <div id="event-list" class="event-layout"><section class="event-panel" aria-labelledby="event-list-heading"><div class="studio-section-head"><h2 id="event-list-heading">Your events</h2></div><div class="event-filter"><label for="event-filter">Status<select id="event-filter"><option value="">All events</option><option value="open">Open</option><option value="closed">Closed</option><option value="expired">Expired</option></select></label><p id="event-count" class="event-text" aria-live="polite"></p></div><div id="event-history" class="event-history"></div><div class="event-actions"><button type="button" class="studio-secondary" id="event-more" hidden>Load earlier events</button></div></section>
+ <div id="event-list" class="event-layout"><section class="event-panel" aria-labelledby="event-list-heading"><div class="studio-section-head"><h2 id="event-list-heading" tabindex="-1">Your events</h2></div><div class="event-filter"><label for="event-filter">Status<select id="event-filter"><option value="">All events</option><option value="open">Open</option><option value="closed">Closed</option><option value="expired">Expired</option></select></label><p id="event-count" class="event-text" aria-live="polite"></p></div><div id="event-history" class="event-history"></div><div class="event-actions"><button type="button" class="studio-secondary" id="event-more" hidden>Load earlier events</button></div></section>
  <section class="event-panel" aria-labelledby="create-title"><h2 id="create-title" tabindex="-1">${internalOnly?"Create an event record":"Create an event link"}</h2><p class="event-text">Choose the latest saved gallery revision. This event stays pinned to that revision.</p><form id="event-create"><label for="event-gallery">Gallery revision<select id="event-gallery" required></select></label><p id="event-gallery-info" class="event-text"></p><label for="event-minutes">${internalOnly?"Review window in minutes":"Link lifetime in minutes (1–1440)"}<input id="event-minutes" type="number" min="1" max="1440" step="1" required inputmode="numeric"></label><p id="record-window-note" class="event-text">${internalOnly?"The window must end within your evaluation access. This creates a private event record, not a guest link.":"Guests must sign in and submit a manual request. A QR code does not grant access to any proof."}</p><button id="event-create-button" type="submit">${internalOnly?"Create record":"Create event"}</button></form><div class="event-actions"><a id="event-open-gallery" class="studio-primary studio-secondary" href="/desk/">Import proofs in gallery</a></div><p id="event-create-empty" class="event-text" hidden>Save a gallery revision in the gallery desk before creating an event.</p></section></div>
  <div id="event-manage" class="event-manage" hidden></div>
  <p class="event-warning" id="event-capture-boundary">${internalOnly?"Internal planning and proof status only. Camera connection, upload queues, AI matching and guest delivery are not connected here. Proof records are saved metadata for the pinned gallery revision, not a guarantee of object availability. Verify sample previews or import proofs through the gallery desk.":"Manual photo release only. Camera connection, upload-queue progress and AI matching are not connected to this desk. Proof records count saved metadata for the chosen revision. Visible grants count access permissions, not successful downloads or verified object availability. Import proofs in the gallery desk and verify each preview before release."}</p>
@@ -73,12 +73,12 @@ function ownerClient(){
  const filter=$("event-filter"),history=$("event-history"),gallerySelect=$("event-gallery"),minutes=$("event-minutes"),form=$("event-create"),createButton=$("event-create-button");
  const UUID=/^[a-f0-9-]{36}$/;
  const internal=document.body.dataset.eventMode==="evaluation-records",rootApi=internal?"events/":"events";let maxMinutes=1440;
- let actor=null,epoch=0,busy=false,galleries=[],rows=[],next=null,code="",ticket="",verified="",cursor="",urls=[],expiryTimer,listTimer,createUncertain=false,lastFilter="";
+ let actor=null,epoch=0,busy=false,galleries=[],rows=[],next=null,code="",ticket="",verified="",cursor="",urls=[],expiryTimer,listTimer,createUncertain=false,lastFilter="",focusAfter=null;
  function node(parent,tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;parent.append(el);return el;}
  function button(parent,label,run,cls="studio-secondary"){const b=node(parent,"button",label,cls);b.type="button";b.onclick=run;return b;}
  function say(message,tone="ready"){if(status.textContent!==message)status.textContent=message;status.dataset.tone=tone;}
  function cleanMedia(){clearTimeout(expiryTimer);for(const u of urls)URL.revokeObjectURL(u);urls=[];manage.replaceChildren();}
- function clearSensitive(){clearTimeout(listTimer);epoch++;actor=null;busy=false;galleries=[];rows=[];next=null;code=ticket=verified=cursor="";cleanMedia();history.replaceChildren();gallerySelect.replaceChildren();minutes.value="";filter.value="";content.hidden=true;content.inert=false;refresh.disabled=false;createUncertain=false;lastFilter="";$("event-new-jump").hidden=true;}
+ function clearSensitive(){focusAfter=null;clearTimeout(listTimer);epoch++;actor=null;busy=false;galleries=[];rows=[];next=null;code=ticket=verified=cursor="";cleanMedia();history.replaceChildren();gallerySelect.replaceChildren();minutes.value="";filter.value="";content.hidden=true;content.inert=false;refresh.disabled=false;createUncertain=false;lastFilter="";$("event-new-jump").hidden=true;}
  function denied(e){return [401,403].includes(e?.status);}
  function lock(e){clearSensitive();$("event-signin").hidden=e?.status!==401;say(e?.status===401?"Sign in with your verified Studio owner account.":"Studio owner access could not be verified. Refresh to check access.","error");}
  async function api(path,body,blob=false,subject=actor){
@@ -89,13 +89,27 @@ function ownerClient(){
   const data=await r.json().catch(()=>null);if(!data||typeof data!=="object")throw Error("Response could not be confirmed.");return data;
  }
  function same(id,subject){return id===epoch&&subject===actor;}
- async function run(action,message="Checking access…"){
+ // The workspace is inert while fresh access or the current record is loading.
+ // Focusing within it before the operation settles silently loses keyboard focus.
+ function deferFocus(target){focusAfter=target;}
+ function focusHistory(selected=""){
+  const card=Array.from(history.querySelectorAll(".event-card")).find(el=>el.dataset.code===selected);
+  deferFocus(card?.querySelector("button")||$("event-list-heading"));
+ }
+ async function run(action,message="Checking access…",moveFocus=true){
   if(busy)return;
-  busy=true;content.inert=true;refresh.disabled=true;say(message);
+  const priorFocus=document.activeElement;focusAfter=null;busy=true;content.inert=true;refresh.disabled=true;say(message);
   const id=epoch;
   try{await action(id);}
   catch(e){if(id!==epoch)return;if(denied(e)){lock(e);return;}say(e.status===404?"This event or request is no longer available. Refresh access.":"Connection or response unavailable. Refresh access before retrying.","error");}
-  finally{if(id===epoch){busy=false;content.inert=false;refresh.disabled=false;}}
+  finally{if(id===epoch){
+    busy=false;content.inert=false;refresh.disabled=false;
+    // Failed reads may leave the prior retry action available with no new target.
+    const target=focusAfter??priorFocus;focusAfter=null;
+    const active=document.activeElement;
+    // Do not pull focus back if the person used another visible control while waiting.
+    if(moveFocus&&(active===priorFocus||active===document.body||active===document.documentElement)&&document.visibilityState==="visible"&&target?.isConnected&&!target.closest("[hidden],[inert]")&&!target.matches(":disabled")&&target.getClientRects().length)target.focus();
+   }}
  }
  function validEvent(row){return row&&UUID.test(row.code)&&["open","closed","expired"].includes(row.state)&&Number.isSafeInteger(row.until)&&row.until>0&&
   ["studio","gallery","project","studioId","projectId","gallery_id"].every(k=>typeof row[k]==="string")&&["version","revisionItems","proofRecords",...(internal?["createdAt"]:["activeRequests","visibleGrants","downloadGrants"])].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)&&row.proofRecords<=row.revisionItems&&(internal?((row.closedAt===null||Number.isSafeInteger(row.closedAt))&&(row.state==="closed")===(row.closedAt!==null)&&row.until>row.createdAt):row.downloadGrants<=row.visibleGrants);}
@@ -160,7 +174,11 @@ function ownerClient(){
   next=data.historyNext;lastFilter=filter.value;renderGalleries();renderHistory(data.serverNow);content.hidden=false;return true;
  }
  function resetManage(){code=ticket=verified=cursor="";showList();}
- async function openAccess(){
+ function backToEvents(){
+  const selected=code;
+  return run(async id=>{resetManage();if(await readList(id)&&id===epoch){focusHistory(selected);say("Event records refreshed.");}});
+ }
+ async function openAccess({focus=false}={}){
   if(busy)return;
   const was=actor,oldCode=code,oldTicket=ticket;verified="";createUncertain=false;cleanMedia();content.hidden=true;$("event-new-jump").hidden=true;
   await run(async id=>{
@@ -172,12 +190,12 @@ function ownerClient(){
    actor=subject;
    if(!await readList(id))return;
    if(was===subject&&oldCode){code=oldCode;ticket=oldTicket;cursor="";try{await readManage(id);if(id!==epoch)return;say(internal?"Internal event record refreshed.":"Event access refreshed. Verify the request code before releasing a proof.");return;}catch(e){if(denied(e))throw e;if(e.status!==404)throw e;resetManage();}}
-   showList();say(internal?"Owner evaluation verified. Open an event record or create a private review window.":"Owner workspace verified. Manage an open event or create a private event link.");
-  });
+   showList();focusHistory();say(internal?"Owner evaluation verified. Open an event record or create a private review window.":"Owner workspace verified. Manage an open event or create a private event link.");
+  },"Checking access…",focus);
  }
  async function openEvent(row){
   if(!UUID.test(row.code))return;
-  await run(async id=>{code=row.code;ticket=verified=cursor="";try{await readManage(id);if(id===epoch)say(internal?"Private event record opened. Review the pinned gallery proof status.":"Verify a guest request code before selecting any proofs.");}catch(e){if(e.status!==404)throw e;resetManage();await readList(id);if(id===epoch)say("Event access ended. Event records refreshed.","error");}});
+  await run(async id=>{code=row.code;ticket=verified=cursor="";try{await readManage(id);if(id===epoch)say(internal?"Private event record opened. Review the pinned gallery proof status.":"Verify a guest request code before selecting any proofs.");}catch(e){if(e.status!==404)throw e;resetManage();if(await readList(id)&&id===epoch){focusHistory();say("Event access ended. Event records refreshed.","error");}}});
  }
  function expired(id){
   if(id!==epoch)return;cleanMedia();resetManage();content.hidden=true;say(internal?"Event review window expired. Refresh to see the retained record.":"Event access expired. Refresh to see the retained event record.","error");
@@ -198,7 +216,7 @@ function ownerClient(){
   if(info.ticket!==ticket)verified="";
   cleanMedia();list.hidden=true;manage.hidden=false;$("event-new-jump").hidden=true;
   expiryTimer=setTimeout(()=>expired(id),Math.max(0,(info.until-info.serverNow)*1000));
-  const back=node(manage,"div",undefined,"event-actions");button(back,"All events",()=>run(async ticketId=>{resetManage();await readList(ticketId);if(ticketId===epoch)say("Event records refreshed.");}));
+  const back=node(manage,"div",undefined,"event-actions");button(back,"All events",backToEvents);
   const head=node(manage,"div",undefined,"event-manage-head");
   const overview=node(head,"section",undefined,"event-panel");
   const cardHead=node(overview,"div",undefined,"event-card-head"),context=node(cardHead,"div");
@@ -225,7 +243,7 @@ function ownerClient(){
   input.name="ticket";input.value=ticket;input.pattern="[a-f0-9-]{36}";input.required=true;input.autocomplete="off";input.spellcheck=false;
   const search=node(finder,"button","Find request");search.type="submit";
   finder.onsubmit=e=>{e.preventDefault();if(!UUID.test(input.value.trim())){input.reportValidity();return;}run(async id=>{ticket=input.value.trim();verified=cursor="";await readManage(id);if(id===epoch)say("Request lookup refreshed.");});};
-  if(!info.ticket){node(requests,"p",ticket?"No active request matches that code. Check it with the guest and try again.":"No request selected. Enter a code directly from the guest.","event-text");title.focus();return;}
+  if(!info.ticket){node(requests,"p",ticket?"No active request matches that code. Check it with the guest and try again.":"No request selected. Enter a code directly from the guest.","event-text");deferFocus(title);return;}
   const result=node(requests,"div");node(result,"h3","Verified-account request");
   node(result,"p","Request "+info.ticket,"event-text");
   const verification=node(result,"label",undefined,"event-toggle"),checked=node(verification,"input");checked.type="checkbox";checked.checked=verified===info.ticket;
@@ -274,9 +292,9 @@ function ownerClient(){
   });
   if(cursor)button(pagination,"First proofs",()=>run(async id=>{cursor="";await readManage(id);if(id===epoch)say("First proof records loaded.");}));
   if(info.next)button(pagination,"More proofs",()=>run(async id=>{cursor=info.next;await readManage(id);if(id===epoch)say("More proof records loaded.");}));
-  proofHeading.focus();
+  deferFocus(proofHeading);
  }
- async function readInternal(id){
+ async function readInternal(id,proofFocus=false){
   const selected=code,subject=actor,params=new URLSearchParams();
   if(cursor!=="")params.set("after",String(cursor));
   const info=await api("events/"+selected+"/manage"+(params.size?"?"+params:""));
@@ -288,7 +306,7 @@ function ownerClient(){
   cleanMedia();list.hidden=true;manage.hidden=false;$("event-new-jump").hidden=true;
   expiryTimer=setTimeout(()=>expired(id),Math.max(0,(info.until-info.serverNow)*1000));
   const back=node(manage,"div",undefined,"event-actions");
-  button(back,"All events",()=>run(async current=>{resetManage();await readList(current);if(current===epoch)say("Event records refreshed.");}));
+  button(back,"All events",backToEvents);
   const overview=node(manage,"section",undefined,"event-panel");
   const header=node(overview,"div",undefined,"event-card-head"),context=node(header,"div"),title=node(context,"h2",info.summary.gallery);title.tabIndex=-1;
   node(context,"p",info.summary.studio+" · "+info.summary.project);badge(header,"open");
@@ -324,9 +342,9 @@ function ownerClient(){
    }
   }
   const pager=node(proofPanel,"div",undefined,"event-actions");
-  if(cursor!=="")button(pager,"First proof records",()=>run(async current=>{cursor="";await readInternal(current);if(current===epoch)say("First proof records loaded.");}));
-  if(info.next!==null)button(pager,"More proof records",()=>run(async current=>{cursor=info.next;await readInternal(current);if(current===epoch)say("More proof records loaded.");}));
-  title.focus();
+  if(cursor!=="")button(pager,"First proof records",()=>run(async current=>{cursor="";await readInternal(current,true);if(current===epoch)say("First proof records loaded.");}));
+  if(info.next!==null)button(pager,"More proof records",()=>run(async current=>{cursor=info.next;await readInternal(current,true);if(current===epoch)say("More proof records loaded.");}));
+  deferFocus(proofFocus?heading:title);
  }
  function mutate(action,body,success,close=false){
   const selected=code;
@@ -335,7 +353,7 @@ function ownerClient(){
    try{
     const r=await api("events/"+selected+"/"+action,body);if(r.saved!==true)throw Error("Change receipt unavailable.");confirmed=true;
     if(id!==epoch)return;
-    if(close){resetManage();filter.value="";await readList(id);}else await readManage(id);
+    if(close){resetManage();filter.value="";if(await readList(id)&&id===epoch)focusHistory(selected);}else await readManage(id);
     if(id===epoch)say(success,"success");
    }catch(e){
     if(id!==epoch)return;
@@ -367,11 +385,11 @@ function ownerClient(){
   },"Creating event…");
  };
  gallerySelect.onchange=renderGalleries;
- filter.onchange=()=>run(async id=>{try{await readList(id);if(id===epoch)say("Event records refreshed.");}catch(e){filter.value=lastFilter;throw e;}});
- $("event-more").onclick=()=>run(async id=>{await readList(id,{append:true});if(id===epoch)say("Earlier event records loaded.");});
+ filter.onchange=()=>run(async id=>{try{if(await readList(id)&&id===epoch){deferFocus(filter);say("Event records refreshed.");}}catch(e){filter.value=lastFilter;deferFocus(filter);throw e;}});
+ $("event-more").onclick=()=>run(async id=>{if(await readList(id,{append:true})&&id===epoch){deferFocus(next?$("event-more"):$("event-list-heading"));say("Earlier event records loaded.");}});
  $("event-new-jump").onclick=()=>{$("create-title").focus();$("create-title").scrollIntoView({block:"start"});};
- refresh.onclick=openAccess;
+ refresh.onclick=()=>openAccess({focus:true});
  window.addEventListener("pagehide",clearSensitive);
- window.addEventListener("pageshow",openAccess);
+ window.addEventListener("pageshow",()=>openAccess());
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!busy&&actor)openAccess();});
 }
