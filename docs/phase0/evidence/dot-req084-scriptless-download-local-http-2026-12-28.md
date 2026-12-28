@@ -13,5 +13,6 @@ The earlier handoff observed the final browser case fail when Chromium opened th
 - Node `v24.22.3`, `/usr/bin/chromium`.
 - `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium node --test --test-concurrency=1 tests/ceremony-lifecycle-proof.test.mjs` passed **5/5** in 2.33 seconds.
 - The test asserts an empty external-request list and runs with JavaScript disabled.
+- `bash scripts/ph0/run.sh` passed **12 Python tests and 119 Node tests**.
 
 This is local scriptless artifact evidence. Persistent event lifecycle, public republish, already-downloaded calendar updates, template parity, hosting terms and D05 policy remain separate work.
