@@ -137,6 +137,7 @@ test('Team Desk retains explicit activation and keeps issued links private acros
 
   await prepare.click();await awaitStatus('Purchase checked.');
   assert.match(await page.locator('#summary').textContent(),/A link has already been issued/);
+  assert.ok((await page.locator('#summary').textContent()).includes('Issuing a link does not activate the owner’s Studio access.'));
   const replace=page.getByRole('button',{name:'Replace previous link'});
   assert.equal(await replace.isDisabled(),true);
   assert.equal(await page.locator('#link').inputValue(),'','re-reading status cannot recover a raw activation link');
@@ -194,7 +195,7 @@ test('Team Desk retains explicit activation and keeps issued links private acros
   assert.deepEqual(await timing(),originalTiming);
   await checkRecordedPurchase(reopened);
   const expiryText=await reopened.evaluate(seconds=>new Date(seconds*1000).toLocaleString(),originalTiming.expires_at);
-  assert.equal(await reopened.locator('#summary').textContent(),'A link has already been issued. Expires '+expiryText+'.');
+  assert.equal(await reopened.locator('#summary').textContent(),'A link has already been issued. Expires '+expiryText+'. Issuing a link does not activate the owner’s Studio access.');
   assert.equal(mutations.length,writesBeforeReopen+1); // One deliberate idempotent check.
   assert.deepEqual(await timing(),originalTiming);
   assert.deepEqual(await events(),[{generation:1,kind:'issued'},{generation:2,kind:'issued'}]);

@@ -94,6 +94,7 @@ function teamScreen(){
     el('summary').textContent=({pending:'The studio is prepared. Its owner does not have access yet.',
       issued:'A link has already been issued.',expired:'The previous link has expired.',activated:'The owner has already activated this studio.',revoked:'Owner access was revoked. No link may be issued.'})[state.activationStatus]||'Status unavailable.';
     if(state.expiresAt&&state.activationStatus==='issued')el('summary').textContent+=' Expires '+new Date(state.expiresAt).toLocaleString()+'.';
+    if(state.activationStatus==='issued')el('summary').textContent+=' Issuing a link does not activate the owner’s Studio access.';
     el('action').hidden=false;el('replace').checked=false;
     el('warning').hidden=!(state.generation>0&&['issued','expired'].includes(state.activationStatus));
     el('issue').textContent=state.generation>0?'Replace previous link':'Issue 24-hour link';refreshButton();
