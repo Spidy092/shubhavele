@@ -653,6 +653,7 @@ function maskCustomerScope() {
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
+  clearSuggestionStatus();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
@@ -697,6 +698,44 @@ function newCreateIntentId() {
   const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
   const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+}
+let suggestionStatusProjection = null, suggestionStatusLoading = false, suggestionStatusRevision = 0;
+function captureSuggestionStatus(inv, marker, owner, selection, epoch, revision) {
+  inv.suggestionStatus = marker != null && owner && ordinaryVerifiedDashboard() && !formalCandidate(inv) &&
+    owner === verifiedOwner() && selection === state.choosing && epoch === scopeEpoch && revision === suggestionStatusRevision && !scopeMask
+    ? {marker, owner, selection, epoch} : null;
+}
+function clearSuggestionStatus() {
+  suggestionStatusRevision++;
+  if (state.inv) state.inv.suggestionStatus = null;
+  renderSuggestionStatus();
+}
+function renderSuggestionStatus() {
+  const panel=$('customer-suggestion-status-panel'), heading=$('customer-suggestion-status-heading'), rows=$('customer-suggestion-status-rows');
+  if (!panel || !heading || !rows) return;
+  show(panel,false); heading.textContent=''; rows.replaceChildren();
+  const inv=state.inv, owner=verifiedOwner(), status=inv?.suggestionStatus;
+  if (!inv || !ordinaryVerifiedDashboard() || !owner || scopeMask || document.hidden || formalCandidate(inv) ||
+      state.dirty || state.flight || state.saveConflict || state.uploading ||
+      !status || status.owner!==owner || status.selection!==state.choosing || status.epoch!==scopeEpoch ||
+      status.marker?.draftVersion!==inv.version) return;
+  if (!suggestionStatusProjection) {
+    if (!suggestionStatusLoading) {
+      suggestionStatusLoading=true;
+      // Optional static module: a missing cached counterpart must not block ordinary editor boot.
+      import('./customer-suggestion-status.js').then(module=>{
+        if (typeof module.projectCustomerSuggestionStatus !== 'function') return;
+        suggestionStatusProjection=module.projectCustomerSuggestionStatus;
+        renderSuggestionStatus();
+      }).catch(()=>{});
+    }
+    return;
+  }
+  const view=suggestionStatusProjection(status.marker,inv.version);
+  if (!view) return;
+  heading.textContent=view.heading;
+  for (const row of view.rows) rows.append(element('li',row.label+': '+row.status));
+  show(panel,true);
 }
 function pendingCreate(owner = verifiedOwner()) {
   if (!owner) return null;
@@ -854,6 +893,7 @@ async function loadInvites({more=false}={}) {
   const owner=verifiedOwner(); if (!owner) return false;
   if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;inviteListCursor=null;inviteListPaged=false;}
   if(more&&(!inviteListCursor||inviteListStatus==='loading'||inviteListStatus==='loading-more'))return false;
+  if (!more) clearSuggestionStatus(); // List refresh is not an owned-detail status receipt.
   const before=more?inviteListCursor:null,generation=++inviteListRequest;
   inviteListStatus=more?'loading-more':'loading';renderInvites();
   try {
@@ -1105,6 +1145,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
   if(planningUI&&!planningUI.guardNavigation())return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  clearSuggestionStatus();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
@@ -1112,6 +1153,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   try{
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
+    const suggestionEpoch=scopeEpoch, suggestionRevision=suggestionStatusRevision;
     let item;try{item=unwrap(await api(invitePath(id)),'invitation');}catch(error){if(!current())return false;throw error;}
     if(!current())return false;
     if(!force&&state.inv&&!(await ensureSaved()))return false;
@@ -1122,6 +1164,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
     state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
+    captureSuggestionStatus(state.inv,item.suggestionStatus,owner,pick,suggestionEpoch,suggestionRevision);
     publishingReturn=null;
     renderReturnedPublishingShortcut();
     setCheckoutPhoneError();
@@ -1231,6 +1274,7 @@ function renderEditor({ focus = false } = {}) {
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
   renderSavedDraftVersion();
+  renderSuggestionStatus();
   renderOwnerCeremonies();
   if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
@@ -1266,6 +1310,7 @@ function touch() {
     renderPublicationCorrection();
   }
   state.dirty = true;
+  clearSuggestionStatus();
   designCopyUI?.render();
   if(formalCandidate())renderFormalReview();
   if (boundSaveConflict()) renderSaveConflict();
@@ -1513,6 +1558,7 @@ async function resolveConflict(action) {
     if (!window.confirm('Discard the unsaved edits from this tab and reload the saved draft?' + warning)) return;
     const confirmedDraft = JSON.stringify(inv.draft);
     const isCurrent = () => state.inv === inv && boundSaveConflict() === conflict;
+    const suggestionEpoch=scopeEpoch, suggestionSelection=state.choosing, suggestionOwner=verifiedOwner(), suggestionRevision=suggestionStatusRevision;
     let remote;
     try { remote = unwrap(await api(invitePath(inv.id)), 'invitation'); }
     catch (error) { if (!isCurrent()) return; throw error; }
@@ -1532,6 +1578,7 @@ async function resolveConflict(action) {
     inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
     inv.version = Number(remote.version);
+    captureSuggestionStatus(inv,remote.suggestionStatus,suggestionOwner,suggestionSelection,suggestionEpoch,suggestionRevision);
     state.dirty = false;
     state.saveConflict = null;
     if (kept?.mine) state.conflictRetained = { inv, owner: conflict.owner, label: kept.label, mine: kept.mine };
@@ -2007,6 +2054,7 @@ async function uploadFile(file, sectionId = '') {
     return;
   }
   state.uploading++;
+  clearSuggestionStatus();
   designCopyUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
