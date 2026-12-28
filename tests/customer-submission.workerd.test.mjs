@@ -62,12 +62,15 @@ test('private submission through operator D1 and restricted Customer binding',as
             ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
         }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs',
           'workers/application/admin-customer-settings.mjs','src/lib/admin-setting-form-state.mjs',...shared])]},
-    {...base,name:'customer',bindings:{...bindings,AUTH_LOCAL_DEV:'true'},
+    {...base,name:'customer',d1Databases:{DB:'fictional-customer'},bindings:{...bindings,AUTH_LOCAL_DEV:'true',APP_ORIGIN:'https://localhost'},
       serviceBindings:{CUSTOMER_POLICY_SERVICE:'customer-service'},
       modules:[{type:'ESModule',path:'read.mjs',contents:`
+        import {readSuggestionStatus} from './workers/application/customer-settings-local.mjs';
         import {boundCustomerSettings} from './workers/application/customer-settings-binding.mjs';
         export default {async fetch(req,env){
           const {appOptions,reviewSuggestion}=boundCustomerSettings(env);
+          if(new URL(req.url).pathname==='/status')return Response.json(await readSuggestionStatus(env,req,{
+            ownerId:'fiction',invitationId:'card',sessionId:'sid',draftVersion:1},appOptions.suggestionStatusPolicy));
           const query={requestReceivedAt:Date.now()};
           return Response.json([await appOptions.customerPlanningReadPolicy(query),
             await appOptions.eventRegistrationDraftReadPolicy(query),
@@ -88,7 +91,16 @@ test('private submission through operator D1 and restricted Customer binding',as
   await DB.prepare("INSERT INTO operator_settings_scopes (subject, action, granted_by, granted_at) VALUES (?, 'settings.read', 'cli', ?), (?, 'settings.edit', 'cli', ?)")
     .bind(OWNER, now - 60_000, OWNER, now - 60_000).run();
   await execSqlFile(DB,'workers/operator-access/optional-migrations/customer-publication/0001.sql');
+  const customerDB=await mf.getD1Database('DB','customer');
+  await customerDB.exec(`CREATE TABLE invitations(id,owner_id,draft_version);
+CREATE TABLE session(id,userId,expiresAt);
+CREATE TABLE user(id,emailVerified);
+INSERT INTO invitations VALUES('card','fiction',1);
+INSERT INTO session VALUES('sid','fiction',4102444800000);
+INSERT INTO user VALUES('fiction',1);`);
   const customer=await mf.getWorker('customer');
+  const status=async()=> (await customer.fetch('https://localhost/status')).json();
+  assert.equal((await status()).purposes.wording.reason,'settings-unavailable');
   const read=async()=> (await customer.fetch('https://localhost/')).json();
   const write=async(group,value,expectedRevision=0,extra={})=>
     (await mf.dispatchFetch('https://localhost/',{method:'POST',body:JSON.stringify({
@@ -108,6 +120,7 @@ test('private submission through operator D1 and restricted Customer binding',as
   assert.equal(planning.rows.find(r=>r.key==='planning.tasks_enabled').value,true);
   assert.equal(draft.maxCapacity,10);
   assert.equal(ai.reason,'disabled');
+  assert.deepEqual((await status()).purposes.wording,{available:false,reason:'disabled'});
   assert.equal((await write('registrationDraft',{enabled:false},1)).revision,2);
   assert.equal((await read())[1],null);
   const pageResponse=await mf.dispatchFetch('https://localhost/admin/customer-settings/');
@@ -146,6 +159,9 @@ test('private submission through operator D1 and restricted Customer binding',as
     await suggestions.getByRole('button').click();
     await suggestions.getByText('Saved revision 2.',{exact:true}).waitFor();
     assert.equal((await read())[2].reason,'policy-unavailable');
+    const published=await status();
+    assert.deepEqual(published.purposes.wording,{available:false,reason:'policy-unavailable'});
+    assert.equal(published.purposes.translation.reason,'disabled');
     const registration=page.locator('[data-policy="registrationDraft"]');
     for(const [key,v] of Object.entries(value)){
       const field=registration.locator('[name="'+key+'"]');

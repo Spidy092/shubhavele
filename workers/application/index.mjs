@@ -1,3 +1,4 @@
+import {readSuggestionStatus} from './customer-settings-local.mjs';
 import {boundCustomerSettings} from './customer-settings-binding.mjs';
 import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
@@ -819,6 +820,16 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     const capability=await readNamedRegistrationCapabilities(env,{request,ownerId:owner,sessionId,invitationId:row.id,readPolicy:registrationOptions.readPolicy});
     if(capability.available===true&&capability.registrationEnabled===false)dto.registrationDraft=capability;
    }catch{/* The existing owned detail and other capabilities are unchanged. */}
+  }
+  if(method==='GET'&&identity.emailVerified===true&&!isFormalV8DraftReference(dto.draft)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'){
+   const policy=boundCustomerSettings(env)?.appOptions.suggestionStatusPolicy;
+   if(policy)try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const status=await readSuggestionStatus(env,request,{ownerId:owner,invitationId:row.id,
+      draftVersion:row.draft_version,sessionId},policy);
+    if(status)dto.suggestionStatus=status;
+   }catch{/* Optional status must never break ordinary manual editing. */}
   }
   return asJSON(dto);
  }
