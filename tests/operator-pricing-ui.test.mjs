@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {chromium} from 'playwright';
-import {createOperatorPricingHandler} from '../workers/application/operator-pricing.mjs';
+import {createOperatorPricingHandler,renderOperatorPricingDetail} from '../workers/application/operator-pricing.mjs';
 import {executeNativePricing} from '../workers/application/pricing/index.mjs';
 const base='https://shubhavele.life',owner='fixture-owner',path='/admin/pricing/';
 async function ddl(db,file){
@@ -50,8 +50,27 @@ test('protected pricing UI routes use only server proof and native D1 scoped ope
  await t.test('draft catalogue, edit, exact replay, stale conflict, network recovery and receipt invalidation',async()=>{
    const res=await call();assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);
    assert.match(await res.text(),/No prices are published/);assert.ok(seen.length>0);
+   // Preserve the actual catalogue snapshot before the existing fictional write.
+   const priorCatalogue=await executeNativePricing(env,proof,{action:'catalogue'});assert.equal(priorCatalogue.status,200);
+   const older=(await priorCatalogue.json()).offers.find(o=>o.id==='studio-pro');assert.equal(older.revision,1);
    const operation=crypto.randomUUID();let r=await post({},operation);assert.equal(r.status,200);assert.match(await r.text(),/Draft saved/);
    const row=await DB.prepare("SELECT actor_subject,amount_paisa,storage_bytes FROM operator_native_price_versions WHERE offer_id='studio-pro' AND revision=2").first();assert.equal(row.actor_subject,owner);assert.equal(row.amount_paisa,99825);assert.equal(row.storage_bytes,100250000000);
+   // The later native history read now proves a different current revision.
+   // Reuse the existing committed fictional write; the following are reads.
+   const nativeHistory=await executeNativePricing(env,proof,{action:'history',offerId:'studio-pro',beforeRevision:null});
+   assert.equal(nativeHistory.status,200);
+   const {offers:history,nextBeforeRevision}=await nativeHistory.json();assert.equal(history[0].revision,2);
+   for(const canEdit of [false,true]){
+    const mismatch=renderOperatorPricingDetail(older,history,nextBeforeRevision,true,canEdit);
+    assert.equal(mismatch.status,503);const unavailable=await mismatch.text();
+    assert.match(unavailable,/Pricing could not be confirmed/);assert.doesNotMatch(unavailable,/Save as new draft|Draft only · v1/);
+    const consistent=renderOperatorPricingDetail(history[0],history,nextBeforeRevision,true,canEdit);assert.equal(consistent.status,200);
+    const details=await consistent.text();assert.match(details,/Draft only · v2/);
+    if(canEdit)assert.match(details,/Save as new draft/);else assert.doesNotMatch(details,/Save as new draft/);
+    const olderPage=renderOperatorPricingDetail(history[0],history.slice(1),null,false,canEdit);assert.equal(olderPage.status,200);
+    const historic=await olderPage.text();assert.match(historic,/You are viewing older history/);assert.doesNotMatch(historic,/Save as new draft/);
+   }
+   assert.equal(renderOperatorPricingDetail(history[0],[],null,true,false).status,503);
    r=await post({},operation);assert.match(await r.text(),/already been saved/);
    assert.equal((await post()).status,409);
    fail=true;assert.equal((await call()).status,503);fail=false;
