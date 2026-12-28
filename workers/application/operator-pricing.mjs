@@ -25,28 +25,72 @@ function fromDecimal(s,scale){if(typeof s!=='string'||!new RegExp('^\\d{1,16}(?:
 function int(s){return typeof s==='string'&&/^\d{1,16}$/.test(s)&&positive(Number(s))?Number(s):null}
 const capText=x=>x===null?'Not approved':x.toLocaleString('en-IN');
 const caps=o=>`<dl><dt>Storage</dt><dd>${esc(o.storageBytes===null?'Not approved':toDecimal(o.storageBytes,9)+' GB')}</dd><dt>Photos</dt><dd>${esc(capText(o.photoCount))}</dd><dt>Trial days</dt><dd>${esc(capText(o.trialDays))}</dd></dl>`;
-function validOffer(o){return o&&id(o.id)&&positive(o.revision)&&typeof o.label==='string'&&o.label.length<=80&&['invitation','studio','event-media'].includes(o.family)&&['one-time','monthly','per-event','trial'].includes(o.billingBasis)&&Number.isSafeInteger(o.amountPaisa)&&o.amountPaisa>=0&&[o.storageBytes,o.photoCount,o.trialDays].every(nullable)&&o.state==='private-draft'&&o.publicDisplay===false&&o.liveCheckout===false&&o.currency==='INR'&&[o.hostingDays,o.guestAccessDays,o.retentionDays,o.seatCount,o.taxTreatment].every(v=>v===null)}
-function card(o,canEdit){return `<article class="card"><span class="tag">Private draft · v${o.revision}</span><h3>${esc(o.label)}</h3><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${caps(o)}<a href="${ROOT}?offer=${esc(o.id)}">${canEdit?'Edit draft or see history':'View draft and history'} →</a></article>`}
-function catalogue(offers,canEdit){return page('Pricing drafts',`<p class="eyebrow">Commercial settings</p><h1>Pricing drafts</h1><p class="muted">${canEdit?'Manage future offers and review earlier versions. Editing requires a separate pricing permission and fresh MFA.':'Read-only pricing access. Review private drafts and earlier versions; a separate pricing edit permission and fresh MFA are required to save changes.'}</p>${notice}${[['invitation','Invitation websites and cards'],['studio','Photo Studio plans'],['event-media','Live event photos']].map(([family,title])=>`<section class="group"><h2>${title}</h2><div class="grid">${offers.filter(o=>o.family===family).map(o=>card(o,canEdit)).join('')||'<p>No offers available.</p>'}</div></section>`).join('')}`)}
+const amountOrNull=x=>x===null||(Number.isSafeInteger(x)&&x>=0);
+const hostedOffer=id=>['standard-invitation','premium-invitation','signature-invitation'].includes(id);
+const termKeys=['taxTreatment','taxRateBasisPoints','initialHostingMonths','renewalAmountPaisa','renewalMonths'];
+const termInputs=['taxTreatment','taxRatePercent','initialHostingMonths','renewalPrice','renewalMonths'];
+const taxLabels={inclusive:'Tax inclusive',exclusive:'Tax exclusive','not-applicable':'Not applicable'};
+function validTerms(o){
+ if(![null,'inclusive','exclusive','not-applicable'].includes(o.taxTreatment)||!amountOrNull(o.taxRateBasisPoints)||
+ ![null,12].includes(o.initialHostingMonths)||!amountOrNull(o.renewalAmountPaisa)||!nullable(o.renewalMonths))return false;
+ if(([null,'not-applicable'].includes(o.taxTreatment))!==(o.taxRateBasisPoints===null))return false;
+ if((o.renewalAmountPaisa===null)!==(o.renewalMonths===null)||o.renewalMonths!==null&&o.initialHostingMonths===null)return false;
+ if((o.initialHostingMonths!==null||o.renewalMonths!==null)&&!hostedOffer(o.id??o.offerId))return false;
+ if((o.id??o.offerId)==='studio-trial'&&termKeys.some(k=>o[k]!==null))return false;
+ return true;
+}
+function validOffer(o,terms=false){return o&&id(o.id)&&positive(o.revision)&&typeof o.label==='string'&&o.label.length<=80&&['invitation','studio','event-media'].includes(o.family)&&['one-time','monthly','per-event','trial'].includes(o.billingBasis)&&Number.isSafeInteger(o.amountPaisa)&&o.amountPaisa>=0&&[o.storageBytes,o.photoCount,o.trialDays].every(nullable)&&o.state==='private-draft'&&o.publicDisplay===false&&o.liveCheckout===false&&o.currency==='INR'&&[o.hostingDays,o.guestAccessDays,o.retentionDays,o.seatCount].every(v=>v===null)&&
+ (terms?validTerms(o)&&typeof o.termsDraftRecorded==='boolean'&&(o.termsDraftRecorded||termKeys.every(k=>o[k]===null))&&o.initialHostingStartBasis===(o.initialHostingMonths===null?null:'first-successful-publication'):
+ o.taxTreatment===null&&[...termKeys.slice(1),'termsDraftRecorded','initialHostingStartBasis'].every(k=>!Object.hasOwn(o,k)))}
+const readTermsCapability=data=>data?.termsDraftEnabled===true?true:data?.termsDraftEnabled===undefined||data?.termsDraftEnabled===false?false:null;
+const unset='Not set';
+function commercialCaps(o,terms){
+ if(!terms)return '<p class="help">Tax and hosting draft settings are unavailable here.</p>';
+ return `<dl><dt>Draft tax treatment</dt><dd>${esc(o.taxTreatment===null?unset:taxLabels[o.taxTreatment])}</dd><dt>Draft tax rate</dt><dd>${esc(o.taxRateBasisPoints===null?unset:toDecimal(o.taxRateBasisPoints,2)+'%')}</dd><dt>Initial hosting term</dt><dd>${esc(o.initialHostingMonths===null?unset:'12 months from first successful publication')}</dd><dt>Draft renewal price</dt><dd>${esc(o.renewalAmountPaisa===null?unset:'₹'+showMoney(o.renewalAmountPaisa))}</dd><dt>Draft renewal period</dt><dd>${esc(o.renewalMonths===null?unset:o.renewalMonths+' months')}</dd></dl><p class="help">${o.termsDraftRecorded?'Draft terms recorded in this version.':'No draft terms recorded in this version.'} No rate, renewal or hosting entitlement is activated.</p>`;
+}
+function card(o,canEdit,terms){return `<article class="card"><span class="tag">Private draft · v${o.revision}</span><h3>${esc(o.label)}</h3><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${caps(o)}${commercialCaps(o,terms)}<a href="${ROOT}?offer=${esc(o.id)}">${canEdit?'Edit draft or see history':'View draft and history'} →</a></article>`}
+function catalogue(offers,canEdit,terms){return page('Pricing drafts',`<p class="eyebrow">Commercial settings</p><h1>Pricing drafts</h1><p class="muted">${canEdit?'Manage future offers and review earlier versions. Editing requires a separate pricing permission and fresh MFA.':'Read-only pricing access. Review private drafts and earlier versions; a separate pricing edit permission and fresh MFA are required to save changes.'}</p>${notice}${[['invitation','Invitation websites and cards'],['studio','Photo Studio plans'],['event-media','Live event photos']].map(([family,title])=>`<section class="group"><h2>${title}</h2><div class="grid">${offers.filter(o=>o.family===family).map(o=>card(o,canEdit,terms)).join('')||'<p>No offers available.</p>'}</div></section>`).join('')}`)}
 function input(label,name,value,help,readonly=false){return `<label>${esc(label)}<input name="${name}" value="${esc(value)}" inputmode="decimal" required maxlength="32" ${readonly?'readonly':''}><span class="help">${esc(help)}</span></label>`}
 function hidden(name,v){return `<input type="hidden" name="${name}" value="${esc(v)}">`}
-function editForm(o,operation=crypto.randomUUID(),reason='market-review'){
+function optionalInput(label,name,value,help){return `<label>${esc(label)}<input name="${name}" value="${esc(value)}" inputmode="decimal" maxlength="32"><span class="help">${esc(help)}</span></label>`}
+function termFields(o,terms){
+ if(!terms)return '<p class="help">Tax, initial hosting and renewal draft settings are unavailable here. Existing price and capacity fields remain separate.</p>';
+ if(o.id==='studio-trial')return '<p class="help">Commercial tax and hosting draft settings are not supported for the free Studio trial.</p>';
+ const decimal=(value,scale)=>value===null?'':toDecimal(value,scale);
+ return `<fieldset><legend>Private tax and hosting draft settings</legend><p class="help">Leave a field blank when unset. Zero is an explicit value, not unset. These are draft terms only, not a tax calculation, charge or published offer.</p><div class="fields">
+ <label>Tax treatment<select name="taxTreatment">${[[null,unset],...Object.entries(taxLabels)].map(([k,v])=>`<option value="${esc(k)}" ${o.taxTreatment===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+ ${optionalInput('Tax rate (%)','taxRatePercent',decimal(o.taxRateBasisPoints,2),'Up to two decimal places; enter a rate only for inclusive or exclusive treatment.')}
+ ${hostedOffer(o.id)?`<label>Initial hosting term<select name="initialHostingMonths"><option value="" ${o.initialHostingMonths===null?'selected':''}>Not set</option><option value="12" ${o.initialHostingMonths===12?'selected':''}>12 months from first successful publication</option></select></label>
+ ${optionalInput('Renewal price in ₹','renewalPrice',decimal(o.renewalAmountPaisa,2),'Optional private amount; enter with renewal period.')}
+ ${optionalInput('Renewal period (months)','renewalMonths',o.renewalMonths??'','Whole positive months; enter with renewal price and initial term.')}`:'<p class="help">Initial hosting and renewal settings are not supported for this offer.</p>'}</div></fieldset>`;
+}
+function editForm(o,operation=crypto.randomUUID(),reason='market-review',terms=false){
  return `<form action="${EDIT}" method="post" data-pricing-edit><fieldset><legend>Revise current draft v${o.revision}</legend>${hidden('offerId',o.id)}${hidden('expectedRevision',o.revision)}${hidden('operation',operation)}
  <div class="fields">${input('Price in ₹','price',toDecimal(o.amountPaisa,2),o.billingBasis==='trial'?'Trial must remain free.':'Indian rupees, up to two decimal places.',o.billingBasis==='trial')}${o.storageBytes===null?'<p><b>Storage:</b><br>Not approved</p>':input('Storage in GB','storageGB',toDecimal(o.storageBytes,9),'Decimal GB, 1 GB = 1,000,000,000 bytes.')}${o.photoCount===null?'<p><b>Photo limit:</b><br>Not approved</p>':input('Photo limit','photoCount',o.photoCount,'Whole number of photos.')}${o.trialDays===null?'':input('Trial days','trialDays',o.trialDays,'Whole days. Draft only.')}</div>
- <label>Reason<select name="reason">${[['market-review','Market review'],['owner-adjustment','Owner adjustment'],['correction','Correction']].map(([k,v])=>`<option value="${k}" ${reason===k?'selected':''}>${v}</option>`).join('')}</select></label>
+ ${termFields(o,terms)}<label>Reason<select name="reason">${[['market-review','Market review'],['owner-adjustment','Owner adjustment'],['correction','Correction']].map(([k,v])=>`<option value="${k}" ${reason===k?'selected':''}>${v}</option>`).join('')}</select></label>
  <p class="help">Saving creates a new private version. It does not publish or activate pricing. Earlier versions remain unchanged.</p><button type="submit">Save as new draft</button><span class="help" role="status" aria-live="polite"></span></fieldset></form>`
 }
-function detail(o,history,next,latest,canEdit){return page(o.label,`<span class="tag">Draft only · v${o.revision}</span><h1>${esc(o.label)}</h1><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${notice}<div class="panel">${!latest?'<p>You are viewing older history. <a href="'+ROOT+'?offer='+esc(o.id)+'">Open the latest draft</a>'+(canEdit?' to edit.':'. Read-only pricing access.')+'</p>':canEdit?editForm(o):'<p><strong>Read-only pricing access.</strong> A separate pricing edit permission and fresh MFA are required to save draft revisions.</p>'}</div><section class="group"><h2>Version history</h2><div class="history panel">${history.map(v=>`<article><h3>v${v.revision} · ₹${showMoney(v.amountPaisa)}</h3><p class="meta">${esc(v.reason)} · ${v.recordedAt?esc(new Date(v.recordedAt).toISOString().slice(0,16).replace('T',' ')+' UTC'):'Owner-approved seed (24 Dec 2026)'}</p>${caps(v)}</article>`).join('')||'<p>No older revisions on this page.</p>'}</div>${next?`<p><a href="${ROOT}?offer=${esc(o.id)}&amp;before=${next}">Older versions →</a></p>`:''}</section>`)}
-async function form(req){
+export function renderOperatorPricingDetail(o,history,next,latest,canEdit,terms=false){
+ if(typeof terms!=='boolean'||typeof latest!=='boolean'||typeof canEdit!=='boolean'||!validOffer(o,terms)||!Array.isArray(history)||history.length>50||!history.every(v=>validOffer(v,terms)&&v.id===o.id)||!nullable(next))return message('Temporarily unavailable','Pricing could not be confirmed. Try again after refreshing.',503);
+ return page(o.label,`<span class="tag">Draft only · v${o.revision}</span><h1>${esc(o.label)}</h1><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${notice}<div class="panel">${commercialCaps(o,terms)}${!latest?'<p>You are viewing older history. <a href="'+ROOT+'?offer='+esc(o.id)+'">Open the latest draft</a>'+(canEdit?' to edit.':'. Read-only pricing access.')+'</p>':canEdit?editForm(o,undefined,undefined,terms):'<p><strong>Read-only pricing access.</strong> A separate pricing edit permission and fresh MFA are required to save draft revisions.</p>'}</div><section class="group"><h2>Version history</h2><div class="history panel">${history.map(v=>`<article><h3>v${v.revision} · ₹${showMoney(v.amountPaisa)}</h3><p class="meta">${esc(v.reason)} · ${v.recordedAt?esc(new Date(v.recordedAt).toISOString().slice(0,16).replace('T',' ')+' UTC'):'Owner-approved seed (24 Dec 2026)'}</p>${caps(v)}${commercialCaps(v,terms)}</article>`).join('')||'<p>No older revisions on this page.</p>'}</div>${next?`<p><a href="${ROOT}?offer=${esc(o.id)}&amp;before=${next}">Older versions →</a></p>`:''}</section>`)}
+export async function parseOperatorPricingForm(req,terms=false){
  if((req.headers.get('content-type')||'').split(';')[0].toLowerCase()!=='application/x-www-form-urlencoded'||!req.body)return null;
  const reader=req.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>4096){await reader.cancel();return null}text+=decoder.decode(value,{stream:true})}text+=decoder.decode()}catch{return null}finally{reader.releaseLock()}
- const pairs=new URLSearchParams(text), allowed=['offerId','expectedRevision','operation','reason','price','storageGB','photoCount','trialDays'];
+ const pairs=new URLSearchParams(text), allowed=['offerId','expectedRevision','operation','reason','price','storageGB','photoCount','trialDays',...(terms?termInputs:[])];
  const seen=new Set();for(const [k,v] of pairs){if(!allowed.includes(k)||seen.has(k)||v.length>80)return null;seen.add(k)}
  const get=k=>pairs.get(k), expectedRevision=int(get('expectedRevision')),amountPaisa=fromDecimal(get('price'),2);
  const storageBytes=seen.has('storageGB')?fromDecimal(get('storageGB'),9):null, photoCount=seen.has('photoCount')?int(get('photoCount')):null, trialDays=seen.has('trialDays')?int(get('trialDays')):null;
  if(!id(get('offerId'))||!expectedRevision||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(get('operation')||'')||!['market-review','owner-adjustment','correction'].includes(get('reason'))||amountPaisa===null||['storageGB','photoCount','trialDays'].some((k,i)=>seen.has(k)&&![storageBytes,photoCount,trialDays][i]))return null;
- return {action:'revise',offerId:get('offerId'),expectedRevision,operation:get('operation'),reason:get('reason'),amountPaisa,storageBytes,photoCount,trialDays};
+ const command={action:'revise',offerId:get('offerId'),expectedRevision,operation:get('operation'),reason:get('reason'),amountPaisa,storageBytes,photoCount,trialDays};
+ if(!terms)return command;
+ const offer=command.offerId, expected=offer==='studio-trial'?[]:hostedOffer(offer)?termInputs:termInputs.slice(0,2);
+ if(termInputs.some(k=>seen.has(k)!==expected.includes(k)))return null;
+ const rawRate=get('taxRatePercent'),rawRenewal=get('renewalPrice'),rawMonths=get('renewalMonths'),rawInitial=get('initialHostingMonths');
+ const taxRateBasisPoints=rawRate===null||rawRate===''?null:fromDecimal(rawRate,2),renewalAmountPaisa=rawRenewal===null||rawRenewal===''?null:fromDecimal(rawRenewal,2),renewalMonths=rawMonths===null||rawMonths===''?null:int(rawMonths);
+ if((rawRate&&taxRateBasisPoints===null)||(rawRenewal&&renewalAmountPaisa===null)||(rawMonths&&renewalMonths===null)||![null,'','12'].includes(rawInitial))return null;
+ const full={...command,taxTreatment:get('taxTreatment')||null,taxRateBasisPoints,initialHostingMonths:rawInitial==='12'?12:null,renewalAmountPaisa,renewalMonths};
+ return validTerms(full)?full:null;
 }
 const sameProof=(a,b)=>b&&a.subject===b.subject&&a.sessionId===b.sessionId&&a.issuedAt===b.issuedAt&&a.expiresAt===b.expiresAt&&b.expiresAt>Date.now();
 export function createOperatorPricingHandler(resolveProof=resolveNativeOperatorAssurance){
@@ -84,21 +128,24 @@ export function createOperatorPricingHandler(resolveProof=resolveNativeOperatorA
    if(r.status===404)return message('Offer unavailable','The requested draft could not be found.',404);
    return message('Temporarily unavailable','Pricing could not be confirmed. Refresh the catalogue or retry the identical edit; a saved operation will not create another revision.',503,retry?'<p>Use the original form in your browser history to retry the same operation.</p>':'');
   };
-  if(writing){const cmd=await form(request);if(!cmd)return message('Check the form','Use a valid positive quantity and an amount in rupees with at most two decimal places.',400);
+  // This protected route deliberately retains the deployed legacy contract. The
+  // optional terms capability belongs to a separate development-only consumer.
+  if(writing){const cmd=await parseOperatorPricingForm(request);if(!cmd)return message('Check the form','Use a valid positive quantity and an amount in rupees with at most two decimal places.',400);
     const r=await proxy(cmd);if(!r.body)return fail(r,cmd);const v=r.body.offer;if(!validOffer(v)||v.id!==cmd.offerId||v.revision!==cmd.expectedRevision+1)return fail({status:503},cmd);
     return page('Draft saved',`<h1>Draft saved</h1><p><strong>${esc(v.label)}</strong> · version ${v.revision} · ₹${showMoney(v.amountPaisa)}</p>${r.body.replayed===true?'<p>This version had already been saved. No duplicate was created.</p>':''}${notice}<p><a href="${ROOT}?offer=${esc(v.id)}">Open saved draft and history</a></p>`);
   }
   const r=await proxy({action:'catalogue'});if(!r.body)return fail(r);const rows=r.body.offers;
   const canEdit=r.body.canEditDrafts;
-  if(!Array.isArray(rows)||rows.length>50||!rows.every(validOffer)||typeof canEdit!=='boolean')return fail({status:503});
-  if(offer===null)return catalogue(rows,canEdit);
+  const terms=readTermsCapability(r.body);
+  if(terms===null||!Array.isArray(rows)||rows.length>50||!rows.every(v=>validOffer(v,terms))||typeof canEdit!=='boolean')return fail({status:503});
+  if(offer===null)return catalogue(rows,canEdit,terms);
   const o=rows.find(v=>v.id===offer);if(!o)return fail({status:404});
   const h=await proxy({action:'history',offerId:offer,beforeRevision:before===null?null:int(before)});
   if(!h.body)return fail(h);
-  if(!Array.isArray(h.body.offers)||h.body.offers.length>50||!h.body.offers.every(v=>validOffer(v)&&v.id===offer)||!nullable(h.body.nextBeforeRevision)||typeof h.body.canEditDrafts!=='boolean')return fail({status:503});
+  if(!Array.isArray(h.body.offers)||h.body.offers.length>50||readTermsCapability(h.body)!==terms||!h.body.offers.every(v=>validOffer(v,terms)&&v.id===offer)||!nullable(h.body.nextBeforeRevision)||typeof h.body.canEditDrafts!=='boolean')return fail({status:503});
   // History is the later scoped read for detail pages; its authority snapshot
   // may have changed since the catalogue lookup. Writes still recheck.
-  return detail(o,h.body.offers,h.body.nextBeforeRevision,before===null,h.body.canEditDrafts);
+  return renderOperatorPricingDetail(o,h.body.offers,h.body.nextBeforeRevision,before===null,h.body.canEditDrafts,terms);
  }catch{return message('Temporarily unavailable','Pricing could not be confirmed. Try again after refreshing.',503)}
  };
 }
