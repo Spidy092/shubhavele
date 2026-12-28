@@ -40,6 +40,15 @@ const preview = initial.ok ? initial.value : null;
             <button class="pis-reset" type="button" data-pis-reset>Restore original sample</button>
           </div>
           <p class="pis-status" data-pis-status role="status">Try your details · only in this tab</p>
+          <section data-pis-readiness hidden aria-labelledby={`${prefix}-readiness-heading`}>
+            <h3 id={`${prefix}-readiness-heading`}>Sample field guidance</h3>
+            <p>These checks only describe the temporary sample fields. They do not establish readiness to publish.</p>
+            <ul>
+              <li><strong>Names or event title:</strong> <span data-pis-readiness-field="title"></span></li>
+              <li><strong>Date and time in India:</strong> <span data-pis-readiness-field="date"></span></li>
+              <li><strong>Venue:</strong> <span data-pis-readiness-field="venue"></span></li>
+            </ul>
+          </section>
         </form>
         <article class="pis-card" aria-label="Temporary invitation card preview">
           <p class="pis-kicker">Temporary preview · not a published invitation</p>
@@ -54,7 +63,8 @@ const preview = initial.ok ? initial.value : null;
 <script>
   import { formatDate, formatTime } from '../templates/shared/details';
   import { wirePublicInvitationSamplePreview } from '../lib/public-invitation-sample-preview.mjs';
+  import { projectPublicSampleReadiness } from '../lib/public-invitation-readiness.mjs';
   document.querySelectorAll<HTMLElement>('[data-public-invitation-sample]').forEach(root =>
-    wirePublicInvitationSamplePreview(root, formatDate, formatTime)
+    wirePublicInvitationSamplePreview(root, formatDate, formatTime, projectPublicSampleReadiness)
   );
 </script>
