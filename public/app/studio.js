@@ -1029,14 +1029,30 @@ function renderInvites() {
   if(restore&&!scopeMask&&document.activeElement===document.body)restore.focus({preventScroll:true});
   renderInviteOpenState();
 }
-async function openDashboardInvitation(id,{reload=false}={}){
+async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
   const owner=verifiedOwner(),request=++inviteOpenRequest;
   if(!owner)return;
   if(!reload&&state.inv?.id===id){
+    const inv=state.inv;
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
     if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;planningUI?.render();registrationUI?.render();}
-    inviteOpenState=null;renderInviteOpenState();return;
+    inviteOpenState=null;renderInviteOpenState();
+    // Only an explicit current-card activation resumes the already visible ordinary editor.
+    const workspace=$('workspace'),editor=$('editor'),title=$('editor-title'),list=$('invite-list');
+    if(resumeCard&&ordinaryVerifiedDashboard()&&!scopeMask&&!document.hidden&&owner===verifiedOwner()&&
+      request===inviteOpenRequest&&state.inv===inv&&inv.formalOwnerId===owner&&!formalCandidate(inv)&&
+      resumeCard.isConnected&&list?.contains(resumeCard)&&resumeCard.dataset.id===id&&
+      resumeCard.getAttribute('aria-current')==='true'&&resumeCard.getClientRects().length&&
+      !resumeCard.closest('[hidden],[inert],[aria-hidden="true"]')&&getComputedStyle(resumeCard).visibility==='visible'&&
+      workspace&&!workspace.hidden&&!workspace.inert&&editor&&!editor.hidden&&!editor.inert&&title&&
+      !title.closest('[hidden],[inert],[aria-hidden="true"]')&&editor.getClientRects().length&&title.getClientRects().length&&
+      getComputedStyle(editor).visibility==='visible'&&getComputedStyle(title).visibility==='visible'&&
+      [resumeCard,document.body].includes(document.activeElement)){
+      title.focus({preventScroll:true});
+      editor.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    return;
   }
   const expectedPick=state.choosing+1;
   const current=()=>owner===verifiedOwner()&&request===inviteOpenRequest;
@@ -3136,7 +3152,7 @@ document.addEventListener('click', (event) => {
     } else if (action === 'resend-account' && state.user?.email) {
       await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
       tell('status', 'If verification mail can be sent, check your inbox.');
-    } else if (action === 'open-invite' && id) await openDashboardInvitation(id);
+    } else if (action === 'open-invite' && id) await openDashboardInvitation(id,{resumeCard:event.isTrusted?b:null});
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
     else if (action === 'refresh-payment') await refreshOrder(true);
