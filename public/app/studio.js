@@ -916,9 +916,25 @@ async function loadInvites({more=false}={}) {
   if (!more) clearSuggestionStatus(); // List refresh is not an owned-detail status receipt.
   const before=more?inviteListCursor:null,generation=++inviteListRequest;
   inviteListStatus=more?'loading-more':'loading';renderInvites();
+  // Bound only this saved-list read, including the response body.
+  const controller=new AbortController();
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
     const path='/api/invitations'+(before?'?before='+encodeURIComponent(before):'');
-    const data=await api(path,{headers:{'x-invitation-context':encodeURIComponent(owner)}});
+    const res=await fetch(path,{
+      method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json','x-invitation-context':encodeURIComponent(owner)},signal:controller.signal
+    });
+    if([401,403].includes(res.status)){
+      void res.body?.cancel().catch(()=>{});
+      throw new ApiError(res.status,{});
+    }
+    // Preserve structured errors such as invitation_account_changed.
+    const data=(res.headers.get('content-type')||'').includes('application/json')
+      ? await res.json().catch(()=>null) : null;
+    if(!res.ok)throw new ApiError(res.status,data);
+    if(timedOut||(data==null&&res.status!==204))throw new ApiError(timedOut?0:502,{});
     if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
     if(data?.ownerId!==owner){state.invites=[];inviteListCursor=null;inviteListPaged=false;throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
     const items=data.invitations;if(!Array.isArray(items))throw new ApiError(502,{});
@@ -943,7 +959,7 @@ async function loadInvites({more=false}={}) {
       state.invites=[];inviteListCursor=null;inviteListPaged=false;maskCustomerScope();void revalidateDashboardScope({renew:true});
     }
     inviteListStatus=more&&inviteListCursor?'more-error':'error';renderInvites();throw error;
-  }
+  }finally{clearTimeout(deadline);}
 }
 function renderInviteOpenState(){
   const {openNote,openRetry,reopen}=invitationListControls(),active=inviteOpenState?.owner===verifiedOwner()?inviteOpenState:null;
