@@ -85,6 +85,11 @@ const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src])
   toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
   draft.addEventListener('input', refresh);
   draft.addEventListener('change', refresh);
+  // Native date segments can clear badInput without changing the exposed blank value.
+  draft.addEventListener('keyup', (event) => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.name === 'eventDate' && input.value === '') refresh();
+  });
   const observer = new MutationObserver(records => {
     if (records.some(record => record.target === choice || record.target === editor)) expand(false);
     refresh();
