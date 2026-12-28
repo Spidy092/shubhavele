@@ -29,9 +29,12 @@ function field(key,value,isRegistration){
  if(!isRegistration)return '<label>'+label+control+'</label>';
  const message=registrationValidationGuidance([{label,message:options?'Choose an option.':'Enter a value.'}]);
  const help=caption.help?'<small id="hint-'+key+'">'+esc(caption.help)+'</small>':'';
- const hint=help?' aria-describedby="hint-'+key+'"':'';
+ // Help remains visible inside the label for layout, but explicitly identify
+ // only the concise caption as the control name; the help is its description.
+ const hint=help?' aria-labelledby="label-'+key+'" aria-describedby="hint-'+key+'"':'';
+ const captionText=help?'<span id="label-'+key+'">'+esc(caption.label)+'</span>':esc(caption.label);
  const attributes=hint+' data-empty="'+esc(message)+'" name=';
- return '<label><span>'+esc(caption.label)+help+'</span>'+control.replace(' name=',attributes)+'</label>';
+ return '<label><span>'+captionText+help+'</span>'+control.replace(' name=',attributes)+'</label>';
 }
 async function section(env,proof,[group,title,keys]){
  const {subject,issuedAt,expiresAt}=proof;
