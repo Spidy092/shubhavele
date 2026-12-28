@@ -45,7 +45,7 @@ test('optional owner link is exact capability scoped, not ordinary public produc
 });
 async function buildOwnerDashboard(localDir){
  const work=path.join(localDir,'account-shell');await fs.mkdir(work);
- for(const dir of ['src/printable','src/studio','src/lib','src/components','src/styles','workers/shared','public/app','public/brand']){await fs.mkdir(path.dirname(path.join(work,dir)),{recursive:true});await fs.cp(path.join(root,dir),path.join(work,dir),{recursive:true});}
+ for(const dir of ['src/printable','src/studio','src/lib','src/components','src/templates','src/styles','workers/shared','public/app','public/brand']){await fs.mkdir(path.dirname(path.join(work,dir)),{recursive:true});await fs.cp(path.join(root,dir),path.join(work,dir),{recursive:true});}
  await fs.mkdir(path.join(work,'src/pages/app'),{recursive:true});await fs.copyFile(path.join(root,'src/pages/app/index.astro'),path.join(work,'src/pages/app/index.astro'));
  await fs.writeFile(path.join(work,'package.json'),'{"type":"module"}');
  await fs.writeFile(path.join(work,'astro.config.mjs'),'import{defineConfig}from"astro/config";import{printableAccountIntegrations}from"./src/printable/local-astro-integration.mjs";export default defineConfig({site:"https://shubhavele.life/",output:"static",trailingSlash:"always",devToolbar:{enabled:false},integrations:printableAccountIntegrations(process.env)});');
