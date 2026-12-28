@@ -1874,6 +1874,7 @@ function renderSections({ resetUndo = false } = {}) {
     enabled.type = 'checkbox';
     enabled.checked = sec.enabled !== false;
     enabled.dataset.field = 'enabled';
+    if (!formalCandidate()) enabled.setAttribute('aria-label', 'Show this section — Section ' + (index + 1));
     enabledLabel.append(enabled, document.createTextNode('Show this section'));
     const row = element('div', null, 'studio-actions');
     row.tabIndex = -1;
