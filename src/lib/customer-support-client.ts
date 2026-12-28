@@ -49,6 +49,31 @@ async function sessionOwner(){
 }
 const say=(text:string)=>{get('support-status').textContent=text};
 const error=(text:string)=>{const el=get('support-error');el.textContent=text;el.hidden=!text};
+let codeFormatMarker:{priorInvalid:string|null;addedDescription:boolean}|null=null;
+function setCodeFormatGuidance(invalid:boolean){
+  const note=document.getElementById('support-code-format-error');
+  if(!note)return false; // A cached old shell keeps the original global guidance.
+  const tokens=(code.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);
+  if(invalid){
+    if(!codeFormatMarker)codeFormatMarker={priorInvalid:code.getAttribute('aria-invalid'),addedDescription:!tokens.includes(note.id)};
+    note.textContent='Enter the complete case number shown on your support receipt.';note.hidden=false;
+    if(!tokens.includes(note.id))code.setAttribute('aria-describedby',[...tokens,note.id].join(' '));
+    code.setAttribute('aria-invalid','true');
+  }else{
+    if(codeFormatMarker){
+      if(codeFormatMarker.addedDescription&&tokens.includes(note.id)){
+        const remaining=tokens.filter(id=>id!==note.id);
+        if(remaining.length)code.setAttribute('aria-describedby',remaining.join(' '));else code.removeAttribute('aria-describedby');
+      }
+      if(code.getAttribute('aria-invalid')==='true'){
+        if(codeFormatMarker.priorInvalid===null)code.removeAttribute('aria-invalid');else code.setAttribute('aria-invalid',codeFormatMarker.priorInvalid);
+      }
+      codeFormatMarker=null;
+    }
+    note.textContent='';note.hidden=true;
+  }
+  return true;
+}
 function resetCopyState(){copyGeneration++;copying=false;copyStatus.textContent='';}
 function clearReceipt(){receipt.hidden=true;displayed='';resetCopyState();copyNumber.disabled=true;for(const key of ['code','state','category','subject','created','updated','closed','note','notice'])get('support-receipt-'+key).textContent='';get('support-closed-row').hidden=true;get('support-note-row').hidden=true;clearHistory()}
 function syncControls(){
@@ -60,9 +85,9 @@ function syncControls(){
 function clearPrivate(){
   pending=null;form.reset();lookup.reset();clearReceipt();syncControls();
 }
-function hidePrivate(text:string,clear=true){privatePage.hidden=true;unavailable.hidden=false;if(clear){owner=null;clearPrivate();}say(text)}
+function hidePrivate(text:string,clear=true){privatePage.hidden=true;setCodeFormatGuidance(false);unavailable.hidden=false;if(clear){owner=null;clearPrivate();}say(text)}
 async function check(){
-  const token=++epoch;privatePage.hidden=true;unavailable.hidden=true;error('');say('Checking your account…');
+  const token=++epoch;privatePage.hidden=true;setCodeFormatGuidance(false);unavailable.hidden=true;error('');say('Checking your account…');
   try{
     const current=await sessionOwner();if(token!==epoch)return false;
     if(!current){hidePrivate('Sign in with a verified account to use support.');return false;}
@@ -154,7 +179,11 @@ async function submit(){
 }
 async function readCase(value:string){
   if(busy||!owner)return;
-  if(!number.test(value)){error('Enter the complete case number.');return;}
+  if(!number.test(value)){
+    error('Enter the complete case number.');
+    if(!privatePage.hidden&&value===code.value.trim().toUpperCase()&&!code.disabled&&!code.readOnly&&setCodeFormatGuidance(true))code.focus();
+    return;
+  }
   const expected=owner,token=epoch,invoking=document.activeElement;
   const trackLookupFocus=invoking===find||invoking===refresh||invoking===code;
   let focusMoved=false,focusError=false;
@@ -215,14 +244,16 @@ copyNumber.addEventListener('click',()=>void copyDisplayedNumber());
 form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())void submit()});
 retry.addEventListener('click',()=>void submit());
 code.addEventListener('input',()=>{
+  if(number.test(code.value.trim().toUpperCase()))setCodeFormatGuidance(false);
   if(displayed&&code.value.trim().toUpperCase()!==displayed){
     clearReceipt();say('Enter a case number to check status.');
   }
 });
+lookup.addEventListener('reset',()=>setCodeFormatGuidance(false));
 lookup.addEventListener('submit',e=>{e.preventDefault();void readCase(code.value.trim().toUpperCase())});
 refresh.addEventListener('click',()=>void readCase(displayed));
 get('support-check-again').addEventListener('click',()=>void check());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){privatePage.hidden=true;++epoch;}else void check()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){privatePage.hidden=true;setCodeFormatGuidance(false);++epoch;}else void check()});
 window.addEventListener('pagehide',()=>{++epoch;owner=null;clearPrivate();privatePage.hidden=true});
 window.addEventListener('pageshow',e=>{if(e.persisted)void check()});
 void check();
