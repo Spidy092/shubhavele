@@ -6,6 +6,57 @@ export function connectCollection(art: Record<string, string>) {
   const filters = shelf.querySelector<HTMLElement>('.design-filters')!;
   const saved = document.getElementById('invite-list')!;
 
+  // The name search is a presentation filter on the already-offered labels.
+  // It never changes the native selected option or enables a design.
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'studio-form';
+  const searchLabel = document.createElement('label');
+  searchLabel.textContent = 'Search designs by name';
+  const search = document.createElement('input');
+  search.id = 'customer-design-search';
+  search.type = 'search';
+  search.autocomplete = 'off';
+  options.id ||= 'customer-design-options';
+  search.setAttribute('aria-controls', options.id);
+  searchLabel.append(search);
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'studio-button';
+  clear.textContent = 'Clear search';
+  clear.hidden = true;
+  const result = document.createElement('p');
+  result.className = 'studio-small';
+  result.setAttribute('role', 'status');
+  searchWrap.append(searchLabel, clear);
+  filters.before(searchWrap);
+  options.before(result);
+  let activeGroup = 'All';
+
+  function matchesName(tile: HTMLButtonElement) {
+    const name = tile.querySelector('.design-tile-label')?.textContent ?? '';
+    return name.toLowerCase().includes(search.value.trim().toLowerCase());
+  }
+
+  function applyFilters() {
+    let shown = 0;
+    for (const tile of options.querySelectorAll<HTMLButtonElement>('button')) {
+      tile.hidden = (activeGroup !== 'All' && activeGroup !== tile.dataset.group) || !matchesName(tile);
+      if (!tile.hidden) shown++;
+    }
+    for (const filter of filters.querySelectorAll('button')) {
+      filter.setAttribute('aria-pressed', String(filter.textContent === activeGroup));
+    }
+    clear.hidden = search.value === '';
+    result.textContent = shown ? `${shown} design${shown === 1 ? '' : 's'} shown`
+      : 'No designs match this search. Clear the search to see available designs.';
+  }
+  search.addEventListener('input', applyFilters);
+  clear.addEventListener('click', () => {
+    search.value = '';
+    applyFilters();
+    search.focus();
+  });
+
   function thumbnail(id: string, unavailable?: () => void) {
     if (!Object.hasOwn(art, id)) { unavailable?.(); return; }
     const img = new Image(506, 506);
@@ -25,9 +76,13 @@ export function connectCollection(art: Record<string, string>) {
   }
 
   function mark() {
-    for (const button of options.querySelectorAll('button')) {
+    for (const button of options.querySelectorAll<HTMLButtonElement>('button')) {
       if (button.value === select.value && button.hidden) {
-        filters.querySelector('button')?.click();
+        // Preserve the existing native-select reveal behavior: an explicit
+        // choice outside the shown results is revealed, not silently changed.
+        activeGroup = 'All';
+        if (!matchesName(button)) search.value = '';
+        applyFilters();
       }
       button.setAttribute('aria-pressed', String(button.value === select.value));
     }
@@ -37,6 +92,12 @@ export function connectCollection(art: Record<string, string>) {
     options.replaceChildren();
     filters.replaceChildren();
     const groups = new Set<string>();
+    // The existing option teardown (including account/scope/catalogue change)
+    // also clears transient search; no query is saved or restored elsewhere.
+    search.value = '';
+    activeGroup = 'All';
+    clear.hidden = true;
+    result.textContent = '';
     shelf.hidden = true;
     if (select.disabled) return;
     for (const option of select.options) {
@@ -78,16 +139,13 @@ export function connectCollection(art: Record<string, string>) {
         filter.textContent = label;
         filter.setAttribute('aria-pressed', String(label === 'All'));
         filter.addEventListener('click', () => {
-          for (const button of filters.querySelectorAll('button')) {
-            button.setAttribute('aria-pressed', String(button === filter));
-          }
-          for (const tile of options.querySelectorAll('button')) {
-            tile.hidden = label !== 'All' && label !== tile.dataset.group;
-          }
+          activeGroup = label;
+          applyFilters();
         });
         filters.append(filter);
       }
     }
+    if (options.childElementCount) applyFilters();
     mark();
     shelf.hidden = !options.childElementCount;
   }
