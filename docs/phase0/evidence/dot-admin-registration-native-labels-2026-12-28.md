@@ -1,0 +1,11 @@
+# SA22 registration native concise labels and separate help (2026-12-28)
+
+Controller exact reservation #111 comment 8147832452. Current main e30afe69c594af4a9310ca33f9ee088342fb39c8, renderer preimage f10744399f93201510954a93b7067708e049f4ab, candidate f305ea69df502a131d4ba4a5d4cf24026e9c263f. 96 original active PR path inventories complete, new #444/#445/#446 disjoint, source unchanged. Three exact reserved paths. REQ067 custom domain existing local panel/ledger and resolver remain unmounted; no authorized consumer or provider/route change, do not infer live availability.
+
+Actual existing registration settings renderer wrapped both the concise caption and descriptive help in the label and separately referenced that same help via aria-describedby. The helped control lacked an explicit concise caption reference. Add an explicit aria-labelledby to just the existing visible caption span for six helped registration fields, with the existing aria-describedby help and all values, controls, units, options, data-empty validation/correction linkage unchanged. No change to unhelped registration fields, planning/suggestions, actual settings, browser save, authority or routes.
+
+Actual exact renderer and four current local dependencies, in-memory source test with only import locations adapted and fictional existing read DTOs:
+- baseline 0 PASS / 1 FAIL (missing concise caption id and aria-labelledby), 1 optional native SKIP.
+- candidate 1 PASS / 0 FAIL, 1 optional native SKIP. Verified exact caption/help IDs and references, existing data-empty, non-help and non-registration input markup, existing invalid query denial and 3 read calls.
+- New optional genuine native D1 fixture uses actual existing operator settings reader with explicitly simulated local assurance and read-only fictional grant, existing renderer and assets, actual Chromium computed accessible names/descriptions for each helped field, 320/390 layout, existing unchanged blank values and currency control, zero publication writes/6 reads/no out-of-origin or POST. Native NOT RUN author side, no native accessibility claim until exact runner. 
+- Runner `LOCAL_CHROMIUM=/path/to/chromium node --test tests/admin-registration-native-labels.test.mjs`. No deployment, real settings, identity/authority/provider or formal acceptance.
