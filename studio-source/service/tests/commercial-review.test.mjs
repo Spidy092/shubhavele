@@ -237,3 +237,97 @@ test("DEV-25 synthetic rate window, concurrent slots, adjacent events, overage a
   assert.throws(() => eventEstimate([event], rates, 10));
   assert.throws(() => eventEstimate([event], { ...rates, micros: {} }, 8));
 });
+
+test("REQ-112 mixed finished-delivery inventory fails closed for any invalid exact asset grant", () => {
+  const fixtureGrant = {
+    scope: "studio",
+    studio: "fictional-studio",
+    client: "fictional-client",
+    offerVersion: "fictional-offer-v1",
+    start: 10,
+    end: 30,
+    revoked: false,
+    operations: ["finished-delivery"],
+  };
+  const asset = (id, version) => ({
+    id, version,
+    grant: { ...fixtureGrant, operations: [...fixtureGrant.operations], assetId: id, assetVersion: version },
+  });
+  const first = asset("fictional-art-a", "v1");
+  const second = asset("fictional-art-b", "v2");
+  const input = {
+    studio: fixtureGrant.studio,
+    client: fixtureGrant.client,
+    operation: "finished-delivery",
+    offer: { version: fixtureGrant.offerVersion, grant: { ...fixtureGrant, operations: [...fixtureGrant.operations] } },
+    assets: [first, second],
+    now: 20,
+  };
+  const original = structuredClone(input);
+  assert.equal(licensed(input), true, "two separately exact fictional assets");
+  const grantPatch = patch => ({ ...second, grant: { ...second.grant, ...patch } });
+  const invalid = [
+    ["missing grant", { id: second.id, version: second.version }],
+    ["unknown grant", { ...second, grant: null }],
+    ["wrong offer version", grantPatch({ offerVersion: "fictional-offer-v2" })],
+    ["wrong studio", grantPatch({ studio: "another-fictional-studio" })],
+    ["wrong client", grantPatch({ client: "another-fictional-client" })],
+    ["another asset grant", grantPatch({ assetId: first.id })],
+    ["stale asset version", grantPatch({ assetVersion: "v1" })],
+    ["changed asset version", { ...second, version: "v3" }],
+    ["revoked grant", grantPatch({ revoked: true })],
+    ["unknown revocation", grantPatch({ revoked: undefined })],
+    ["expired grant", grantPatch({ end: input.now })],
+    ["future grant", grantPatch({ start: input.now + 1 })],
+    ["personal-only scope", grantPatch({ scope: "personal" })],
+    ["unknown scope", grantPatch({ scope: undefined })],
+    ["missing operations", grantPatch({ operations: undefined })],
+    ["another operation only", grantPatch({ operations: ["export"] })],
+    ["no operation allowed", grantPatch({ operations: [] })],
+  ];
+  for (const [label, bad] of invalid) {
+    assert.equal(licensed({ ...input, assets: [first, bad] }), false, label + " after valid asset");
+    assert.equal(licensed({ ...input, assets: [bad, first] }), false, label + " before valid asset");
+  }
+  assert.deepEqual(input, original, "pure assessment does not change the offered inventory");
+});
+
+test("REQ-112 exact offer grant is also required and finished delivery never implies a second operation", () => {
+  const grant = {
+    scope: "studio", studio: "fictional-studio", client: "fictional-client",
+    offerVersion: "fictional-offer-v1", start: 10, end: 30, revoked: false,
+    operations: ["finished-delivery"],
+  };
+  const asset = id => ({ id, version: "v1", grant: { ...grant, operations: [...grant.operations], assetId: id, assetVersion: "v1" } });
+  const input = {
+    studio: grant.studio, client: grant.client, now: 20,
+    operation: "finished-delivery",
+    offer: { version: grant.offerVersion, grant },
+    assets: [asset("fictional-one"), asset("fictional-two")],
+  };
+  assert.equal(licensed(input), true);
+  for (const bad of [
+    { version: input.offer.version },
+    { ...input.offer, grant: null },
+    { ...input.offer, version: "fictional-offer-v2" },
+    { ...input.offer, grant: { ...grant, scope: "personal" } },
+    { ...input.offer, grant: { ...grant, revoked: true } },
+    { ...input.offer, grant: { ...grant, end: input.now } },
+    { ...input.offer, grant: { ...grant, operations: [] } },
+  ]) assert.equal(licensed({ ...input, offer: bad }), false);
+  assert.equal(licensed({ ...input, assets: [] }), false);
+  assert.equal(licensed({ ...input, assets: [input.assets[0], , input.assets[1]] }), false);
+  assert.equal(licensed({ ...input, assets: [input.assets[0], null] }), false);
+  for (const operation of ["template-use", "reusable-asset", "original", "export", "redistribute", "unknown-operation"])
+    assert.equal(licensed({ ...input, operation }), false, operation);
+  // Adding a fictional operation in only the offer or one asset is still
+  // insufficient. This tests the existing supplied-operation contract only.
+  const both = g => ({ ...g, operations: [...g.operations, "export"] });
+  const offerOnly = { ...input, operation: "export", offer: { version: input.offer.version, grant: both(grant) } };
+  assert.equal(licensed(offerOnly), false);
+  assert.equal(licensed({ ...offerOnly, assets: [{ ...input.assets[0], grant: both(input.assets[0].grant) }, input.assets[1]] }), false);
+  assert.equal(licensed({ ...input, operation: "export", assets: input.assets.map(x => ({ ...x, grant: both(x.grant) })) }), false);
+  // No export is performed: the local predicate returns a boolean only for
+  // explicitly supplied complete fictional operation grants.
+  assert.equal(licensed({ ...offerOnly, assets: input.assets.map(x => ({ ...x, grant: both(x.grant) })) }), true);
+});
