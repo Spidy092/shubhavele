@@ -84,3 +84,45 @@ test('wrong or malformed injected response cannot produce a proposal',()=>{
   {...reply(i),text:'  '},{...reply(i),text:'x'.repeat(121)},{...reply(i),text:'bad\u0000text'},{...reply(i),unapproved:'extra'}])
   expectUnavailable(offerSuggestionReview(ref,bad,i),'reply-unavailable');
 });
+
+import {openSuggestionReview} from '../workers/application/suggestion-review-session.mjs';
+import {localCustomerSettings} from '../workers/application/customer-settings-local.mjs';
+
+function sessionFixture(purpose='wording'){
+ const state={draft:context(purpose),policy:policy(purpose),enabled:true,reads:0};
+ const {appOptions}=localCustomerSettings({readPublished(){
+   state.reads++;
+   return {...settings(state.enabled?[purpose]:[]),observedAt:Date.now()};
+ }});
+ state.open=()=>openSuggestionReview({purpose,readPolicy:appOptions.suggestionStatusPolicy,
+   readCurrent:()=>({context:state.draft,policy:state.policy})});
+ return state;
+}
+
+test('local review reads publication on each step and consumes a proposal only once',async()=>{
+ const state=sessionFixture(),ref=await state.open();
+ const [offered,duplicate]=await Promise.all([ref.offer(reply(ref)),ref.offer(reply(ref))]);
+ expectUnavailable(duplicate,'stale-review');
+ assert.equal(offered.text,reply(ref).text);
+ assert.equal('policy' in offered,false);
+ const [accepted,replay]=await Promise.all([offered.decide('accept'),offered.decide('accept')]);
+ assert.equal(accepted.editableText,reply(ref).text);
+ expectUnavailable(replay,'stale-review');
+ assert.equal(state.reads,3);
+ assert.deepEqual(state.draft,context('wording'));
+});
+
+test('unpublished switch, changed draft and consent withdrawal discard pending work',async()=>{
+ for(const mutation of [s=>s.enabled=false,s=>s.draft.draftVersion++,s=>s.policy.consentRecorded=false]){
+   const s=sessionFixture('translation'),ref=await s.open();
+   mutation(s);
+   expectUnavailable(await ref.offer(reply(ref)),'stale-review');
+   const t=sessionFixture(),r=await t.open(),offer=await r.offer(reply(r));
+   mutation(t);
+   expectUnavailable(await offer.decide('accept'),'stale-review');
+ }
+ const s=sessionFixture('design'),ref=await s.open(),offer=await ref.offer(reply(ref));
+ const decision=await offer.decide('accept');
+ assert.equal(decision.advice,reply(ref).text);
+ assert.equal(decision.editableText,null);
+});
