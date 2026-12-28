@@ -1631,7 +1631,12 @@ function labeledInput(labelText, value, { multiline = false, field = '', type = 
 function ownerCeremonies() {
   return state.inv?.draft.templateId === 'naadu' ? state.inv.draft.ceremonies : null;
 }
-function ownerCeremonyIssue(ceremony) {
+function ownerCeremonyIssue(ceremony, dateInput) {
+  const date=plain(ceremony.date);
+  if(!formalCandidate()&&(dateInput?.validity.badInput||date&&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000-')||
+     !Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)))
+    return ['date','Enter a valid date with a four-digit year (0001–9999), or leave it blank.'];
   const zone=plain(ceremony.timeZone).trim();
   if(ceremony.time&&!ceremony.date)return ['date','Choose a date before saving this time.'];
   if(ceremony.time&&!zone)return ['timeZone','Choose a time zone for this time, such as Asia/Kolkata or UTC.'];
@@ -1649,7 +1654,7 @@ function ownerCeremonyReady({focus=false}={}) {
   const rows=$('owner-ceremony-list')?.children;
   let firstInvalid=null, invalid=false;
   for(const [index,ceremony] of items.entries()){
-    const issue=ownerCeremonyIssue(ceremony),row=rows?.[index];
+    const row=rows?.[index],issue=ownerCeremonyIssue(ceremony,row?.querySelector('[data-field="date"]'));
     if(issue)invalid=true;
     const notice=row?.querySelector('[data-ceremony-issue]');
     if(!notice)continue;
@@ -1715,7 +1720,14 @@ function ownerCeremonyChange(event) {
   const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
   if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
   const value=field==='enabled'?input.checked:input.value;
-  if(entry[field]!==value){entry[field]=value;ownerCeremonyReady();touch();
+  const ordinaryDate=field==='date'&&!formalCandidate();
+  const recoveringDate=ordinaryDate&&input.getAttribute('aria-invalid')==='true';
+  const changed=entry[field]!==value;
+  if(changed)entry[field]=value;
+  const dateReady=!ordinaryDate||ownerCeremonyReady();
+  if(changed||recoveringDate&&dateReady&&state.dirty){
+    if(!ordinaryDate)ownerCeremonyReady();
+    touch();
     if(field==='title'||field==='enabled')refreshFormalFunctionLabel(entry);
   }
 }
@@ -3085,6 +3097,12 @@ $('cover-file').addEventListener('change', (event) => {
 $('owner-add-ceremony')?.addEventListener('click',addOwnerCeremony);
 $('owner-ceremony-list')?.addEventListener('input',ownerCeremonyChange);
 $('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
+// Native blank date segments can change validity without an input/change event.
+$('owner-ceremony-list')?.addEventListener('keyup',event=>{
+  const input=event.target;
+  if(!formalCandidate()&&input instanceof HTMLInputElement&&input.dataset.field==='date'&&input.value===''&&
+    (input.validity.badInput||input.getAttribute('aria-invalid')==='true'))ownerCeremonyChange(event);
+});
 $('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
 $('undo-section-delete')?.addEventListener('click', undoSectionDeletion);
 $('conflict-field')?.addEventListener('change', () => { $('conflict-keep-text').checked = false; renderConflictText(); });
