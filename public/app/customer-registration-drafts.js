@@ -178,7 +178,13 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   save.disabled=!can||!record||!termsDirty()||!termsPayload();
   check.disabled=loading||mutating;
   hide(discard,!conflict);discard.disabled=loading||mutating||lease();
-  status.textContent=message;
+  // A successful acknowledgement describes the confirmed revision, not a
+  // subsequent ordinary edit. Keep actionable recovery/denial/lock messages
+  // intact and derive dirty feedback without changing any saved state.
+  const ordinaryConfirmed=['Current disabled draft loaded.','Current saved registration draft loaded.',
+   'Name saved. Registration remains disabled.','Terms saved. Registration remains disabled.'].includes(message);
+  status.textContent=can&&ordinaryConfirmed&&(nameDirty()||termsDirty())
+   ?'Unsaved changes in this tab. Registration remains disabled.':message;
  }
  function populateZones(){
   if(!zoneReady()||!zoneMode())return;

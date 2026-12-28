@@ -152,6 +152,12 @@ test('actual local native multiple named disabled registration drafts, opaque re
  const second=posts.at(-1);assert.notEqual(second.request.createIntentId,stale.request.createIntentId);assert.notEqual(second.result.registrationId,created.result.registrationId);
  await openConfirmed.click();await expect(heading).toHaveText(secondName);assert.equal(await pending(),null);
  await editName.fill(renamed);assert.equal(await clickPost(rename),200);await expect(heading).toHaveText(renamed);
+ await expect(status).toHaveText('Name saved. Registration remains disabled.');
+ const postsAfterRename=posts.length,nameRowsAfterRename=await count('event_registration_name_versions');
+ await editName.fill('Fictional staged name');await expect(status).toHaveText('Unsaved changes in this tab. Registration remains disabled.');
+ assert.equal(posts.length,postsAfterRename);assert.equal(await count('event_registration_name_versions'),nameRowsAfterRename);
+ await editName.fill(renamed);await expect(status).toHaveText('Name saved. Registration remains disabled.');
+ await expect(rename).toBeDisabled();assert.equal(posts.length,postsAfterRename);
  const secondId=second.result.registrationId;
  const deadlineMs=Date.now()+30*60*1000;await price.fill('12.34');await capacity.fill('5');await deadline.fill(new Date(deadlineMs).toISOString().slice(0,-1));
  assert.equal(await clickPost(save),200);await expect(status).toContainText('Terms saved. Registration remains disabled.');
@@ -159,6 +165,12 @@ test('actual local native multiple named disabled registration drafts, opaque re
  assert.equal(saved.request.ticketMinor,1234);assert.equal(saved.request.registrationDeadlineMs,deadlineMs);assert.equal(saved.result.version,1);assert.equal(saved.result.registrationEnabled,false);assert.equal(saved.result.draft.state,'draft-disabled');
  const savedRow=await one('SELECT * FROM event_registration_offer_draft_versions WHERE invitation_id=? AND event_key=? AND version=1',inv.id,secondId);
  assert.equal(savedRow.ticket_minor,1234);assert.equal(savedRow.registration_deadline_ms,deadlineMs);assert.equal(savedRow.capacity,5);assert.equal(savedRow.fee_minor,19);
+ const postsAfterTerms=posts.length,termsRowsAfterSave=await count('event_registration_offer_draft_versions');
+ await price.fill('12.35');await expect(status).toHaveText('Unsaved changes in this tab. Registration remains disabled.');
+ assert.equal(posts.length,postsAfterTerms);assert.equal(await count('event_registration_offer_draft_versions'),termsRowsAfterSave);
+ await price.fill('12.34');await expect(status).toHaveText('Terms saved. Registration remains disabled.');
+ await expect(save).toBeDisabled();assert.equal(posts.length,postsAfterTerms);
+ assert.deepEqual(await one('SELECT * FROM event_registration_offer_draft_versions WHERE invitation_id=? AND event_key=? AND version=1',inv.id,secondId),savedRow);
  await ready(inv);await listOpen();await page.getByRole('button',{name:new RegExp('^Open '+renamed+' · draft ')}).click();await expect(heading).toHaveText(renamed);
  await expect(price).toHaveValue('12.34');await expect(capacity).toHaveValue('5');
  assert.equal(Date.parse((await deadline.inputValue())+'Z'),deadlineMs);
