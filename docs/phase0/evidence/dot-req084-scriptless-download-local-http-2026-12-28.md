@@ -2,7 +2,7 @@
 
 ## Exact scope
 
-Base: `c19d43832b896f813825b9a1d2f304c4370abcf7`.
+Refreshed base: `527f1b4a04294f22eac55e35cfca1c580679bd66`.
 
 Changed only `tests/ceremony-lifecycle-proof.test.mjs` and this evidence file. The test still renders the same CLI-generated HTML with JavaScript disabled. Playwright now fulfills that exact HTML at an intercepted local `.invalid` URL. External HTTP(S) requests remain aborted and counted. Existing assertions continue to check the visible title, HTML escaping, downloadable ICS start time, and removal of the download after postponement.
 
