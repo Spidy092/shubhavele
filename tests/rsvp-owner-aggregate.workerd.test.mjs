@@ -63,7 +63,7 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
  const h=async(s,key,active=1,expiry=now+100000)=>run(DB,'INSERT INTO rsvp_households VALUES(?,?,?,?,?,?,?,?,?)',s.siteId,s.generation,s.revisionId,key,1,'Fictional private label '+key,active?randomBytes(32).toString('hex'):null,active,expiry);
  const g=async(s,key,eventId,version,active=1)=>run(DB,'INSERT INTO rsvp_grant_versions(site_id,generation,household_id,event_key,version,active,guests_json,companion_limit) VALUES(?,?,?,?,?,?,?,?)',s.siteId,s.generation,key,eventId,version,active,'[]',1);
  const r=async(s,key,eventId,version,cv,gv,status,count)=>run(DB,'INSERT INTO rsvp_responses(site_id,generation,household_id,event_key,version,config_version,grant_version,request_id,request_digest,status,attendees_json,companions_json,answers_json,headcount) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',s.siteId,s.generation,key,eventId,version,cv,gv,randomUUID(),randomBytes(32).toString('hex'),status,JSON.stringify(Array.from({length:count},(_,i)=>'fictional-private-member-'+i)),'[]','{"private":"not a metric"}',count);
- await event(a,'main',1);await event(a,'main',2);await event(a,'empty',1);await event(a,'simple',1);await event(a,'disabled',1,0);await event(b,'main',1);
+ await event(a,'main',1);await event(a,'main',2);await event(a,'empty',1);await event(a,'simple',1);await event(a,'disabled',1);await event(b,'main',1);
  for(const key of ['attend','decline','cancel','expired-bearer','stale-config','stale-grant','revoked-grant','revoked-household','none']){
   await h(a,key,key==='revoked-household'?0:1,key==='expired-bearer'?now-50:now+100000);
   await g(a,key,'main',1);
@@ -81,6 +81,8 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
  // One household attends three, another declines, one never replies.
  for(const key of ['attend','decline','none'])await g(a,key,'simple',1);
  await r(a,'attend','simple',1,1,1,'attending',3);await r(a,'decline','simple',1,1,1,'declined',0);
+ // Previously enabled invitation event retains one fictional reply when disabled.
+ await g(a,'attend','disabled',1);await r(a,'attend','disabled',1,1,1,'attending',2);
  await h(b,'other');await g(b,'other','main',1);await r(b,'other','main',1,1,1,'attending',5);
  // Explicit fictional resolver is allowlisted to the two pre-recorded exact
  // scope tuples, verifies actual current native D1 publication view, owner.
@@ -118,6 +120,20 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
  assert.deepEqual(await read(a,'main',other,{resolveCurrentPublication:async()=>a}),missing);
  assert.deepEqual(await read(a,'main',owner,{resolveCurrentPublication:async()=>({...a,generation:8})}),missing);
  assert.equal(policyCalls,0);
+ // Show an enabled event with one previous reply, then stage its disabled
+ // configuration as inert fixture data. The read itself must not alter it.
+ assert.deepEqual(await read(a,'disabled'),{state:'available',eventId:'disabled',eventVersion:1,counts:{...zero,submittedHouseholds:1,attendingHouseholds:1,attendingHeadcount:2,reservedHeadcount:2},visits:'off'});
+ await event(a,'disabled',2,0);
+ const retained=()=>first(DB,`SELECT
+   (SELECT COUNT(*) FROM rsvp_event_versions WHERE site_id=? AND generation=? AND event_key='disabled') AS configs,
+   (SELECT COUNT(*) FROM rsvp_response_heads WHERE site_id=? AND generation=? AND event_key='disabled') AS replies,
+   (SELECT SUM(headcount) FROM rsvp_capacity_usage WHERE site_id=? AND generation=? AND event_key='disabled') AS reserved`,a.siteId,a.generation,a.siteId,a.generation,a.siteId,a.generation);
+ const retainedBefore=await retained();
+ assert.deepEqual(retainedBefore,{configs:2,replies:1,reserved:2});
+ const beforeDisabledRead=policyCalls;
+ assert.deepEqual(await read(a,'disabled'),missing);
+ assert.equal(policyCalls,beforeDisabledRead);
+ assert.deepEqual(await retained(),retainedBefore);
  // Exercise the actual resolver on disposable R2, including publication loss
  // between the initial policy decision and the second scope check.
  const bucket=await mf.getR2Bucket('PUBLISHED_HTML','rsvp');
@@ -161,6 +177,7 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
  assert.deepEqual(await read(),{state:'available',eventId:'main',eventVersion:2,counts:totals,visits:'off'});
  const after=await Promise.all(['rsvp_responses','rsvp_grant_versions','rsvp_households','payment_orders','entitlements','publication_jobs','publication_live'].map(async table=>(await first(DB,'SELECT count(*) n FROM '+table)).n));assert.deepEqual(after,before);
  assert.deepEqual((await DB.prepare('PRAGMA foreign_key_check').all()).results,[]);
+ assert.deepEqual(await retained(),retainedBefore);
  assert.deepEqual(egress,[]);
  t.diagnostic('Actual optional RSVP native D1: current latest valid response counts scoped to owner/publication/event, stale grant/config excluded from current replies but active prior reservation retained; explicit revocation excluded; zero distinct from missing/suppressed/withdrawn policy, native session expiry and scope recheck fail closed; no raw guest details or tracking.');
 });
