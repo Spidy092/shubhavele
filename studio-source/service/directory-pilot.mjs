@@ -224,29 +224,42 @@ function client() {
     return n;
   }
   async function request(path, body) {
-    const response = await fetch(path, {
-      method: body ? "PUT" : "GET",
-      credentials:"same-origin",
-      redirect: "error",
-      cache: "no-store",
-      headers: {
-        ...(actor ? { "x-studio-context": actor } : {}),
-        ...(body ? { "content-type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) {
-      const error = Error(
-        response.status === 409
-          ? "A newer edit exists. Reopen this record."
-          : response.status === 400
-            ? "Check the directory fields."
-            : "Access unavailable. Refresh the page.",
-      );
-      error.status = response.status;
+    // Bound only ordinary reads, including JSON body consumption. Mutation
+    // receipts must keep their existing acknowledgement/recovery semantics.
+    const controller=body?null:new AbortController();
+    let timedOut=false;
+    const deadline=controller?setTimeout(()=>{timedOut=true;controller.abort();},10000):null;
+    try{
+      const response = await fetch(path, {
+        method: body ? "PUT" : "GET",
+        credentials:"same-origin",
+        redirect: "error",
+        cache: "no-store",
+        headers: {
+          ...(actor ? { "x-studio-context": actor } : {}),
+          ...(body ? { "content-type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        ...(controller?{signal:controller.signal}:{}),
+      });
+      if (!response.ok) {
+        const error = Error(
+          response.status === 409
+            ? "A newer edit exists. Reopen this record."
+            : response.status === 400
+              ? "Check the directory fields."
+              : "Access unavailable. Refresh the page.",
+        );
+        error.status = response.status;
+        throw error;
+      }
+      return controller?await response.json():response.json();
+    }catch(error){
+      if(timedOut)throw Error("Directory read timed out. Retry the action or refresh access.");
       throw error;
+    }finally{
+      if(deadline!==null)clearTimeout(deadline);
     }
-    return response.json();
   }
   function clearNavigation(){for(const id of ['directory-bookings-link','directory-events-link'])document.getElementById(id)?.parentElement.remove();}
   async function act(fn) {
