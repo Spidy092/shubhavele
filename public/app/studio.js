@@ -1808,8 +1808,12 @@ function currentSectionUndo() {
     removedSection.owner === state.user.id ? removedSection : null;
 }
 function renderSectionUndo() {
-  const entry = currentSectionUndo(), status = $('section-undo-status');
-  if (status) status.textContent = entry ? 'Section deleted. You can undo it in this tab before leaving this invitation.' : '';
+  const entry = currentSectionUndo(), status = $('section-undo-status'), undo = $('undo-section-delete');
+  const atLimit = Boolean(entry && state.inv.draft.sections.length >= maxDraftSections);
+  if (status) status.textContent = entry ? atLimit
+    ? 'Undo is unavailable because this draft already has 32 sections. Deleting another section replaces the last deletion you can undo.'
+    : 'Section deleted. You can undo it in this tab before leaving this invitation.' : '';
+  if (undo) undo.disabled = atLimit;
   show($('section-undo'), Boolean(entry));
 }
 function undoSectionDeletion() {
