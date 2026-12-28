@@ -1,7 +1,7 @@
 // Isolated engineering composition. The application's ordinary fetch and
 // scheduled handlers are unchanged. Only a named private RPC is added here.
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { requestProjectInvitationAssociation } from './project-invitation-associations.mjs';
+import { requestProjectInvitationAssociation,readOriginalUnlinkedProjectInvitationReceipt } from './project-invitation-associations.mjs';
 export { default } from './index.mjs';
 
 function isLocal(env){
@@ -26,6 +26,15 @@ export class StudioProjectAssociationEntrypoint extends WorkerEntrypoint {
    const result=await this.env.DB.prepare(`SELECT id,studio_id,client_id,project_id,intent_key,
     requested_by,scope_observed_at,created_at FROM project_invitation_requests LIMIT 0`).all();
    return result?.success===true?{ok:true,available:true}:unavailable();
+  }catch{return unavailable();}
+ }
+ // Explicit known receipt read, not current status or permission.
+ async readOriginalUnlinkedProjectInvitationReceipt(input){
+  if(!isLocal(this.env)||!this.env.DB)return unavailable();
+  try{
+   const result=await readOriginalUnlinkedProjectInvitationReceipt(this.env.DB,input,Date.now());
+   if(result?.ok!==true)return unavailable();
+   return {ok:true,receipt:result.receipt};
   }catch{return unavailable();}
  }
  async requestUnlinkedProjectInvitationAssociation(input){
