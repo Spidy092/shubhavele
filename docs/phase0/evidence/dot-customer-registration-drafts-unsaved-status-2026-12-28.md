@@ -1,0 +1,12 @@
+# Ordinary private registration draft unsaved status (2026-12-28)
+
+Controller exact reservation #111 comment 8146163775. Base ffb4e5b89f3a9dfd27fc608442d6c88450714a70, source baseline b17f10a199fad07388b852d71f30093010c1bcc7 and candidate 6333944d36f8f3cb52e47f498e3a58df4b3d6562. 76 open PR filename inventories complete; source and new paths disjoint, unchanged main/source recheck before branch creation.
+
+Ordinary existing disabled organizer draft name/terms edits called updateControls while the old success acknowledgement remained visible even though the input no longer matched the confirmed record. For AT-B01/REQ-080's ordinary save-state clarity, derive an unsaved presenter only for current ready, unlocked, genuinely dirty name/terms after an ordinary confirmed/load message. A genuine return to the recorded values restores the prior status. Failure, conflict, pending, denied, check-required and other actionable messages retain existing priority. No record, fee, API, retry, activation, authority, payment or provider changes.
+
+Actual controller source and exact current registration-presentation dependency were exercised through a fictional in-memory DOM/API test (only import locations adapted to in-memory data URLs; module bodies unchanged). Node v24.24.0:
+- baseline 1 PASS, 2 FAIL: exact stale status `Name saved. Registration remains disabled.` and `Terms saved. Registration remains disabled.` after the ordinary staged edit, instead of Unsaved;
+- candidate 3 PASS, 0 FAIL: both name and terms acknowledged/staged/restored conditions verified, no additional POST and retained original fictional value until explicit save. Existing rejected rename and concurrent name conflict remain locked, staged and actionable, with no extra POST.
+- native browser and backend NOT RUN in author environment (no repo checkout/dependencies or usable Chromium); no formal AT-B01 acceptance claimed.
+
+Independent runner: `node --test tests/customer-registration-drafts-unsaved-status.test.mjs`; adjacent current compiled browser fixture `LOCAL_CHROMIUM=/path/to/chromium REGISTRATION_STATIC_DIST=/path/to/dist REGISTRATION_LEGACY_DIST=/path/to/exact/prior/dist node --test tests/customer-registration-drafts.browser.mjs`. Existing native `tests/customer-registration-fee-mounted-native.browser.mjs` remains unchanged. Exact native verification and broader scenario acceptance remain separate. All data here fictional; no actual registration, payment, account, or deployment.
