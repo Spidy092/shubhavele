@@ -1281,6 +1281,7 @@ function renderEditor({ focus = false } = {}) {
   $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   renderEditorCategoryLabels(inv);
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
+  ownerDateReady();
   ownerMapReady();
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
@@ -1334,7 +1335,7 @@ async function flushDraft() {
     return ok && (!state.dirty || await flushDraft());
   }
   if (!state.dirty) return true;
-  if (!ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
+  if (!ownerDateReady() || !ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv, owner = state.user?.id;
   if (!navigator.onLine) {
     inv.retryOwner = owner;
@@ -1412,11 +1413,30 @@ async function flushDraft() {
 }
 async function ensureSaved() {
   if(!formalGuard({write:state.dirty}))return false;
+  if (!ownerDateReady()) { setSave('Not saved'); return false; }
   if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
   while (state.inv && (state.dirty || state.flight)) {
     if (!(await flushDraft())) return false;
   }
   return !state.saveConflict && formalGuard({write:state.dirty});
+}
+function ownerDateReady({ focus = false } = {}) {
+  const input = $('draft-form')?.elements.namedItem('eventDate'), notice = $('event-date-error');
+  const value = plain(state.inv?.draft.eventDate);
+  const valid = !input?.validity.badInput && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
+  if (notice) {
+    const message = valid ? '' : 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.';
+    show(notice, !valid);
+    if (notice.textContent !== message) notice.textContent = message;
+  }
+  if (input) {
+    if (valid) input.removeAttribute('aria-invalid');
+    else {
+      input.setAttribute('aria-invalid', 'true');
+      if (focus) input.focus();
+    }
+  }
+  return valid;
 }
 function optionalMapLinkValid(raw) {
   // Mirror the canonical map address contract before autosave; the Worker stays authoritative.
@@ -1450,8 +1470,11 @@ function formChange(event) {
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name) || formalCandidate()&&!formalAvailable()) return;
   const next = input.value;
-  if (state.inv.draft[input.name] === next) return;
+  const changed = state.inv.draft[input.name] !== next;
+  const recoveringDate = input.name === 'eventDate' && input.getAttribute('aria-invalid') === 'true';
   state.inv.draft[input.name] = next;
+  const dateReady = input.name !== 'eventDate' || ownerDateReady();
+  if (!changed && dateReady && !(recoveringDate && state.dirty)) return;
   if (input.name === 'mapUrl') ownerMapReady();
   touch();
 }
@@ -3036,6 +3059,11 @@ $('auth-form').addEventListener('submit', authSubmit);
 $('create-invite').addEventListener('submit', createInvite);
 $('draft-form').addEventListener('input', formChange);
 $('draft-form').addEventListener('change', formChange);
+// Native date segments can clear badInput without changing the exposed blank value or emitting input/change.
+$('draft-form').addEventListener('keyup', (event) => {
+  const input = event.target;
+  if (input.name === 'eventDate' && input.value === '' && input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput) formChange(event);
+});
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const submitter = event.submitter;
@@ -3044,7 +3072,7 @@ $('draft-form').addEventListener('submit', (event) => {
     if (!$('section-list').hasAttribute('data-section-retryable') || !state.dirty || state.flight || state.saveConflict || state.uploading) return;
     submitter.closest('[role="group"]')?.focus({ preventScroll: true });
   }
-  if (!ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
+  if (!ownerDateReady({ focus: !sectionRetry }) || !ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
   const retry = submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
   void busy(submitter || $('draft-save-primary') || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
