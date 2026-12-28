@@ -154,11 +154,16 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   assert.deepEqual(draft.sections.map(x=>x.id),ids);
   for(const [index,orig] of [[0,0],[2,1]])assert.deepEqual(draft.sections[index],saved.draft.sections[orig]);
   assert.equal(draft.sections[1].enabled,false);assert.equal(draft.sections[3].enabled,false);
+  // Exact whole hidden rows, not just flags: every edited value persists.
+  assert.deepEqual(draft.sections[1],{...saved.draft.sections[0],id:copy,enabled:false,title:'Family-only message',text:'Private text of our working copy'});
+  assert.deepEqual(draft.sections[3],{...saved.draft.sections[1],id:gallery,enabled:false,title:'Private family album',images:[{...saved.draft.sections[1].images[0],assetId:navigation?hiddenAsset.id:uploaded.id,alt:'Private family photo caption'}]});
   assert.equal(draft.sections[3].images[0].assetId,navigation?hiddenAsset.id:uploaded.id);
   assert.equal(draft.sections[3].images[0].alt,'Private family photo caption');
   await page.reload();await card(copy).getByLabel('Show this section').waitFor();
+  assert.deepEqual((await readDraft()).sections,draft.sections);
   const priv=async()=>(await appWorker.fetch(origin+'/preview/'+blank.id+'/',{headers:{cookie}})).text();
-  const hidden=html=>{for(const term of [copy,gallery,'Private text of our working copy','Private family album','Private family photo caption'])assert.equal(html.includes(term),false,term);
+  const editedHidden=['Family-only message','Private text of our working copy','Private family album','Private family photo caption'];
+  const hidden=html=>{for(const term of [copy,gallery,...editedHidden])assert.equal(html.includes(term),false,term);
     assert.ok(html.includes('Original guest caption'));assert.ok(html.includes('Welcome original guests'));};
   hidden(await priv());
   const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
@@ -169,7 +174,25 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await promote();
   const publication=await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200);
   const link=publication.publicPath;assert.ok(link?.startsWith('/i/'));
-  const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);return {html:await r.text(),etag:r.headers.get('etag')};};
+  const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);
+    assert.match(r.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.match(r.headers.get('cache-control')||'',/must-revalidate/);
+    return {html:await r.text(),etag:r.headers.get('etag')};};
+  const revalidatePrior=async(prior,current)=>{
+    assert.ok(prior.etag);assert.ok(current.etag);assert.notEqual(prior.etag,current.etag);
+    const r=await guestWorker.fetch(origin+link,{headers:{'if-none-match':prior.etag}});
+    assert.equal(r.status,200,'the previous generation cannot be reused as current content');
+    assert.match(r.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.match(r.headers.get('cache-control')||'',/must-revalidate/);
+    assert.equal(r.headers.get('etag'),current.etag);
+    assert.equal(await r.text(),current.html);
+    // The exact current HEAD is metadata only; no parallel content payload.
+    const headerOnly=await guestWorker.fetch(origin+link,{method:'HEAD'});
+    assert.equal(headerOnly.status,200);
+    assert.match(headerOnly.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.equal(headerOnly.headers.get('etag'),current.etag);
+    assert.equal(await headerOnly.text(),'');
+  };
   const publicA=await guest();hidden(publicA.html);
   const pubId=link.split('/')[2];
   const liveKey='live/'+pubId+'/index.html';
@@ -213,6 +236,9 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   for(const id of [copy,gallery])await card(id).getByLabel('Show this section').check();
   await save();
   const privateB=await priv();assert.ok(privateB.includes('Private family photo caption'));
+  for(const term of editedHidden)assert.ok(privateB.includes(term),'shown private preview: '+term);
+  const shownRows=(await readDraft()).sections;
+  assert.deepEqual(shownRows,draft.sections.map(section=>[copy,gallery].includes(section.id)?{...section,enabled:true}:section),'show restores exact whole edited rows except enabled');
   if(navigation){
     const shown=await readDraft();
     assert.deepEqual(shown.sections[3],{...draft.sections[3],enabled:true});
@@ -222,6 +248,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates'},cookie),202);
   await promote();
   const publicB=await guest();assert.notEqual(publicB.etag,publicA.etag);
+  await revalidatePrior(publicA,publicB);
   const B=await anchors(publicB.html);
   for(const id of ids)assert.ok(B.ids.includes('section-'+id),id);
   for(const target of B.links)assert.ok(B.ids.includes(target),target);
@@ -230,6 +257,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   if(navigation)for(const id of ids)assert.ok(B.ids.includes('guest-section-'+id),id);
   t.diagnostic('Visible-section anchors linked by the served guest page: '+linked.length+'/'+ids.length);
   assert.ok(publicB.html.includes('Private text of our working copy'));assert.ok(publicB.html.includes('Private family photo caption'));
+  for(const term of editedHidden)assert.ok(publicB.html.includes(term),'shown guest payload: '+term);
   if(navigation){
     assert.ok(publicB.html.includes(hiddenAssetUrl));
     assert.equal((await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
@@ -248,6 +276,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
     await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates-again'},cookie),202);
     await promote();
     const publicC=await guest();assert.notEqual(publicC.etag,publicB.etag);hidden(publicC.html);omitHiddenAsset(publicC.html);
+    await revalidatePrior(publicB,publicC);
     const C=await anchors(publicC.html);
     for(const id of [copy,gallery])for(const target of ['section-'+id,'guest-section-'+id]){
       assert.ok(!C.ids.includes(target));assert.ok(!C.links.includes(target));
