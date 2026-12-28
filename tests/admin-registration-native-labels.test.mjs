@@ -26,6 +26,8 @@ test('actual registration renderer gives helped controls distinct concise captio
  });
  assert.equal(response.status,200);assert.equal(calls.length,3);
  const html=await response.text();
+ assert.ok(html.includes('<noscript><p>Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.</p></noscript>'));
+ assert.equal((html.match(/<button disabled>Save /g)||[]).length,3);
  for(const [key,caption,help] of labels){
   assert.ok(html.includes('<span id="label-'+key+'">'+caption+'</span>'));
   assert.ok(html.includes('<small id="hint-'+key+'">'+help+'</small>'));
@@ -57,7 +59,7 @@ test('actual registration form native settings read and Chromium accessible name
  const opEnv={...flags,APP_ENV:'production',OPERATOR_BUSINESS_SETTINGS_ENABLED:'true',DB};
  const calls=[],unexpected=[],errors=[],browser=await chromium.launch({executablePath:executable,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});t.after(()=>ctx.close());
- await ctx.route('**/*',async route=>{
+ const handleRoute=async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.origin!==origin||req.method()!=='GET'){unexpected.push(req.method()+' '+u.href);return route.abort();}
   if(['/admin-policy-save.mjs','/admin-policy-dirty-status.mjs'].includes(u.pathname))return route.fulfill({contentType:'text/javascript',body:await fs.readFile('public'+u.pathname,'utf8')});
@@ -68,11 +70,13 @@ test('actual registration form native settings read and Chromium accessible name
    return admin.fetch(privateRequest,opEnv);
   },new Request(req.url()));
   return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
- });
+ };
+ await ctx.route('**/*',handleRoute);
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
  for(const width of [320,390]){
   await page.setViewportSize({width,height:844});
   const response=await page.goto(origin+path);assert.equal(response.status(),200);
+  await expect(page.getByText("Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.",{exact:true})).toBeHidden();
   const registration=page.locator('[data-policy="registrationDraft"]');
   await expect(registration.locator('legend')).toHaveText('Registration drafts');
   for(const [key,caption,help] of labels){
@@ -84,7 +88,17 @@ test('actual registration form native settings read and Chromium accessible name
   await expect(registration.getByRole('combobox',{name:'Currency',exact:true})).toHaveCount(1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
- assert.equal(calls.length,6);assert.equal((await DB.prepare('SELECT count(*) n FROM customer_policy_publications').first()).n,0);
+ assert.equal(calls.length,6);
+ const scriptless=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',javaScriptEnabled:false});t.after(()=>scriptless.close());
+ await scriptless.route('**/*',handleRoute);
+ const noJS=await scriptless.newPage();noJS.on('pageerror',e=>errors.push(e.message));
+ const document=await noJS.goto(origin+path);assert.equal(document.status(),200);
+ await expect(noJS.getByText("Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.",{exact:true})).toBeVisible();
+ const buttons=noJS.locator('form[data-policy] button');await expect(buttons).toHaveCount(3);
+ for(let i=0;i<3;i++)await expect(buttons.nth(i)).toBeDisabled();
+ await expect(noJS.locator('[data-policy="registrationDraft"] legend')).toHaveText('Registration drafts');
+ await expect(noJS.locator('[data-policy="registrationDraft"] [name="currency"]')).toHaveValue('');
+ assert.equal(calls.length,9);assert.equal((await DB.prepare('SELECT count(*) n FROM customer_policy_publications').first()).n,0);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  t.diagnostic('Actual existing settings renderer, simulated local assurance, genuine disposable native settings read only, Chromium computed accessible names and descriptions, no writes.');
 });
