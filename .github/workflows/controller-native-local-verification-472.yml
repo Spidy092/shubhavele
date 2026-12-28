@@ -1,0 +1,31 @@
+name: Controller native local verification 472 (NEVER MERGE)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-local:
+    if: github.event.pull_request.head.ref == 'controller/native-local-472-20261228' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact fixture head
+        run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - name: Install pinned local test dependencies
+        run: npm ci
+      - name: Install local Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          chromium_bin="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+          test -x "$chromium_bin"
+          printf 'SHUBHAVELE_TEST_CHROMIUM=%s\n' "$chromium_bin" >> "$GITHUB_ENV"
+      - name: Actual fictional local native-workbench suite
+        run: node --test --test-concurrency=1 tests/native-workbench.integration.test.mjs
