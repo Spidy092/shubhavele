@@ -36,7 +36,7 @@ test('actual normal Shubhavele app and private printable account route share nat
  // Build only actual selected application components from checkout; no
  // production Pages/Worker config changed. Compose route at test time only.
  const work=await fs.mkdtemp(path.join(os.tmpdir(),'shv-print-normal-'));t.after(()=>fs.rm(work,{recursive:true,force:true}));
- for(const dir of ['src/printable','src/studio','src/lib','src/components','src/styles','workers/shared','public/app','public/brand']){await fs.mkdir(path.dirname(path.join(work,dir)),{recursive:true});await fs.cp(path.join(root,dir),path.join(work,dir),{recursive:true});}
+ for(const dir of ['src/printable','src/studio','src/lib','src/components','src/templates','src/styles','workers/shared','public/app','public/brand']){await fs.mkdir(path.dirname(path.join(work,dir)),{recursive:true});await fs.cp(path.join(root,dir),path.join(work,dir),{recursive:true});}
  await fs.mkdir(path.join(work,'src/pages/app'),{recursive:true});
  await fs.copyFile(path.join(root,'src/pages/app/index.astro'),path.join(work,'src/pages/app/index.astro'));
  await fs.writeFile(path.join(work,'package.json'),'{"type":"module"}');await fs.writeFile(path.join(work,'astro.config.mjs'),'import{defineConfig}from"astro/config";import{printableAccountIntegrations}from"./src/printable/local-astro-integration.mjs";export default defineConfig({site:"https://shubhavele.life/",output:"static",trailingSlash:"always",devToolbar:{enabled:false},integrations:printableAccountIntegrations(process.env)});');
