@@ -162,7 +162,7 @@ test('pilot uses one scoped standalone component, honest preview-only copy and r
   assert.match(comp,/data-pis-form autocomplete="off" novalidate/);
   assert.match(comp,/type="datetime-local" step="60"/);
   assert.match(comp,/formatPublicSampleDate\(preview, formatDate, formatTime\)/);
-  assert.match(comp,/wirePublicInvitationSamplePreview\(root, formatDate, formatTime\)/);
+  assert.match(comp,/wirePublicInvitationSamplePreview\(root, formatDate, formatTime, projectPublicSampleReadiness\)/);
   assert.equal((panna.match(/<PublicInvitationSamplePreview \{template\} \/>/g)||[]).length,1);
   assert.match(panna,/data-panna-wish/);
   assert.match(panna,/data-panna-share/);
