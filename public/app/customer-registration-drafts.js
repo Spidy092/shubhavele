@@ -101,6 +101,20 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   save=byId('registration-terms-save'),fees=byId('registration-fees'),termsLimits=byId('registration-terms-limits'),savedTerms=byId('registration-saved-terms'),
   check=byId('registration-check'),discard=byId('registration-discard');
  if(![panel,open,content,status,list,createName,create,retryCreate,checkCreate,openConfirmed,limitText,detail,heading,nameEdit,rename,price,priceLabel,capInput,deadline,save,fees,termsLimits,savedTerms,check,discard].every(Boolean))return null;
+ // Field-level feedback is separate from the draft operation status. Insert
+ // outside the label so its accessible name remains exactly as authored.
+ function nameFeedback(input){
+  const help=node('p','','studio-small');help.id=input.id+'-guidance';hide(help);
+  (input.closest('label')||input).after(help);
+  const description=input.getAttribute('aria-describedby'),invalid=input.getAttribute('aria-invalid');
+  return text=>{
+   help.textContent=text;hide(help,!text);
+   if(text){input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',[description,help.id].filter(Boolean).join(' '));}
+   else{if(invalid===null)input.removeAttribute('aria-invalid');else input.setAttribute('aria-invalid',invalid);
+    if(description===null)input.removeAttribute('aria-describedby');else input.setAttribute('aria-describedby',description);}
+  };
+ }
+ const createNameFeedback=nameFeedback(createName),editNameFeedback=nameFeedback(nameEdit);
  let ctx=null,shown=false,cap=null,rows=[],selected=null,record=null,newName='',editingName='',editingTerms=blankTerms(),pendingMemory=null,receiptId=null,
   loading=false,mutating=false,needsCheck=false,conflict=false,suppressed=false,scopeStale=false,message='',seq=0,zoneCandidates=[],zoneNotice='',zoneFilter='',zoneInvalid=false;
  // Only the opaque same-tab in-flight lease survives navigation, never values.
@@ -119,7 +133,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  function clearDetail(){selected=null;record=null;editingName='';editingTerms=blankTerms();conflict=false;resetZone();}
  function reset(){seq++;shown=false;cap=null;rows=[];clearDetail();newName='';pendingMemory=null;receiptId=null;loading=false;mutating=false;needsCheck=false;suppressed=false;scopeStale=false;message='';}
  function wipeZoneDOM(){if(zoneGroup)hide(zoneGroup);if(zoneReview)hide(zoneReview);deadline.removeAttribute('aria-invalid');if(baseDeadlineDescription===null)deadline.removeAttribute('aria-describedby');else deadline.setAttribute('aria-describedby',baseDeadlineDescription);if(zoneSearchStatus){zoneSearchStatus.textContent='';hide(zoneSearchStatus);}if(zoneSearch)zoneSearch.value='';if(zoneSelect)zoneSelect.replaceChildren();if(zoneOptions)zoneOptions.replaceChildren();if(zoneResult)zoneResult.textContent='';if(zonePreview)zonePreview.textContent='';if(zoneFold)hide(zoneFold);}
- function wipe(){wipeZoneDOM();list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
+ function wipe(){wipeZoneDOM();createNameFeedback('');editNameFeedback('');list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
  function reconcileContext(){
   const c=currentContext();
   if(!c){reset();ctx=null;wipe();return null;}
@@ -134,6 +148,15 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  const canWrite=()=>Boolean(fresh()&&shown&&cap&&!loading&&!mutating&&!lease()&&!needsCheck&&!conflict);
  const currentNameValid=n=>Boolean(cap&&nameValid(n,cap.limits.nameLimit));
  function duplicate(n,id=null){return Boolean(cap&&!cap.limits.allowDuplicateNames&&rows.some(r=>r.registrationId!==id&&r.name===n));}
+ function nameGuidance(n,id=null){
+  if(!n)return '';
+  if(!currentNameValid(n)){
+   if(n.trim()!==n)return 'Remove spaces at the start or end of the name.';
+   if(n.length>cap.limits.nameLimit)return 'Use a name up to '+cap.limits.nameLimit+' characters.';
+   return 'Use a name without unsupported characters.';
+  }
+  return duplicate(n,id)?'That name is already used. Enter a different name.':'';
+ }
  const zoneReady=()=>Boolean([zoneGroup,zoneReview,zoneSearch,zoneSearchStatus,zoneSelect,zoneCheck,zoneResult,zonePreview,zoneFold,zoneOptions,deadlineLabel,deadlineHelp].every(Boolean)&&
   typeof Intl.supportedValuesOf==='function'&&['isRegistrationDeadlineTimeZone','resolveRegistrationDeadlineZone','projectRegistrationDeadlineInZone','inspectStoredRegistrationDeadlineZone'].every(k=>typeof zoneContract()?.[k]==='function'));
  const zoneMode=()=>zoned(record);
@@ -161,6 +184,8 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   createName.disabled=!can||Boolean(p)||!l||rows.length>=l.maxEvents;
   create.disabled=createName.disabled||!currentNameValid(newName)||duplicate(newName);
   nameEdit.disabled=!can||!record;rename.disabled=!can||!record||!nameDirty()||!currentNameValid(editingName)||duplicate(editingName,selected?.registrationId);
+  createNameFeedback(createName.disabled?'':nameGuidance(newName));
+  editNameFeedback(nameEdit.disabled?'':nameGuidance(editingName,selected?.registrationId));
   price.disabled=capInput.disabled=!can||!record||termsReadOnly();
   deadline.disabled=!can||!record||termsReadOnly()||zoneMode()&&!editingTerms.timeZone;
   if(zoneGroup){const unavailable=!zoneMode()||!zoneReady()||!record||scopeStale||suppressed;hide(zoneGroup,unavailable);if(zoneReview)hide(zoneReview,unavailable);
