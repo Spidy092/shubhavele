@@ -66,8 +66,13 @@ const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src])
       const input = draft.elements.namedItem(key);
       let value = active && (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)
         ? input.value.trim() : '';
-      if (value && key === 'eventDate' && input instanceof HTMLInputElement && input.valueAsDate) {
-        value = date.format(input.valueAsDate);
+      if (active && key === 'eventDate' && input instanceof HTMLInputElement) {
+        // Match the owned editor's existing date rule before presenting calendar wording.
+        const valid = !input.validity.badInput && (!value ||
+          /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') &&
+          Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
+        if (!valid) value = 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.';
+        else if (value && input.valueAsDate) value = date.format(input.valueAsDate);
       }
       field.textContent = value;
       field.hidden = !value;
@@ -80,6 +85,11 @@ const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src])
   toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
   draft.addEventListener('input', refresh);
   draft.addEventListener('change', refresh);
+  // Native date segments can clear badInput without changing the exposed blank value.
+  draft.addEventListener('keyup', (event) => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.name === 'eventDate' && input.value === '') refresh();
+  });
   const observer = new MutationObserver(records => {
     if (records.some(record => record.target === choice || record.target === editor)) expand(false);
     refresh();
