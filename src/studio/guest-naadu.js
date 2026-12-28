@@ -196,6 +196,15 @@ function start(){
         const button=element('button',name);button.type='button';button.className='studio-button';button.disabled=disabled;
         button.setAttribute('aria-label',name+' section '+(i+1));
         button.addEventListener('click',()=>{if(locked)return;const index=update();renderSections();save();
+          if(name==='Move up'||name==='Move down'){
+            const moved=list.children[index];
+            const primary=moved?.querySelector('button[aria-label="'+name+' section '+(index+1)+'"]');
+            const other=name==='Move up'?'Move down':'Move up';
+            const alternate=moved?.querySelector('button[aria-label="'+other+' section '+(index+1)+'"]');
+            ([primary,alternate].find(control=>control&&!control.disabled)||moved?.querySelector('input')||add).focus();
+            sectionStatus.textContent='Section moved to position '+(index+1)+' of '+draft.sections.length+'.';
+            return;
+          }
           if(name==='Duplicate')sectionStatus.textContent='Section '+(index+1)+' is a hidden copy.';
           if(name==='Remove')sectionStatus.textContent='Section removed. You can undo the last removal in this tab.';
           (list.children[index]?.querySelector('input')||add).focus();});
