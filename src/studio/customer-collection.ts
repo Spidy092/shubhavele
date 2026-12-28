@@ -47,16 +47,22 @@ export function connectCollection(art: Record<string, string>) {
       const group = option.closest('optgroup')?.label ?? 'Other';
       groups.add(group);
       tile.dataset.group = group;
+      const tileIndex = options.childElementCount;
       const fallback = document.createElement('span');
+      fallback.id = 'customer-design-artwork-' + tileIndex;
       fallback.className = 'design-art-fallback';
       fallback.textContent = 'Artwork unavailable';
-      fallback.setAttribute('aria-hidden', 'true');
       fallback.hidden = true;
-      const image = thumbnail(option.value, () => { fallback.hidden = false; });
+      const image = thumbnail(option.value, () => {
+        fallback.hidden = false;
+        tile.setAttribute('aria-describedby', fallback.id);
+      });
       if (image) tile.append(image);
       const label = document.createElement('span');
+      label.id = 'customer-design-label-' + tileIndex;
       label.className = 'design-tile-label';
       label.textContent = option.text;
+      tile.setAttribute('aria-labelledby', label.id);
       tile.append(fallback, label);
       tile.addEventListener('click', () => {
         if (select.disabled || !select.contains(option) || option.matches(':disabled')) return;
