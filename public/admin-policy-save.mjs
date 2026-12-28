@@ -41,6 +41,8 @@ if(typeof document!=='undefined'){
       fields.disabled=false;
       if(result.ok){
         form.dataset.revision=String(result.revision);
+        const summary=fields.querySelector("p");
+        if(summary)summary.textContent="Current revision "+result.revision+".";
         status.textContent='Saved revision '+result.revision+'.';
       }else{
         status.textContent=({conflict:'Settings changed. Copy your edits and reload before saving.',
