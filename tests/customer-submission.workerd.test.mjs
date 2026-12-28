@@ -137,6 +137,7 @@ test('private submission through operator D1 and restricted Customer binding',as
     await tasks.selectOption('false');
     await page.getByRole('button',{name:'Save planning modules'}).click();
     await page.getByText('Saved revision 2.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
     await page.reload();
     assert.equal(await tasks.inputValue(),'false');
