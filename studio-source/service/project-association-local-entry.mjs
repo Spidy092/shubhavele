@@ -28,7 +28,8 @@ export default {
   const url=new URL(request.url);
   const requestEntry=request.method==='POST'&&url.pathname==='/api/project-association-requests'&&!url.search;
   const capabilityEntry=request.method==='GET'&&url.pathname==='/api/project-association-requests/capability';
-  if(!associationLocalScope(request,env)||(!requestEntry&&!capabilityEntry&&!directoryReadEntry(request,url,env)))return hidden();
+  const receiptEntry=request.method==='GET'&&url.pathname==='/api/project-association-requests/receipt';
+  if(!associationLocalScope(request,env)||(!requestEntry&&!capabilityEntry&&!receiptEntry&&!directoryReadEntry(request,url,env)))return hidden();
   return worker.fetch(request,env);
  }
 };

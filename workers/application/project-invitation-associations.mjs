@@ -39,6 +39,21 @@ export async function requestProjectInvitationAssociation(db,input,now=Date.now(
  return {ok:true,replayed:write.meta.changes===0,record};
 }
 
+// Known original creation receipt only. Trusted caller independently
+// verifies the current Studio owner and exact tuple on each read. Never
+// list requests, read event/current-link state or infer a new authority.
+export async function readOriginalUnlinkedProjectInvitationReceipt(db,input,now=Date.now()){
+ if(!shape(input,['verifiedStudioSubject','requestId','scope'])||!id(input.verifiedStudioSubject)||!id(input.requestId)||
+   !time(now)||!scopeValid(input.scope,now))return invalid();
+ const {verifiedStudioSubject,requestId,scope}=input;
+ const {studioId,clientId,projectId,observedAt}=scope;
+ const row=await db.prepare(`SELECT id,created_at FROM project_invitation_requests
+   WHERE id=? AND studio_id=? AND client_id=? AND project_id=? AND requested_by=? AND created_at<=?`)
+  .bind(requestId,studioId,clientId,projectId,verifiedStudioSubject,observedAt).first();
+ if(!row||row.id!==requestId||!time(row.created_at)||row.created_at>observedAt)return invalid();
+ return {ok:true,receipt:{requestId:row.id,initialState:'unlinked',createdAt:row.created_at}};
+}
+
 const eventKeys=['requestId','eventRef','previousEventRef','state','verifiedSubject','actorKind','invitationId','customerSubject','scope'];
 // Internal supplied event facts only. Customer-approval caller first verifies
 // active session and explicit choice. Studio caller separately resolves current
