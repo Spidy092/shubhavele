@@ -44,7 +44,7 @@ async function fixture(page:Page){
 const block=(page:Page)=>page.locator('[data-section="'+gallery.id+'"]');
 const undo=(page:Page)=>page.getByRole('button',{name:'Undo section deletion'});
 const deleteGallery=async(page:Page)=>{page.once('dialog',d=>d.accept());
- await block(page).getByRole('button',{name:/^(Remove|Delete section)$/}).click();};
+ await block(page).getByRole('button',{name:/^(Remove|Delete section \d+)$/}).click();};
 
 test('private section undo restores exact gallery identity, order, hidden state and keeps newer edits',async({page})=>{
  await page.setViewportSize({width:320,height:800});
@@ -52,7 +52,7 @@ test('private section undo restores exact gallery identity, order, hidden state 
  const render=()=>renderInvitationHtml(api.read(),{mediaUrl:(id:string)=>'/asset/'+id,preview:true});
  expect(render()).toContain('/asset/'+galleryImage);
  page.once('dialog',d=>d.dismiss());
- await block(page).getByRole('button',{name:/^(Remove|Delete section)$/}).click();
+ await block(page).getByRole('button',{name:/^(Remove|Delete section \d+)$/}).click();
  await expect(block(page)).toBeVisible();
  await deleteGallery(page);
  await expect(block(page)).toHaveCount(0);

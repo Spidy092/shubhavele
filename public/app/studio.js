@@ -1943,6 +1943,7 @@ function renderSections({ resetUndo = false } = {}) {
     const up = sectionButton('Move up', 'section-up', id);
     const down = sectionButton('Move down', 'section-down', id);
     const remove = sectionButton('Delete section', 'section-remove', id);
+    if (!formalCandidate()) remove.setAttribute('aria-label', 'Delete section ' + (index + 1));
     up.disabled = index === 0;
     down.disabled = index === sections.length - 1;
     up.setAttribute('aria-label', 'Move up section ' + (index + 1));
