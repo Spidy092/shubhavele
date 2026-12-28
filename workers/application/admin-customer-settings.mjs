@@ -1,3 +1,5 @@
+import {registrationPresentationHeading as heading,registrationFieldPresentation,
+ registrationChoiceCaption,registrationValidationGuidance} from '../../src/lib/admin-registration-presentation.mjs';
 import {CUSTOMER_PLANNING_SETTING_KEYS} from './customer-planning.mjs';
 import {ASSISTED_SUGGESTION_KEYS} from '../../src/studio/assisted-suggestion-review.mjs';
 import {createLocalFormField} from '../../src/lib/admin-setting-form-state.mjs';
@@ -7,22 +9,29 @@ const registration=['enabled','currency','precision','minTicketMinor','maxTicket
 const groups=[
  ['planning','Planning modules',CUSTOMER_PLANNING_SETTING_KEYS],
  ['suggestions','Optional AI suggestions',ASSISTED_SUGGESTION_KEYS],
- ['registrationDraft','Registration drafts',registration]
+ ['registrationDraft',heading.text,registration]
 ];
 const choices={feePayer:['organizer','attendee'],feeBasis:['per_ticket','per_registration'],currency:['INR']};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-function field(key,value){
+function field(key,value,isRegistration){
  const boolean=key.endsWith('_enabled')||key==='enabled'||key==='allowDuplicateNames';
  const options=boolean?['false','true']:choices[key];
  const kind=boolean?'boolean':options||key.endsWith('_currency')?'text':'number';
  const state=createLocalFormField(kind,value??undefined);
  if(value!=null && (state.validation!=='none'||(options&&!options.includes(String(value)))))throw Error();
  const label=key.replace(/^(planning|ai)\./,'').replaceAll('_',' ').replace(/([A-Z])/g,' $1').toLowerCase();
+ const caption=isRegistration?registrationFieldPresentation(label):{label};
+ const display=x=>({true:'Enabled',false:'Disabled',attendee:'Attendee',per_registration:'Per registration'})[x]??(isRegistration?registrationChoiceCaption(x):x);
  const current=String(state.source??'');
  const control=options?'<select name="'+key+'" data-type="'+kind+'" '+(boolean&&key!=='allowDuplicateNames'?'required':'')+'><option value="">Choose</option>'+
-   options.map(x=>'<option value="'+x+'" '+(x===current?'selected':'')+'>'+(({true:'Enabled',false:'Disabled'})[x]??x)+'</option>').join('')+'</select>':
+   options.map(x=>'<option value="'+x+'" '+(x===current?'selected':'')+'>'+esc(display(x))+'</option>').join('')+'</select>':
    '<input type="'+kind+'" name="'+key+'" value="'+esc(current)+'">';
- return '<label>'+label+control+'</label>';
+ if(!isRegistration)return '<label>'+label+control+'</label>';
+ const message=registrationValidationGuidance([{label,message:options?'Choose an option.':'Enter a value.'}]);
+ const help=caption.help?'<small id="hint-'+key+'">'+esc(caption.help)+'</small>':'';
+ const hint=help?' aria-describedby="hint-'+key+'"':'';
+ const attributes=hint+' data-empty="'+esc(message)+'" name=';
+ return '<label><span>'+esc(caption.label)+help+'</span>'+control.replace(' name=',attributes)+'</label>';
 }
 async function section(env,proof,[group,title,keys]){
  const {subject,issuedAt,expiresAt}=proof;
@@ -40,7 +49,7 @@ async function section(env,proof,[group,title,keys]){
    keys.some(k=>!Object.hasOwn(values,k)))throw Error();
  return '<form method="post" data-policy="'+group+'" data-revision="'+revision+'"><fieldset><legend>'+title+
    '</legend><p>'+(revision?'Loaded revision '+revision:'No settings published yet.')+'</p>'+
-   keys.map(k=>field(k,values[k])).join('')+'</fieldset><button disabled>Save '+title.toLowerCase()+
+   keys.map(k=>field(k,values[k],group==='registrationDraft')).join('')+'</fieldset><button disabled>Save '+title.toLowerCase()+
    '</button> <output aria-live="polite"></output></form>';
 }
 
@@ -64,6 +73,9 @@ export async function customerSettingsPage(request,env,identity,assurance){
    main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}
    fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
    label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
+   [data-policy="registrationDraft"] legend{word-break:${heading.style.wordBreak};overflow-wrap:${heading.style.overflowWrap};hyphens:${heading.style.hyphens}}
+   small{display:block;font-size:.86em;color:#594252} [aria-invalid="true"]{outline:2px solid #96253f}
+   @media(max-width:600px){body{padding:0 12px}form{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
    label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
    button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
    <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>

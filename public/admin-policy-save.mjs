@@ -21,9 +21,21 @@ if(typeof document!=='undefined'){
     const button=form.querySelector('button');
     const status=form.querySelector('output');
     let busy=false;
+    function clearCorrection(){
+      const field=form.querySelector('[aria-errormessage="registration-correction"]');
+      if(!field)return;
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-errormessage');
+      form.querySelector('#registration-correction')?.remove();
+      status.textContent='';
+    }
+    form.addEventListener('input',event=>{
+      if(event.target.hasAttribute('aria-errormessage')||event.target.name==='enabled')clearCorrection();
+    });
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(busy)return;
+      clearCorrection();
       const value={};
       for(const field of form.querySelectorAll('[name]')){
         const raw=field.value;
@@ -48,6 +60,20 @@ if(typeof document!=='undefined'){
         status.textContent=({conflict:'Settings changed. Copy your edits and reload before saving.',
           invalid:'Check the values and try again.',denied:'Save denied. Check your verification and permissions.',
           unavailable:'Save unconfirmed. Copy your edits and reload to check the current revision.'})[result.reason];
+      }
+      // Only name a missing field after a rejected enabled registration draft.
+      // Other rejection causes keep the server-neutral fallback.
+      if(result.reason==='invalid'&&form.dataset.policy==='registrationDraft'&&value.enabled===true){
+        const empty=Array.from(fields.querySelectorAll('[data-empty]')).find(field=>field.value==='');
+        if(empty){
+          const correction=document.createElement('small');
+          correction.id='registration-correction';
+          correction.textContent=empty.dataset.empty;
+          empty.after(correction);
+          empty.setAttribute('aria-errormessage',correction.id);
+          empty.setAttribute('aria-invalid','true');
+          empty.focus();
+        }
       }
       busy=['conflict','unavailable'].includes(result.reason);
       button.disabled=busy;
