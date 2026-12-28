@@ -258,7 +258,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
           <section class="studio-card customer-saved" aria-labelledby="invite-list-title">
             <div class="collection-heading">
-              <h2 id="invite-list-title">Saved drafts</h2>
+              <h2 id="invite-list-title" tabindex="-1">Saved drafts</h2>
               <a class="studio-button studio-primary" href="#template-title"><span aria-hidden="true">＋</span> New invitation</a>
             </div>
             <ul class="studio-invite-list" id="invite-list"></ul>
@@ -273,6 +273,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <label>Selected design<select name="templateId" id="template-select" required><option value="">Loading designs…</option></select></label>
               <button class="studio-button studio-primary" type="submit" id="create-submit" disabled>Create a draft</button>
             </form>
+            <a class="studio-button" href="#invite-list-title">Back to saved drafts</a>
           </section>
         </aside>
 
