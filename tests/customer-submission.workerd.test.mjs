@@ -133,13 +133,15 @@ INSERT INTO user VALUES('fiction',1);`);
     const page=await browser.newPage({serviceWorkers:'block'});
     page.setDefaultTimeout(5000);
     const origin='https://fiction.invalid';
+    let browserWrites=0;
     await page.route('**/*',async route=>{
       const req=route.request();
       const url=new URL(req.url());
       if(url.origin!==origin)return route.abort();
-      if(url.pathname==='/admin-policy-save.mjs')return route.fulfill({
-        contentType:'text/javascript',body:await fs.readFile('public/admin-policy-save.mjs','utf8')});
+      if(['/admin-policy-save.mjs','/admin-policy-dirty-status.mjs'].includes(url.pathname))return route.fulfill({
+        contentType:'text/javascript',body:await fs.readFile('public'+url.pathname,'utf8')});
       if(!['/admin/customer-settings/','/api/super-admin/customer-policy'].includes(url.pathname))return route.abort();
+      if(url.pathname==='/api/super-admin/customer-policy'&&req.method()==='POST')browserWrites++;
       const res=await mf.dispatchFetch('https://localhost'+url.pathname,
         {method:req.method(),body:req.postData()??undefined});
       await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
@@ -151,6 +153,14 @@ INSERT INTO user VALUES('fiction',1);`);
     await page.getByRole('button',{name:'Save planning modules'}).click();
     await page.getByText('Saved revision 2.',{exact:true}).waitFor();
     assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
+    assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
+    const writesAfterSave=browserWrites;
+    await tasks.selectOption('true');
+    await page.getByText('Unsaved changes.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-policy=planning] output').innerText(),'Unsaved changes.');
+    assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
+    assert.equal(await tasks.inputValue(),'true');
+    assert.equal(browserWrites,writesAfterSave);
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
     await page.reload();
     assert.equal(await tasks.inputValue(),'false');
@@ -192,6 +202,12 @@ INSERT INTO user VALUES('fiction',1);`);
     await page.getByRole('button',{name:'Save planning modules'}).click();
     await page.getByText(/Settings changed/).waitFor();
     assert.equal(await tasks.inputValue(),'true');
+    const writesAfterConflict=browserWrites;
+    await tasks.selectOption('false');
+    assert.match(await page.locator('[data-policy=planning] output').innerText(),/Settings changed/);
+    assert.equal(await page.getByRole('button',{name:'Save planning modules'}).isDisabled(),true);
+    assert.equal(browserWrites,writesAfterConflict);
+    assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,true);
   }
 });
 

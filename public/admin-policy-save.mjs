@@ -1,3 +1,5 @@
+import {adminPolicyFeedbackAfterEdit} from './admin-policy-dirty-status.mjs';
+
 // SYS calls this with a complete group and a stable operation UUID.
 // On unknown outcomes reconcile the current revision before any retry.
 export async function saveCustomerPolicy({group,expectedRevision,operation,value}) {
@@ -31,6 +33,12 @@ if(typeof document!=='undefined'){
     }
     form.addEventListener('input',event=>{
       if(event.target.hasAttribute('aria-errormessage')||event.target.name==='enabled')clearCorrection();
+      if(event.target.matches('input[name],select[name]')){
+        const feedback=adminPolicyFeedbackAfterEdit(status.textContent,{
+          edited:true,busy,recoveryLocked:button.disabled
+        });
+        if(feedback!==status.textContent)status.textContent=feedback;
+      }
     });
     form.addEventListener('submit',async event=>{
       event.preventDefault();
