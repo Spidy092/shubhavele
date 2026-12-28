@@ -114,7 +114,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
     if(description===null)input.removeAttribute('aria-describedby');else input.setAttribute('aria-describedby',description);}
   };
  }
- const createNameFeedback=nameFeedback(createName),editNameFeedback=nameFeedback(nameEdit),capacityFeedback=nameFeedback(capInput);
+ const createNameFeedback=nameFeedback(createName),editNameFeedback=nameFeedback(nameEdit),capacityFeedback=nameFeedback(capInput),priceFeedback=nameFeedback(price);
  const legacyDeadlineFeedback=nameFeedback(deadline);let legacyDeadlineFeedbackActive=false;
  function setLegacyDeadlineFeedback(text=''){
   if(text){legacyDeadlineFeedback(text);legacyDeadlineFeedbackActive=true;}
@@ -138,7 +138,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  function clearDetail(){selected=null;record=null;editingName='';editingTerms=blankTerms();conflict=false;resetZone();}
  function reset(){seq++;shown=false;cap=null;rows=[];clearDetail();newName='';pendingMemory=null;receiptId=null;loading=false;mutating=false;needsCheck=false;suppressed=false;scopeStale=false;message='';}
  function wipeZoneDOM(){setLegacyDeadlineFeedback();if(zoneGroup)hide(zoneGroup);if(zoneReview)hide(zoneReview);deadline.removeAttribute('aria-invalid');if(baseDeadlineDescription===null)deadline.removeAttribute('aria-describedby');else deadline.setAttribute('aria-describedby',baseDeadlineDescription);if(zoneSearchStatus){zoneSearchStatus.textContent='';hide(zoneSearchStatus);}if(zoneSearch)zoneSearch.value='';if(zoneSelect)zoneSelect.replaceChildren();if(zoneOptions)zoneOptions.replaceChildren();if(zoneResult)zoneResult.textContent='';if(zonePreview)zonePreview.textContent='';if(zoneFold)hide(zoneFold);}
- function wipe(){wipeZoneDOM();createNameFeedback('');editNameFeedback('');capacityFeedback('');list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
+ function wipe(){wipeZoneDOM();createNameFeedback('');editNameFeedback('');capacityFeedback('');priceFeedback('');list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
  function reconcileContext(){
   const c=currentContext();
   if(!c){reset();ctx=null;wipe();return null;}
@@ -161,6 +161,12 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
    return 'Use a name without unsupported characters.';
   }
   return duplicate(n,id)?'That name is already used. Enter a different name.':'';
+ }
+ function priceGuidance(){
+  if(!record||!editingTerms.ticket)return '';
+  const l=record.limits,t=amount(editingTerms.ticket,l.precision);
+  if(t===null)return l.precision?'Enter a valid amount with up to '+l.precision+' decimal '+(l.precision===1?'place.':'places.'):'Enter a valid whole-number amount.';
+  return !pos(t)||t<l.minTicketMinor||t>l.maxTicketMinor?'Enter a ticket price from '+l.currency+' '+fmt(l.minTicketMinor,l.precision)+' to '+l.currency+' '+fmt(l.maxTicketMinor,l.precision)+'.':'';
  }
  function capacityGuidance(){
   if(!record||!editingTerms.capacity)return '';
@@ -204,6 +210,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   createNameFeedback(createName.disabled?'':nameGuidance(newName));
   editNameFeedback(nameEdit.disabled?'':nameGuidance(editingName,selected?.registrationId));
   price.disabled=capInput.disabled=!can||!record||termsReadOnly();
+  priceFeedback(price.disabled||detail.hidden?'':priceGuidance());
   capacityFeedback(capInput.disabled||detail.hidden?'':capacityGuidance());
   deadline.disabled=!can||!record||termsReadOnly()||zoneMode()&&!editingTerms.timeZone;
   setLegacyDeadlineFeedback(record&&!zoneMode()&&!record.draft?.deadlineZone&&!deadline.disabled&&!detail.hidden?legacyDeadlineGuidance():'');
