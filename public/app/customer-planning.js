@@ -148,10 +148,12 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    field.addEventListener('input',()=>{if(!editable())return;row.label=field.value;updateInput();});label.append(field);card.append(label);
    if(active==='tasks'){
     const label=node('label','Done','studio-check');const field=node('input');field.type='checkbox';field.checked=row.done;
+    if(draft.length>1)field.setAttribute('aria-label','Done — Task '+(index+1));
     field.addEventListener('change',()=>{if(!editable())return;row.done=field.checked;updateInput();});label.prepend(field);card.append(label);
    }
    if(budget(active)){
     const label=node('label','Amount ('+l.currency+')');const field=node('input');field.type='text';field.inputMode=l.minorUnitPrecision?'decimal':'numeric';
+    if(draft.length>1)field.setAttribute('aria-label','Amount ('+l.currency+') — Budget item '+(index+1));
     field.value=amountText.get(row.id)??formatMinor(row.amountMinor??0,l.minorUnitPrecision);
     field.addEventListener('input',()=>{if(!editable())return;amountText.set(row.id,field.value);row.amountMinor=parseAmount(field.value,l.minorUnitPrecision);updateInput();});label.append(field);card.append(label);
    }
