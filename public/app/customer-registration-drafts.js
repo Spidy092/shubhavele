@@ -115,6 +115,11 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   };
  }
  const createNameFeedback=nameFeedback(createName),editNameFeedback=nameFeedback(nameEdit),capacityFeedback=nameFeedback(capInput);
+ const legacyDeadlineFeedback=nameFeedback(deadline);let legacyDeadlineFeedbackActive=false;
+ function setLegacyDeadlineFeedback(text=''){
+  if(text){legacyDeadlineFeedback(text);legacyDeadlineFeedbackActive=true;}
+  else if(legacyDeadlineFeedbackActive){legacyDeadlineFeedback('');legacyDeadlineFeedbackActive=false;}
+ }
  let ctx=null,shown=false,cap=null,rows=[],selected=null,record=null,newName='',editingName='',editingTerms=blankTerms(),pendingMemory=null,receiptId=null,
   loading=false,mutating=false,needsCheck=false,conflict=false,suppressed=false,scopeStale=false,message='',seq=0,zoneCandidates=[],zoneNotice='',zoneFilter='',zoneInvalid=false;
  // Only the opaque same-tab in-flight lease survives navigation, never values.
@@ -132,7 +137,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
  function resetZone(){zoneCandidates=[];zoneNotice='';zoneFilter='';zoneInvalid=false;}
  function clearDetail(){selected=null;record=null;editingName='';editingTerms=blankTerms();conflict=false;resetZone();}
  function reset(){seq++;shown=false;cap=null;rows=[];clearDetail();newName='';pendingMemory=null;receiptId=null;loading=false;mutating=false;needsCheck=false;suppressed=false;scopeStale=false;message='';}
- function wipeZoneDOM(){if(zoneGroup)hide(zoneGroup);if(zoneReview)hide(zoneReview);deadline.removeAttribute('aria-invalid');if(baseDeadlineDescription===null)deadline.removeAttribute('aria-describedby');else deadline.setAttribute('aria-describedby',baseDeadlineDescription);if(zoneSearchStatus){zoneSearchStatus.textContent='';hide(zoneSearchStatus);}if(zoneSearch)zoneSearch.value='';if(zoneSelect)zoneSelect.replaceChildren();if(zoneOptions)zoneOptions.replaceChildren();if(zoneResult)zoneResult.textContent='';if(zonePreview)zonePreview.textContent='';if(zoneFold)hide(zoneFold);}
+ function wipeZoneDOM(){setLegacyDeadlineFeedback();if(zoneGroup)hide(zoneGroup);if(zoneReview)hide(zoneReview);deadline.removeAttribute('aria-invalid');if(baseDeadlineDescription===null)deadline.removeAttribute('aria-describedby');else deadline.setAttribute('aria-describedby',baseDeadlineDescription);if(zoneSearchStatus){zoneSearchStatus.textContent='';hide(zoneSearchStatus);}if(zoneSearch)zoneSearch.value='';if(zoneSelect)zoneSelect.replaceChildren();if(zoneOptions)zoneOptions.replaceChildren();if(zoneResult)zoneResult.textContent='';if(zonePreview)zonePreview.textContent='';if(zoneFold)hide(zoneFold);}
  function wipe(){wipeZoneDOM();createNameFeedback('');editNameFeedback('');capacityFeedback('');list.replaceChildren();createName.value='';nameEdit.value='';price.value='';capInput.value='';deadline.value='';status.textContent='';heading.textContent='';fees.textContent='';termsLimits.textContent='';savedTerms.textContent='';limitText.textContent='';hide(content);hide(detail);hide(panel);}
  function reconcileContext(){
   const c=currentContext();
@@ -172,6 +177,13 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   const checked=zoneContract().resolveRegistrationDeadlineZone({localDateTime:editingTerms.deadline,timeZone:editingTerms.timeZone,offsetMinutes:z.offsetMinutes});
   return checked.status==='resolved'&&sameZone(checked.deadline,z)?z:null;
  }
+ function legacyDeadlineGuidance(){
+  if(!record||!editingTerms.deadline)return '';
+  const d=utcValue(editingTerms.deadline),now=Date.now(),horizon=record.limits.maxDeadlineHorizonMs;
+  if(!epoch(d))return 'Enter a valid UTC date and time.';
+  if(d<=now)return 'Choose a deadline in the future.';
+  return d-now>horizon?'Choose a deadline within '+duration(horizon)+' of now.':'';
+ }
  function termsPayload(){
   if(!record||termsReadOnly())return null;
   const l=record.limits,t=amount(editingTerms.ticket,l.precision),c=capacity(editingTerms.capacity),z=zoneMode()?resolvedDeadline():null,
@@ -194,6 +206,7 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   price.disabled=capInput.disabled=!can||!record||termsReadOnly();
   capacityFeedback(capInput.disabled||detail.hidden?'':capacityGuidance());
   deadline.disabled=!can||!record||termsReadOnly()||zoneMode()&&!editingTerms.timeZone;
+  setLegacyDeadlineFeedback(record&&!zoneMode()&&!record.draft?.deadlineZone&&!deadline.disabled&&!detail.hidden?legacyDeadlineGuidance():'');
   if(zoneGroup){const unavailable=!zoneMode()||!zoneReady()||!record||scopeStale||suppressed;hide(zoneGroup,unavailable);if(zoneReview)hide(zoneReview,unavailable);
    if(zoneSearch)zoneSearch.disabled=!can||!zoneMode();
    if(zoneSelect)zoneSelect.disabled=!can||!zoneMode();
@@ -240,6 +253,8 @@ export function createCustomerRegistrationDraftController({readContext,api,confi
   zoneSelect.value=selectedZone&&all.has(selectedZone)?selectedZone:'';
  }
  function drawZone(){
+  // Clear only our legacy cue before the existing zone-specific ARIA ownership.
+  setLegacyDeadlineFeedback();
   if(deadlineLabel)deadlineLabel.textContent=zoneMode()?'Registration deadline (local event time)':record?.draft?.deadlineZone?'Saved deadline (local event time)':'Registration deadline (UTC)';
   if(deadlineHelp)deadlineHelp.textContent=zoneMode()?'Choose an explicit event time zone. Check the local date and time, then save the shown UTC instant. No deadline is selected automatically.':record?.draft?.deadlineZone?'Time zone editing is unavailable here. The saved event time and UTC instant are unchanged.':'Enter the date and time in UTC. No deadline is selected automatically.';
   if(!zoneGroup)return;
