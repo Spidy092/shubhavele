@@ -793,6 +793,9 @@ async function loadCatalogue() {
     state.templates = []; catalogueStatus = 'error';
   }
   renderTemplateSelect(); renderPublication(); renderPreviews();
+  // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
+  const inv = state.inv;
+  if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
 }
 function invitationListControls() {
   if (!$('invite-list-feedback')) {
@@ -1212,6 +1215,15 @@ function renderSavedDraftVersion(){
   const version=inviteVersion(state.inv);node.textContent=version===null?'Saved draft version unavailable':'Saved draft version '+version+' · Saving won’t publish changes.';
   show(node,Boolean(state.inv));
 }
+function renderEditorCategoryLabels(inv) {
+  const t = state.templates.find((x) => x.id === inv.draft.templateId);
+  const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
+  const housewarming = t?.category === 'housewarming';
+  const occasion = housewarming ? 'Housewarming' : t?.category === 'baby-shower' ? 'Baby shower' : '';
+  $('chosen-template').textContent = occasion ? name + ' · ' + occasion : name;
+  const celebrationsLabel = $('draft-celebrants-label');
+  if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
+}
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
@@ -1221,15 +1233,9 @@ function renderEditor({ focus = false } = {}) {
   renderSavedDraftVersion();
   renderOwnerCeremonies();
   if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
-  const t = state.templates.find((x) => x.id === inv.draft.templateId);
-  const name = t?.name || t?.title || t?.label || inv.draft.templateId || 'Your design';
-  const housewarming = t?.category === 'housewarming';
-  const occasion = housewarming ? 'Housewarming' : t?.category === 'baby-shower' ? 'Baby shower' : '';
   // Only ordinary drafts get the auxiliary wording proof.
   $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
-  $('chosen-template').textContent = occasion ? name + ' · ' + occasion : name;
-  const celebrationsLabel = $('draft-celebrants-label');
-  if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
+  renderEditorCategoryLabels(inv);
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
   ownerMapReady();
   $('cover-file').value = '';
