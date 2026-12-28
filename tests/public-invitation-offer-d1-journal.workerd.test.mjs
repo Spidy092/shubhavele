@@ -90,6 +90,17 @@ test('actual disposable D1 public journal: independent bindings, atomic race, ex
  await assert.rejects(A.prepare(direct).bind(offer,op(9),JSON.stringify(['publish',4,'INR',100,99,12,'first-successful-publication',true]),99).run(),/CHECK/i);
  // Valid-looking scalar columns cannot disagree with the durable raw fingerprint.
  await assert.rejects(A.prepare(direct).bind(offer,op(9),JSON.stringify(['publish',4,'INR',100,102,12,'first-successful-publication',true]),101).run(),/CHECK/i);
+ const immutablePrevious=await rows();
+ const validFingerprint=JSON.stringify(['publish',4,'INR',100,101,12,'first-successful-publication',true]);
+ // Conflict policies must not replace or ignore an already recorded operation.
+ for(const conflict of ['OR REPLACE','OR IGNORE']){
+  const duplicate=direct.replace('INSERT INTO','INSERT '+conflict+' INTO');
+  await assert.rejects(A.prepare(duplicate).bind(offer,op(2),validFingerprint,101).run(),/successor/i);
+  assert.deepEqual(await rows(),immutablePrevious);
+ }
+ for(const bad of ['00000000-0000-5000-8000-000000000009','00000000-0000-4000-7000-000000000009','00000000-0000-4000-8000-00000000000A'])
+  await assert.rejects(A.prepare(direct).bind(offer,bad,validFingerprint,101).run(),/CHECK/i);
+ assert.deepEqual(await rows(),immutablePrevious);
  assert.equal((await rows()).length,4);
  for(const k of ['operation_id','fingerprint','actor','privateRevision','taxRateBasisPoints','checkoutEnabled'])assert.equal(Object.hasOwn(current,k),false);
  envA.TEST_PUBLIC_OFFER_JOURNAL_D1='off';assert.deepEqual(await a.apply(offer,publish(4,9)),{ok:false,error:'unavailable'});assert.deepEqual(await a.readCurrent(offer),unavailable);
