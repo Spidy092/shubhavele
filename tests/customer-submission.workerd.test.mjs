@@ -61,7 +61,7 @@ test('private submission through operator D1 and restricted Customer binding',as
             ()=>({id:'fiction',emailVerified:true}),
             ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
         }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs',
-          'workers/application/admin-customer-settings.mjs','src/lib/admin-setting-form-state.mjs',...shared])]},
+          'workers/application/admin-customer-settings.mjs','src/lib/admin-setting-form-state.mjs','src/lib/admin-registration-presentation.mjs',...shared])]},
     {...base,name:'customer',d1Databases:{DB:'fictional-customer'},bindings:{...bindings,AUTH_LOCAL_DEV:'true',APP_ORIGIN:'https://localhost'},
       serviceBindings:{CUSTOMER_POLICY_SERVICE:'customer-service'},
       modules:[{type:'ESModule',path:'read.mjs',contents:`
@@ -163,6 +163,18 @@ INSERT INTO user VALUES('fiction',1);`);
     assert.deepEqual(published.purposes.wording,{available:false,reason:'policy-unavailable'});
     assert.equal(published.purposes.translation.reason,'disabled');
     const registration=page.locator('[data-policy="registrationDraft"]');
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:850});
+      await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      assert.equal(await registration.locator('legend').evaluate(el=>getComputedStyle(el).overflowWrap),'normal');
+    }
+    await registration.getByText('Reservation time limit (milliseconds)',{exact:false}).first().waitFor();
+    await registration.locator('[name=enabled]').selectOption('true');
+    await registration.getByRole('button').click();
+    await registration.getByText('Currency: Choose an option.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.name),'currency');
+    assert.equal(await registration.locator('[name=enabled]').inputValue(),'true');
     for(const [key,v] of Object.entries(value)){
       const field=registration.locator('[name="'+key+'"]');
       if(typeof v==='number')await field.fill(String(v));
@@ -170,6 +182,10 @@ INSERT INTO user VALUES('fiction',1);`);
     }
     await registration.getByRole('button').click();
     await registration.getByText('Saved revision 3.',{exact:true}).waitFor();
+    assert.equal(await registration.locator('[aria-invalid=true]').count(),0);
+    assert.equal(await registration.locator('#registration-correction').count(),0);
+    assert.equal(await registration.locator('[name=feeBasis] option:checked').innerText(),'Per ticket');
+    assert.equal((await read())[1].feeBasis,'per_ticket');
     assert.equal((await read())[1].maxCapacity,10);
     await tasks.selectOption('true');
     assert.equal((await write('planning',plan,2)).ok,true);
