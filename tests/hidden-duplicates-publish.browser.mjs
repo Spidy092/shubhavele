@@ -169,7 +169,25 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await promote();
   const publication=await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200);
   const link=publication.publicPath;assert.ok(link?.startsWith('/i/'));
-  const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);return {html:await r.text(),etag:r.headers.get('etag')};};
+  const guest=async()=>{const r=await guestWorker.fetch(origin+link);assert.equal(r.status,200);
+    assert.match(r.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.match(r.headers.get('cache-control')||'',/must-revalidate/);
+    return {html:await r.text(),etag:r.headers.get('etag')};};
+  const revalidatePrior=async(prior,current)=>{
+    assert.ok(prior.etag);assert.ok(current.etag);assert.notEqual(prior.etag,current.etag);
+    const r=await guestWorker.fetch(origin+link,{headers:{'if-none-match':prior.etag}});
+    assert.equal(r.status,200,'the previous generation cannot be reused as current content');
+    assert.match(r.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.match(r.headers.get('cache-control')||'',/must-revalidate/);
+    assert.equal(r.headers.get('etag'),current.etag);
+    assert.equal(await r.text(),current.html);
+    // The exact current HEAD is metadata only; no parallel content payload.
+    const headerOnly=await guestWorker.fetch(origin+link,{method:'HEAD'});
+    assert.equal(headerOnly.status,200);
+    assert.match(headerOnly.headers.get('content-type')||'',/^text\/html\b/i);
+    assert.equal(headerOnly.headers.get('etag'),current.etag);
+    assert.equal(await headerOnly.text(),'');
+  };
   const publicA=await guest();hidden(publicA.html);
   const pubId=link.split('/')[2];
   const liveKey='live/'+pubId+'/index.html';
@@ -222,6 +240,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates'},cookie),202);
   await promote();
   const publicB=await guest();assert.notEqual(publicB.etag,publicA.etag);
+  await revalidatePrior(publicA,publicB);
   const B=await anchors(publicB.html);
   for(const id of ids)assert.ok(B.ids.includes('section-'+id),id);
   for(const target of B.links)assert.ok(B.ids.includes(target),target);
@@ -248,6 +267,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
     await json(await post(api+'/publish',{idempotencyKey:'republish-hidden-duplicates-again'},cookie),202);
     await promote();
     const publicC=await guest();assert.notEqual(publicC.etag,publicB.etag);hidden(publicC.html);omitHiddenAsset(publicC.html);
+    await revalidatePrior(publicB,publicC);
     const C=await anchors(publicC.html);
     for(const id of [copy,gallery])for(const target of ['section-'+id,'guest-section-'+id]){
       assert.ok(!C.ids.includes(target));assert.ok(!C.links.includes(target));
