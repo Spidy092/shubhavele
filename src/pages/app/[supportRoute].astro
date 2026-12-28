@@ -69,6 +69,7 @@ export function getStaticPaths() {
           <h2 id="support-lookup-heading">Check a private case</h2>
           <form id="support-lookup" class="studio-form">
             <label>Case number<input id="support-code" type="text" autocomplete="off" required maxlength="15" /></label>
+            <p id="support-code-format-error" class="studio-small studio-error" hidden></p>
             <p class="studio-small">The case number identifies the request; you still need your verified account.</p>
             <button class="studio-button studio-primary" id="support-find" type="submit">Check status</button>
           </form>
