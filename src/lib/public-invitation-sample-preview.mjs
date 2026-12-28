@@ -62,8 +62,9 @@ export function formatPublicSampleDate(value, formatDate, formatTime) {
  * @param {HTMLElement} root
  * @param {(date:string)=>string} formatDate
  * @param {(time:string)=>string} formatTime
+ * @param {(input:{original:SampleFields,current:SampleFields})=>unknown} [projectReadiness]
  */
-export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) {
+export function wirePublicInvitationSamplePreview(root, formatDate, formatTime, projectReadiness) {
   if (wired.has(root)) return true;
   const form = root.querySelector('[data-pis-form]');
   const reset = root.querySelector('[data-pis-reset]');
@@ -80,6 +81,33 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
   const original = read();
   const initial = validatePublicSample(original);
   if (!initial.ok) return false;
+
+  // Advisory only. An absent or malformed projection cannot change validation,
+  // the card, or the explicit Update/Restore operations.
+  const readiness = root.querySelector('[data-pis-readiness]');
+  const advice = Object.fromEntries(keys.map(key => [key, root.querySelector(`[data-pis-readiness-field="${key}"]`)]));
+  const adviceStates = new Set(['unknown', 'error', 'optional-empty', 'same-as-example', 'checked-value']);
+  const updateReadiness = () => {
+    if (!readiness || keys.some(key => !advice[key])) return;
+    let projection;
+    try { projection = typeof projectReadiness === 'function' ? projectReadiness({ original: { ...original }, current: read() }) : null; }
+    catch { projection = null; }
+    const fields = projection?.fields;
+    const valid = ['checked', 'unknown'].includes(projection?.status) && Array.isArray(fields) &&
+      fields.length === keys.length && keys.every((key, index) => {
+        const field = fields[index];
+        return field?.key === key && adviceStates.has(field.state) &&
+          typeof field.message === 'string' && field.message.length > 0 &&
+          (projection.status === 'unknown' ? field.state === 'unknown' : field.state !== 'unknown');
+      });
+    readiness.setAttribute('data-state', valid ? projection.status : 'unknown');
+    keys.forEach((key, index) => {
+      const field = valid ? fields[index] : { state: 'unknown', message: 'Sample field guidance is unavailable.' };
+      advice[key].setAttribute('data-state', field.state);
+      if (advice[key].textContent !== field.message) advice[key].textContent = field.message;
+    });
+    readiness.hidden = false;
+  };
 
   /** @param {Record<string,string>} messages */
   const clearOrShowErrors = messages => {
@@ -106,6 +134,7 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
     if (status.textContent !== message) status.textContent = message;
   };
   form.addEventListener('input', () => {
+    updateReadiness();
     if (!validationAttempted) return;
     const candidate = validatePublicSample(read());
     clearOrShowErrors(candidate.errors);
@@ -113,8 +142,10 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
       ? 'Fields corrected. Update preview to apply changes.'
       : 'Correct the highlighted fields. The preview has not changed.');
   });
+  form.addEventListener('change', updateReadiness);
   form.addEventListener('submit', event => {
     event.preventDefault();
+    updateReadiness();
     const candidate = validatePublicSample(read());
     clearOrShowErrors(candidate.errors);
     if (!candidate.ok) {
@@ -133,9 +164,11 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime) 
     for (const key of keys) inputs[key].value = original[key];
     clearOrShowErrors(initial.errors);
     render(initial.value);
+    updateReadiness();
     status.textContent = 'Original sample restored · not saved';
   });
   render(initial.value);
+  updateReadiness();
   wired.add(root);
   root.hidden = false;
   return true;
