@@ -317,15 +317,27 @@ function renderSection(section, mediaUrl, navigation = null) {
 function guestNavigation(entries, renderedTargets) {
   if (!entries.length) return "";
   const ids = new Set(); const totals = new Map(); const seq = new Map();
+  // Browser link names collapse whitespace. Keep the literal heading text,
+  // but reserve every visible literal label before allocating duplicate suffixes.
+  const labelKey = label => label.replace(/\s+/gu, " ").trim();
+  const reserved = new Set(), used = new Set();
   for (const {id,label} of entries) {
     if (!/^(?:programme|guest-details|guest-ceremonies|guest-section-[A-Za-z0-9_-]{1,80})$/.test(id) || ids.has(id) || !label) throw new TypeError("Unresolved invitation navigation target");
     const marker='id="'+id+'"';
     if (renderedTargets.split(marker).length !== 2) throw new TypeError("Unresolved invitation navigation target");
-    ids.add(id); totals.set(label,(totals.get(label)||0)+1);
+    const key=labelKey(label);
+    ids.add(id); reserved.add(key); totals.set(key,(totals.get(key)||0)+1);
   }
   return '<nav class="guest-nav" aria-label="Invitation sections"><p class="guest-nav-title">Explore the invitation</p><ul>' + entries.map(({id,label}) => {
-    const n=(seq.get(label)||0)+1;seq.set(label,n);
-    return '<li><a href="#'+escape(id)+'">'+escape(label)+(totals.get(label)>1?' ('+n+')':'')+'</a></li>';
+    const key=labelKey(label);
+    let text=label;
+    if(totals.get(key)>1){
+      let n=seq.get(key)||0;
+      do { text=label+' ('+(++n)+')'; } while(reserved.has(labelKey(text))||used.has(labelKey(text)));
+      seq.set(key,n);
+    }
+    used.add(labelKey(text));
+    return '<li><a href="#'+escape(id)+'">'+escape(text)+'</a></li>';
   }).join("") + '</ul></nav>';
 }
 const NAVIGATION_CSS = String.raw`
