@@ -348,8 +348,22 @@ async function loadOrders(page=0) {
   if (!user?.emailVerified || !state.features.testSubscriptionsEnabled) return;
   $('orders-message').textContent='Loading orders…';
   if (paging) $('orders-message').focus();
+  // Bound this ordinary read only; a known denial never waits for its JSON body.
+  const controller=new AbortController();
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
-    const data=await api('/api/account/orders?page='+page);
+    const res=await fetch('/api/account/orders?page='+page,{
+      method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json'},signal:controller.signal
+    });
+    if (!res.ok) {
+      void res.body?.cancel().catch(()=>{});
+      throw new ApiError(res.status,{});
+    }
+    const data=(res.headers.get('content-type')||'').includes('application/json')
+      ? await res.json().catch(()=>null) : null;
+    if (timedOut || data==null) throw new ApiError(timedOut?0:502,{});
     if (request!==historyRequest || user!==state.user) return;
     const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
     const payments=new Map([['creating','Preparing order'],['active','Awaiting payment'],['paid_pending','Confirmation pending'],
@@ -393,7 +407,7 @@ async function loadOrders(page=0) {
       show($('orders-back'),page>0);
       $('orders-back').onclick=()=>loadOrders(page-1);
     }
-  }
+  } finally { clearTimeout(deadline); }
 }
 $('orders-load').onclick=()=>loadOrders(historyPage);
 let subscriptionRequest = 0;
