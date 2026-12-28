@@ -34,7 +34,7 @@ const invitationOffer=id=>['printable-invitation','animated-save-the-date','stan
 function validAdvertised(b){
  return (b.referenceAmountPaisa===null||(positive(b.referenceAmountPaisa)&&invitationOffer(b.offerId)&&b.referenceAmountPaisa>=b.amountPaisa))
  &&[null,true].includes(b.advertisedTotalTaxInclusive)
- &&(b.advertisedTotalTaxInclusive===null||(b.offerId!=='studio-trial'&&b.amountPaisa>0&&[null,'inclusive'].includes(b.taxTreatment)));
+ &&(b.advertisedTotalTaxInclusive===null||(invitationOffer(b.offerId)&&b.amountPaisa>0&&[null,'inclusive'].includes(b.taxTreatment)));
 }
 function validTerms(b){
  if(![null,'inclusive','exclusive','not-applicable'].includes(b.taxTreatment)||!nullableAmount(b.taxRateBasisPoints)||
@@ -95,8 +95,9 @@ export async function executeNativePricing(env,proof,b){
     return json({offers:rows,nextBeforeRevision:r.results.length>50?rows.at(-1).revision:null,state:'private-draft',checkoutEnabled:false,
       canEditDrafts:editCapability===1,...(withTerms?{termsDraftEnabled:true}:{}),...(withAdvertised?{advertisedPriceDraftEnabled:true}:{})});
    }
-   const termInsertCols=withTerms?','+extendedCols+(withAdvertised?','+advertisedColumns:''):'', termInsertValues=withTerms?',?,?,?,?,?,1'+(withAdvertised?',?,?,1':''):'';
-   const termBindings=withTerms?[...termKeys.map(k=>b[k]),...(withAdvertised?[b.referenceAmountPaisa,b.advertisedTotalTaxInclusive===true?1:null]:[])]:[];
+   const recordAdvertised=withAdvertised&&invitationOffer(b.offerId);
+   const termInsertCols=withTerms?','+extendedCols+(recordAdvertised?','+advertisedColumns:''):'', termInsertValues=withTerms?',?,?,?,?,?,1'+(recordAdvertised?',?,?,1':''):'';
+   const termBindings=withTerms?[...termKeys.map(k=>b[k]),...(recordAdvertised?[b.referenceAmountPaisa,b.advertisedTotalTaxInclusive===true?1:null]:[])]:[];
    const insert=db.prepare(`INSERT INTO operator_native_price_versions(offer_id,revision,label,family,billing_basis,amount_paisa,storage_bytes,photo_count,trial_days,actor_subject,reason,operation,recorded_at${termInsertCols})
     SELECT v.offer_id,v.revision+1,v.label,v.family,v.billing_basis,?,?,?,?,?,?,?,?${termInsertValues}
     FROM operator_native_price_versions v WHERE v.offer_id=? AND v.revision=? AND v.revision=(SELECT MAX(w.revision) FROM operator_native_price_versions w WHERE w.offer_id=v.offer_id)
@@ -113,7 +114,7 @@ export async function executeNativePricing(env,proof,b){
    const saved=r.results[0];
    if(!saved||saved.actor_subject!==proof.subject||saved.offer_id!==b.offerId||saved.revision!==b.expectedRevision+1||saved.reason!==b.reason||saved.amount_paisa!==b.amountPaisa||saved.storage_bytes!==b.storageBytes||saved.photo_count!==b.photoCount||saved.trial_days!==b.trialDays||
       (withTerms&&(saved.draft_terms_version!==1||termKeys.some((k,i)=>saved[termColumns[i]]!==b[k])))||(!withTerms&&saved.draft_terms_version===1)||
-      (withAdvertised&&(saved.draft_advertised_price_version!==1||saved.reference_amount_paisa!==b.referenceAmountPaisa||saved.advertised_total_tax_inclusive!==(b.advertisedTotalTaxInclusive===true?1:null)))||(!withAdvertised&&saved.draft_advertised_price_version===1))
+      (recordAdvertised&&(saved.draft_advertised_price_version!==1||saved.reference_amount_paisa!==b.referenceAmountPaisa||saved.advertised_total_tax_inclusive!==(b.advertisedTotalTaxInclusive===true?1:null)))||(!recordAdvertised&&saved.draft_advertised_price_version===1))
      return json({error:'conflict_or_unapproved_draft_fields'},409);
    if(!Number.isSafeInteger(w.meta?.changes)||w.meta.changes<0)return json({error:'pricing_unavailable'},503);
    const created=w.meta.changes>0; // D1 may count the atomic audit trigger alongside the version insert.
