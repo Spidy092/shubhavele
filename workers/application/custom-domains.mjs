@@ -360,7 +360,7 @@ export function renderCustomDomainPanel({
   removeAction = '/app/domains/remove',
 } = {}) {
   const statusLabel = binding ? binding.state.replace(/_/g, ' ') : 'not connected';
-  const fallbackSection = `<p class="domain-fallback"><strong>Permanent fallback link:</strong> <a href="${escapeHtml(fallbackUrl)}">${escapeHtml(fallbackUrl)}</a> — always active even if a custom domain is pending, suspended, or removed.</p>`;
+  const fallbackSection = `<p class="domain-fallback"><strong>Permanent fallback link:</strong> <a href="${escapeHtml(fallbackUrl)}">${escapeHtml(fallbackUrl)}</a> — the platform address stays the same if a custom domain is pending, suspended, or removed. Current publication and guest access are not confirmed by this domain status.</p>`;
 
   if (!eligible && !binding) {
     return `<section class="panel" aria-labelledby="custom-domain-heading">
