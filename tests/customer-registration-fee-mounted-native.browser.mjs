@@ -42,7 +42,15 @@ test('actual mounted disabled registration fee illustration, native policy and s
   name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(req,env){return env.DENY.fetch(req)}}',
   serviceBindings:{DENY(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502})}}
  }]}));
- t.after(async()=>{await runtime.dispose();assert.deepEqual(egress,[])});
+ let browser,ctx;
+ t.after(async()=>{
+  let cleanupError;
+  try{if(ctx)await ctx.close()}catch(error){cleanupError=error}
+  try{if(browser)await browser.close()}catch(error){cleanupError??=error}
+  try{await runtime.dispose()}catch(error){cleanupError??=error}
+  assert.deepEqual(egress,[]);
+  if(cleanupError)throw cleanupError;
+ });
  const off=await runtime.getWorker('off'),noProducer=await runtime.getWorker('no-producer'),on=await runtime.getWorker('on'),zone=await runtime.getWorker('zone'),db=await runtime.getD1Database('DB','on');
  for(const name of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql','0005_hosting.sql','0006_commerce.sql']){
   const sql=await readFile(resolve(root,'workers/application/migrations',name),'utf8');
@@ -105,9 +113,9 @@ test('actual mounted disabled registration fee illustration, native policy and s
  const zonedReceipt=await json(await own(path,'POST',zoneBody,zone),200);
  assert.equal(zonedReceipt.version,2);
  const storedRows=await all('SELECT * FROM event_registration_offer_draft_versions ORDER BY version');
- const browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});t.after(()=>browser.close());
+ browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});
  let active=zone;const writes=[],reads=[],unexpected=[],pageErrors=[];
- const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',timezoneId:'Asia/Kolkata'});t.after(()=>ctx.close());
+ ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',timezoneId:'Asia/Kolkata'});
  const setCookie=async account=>{await ctx.clearCookies();const i=account.cookie.indexOf('=');await ctx.addCookies([{name:account.cookie.slice(0,i),value:account.cookie.slice(i+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);};
  await setCookie(a);
  await ctx.route('**/*',async route=>{
