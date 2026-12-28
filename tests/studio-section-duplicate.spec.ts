@@ -120,7 +120,7 @@ test('image, text-image and gallery copies share only current media references w
   expect(lookup(api.read(),galleryId).images[0].alt).toBe('My new gallery caption');
   expect(lookup(api.read(),'gallery-one').images[0].alt).toBe('Original private gallery caption');
 
-  const remove=section(page,galleryId).getByRole('button',{name:'Delete section',exact:true});
+  const remove=section(page,galleryId).getByRole('button',{name:/^Delete section \d+$/});
   page.once('dialog',dialog=>dialog.dismiss());
   await remove.click();
   await expect(section(page,galleryId)).toBeVisible();
@@ -158,7 +158,7 @@ test('undo restores only the deleted hidden duplicate with its own identity and 
   await api.save();
 
   page.once('dialog',dialog=>dialog.accept());
-  await copied.getByRole('button',{name:'Delete section',exact:true}).press('Enter');
+  await copied.getByRole('button',{name:/^Delete section \d+$/}).press('Enter');
   await expect(copied).toHaveCount(0);
   await api.save();
   expect(api.read().sections.map(section=>section.id)).not.toContain(copyId);
