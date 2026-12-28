@@ -4,7 +4,10 @@ CREATE TABLE local_public_offer_journal (
  offer_id TEXT NOT NULL CHECK(length(offer_id) BETWEEN 1 AND 47 AND offer_id GLOB '[a-z0-9]*' AND offer_id NOT GLOB '*[^a-z0-9-]*'),
  version INTEGER NOT NULL CHECK(version BETWEEN 1 AND 9007199254740991),
  state TEXT NOT NULL CHECK(state IN ('published','withdrawn')),
- operation_id TEXT NOT NULL CHECK(length(operation_id)=36),
+ operation_id TEXT NOT NULL CHECK(length(operation_id)=36 AND substr(operation_id,9,1)='-' AND substr(operation_id,14,1)='-'
+  AND substr(operation_id,19,1)='-' AND substr(operation_id,24,1)='-' AND substr(operation_id,15,1)='4'
+  AND substr(operation_id,20,1) IN ('8','9','a','b') AND length(replace(operation_id,'-',''))=32
+  AND replace(operation_id,'-','') NOT GLOB '*[^0-9a-f]*'),
  fingerprint TEXT NOT NULL CHECK(json_valid(fingerprint) AND json_type(fingerprint)='array'),
  currency TEXT,
  selling_amount_paisa INTEGER,
@@ -33,6 +36,7 @@ CREATE TABLE local_public_offer_journal (
 ) STRICT;
 CREATE TRIGGER local_public_offer_sequence BEFORE INSERT ON local_public_offer_journal
 WHEN NEW.version<>1+COALESCE((SELECT MAX(version) FROM local_public_offer_journal WHERE offer_id=NEW.offer_id),0)
+ OR EXISTS(SELECT 1 FROM local_public_offer_journal WHERE offer_id=NEW.offer_id AND operation_id=NEW.operation_id)
  OR (NEW.state='withdrawn' AND NOT EXISTS(SELECT 1 FROM local_public_offer_journal WHERE offer_id=NEW.offer_id AND version=NEW.version-1 AND state='published'))
 BEGIN SELECT RAISE(ABORT,'Invalid local public offer successor'); END;
 CREATE TRIGGER local_public_offer_no_update BEFORE UPDATE ON local_public_offer_journal
