@@ -46,3 +46,28 @@ test('valid leap date, blank recovery and ordinary non-date wording remain uncha
   assert.deepEqual(render(new Input('', null, true), 'eventDate', false), { textContent: '', hidden: true });
   assert.deepEqual(render(new Input('10000-01-01', new Date('+010000-01-01T00:00:00Z')), 'eventDate', false), { textContent: '', hidden: true });
 });
+
+test('native blank-date segment keyup refreshes wording without relying on input/change', () => {
+  const start = component.indexOf("  draft.addEventListener('keyup', (event) => {");
+  const end = component.indexOf('  });', start);
+  assert.ok(start >= 0 && end > start, 'blank date keyup recovery must be mounted');
+  const body = component.slice(start + "  draft.addEventListener('keyup', (event) => {".length, end);
+  const handleKey = new Function('event', 'HTMLInputElement', 'refresh', body);
+  let refreshes = 0;
+  const refresh = () => { refreshes++; };
+  const partial = new Input('', null, true);
+  partial.name = 'eventDate';
+  handleKey({ target: partial }, Input, refresh);
+  assert.equal(refreshes, 1);
+  partial.validity.badInput = false;
+  handleKey({ target: partial }, Input, refresh);
+  assert.equal(refreshes, 2);
+  assert.deepEqual(render(partial), { textContent: '', hidden: true });
+  partial.value = '2028-02-29';
+  handleKey({ target: partial }, Input, refresh);
+  const other = new Input('');
+  other.name = 'title';
+  handleKey({ target: other }, Input, refresh);
+  handleKey({ target: new TextArea('') }, Input, refresh);
+  assert.equal(refreshes, 2);
+});
