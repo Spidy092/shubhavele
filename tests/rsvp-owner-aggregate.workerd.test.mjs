@@ -29,7 +29,7 @@ async function ddl(db,path){
 test('actual native owner RSVP counts: current scoped valid heads, consent unavailable and no individual tracking',{timeout:120000},async t=>{
  const egress=[];
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[
- {name:'rsvp',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:['DB'],outboundService:'deny'},
+ {name:'rsvp',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:['DB'],r2Buckets:['PUBLISHED_HTML'],outboundService:'deny'},
  {name:'deny',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(req,env){return env.RECORD.fetch(req)}}',serviceBindings:{RECORD(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502})}}}
  ]}));t.after(async()=>{await mf.dispose();assert.deepEqual(egress,[])});
  const DB=await mf.getD1Database('DB','rsvp');
@@ -118,6 +118,28 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
  assert.deepEqual(await read(a,'main',other,{resolveCurrentPublication:async()=>a}),missing);
  assert.deepEqual(await read(a,'main',owner,{resolveCurrentPublication:async()=>({...a,generation:8})}),missing);
  assert.equal(policyCalls,0);
+ // Exercise the actual resolver on disposable R2, including publication loss
+ // between the initial policy decision and the second scope check.
+ const bucket=await mf.getR2Bucket('PUBLISHED_HTML','rsvp');
+ const storage={...env,PUBLISHED_HTML:bucket};
+ const key='live/'+a.publicId+'/index.html';
+ const pub=await first(DB,'SELECT expires_at FROM publication_live WHERE invitation_id=?',a.siteId);
+ const marker='<!doctype html>\n<!-- sv:1:'+a.publicId.replaceAll('-','%2D')+':1:live:'+a.revisionId.replaceAll('-','%2D')+':'+pub.expires_at+' -->\n';
+ const bytes=marker+'fictional';
+ const metadata={publicId:a.publicId,generation:'1',revisionId:a.revisionId,kind:'live',expiresAt:String(pub.expires_at),
+   sha256:Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))).toString('hex')};
+ const readNativeAggregate=(policy=readDisclosurePolicy)=>read(a,'empty',owner,{resolveCurrentPublication:undefined,readDisclosurePolicy:policy},storage);
+ assert.deepEqual(await readNativeAggregate(),missing);
+ await bucket.put(key,bytes+'changed',{customMetadata:metadata});
+ assert.deepEqual(await readNativeAggregate(),missing);
+ await bucket.put(key,bytes,{customMetadata:metadata});
+ assert.deepEqual(await readNativeAggregate(),{state:'available',eventId:'empty',eventVersion:1,counts:zero,visits:'off'});
+ assert.deepEqual(await readNativeAggregate(async input=>{
+   const decision=await readDisclosurePolicy(input);
+   await bucket.delete(key);
+   return decision;
+ }),missing);
+
  assert.deepEqual(await read(),{state:'available',eventId:'main',eventVersion:2,counts:totals,visits:'off'});
  assert.deepEqual(await read(a,'empty'),{state:'available',eventId:'empty',eventVersion:1,counts:zero,visits:'off'});
  assert.deepEqual(await read(a,'simple'),{state:'available',eventId:'simple',eventVersion:1,counts:{...zero,submittedHouseholds:2,attendingHouseholds:1,declinedHouseholds:1,attendingHeadcount:3,reservedHeadcount:3},visits:'off'});

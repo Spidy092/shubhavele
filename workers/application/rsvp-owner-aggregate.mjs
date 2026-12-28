@@ -1,8 +1,7 @@
-// Owner-only RSVP aggregate rehearsal, deliberately unmounted. The injected
-// resolver must eventually be the exact current publication resolver in rsvp.mjs,
-// and the disclosure policy must be a real server-owned current D07/D10 decision.
+// Owner-only RSVP aggregate rehearsal, deliberately unmounted. The default resolver uses
+// the current D1/R2 publication. The disclosure policy must be a real server-owned current D07/D10 decision.
 // A verified session/DB row alone is not consent or permission to disclose data.
-import {resolveRsvpOwnerSession} from './rsvp.mjs';
+import {resolveRsvpOwnerSession,currentRsvpAggregateScope} from './rsvp.mjs';
 
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEY=/^[A-Za-z0-9_-]{1,100}$/;
@@ -76,7 +75,7 @@ const readCounts=(env,p,actor,eventId)=>env.DB.prepare(aggregateSQL).bind(...par
  * Future live use additionally needs an integrated atomic privacy revocation fence;
  * this rehearsal cannot establish production policy/authority or concurrent R2 atomicity.
  */
-export async function readOwnerRsvpAggregate(request,env,{siteId,eventId,resolveCurrentPublication,readDisclosurePolicy}={}){
+export async function readOwnerRsvpAggregate(request,env,{siteId,eventId,resolveCurrentPublication=currentRsvpAggregateScope,readDisclosurePolicy}={}){
  if(!localEnabled(request,env)||typeof siteId!=='string'||!UUID.test(siteId)||typeof eventId!=='string'||!KEY.test(eventId)||
     typeof resolveCurrentPublication!=='function'||typeof readDisclosurePolicy!=='function')return unavailable();
  try{

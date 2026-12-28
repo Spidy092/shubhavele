@@ -40,6 +40,15 @@ async function currentPublication(env,column,id){
   return text.startsWith(marker)&&await digest(text)===m.sha256?row:null;
  }finally{if(!object.bodyUsed)await object.body?.cancel().catch(()=>{})}
 }
+// Internal projection only. The aggregate reader supplies the verified actor.
+// The same D1/R2 publication check is required before and after counting.
+export async function currentRsvpAggregateScope({env,siteId,actor}){
+ if(!uuid.test(siteId)||!actor?.id)return null;
+ const p=await currentPublication(env,'site_id',siteId);
+ if(!p||p.owner_id!==actor.id)return null;
+ return {siteId:p.site_id,publicId:p.public_id,ownerId:p.owner_id,
+   generation:p.generation,revisionId:p.revision_id};
+}
 const scope=p=>[p.site_id,p.generation];
 const scopeJoin="JOIN rsvp_site_scopes sc ON sc.site_id=p.site_id AND sc.generation=p.generation AND sc.revision_id=p.revision_id AND sc.owner_id=p.owner_id";
 const actorJoin='JOIN "user" u ON u.id=p.owner_id AND u.emailVerified=1 JOIN "session" ss ON ss.userId=u.id';
