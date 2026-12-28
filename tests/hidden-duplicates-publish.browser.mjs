@@ -154,11 +154,16 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   assert.deepEqual(draft.sections.map(x=>x.id),ids);
   for(const [index,orig] of [[0,0],[2,1]])assert.deepEqual(draft.sections[index],saved.draft.sections[orig]);
   assert.equal(draft.sections[1].enabled,false);assert.equal(draft.sections[3].enabled,false);
+  // Exact whole hidden rows, not just flags: every edited value persists.
+  assert.deepEqual(draft.sections[1],{...saved.draft.sections[0],id:copy,enabled:false,title:'Family-only message',text:'Private text of our working copy'});
+  assert.deepEqual(draft.sections[3],{...saved.draft.sections[1],id:gallery,enabled:false,title:'Private family album',images:[{...saved.draft.sections[1].images[0],assetId:navigation?hiddenAsset.id:uploaded.id,alt:'Private family photo caption'}]});
   assert.equal(draft.sections[3].images[0].assetId,navigation?hiddenAsset.id:uploaded.id);
   assert.equal(draft.sections[3].images[0].alt,'Private family photo caption');
   await page.reload();await card(copy).getByLabel('Show this section').waitFor();
+  assert.deepEqual((await readDraft()).sections,draft.sections);
   const priv=async()=>(await appWorker.fetch(origin+'/preview/'+blank.id+'/',{headers:{cookie}})).text();
-  const hidden=html=>{for(const term of [copy,gallery,'Private text of our working copy','Private family album','Private family photo caption'])assert.equal(html.includes(term),false,term);
+  const editedHidden=['Family-only message','Private text of our working copy','Private family album','Private family photo caption'];
+  const hidden=html=>{for(const term of [copy,gallery,...editedHidden])assert.equal(html.includes(term),false,term);
     assert.ok(html.includes('Original guest caption'));assert.ok(html.includes('Welcome original guests'));};
   hidden(await priv());
   const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
@@ -231,6 +236,9 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   for(const id of [copy,gallery])await card(id).getByLabel('Show this section').check();
   await save();
   const privateB=await priv();assert.ok(privateB.includes('Private family photo caption'));
+  for(const term of editedHidden)assert.ok(privateB.includes(term),'shown private preview: '+term);
+  const shownRows=(await readDraft()).sections;
+  assert.deepEqual(shownRows,draft.sections.map(section=>[copy,gallery].includes(section.id)?{...section,enabled:true}:section),'show restores exact whole edited rows except enabled');
   if(navigation){
     const shown=await readDraft();
     assert.deepEqual(shown.sections[3],{...draft.sections[3],enabled:true});
@@ -249,6 +257,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   if(navigation)for(const id of ids)assert.ok(B.ids.includes('guest-section-'+id),id);
   t.diagnostic('Visible-section anchors linked by the served guest page: '+linked.length+'/'+ids.length);
   assert.ok(publicB.html.includes('Private text of our working copy'));assert.ok(publicB.html.includes('Private family photo caption'));
+  for(const term of editedHidden)assert.ok(publicB.html.includes(term),'shown guest payload: '+term);
   if(navigation){
     assert.ok(publicB.html.includes(hiddenAssetUrl));
     assert.equal((await json(await appWorker.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
