@@ -70,10 +70,24 @@ test('optional local advertised-price metadata is immutable and never a publishe
  const missing=form();missing.delete('referencePrice');assert.equal(await parse(missing),null);
  const duplicate=form();duplicate.append('referencePrice','234.56');assert.equal(await parse(duplicate),null);
  assert.equal(await parse(input,true,false),null);
- for(const changes of [{referenceAmountPaisa:0},{referenceAmountPaisa:-1},{referenceAmountPaisa:12344},{referenceAmountPaisa:12345.5},{referenceAmountPaisa:'23456'},{advertisedTotalTaxInclusive:false},{advertisedTotalTaxInclusive:1},{taxTreatment:'exclusive',taxRateBasisPoints:10,advertisedTotalTaxInclusive:true},{taxTreatment:'not-applicable',advertisedTotalTaxInclusive:true},{offerId:'studio-pro',referenceAmountPaisa:23456},{offerId:'studio-trial',advertisedTotalTaxInclusive:true}])assert.equal((await call(cmd(changes),v2)).status,400,JSON.stringify(changes));
+ for(const changes of [{referenceAmountPaisa:0},{referenceAmountPaisa:-1},{referenceAmountPaisa:12344},{referenceAmountPaisa:12345.5},{referenceAmountPaisa:'23456'},{advertisedTotalTaxInclusive:false},{advertisedTotalTaxInclusive:1},{taxTreatment:'exclusive',taxRateBasisPoints:10,advertisedTotalTaxInclusive:true},{taxTreatment:'not-applicable',advertisedTotalTaxInclusive:true},{offerId:'studio-pro',referenceAmountPaisa:23456},{offerId:'studio-pro',storageBytes:100e9,advertisedTotalTaxInclusive:true},{offerId:'event-photos-2000',photoCount:2000,advertisedTotalTaxInclusive:true},{offerId:'studio-trial',advertisedTotalTaxInclusive:true}])assert.equal((await call(cmd(changes),v2)).status,400,JSON.stringify(changes));
  assert.equal((await call(cmd(),{...v2,APP_ENV:'production'})).status,400);
  assert.equal((await call(cmd(),{...v2,AUTH_LOCAL_DEV:'false'})).status,400);
  assert.equal(await countRows(),initialCount+1);
+ // Non-invitation offers retain the existing term contract, even when read
+ // under the new capability: new fields are null and no v2 marker is stored.
+ const studioHistory=await (await call({action:'history',offerId:'studio-pro',beforeRevision:null},v2)).json();
+ const studio=studioHistory.offers[0];
+ const studioHtml=await renderOperatorPricingDetail(studio,studioHistory.offers,null,true,true,true,true).text();
+ assert.doesNotMatch(studioHtml,/name="referencePrice"|name="advertisedTotalTaxInclusive"|Advertised total tax-inclusive intent/);
+ assert.match(studioHtml,/name="taxTreatment"/);
+ const studioForm=new URLSearchParams({offerId:'studio-pro',expectedRevision:'1',operation:crypto.randomUUID(),reason:'correction',price:'123.45',storageGB:'100',taxTreatment:'inclusive',taxRatePercent:'1'});
+ const studioCommand=await parse(studioForm);assert.equal(studioCommand.referenceAmountPaisa,null);assert.equal(studioCommand.advertisedTotalTaxInclusive,null);assert.equal(studioCommand.taxRateBasisPoints,100);
+ const unsupported=new URLSearchParams(studioForm);unsupported.set('advertisedTotalTaxInclusive','true');assert.equal(await parse(unsupported),null);
+ const studioSave=await call(studioCommand,v2);assert.equal(studioSave.status,201);const studioDto=(await studioSave.json()).offer;assert.equal(studioDto.advertisedPriceDraftRecorded,false);assert.equal(studioDto.taxTreatment,'inclusive');assert.equal(studioDto.taxRateBasisPoints,100);
+ const studioReplay=await call(v1(studioCommand),gate);assert.equal(studioReplay.status,200);assert.equal((await studioReplay.json()).replayed,true);
+ const studioNext=await call(v1({...studioCommand,expectedRevision:2,operation:crypto.randomUUID()}),gate);assert.equal(studioNext.status,201);
+ assert.equal((await (await call({action:'history',offerId:'studio-pro',beforeRevision:null},v2)).json()).offers[0].advertisedPriceDraftRecorded,false);
  const saved=await call(parsed,v2);assert.equal(saved.status,201);const dto=(await saved.json()).offer;held(dto);
  assert.equal(dto.revision,2);assert.equal(dto.referenceAmountPaisa,23456);assert.equal(dto.advertisedTotalTaxInclusive,true);assert.equal(dto.taxTreatment,null);assert.equal(dto.taxRateBasisPoints,null);assert.equal(dto.advertisedPriceDraftRecorded,true);assert.equal(dto.initialHostingStartBasis,'first-successful-publication');
  const current=await history();assert.deepEqual(current.offers,[dto,first.offers[0]]);
@@ -95,7 +109,7 @@ test('optional local advertised-price metadata is immutable and never a publishe
  const finalHistory=(await history()).offers;assert.equal(finalHistory[0].revision,4);assert.ok([34567,45678].includes(finalHistory[0].referenceAmountPaisa));assert.deepEqual(finalHistory.slice(1),[v3,dto,first.offers[0]]);
  await assert.rejects(DB.prepare("UPDATE operator_native_price_versions SET reference_amount_paisa=1 WHERE offer_id='standard-invitation' AND revision=2").run(),/immutable/i);
  await assert.rejects(DB.prepare("DELETE FROM operator_native_price_versions WHERE offer_id='standard-invitation' AND revision=2").run(),/immutable/i);
- assert.equal(await countRows(),initialCount+4);
+ assert.equal(await countRows(),initialCount+6);
  await DB.prepare("UPDATE operator_native_pricing_scopes SET revoked_at=? WHERE subject=? AND action='pricing.edit'").bind(Date.now(),owner).run();
- assert.equal((await call(cmd({expectedRevision:4}),v2)).status,403);assert.equal(await countRows(),initialCount+4);
+ assert.equal((await call(cmd({expectedRevision:4}),v2)).status,403);assert.equal(await countRows(),initialCount+6);
 });
