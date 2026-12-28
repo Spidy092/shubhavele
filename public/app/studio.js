@@ -839,8 +839,22 @@ function updateCheckoutTerms(data) {
 async function loadCatalogue() {
   if (catalogueStatus === 'loading') return;
   catalogueStatus = 'loading'; createIntentAvailable = false; renderTemplateSelect();
+  // Bound only this ordinary catalogue read, including the response body.
+  const controller=new AbortController();
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
-    const data = await api('/api/templates');
+    const res=await fetch('/api/templates',{
+      method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json'},signal:controller.signal
+    });
+    if(!res.ok){
+      void res.body?.cancel().catch(()=>{});
+      throw new ApiError(res.status,{});
+    }
+    const data=(res.headers.get('content-type')||'').includes('application/json')
+      ? await res.json().catch(()=>null) : null;
+    if(timedOut||(data==null&&res.status!==204))throw new ApiError(timedOut?0:502,{});
     const all = data?.templates;
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
@@ -850,7 +864,7 @@ async function loadCatalogue() {
     updateCheckoutTerms(data); catalogueStatus = 'ready';
   } catch (error) {
     state.templates = []; catalogueStatus = 'error';
-  }
+  } finally { clearTimeout(deadline); }
   renderTemplateSelect(); renderPublication(); renderPreviews();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
