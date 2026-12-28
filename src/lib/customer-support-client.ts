@@ -155,7 +155,13 @@ async function submit(){
 async function readCase(value:string){
   if(busy||!owner)return;
   if(!number.test(value)){error('Enter the complete case number.');return;}
-  const expected=owner,token=epoch;busy=true;syncControls();error('');clearReceipt();say('Checking case status…');
+  const expected=owner,token=epoch,invoking=document.activeElement;
+  const trackLookupFocus=invoking===find||invoking===refresh||invoking===code;
+  let focusMoved=false,focusError=false;
+  const watchFocus=(event:FocusEvent)=>{if(event.target!==invoking&&event.target!==document.body)focusMoved=true;};
+  const watchPointer=()=>{focusMoved=true;};
+  if(trackLookupFocus){document.addEventListener('focusin',watchFocus);document.addEventListener('pointerdown',watchPointer,true);}
+  busy=true;syncControls();error('');clearReceipt();say('Checking case status…');
   // Preserve any unconfirmed POST intent; an uncertain GET identity should
   // clear only the lookup fields/receipt, with the private page concealed.
   async function verifiedForRead(){
@@ -175,7 +181,16 @@ async function readCase(value:string){
     if(!await verifiedForRead())return;
     clearReceipt();say('');
     error(e instanceof ApiError&&e.code==='read_timed_out'?'Case status check timed out. Check status again.':e instanceof ApiError&&e.status===404?'Case not found for this account.':'Could not check case status. Try again.');
-  }finally{busy=false;syncControls();}
+    focusError=true;
+  }finally{
+    busy=false;syncControls();
+    if(trackLookupFocus){
+      document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);
+      if(focusError&&!focusMoved&&token===epoch&&owner===expected&&!privatePage.hidden&&document.hasFocus()&&
+        code.value.trim().toUpperCase()===value&&!code.disabled&&!code.readOnly&&
+        (document.activeElement===invoking||document.activeElement===document.body))code.focus();
+    }
+  }
 }
 // Only an explicit user action on the displayed receipt may copy its opaque
 // number. Do not read the clipboard or persist/certify any other record.
