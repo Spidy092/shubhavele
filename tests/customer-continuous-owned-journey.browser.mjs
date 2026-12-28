@@ -93,6 +93,9 @@ test('Current ordinary Customer catalogue, one created draft, confirmed save, fr
   }else{const actualCatalogue=page.waitForResponse(match('/api/templates'));await page.goto(origin+'/app/');await assertCatalogue(await actualCatalogue);}
   async function assertCatalogue(cat){assert.equal(cat.status(),200);const catalogue=await cat.json();
   assert.equal(catalogue.invitationCreateIntentVersion,1);
+  const heldFlags={sharedPreviewsEnabled:catalogue.sharedPreviewsEnabled,checkoutEnabled:catalogue.checkoutEnabled,paymentCheckEnabled:catalogue.paymentCheckEnabled,sandboxPrice:catalogue.sandboxPrice,resumeOnly:catalogue.resumeOnly??false};
+  t.diagnostic('Actual ordinary catalogue held flags: '+JSON.stringify(heldFlags));
+  assert.deepEqual(heldFlags,{sharedPreviewsEnabled:false,checkoutEnabled:false,paymentCheckEnabled:false,sandboxPrice:null,resumeOnly:false});
   const design=(Array.isArray(catalogue.templates)?catalogue.templates:Object.entries(catalogue.templates).map(([id,meta])=>({...meta,id}))).find(item=>item.id==='naadu');assert.ok(design);assert.equal(design.category,'wedding');}
   await expect(page.locator('#auth-form [name=email]')).toBeVisible();await page.locator('#auth-form [name=email]').fill(email);await page.locator('#auth-form [name=password]').fill(password);
   const login=page.waitForResponse(match('/api/auth/sign-in/email','POST')),list=page.waitForResponse(match('/api/invitations'));
@@ -117,12 +120,30 @@ test('Current ordinary Customer catalogue, one created draft, confirmed save, fr
  await first.close();contexts.delete(first);
  const fresh=await context(),reopened=await fresh.newPage();assert.equal((await fresh.cookies()).length,0);
  const listed=await signIn(reopened);assert.equal(listed.ownerId,empty.ownerId);assert.equal(listed.invitations.length,1);assert.equal(listed.invitations[0].id,createdId);assert.equal(listed.invitations[0].version,persisted.version);assert.deepEqual(listed.invitations[0].draft,persisted.draft);
+ // Observe the application's existing automatic current-owned readbacks;
+ // never request a held action or fabricate a result.
+ const heldReads=Promise.all([reopened.waitForResponse(match('/api/invitations/'+createdId+'/orders')),reopened.waitForResponse(match('/api/invitations/'+createdId+'/publication'))]);
  const detail=await Promise.all([reopened.waitForResponse(match('/api/invitations/'+createdId)),reopened.locator('#invite-list button[data-id="'+createdId+'"]').click()]);assert.equal(detail[0].status(),200);const readback=await detail[0].json();assert.equal(readback.id,createdId);assert.equal(readback.version,persisted.version);assert.deepEqual(readback.draft,persisted.draft);
+ const [ordersResponse,publicationResponse]=await heldReads;
+ assert.equal(ordersResponse.status(),200);assert.deepEqual(await ordersResponse.json(),{order:null});
+ assert.equal(publicationResponse.status(),200);const publication=await publicationResponse.json();
+ const heldPublication={state:publication.state,entitled:publication.entitled,publicId:publication.publicId,publicPath:publication.publicPath,url:publication.url,liveGeneration:publication.liveGeneration,pending:publication.pending};
+ t.diagnostic('Actual current-owned held publication: '+JSON.stringify(heldPublication));
+ assert.deepEqual(heldPublication,{state:'not-published',entitled:false,publicId:null,publicPath:null,url:null,liveGeneration:0,pending:null});
  const reopenedTitle=reopened.locator('#draft-form [name=title]');await expect(reopenedTitle).toHaveValue(wording);await expect(reopened.locator('#editor-draft-version')).toContainText('Saved draft version '+persisted.version);
  const previewLink=reopened.locator('#private-preview');await expect(previewLink).toHaveAttribute('href','/preview/'+createdId+'/');
  const previewResponse=new Promise(resolve=>fresh.on('response',r=>{if(match('/preview/'+createdId+'/')(r))resolve(r);}));
  const popupPromise=reopened.waitForEvent('popup');await previewLink.click();const popup=await popupPromise;const response=await previewResponse;assert.equal(response.status(),200);await popup.waitForLoadState('domcontentloaded');await expect(popup.locator('body')).toContainText(wording);assert.equal(new URL(popup.url()).pathname,'/preview/'+createdId+'/');
  await popup.close();await reopened.bringToFront();await expect(reopenedTitle).toHaveValue(wording);await expect(reopened.locator('#editor-draft-version')).toContainText('Saved draft version '+persisted.version);
+ // Navigate via the existing in-editor section link, without invoking any held control.
+ const sharing=reopened.getByRole('link',{name:'Sharing status',exact:true});await expect(sharing).toHaveAttribute('href','#sharing-title');await sharing.click();
+ await expect(reopened.locator('#sharing-title')).toBeVisible();
+ await expect(reopened.locator('#share-disabled')).toBeVisible();await expect(reopened.locator('#share-disabled')).toHaveText('Shareable previews aren’t enabled here yet.');
+ await expect(reopened.locator('#checkout-disabled')).toBeVisible();await expect(reopened.locator('#checkout-disabled')).toHaveText('Checkout isn’t enabled here yet.');
+ for(const id of ['share-preview','checkout','checkout-provider','publish','refresh-payment','refresh-publication','review-publication-correction','publication-correction'])await expect(reopened.locator('#'+id)).toBeHidden();
+ for(const id of ['preview-list','publication-link'])await expect(reopened.locator('#'+id+' > *')).toHaveCount(0);
+ await expect(reopenedTitle).toHaveValue(wording);await expect(reopened.locator('#editor-draft-version')).toContainText('Saved draft version '+persisted.version);
+ t.diagnostic('Actual Sharing status: preview sharing and checkout unavailable, no held action or public link exposed; saved draft retained');
  assert.deepEqual(await snapshot(createdId),persisted);assert.equal(await count(),1);assert.equal(creates.length,1);assert.equal(puts.length,1);
  assert.equal(Number((await db.prepare('SELECT count(*) n FROM payment_orders').first()).n),0);assert.equal(Number((await db.prepare('SELECT count(*) n FROM publication_live').first()).n),0);
  assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
