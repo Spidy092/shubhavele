@@ -22,6 +22,7 @@ function metric(summary,key,label,description,{bytes=false}={}){
  return '<div class="metric"><dt>'+esc(label)+'</dt><dd data-metric="'+key+'"'+(available?'':' class="unavailable"')+'>'+esc(shown)+'</dd><dd class="note">'+esc(note)+'</dd></div>';
 }
 const toolsCatalog={
+ '/admin/customer-settings/':['Customer settings','Manage planning modules, optional suggestions and registration drafts.'],
  '/admin/pricing/':['Pricing drafts','Open draft prices and approved plan limits. Changes need their own permission; checkout is separate.'],
  '/admin/support/':['Support cases','Review explicitly assigned cases and record permitted workflow steps.'],
  '/admin/template-reviews/':['Template reviews','Review registered design candidates and request release or retirement review.']

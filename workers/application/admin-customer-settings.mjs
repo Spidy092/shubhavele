@@ -1,0 +1,73 @@
+import {CUSTOMER_PLANNING_SETTING_KEYS} from './customer-planning.mjs';
+import {ASSISTED_SUGGESTION_KEYS} from '../../src/studio/assisted-suggestion-review.mjs';
+import {createLocalFormField} from '../../src/lib/admin-setting-form-state.mjs';
+
+const registration=['enabled','currency','precision','minTicketMinor','maxTicketMinor','maxCapacity',
+ 'quantityLimit','feeMinor','feePayer','feeBasis','reservationTtlMs','maxDeadlineHorizonMs','nameLimit','maxEvents','allowDuplicateNames'];
+const groups=[
+ ['planning','Planning modules',CUSTOMER_PLANNING_SETTING_KEYS],
+ ['suggestions','Optional AI suggestions',ASSISTED_SUGGESTION_KEYS],
+ ['registrationDraft','Registration drafts',registration]
+];
+const choices={feePayer:['organizer','attendee'],feeBasis:['per_ticket','per_registration'],currency:['INR']};
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+function field(key,value){
+ const boolean=key.endsWith('_enabled')||key==='enabled'||key==='allowDuplicateNames';
+ const options=boolean?['false','true']:choices[key];
+ const kind=boolean?'boolean':options||key.endsWith('_currency')?'text':'number';
+ const state=createLocalFormField(kind,value??undefined);
+ if(value!=null && (state.validation!=='none'||(options&&!options.includes(String(value)))))throw Error();
+ const label=key.replace(/^(planning|ai)\./,'').replaceAll('_',' ').replace(/([A-Z])/g,' $1').toLowerCase();
+ const current=String(state.source??'');
+ const control=options?'<select name="'+key+'" data-type="'+kind+'" '+(boolean&&key!=='allowDuplicateNames'?'required':'')+'><option value="">Choose</option>'+
+   options.map(x=>'<option value="'+x+'" '+(x===current?'selected':'')+'>'+(({true:'Enabled',false:'Disabled'})[x]??x)+'</option>').join('')+'</select>':
+   '<input type="'+kind+'" name="'+key+'" value="'+esc(current)+'">';
+ return '<label>'+label+control+'</label>';
+}
+async function section(env,proof,[group,title,keys]){
+ const {subject,issuedAt,expiresAt}=proof;
+ const response=await env.CUSTOMER_POLICY_ADMIN.fetch(new Request('https://operator.internal/business-settings',{
+   method:'POST',redirect:'manual',headers:{'content-type':'application/json'},
+   body:JSON.stringify({action:'readCustomerPolicy',group,subject,issuedAt,expiresAt})}));
+ if(response.status!==200)throw Error();
+ const data=await response.json();
+ const {revision,publication}=data;
+ if(data.group!==group||!Number.isSafeInteger(revision)||revision<0||
+    (revision===0?publication!==null:!publication))throw Error();
+ const values=!revision?{}:group==='registrationDraft'?publication:
+   Object.fromEntries(publication.map(row=>[row.key,row.value]));
+ if(revision && !(group==='registrationDraft'&&values.enabled===false) &&
+   keys.some(k=>!Object.hasOwn(values,k)))throw Error();
+ return '<form method="post" data-policy="'+group+'" data-revision="'+revision+'"><fieldset><legend>'+title+
+   '</legend><p>'+(revision?'Loaded revision '+revision:'No settings published yet.')+'</p>'+
+   keys.map(k=>field(k,values[k])).join('')+'</fieldset><button disabled>Save '+title.toLowerCase()+
+   '</button> <output aria-live="polite"></output></form>';
+}
+
+export async function customerSettingsPage(request,env,identity,assurance){
+ const headers={'Cache-Control':'private, no-store','Content-Type':'text/html; charset=utf-8',
+   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+   'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"};
+ const deny=()=>new Response('Settings unavailable.',{status:403,headers});
+ if(request.method!=='GET'||new URL(request.url).search||env.CUSTOMER_POLICY_PUBLICATION!=='enabled'||
+    !env.CUSTOMER_POLICY_ADMIN?.fetch||env.NATIVE_POLICY_SAVE!=='enabled')return deny();
+ try{
+   const user=await identity(request,env);
+   if(user?.emailVerified!==true||!user.id||user.id!==env.OPERATOR_TOTP_OWNER_ID||user.id!==env.OPERATOR_NATIVE_OWNER_ID)return deny();
+   const proof=await assurance(request,env);
+   if(!proof?.sessionId||proof.subject!==user.id)return deny();
+   const forms=await Promise.all(groups.map(g=>section(env,proof,g)));
+   const again=await assurance(request,env);
+   if(!again||['subject','sessionId','issuedAt','expiresAt'].some(k=>again[k]!==proof[k])||again.expiresAt<=Date.now())return deny();
+   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+   <title>Customer settings</title><style>body{font:1rem/1.5 system-ui;margin:2rem auto;padding:0 1rem;max-width:48rem;color:#402132;background:#fffaf4}
+   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}
+   fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
+   label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
+   label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
+   button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
+   <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>
+   <p>Save each group separately. Blank planning limits are unset. Registration drafts do not enable ticket sales. Enter amounts in minor units and durations in milliseconds.</p>
+   ${forms.join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
+ }catch{return deny();}
+}
