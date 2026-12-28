@@ -1320,6 +1320,7 @@ function renderEditorCategoryLabels(inv) {
 function renderEditor({ focus = false } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
+  setPrivatePreviewTitleGuidance(false);
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
@@ -1530,6 +1531,7 @@ function formChange(event) {
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name) || formalCandidate()&&!formalAvailable()) return;
   const next = input.value;
+  if (input.name === 'title' && plain(next).trim()) setPrivatePreviewTitleGuidance(false);
   const changed = state.inv.draft[input.name] !== next;
   const recoveringDate = input.name === 'eventDate' && input.getAttribute('aria-invalid') === 'true';
   state.inv.draft[input.name] = next;
@@ -2947,6 +2949,27 @@ function invitationTitlePresent() {
   $('draft-form').elements.namedItem('title').focus();
   return false;
 }
+// This description belongs only to deliberate ordinary private-preview title refusal.
+function setPrivatePreviewTitleGuidance(invalid) {
+  const title=$('draft-form')?.elements.namedItem('title'), note=$('private-preview-title-error');
+  if(!title||!note)return; // Older cached shell keeps the original global message.
+  const tokens=(title.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);
+  if(invalid){
+    note.textContent='Add an invitation title before previewing.';
+    show(note,true);
+    if(!tokens.includes(note.id))title.setAttribute('aria-describedby',[...tokens,note.id].join(' '));
+    title.setAttribute('aria-invalid','true');
+  }else{
+    if(tokens.includes(note.id)){
+      const remaining=tokens.filter(id=>id!==note.id);
+      if(remaining.length)title.setAttribute('aria-describedby',remaining.join(' '));
+      else title.removeAttribute('aria-describedby');
+      title.removeAttribute('aria-invalid');
+    }
+    note.textContent='';
+    show(note,false);
+  }
+}
 function setPrivatePreviewFeedback(message = '') {
   const feedback = $('private-preview-feedback');
   feedback.textContent = message;
@@ -2990,7 +3013,11 @@ async function openPrivatePreview(event) {
   }
   if (link.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
   setPrivatePreviewFeedback();
-  if (!inv || !invitationTitlePresent()) { event.preventDefault(); return; }
+  if (!inv || !invitationTitlePresent()) {
+    event.preventDefault();
+    if(inv&&!formalCandidate(inv))setPrivatePreviewTitleGuidance(true);
+    return;
+  }
   if (!formalCandidate(inv) && (!ownerDateReady({ focus: true }) || !ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true }))) {
     event.preventDefault();
     setSave('Not saved');
