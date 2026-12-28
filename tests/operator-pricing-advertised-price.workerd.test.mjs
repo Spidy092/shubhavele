@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {executeNativePricing} from '../workers/application/pricing/index.mjs';
+import {renderOperatorPricingDetail,parseOperatorPricingForm} from '../workers/application/operator-pricing.mjs';
+const owner='fixture-owner';
+async function ddl(db,file){
+ let buf='',trigger=false;
+ for(const line of (await fs.readFile(file,'utf8')).split(/\r?\n/)){
+   if(/^\s*--/.test(line)||!line.trim())continue;
+   buf+=line+'\n';
+   if(/CREATE TRIGGER/i.test(line))trigger=true;
+   if((trigger&&/\bEND;\s*$/i.test(line))||(!trigger&&/;\s*$/.test(line))){await db.prepare(buf.trim()).run();buf='';trigger=false}
+ }
+ assert.equal(buf.trim(),'');
+}
+test('optional local advertised-price metadata is immutable and never a published offer',async t=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'pricing',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}]}));
+ t.after(()=>mf.dispose());const DB=await mf.getD1Database('DB','pricing');
+ for(const filename of ['migrations/0001_auth.sql','optional-migrations/operator-native-totp/0001.sql','optional-migrations/native-pricing/0001.sql'])await ddl(DB,'workers/application/'+filename);
+ const now=Date.now()-2000;
+ await DB.prepare("INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt,twoFactorEnabled) VALUES(?,'Fixture','owner@example.test',1,?,?,1)").bind(owner,now,now).run();
+ await DB.prepare("INSERT INTO session(id,expiresAt,token,createdAt,updatedAt,userId) VALUES('fixture-session',?,'fixture-cookie',?,?,?)").bind(new Date(now+300000).toISOString(),now,now,owner).run();
+ await DB.prepare("INSERT INTO operator_native_subject(user_id,active) VALUES(?,1)").bind(owner).run();
+ await DB.prepare("INSERT INTO twoFactor(id,secret,backupCodes,userId,verified) VALUES('fixture-factor','fixture-secret','[]',?,1)").bind(owner).run();
+ const proof={subject:owner,sessionId:'fixture-session',issuedAt:Date.now()-1000,expiresAt:Date.now()+60_000};
+ await DB.prepare("INSERT INTO operator_native_proof(session_id,user_id,epoch,challenge_digest,issued_ms,expires_ms) VALUES('fixture-session',?,1,?,?,?)").bind(owner,'f'.repeat(64),proof.issuedAt,proof.expiresAt).run();
+ const env={DB,OPERATOR_PRICING_UI_ENABLED:'true',OPERATOR_TOTP_ENABLED:'true',OPERATOR_MFA_MODE:'native-owner',OPERATOR_TOTP_OWNER_ID:owner};
+ const call=(body={},override={},proofOverride={})=>executeNativePricing({...env,...override},{...proof,...proofOverride},{action:'catalogue',...body});
+ const grant=action=>DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,?,'fixture',?)").bind(owner,action,now).run();
+ const revise=(body={})=>({action:'revise',offerId:'studio-pro',expectedRevision:1,operation:crypto.randomUUID(),reason:'market-review',amountPaisa:89900,storageBytes:100e9,photoCount:null,trialDays:null,...body});
+ const count=async(table)=>Number((await DB.prepare('SELECT COUNT(*) AS n FROM '+table).first()).n);
+
+ const gate={APP_ENV:'development',AUTH_LOCAL_DEV:'true',OPERATOR_PRICING_TERMS_DRAFT_ENABLED:'true'};
+ const v2={...gate,OPERATOR_PRICING_ADVERTISED_PRICE_DRAFT_ENABLED:'true'};
+ const blank={taxTreatment:null,taxRateBasisPoints:null,initialHostingMonths:null,renewalAmountPaisa:null,renewalMonths:null};
+ const advert={referenceAmountPaisa:null,advertisedTotalTaxInclusive:null};
+ const cmd=(extra={})=>revise({offerId:'standard-invitation',amountPaisa:12345,storageBytes:null,photoCount:null,...blank,...advert,...extra});
+ const v1=command=>Object.fromEntries(Object.entries(command).filter(([k])=>!Object.hasOwn(advert,k)));
+ const countRows=()=>count('operator_native_price_versions');
+ const history=async(flags=v2)=>(await (await call({action:'history',offerId:'standard-invitation',beforeRevision:null},flags)).json());
+ const parse=(body,terms=true,advertised=true)=>parseOperatorPricingForm(new Request('https://fixture.invalid/form',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body}),terms,advertised);
+ const form=(extra={})=>new URLSearchParams({offerId:'standard-invitation',expectedRevision:'1',operation:crypto.randomUUID(),reason:'correction',price:'123.45',taxTreatment:'',taxRatePercent:'',initialHostingMonths:'12',renewalPrice:'',renewalMonths:'',referencePrice:'234.56',advertisedTotalTaxInclusive:'true',...extra});
+ const held=o=>{assert.equal(o.state,'private-draft');assert.equal(o.publicDisplay,false);assert.equal(o.liveCheckout,false);assert.equal(o.currency,'INR');assert.equal(o.hostingDays,null);};
+ await grant('pricing.read');
+ await grant('pricing.edit');
+ await ddl(DB,'workers/application/optional-migrations/native-pricing/0002_private_draft_terms.sql');
+ const initialCount=await countRows();
+ const oldBefore=await history(gate);
+ assert.equal(Object.hasOwn(oldBefore,'advertisedPriceDraftEnabled'),false);
+ assert.equal((await call({},v2)).status,503);
+ assert.equal((await call(cmd(),v2)).status,503);
+ assert.equal((await call(cmd(),gate)).status,400);
+ const oldCommand=v1(cmd({offerId:'premium-invitation'}));const old=await call(oldCommand,gate);assert.equal(old.status,201);
+ const oldSaved=(await old.json()).offer;
+ const before=(await DB.prepare('SELECT * FROM operator_native_price_versions ORDER BY offer_id,revision').all()).results;
+ await ddl(DB,'workers/application/optional-migrations/native-pricing/0003_private_draft_advertised_price.sql');
+ const after=(await DB.prepare('SELECT * FROM operator_native_price_versions ORDER BY offer_id,revision').all()).results;
+ for(let i=0;i<before.length;i++){const {reference_amount_paisa,advertised_total_tax_inclusive,draft_advertised_price_version,...original}=after[i];assert.deepEqual(original,before[i]);assert.equal(reference_amount_paisa,null);assert.equal(advertised_total_tax_inclusive,null);assert.equal(draft_advertised_price_version,null);}
+ assert.deepEqual(await history(gate),oldBefore);
+ const first=await history();assert.equal(first.advertisedPriceDraftEnabled,true);assert.equal(first.termsDraftEnabled,true);
+ assert.equal(first.offers[0].advertisedPriceDraftRecorded,false);assert.equal(first.offers[0].referenceAmountPaisa,null);assert.equal(first.offers[0].advertisedTotalTaxInclusive,null);held(first.offers[0]);
+ const rendered=renderOperatorPricingDetail(first.offers[0],first.offers,null,true,true,true,true);
+ assert.equal(rendered.status,200);const html=await rendered.text();assert.match(html,/name="referencePrice" value=""/);assert.match(html,/name="advertisedTotalTaxInclusive"/);assert.match(html,/not a tax rate, exemption, calculation or published offer/);
+ const readonly=await renderOperatorPricingDetail(first.offers[0],first.offers,null,true,false,true,true).text();assert.doesNotMatch(readonly,/Save as new draft/);
+ assert.equal((await renderOperatorPricingDetail(first.offers[0],first.offers,null,true,true,true,false)).status,503);
+ const input=form();const parsed=await parse(input);assert.equal(parsed.referenceAmountPaisa,23456);assert.equal(parsed.amountPaisa,12345);assert.equal(parsed.advertisedTotalTaxInclusive,true);assert.equal(parsed.taxTreatment,null);assert.equal(parsed.taxRateBasisPoints,null);assert.equal(parsed.initialHostingMonths,12);
+ for(const changes of [{referencePrice:'0'},{referencePrice:'-1'},{referencePrice:'123.44'},{referencePrice:'1.234'},{advertisedTotalTaxInclusive:'false'},{advertisedTotalTaxInclusive:'yes'},{taxTreatment:'exclusive',taxRatePercent:'1'},{taxTreatment:'not-applicable'}])assert.equal(await parse(form(changes)),null,JSON.stringify(changes));
+ const missing=form();missing.delete('referencePrice');assert.equal(await parse(missing),null);
+ const duplicate=form();duplicate.append('referencePrice','234.56');assert.equal(await parse(duplicate),null);
+ assert.equal(await parse(input,true,false),null);
+ for(const changes of [{referenceAmountPaisa:0},{referenceAmountPaisa:-1},{referenceAmountPaisa:12344},{referenceAmountPaisa:12345.5},{referenceAmountPaisa:'23456'},{advertisedTotalTaxInclusive:false},{advertisedTotalTaxInclusive:1},{taxTreatment:'exclusive',taxRateBasisPoints:10,advertisedTotalTaxInclusive:true},{taxTreatment:'not-applicable',advertisedTotalTaxInclusive:true},{offerId:'studio-pro',referenceAmountPaisa:23456},{offerId:'studio-pro',storageBytes:100e9,advertisedTotalTaxInclusive:true},{offerId:'event-photos-2000',photoCount:2000,advertisedTotalTaxInclusive:true},{offerId:'studio-trial',advertisedTotalTaxInclusive:true}])assert.equal((await call(cmd(changes),v2)).status,400,JSON.stringify(changes));
+ assert.equal((await call(cmd(),{...v2,APP_ENV:'production'})).status,400);
+ assert.equal((await call(cmd(),{...v2,AUTH_LOCAL_DEV:'false'})).status,400);
+ assert.equal(await countRows(),initialCount+1);
+ // Non-invitation offers retain the existing term contract, even when read
+ // under the new capability: new fields are null and no v2 marker is stored.
+ const studioHistory=await (await call({action:'history',offerId:'studio-pro',beforeRevision:null},v2)).json();
+ const studio=studioHistory.offers[0];
+ const studioHtml=await renderOperatorPricingDetail(studio,studioHistory.offers,null,true,true,true,true).text();
+ assert.doesNotMatch(studioHtml,/name="referencePrice"|name="advertisedTotalTaxInclusive"|Advertised total tax-inclusive intent/);
+ assert.match(studioHtml,/name="taxTreatment"/);
+ const studioForm=new URLSearchParams({offerId:'studio-pro',expectedRevision:'1',operation:crypto.randomUUID(),reason:'correction',price:'123.45',storageGB:'100',taxTreatment:'inclusive',taxRatePercent:'1'});
+ const studioCommand=await parse(studioForm);assert.equal(studioCommand.referenceAmountPaisa,null);assert.equal(studioCommand.advertisedTotalTaxInclusive,null);assert.equal(studioCommand.taxRateBasisPoints,100);
+ const unsupported=new URLSearchParams(studioForm);unsupported.set('advertisedTotalTaxInclusive','true');assert.equal(await parse(unsupported),null);
+ const studioSave=await call(studioCommand,v2);assert.equal(studioSave.status,201);const studioDto=(await studioSave.json()).offer;assert.equal(studioDto.advertisedPriceDraftRecorded,false);assert.equal(studioDto.taxTreatment,'inclusive');assert.equal(studioDto.taxRateBasisPoints,100);
+ const studioReplay=await call(v1(studioCommand),gate);assert.equal(studioReplay.status,200);assert.equal((await studioReplay.json()).replayed,true);
+ const studioNext=await call(v1({...studioCommand,expectedRevision:2,operation:crypto.randomUUID()}),gate);assert.equal(studioNext.status,201);
+ assert.equal((await (await call({action:'history',offerId:'studio-pro',beforeRevision:null},v2)).json()).offers[0].advertisedPriceDraftRecorded,false);
+ const saved=await call(parsed,v2);assert.equal(saved.status,201);const dto=(await saved.json()).offer;held(dto);
+ assert.equal(dto.revision,2);assert.equal(dto.referenceAmountPaisa,23456);assert.equal(dto.advertisedTotalTaxInclusive,true);assert.equal(dto.taxTreatment,null);assert.equal(dto.taxRateBasisPoints,null);assert.equal(dto.advertisedPriceDraftRecorded,true);assert.equal(dto.initialHostingStartBasis,'first-successful-publication');
+ const current=await history();assert.deepEqual(current.offers,[dto,first.offers[0]]);
+ const currentHTML=await renderOperatorPricingDetail(dto,current.offers,null,true,true,true,true).text();assert.match(currentHTML,/name="referencePrice" value="234\.56"/);assert.match(currentHTML,/₹234\.56/);assert.match(currentHTML,/Tax inclusive \(draft intent\)/);
+ const replay=await call(parsed,v2);assert.equal(replay.status,200);assert.deepEqual(await replay.json(),{offer:dto,replayed:true});
+ assert.equal((await call({...parsed,referenceAmountPaisa:23457},v2)).status,409);
+ assert.equal((await call({...parsed,advertisedTotalTaxInclusive:null},v2)).status,409);
+ assert.equal((await call(v1(parsed),gate)).status,409);
+ assert.equal((await call(v1({...parsed,expectedRevision:2,operation:crypto.randomUUID()}),gate)).status,503);
+ assert.equal((await call({...parsed,operation:crypto.randomUUID()},v2)).status,409);
+ const clear=cmd({expectedRevision:2});const result=await call(clear,v2);assert.equal(result.status,201);const v3=(await result.json()).offer;
+ assert.equal(v3.referenceAmountPaisa,null);assert.equal(v3.advertisedTotalTaxInclusive,null);assert.equal(v3.advertisedPriceDraftRecorded,true);assert.deepEqual((await history()).offers,[v3,dto,first.offers[0]]);
+ assert.equal((await call(v1({...clear,expectedRevision:3,operation:crypto.randomUUID()}),gate)).status,503);
+ const legacyCurrent=await history(gate);assert.equal(legacyCurrent.offers[0].revision,3);assert.equal(Object.hasOwn(legacyCurrent.offers[0],'referenceAmountPaisa'),false);assert.equal(Object.hasOwn(legacyCurrent,'advertisedPriceDraftEnabled'),false);
+ const other=await call({action:'history',offerId:'premium-invitation',beforeRevision:null},gate);assert.deepEqual((await other.json()).offers[0],oldSaved);
+ const oldReplay=await call(oldCommand,gate);assert.equal(oldReplay.status,200);assert.deepEqual(await oldReplay.json(),{offer:oldSaved,replayed:true});
+ const racers=[cmd({expectedRevision:3,referenceAmountPaisa:34567}),cmd({expectedRevision:3,referenceAmountPaisa:45678})];
+ const results=await Promise.all(racers.map(r=>call(r,v2)));assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
+ const finalHistory=(await history()).offers;assert.equal(finalHistory[0].revision,4);assert.ok([34567,45678].includes(finalHistory[0].referenceAmountPaisa));assert.deepEqual(finalHistory.slice(1),[v3,dto,first.offers[0]]);
+ await assert.rejects(DB.prepare("UPDATE operator_native_price_versions SET reference_amount_paisa=1 WHERE offer_id='standard-invitation' AND revision=2").run(),/immutable/i);
+ await assert.rejects(DB.prepare("DELETE FROM operator_native_price_versions WHERE offer_id='standard-invitation' AND revision=2").run(),/immutable/i);
+ assert.equal(await countRows(),initialCount+6);
+ await DB.prepare("UPDATE operator_native_pricing_scopes SET revoked_at=? WHERE subject=? AND action='pricing.edit'").bind(Date.now(),owner).run();
+ assert.equal((await call(cmd({expectedRevision:4}),v2)).status,403);assert.equal(await countRows(),initialCount+6);
+});
