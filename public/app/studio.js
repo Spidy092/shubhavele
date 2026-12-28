@@ -1445,6 +1445,16 @@ async function flushDraft() {
       renderInvites();renderSavedDraftVersion();
       setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
+      // A confirmed repair may obsolete only the previous ordinary preview field instruction.
+      const feedback=$('private-preview-feedback');
+      if(state.flight===job&&state.inv===inv&&owner&&ordinaryVerifiedDashboard()&&verifiedOwner()===owner&&
+        inv.formalOwnerId===owner&&!formalCandidate(inv)&&state.choosing===selection&&scopeEpoch===epoch&&
+        !scopeMask&&!document.hidden&&!state.dirty&&!state.saveConflict&&!state.uploading&&
+        feedback&&!feedback.hidden&&feedback.textContent==='Preview didn’t open. Correct the highlighted field before trying again.'&&
+        !document.querySelector('#draft-form [aria-invalid="true"],#owner-ceremony-list [aria-invalid="true"]')&&
+        ![...document.querySelectorAll('#draft-form input[type="date"],#owner-ceremony-list input[type="date"]')].some(input=>input.validity.badInput)){
+        setPrivatePreviewFeedback();
+      }
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
       return true;
     } catch (error) {
