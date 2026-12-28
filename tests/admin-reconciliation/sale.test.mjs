@@ -180,3 +180,57 @@ test("unknown or contradictory refund histories require review", () => {
   ])
     assert.equal(sale({ refunds }).status, "review");
 });
+
+test("offline refund policy observation distinguishes confirmed extent from the existing term clock and actual hosting", () => {
+  const advisory = (extent, effect) => ({
+    confirmedExtent: extent,
+    defaultRefundTriggeredEffect: effect,
+    draftDisposition: "retain_under_existing_policy",
+    automaticDeletion: false,
+    actualHostingChange: "not_verified",
+    reviewedException: "independent_review_required",
+  });
+  const none = sale();
+  assert.deepEqual(none.refundPolicyObservation, advisory("none", "unchanged"));
+  assert.equal(none.phase, "active");
+  assert.equal(none.defaultRefundEffect, "unchanged");
+  const { refundPolicyObservation: omitted, ...legacy } = none;
+  assert.deepEqual(legacy, { status: "compared", term: "activation-candidate", phase: "active",
+    expiresAtMs: expires, graceEndsAtMs: expires + 15 * 86400000, confirmedMinor: 0, defaultRefundEffect: "unchanged" });
+  for (const state of ["requested", "failed"]) {
+    const r = refund({ amount: quote.total, state });
+    const result = sale({ refunds: [r, { ...r }] });
+    assert.deepEqual(result.refundPolicyObservation, advisory("none", "unchanged"));
+    assert.equal(result.confirmedMinor, 0);
+    assert.equal(result.defaultRefundEffect, "unchanged");
+  }
+  const partial = sale({ refunds: [refund(), refund({ refundRef: "other", amount: 600, state: "requested" })], nowMs: expires });
+  assert.deepEqual(partial.refundPolicyObservation, advisory("partial", "unchanged"));
+  assert.equal(partial.confirmedMinor, 500);
+  assert.equal(partial.phase, "grace"); // no refund-triggered change, not promise of active hosting
+  assert.equal(partial.defaultRefundEffect, "unchanged");
+  const full = sale({ refunds: [refund(), refund({ refundRef: "other", amount: 600 })] });
+  assert.deepEqual(full.refundPolicyObservation, advisory("full", "suspend_hosting_by_default"));
+  assert.equal(full.phase, "active"); // existing term clock only, actual hosting unverified
+  assert.equal(full.defaultRefundEffect, "suspension_review");
+  assert.equal(full.confirmedMinor, quote.total);
+  assert.ok(!JSON.stringify(full).includes("demo-"));
+  assert.deepEqual(sale({ refunds: [refund({ amount: quote.total })] }), full);
+  assert.deepEqual(sale({ refunds: [refund({ amount: quote.total })], term: { ...term, firstSuccessReceipt: null } }).refundPolicyObservation,
+    advisory("full", "suspend_hosting_by_default"));
+});
+test("unverified or contradictory observations preserve exact legacy review result without policy inference", () => {
+  for (const [patch, reason] of [
+    [{ refunds: null }, "missing_refund_snapshot"],
+    [{ refunds: [refund({ state: "disputed" })] }, "refund"],
+    [{ refunds: [refund(), refund({ amount: 600 })] }, "conflicting_replay"],
+    [{ refunds: [refund(), refund({ amount: 700, refundRef: "other" })] }, "over_refund"],
+    [{ refunds: [refund({ payerRef: "wrong" })] }, "refund"],
+    [{ quote: { ...quote, total: 0 } }, "quote"],
+    [{ capture: { ...capture, captureRef: "" } }, "capture"],
+  ]) {
+    const result = sale(patch);
+    assert.deepEqual(result, { status: "review", reason });
+    assert.equal(Object.hasOwn(result, "refundPolicyObservation"), false);
+  }
+});
