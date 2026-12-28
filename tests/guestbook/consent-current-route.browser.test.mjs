@@ -51,8 +51,13 @@ test("mounted local guestbook requires fresh explicit consent against the genuin
     const wish="Fictional current-consent rehearsal wish";
     await page.goto(origin+pagePath);
     await page.getByText(text.empty,{exact:true}).waitFor();
-    assert.equal(reads.length,1);
-    const old=reads[0];
+    // Initial mount and pageshow can both request the identical current notice.
+    const initialReads=reads.length;
+    assert.ok(initialReads>=1&&initialReads<=2);
+    const old=reads.at(-1);
+    for(const initial of reads)assert.deepEqual(initial,old);
+    assert.deepEqual(posts,[]);
+    assert.deepEqual(await rows(),baseline);
     assert.equal(old.status,200);
     assert.match(old.noticeRef,/^[a-f0-9]{64}$/);
     assert.equal(old.version,1);
@@ -83,8 +88,8 @@ test("mounted local guestbook requires fresh explicit consent against the genuin
     assert.equal(posts[0].data.version,old.version);
     assert.equal(posts[0].data.noticeRef,old.noticeRef);
     assert.equal(posts[0].data.consent,true);
-    assert.equal(reads.length,2);
-    const fresh=reads[1];
+    assert.equal(reads.length,initialReads+1);
+    const fresh=reads.at(-1);
     assert.equal(fresh.status,200);
     assert.equal(fresh.version,old.version);
     assert.notEqual(fresh.noticeRef,old.noticeRef);
