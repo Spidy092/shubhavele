@@ -1,0 +1,88 @@
+name: Controller native-local verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/native-local-402-406-20261228' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - lane: 402-source
+            browser: false
+            dependencies: false
+          - lane: 402-mounted-smoke
+            browser: true
+            dependencies: true
+          - lane: 403-cross-profile
+            browser: true
+            dependencies: true
+          - lane: 404-native-aggregate
+            browser: false
+            dependencies: true
+          - lane: 405-source
+            browser: false
+            dependencies: false
+          - lane: 405-wording-smoke
+            browser: true
+            dependencies: true
+          - lane: 405-date-smoke
+            browser: true
+            dependencies: true
+          - lane: 406-native-calendar
+            browser: false
+            dependencies: true
+    name: Native-local ${{ matrix.lane }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        if: matrix.dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        if: matrix.browser
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'LOCAL_CHROMIUM=%s\nPLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build local ordinary static fixture (no publish)
+        if: matrix.browser
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Exact bounded fixture test
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            402-source) node --test tests/customer-registration-drafts-unsaved-status.test.mjs ;;
+            402-mounted-smoke) node --test tests/customer-named-registration-draft-native.browser.mjs ;;
+            403-cross-profile) node --test tests/customer-cross-profile-local-unsaved.browser.mjs ;;
+            404-native-aggregate) node --test tests/rsvp-owner-aggregate.workerd.test.mjs ;;
+            405-source) node --test tests/customer-draft-wording-date-validation.test.mjs ;;
+            405-wording-smoke) node --test tests/customer-owned-mixed-script-wording-reflow.browser.mjs ;;
+            405-date-smoke) node --test --test-concurrency=1 tests/customer-owned-date-correction-new.browser.mjs tests/customer-owned-date-native-partial-recovery.browser.mjs ;;
+            406-native-calendar) node --test tests/private-invitation-access.workerd.test.mjs ;;
+            *) exit 2 ;;
+          esac
