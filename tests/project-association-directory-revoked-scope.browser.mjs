@@ -143,7 +143,7 @@ test('actual ordinary engineering Directory conceals withdrawn workspace under s
  const priorIdentity=await f.json(await f.appCall('/api/auth/get-session',{cookie:a.cookie}),200);
  assert.equal(priorIdentity.user.id,a.id);assert.equal(priorIdentity.user.emailVerified,true);
  const ui=await mounted(t,f,a),p=ui.page;
- const workspace=p.getByLabel('Workspace',{exact:true}),oldProject=p.getByRole('button',{name:'Fictional project',exact:true}),newProject=p.getByRole('button',{name:'Fictional second project',exact:true});
+ const workspace=p.getByRole('combobox',{name:'Workspace',exact:true}),oldProject=p.getByRole('button',{name:'Fictional project',exact:true}),newProject=p.getByRole('button',{name:'Fictional second project',exact:true});
  const lookup=p.getByRole('button',{name:'Look up original receipt',exact:true}),reference=p.getByLabel('Known request reference',{exact:true});
  const editor=p.locator('.directory-editor'),historical=editor.getByText(/Original request recorded as unlinked\. Reference:/);
  const unavailable=editor.getByText('Original receipt unavailable for this project and reference.',{exact:true});
