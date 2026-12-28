@@ -539,11 +539,60 @@ function client() {
               (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
           });
         }
+        // Deliberate known-reference lookup only; no list, prefill, persistence,
+        // actor choice or current association inference. The existing private
+        // GET verifies the current owner tuple and original requester again.
+        function offerKnownReceipt(){
+          const section=element(panel,"div");
+          element(section,"p","Look up an original request receipt using a known reference. This is not a current connection status.").className="studio-hint";
+          const reference=input(section,"Known request reference");
+          reference.maxLength=128;reference.autocomplete="off";reference.spellcheck=false;
+          const result=element(section,"p");result.hidden=true;result.tabIndex=-1;result.className="studio-hint";
+          function clearResult(){result.textContent="";result.hidden=true;}
+          function report(text){result.textContent=text;result.hidden=false;}
+          reference.addEventListener("input",clearResult);
+          button(section,"Look up original receipt",async()=>{
+            if(!current())return;
+            clearResult();
+            const known=reference.value;
+            if(!id(known)){
+              report("Enter a valid known request reference.");
+              return "Check the known request reference.";
+            }
+            const unavailable="Original receipt unavailable for this project and reference.";
+            try{
+              if(!await available()||!current()){
+                if(current()&&reference.value===known)report(unavailable);
+                return current()?unavailable:undefined;
+              }
+              const response=await request("/api/project-association-requests/receipt?"+new URLSearchParams({...tuple,requestId:known}));
+              if(!current()||reference.value!==known)return;
+              const receipt=response?.receipt;
+              if(!exact(response,["receipt"])||!exact(receipt,["requestId","initialState","createdAt"])||
+                receipt.requestId!==known||receipt.initialState!=="unlinked"||
+                !Number.isSafeInteger(receipt.createdAt)||receipt.createdAt<0||receipt.createdAt>8640000000000000){
+                report(unavailable);
+                return unavailable;
+              }
+              report("Original request recorded as unlinked. Reference: "+receipt.requestId+
+                ". Recorded at: "+new Date(receipt.createdAt).toISOString()+
+                ". This is historical acknowledgement only, not a current connection or permission.");
+              focusAfter(result);
+              return "Original receipt found. This is not current status.";
+            }catch(error){
+              if(!current()||reference.value!==known)return;
+              if([401,403].includes(error.status))throw error;
+              report(unavailable);
+              return unavailable;
+            }
+          });
+        }
         function showReceipt(receipt,explicit=false){
           panel.replaceChildren();
           const heading=element(panel,"h3","Invitation connection request");heading.tabIndex=-1;
           element(panel,"p","Request recorded as unlinked. This request did not send an invitation.");
           element(panel,"p","Request reference: "+receipt.requestId).className="studio-hint";
+          offerKnownReceipt();
           if(explicit)focusAfter(heading);
         }
         if(previous?.receipt){showReceipt(previous.receipt);return;}
@@ -585,6 +634,7 @@ function client() {
             return "Request could not be confirmed. Retry the same request.";
           }
         });
+        offerKnownReceipt();
       }
       async function load(more) {
         // A page cursor belongs to the applied search, not text being entered.
