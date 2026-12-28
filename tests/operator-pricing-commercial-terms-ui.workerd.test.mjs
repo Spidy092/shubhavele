@@ -46,9 +46,17 @@ test('actual local private pricing form and native optional draft backend, never
  await grant('pricing.read');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM||process.env.SHUBHAVELE_TEST_CHROMIUM,headless:true,args:['--no-sandbox']});t.after(()=>browser.close());
  const ctx=await browser.newContext({viewport:{width:390,height:850},serviceWorkers:'block'});t.after(()=>ctx.close());
- const page=await ctx.newPage(),outside=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+ let page=null;const outside=[],errors=[];
  await ctx.route('**/*',route=>{outside.push(route.request().url());return route.abort()});
- const show=async(d,latest=true)=>{const response=render(d,latest);assert.equal(response.status,200);await page.setContent(await response.text());};
+ // Each rendered response represents a new document. Reusing setContent on
+ // the same document can retain top-level script declarations unlike navigation.
+ // Keep all page errors and outside requests across the entire journey.
+ const show=async(d,latest=true)=>{
+  const response=render(d,latest);assert.equal(response.status,200);
+  if(page)await page.close();
+  page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.setContent(await response.text());
+ };
  const field=k=>page.locator('[name="'+k+'"]'),save=()=>page.getByRole('button',{name:'Save as new draft'});
  const submit=async()=>{
   await page.evaluate(()=>{window.__fixtureForm=undefined;document.querySelector('form[data-pricing-edit]').addEventListener('submit',e=>{
