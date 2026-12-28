@@ -155,7 +155,21 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
     const label=node('label','Amount ('+l.currency+')');const field=node('input');field.type='text';field.inputMode=l.minorUnitPrecision?'decimal':'numeric';
     if(draft.length>1)field.setAttribute('aria-label','Amount ('+l.currency+') — Budget item '+(index+1));
     field.value=amountText.get(row.id)??formatMinor(row.amountMinor??0,l.minorUnitPrecision);
-    field.addEventListener('input',()=>{if(!editable())return;amountText.set(row.id,field.value);row.amountMinor=parseAmount(field.value,l.minorUnitPrecision);updateInput();});label.append(field);card.append(label);
+    const guidance=node('p','','studio-small studio-error');guidance.id='customer-planning-budget-amount-error-'+(index+1);guidance.hidden=true;guidance.setAttribute('role','status');
+    let marked=false;
+    const amountGuidance=()=>{
+     const invalid=row.amountMinor===null;
+     const refs=new Set((field.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
+     if(invalid){
+      const message=l.minorUnitPrecision===0?'Enter a valid non-negative amount using whole numbers.':'Enter a valid non-negative amount with up to '+l.minorUnitPrecision+' decimal '+(l.minorUnitPrecision===1?'place.':'places.');
+      if(guidance.textContent!==message)guidance.textContent=message;
+      guidance.hidden=false;field.setAttribute('aria-invalid','true');refs.add(guidance.id);marked=true;
+     }else{
+      guidance.hidden=true;guidance.textContent='';if(marked)field.removeAttribute('aria-invalid');refs.delete(guidance.id);marked=false;
+     }
+     if(refs.size)field.setAttribute('aria-describedby',[...refs].join(' '));else field.removeAttribute('aria-describedby');
+    };
+    field.addEventListener('input',()=>{if(!editable())return;amountText.set(row.id,field.value);row.amountMinor=parseAmount(field.value,l.minorUnitPrecision);amountGuidance();updateInput();});label.append(field);card.append(label,guidance);amountGuidance();
    }
    const remove=button('Remove '+itemLabels[active].toLowerCase()+' '+(index+1),()=>{
     if(!editable())return;draft=draft.filter(x=>x!==row);amountText.delete(row.id);drawRows();updateInput();add.focus();
