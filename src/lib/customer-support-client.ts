@@ -25,11 +25,23 @@ class ApiError extends Error {constructor(public status:number,public code:strin
 async function api(path:string,body?:Input,requesterContext?:string){
   const options:RequestInit={method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','x-invitation-context':encodeURIComponent(requesterContext||'')}:{})}};
   if(body)options.body=JSON.stringify(body);
-  const response=await fetch(path,options);
-  const data=(response.headers.get('content-type')||'').includes('application/json')?await response.json().catch(()=>null):null;
-  if(!response.ok)throw new ApiError(response.status,typeof data?.error==='string'?data.error:'request_failed');
-  if(data===null&&path!=='/api/auth/get-session')throw new ApiError(502,'request_failed');
-  return data;
+  // Read-only deadline includes response headers and JSON consumption. Never
+  // time out or automatically retry the existing same-key support POST.
+  const controller=body?null:new AbortController();
+  let timedOut=false;
+  const deadline=controller?setTimeout(()=>{timedOut=true;controller.abort()},10000):null;
+  if(controller)options.signal=controller.signal;
+  try{
+    const response=await fetch(path,options);
+    const data=(response.headers.get('content-type')||'').includes('application/json')?await response.json().catch(()=>null):null;
+    if(timedOut)throw new ApiError(0,'read_timed_out');
+    if(!response.ok)throw new ApiError(response.status,typeof data?.error==='string'?data.error:'request_failed');
+    if(data===null&&path!=='/api/auth/get-session')throw new ApiError(502,'request_failed');
+    return data;
+  }catch(e){
+    if(timedOut)throw new ApiError(0,'read_timed_out');
+    throw e;
+  }finally{if(deadline!==null)clearTimeout(deadline)}
 }
 async function sessionOwner(){
   const value=await api('/api/auth/get-session');
@@ -143,16 +155,26 @@ async function submit(){
 async function readCase(value:string){
   if(busy||!owner)return;
   if(!number.test(value)){error('Enter the complete case number.');return;}
-  const expected=owner,token=epoch;busy=true;syncControls();error('');clearReceipt();
+  const expected=owner,token=epoch;busy=true;syncControls();error('');clearReceipt();say('Checking case status…');
+  // Preserve any unconfirmed POST intent; an uncertain GET identity should
+  // clear only the lookup fields/receipt, with the private page concealed.
+  async function verifiedForRead(){
+    const verified=await sameOwner(expected!,token);
+    if(!verified&&token===epoch){lookup.reset();clearReceipt();}
+    return verified;
+  }
   try{
-    if(!await sameOwner(expected,token))return;
+    if(!await verifiedForRead())return;
     const result=await api(root+'/'+encodeURIComponent(value));
-    if(!await sameOwner(expected,token))return;
+    if(!await verifiedForRead())return;
+    if(code.value.trim().toUpperCase()!==value)return;
+    if(result?.case?.acknowledgementCode!==value)throw new ApiError(502,'request_failed');
     renderCase(result.case,result.history);say('Case status updated.');
   }catch(e){
     if(token!==epoch)return;
-    if(!await sameOwner(expected,token))return;
-    clearReceipt();error(e instanceof ApiError&&e.status===404?'Case not found for this account.':'Could not check case status. Try again.');
+    if(!await verifiedForRead())return;
+    clearReceipt();say('');
+    error(e instanceof ApiError&&e.code==='read_timed_out'?'Case status check timed out. Check status again.':e instanceof ApiError&&e.status===404?'Case not found for this account.':'Could not check case status. Try again.');
   }finally{busy=false;syncControls();}
 }
 // Only an explicit user action on the displayed receipt may copy its opaque
