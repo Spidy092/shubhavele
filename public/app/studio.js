@@ -426,6 +426,10 @@ function accountPanel(visible) {
   status.textContent = '';
   show(status, false);
   if (visible && user?.emailVerified && state.features.testSubscriptionsEnabled) {
+    if(ordinaryVerifiedDashboard()&&!scopeMask&&!document.hidden&&state.user===user){
+      status.textContent='Checking subscription status…';
+      show(status,true);
+    }
     void api('/api/subscription').then(data => {
       if (request !== subscriptionRequest || state.user !== user) return;
       const until=accountDate(data.until), from=accountDate(data.from), periodEnd=accountDate(data.periodEndsAt);
