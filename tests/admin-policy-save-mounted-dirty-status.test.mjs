@@ -85,13 +85,15 @@ test('actual Save handler changes confirmed feedback on an ordinary input withou
  assert.notEqual(requests[0].operation,requests[1].operation);
 });
 
-test('ordinary initial input and input while a Save is pending do not replace status or retry',async t=>{
+test('loaded positive revision initial input marks unsaved; input while a Save is pending does not replace status or retry',async t=>{
  const f=mockForm();
  let release;
  const pending=new Promise(resolve=>{release=resolve;});
  const requests=await mount(t,[f],async body=>{await pending;return ok(body);});
  f.edit(f.fields[1],'4');
- assert.equal(f.status.textContent,'');
+ assert.equal(f.status.textContent,'Unsaved changes.');
+ assert.equal(f.summary.textContent,'Loaded revision 1');
+ assert.equal(savedRevision(f),'1');
  assert.equal(requests.length,0);
  const saving=f.submit();
  assert.equal(f.status.textContent,'Saving…');
@@ -107,6 +109,15 @@ test('ordinary initial input and input while a Save is pending do not replace st
  assert.equal(f.button.disabled,false);
  assert.equal(f.fieldset.disabled,false);
  assert.equal(requests[0].value['planning.tasks_limit'],4);
+});
+
+test('unpublished revision zero keeps its initial blank status and never sends a POST on input',async t=>{
+ const f=mockForm('suggestions',0);
+ const requests=await mount(t,[f],ok);
+ f.edit(f.fields[0],'false');
+ assert.equal(f.status.textContent,'');
+ assert.equal(savedRevision(f),'0');
+ assert.equal(requests.length,0);
 });
 
 for(const [name,statusCode,message] of [

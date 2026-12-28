@@ -23,6 +23,8 @@ if(typeof document!=='undefined'){
     const button=form.querySelector('button');
     const status=form.querySelector('output');
     let busy=false;
+    const revisionAtLoad=Number(form.dataset.revision);
+    let loadedRevision=Number.isSafeInteger(revisionAtLoad)&&revisionAtLoad>0;
     function clearCorrection(){
       const field=form.querySelector('[aria-errormessage="registration-correction"]');
       if(!field)return;
@@ -35,7 +37,7 @@ if(typeof document!=='undefined'){
       if(event.target.hasAttribute('aria-errormessage')||event.target.name==='enabled')clearCorrection();
       if(event.target.matches('input[name],select[name]')){
         const feedback=adminPolicyFeedbackAfterEdit(status.textContent,{
-          edited:true,busy,recoveryLocked:button.disabled
+          edited:true,busy,recoveryLocked:button.disabled,loadedRevision
         });
         if(feedback!==status.textContent)status.textContent=feedback;
       }
@@ -43,6 +45,10 @@ if(typeof document!=='undefined'){
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(busy)return;
+      // Only a previously published revision loaded into this form gets the
+      // initial blank-to-unsaved cue. A later validation/recovery message
+      // retains its own established behavior after a Save attempt.
+      loadedRevision=false;
       clearCorrection();
       const value={};
       for(const field of form.querySelectorAll('[name]')){
