@@ -1415,8 +1415,18 @@ async function flushDraft() {
     }
   })();
   state.flight = job;
+  const selection=state.choosing, epoch=scopeEpoch;
+  // This timer changes only the existing receipt copy, never the pending PUT.
+  const pendingNotice=ordinaryVerifiedDashboard()&&!formalCandidate(inv)?setTimeout(()=>{
+    const receipt=$('save-state');
+    if(state.flight===job&&state.inv===inv&&owner&&verifiedOwner()===owner&&
+      state.choosing===selection&&scopeEpoch===epoch&&!scopeMask&&!document.hidden&&
+      receipt?.dataset.saveStatus==='saving'&&receipt.textContent==='Saving…')
+      receipt.textContent='Still saving. Keep this tab open until the save is confirmed.';
+  },10000):null;
   try { return await job; }
   finally {
+    if(pendingNotice!==null)clearTimeout(pendingNotice);
     if (state.flight === job) {
       state.flight = null;
       if (retry) retry.disabled = false;
