@@ -108,7 +108,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    // confirmed revision in the HTML form receipt, but still cannot read.
    const writeForm=revision=>a.send('/admin/support/record',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id:'case-write-only',expectedRevision:String(revision),state:'escalated',reason:'technical_escalation'}).toString()});
    const htmlReceipt=await writeForm(1);assert.equal(htmlReceipt.status,200);
-   const receiptText=await htmlReceipt.text();assert.match(receiptText,/Recorded revision 2\\. This receipt confirms the recorded workflow step, not the latest case status\\./);
+   const receiptText=await htmlReceipt.text();assert.ok(receiptText.includes('Recorded revision 2. This receipt confirms the recorded workflow step, not the latest case status.'));
    assert.doesNotMatch(receiptText,/target-case-write-only|fixture-native-owner|fixture-authority|authority-ref|technical_escalation/);
    assert.equal((await a.send(casePath)).status,403);assert.equal((await a.send(casePath+'/history')).status,403);
    assert.deepEqual(await stats(),[before[0]+2,before[1]+1,before[2]]);
