@@ -154,3 +154,57 @@ test('read-only capability fails closed when app gate, named binding or canonica
   assert.equal((await f.appDB.prepare('SELECT count(*) AS n FROM invitations').first()).n,0);
  }
 });
+
+const historicalPath=path+'/receipt';
+const knownId='fictional-known-original-receipt';
+const knownParams={studioId:tuple.studioId,clientId:tuple.clientId,projectId:tuple.projectId,requestId:knownId};
+const historicalTarget=historicalPath+'?'+new URLSearchParams(knownParams);
+async function seedOriginalReceipt(f,owner){
+ // Pre-recorded fictional historical metadata; this is not a POST, customer
+ // consent, current relationship, ownership transfer or permission operation.
+ const createdAt=Date.now()-1000;
+ await f.appDB.prepare(`INSERT INTO project_invitation_requests
+  (id,studio_id,client_id,project_id,intent_key,requested_by,scope_observed_at,created_at)
+  VALUES(?,?,?,?,?,?,?,?)`).bind(knownId,tuple.studioId,tuple.clientId,tuple.projectId,'fictional-historical-intent',owner.id,createdAt-1,createdAt).run();
+ return createdAt;
+}
+test('known historical receipt read returns original acknowledgement only under fresh exact owner tuple',{timeout:120000},async t=>{
+ const f=await fixture(t),owner=await f.verifiedAccount('receipt-read-owner'),other=await f.verifiedAccount('receipt-read-other');
+ await f.seed(owner.id);const createdAt=await seedOriginalReceipt(f,owner);
+ // Same exact currently owned tuple but a different original requester is
+ // not the owner's historical receipt. Inert fictional pre-record only.
+ const otherReceipt='fictional-different-original-requester';
+ await f.appDB.prepare(`INSERT INTO project_invitation_requests
+  (id,studio_id,client_id,project_id,intent_key,requested_by,scope_observed_at,created_at)
+  VALUES(?,?,?,?,?,?,?,?)`).bind(otherReceipt,tuple.studioId,tuple.clientId,tuple.projectId,'fictional-other-historical-intent',other.id,createdAt-1,createdAt).run();
+ const before={requests:await f.requests(),events:await f.events(),studio:await f.studioRecords()};
+ const read=(target=historicalTarget,cookie=owner.cookie,headers=ctx(owner))=>f.studioCall(target,{cookie,headers});
+ const first=await read();assert.equal(first.status,200);assert.match(first.headers.get('cache-control')||'',/no-store/);
+ assert.deepEqual(await f.json(first,200),{receipt:{requestId:knownId,initialState:'unlinked',createdAt}});
+ assert.deepEqual(await f.json(await read(),200),{receipt:{requestId:knownId,initialState:'unlinked',createdAt}});
+ assert.equal((await f.studioCall(historicalTarget)).status,401);
+ assert.equal((await read(historicalTarget,other.cookie,ctx(other))).status,404);
+ assert.equal((await read(historicalTarget,owner.cookie,{})).status,404);
+ assert.equal((await read(historicalTarget,owner.cookie,ctx(other))).status,403);
+ assert.equal((await read(historicalTarget,owner.cookie,{...ctx(owner),origin:'https://other.example.invalid'})).status,403);
+ for(const params of [{...knownParams,requestId:otherReceipt},{...knownParams,requestId:'unknown-reference'},{...knownParams,clientId:'fictional-other-client'},
+   {...knownParams,requestId:'invalid reference'},{studioId:tuple.studioId,clientId:tuple.clientId,projectId:tuple.projectId}]){
+  assert.equal((await read(historicalPath+'?'+new URLSearchParams(params))).status,404);
+ }
+ assert.equal((await read(historicalTarget+'&requestId='+knownId)).status,404);
+ assert.equal((await read(historicalTarget+'&actor='+owner.id)).status,404);
+ assert.equal((await f.studioCall(historicalTarget,{cookie:owner.cookie,headers:ctx(owner),method:'POST',data:knownParams})).status,404);
+ assert.equal((await f.appCall(historicalTarget,{cookie:owner.cookie,headers:ctx(owner)})).status,404);
+ assert.deepEqual({requests:await f.requests(),events:await f.events(),studio:await f.studioRecords()},before);
+ assert.equal((await f.appDB.prepare('SELECT count(*) AS n FROM invitations').first()).n,0);
+});
+test('known historical receipt read fails closed with gate/binding/schema absent',{timeout:120000},async t=>{
+ for(const options of [{studioEnabled:false},{binding:false},{appEnabled:false},{associationSchema:false}]){
+  const f=await fixture(t,options),owner=await f.verifiedAccount('receipt-read-off-owner');await f.seed(owner.id);
+  if(options.associationSchema!==false)await seedOriginalReceipt(f,owner);
+  const before=options.associationSchema===false?null:{requests:await f.requests(),events:await f.events()};
+  assert.equal((await f.studioCall(historicalTarget,{cookie:owner.cookie,headers:ctx(owner)})).status,404);
+  if(before)assert.deepEqual({requests:await f.requests(),events:await f.events()},before);
+  assert.equal((await f.appDB.prepare('SELECT count(*) AS n FROM invitations').first()).n,0);
+ }
+});
