@@ -335,8 +335,9 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <label><span id="draft-celebrants-label">Who are we celebrating?</span><input name="celebrants" maxlength="180" /></label>
               <label>Your invitation message<textarea name="description" maxlength="1400" rows="4"></textarea></label>
               <div class="studio-fields">
-                <label>Date<input name="eventDate" type="date" /></label><label>Time<input name="eventTime" type="time" /></label>
+                <label>Date<input name="eventDate" type="date" aria-describedby="event-date-error" /></label><label>Time<input name="eventTime" type="time" /></label>
               </div>
+              <p id="event-date-error" class="studio-small studio-error" role="status" hidden></p>
               <div class="studio-fields">
                 <label>Venue<input name="venue" maxlength="260" /></label>
                 <label>Address<input name="address" maxlength="720" /></label>
