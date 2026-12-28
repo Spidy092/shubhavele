@@ -113,5 +113,16 @@ export function reconcileSale({ quote, order, capture, term, refunds, nowMs }) {
     // #8100652530. Exceptions require independent owner review outside this tool.
     defaultRefundEffect:
       refunded === order.total ? "suspension_review" : "unchanged",
+    // Advisory policy interpretation of the validated supplied snapshot only.
+    // The existing phase above is a term clock, not observed suspension or
+    // an entitlement decision. Exceptions require separate independent review.
+    refundPolicyObservation: {
+      confirmedExtent: refunded === 0 ? "none" : refunded === order.total ? "full" : "partial",
+      defaultRefundTriggeredEffect: refunded === order.total ? "suspend_hosting_by_default" : "unchanged",
+      draftDisposition: "retain_under_existing_policy",
+      automaticDeletion: false,
+      actualHostingChange: "not_verified",
+      reviewedException: "independent_review_required",
+    },
   };
 }
