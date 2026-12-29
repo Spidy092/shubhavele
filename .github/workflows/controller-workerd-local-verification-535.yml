@@ -1,0 +1,38 @@
+name: Controller workerd-local 535 verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-535-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "3c80fe6b329a4eec5dcd519907ce0a348b6cf6ca"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-workerd-local-verification-535.yml"
+          test "$(git rev-parse HEAD:tests/platform-subdomain-r2-guest-reader.workerd.test.mjs)" = "86b384418f96ee0566cebeef8749d7b8e8000a5a"
+          test "$(git rev-parse HEAD:tools/rehearsal/platform-subdomain-r2-guest-reader.mjs)" = "4d6716e99c3963c0aa429a4dde9b377359ccdabc"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Exact isolated Workerd rehearsal test
+        run: node --test tests/platform-subdomain-r2-guest-reader.workerd.test.mjs
