@@ -127,7 +127,7 @@ export async function createLocalMount({inputs,password,dist,fetchImpl,listen=fa
  const compiled=await build({entryPoints:[resolve(root,'tools/rehearsal/razorpay-standard-checkout-local-worker.mjs')],bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,host:'127.0.0.1',port:listen?8788:0,https:true,
   ...(listen?{httpsKeyPath:tls.keyPath,httpsCertPath:tls.certPath}:{}),workers:[
-  {name:'local-app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
+  {name:'local-app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat','fetch_redirect_error'],
    modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,
    d1Databases:{DB:'local-db'},r2Buckets:{DRAFTS:'local-drafts',PUBLISHED_HTML:'local-published',PUBLIC_ASSETS:'local-assets'},
    outboundService:'deny-all',serviceBindings:{LOCAL_TEST_PROVIDER:provider,LOCAL_STATIC:statics}},
