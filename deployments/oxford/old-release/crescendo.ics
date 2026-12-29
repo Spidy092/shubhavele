@@ -1,0 +1,11 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Shubhavele//Crescendo 2027//EN
+BEGIN:VEVENT
+UID:crescendo-20270103-oxford@shubhavele.life
+DTSTAMP:20261229T070000Z
+DTSTART:20270103T100000Z
+SUMMARY:Crescendo 2027 - 36th Annual Day Celebration
+LOCATION:Oxford School & College\, Srinivasapura\, Kogilu Road\, Yelahanka
+END:VEVENT
+END:VCALENDAR
