@@ -1,0 +1,42 @@
+name: Controller private shared preview pilot helper 582 verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/private-shared-preview-pilot-qa-582-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "7c60c2d5ef4cd3b0de29452b6405e47c9ed21d63"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-private-shared-preview-pilot-qa-582.yml"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot.mjs)" = "5421437a7ab0990db16de22131733d53fa2bca23"
+          test "$(git rev-parse HEAD:tests/private-shared-preview-pilot.test.mjs)" = "a1853ec1f9b72121ceb3bed36faedae7aaa5473b"
+          test "$(git rev-parse HEAD:docs/phase0/evidence/dot-private-shared-preview-pilot-2026-12-29.md)" = "66b26dc073bbbd432204f7edfa40c75b8eb934d7"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "b23af6da2293eaac81fc699497a28b2ac400977e"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:workers/shared/invitation-themes.mjs)" = "9d7db1a86366d849b96f08abd22a74b9cab65664"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+      - name: Dependency-free exact fictional SQLite and existing read adapter
+        run: node --test tests/private-shared-preview-pilot.test.mjs
