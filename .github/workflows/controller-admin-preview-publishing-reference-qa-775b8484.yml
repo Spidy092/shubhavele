@@ -1,0 +1,47 @@
+name: Independent exact Admin invitation policy reference 775b8484
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/admin-preview-publishing-reference-qa-775b8484-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: '1'
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Check exact candidate and renderer/test pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "775b84846f46f21550b7b146bcb7107544a909d9"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-admin-preview-publishing-reference-qa-775b8484.yml"
+          test "$(git merge-base HEAD^ 2a9aa2f77d74a66d86aff6f44f0162e810cfcdb7)" = "2a9aa2f77d74a66d86aff6f44f0162e810cfcdb7"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:tests/admin-preview-publishing-reference.browser.mjs)" = "cace088c41fa8b826b324dada211e058638306ed"
+          test "$(git rev-parse HEAD:workers/application/admin-customer-settings.mjs)" = "6164a119604d2006c7dfb612bd16756bb85c295e"
+          test "$(git rev-parse HEAD:workers/operator-access/settings/customer-admin.mjs)" = "8d8a391e42164afc5c75cceb1e791e1c2adffd59"
+          test "$(git rev-parse HEAD:public/admin-policy-save.mjs)" = "3da1a66c9eab9b3acc91ba5d3706c3baaa799744"
+          test "$(git rev-parse HEAD:public/admin-policy-dirty-status.mjs)" = "91d0ed10d2f43acf4c318c6bb9836f7083097589"
+          git rev-parse HEAD HEAD^
+          node --version
+      - name: Locked dependency installation
+        run: npm ci
+      - name: Actual synthetic renderer browser check
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME"
+          "$CHROME" --version
+          LOCAL_CHROMIUM="$CHROME" node --test tests/admin-preview-publishing-reference.browser.mjs
