@@ -9,7 +9,7 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 export function renderInactiveConfig(spec,sample){
  const slug=spec?.slug;
- if(!exact(spec,['slug','origin','databaseId','databaseName','buckets'])||typeof slug!=='string'||! /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug))throw Error('Invalid dedicated team resource metadata');
+ if(!exact(spec,['slug','origin','databaseId','databaseName','buckets'])||typeof slug!=='string'||! /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/.test(slug))throw Error('Invalid dedicated team resource metadata');
  const worker='shubhavele-team-test-'+slug,namespace='team-test-'+slug;
  if(spec.origin!=='https://'+namespace+'.shubhavele.life'||spec.databaseName!==worker+'-db'||
     !uuid.test(spec.databaseId||'')||spec.databaseId==='00000000-0000-0000-0000-000000000000'||
