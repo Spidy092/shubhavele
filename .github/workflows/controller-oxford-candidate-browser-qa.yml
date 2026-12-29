@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verification:
-    if: github.event.pull_request.head.ref == 'controller/oxford-candidate-browser-qa-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    if: github.event.pull_request.head.ref == 'controller/oxford-exact-patch-six-width-qa' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -15,14 +15,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
       - name: Exact source and candidate file hashes
         run: |
-          test "$(git rev-parse HEAD^)" = "aaccd3c5699e589f0d5695f037aa08b95d36b2df"
+          git merge-base --is-ancestor c1771adb5883eca419d5ce2d0b1e43c21fc8a0af HEAD
           test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(find tests/fixtures/oxford-20261229/release -maxdepth 1 -type f | wc -l)" = 22
           sha256sum -c <<'EOF'
@@ -46,9 +46,9 @@ jobs:
           d73f37f887d8f7f13289c8e23190804efc0bbe8cf3c97f950d06911c7c126a15  tests/fixtures/oxford-20261229/release/scene2.webp
           90decf07acb5ae0ea299dbba2586f5c53bf4f4f1f86c865d665a6028aff0b139  tests/fixtures/oxford-20261229/release/scene3.webp
           235eb7b4615d98cbccc29ac8b85b4ea39170b5ea342116e2597dff41acb48362  tests/fixtures/oxford-20261229/release/school.webp
-          a7a0ca53d1e58022359ea85849e1f4fc77404c93bf1dcce32e733be3d4523344  tests/fixtures/oxford-20261229/release/story.js
-          968c3698c6a22858c3e10d25d56636ddc83687beb10585495955f2486ebfd9f5  tests/fixtures/oxford-20261229/release/style.css
-          a69528acc1df6ec195d9cd552ffae5e857b0fe9e62ea2f872c36c06eb0f2a107  tests/fixtures/oxford-20261229/revision-ui-qa.cjs
+          88db076b2015a09d02a682c4c965adbfe3ccc9ccf56c3521d577dd8ebd6b802c  tests/fixtures/oxford-20261229/release/story.js
+          2ccc3c792d18f637105052fa790e60b9868dac7304effe33f83494350e6e4176  tests/fixtures/oxford-20261229/release/style.css
+          90f74a1cbfc5f68e57fac91c903c8ecea56dc6e7c595a3b79e0f01fde4315dfe  tests/fixtures/oxford-20261229/revision-ui-qa.cjs
           EOF
       - name: Install locked local dependencies
         run: npm ci
