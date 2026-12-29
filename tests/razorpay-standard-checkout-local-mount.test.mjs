@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {createHmac} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {get} from 'node:https';
 import {localBindings,createProviderService,createLocalMount,fixtureEmail,origin} from '../tools/rehearsal/razorpay-standard-checkout-local-mount.mjs';
 const inputs={RAZORPAY_TEST_MERCHANT_REF:'fictional-mount-merchant',RAZORPAY_TEST_KEY_ID:'rzp_test_FictionalMount',
  RAZORPAY_TEST_KEY_SECRET:'fictional_mount_not_a_real_secret',PAYMENT_PRICE_PAISA:'12345',
@@ -97,4 +99,34 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
  assert.equal((await req(path+'/publish',{idempotencyKey:'fixture'})).status,404);
  assert.equal((await req('/i/fictional/')).status,404);
  assert.equal(posts,1);
+});
+
+test('actual HTTPS socket presents the explicitly supplied local leaf and does not bypass verification',{timeout:180000},async t=>{
+ const temp=await fs.mkdtemp(resolve(tmpdir(),'razorpay-local-tls-'));
+ t.after(()=>fs.rm(temp,{recursive:true,force:true}));
+ const dist=resolve(temp,'dist'),keyPath=resolve(temp,'loopback.key.pem'),certPath=resolve(temp,'loopback.cert.pem');
+ await fs.mkdir(resolve(dist,'app'),{recursive:true});
+ for(const name of ['studio.js','razorpay-test-checkout.js'])
+  await fs.copyFile(resolve('public/app',name),resolve(dist,'app',name));
+ const html='<!doctype html><title>Fictional HTTPS fixture</title>';
+ await fs.writeFile(resolve(dist,'app/index.html'),html);
+ // Generate only disposable localhost TLS material; no real key in source,
+ // output, browser store or system trust. The external process never networks.
+ const cert=spawnSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-sha256','-days','1','-subj','/CN=127.0.0.1',
+  '-addext','subjectAltName=IP:127.0.0.1','-addext','basicConstraints=critical,CA:FALSE',
+  '-addext','keyUsage=critical,digitalSignature,keyEncipherment','-addext','extendedKeyUsage=serverAuth',
+  '-keyout',keyPath,'-out',certPath],{stdio:'ignore',shell:false});
+ assert.equal(cert.status,0,'openssl failed to create fictional loopback leaf');
+ await fs.chmod(keyPath,0o600);await fs.chmod(certPath,0o600);
+ const mounted=await createLocalMount({inputs,password:'Fictional TLS test passphrase',dist,listen:true,tls:{keyPath,certPath}});
+ // Dispose the listener on any assertion failure. No provider fetcher passed.
+ try{
+  const ca=await fs.readFile(certPath);
+  const request=(trust)=>new Promise((resolve,reject)=>get(origin+'/app/',{...(trust?{ca}:{}),rejectUnauthorized:true},r=>{
+   let body='';r.setEncoding('utf8');r.on('data',x=>body+=x);r.on('end',()=>resolve({status:r.statusCode,body}));r.on('error',reject);
+  }).on('error',reject));
+  await assert.rejects(request(false));
+  assert.deepEqual(await request(true),{status:200,body:html});
+  assert.equal((await mounted.db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+ }finally{await mounted.dispose()}
 });
