@@ -1,0 +1,43 @@
+name: Independent exact hosted-record scope
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/independent-admin-hosted-scope-597-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Inspect exact candidate and locked source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "8c638426bc63c091aa0a03bda34d154a52e5d2e4"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-independent-admin-hosted-scope-597.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:workers/application/admin-dashboard.mjs)" = "232ead54f073ce071d9b1ebbeb4575e2f878f825"
+          test "$(git rev-parse HEAD:tests/admin-hosted-record-scope.browser.mjs)" = "c0df026bfe6def9dbd688443b86e691fdbbb7786"
+          git diff --name-status 50feb46bf2ad4bc15097023f3f0491731c5bbddf HEAD^
+          node --version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install locked official Playwright Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          LOCAL_CHROMIUM=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$LOCAL_CHROMIUM"
+          echo "LOCAL_CHROMIUM=$LOCAL_CHROMIUM" >> "$GITHUB_ENV"
+      - name: Actual native SQLite renderer and Chromium zero nonzero unavailable
+        run: node --test tests/admin-hosted-record-scope.browser.mjs
