@@ -22,6 +22,8 @@ import { getPublicationStatus, queuePublication, queueUnpublication, runPublicat
 import { boundedBody, imageInfo } from './media.mjs';
 import { privateDraftUploadAllowed } from './private-draft-upload-pilot.mjs';
 import { readSharedPreviewMaterial } from './shared-preview-read.mjs';
+import {classifyPrivateSharedPreviewRecipients,privateSharedPreviewPilotKeys,privateSharedPreviewPilotIssuanceReady} from './private-shared-preview-pilot.mjs';
+import {issuePrivateSharedPreviewPilot} from './private-shared-preview-pilot-issue.mjs';
 import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
@@ -224,12 +226,25 @@ function recipientEmails(raw,owner,policy){
  if(normalized.length+(policy.ownerCounts?1:0)>3)fail(409,'member_limit');
  return normalized.sort();
 }
-const previewDTO=r=>({id:r.id,url:'/share-preview/'+r.id+'/',expiresAt:r.expires_at,issuedAt:r.issued_at,revokedAt:r.revoked_at,recipients:JSON.parse(r.recipients)});
+function previewDTO(r){
+ const value=classifyPrivateSharedPreviewRecipients(r.request_key,r.recipients);
+ if(value.kind==='invalid')fail(503,'preview_temporarily_unavailable');
+ return {id:r.id,url:'/share-preview/'+r.id+'/',expiresAt:r.expires_at,issuedAt:r.issued_at,revokedAt:r.revoked_at,recipients:value.emails};
+}
 async function issue(env,row,identity,input,policy){
  const key=token(input.idempotencyKey), recipients=recipientEmails(input.memberEmails??[],identity.email.toLowerCase(),policy);
  const fingerprint=JSON.stringify([row.id,recipients]);
+ // Legacy receipts remain unchanged. A durable pilot marker can never be
+ // aliased to a second credit by a later legacy issue using the same raw key.
+ const marker=privateSharedPreviewPilotKeys(key).marked;
+ if(await stmt(env,'SELECT id FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,marker).first())fail(409,'idempotency_key_reused');
  const existing=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
  if(existing){if(existing.fingerprint!==fingerprint)fail(409,'idempotency_key_reused');return previewDTO(existing);}
+ // Do not downgrade a marked account into global legacy issuance. Existing
+ // raw receipt replay/read remains unchanged; production pilot issuance owns
+ // the cross-format account union. Global rollback must keep issuance off.
+ const production=env.APP_ENV==='production';
+ if(production&&await stmt(env,"SELECT id FROM preview_grants WHERE owner_id=? AND instr(request_key,':')>0",row.owner_id).first())fail(503,'preview_policy_pending');
  const revision=await freeze(env,row), snapshot=JSON.parse(revision.snapshot), id=uuid();
  const doc=renderInvitationHtml(snapshot,{mediaUrl:a=>'/share-preview/'+id+'/media/'+a,preview:true});
  if(new TextEncoder().encode(doc).byteLength>400000)fail(413,'preview_too_large');
@@ -242,12 +257,13 @@ async function issue(env,row,identity,input,policy){
  INSERT INTO preview_grants (id,owner_id,invitation_id,revision_id,request_key,fingerprint,slot,recipients,issued_at,expires_at,html_key)
  SELECT ?1,?2,?3,?4,?5,?6,slots.slot,?7,?8,?8+3600000,?9
  FROM (SELECT 1 slot UNION ALL SELECT 2 UNION ALL SELECT 3) slots
- WHERE NOT EXISTS (SELECT 1 FROM preview_grants WHERE owner_id=?2 AND (slot=slots.slot OR request_key=?5))
+ WHERE NOT EXISTS (SELECT 1 FROM preview_grants WHERE owner_id=?2 AND (slot=slots.slot OR request_key IN (?5,?12)))
+ AND (?13=0 OR NOT EXISTS(SELECT 1 FROM preview_grants WHERE owner_id=?2 AND instr(request_key,':')>0))
  AND (?10=0 OR (SELECT count(*) FROM (
   SELECT value FROM preview_grants pg, json_each(pg.recipients) WHERE pg.owner_id=?2
   UNION SELECT value FROM json_each(?7)
  ))<=?11) ORDER BY slots.slot LIMIT 1
- `,id,row.owner_id,row.id,revision.id,key,fingerprint,JSON.stringify(recipients),issued,htmlKey,Number(policy.scope==='account'),policy.ownerCounts?2:3).run();
+ `,id,row.owner_id,row.id,revision.id,key,fingerprint,JSON.stringify(recipients),issued,htmlKey,Number(policy.scope==='account'),policy.ownerCounts?2:3,marker,Number(production)).run();
  const actual=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
  if(actual){
   if(actual.id!==id)await env.DRAFTS.delete(htmlKey).catch(()=>{});
@@ -256,6 +272,8 @@ async function issue(env,row,identity,input,policy){
  }
  if(result.meta.changes===0){
   await env.DRAFTS.delete(htmlKey).catch(()=>{});
+  if(await stmt(env,'SELECT id FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,marker).first())fail(409,'idempotency_key_reused');
+  if(production&&await stmt(env,"SELECT id FROM preview_grants WHERE owner_id=? AND instr(request_key,':')>0",row.owner_id).first())fail(503,'preview_policy_pending');
   if(await stmt(env,'SELECT count(*) AS n FROM preview_grants WHERE owner_id=?',row.owner_id).first('n')>=3)fail(409,'preview_allowance_exhausted');
   fail(409,'member_limit');
  }
@@ -455,7 +473,14 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const issues=quote||recoverable?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
   const resumeOnly=(legacyResume||(!sandboxPrice&&recoverable))&&!issues.length;
-  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+  let shareEnabled=!!sharedPolicy(env);
+  if(env.APP_ENV==='production'&&env.PRIVATE_SHARED_PREVIEW_PILOT_ENABLED==='true'){
+   shareEnabled=false;
+   if(resolveIdentity===getIdentity&&url.origin===env.APP_ORIGIN&&request.headers.has('Cookie'))try{
+    shareEnabled=await privateSharedPreviewPilotIssuanceReady(env,await getIdentity(request,env));
+   }catch{/* no capability from unavailable native identity */}
+  }
+  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
@@ -469,7 +494,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  const identity=await resolveIdentity(request,env);
  if(g&&read){
   if(!identity)return g[2]?missing():html(genericPreview,request);
-  const material=await readSharedPreviewMaterial(env,request,{grantId:g[1],assetId:g[2]??null,identity,refreshIdentity:()=>resolveIdentity(request,env)});
+  const material=await readSharedPreviewMaterial(env,request,{grantId:g[1],assetId:g[2]??null,identity,refreshIdentity:()=>resolveIdentity(request,env),allowPilot:resolveIdentity===getIdentity&&url.origin===env.APP_ORIGIN});
   if(material.state==='missing')return missing();
   if(material.state==='unavailable')return asJSON({error:'preview_temporarily_unavailable'},503);
   if(material.kind==='media')return new Response(material.body,{headers:{...headers,'Content-Type':material.mime,'Content-Length':String(material.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});
@@ -854,10 +879,24 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  }
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
  if(action==='previews'&&read&&!child){
-  const x=await stmt(env,'SELECT id,recipients,issued_at,expires_at,revoked_at FROM preview_grants WHERE invitation_id=? AND owner_id=? ORDER BY issued_at DESC',row.id,owner).all();
+  const x=await stmt(env,'SELECT id,request_key,recipients,issued_at,expires_at,revoked_at FROM preview_grants WHERE invitation_id=? AND owner_id=? ORDER BY issued_at DESC',row.id,owner).all();
   return asJSON({previews:x.results.map(previewDTO)});
  }
- if(action==='previews'&&method==='POST'&&!child){const policy=sharedPolicy(env);if(!policy)fail(503,'preview_policy_pending');return asJSON(await issue(env,row,identity,await json(request),policy),201);}
+ if(action==='previews'&&method==='POST'&&!child){
+  if(env.APP_ENV==='production'&&env.PRIVATE_SHARED_PREVIEW_PILOT_ENABLED==='true'){
+   if(resolveIdentity!==getIdentity||url.origin!==env.APP_ORIGIN||request.headers.get('sec-fetch-site')==='cross-site')return missing();
+   if(!await privateSharedPreviewPilotIssuanceReady(env,identity))fail(503,'preview_policy_pending');
+   const input=await json(request);
+   if(!Object.keys(input).every(k=>['idempotencyKey','memberEmails'].includes(k)))fail(400,'invalid_preview_request');
+   token(input.idempotencyKey);
+   const sessionId=await designCopyVerifiedSession(request,env,owner);
+   const grant=await issuePrivateSharedPreviewPilot(env,row,identity,input,{sessionId,freeze,now,uuid,
+    render:(snapshot,id)=>renderInvitationHtml(snapshot,{mediaUrl:a=>'/share-preview/'+id+'/media/'+a,preview:true})});
+   return asJSON(previewDTO(grant),201);
+  }
+  const policy=sharedPolicy(env);if(!policy)fail(503,'preview_policy_pending');
+  return asJSON(await issue(env,row,identity,await json(request),policy),201);
+ }
  if(action==='previews'&&method==='DELETE'&&child){
   const res=await stmt(env,'UPDATE preview_grants SET revoked_at=coalesce(revoked_at,?) WHERE id=? AND invitation_id=? AND owner_id=?',now(),child,row.id,owner).run();
   return res.meta.changes===1?asJSON({revoked:true}):missing();
