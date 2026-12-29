@@ -23,6 +23,7 @@ import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
+import { readSharedPreviewMaterial } from './shared-preview-read.mjs';
 import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
@@ -470,14 +471,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  const identity=await resolveIdentity(request,env);
  if(g&&read){
   if(!identity)return g[2]?missing():html(genericPreview,request);
-  const grant=await stmt(env,'SELECT g.*,r.snapshot FROM preview_grants g JOIN revisions r ON r.id=g.revision_id WHERE g.id=?',g[1]).first();
-  if(!grant||grant.revoked_at||grant.expires_at<=now())return missing();
-  if(identity.id!==grant.owner_id&&!(identity.membershipEmailVerified===true&&JSON.parse(grant.recipients).includes(identity.email.toLowerCase())))return missing();
-  if(g[2])return assetRefs(JSON.parse(grant.snapshot),true).includes(g[2])?readMedia(env,request,grant.invitation_id,g[2]):missing();
-  const prepared=await env.DRAFTS.get(grant.html_key);
-  if(!prepared)return asJSON({error:'preview_temporarily_unavailable'},503);
-  if(request.method==='HEAD')await prepared.body?.cancel();
-  return html(prepared.body,request);
+  const material=await readSharedPreviewMaterial(env,request,{grantId:g[1],assetId:g[2]??null,identity,refreshIdentity:()=>resolveIdentity(request,env)});
+  if(material.state==='missing')return missing();
+  if(material.state==='unavailable')return asJSON({error:'preview_temporarily_unavailable'},503);
+  if(material.kind==='media')return new Response(material.body,{headers:{...headers,'Content-Type':material.mime,'Content-Length':String(material.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});
+  return html(material.body,request);
  }
  if(!identity)return asJSON({error:'sign_in_required'},401);
  const owner=identity.id;
