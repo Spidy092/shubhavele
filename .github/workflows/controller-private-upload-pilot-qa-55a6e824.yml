@@ -1,0 +1,60 @@
+name: Independent exact private draft upload pilot
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/private-upload-pilot-qa-55a6e824-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Inspect exact candidate and locked source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "55a6e8249bf1cb4bae076178597d6eeaab0f8573"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-private-upload-pilot-qa-55a6e824.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "3ddba20298e682ef52787c953040ece472eaa328"
+          test "$(git rev-parse HEAD:tests/private-draft-upload-pilot.test.mjs)" = "3c1b3ab5ea1209234a993e52d8a3c9ef90e38365"
+          test "$(git rev-parse HEAD:tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
+          git diff --name-status cb5e1d129e877e2f5bcc53cca575f4d4810eed35 HEAD^
+          node --version
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Actual native local unit and Workerd private upload pilot regression
+        if: steps.install.outcome == 'success'
+        run: node --test tests/private-draft-upload-pilot.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs
+      - name: Install locked official Playwright Chromium
+        if: always() && steps.install.outcome == 'success'
+        id: chromium
+        run: |
+          npx playwright install --with-deps chromium
+          LOCAL_CHROMIUM=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$LOCAL_CHROMIUM"
+          echo "LOCAL_CHROMIUM=$LOCAL_CHROMIUM" >> "$GITHUB_ENV"
+      - name: Compile apex-primary static Studio
+        if: always() && steps.chromium.outcome == 'success'
+        id: build
+        run: npm run build
+      - name: Preserve exact prior #570 actual local browser cover policy regression
+        if: always() && steps.build.outcome == 'success'
+        run: node --test tests/owner-cover-upload-policy.browser.mjs
