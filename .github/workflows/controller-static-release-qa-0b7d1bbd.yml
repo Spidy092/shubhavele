@@ -12,6 +12,7 @@ jobs:
     env:
       CI: '1'
       ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
       SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
     steps:
       - uses: actions/checkout@v4
@@ -27,8 +28,9 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = "0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-static-release-qa-0b7d1bbd.yml"
+          test "$(git rev-parse HEAD^)" = "17f5e655fd8cf0a9ab298b2aebb9fd8a27b04940"
+          test "$(git rev-parse HEAD^^)" = "0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca"
+          test "$(git diff --name-only HEAD^^ HEAD)" = ".github/workflows/controller-static-release-qa-0b7d1bbd.yml"
           test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(git rev-parse ec095caede920ba176473cfb2b6ed23ce35880e5:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
@@ -36,6 +38,7 @@ jobs:
           test "$(git rev-parse HEAD:src/lib/public-site-target.mjs)" = "07ab2b84225d008fce6aae9b51b6dbdd7a7fc599"
           git rev-parse HEAD
           git rev-parse HEAD^
+          git rev-parse HEAD^^
           git rev-list --count ec095caede920ba176473cfb2b6ed23ce35880e5..0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca
           git diff --name-only ec095caede920ba176473cfb2b6ed23ce35880e5 0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca | wc -l
           git diff --name-status ec095caede920ba176473cfb2b6ed23ce35880e5 0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca -- public src astro.config.mjs package.json package-lock.json
@@ -62,8 +65,14 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/shubhavele-old/node_modules"
           cd "$RUNNER_TEMP/shubhavele-old"
           npm run build
+      - name: Repeat prior exact-source build as time-variation control
+        id: oldrepeat
+        if: always() && steps.oldbuild.outcome == 'success'
+        run: |
+          cd "$RUNNER_TEMP/shubhavele-old"
+          npm run build -- --outDir "$RUNNER_TEMP/shubhavele-old-repeat"
       - name: Compare exact static output and inspect public boundaries
-        if: always() && steps.build.outcome == 'success' && steps.oldbuild.outcome == 'success'
+        if: always() && steps.build.outcome == 'success' && steps.oldbuild.outcome == 'success' && steps.oldrepeat.outcome == 'success'
         run: |
           python - <<'PY'
           import os,hashlib,pathlib,re,urllib.parse,collections
@@ -91,10 +100,39 @@ jobs:
             s=(new/k).read_text(errors='replace')
             for marker in markers:
              if marker in s:flagged.append((k,marker))
-          print('prior ec095cae rebuilt manifest matches previous receipt',hashlib.sha256('\n'.join(f'{k} {a[k]}' for k in sorted(a)).encode()).hexdigest()=='df5d3b5175a1f536895fc446bffcdb01e54a567a1796cda93dc5367f45bbdf55')
-          print('expected single output delta app/studio.js',changed==['app/studio.js'] and not added and not removed)
-          assert hashlib.sha256('\n'.join(f'{k} {a[k]}' for k in sorted(a)).encode()).hexdigest()=='df5d3b5175a1f536895fc446bffcdb01e54a567a1796cda93dc5367f45bbdf55','prior build manifest drift'
-          assert changed==['app/studio.js'] and not added and not removed,'unexpected compiled delta; review required'
+          repeat=pathlib.Path(os.environ['RUNNER_TEMP'])/'shubhavele-old-repeat'
+          c=inventory(repeat)
+          prior_raw=hashlib.sha256('\n'.join(f'{k} {a[k]}' for k in sorted(a)).encode()).hexdigest()
+          print('prior raw manifest equals earlier receipt',prior_raw=='df5d3b5175a1f536895fc446bffcdb01e54a567a1796cda93dc5367f45bbdf55')
+          print('all raw changed paths',changed)
+          print('repeat prior raw changed paths',sorted(k for k in a.keys()&c.keys() if a[k]!=c[k]))
+          def normalized_ics(folder,k):
+           data=(folder/k).read_bytes()
+           if not k.endswith('.ics'):return data,()
+           tags=tuple(re.findall(rb'(?m)^DTSTAMP:[0-9]{8}T[0-9]{6}Z\r?$',data))
+           normalized,n=re.subn(rb'(?m)^DTSTAMP:[0-9]{8}T[0-9]{6}Z(\r?)$',rb'DTSTAMP:20000101T000000Z\1',data)
+           if len(tags)!=n or not n:return data,()
+           return normalized,tags
+          def compare(left,right,lmap,rmap,label):
+           assert lmap.keys()==rmap.keys(),label+' added or removed paths'
+           normalized_changed=[];calendar_stamp_only=[]
+           for k in sorted(lmap):
+            if lmap[k]==rmap[k]:continue
+            x,x_tags=normalized_ics(left,k);y,y_tags=normalized_ics(right,k)
+            if k.endswith('.ics') and x_tags and len(x_tags)==len(y_tags) and x==y:
+             calendar_stamp_only.append(k)
+             print(label,'DTSTAMP-only',k,lmap[k],rmap[k],x_tags[0].decode(),y_tags[0].decode())
+            else:
+             normalized_changed.append(k)
+             print(label,'meaningful-byte-delta',k,lmap[k],rmap[k])
+           print(label,'DTSTAMP-only count',len(calendar_stamp_only),'meaningful paths',normalized_changed)
+           return normalized_changed,calendar_stamp_only
+          same_source,repeat_stamps=compare(old,repeat,a,c,'same-prior-source-control')
+          meaningful,candidate_stamps=compare(old,new,a,b,'prior-to-latest')
+          print('verified exact stamp normalization only, all other bytes compared')
+          # The earlier strict raw-manifest check failed; preserve it in original
+          # receipt. Two independent same-source builds identify timestamp-only
+          # variation here before distinguishing the single intended output change.
           print('missing required',missing,'forbidden paths',prohibited,'unexpected legal without gate',expected_absent,'fixture-named paths (review separately)',suspicious_names,'known synthetic markers',flagged)
           class Head(HTMLParser):
            def __init__(self):super().__init__();self.canon=[];self.og={};self.scripts=[]
@@ -117,6 +155,8 @@ jobs:
           badlocs=[x for x in locs if not x.startswith('https://shubhavele.life/') or '/research/' in x or '/printable/' in x or '/fixture/' in x]
           print('sitemap count',len(locs),'bad locations',badlocs,'metadata/app script problems',problems)
           assert not (missing or prohibited or expected_absent or flagged or problems or badlocs), 'static boundary check failed'
+          assert not same_source,'unexpected repeat prior build drift after exact DTSTAMP-only comparison'
+          assert meaningful==['app/studio.js'] and not added and not removed,'unexpected meaningful compiled delta; review required'
           PY
       - name: Install pinned Chromium for local public browser tests
         id: browser
