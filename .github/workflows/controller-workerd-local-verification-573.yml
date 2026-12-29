@@ -1,0 +1,53 @@
+name: Controller workerd-local 573 shared preview verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-573-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "5207571704efef0b91834e1b04834ddb52283657"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-workerd-local-verification-573.yml"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "c15300d8780592d2ae5192746bdc08c33b6f67e3"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "b23af6da2293eaac81fc699497a28b2ac400977e"
+          test "$(git rev-parse HEAD:workers/application/auth.mjs)" = "f67b22e64775b347aa7fc4fb5554cc4b5be92787"
+          test "$(git rev-parse HEAD:workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git rev-parse HEAD:workers/application/auth-security.mjs)" = "69d5369111cc6fbe22873cb3b8134f8c7f92dbf0"
+          test "$(git rev-parse HEAD:workers/application/media.mjs)" = "2c5ad8726ddbc96b3536d80fc4acf1b3793695d2"
+          test "$(git rev-parse HEAD:workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git rev-parse HEAD:workers/application/studio-trials.mjs)" = "fcc36ec81ab8fe036f08a99607fd0a6991497db2"
+          test "$(git rev-parse HEAD:tests/preview-inflight-revocation.workerd.test.mjs)" = "8daacdade531b734f3a0935a2f815821b332a25e"
+          test "$(git rev-parse HEAD:tests/preview-last-credit.workerd.test.mjs)" = "94441f651add0c62033952ff6a2c6ba7318c2dad"
+          test "$(git rev-parse HEAD:tests/preview-sibling-revocation.workerd.test.mjs)" = "ae4ad5ffd7056c87a1446a3fcd5bd73325366b03"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/application/migrations/0003_payments.sql)" = "fa122d71690a9a498d3c49a7abd9436dcc6968a1"
+          test "$(git rev-parse HEAD:workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Actual source without test overlay, in-flight + last-credit + sibling
+        env:
+          SHUBHAVELE_WAVE2_PREVIEW_UNWIRED: '1'
+        run: node --test --test-concurrency=1 --test-timeout=180000 tests/preview-inflight-revocation.workerd.test.mjs tests/preview-last-credit.workerd.test.mjs tests/preview-sibling-revocation.workerd.test.mjs
