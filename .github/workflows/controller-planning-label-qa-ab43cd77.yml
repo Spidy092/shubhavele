@@ -1,0 +1,57 @@
+name: Independent exact planning field guidance
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/planning-label-qa-ab43cd77-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Inspect exact candidate and locked source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "ab43cd77d5186c5c1c5a2b2bfaed453bec5112e1"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-planning-label-qa-ab43cd77.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:public/app/customer-planning.js)" = "17305ed1f261ff447c5bded3aa63bfda564c2620"
+          test "$(git rev-parse HEAD:tests/customer-planning-other-label-guidance.browser.mjs)" = "d0d5377d9b009a3d1ca814b687611588fd580da7"
+          git diff --name-status 8a827e32d4393370e0c515299169e81fd221ad6f HEAD^
+          node --version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install locked official Playwright Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          LOCAL_CHROMIUM=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$LOCAL_CHROMIUM"
+          echo "LOCAL_CHROMIUM=$LOCAL_CHROMIUM" >> "$GITHUB_ENV"
+      - name: Compile exact current-main union apex-primary with only candidate files
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/shubhavele-union" 65aee42508388eeda177b85fff630a099e87b9f7
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/shubhavele-union/node_modules"
+          cd "$RUNNER_TEMP/shubhavele-union"
+          git restore --source=ab43cd77d5186c5c1c5a2b2bfaed453bec5112e1 -- public/app/customer-planning.js tests/customer-planning-other-label-guidance.browser.mjs
+          test "$(git hash-object public/app/customer-planning.js)" = "17305ed1f261ff447c5bded3aa63bfda564c2620"
+          test "$(git hash-object tests/customer-planning-other-label-guidance.browser.mjs)" = "d0d5377d9b009a3d1ca814b687611588fd580da7"
+          npm run build
+          cmp public/app/customer-planning.js dist/app/customer-planning.js
+          CUSTOMER_NATIVE_DIST="$PWD/dist" node --test --test-concurrency=1 tests/customer-planning-other-label-guidance.browser.mjs
