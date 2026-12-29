@@ -4,7 +4,7 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {serveLocalPlatformSubdomainGuest as serve} from '../tools/rehearsal/platform-subdomain-r2-guest-reader.mjs';
 
 const base='fictional-platform.test',policyVersion='fictional-reservation-policy',now=1800000000000;
-const policy={namespace:'platform-host-fictional-platform-test',version:policyVersion,syntax:'lowercase-ascii-label',retirement:'hold-no-reuse',rename:'disabled',minLength:3,maxLength:63,reserved:['admin','app','www','api','fixture-admin','fixture-app','fixture-www','fixture-api']};
+const policy={namespace:'platform-host-fictional-platform-test',version:policyVersion,syntax:'lowercase-ascii-label',retirement:'hold-no-reuse',rename:'disabled',minLength:3,maxLength:63,reserved:['admin','app','www','api','live','send','rsend','studio-pilot','fixture-admin','fixture-app','fixture-www','fixture-api']};
 const alpha={schema:1,hostname:'alpha.'+base,bindingId:'00000000-0000-4000-8000-000000000001',publicId:'fixture-public-0001'};
 const beta={...alpha,hostname:'beta.'+base,bindingId:'00000000-0000-4000-8000-000000000002',publicId:'fixture-public-0002'};
 const key=a=>'subdomain-routes/'+a.hostname+'/';
@@ -62,7 +62,7 @@ test('default off, explicit synthetic namespace, unknown/reserved host and path/
   [request(alpha),{TEST_PLATFORM_SUBDOMAIN_BASE_HOST:'a.b.test'}],[request(alpha),{TEST_PLATFORM_SUBDOMAIN_POLICY:null}],
   [request(alpha),{TEST_PLATFORM_SUBDOMAIN_POLICY_VERSION:'other-policy'}],[request(alpha),{TEST_PLATFORM_SUBDOMAIN_POLICY:{...policy,namespace:'other'}}],
   [request(alpha),{TEST_PLATFORM_SUBDOMAIN_POLICY:{...policy,reserved:[]}}],
-  [new Request('https://'+base+'/'),{}],[new Request('https://admin.'+base+'/'),{}],[new Request('https://fixture-admin.'+base+'/'),{}],[new Request('https://ab.'+base+'/'),{}],[new Request('https://deep.alpha.'+base+'/'),{}],
+  [new Request('https://'+base+'/'),{}],[new Request('https://admin.'+base+'/'),{}],[new Request('https://fixture-admin.'+base+'/'),{}],[new Request('https://live.'+base+'/'),{}],[new Request('https://send.'+base+'/'),{}],[new Request('https://rsend.'+base+'/'),{}],[new Request('https://studio-pilot.'+base+'/'),{}],[new Request('https://ab.'+base+'/'),{}],[new Request('https://deep.alpha.'+base+'/'),{}],
   [new Request('https://xn--maana-pta.'+base+'/'),{}],[new Request('http://'+alpha.hostname+'/'),{}],
   [new Request('https://'+alpha.hostname+':8443/'),{}],[new Request('https://'+alpha.hostname+'/app/'),{}],
   [new Request('https://'+alpha.hostname+'/i/'+beta.publicId+'/'),{}],
