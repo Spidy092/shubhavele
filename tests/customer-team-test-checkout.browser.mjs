@@ -38,7 +38,7 @@ async function fixture(t,{marker=true,initialOrder=null,publication={state:'not-
     if(p==='/api/auth/operator-capabilities'||p==='/api/save-date/capabilities')return json({},404);
     if(p==='/api/templates'){
      catalogue.push(loggedIn);
-     return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:loggedIn,paymentCheckEnabled:loggedIn,sandboxPrice:loggedIn?price:null,hostingOffer:loggedIn?offer:null,sharedPreviewsEnabled:true,...(loggedIn&&marker!==undefined?{teamTestCheckoutOnly:marker}:{})});
+     return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:loggedIn,paymentCheckEnabled:loggedIn,sandboxPrice:loggedIn?price:null,hostingOffer:loggedIn?offer:null,sharedPreviewsEnabled:true,...(loggedIn&&marker!==null?{teamTestCheckoutOnly:marker}:{})});
     }
     if(p==='/api/invitations'&&loggedIn)return json({ownerId:owner,invitations:[row]});
     if(p==='/api/invitations/'+invite&&loggedIn)return json({invitation:row});
@@ -117,7 +117,7 @@ test('team returned paid receipt remains private even with contradictory publica
 });
 
 test('non-team ordinary paid, absent or non-boolean feature retains existing publishing/private flow',{timeout:60000},async t=>{
- for(const marker of [false,'true']){
+ for(const marker of [null,false,'true']){
   const f=await fixture(t,{marker,initialOrder:{...paid,entitled:true,entitlementOrderId:appId},publication:{state:'not-published',entitled:true}});
   await expect(f.page.locator('#payment-status')).toHaveText('Payment confirmed. You do not need to pay again.');
   await expect(f.page.locator('#sharing-title')).toHaveText('Share and publish');
