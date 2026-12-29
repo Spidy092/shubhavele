@@ -14,6 +14,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
@@ -23,7 +24,9 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse HEAD
-          test "$(git rev-parse HEAD^)" = f833b89720a4c3b46128c1740dde7e2e1070b309
+          git merge-base --is-ancestor f833b89720a4c3b46128c1740dde7e2e1070b309 HEAD
+          test "$(git diff --name-only f833b89720a4c3b46128c1740dde7e2e1070b309 HEAD)" = .github/workflows/controller-workerd-local-525-verification.yml
+          test "$(git rev-parse HEAD:tests/operator-pricing-publish-intent.workerd.test.mjs)" = cff7549f36f6ca59d047bd384ce35cde075cc567
           test "$(git rev-parse HEAD:package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
           node --version
       - name: Install existing locked dependencies
