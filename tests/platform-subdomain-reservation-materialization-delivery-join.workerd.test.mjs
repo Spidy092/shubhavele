@@ -40,13 +40,24 @@ test('native D1 reservation → independent fixture authority → R2 materialize
   {name:'control',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:'joined-private-d1'},r2Buckets:buckets,outboundService:'denied'},
   guestWorker('guest',guestBindings),
   guestWorker('guest-wrong-policy',{...guestBindings,TEST_PLATFORM_SUBDOMAIN_POLICY_VERSION:wrongPolicyVersion,TEST_PLATFORM_SUBDOMAIN_POLICY:{...policy,version:wrongPolicyVersion}}),
+  // The Node proxy overrides Host even when supplied. Use an isolated local
+  // driver as the synthetic client; the separate guest service receives a
+  // real native Request. The driver has no D1/R2 or external egress.
+  {name:'fixture-client',modules:true,compatibilityDate:'2026-12-10',
+   script:`export default {async fetch(request, env) {
+    const {target, url, method, host}=await request.json();
+    if(!['guest','guest-wrong-policy'].includes(target)||!['GET','HEAD'].includes(method)||
+      new URL(url).protocol!=='https:'||!new URL(url).hostname.endsWith('.fictional-platform.test'))throw Error('synthetic fixture only');
+    const headers=new Headers({'If-None-Match':'*','Accept':'text/html',Host:host});
+    return (target==='guest'?env.GUEST:env.WRONG_GUEST).fetch(new Request(url,{method,headers}));
+   }}`,serviceBindings:{GUEST:'guest',WRONG_GUEST:'guest-wrong-policy'},outboundService:'denied'},
   {name:'denied',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){throw Error("fixture egress denied")}}'}
  ]}));t.after(()=>runtime.dispose());
  const db=await runtime.getD1Database('DB','control'),maps=await runtime.getR2Bucket('SUBDOMAIN_MAPPINGS','control'),live=await runtime.getR2Bucket('PUBLISHED_HTML','control');
  // Separate actual Workerd service, not an intercepted DTO or Node imitation.
  // No D1 binding configured on either guest Worker. The fixture entry refuses
  // a guest DB binding if accidentally introduced.
- const guest=await runtime.getWorker('guest'),wrongGuest=await runtime.getWorker('guest-wrong-policy');
+ const guest=await runtime.getWorker('guest'),wrongGuest=await runtime.getWorker('guest-wrong-policy'),fixtureClient=await runtime.getWorker('fixture-client');
  const env={...common,DB:db,SUBDOMAIN_MAPPINGS:maps,PUBLISHED_HTML:live,TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1:'enabled',TEST_PLATFORM_SUBDOMAIN_R2_MATERIALIZER:'enabled'};
  await schema(db,'workers/application/migrations/0002_invitations.sql');await schema(db,'tools/rehearsal/hosting-alias.sql');
  assert.deepEqual(await configureAliasNamespace(db,policy),{status:'configured'});
@@ -84,10 +95,13 @@ test('native D1 reservation → independent fixture authority → R2 materialize
  const hostRequest=(site,path='/')=>'https://'+site.hostname+path;
  async function guestRead(site,expected,method='GET',worker=guest,path='/',requestHost=site.hostname){
   const before={mapping:await snapshot(maps),live:await snapshot(live),events:await eventRows(),invitations:await inviterRows()};
-  // Miniflare's service-binding bridge otherwise supplies its local
-  // transport Host, not the synthetic URL host. Match the fixture's intended
-  // request explicitly; never rewrite a Host inside the guest Worker.
-  const response=await worker.fetch(hostRequest(site,path),{method,headers:{'If-None-Match':'*','Accept':'text/html',...(requestHost===null?{}:{Host:requestHost})}});
+  // Preserve the direct bridge's observed loopback Host denial as a real
+  // negative. For intended synthetic hosts, use the separate fixture client;
+  // it creates the native Request before the guest receives it.
+  const response=requestHost===null
+   ?await worker.fetch(hostRequest(site,path),{method,headers:{'If-None-Match':'*','Accept':'text/html'}})
+   :await fixtureClient.fetch('https://fixture-client.test/',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({target:worker===wrongGuest?'guest-wrong-policy':'guest',url:hostRequest(site,path),method,host:requestHost})});
   assert.equal(response.status,expected===null?404:200);assert.equal(response.headers.get('Cache-Control'),'no-store, max-age=0');
   assert.equal(response.headers.get('Set-Cookie'),null);assert.equal(response.headers.get('Location'),null);assert.equal(response.headers.get('ETag'),null);
   if(expected!==null)assert.ok(response.headers.get('Content-Security-Policy').startsWith("default-src 'none'"));
