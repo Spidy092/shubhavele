@@ -45,13 +45,17 @@ function enableMusic(enabled){
 }
 sound.onclick=()=>{started=true;enableMusic(!on)};volume()
 document.addEventListener('visibilitychange',()=>{if(audio){if(document.hidden)audio.suspend();else if(on)audio.resume().catch(()=>enableMusic(false))}})
-home.onclick=()=>go(0);skip.onclick=()=>go(6,true);menu.onclick=()=>d.showModal();closeBtn.onclick=()=>d.close()
+function directInvite(){
+ if(m.classList.contains('automatic')||m.classList.contains('opened')){d.close();return}
+ go(6,true)
+}
+home.onclick=()=>go(0);skip.onclick=directInvite;menu.onclick=()=>d.showModal();closeBtn.onclick=()=>d.close()
 $('nav').innerHTML=names.map((n,i)=>'<button data-go="'+i+'"'+(i===7?' data-direct-invite="1"':'')+'>'+n+'</button>').join('')
 const next=(s,i=current+1)=>'<button class="gold" data-go="'+i+'">'+s+'</button>'
 function party(){if(reduced)return;for(let i=0;i<55;i++){let c=document.createElement('i');c.className='conf';c.style.cssText='width:8px;height:16px;left:'+Math.random()*99+'%;background:'+['#ffb822','#ff695c','#55c4be','#fff5a5'][i%4]+';animation-delay:'+Math.random()+'s';m.append(c);setTimeout(()=>c.remove(),3500)}}
 function fly(b){tone(980);if(!reduced)b.animate([{transform:'translate(0)'},{transform:'translate(35vw,-16vh) rotate(12deg)'},{transform:'translate(110vw,-22vh)'}],{duration:1400,easing:'ease-in'})}
 function ring(){if(!started){started=true;if(!on)enableMusic(true)}$('.intro button').disabled=true;tune([988,1480,988]);if(!reduced)$('.intro svg').animate([{rotate:'-30deg'},{rotate:'30deg'},{rotate:'0deg'}],{duration:300,iterations:2});fly($('.flight'));clearTimeout(timer);timer=setTimeout(()=>go(1),reduced?0:920)}
-function go(i,autoReveal=false){
+function go(i,automatic=false){
  if(i!==0)document.body.classList.remove('waiting')
  document.body.dataset.scene=i
  m.removeAttribute('aria-label')
@@ -68,16 +72,27 @@ case 2:style='board';content=`<h2 style="font-family:Pen">Leave us a chalk doodl
 case 3:m.innerHTML=`<div class=sky><h2>Catch the stars</h2><p id=score aria-live=polite></p><div class=field></div>${next('Visit rehearsal')}</div>`;stars();return
 case 4:content=`<h2>Our first melody</h2><p>We start with three notes. Try playing Do, Mi, Sol.</p><div class=keys>${['Do','Re','Mi','Fa','Sol','La','Ti'].map((k,j)=>'<button style="background:hsl('+j*40+' 84% 77%)" data-note="'+j+'">'+k+'</button>').join('')}</div><p id=music aria-live=polite>${on?'Tap the keys to play.':'Turn sound on to hear the keys.'}</p>`+next('Open our scrapbook');break
 case 5:content=`<h2>Our school year</h2><div id=album></div><div class=row><button data-flip="-1">Previous</button><button data-flip="1">Next page</button></div>`+next('Go backstage');break
-case 6:m.innerHTML=`<div class=drape></div><div class="drape right"></div>${autoReveal?'':'<section class=show><h2>It’s almost time.</h2><p>Our families are here. The lights are on.<br>Pull the curtains apart for our big moment.</p><button class=gold data-act="reveal">Open the curtains</button></section>'}`;if(autoReveal){m.setAttribute('aria-label','Opening the invitation');timer=setTimeout(()=>{if(current===6)reveal()},reduced?0:180);return}document.querySelectorAll('.drape').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);let x=e.clientX;b.onpointermove=v=>{if(Math.abs(v.clientX-x)>42)reveal()}};b.onlostpointercapture=()=>b.onpointermove=null});return
+case 6:
+ if(automatic){
+  m.classList.add('automatic');m.setAttribute('aria-label','Opening the invitation')
+  m.innerHTML='<div class="drape" aria-hidden="true"></div><div class="drape right" aria-hidden="true"></div>'
+  if(reduced)reveal()
+  else timer=setTimeout(reveal,350)
+  return
+ }
+ m.innerHTML=`<div class=drape></div><div class="drape right"></div><section class=show><h2>It’s almost time.</h2><p>Our families are here. The lights are on.<br>Pull the curtains apart for our big moment.</p><button class=gold data-act="reveal">Open the curtains</button></section>`;document.querySelectorAll('.drape').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);let x=e.clientX;b.onpointermove=v=>{if(Math.abs(v.clientX-x)>42)reveal()}};b.onlostpointercapture=()=>b.onpointermove=null});return
 case 7:style='ticket';content=`<img class=seal src="crest.jpeg" alt="Oxford Education Society"><small>Oxford Group of Educational Institutions</small><h3>Oxford School &amp; College</h3><p>Oxford family solicits your gracious presence on the occasion of the</p><div class=label>36th Annual Day Celebration</div><h2>Crescendo 2027</h2><p>Celebrating Every Beat of Brilliance</p><strong>Sunday, 3 January 2027 · 3:30 pm</strong><br>School campus · Srinivasapura, Kogilu Road, Yelahanka<div class=row><a href="https://www.google.com/maps/search/?api=1&query=Oxford+School+and+College+Srinivasapura+Kogilu+Road+Yelahanka" target="_blank" rel="noopener">Find on Maps</a></div><details><summary>Chief guest and guests of honour</summary><p>Chief guest<br><b>Smt. V.T. Rajyashree</b><br>Deputy Secretary, Department of Higher Education (Universities)</p><h3>Guests of honour</h3>
 <p>Smt. Shaila. R.N<br>Block Education Officer</p><p>Mr. Markandaiah<br>Former President CMC</p><p>Mr. K.N. Nagendra Kumar<br>General Secretary Congress</p><p>Mr. K.N. Rajendra Kumar<br>Esteemed Patron</p><p>Kum. Savitha Karthik<br>National &amp; International Bharatanatyam Artist</p><p>Rev. Abednego John Puneeth<br>Former IT Leader – Asia, Europe &amp; US / Discipleship Evangelist</p><p>Mrs. Blessy R<br>Treasurer, Home of hope</p><p>Lion L. Devraj, mjf<br>Former Regional Chairperson R-VIII</p></details>
-<div class=row><a href="tel:9900178560">9900178560</a><a href="invitation.jpeg" target=_blank>Original card</a><button data-act="shareInvite">Share invitation</button></div><div id=notice aria-live=polite></div><div class=row>${next('View programme',8)}${next('Create a souvenir',9)}</div><small>Management, Staff &amp; Students</small><small>“This is the day that the Lord has made, let us Rejoice &amp; be Glad in it.” — Psalm 118:24</small>`;break
+<div class=row><a href="tel:9900178560">9900178560</a><a href="invitation.jpeg" target=_blank>Original card</a><button data-act="shareInvite">Share invitation</button></div><div id=notice aria-live=polite></div><div class=ticketActions>${next('View programme',8)}${next('Create a souvenir',9)}</div><small>Management, Staff &amp; Students</small><small>“This is the day that the Lord has made, let us Rejoice &amp; be Glad in it.” — Psalm 118:24</small>`;break
 case 8:content=`<div class=label>Crescendo 2027</div><h2>Programme highlights</h2><div class=schedule>${['Welcome Address','Prelude to the Celebration – Inaugural Performance','Felicitation of the Esteemed Dignitaries','Celebrating Excellence & the Pinnacles of Achievement','A Note of Gratitude','A Tapestry of Talent – Cultural Extravaganza','National Anthem'].map(t=>'<div>'+t+'</div>').join('')}</div>${next('Create a souvenir')}<p><button data-go="7">Back to invitation</button></p>`;break
 case 9:content=`<h2>Your keepsake</h2><p>Choose a frame and add a name if you like.</p><input placeholder="First name (optional)" aria-label="First name" maxlength=18 id="firstName"><div class=row><button data-frame="#183c58">Navy</button><button data-frame="#236557">Jade</button><button data-frame="#973828">Red</button></div><canvas id=card width=960 height=840></canvas><div class=row><button data-act="saveCard">Save PNG</button><button data-act="shareCard">Share souvenir</button></div><small id=statusMsg aria-live=polite>Made on this device</small><br>`+next('See the credits');break
 case 10:content=`<div class=label>Digital invitation by Shubhavele</div><h2><img class=seal src="crest.jpeg" alt="Oxford Education Society"><br>Oxford School &amp; College<br>×<br><img class=creditLogo src=logo-transparent.webp alt="Shubhavele"></h2><p>From that first bell to the final bow, thank you for cheering us on.</p><a class=dark href="https://shubhavele.life/" target=_blank rel=noopener>Create your own invitation</a><p><button data-act="restart">Play again</button></p>`;break
 }
 m.innerHTML='<section class="sheet '+style+'">'+content+'</section>'
-if(i===2)board();if(i===5)flip(0);if(i===9)document.fonts.ready.then(()=>drawCard())
+if(i===2)board();if(i===5)flip(0);if(i===9){
+ drawCard()
+ Promise.allSettled([document.fonts.load('32px Book'),document.fonts.load('56px Pen'),document.fonts.load('34px Body'),$('footer img').decode()]).then(()=>drawCard())
+}
 }
 let color=0
 function ink(k,b){if(k===4){chalk.getContext('2d').clearRect(0,0,960,390);art='';return}color=k;document.querySelectorAll('.board .row button').forEach(el=>el.setAttribute('aria-pressed',el===b))}
@@ -98,11 +113,18 @@ function note(j){let keys=['Do','Re','Mi','Fa','Sol','La','Ti'];tone([262,294,33
 function flip(n){page=(page+n+4)%4;$('#album').innerHTML='<img class=photo alt="Illustrated school memory" src="'+['school','scene0','scene1','scene2'][page]+'.webp"><div class=label>'+['The day we walked in together','The desk where we became friends','One more turn before the bell','Our very first rehearsal'][page]+'</div><small>'+(page+1)+' of 4</small>';tone(420,0,.2)}
 function reveal(){if(m.classList.contains('opened'))return;m.classList.add('opened');tune([392,523,659,784]);timer=setTimeout(()=>{go(7);party()},reduced?0:1480)}
 let frame='#183c58',pic=new Image();pic.onload=()=>drawCard()
-function drawCard(f){if(current!==9)return;if(f)frame=f;document.querySelectorAll('[data-frame]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.frame===frame));if(!pic.src)pic.src='school.webp';let c=$('#card'),x=c.getContext('2d');x.fillStyle=frame;x.fillRect(0,0,960,840);x.fillStyle='#fff6de';x.fillRect(24,24,912,792);if(pic.naturalWidth)x.drawImage(pic,44,44,872,485);x.textAlign='center';x.fillStyle=frame;x.font='80px Book';x.fillText('Crescendo 2027',480,145);x.font='56px Pen';x.fillText(($('input').value.trim()||'I')+' ♥ Oxford',480,624,850);x.font='34px Body';x.fillText('Oxford School & College · 3 January 2027',480,698);const logo=document.querySelector('footer img'),credit='Invitation by Shubhavele.life';x.font='32px Book';if(logo.naturalWidth&&logo.naturalHeight){const scale=Math.min(55/logo.naturalHeight,60/logo.naturalWidth),lw=logo.naturalWidth*scale,lh=logo.naturalHeight*scale,gap=20,tw=x.measureText(credit).width,left=(960-lw-gap-tw)/2;x.drawImage(logo,left,755-lh/2,lw,lh);x.textAlign='left';x.fillText(credit,left+lw+gap,768)}else{x.textAlign='center';x.fillText(credit,480,768)}}
+function drawCard(f){if(current!==9)return;if(f)frame=f;document.querySelectorAll('[data-frame]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.frame===frame));if(!pic.src)pic.src='school.webp';let c=$('#card'),x=c.getContext('2d');x.fillStyle=frame;x.fillRect(0,0,960,840);x.fillStyle='#fff6de';x.fillRect(24,24,912,792);if(pic.naturalWidth)x.drawImage(pic,44,44,872,485);x.textAlign='center';x.fillStyle=frame;x.font='80px Book';x.fillText('Crescendo 2027',480,145);x.font='56px Pen';x.fillText(($('input').value.trim()||'I')+' ♥ Oxford',480,624,850);x.font='34px Body';x.fillText('Oxford School & College · 3 January 2027',480,698);const logo=document.querySelector('footer img');x.font='32px Book'
+ const credit='Invitation by Shubhavele.life'
+ const width=x.measureText(credit).width
+ const icon=49,gap=20
+ const left=(c.width-icon-gap-width)/2
+ if(logo.naturalWidth)x.drawImage(logo,left,727,icon,55)
+ x.textAlign='left'
+ x.fillText(credit,left+icon+gap,766)}
 async function makePNG(){
  const c=$('#card')
  if(!pic.src)pic.src='school.webp'
- await Promise.all([pic.decode(),document.fonts.ready,document.querySelector('footer img').decode()])
+ await Promise.all([pic.decode(),document.fonts.ready,$('footer img').decode()])
  if(!c?.isConnected)return
  drawCard()
  return new Promise(resolve=>c.toBlob(resolve,'image/png'))
@@ -142,7 +164,7 @@ function restart(){color=0;frame="#183c58";found.clear();art='';seq=[];page=0;go
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
  const v=b.dataset
- if('go'in v)go(v.directInvite==='1'?6:Number(v.go),v.directInvite==='1')
+ if('go'in v){if(v.directInvite==='1')directInvite();else go(Number(v.go))}
  else if('flip'in v)flip(Number(v.flip))
  else if('ink'in v)ink(Number(v.ink),b)
  else if('note'in v)note(Number(v.note))
