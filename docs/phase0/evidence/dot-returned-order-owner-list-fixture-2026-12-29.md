@@ -1,0 +1,11 @@
+# Existing returned-order saved-list fixture correction — 29 Dec 2026
+
+Controller assigned exact test/evidence-only reservation #111 comment 8185636467, base 14e1ce9eef7e1052e9ccfdf455a4bd7ac170788d. Existing legacy test blob c5ebe8ec6dee462c3b099a837af3fab13c95b585 and canonical Studio on original #555 base ec095cae blob 00ffdc73. Historical held #356 untouched; no product source, shared backend, route, auth control or existing candidate altered.
+
+## Demonstrated mismatch
+Independent corrected #555 run #560 passed focused team 5/5 and ordinary checkout/provider 32/32, but existing returned-order suite 11/12: click at line 108 waits for `Another saved invitation`. Independent verification-only #563 exact original base ec095caede920ba176473cfb2b6ed23ce35880e5 [run 52521292096](https://github.com/Spidy092/shubhavele/actions/runs/52521292096), job 162491102416, reproduced exact same click timeout: focused 0/1, unchanged full baseline 11/12. Offline 52521291926 success. Raw original failures retained; verification-only drafts never merge.
+
+The baseline and #555 candidate `loadInvites` function is byte-identical, 3,621 characters; it sends exact verified owner context and requires `data.ownerId===owner`. The original fixture supplied only `{invitations:[invitation,sibling]}` without owner receipt. Correctly rejected by existing scope guard. No demonstrated new product defect. The fixture now supplies the actual fictional signed-in owner's ID, verifies the outgoing context header, and retains all previous shortcut, focus, payment, readback and switch assertions. One additional wrong-owner receipt scenario supplies the same fictional list with an unrelated owner identifier and requires sibling never appear or be requested. No real account/record, payment, provider call, deployment or publication.
+
+## Verification
+Locked repository dependencies, exact current compiled local apex-primary Astro build, pinned Chromium; run `npx --no-install playwright test tests/studio-return-publishing-shortcut.spec.ts --project=chromium --workers=1`. Expected 13 cases; original owner switch should pass with the corrected fixture and independent wrong-owner case should deny. Exact current candidate independent native rerun pending; no invented pass, no formal acceptance.
