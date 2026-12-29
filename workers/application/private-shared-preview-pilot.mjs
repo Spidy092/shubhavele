@@ -48,13 +48,20 @@ async function exactUser(db,binding){
  const row=await db.prepare('SELECT id,email,emailVerified FROM user WHERE id=?').bind(binding.subject).first();
  return row?.id===binding.subject&&row.email===binding.email&&row.emailVerified===1;
 }
+// Scoped catalogue readiness only; no lookup for a signed-out/unlisted actor.
+export async function privateSharedPreviewPilotIssuanceReady(env,identity){
+ const cfg=configured(env);
+ if(!cfg||env.SHARED_PREVIEW_POLICY!==undefined||env.PRIVATE_SHARED_PREVIEW_PILOT_ENABLED!=='true'||
+  !verified(identity)||!cfg.issuers.has(identity.id))return false;
+ try{return await exactUser(env.DB,{subject:identity.id,email:identity.email})}catch{return false}
+}
 // Returns input for subsequent atomic INSERT, never writes. Recheck every
 // returned subject/email/verified pair in the same write as quota reservation.
 // Caller must enforce exact row ownership, same-origin, actual native identity,
 // raw+marked dual replay before write and serial slot/recipient-union policy.
 export async function preparePrivateSharedPreviewPilotGrant(env,identity,{invitationId,rawKey,memberEmails}={}){
  const cfg=configured(env),keys=privateSharedPreviewPilotKeys(rawKey);
- if(!cfg||env.PRIVATE_SHARED_PREVIEW_PILOT_ENABLED!=='true'||!verified(identity)||!cfg.issuers.has(identity.id)||
+ if(!cfg||env.SHARED_PREVIEW_POLICY!==undefined||env.PRIVATE_SHARED_PREVIEW_PILOT_ENABLED!=='true'||!verified(identity)||!cfg.issuers.has(identity.id)||
   !keys||typeof invitationId!=='string'||!invitationId||!Array.isArray(memberEmails)||memberEmails.length>3)return null;
  const emails=memberEmails.map(x=>typeof x==='string'?x.trim().toLowerCase():'');
  if(!emails.every(email)||new Set(emails).size!==emails.length||emails.includes(identity.email)||
