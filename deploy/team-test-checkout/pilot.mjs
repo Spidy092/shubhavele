@@ -52,7 +52,11 @@ export function createTeamTestCheckoutPilot(config,{providerFetcher,keySource}={
     if(!read&&request.headers.get('origin')!==mapped.APP_ORIGIN)return deny();
     if(teamTestAuthRoute(request)||teamTestAppRoute(request))return secure(await app.fetch(request,mapped,ctx),request.method);
     if(read&&p.pathname==='/')return secure(Response.redirect(mapped.APP_ORIGIN+'/app/',302),request.method);
-    if(read&&staticPath(p.pathname))return secure(await env.TEAM_TEST_STATIC.fetch(request),request.method);
+    if(read&&staticPath(p.pathname)){
+      const headers=new Headers(request.headers);
+      headers.delete('cf-access-jwt-assertion');headers.delete('cookie');headers.delete('authorization');
+      return secure(await env.TEAM_TEST_STATIC.fetch(new Request(request,{headers,redirect:'manual'})),request.method);
+    }
     return deny();
    }catch{return deny()}
   }
