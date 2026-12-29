@@ -1,0 +1,55 @@
+name: Controller workerd-local 550 corrected verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-550-corrected-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "cab8b8235d7a291fb8459be631eccfc8d81615a8"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-workerd-local-verification-550-corrected.yml"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:tools/rehearsal/razorpay-standard-checkout-local-mount.mjs)" = "ca7c51d475977a960031211d297d3b621454464e"
+          test "$(git rev-parse HEAD:tools/rehearsal/razorpay-standard-checkout-local-worker.mjs)" = "fcca780fa56d0cdb2f7455d39cfef4573ee31dee"
+          test "$(git rev-parse HEAD:tests/razorpay-standard-checkout-local-mount.test.mjs)" = "e2459ec54979917c5a3d5bfe4f5751905a40d5fa"
+          test "$(git rev-parse HEAD:public/app/studio.js)" = "00ffdc73847baad5b1334bbd7af289aecc6e7097"
+          test "$(git rev-parse HEAD:public/app/razorpay-test-checkout.js)" = "004d7798abc967ad7ff2e6b8fd3ba5700bff8cb7"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "94f2944ee192d5aae820642ce284f8613358090c"
+          test "$(git rev-parse HEAD:workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git rev-parse HEAD:workers/application/payments.mjs)" = "246e7d2d2ba0a3321148ef90255d5954a54b4451"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/razorpay-test/0001.sql)" = "fb055467b4d8815c99686dace65a164626469806"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/application/migrations/0003_payments.sql)" = "fa122d71690a9a498d3c49a7abd9436dcc6968a1"
+          test "$(git rev-parse HEAD:workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0005_hosting.sql)" = "80af4d63da8fd79bae6e3883033904bc572ac1b7"
+          test "$(git rev-parse HEAD:workers/application/migrations/0006_commerce.sql)" = "1f4575f2e275943ea0faa5d29a8ca42b2ac20847"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-test-transport.mjs)" = "7d7f170a848cfd72ac4ba084363c7ee937f575b7"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-test-observation.mjs)" = "4ef8a7474b91fae125f656f0581c1a6c0b2b2109"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-checkout-signature.mjs)" = "8e7002a6257e10d6dfb219adfd7c358b9e309fe7"
+          test "$(git rev-parse HEAD:docs/phase0/evidence/dot-razorpay-standard-checkout-local-mount-2026-12-29.md)" = "d65058f9e0d63a5fb2891f1716b4d84654ce5626"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Execute exact synthetic local mount test only
+        run: node --test tests/razorpay-standard-checkout-local-mount.test.mjs
