@@ -72,3 +72,23 @@ export function validTeamTestPaymentContext(env,context,ownerId){
   c.drafts===env.DRAFTS&&c.live===env.PUBLISHED_HTML&&c.assets===env.PUBLIC_ASSETS&&
   (ownerId===undefined||ownerId===c.subject));
 }
+
+const uuid='[a-f0-9-]{36}',order='shv_[a-f0-9]{32}';
+const invitation=new RegExp('^/api/invitations/'+uuid+'$');
+const orderList=new RegExp('^/api/invitations/'+uuid+'/orders$');
+const publication=new RegExp('^/api/invitations/'+uuid+'/publication$');
+const orderStatus=new RegExp('^/api/orders/'+order+'$');
+const verifyOrder=new RegExp('^/api/orders/'+order+'/verify-razorpay$');
+const preview=new RegExp('^/preview/'+uuid+'(?:/checkout/'+order+')?/?$');
+const read=method=>method==='GET'||method==='HEAD';
+export function teamTestAuthRoute(request){
+ const p=new URL(request.url).pathname,m=request.method;
+ return (m==='GET'&&['/api/auth/capabilities','/api/auth/get-session'].includes(p))||
+  (m==='POST'&&['/api/auth/sign-in/email','/api/auth/sign-out'].includes(p));
+}
+export function teamTestAppRoute(request){
+ const p=new URL(request.url).pathname,m=request.method;
+ return (read(m)&&(['/api/templates','/api/invitations'].includes(p)||invitation.test(p)||orderList.test(p)||publication.test(p)||orderStatus.test(p)||preview.test(p)))||
+  (m==='POST'&&(['/api/invitations','/api/invitations/claim-local','/api/invitations/create-intent'].includes(p)||orderList.test(p)||orderStatus.test(p)||verifyOrder.test(p)))||
+  (m==='PUT'&&invitation.test(p));
+}
