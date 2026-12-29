@@ -1,0 +1,86 @@
+name: Controller native-local verification only 564 corrected return fixture
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/native-local-564-return-fixture-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          node --version
+          test "$(git hash-object 'public/app/studio.js')" = '00ffdc73847baad5b1334bbd7af289aecc6e7097'
+          test "$(git hash-object 'tests/studio-return-publishing-shortcut.spec.ts')" = 'd0bf2d4244bcfa3474f90bb98defe21ad28380ee'
+          test "$(git hash-object 'playwright.config.ts')" = '0d5394a7442b01760940aba577f3abc80e46787b'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '11b39107850e47b1b76f49031991f0575ecd19ce'
+          test "$(git hash-object 'workers/shared/invitation-themes.mjs')" = '9d7db1a86366d849b96f08abd22a74b9cab65664'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'LOCAL_CHROMIUM=%s\nPLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build exact candidate local fixture no publish
+        id: build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Exact candidate corrected 13-case regression
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npx --no-install playwright test tests/studio-return-publishing-shortcut.spec.ts --project=chromium --workers=1
+      - name: Checkout exact current main separately
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/checkout@v4
+        with:
+          ref: '0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca'
+          path: current-main
+          persist-credentials: false
+      - name: Combined exact main Studio plus untouched corrected test fixture
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: current-main
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          test "$(git rev-parse HEAD)" = '0b7d1bbdaf34c2860f043ea1fa56df89a053b8ca'
+          cp ../tests/studio-return-publishing-shortcut.spec.ts tests/studio-return-publishing-shortcut.spec.ts
+          test "$(git hash-object 'public/app/studio.js')" = '1da42a71646cd40d0b681b3d3ac008c778c2b0f0'
+          test "$(git hash-object 'tests/studio-return-publishing-shortcut.spec.ts')" = 'd0bf2d4244bcfa3474f90bb98defe21ad28380ee'
+          test "$(git hash-object 'playwright.config.ts')" = '0d5394a7442b01760940aba577f3abc80e46787b'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '11b39107850e47b1b76f49031991f0575ecd19ce'
+          test "$(git hash-object 'workers/shared/invitation-themes.mjs')" = '9d7db1a86366d849b96f08abd22a74b9cab65664'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          git diff --stat
+          npm ci
+          npm run build
+          npx --no-install playwright test tests/studio-return-publishing-shortcut.spec.ts --project=chromium --workers=1
