@@ -67,7 +67,7 @@ test('actual isolated hosted team TEST application binds both identities and cap
  const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const outbound=[];
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
-  {name:'team',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,outboundService:'deny-egress',
+  {name:'team',routes:[host+'/*'],compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,outboundService:'deny-egress',
    d1Databases:{TEAM_TEST_DB:'team-db'},r2Buckets:{TEAM_TEST_DRAFTS:'team-drafts',TEAM_TEST_PUBLISHED_HTML:'team-live',TEAM_TEST_PUBLIC_ASSETS:'team-assets'},
    serviceBindings:{TEAM_TEST_STATIC(){return new Response('fictional isolated static shell')}}},
   {name:'deny-egress',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(request,env){return env.DENY.fetch(request)}}',serviceBindings:{DENY(){outbound.push(1);return new Response(null,{status:502})}}}
