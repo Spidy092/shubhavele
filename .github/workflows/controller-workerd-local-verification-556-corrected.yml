@@ -1,0 +1,72 @@
+name: Controller workerd-local 556 corrected team TEST verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-556-corrected-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        id: pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "01213f975e621de2a7825e55809753d55b4e71f2"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-workerd-local-verification-556-corrected.yml"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/pilot.mjs)" = "697fb362bcac65adf8f599f2c70b4fea98933f5a"
+          test "$(git rev-parse HEAD:docs/phase0/evidence/dot-team-test-checkout-2026-12-29.md)" = "c6441122b196b141b102c375e8cbdd7660c9ba14"
+          test "$(git rev-parse HEAD:tests/team-test-checkout.workerd.test.mjs)" = "4a19dd5c67bcdd85b98ca07ba1294875a296da02"
+          test "$(git rev-parse HEAD:workers/application/hosting-offer.mjs)" = "56c276b5caaf5b3b50c0289ead3d754fc8160ef6"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "6022cb9331226a03093102c705520f238f7cc85a"
+          test "$(git rev-parse HEAD:workers/application/payments.mjs)" = "7debe41ae38c2a576a89b7cb8ad7664fb654ae6c"
+          test "$(git rev-parse HEAD:workers/application/team-test-payment-authority.mjs)" = "ed5d05881d3e01e0cf29a76519e0c00492048ca0"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:tools/rehearsal/razorpay-standard-checkout-local-mount.mjs)" = "099bcfe87c7f019b08185fa7d2a05eb3e62881c6"
+          test "$(git rev-parse HEAD:tools/rehearsal/razorpay-standard-checkout-local-worker.mjs)" = "fcca780fa56d0cdb2f7455d39cfef4573ee31dee"
+          test "$(git rev-parse HEAD:tests/razorpay-standard-checkout-local-mount.test.mjs)" = "bcba8b102af86168f33ed4209058ceab0dab9e9b"
+          test "$(git rev-parse HEAD:public/app/studio.js)" = "00ffdc73847baad5b1334bbd7af289aecc6e7097"
+          test "$(git rev-parse HEAD:public/app/razorpay-test-checkout.js)" = "004d7798abc967ad7ff2e6b8fd3ba5700bff8cb7"
+          test "$(git rev-parse HEAD:workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/razorpay-test/0001.sql)" = "fb055467b4d8815c99686dace65a164626469806"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/application/migrations/0003_payments.sql)" = "fa122d71690a9a498d3c49a7abd9436dcc6968a1"
+          test "$(git rev-parse HEAD:workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0005_hosting.sql)" = "80af4d63da8fd79bae6e3883033904bc572ac1b7"
+          test "$(git rev-parse HEAD:workers/application/migrations/0006_commerce.sql)" = "1f4575f2e275943ea0faa5d29a8ca42b2ac20847"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-test-transport.mjs)" = "7d7f170a848cfd72ac4ba084363c7ee937f575b7"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-test-observation.mjs)" = "4ef8a7474b91fae125f656f0581c1a6c0b2b2109"
+          test "$(git rev-parse HEAD:workers/application/providers/razorpay-checkout-signature.mjs)" = "8e7002a6257e10d6dfb219adfd7c358b9e309fe7"
+          test "$(git rev-parse HEAD:tests/razorpay-customer-route.workerd.test.mjs)" = "6b7ae57bc9da01bfa9e4314b8f41f287f1c7d4d2"
+          test "$(git rev-parse HEAD:tests/razorpay-funded-initial-publication.workerd.test.mjs)" = "b6b4390ed3ed3900b707f0b1fa64bc0a8b8bd199"
+          test "$(git rev-parse HEAD:tests/hosting-offer.test.mjs)" = "b9ecbacc02909e2f2283ce7cc817735a811c2fb6"
+          test "$(git rev-parse HEAD:tests/razorpay-test-checkout-quote.test.mjs)" = "00ec63f28d04670c6398558126e3b08ce9f17df6"
+          test "$(git rev-parse HEAD:tests/payment-sandbox.test.mjs)" = "8ab153e7cb7db4c7ea8bd8f1498d7909bf0cf954"
+          test "$(git rev-parse HEAD:workers/application/auth.mjs)" = "f67b22e64775b347aa7fc4fb5554cc4b5be92787"
+          test "$(git rev-parse HEAD:workers/application/auth-security.mjs)" = "69d5369111cc6fbe22873cb3b8134f8c7f92dbf0"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+          openssl version
+      - name: Install existing locked dependencies
+        id: deps
+        run: npm ci
+      - name: Exact team TEST and legacy local native regressions
+        run: node --test tests/team-test-checkout.workerd.test.mjs tests/razorpay-customer-route.workerd.test.mjs tests/razorpay-funded-initial-publication.workerd.test.mjs
+      - name: Exact quote, legacy provider and local mount checks
+        if: (success() || failure()) && steps.pins.conclusion == 'success' && steps.deps.conclusion == 'success'
+        run: node --test tests/hosting-offer.test.mjs tests/razorpay-test-checkout-quote.test.mjs tests/payment-sandbox.test.mjs tests/razorpay-standard-checkout-local-mount.test.mjs
