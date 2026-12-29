@@ -17,13 +17,16 @@ const rzScript='window.Razorpay=class {constructor(options){window.rzOptions=opt
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2'};
 const draft={...emptyInvitation('classic-ivory'),title:'Fictional invitation',celebrants:'Synthetic A & B'};
 const row={id:invite,title:draft.title,version:1,draft};
+const secondOwner='fictional-second-owner',secondInvite='fictional-second-invitation';
+const secondDraft={...draft,title:'Second fictional invitation'};
+const secondRow={id:secondInvite,title:secondDraft.title,version:1,draft:secondDraft};
 const receiptText='TEST capture verified. No real charge. Public invitation is unavailable.';
 let browser;
 test.before(async()=>{assert.ok(process.env.LOCAL_CHROMIUM);browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});});
 test.after(async()=>await browser?.close());
-async function fixture(t,{marker=true,initialOrder=null,publication={state:'not-published',entitled:false,url:null,publicPath:null},signedIn=true,returned=false}={}){
+async function fixture(t,{marker=true,initialOrder=null,publication={state:'not-published',entitled:false,url:null,publicPath:null},signedIn=true,returned=false,createdOrder=active}={}){
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());
- let order=initialOrder,loggedIn=signedIn;
+ let order=initialOrder,loggedIn=signedIn,currentOwner=owner,currentPublication=publication,catalogueOverride=null,releaseCatalogue;
  const mutations=[],unexpected=[],errors=[],sdk=[],catalogue=[];
  await ctx.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
@@ -34,22 +37,31 @@ async function fixture(t,{marker=true,initialOrder=null,publication={state:'not-
   if(p.startsWith('/api/')){
    if(method==='GET'){
     if(p==='/api/auth/capabilities')return json({password:true,google:false});
-    if(p==='/api/auth/get-session')return json({user:loggedIn?{id:owner,email:'fictional@example.invalid',emailVerified:true}:null});
+    if(p==='/api/auth/get-session')return json({user:loggedIn?{id:currentOwner,email:'fictional@example.invalid',emailVerified:true}:null});
     if(p==='/api/auth/operator-capabilities'||p==='/api/save-date/capabilities')return json({},404);
     if(p==='/api/templates'){
      catalogue.push(loggedIn);
+     const override=catalogueOverride;
+     if(override==='pending'){await new Promise(resolve=>{releaseCatalogue=resolve;});}
+     const current=catalogueOverride;
+     if(current==='503')return json({},503);
+     if(current==='204')return route.fulfill({status:204});
+     if(current==='empty')return json({});
+     if(current==='ordinary')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:true,paymentCheckEnabled:true,sandboxPrice:price,hostingOffer:offer,sharedPreviewsEnabled:true});
+     if(current==='team')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:true,paymentCheckEnabled:true,sandboxPrice:price,hostingOffer:offer,sharedPreviewsEnabled:true,teamTestCheckoutOnly:true});
      return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:loggedIn,paymentCheckEnabled:loggedIn,sandboxPrice:loggedIn?price:null,hostingOffer:loggedIn?offer:null,sharedPreviewsEnabled:true,...(loggedIn&&marker!==null?{teamTestCheckoutOnly:marker}:{})});
     }
-    if(p==='/api/invitations'&&loggedIn)return json({ownerId:owner,invitations:[row]});
-    if(p==='/api/invitations/'+invite&&loggedIn)return json({invitation:row});
-    if(p==='/api/invitations/'+invite+'/publication'&&loggedIn)return json(publication);
-    if(p==='/api/invitations/'+invite+'/orders'&&loggedIn)return json({order});
-    if(p==='/api/invitations/'+invite+'/previews'&&loggedIn)return json({previews:[]});
+    const selected=currentOwner===owner?row:secondRow;
+    if(p==='/api/invitations'&&loggedIn)return json({ownerId:currentOwner,invitations:[selected]});
+    if(p==='/api/invitations/'+selected.id&&loggedIn)return json({invitation:selected});
+    if(p==='/api/invitations/'+selected.id+'/publication'&&loggedIn)return json(currentPublication);
+    if(p==='/api/invitations/'+selected.id+'/orders'&&loggedIn)return json({order});
+    if(p==='/api/invitations/'+selected.id+'/previews'&&loggedIn)return json({previews:[]});
     if(p==='/api/orders/'+appId&&loggedIn&&order)return json(order);
    }
    if(method==='POST'&&p==='/api/auth/sign-in/email'){loggedIn=true;return json({user:{id:owner}});}
    if(method==='POST'&&p==='/api/invitations/'+invite+'/orders'&&loggedIn){
-    mutations.push(['order',req.postDataJSON()]);order=active;return json(order);
+    mutations.push(['order',req.postDataJSON()]);order=createdOrder;return json(order);
    }
    if(method==='POST'&&p==='/api/orders/'+appId+'/verify-razorpay'&&loggedIn){
     mutations.push(['verify',req.postDataJSON()]);order=paid;return json(order);
@@ -69,7 +81,9 @@ async function fixture(t,{marker=true,initialOrder=null,publication={state:'not-
  }
  if(!returned)await page.getByRole('button',{name:'Fictional invitation',exact:true}).click();
  await expect(page.locator('#draft-form [name=title]')).toHaveValue(draft.title);
- return {page,mutations,unexpected,errors,sdk,catalogue};
+ return {page,mutations,unexpected,errors,sdk,catalogue,
+  changeAccount(){currentOwner=secondOwner;order={...paid,orderId:'shv_'+'c'.repeat(32),invitationId:secondInvite};currentPublication={state:'live',entitled:true,url:'/i/fictional-second-public/',qrAvailable:true};catalogueOverride='pending';},
+  catalogueResponse(value){catalogueOverride=value;releaseCatalogue?.();releaseCatalogue=null;}};
 }
 async function assertTeam(f){
  const p=f.page;
@@ -126,4 +140,50 @@ test('non-team ordinary paid, absent or non-boolean feature retains existing pub
   await expect(f.page.locator('#private-preview')).toBeVisible();
   assert.deepEqual(f.sdk,[]);assert.deepEqual(f.mutations,[]);finish(f);
  }
+});
+
+async function assertHeld(f){
+ const p=f.page;
+ await expect(p.locator('#publishing-heading')).toHaveText('Checkout status unavailable');
+ await expect(p.locator('#publication-status')).toHaveText(/availability could not be confirmed/);
+ for(const id of ['#checkout','#refresh-payment','#publish','#refresh-publication','#share-preview','#review-publication-correction','#returned-publishing-summary'])await expect(p.locator(id)).toBeHidden();
+ await expect(p.locator('#publication-link [data-action=copy]')).toHaveCount(0);
+ await expect(p.locator('#publication-link a[href*="/qr"]')).toHaveCount(0);
+ await expect(p.locator('#private-preview')).toBeVisible();
+}
+
+test('same browser account transition and delayed 503/204/empty catalogue cannot reuse previous ordinary capabilities',{timeout:60000},async t=>{
+ const f=await fixture(t,{marker:false,initialOrder:{...paid,entitled:true,entitlementOrderId:appId},publication:{state:'live',entitled:true,url:'/i/fictional-public-id/',qrAvailable:true}});
+ const p=f.page;await expect(p.locator('#publish')).toBeVisible();await expect(p.locator('#share-preview')).toBeVisible();
+ f.changeAccount();await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect.poll(()=>f.catalogue.length).toBe(2);
+ await expect(p.locator('#editor')).toBeHidden();
+ f.catalogueResponse('503');
+ await p.getByRole('button',{name:secondDraft.title,exact:true}).click();
+ await expect(p.locator('#draft-form [name=title]')).toHaveValue(secondDraft.title);
+ await assertHeld(f);
+ for(const failed of ['204','empty']){
+  const next=f.catalogue.length+1;f.catalogueResponse(failed);
+  await p.locator('#catalogue-retry').click();await expect.poll(()=>f.catalogue.length).toBe(next);
+  await expect(p.locator('#catalogue-retry')).toBeEnabled();await assertHeld(f);
+ }
+ // A verified valid response for the new account reopens only the team test view.
+ f.catalogueResponse('team');await p.locator('#catalogue-retry').click();
+ await expect(p.locator('#payment-status')).toHaveText(receiptText);await assertTeam(f);
+ // Same established team context must not accept a missing marker as normal public authority.
+ f.catalogueResponse('ordinary');await p.evaluate(()=>document.getElementById('catalogue-retry').click());
+ await expect(p.locator('#catalogue-retry')).toBeVisible();await assertHeld(f);
+ assert.deepEqual(f.sdk,[]);assert.deepEqual(f.mutations,[]);finish(f);
+});
+
+test('team refuses wrong provider rather than launching Cashfree or confirming capture',{timeout:60000},async t=>{
+ const wrong={...paid,paymentProvider:'cashfree_sandbox',paymentMode:'sandbox',paymentSessionId:'fictional-wrong-session'};
+ const f=await fixture(t,{initialOrder:wrong});
+ await expect(f.page.locator('#payment-status')).toHaveText('TEST payment status is not confirmed. Check the same order before trying again.');
+ await assertTeam(f);assert.deepEqual(f.sdk,[]);assert.deepEqual(f.mutations,[]);finish(f);
+ const created=await fixture(t,{createdOrder:{...wrong,status:'active'}}),p=created.page;
+ await p.locator('#checkout [name=customerPhone]').fill('9999999999');await p.locator('#hosting-plan').selectOption(offer.key);
+ await p.locator('#checkout button').click();
+ await expect(p.locator('#studio-status')).toHaveText('Checkout isn’t ready. Check payment status before trying to pay.');
+ await assertTeam(created);assert.deepEqual(created.sdk,[]);assert.deepEqual(created.mutations,[['order',{customerPhone:'9999999999',hostingOfferKey:offer.key}]]);finish(created);
 });
