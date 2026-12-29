@@ -1,0 +1,94 @@
+name: Independent exact old live upload and preview port 3bb3240b
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/old-live-upload-preview-port-qa-3bb3240b-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      WRANGLER_SEND_METRICS: 'false'
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact two-file old port and test pins, no cloud credentials
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "3bb3240ba373e4758b27d9c7a68030fd0c9577df"
+          test "$(git rev-parse HEAD^^^)" = "25275fd7e77b49602d485130af3e35a75db5aaf9"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-old-live-upload-preview-port-qa-3bb3240b.yml"
+          test "$(git diff --name-only HEAD^^^ HEAD^ | paste -sd ' ')" = "workers/application/index.mjs workers/application/private-draft-upload-pilot.mjs"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "a7ca7f40912ea334438631812489b480abb6c161"
+          test "$(git rev-parse HEAD:workers/application/private-draft-upload-pilot.mjs)" = "695eed72dc464119eddf83fda296f8a684a6161f"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "b23af6da2293eaac81fc699497a28b2ac400977e"
+          test "$(git rev-parse HEAD:tests/preview-inflight-revocation.workerd.test.mjs)" = "8daacdade531b734f3a0935a2f815821b332a25e"
+          test "$(git rev-parse HEAD:tests/application.test.mjs)" = "0c5324240ccf4ffa986ba45a39609226f3abcdc0"
+          test "$(git rev-parse HEAD:tests/owner-media-replacement.workerd.test.mjs)" = "bbaf3625179bf6baa9453459a4d1d578ad18cebc"
+          test "$(git rev-parse HEAD:tests/owner-upload-final-slot.workerd.test.mjs)" = "6061c388aceff9a94d9d11299ce318822a9aeab5"
+          test "$(git rev-parse HEAD:tests/preview-sibling-revocation.workerd.test.mjs)" = "ae4ad5ffd7056c87a1446a3fcd5bd73325366b03"
+          test "$(git rev-parse HEAD:ops/cloudflare/native-admin/generate-admin-refresh.test.mjs)" = "e0dfc06e3f3b0bbee3772e277bf71876155f1765"
+          test "$(git rev-parse HEAD:ops/cloudflare/native-admin/generate-admin-refresh.mjs)" = "bf36f48df8624e6e2079fc284a792b6a310edfe6"
+          test "$(git rev-parse 79a35976835a5285da75b728107cf21052211664:tests/private-draft-upload-pilot.test.mjs)" = "3c1b3ab5ea1209234a993e52d8a3c9ef90e38365"
+          test "$(git rev-parse 79a35976835a5285da75b728107cf21052211664:tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential variable name $key"; exit 1; }; done
+          node --version
+          git rev-parse HEAD HEAD^ HEAD^^^
+      - name: Locked source dependency install
+        run: npm ci
+      - name: Existing native tests on actual mounted preview hunk, no overlay
+        env:
+          SHUBHAVELE_WAVE2_PREVIEW_UNWIRED: '1'
+        run: |
+          node --test --test-concurrency=1 tests/preview-inflight-revocation.workerd.test.mjs tests/preview-sibling-revocation.workerd.test.mjs tests/owner-media-replacement.workerd.test.mjs tests/owner-upload-final-slot.workerd.test.mjs tests/application.test.mjs
+      - name: Exact two reviewed upload test overlays only
+        run: |
+          test ! -e tests/private-draft-upload-pilot.test.mjs
+          test ! -e tests/private-draft-upload-pilot.workerd.test.mjs
+          git show 79a35976835a5285da75b728107cf21052211664:tests/private-draft-upload-pilot.test.mjs > tests/private-draft-upload-pilot.test.mjs
+          git show 79a35976835a5285da75b728107cf21052211664:tests/private-draft-upload-pilot.workerd.test.mjs > tests/private-draft-upload-pilot.workerd.test.mjs
+          test "$(git hash-object tests/private-draft-upload-pilot.test.mjs)" = "3c1b3ab5ea1209234a993e52d8a3c9ef90e38365"
+          test "$(git hash-object tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
+          git diff --exit-code
+          node --test --test-concurrency=1 tests/private-draft-upload-pilot.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs
+      - name: Existing 22-binding generator tests then scrubbed dry-run only
+        run: |
+          node --test ops/cloudflare/native-admin/generate-admin-refresh.test.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const dir=path.join(process.env.RUNNER_TEMP,'old-port-fictional');
+          fs.mkdirSync(dir,{mode:0o700});
+          const account='a'.repeat(32),database='00000000-0000-4000-8000-000000000001',version='a85d20db-0000-4000-8000-000000000002';
+          const vars={APP_ENV:'production',APP_ORIGIN:'https://shubhavele.life',APP_PRIMARY_HOST_TARGET:'apex-primary',AUTH_PRODUCTION_APPROVED:'true',OPERATOR_TOTP_ENABLED:'true',OPERATOR_TOTP_OWNER_ID:'fixture-owner',OPERATOR_MFA_MODE:'native-owner',SUPER_ADMIN_ENABLED:'true',OPERATOR_PRICING_UI_ENABLED:'true',NATIVE_SUPPORT_CASE_ENABLED:'true',NATIVE_TEMPLATE_REVIEW_ENABLED:'true',GOOGLE_CLIENT_ID:'fixture-google',AUTH_FROM:'fixture@example.invalid'};
+          const bindings=[...Object.entries(vars).map(([name,text])=>({name,type:'plain_text',text})),...['GOOGLE_CLIENT_SECRET','AUTH_EMAIL_OUTBOX_KEY','BETTER_AUTH_SECRET','RESEND_API_KEY'].map(name=>({name,type:'secret_text'})),{name:'OPERATOR_ACCESS',type:'service',service:'shubhavele-live-operator-access',environment:'production'},{name:'DB',type:'d1',database_id:database,id:database},...['DRAFTS','PUBLIC_ASSETS','PUBLISHED_HTML'].map(name=>({name,type:'r2_bucket',bucket_name:'fixture-'+name.toLowerCase().replaceAll('_','-')}))];
+          const fresh={id:version,resources:{bindings,script_runtime:{compatibility_date:'2026-12-01',compatibility_flags:['nodejs_compat'],usage_model:'standard'}}};
+          for(const [name,value] of Object.entries({fresh,reviewed:structuredClone(fresh),target:{account_id:account,active_version_id:version,app_database_id:database,app_database_name:'shubhavele-live-app'}}))fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(value),{mode:0o600});
+          JS
+          d="$RUNNER_TEMP/old-port-fictional"
+          node ops/cloudflare/native-admin/generate-admin-refresh.mjs "$d/fresh.json" "$d/reviewed.json" "$d/target.json" "$GITHUB_WORKSPACE" "$d/generated.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const d=process.env.RUNNER_TEMP+'/old-port-fictional';
+          const c=JSON.parse(fs.readFileSync(d+'/generated.json'));
+          assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.equal(c.routes,undefined);assert.equal(c.vars.PRIVATE_DRAFT_UPLOAD_PILOT_ENABLED,undefined);assert.equal(c.vars.SHARED_PREVIEW_POLICY,undefined);assert.equal(c.d1_databases[0].database_id,'00000000-0000-4000-8000-000000000001');
+          // Make a separate fictional dry-run name/service/database inventory, never a live target.
+          c.name='fictional-old-port-dry-run';c.d1_databases[0].database_name='fictional-old-port-db';c.services[0].service='fictional-old-port-operator';
+          fs.writeFileSync(d+'/offline-only.json',JSON.stringify(c),{mode:0o600});
+          JS
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$d/offline-only.json" --outdir "$d/dry-run"
+          find "$d/dry-run" -type f -name '*.js' -exec sha256sum {} \;
