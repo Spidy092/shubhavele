@@ -111,6 +111,9 @@ test('actual isolated hosted team TEST application binds both identities and cap
  assert.equal(await counts('payment_orders'),0);assert.deepEqual(await calls(),[]);
  const inv=await json(req('/api/invitations/claim-local',{templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501971',expectedOwnerId:member.id,draft:{templateId:'naadu',title:'Fictional team TEST',celebrants:'Fictional family',sections:[{id:'note',type:'text',enabled:true,title:'Fictional note',text:'Fictional text'}]}}),201);
  const path='/api/invitations/'+inv.id;
+ const inert={state:'not-published',entitled:false,url:null,publicPath:null,pending:null,hostingExpiresAt:null,liveGeneration:null};
+ assert.deepEqual(await json(req(path+'/publication')),inert);
+ assert.equal((await req(path+'/publication',undefined,outside.cookie)).status,404);
  assert.equal((await req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:offer},outside.cookie)).status,404);
  assert.equal((await req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:offer,amountPaisa:1})).status,400);
  assert.equal((await req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:'wrong'})).status,409);
@@ -123,7 +126,7 @@ test('actual isolated hosted team TEST application binds both identities and cap
  await config({capture:true});const signed={...proof,razorpay_signature:createHmac('sha256',secret).update(proof.razorpay_order_id+'|'+proof.razorpay_payment_id).digest('hex')};
  const paid=await json(req(verify,signed));assert.equal(paid.status,'paid');assert.equal(paid.paymentMode,'test');assert.equal(paid.entitled,false);assert.equal(paid.entitlementOrderId,null);
  assert.equal(await counts('payment_captures'),1);assert.equal(await counts('entitlements'),0);assert.equal(await counts('publication_jobs'),0);assert.equal(await counts('publication_live'),0);
- const p=await json(req(path+'/publication'));assert.equal(p.state,'not-published');assert.equal(p.entitled,false);assert.equal(p.url,null);
+ assert.deepEqual(await json(req(path+'/publication')),inert);
  assert.equal((await req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:offer})).status,409);
  for(const q of [path+'/publish',path+'/unpublish',path+'/publication',path+'/previews','/api/webhooks/cashfree','/api/auth/sign-up/email'])assert.equal((await req(q,{})).status,404);
  assert.equal((await req('/i/fictional/')).status,404);assert.equal((await req('/share-preview/fictional/')).status,404);
