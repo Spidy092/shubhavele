@@ -76,7 +76,7 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
  cookie=login.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');assert.ok(cookie);
  const owner=(await json(req('/api/auth/get-session'))).user;assert.equal(owner.emailVerified,true);
  const catalogue=await json(req('/api/templates'));assert.equal(catalogue.checkoutEnabled,true);
- const inv=await json(req('/api/invitations/claim-local',{templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501971',expectedOwnerId:owner.id,draft:{templateId:'naadu',title:'Fictional mount',celebrants:'Fictional family',sections:[]}}),201);
+ const inv=await json(req('/api/invitations/claim-local',{templateId:'naadu',localDraftId:'9ccc4a33-1285-46d7-b5d6-cc1ccc501971',expectedOwnerId:owner.id,draft:{templateId:'naadu',title:'Fictional mount',celebrants:'Fictional family',sections:[{id:'note',type:'text',enabled:true,title:'Fictional note',text:'Fictional text'}]}}),201);
  const path='/api/invitations/'+inv.id;
  assert.equal((await req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:inputs.RAZORPAY_TEST_OFFER_KEY,amountPaisa:1})).status,400);
  assert.equal(posts,0);
