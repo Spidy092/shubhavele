@@ -27,10 +27,11 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = "3bb3240ba373e4758b27d9c7a68030fd0c9577df"
-          test "$(git rev-parse HEAD^^^)" = "25275fd7e77b49602d485130af3e35a75db5aaf9"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-old-live-upload-preview-port-qa-3bb3240b.yml"
-          test "$(git diff --name-only HEAD^^^ HEAD^ | paste -sd ' ')" = "workers/application/index.mjs workers/application/private-draft-upload-pilot.mjs"
+          test "$(git rev-parse HEAD^)" = "64b7ed597a5953b9de3068b09766eb08de76e7ac"
+          test "$(git rev-parse HEAD^^)" = "3bb3240ba373e4758b27d9c7a68030fd0c9577df"
+          test "$(git rev-parse HEAD^^^^)" = "25275fd7e77b49602d485130af3e35a75db5aaf9"
+          test "$(git diff --name-only HEAD^^ HEAD)" = ".github/workflows/controller-old-live-upload-preview-port-qa-3bb3240b.yml"
+          test "$(git diff --name-only HEAD^^^^ HEAD^^ | paste -sd ' ')" = "workers/application/index.mjs workers/application/private-draft-upload-pilot.mjs"
           test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(git rev-parse HEAD:workers/application/index.mjs)" = "a7ca7f40912ea334438631812489b480abb6c161"
           test "$(git rev-parse HEAD:workers/application/private-draft-upload-pilot.mjs)" = "695eed72dc464119eddf83fda296f8a684a6161f"
@@ -46,8 +47,9 @@ jobs:
           test "$(git rev-parse 79a35976835a5285da75b728107cf21052211664:tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
           for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential variable name $key"; exit 1; }; done
           node --version
-          git rev-parse HEAD HEAD^ HEAD^^^
+          git rev-parse HEAD HEAD^ HEAD^^^^
       - name: Locked source dependency install
+        id: install
         run: npm ci
       - name: Existing native tests on actual mounted preview hunk, no overlay
         env:
@@ -55,6 +57,7 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/preview-inflight-revocation.workerd.test.mjs tests/preview-sibling-revocation.workerd.test.mjs tests/owner-media-replacement.workerd.test.mjs tests/owner-upload-final-slot.workerd.test.mjs tests/application.test.mjs
       - name: Exact two reviewed upload test overlays only
+        if: always() && steps.install.outcome == 'success'
         run: |
           test ! -e tests/private-draft-upload-pilot.test.mjs
           test ! -e tests/private-draft-upload-pilot.workerd.test.mjs
@@ -65,6 +68,7 @@ jobs:
           git diff --exit-code
           node --test --test-concurrency=1 tests/private-draft-upload-pilot.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs
       - name: Existing 22-binding generator tests then scrubbed dry-run only
+        if: always() && steps.install.outcome == 'success'
         run: |
           node --test ops/cloudflare/native-admin/generate-admin-refresh.test.mjs
           node --input-type=module <<'JS'
@@ -92,3 +96,19 @@ jobs:
           JS
           ./node_modules/.bin/wrangler deploy --dry-run --config "$d/offline-only.json" --outdir "$d/dry-run"
           find "$d/dry-run" -type f -name '*.js' -exec sha256sum {} \;
+      - name: Diagnose previously failing exact baseline fixture only
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/old-source-baseline" 25275fd7e77b49602d485130af3e35a75db5aaf9
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/old-source-baseline/node_modules"
+          cd "$RUNNER_TEMP/old-source-baseline"
+          test "$(git hash-object tests/application.test.mjs)" = "0c5324240ccf4ffa986ba45a39609226f3abcdc0"
+          set +e
+          node --test --test-name-pattern='staging storage misconfiguration stops a stale new checkout' tests/application.test.mjs > "$RUNNER_TEMP/old-source-baseline-result.log" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/old-source-baseline-result.log"
+          test "$rc" -ne 0
+          grep -F 'invitationCreateIntentVersion' "$RUNNER_TEMP/old-source-baseline-result.log"
+          grep -F 'Expected values to be strictly deep-equal' "$RUNNER_TEMP/old-source-baseline-result.log"
+          echo 'Old baseline exact diagnostic reproduces observed assertion mismatch; the candidate full suite failure remains visible.'
