@@ -1,0 +1,89 @@
+name: Independent exact team TEST pilot inactive package c8dc731d
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/team-test-pilot-package-qa-c8dc731d-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify source and no cloud/provider configuration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "c8dc731df1cef89eda33f7af3dd4b3e397229101"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-team-test-pilot-package-qa-c8dc731d.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET TEAM_TEST_AUTHORITY_JSON TEAM_TEST_AUTH_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential/config variable name: $key"; exit 1; }; done
+          node --version
+          git rev-parse HEAD HEAD^
+      - name: Locked dependencies
+        run: npm ci
+      - name: Focused fictional package and native team contract
+        run: |
+          node --test tests/team-test-pilot-package.test.mjs
+          node --test tests/team-test-checkout.workerd.test.mjs
+      - name: Build and package reviewed static assets
+        run: |
+          npm run build
+          node deploy/team-test-checkout/prepare-assets.mjs --expected-head "$(git rev-parse HEAD)"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {eligible} from './deploy/team-test-checkout/prepare-assets.mjs';
+          const m=JSON.parse(fs.readFileSync('.team-test-dist.manifest.json','utf8'));
+          assert.ok(m.files.length>4);
+          assert.equal(m.sourceHead, (await import('node:child_process')).execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+          for(const f of m.files) {
+            assert.ok(eligible(f.path));
+            const b=fs.readFileSync('.team-test-dist/'+f.path);
+            assert.equal(b.length,f.bytes);
+            assert.equal(createHash('sha256').update(b).digest('hex'),f.sha256);
+          }
+          assert.ok(m.files.some(f=>f.path==='app/studio.js'));
+          assert.ok(m.files.some(f=>f.path==='app/razorpay-test-checkout.js'));
+          assert.equal(m.files.filter(f=>f.path.endsWith('.html')).map(f=>f.path).join(','),'app/index.html');
+          console.log('Exact packaged files:',m.files.length,'Studio SHA256:',m.studioSha256,'Checkout SHA256:',m.checkoutSha256);
+          JS
+      - name: Inactive example and fictional resource config dry-run only
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const sample=JSON.parse(fs.readFileSync('deploy/team-test-checkout/wrangler.example.jsonc'));
+          assert.equal(sample.workers_dev,false);assert.equal(sample.preview_urls,false);assert.deepEqual(sample.routes,[]);
+          assert.equal(sample.assets.run_worker_first,true);assert.equal(sample.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(sample.vars.RAZORPAY_TEST_ENABLED,'false');
+          const worker='shubhavele-team-test-fictional';
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/fictional-team-resource.json',JSON.stringify({slug:'fictional',origin:'https://team-test-fictional.shubhavele.life',databaseName:worker+'-db',databaseId:'12345678-1234-4234-8234-123456789abc',buckets:{drafts:worker+'-drafts',publicationHold:worker+'-publication-hold',assets:worker+'-assets'}}),{mode:0o600});
+          JS
+          node deploy/team-test-checkout/render-inactive-config.mjs "$RUNNER_TEMP/fictional-team-resource.json" "$RUNNER_TEMP/fictional-inactive.jsonc"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/fictional-inactive.jsonc'));
+          assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.deepEqual(c.routes,[]);assert.equal(c.assets.run_worker_first,true);assert.equal(c.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(c.vars.RAZORPAY_TEST_ENABLED,'false');
+          assert.equal(c.d1_databases[0].database_id,'12345678-1234-4234-8234-123456789abc');
+          assert.deepEqual(c.r2_buckets.map(b=>b.bucket_name),['shubhavele-team-test-fictional-drafts','shubhavele-team-test-fictional-publication-hold','shubhavele-team-test-fictional-assets']);
+          JS
+          ./node_modules/.bin/wrangler --version
+          ./node_modules/.bin/wrangler deploy --dry-run --config deploy/team-test-checkout/wrangler.example.jsonc --outdir "$RUNNER_TEMP/team-sample-dry-run"
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$RUNNER_TEMP/fictional-inactive.jsonc" --outdir "$RUNNER_TEMP/team-inactive-dry-run"
