@@ -56,7 +56,7 @@ if (resetToken || oauthError || resetRequested) {
 }
 const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
-  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, sandboxPrice: null },
+  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, teamTestCheckoutOnly: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
@@ -267,7 +267,7 @@ async function authSubmit(e) {
         const result = await authRequest('sign-in/email', { email: data.email, password: data.password, callbackURL: cb });
         form.elements.namedItem('password').value = '';
         if (result?.twoFactorRedirect === true) { setAuthMode('totp'); return; }
-        await loadSession();
+        await loadSession(undefined, true);
       } else if (mode === 'totp') {
         const code = form.elements.namedItem('totpCode');
         const value = String(data.totpCode ?? '');
@@ -275,7 +275,7 @@ async function authSubmit(e) {
         try {
           await authRequest('two-factor/verify-totp', { code: value, trustDevice: false });
           setAuthMode('signin', false);
-          await loadSession();
+          await loadSession(undefined, true);
         } finally { if (code) code.value = ''; }
       } else if (state.mode === 'signup') {
         await authRequest('sign-up/email', { name: data.name, email: data.email, password: data.password, callbackURL: cb });
@@ -486,7 +486,7 @@ function accountPanel(visible) {
   else $('show-account').focus();
 }
 let publishingReturn = null;
-const hasPublishingReturn = () => publishingReturn && publishingReturn.inv === state.inv
+const hasPublishingReturn = () => !state.features.teamTestCheckoutOnly && publishingReturn && publishingReturn.inv === state.inv
   && publishingReturn.user === state.user && orderId(state.order) === returnedOrder && serverPaid(state.order);
 function renderReturnedPublishingShortcut() {
   const visible = Boolean(hasPublishingReturn());
@@ -558,6 +558,10 @@ async function checkReturnedPayment({ requested = false } = {}) {
     if (!serverPaid(order) && state.features.paymentCheckEnabled) await refreshOrder(true);
     if (!sameSelection() || state.user !== signedInUser || state.inv?.id !== invite
         || orderId(state.order) !== returnedOrder || !serverPaid(state.order)) return;
+    if (state.features.teamTestCheckoutOnly) {
+      if (!focusMoved) { $('payment-status').tabIndex = -1; $('payment-status').focus(); }
+      return;
+    }
     publishingReturn = { inv: state.inv, user: signedInUser };
     renderReturnedPublishingShortcut();
     if (!focusMoved) $('returned-publishing-heading').focus();
@@ -580,7 +584,7 @@ async function checkReturnedPayment({ requested = false } = {}) {
     document.removeEventListener('focusin', spontaneousFocus);
   }
 }
-async function loadSession(resolved) {
+async function loadSession(resolved, refreshCatalogue = false) {
   const priorOwner = state.user?.id;
   let result = resolved;
   if (resolved === undefined) {
@@ -633,6 +637,7 @@ async function loadSession(resolved) {
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
   let operator = null;
   try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
+  if (!adminEntry && (refreshCatalogue || (priorOwner && priorOwner !== state.user.id))) await loadCatalogue();
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
   if (adminEntry) {
@@ -894,12 +899,14 @@ async function loadCatalogue() {
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
     createIntentAvailable = data?.invitationCreateIntentVersion === 1;
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
+    // Only a successful catalogue response supplies the server's verified team context.
+    state.features.teamTestCheckoutOnly = data?.teamTestCheckoutOnly === true;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     updateCheckoutTerms(data); catalogueStatus = 'ready';
   } catch (error) {
     state.templates = []; catalogueStatus = 'error';
   } finally { clearTimeout(deadline); }
-  renderTemplateSelect(); renderPublication(); renderPreviews();
+  renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
@@ -2282,8 +2289,10 @@ function previewWithdrawalState(inv) {
   return previewWithdrawals.get(inv);
 }
 function renderPreviews({ focusId, focusAction } = {}) {
-  show($('share-disabled'), !state.features.sharedPreviewsEnabled);
-  show($('share-preview'), state.features.sharedPreviewsEnabled && Boolean(state.inv));
+  const shareEnabled = state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
+  $('share-disabled').textContent = state.features.teamTestCheckoutOnly ? 'Sharing is unavailable during team TEST checkout.' : 'Shareable previews aren’t enabled here yet.';
+  show($('share-disabled'), !shareEnabled);
+  show($('share-preview'), shareEnabled && Boolean(state.inv));
   const list = $('preview-list');
   const previousFocus = document.activeElement;
   const focusedRow = previousFocus?.closest('#preview-list li[data-preview-id]');
@@ -2292,7 +2301,7 @@ function renderPreviews({ focusId, focusAction } = {}) {
   const withdrawals = previewWithdrawals.get(state.inv);
   const fragment = document.createDocumentFragment();
   let focusTarget;
-  if (state.inv && state.features.sharedPreviewsEnabled) for (const p of state.previews) {
+  if (state.inv && shareEnabled) for (const p of state.previews) {
     const date = formatTime(p.expiresAt || p.expires_at);
     const withdrawn = previewRevoked(p);
     const row = element('li');
@@ -2329,7 +2338,7 @@ function renderPreviews({ focusId, focusAction } = {}) {
 async function refreshPreviews(reportError = true) {
   if(formalCandidate())return;
   const inv = state.inv;
-  if (!inv || !state.features.sharedPreviewsEnabled) return;
+  if (!inv || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly) return;
   try {
     const data = await api(invitePath(inv.id) + '/previews');
     if (state.inv !== inv) return;
@@ -2349,7 +2358,7 @@ async function refreshPreviews(reportError = true) {
 async function withdrawPreview(trigger) {
   if(formalCandidate())return;
   const inv = state.inv, user = state.user, id = trigger.dataset.id;
-  if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || !previewGrantId(id)) return;
+  if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !previewGrantId(id)) return;
   const grant = state.previews.find(p => p.id === id);
   const withdrawals = previewWithdrawalState(inv);
   if (!grant || previewRevoked(grant) || previewExpired(grant) || withdrawals.get(id)?.pending) return;
@@ -2359,7 +2368,7 @@ async function withdrawPreview(trigger) {
     + '. Other links and copies already saved are not affected.')) return;
   const row = trigger.closest('li');
   const preserveFocus = () => row?.contains(document.activeElement) || document.activeElement?.closest('#preview-list li')?.dataset.previewId === id;
-  const sameOwner = () => state.user === user && state.inv === inv && state.features.sharedPreviewsEnabled;
+  const sameOwner = () => state.user === user && state.inv === inv && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
   const repaint = () => renderPreviews(preserveFocus() ? { focusId: id, focusAction: 'withdraw-preview' } : {});
   withdrawals.set(id, { pending: true, text: 'Withdrawing link…' });
   repaint();
@@ -2393,7 +2402,8 @@ async function sharePreview(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    if (!inv || !state.features.sharedPreviewsEnabled || !invitationTitlePresent() || !(await ensureSaved())) return;
+    if (!inv || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !invitationTitlePresent() || !(await ensureSaved())) return;
+    if (state.inv !== inv || state.features.teamTestCheckoutOnly) return;
     const memberEmails = [...new Set(plain(getForm(form).memberEmails).split(/[\s,;]+/).filter(Boolean).map((email) => email.toLowerCase()))];
     if (memberEmails.length > 3 || memberEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       tell('error', 'Enter up to three valid email addresses.');
@@ -2429,11 +2439,32 @@ function serverPaid(order) {
   const status = checkoutStatus(order);
   return order.entitled === true || order.paid === true || order.paymentVerified === true || ['paid', 'verified_paid'].includes(status);
 }
+function exactRazorpayTestOrder(order, inv) {
+  return order?.paymentProvider === 'razorpay' && order.paymentMode === 'test'
+    && order.invitationId === inv?.id && /^shv_[a-f0-9]{32}$/.test(order.orderId)
+    && typeof order.revisionId === 'string' && order.revisionId.length > 0
+    && Number.isSafeInteger(order.amountPaisa) && order.amountPaisa >= 100 && order.amountPaisa <= 100000000
+    && order.currency === 'INR' && Number.isSafeInteger(order.expiresAt) && order.expiresAt > 0
+    && ['creating','active','paid_pending','paid','expired','superseded'].includes(order.status)
+    && order.paymentSessionId == null && !Object.hasOwn(order, 'payment_session_id')
+    && !Object.hasOwn(order, 'paid') && !Object.hasOwn(order, 'paymentVerified')
+    && typeof order.entitled === 'boolean'
+    && (order.entitled ? /^shv_[a-f0-9]{32}$/.test(order.entitlementOrderId) : order.entitlementOrderId === null)
+    && order.duplicateCapture === (order.status === 'paid' && order.entitled && order.entitlementOrderId !== order.orderId)
+    && (order.checkout == null || (order.checkout.provider === 'razorpay' && order.checkout.mode === 'test'
+      && order.checkout.amountPaisa === order.amountPaisa && order.checkout.currency === order.currency));
+}
+function exactTeamTestCapture(order) {
+  return state.features.teamTestCheckoutOnly && state.orderChecked && verifiedOwner() && exactRazorpayTestOrder(order, state.inv)
+    && order.status === 'paid' && order.entitled === false && order.entitlementOrderId === null && order.checkout == null;
+}
 function showPaymentState(order, scoped = true) {
   const notice = $('payment-status');
   if (!order) { show(notice, false); return; }
   const status = checkoutStatus(order);
-  const text = serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
+  const text = state.features.teamTestCheckoutOnly && serverPaid(order)
+    ? (exactTeamTestCapture(order) ? 'TEST capture verified. No real charge. Public invitation is unavailable.' : 'TEST payment status is not confirmed. Check the same order before trying again.')
+    : serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
     : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
     : order.resumeBlocked ? 'Checkout for this order is unavailable. You can still check its payment status.'
     : resumableCheckout(order) ? 'This checkout is for the version saved when it started. Later edits stay private.'
@@ -2449,7 +2480,7 @@ function retryablePublication(p) {
 }
 function canReviewCorrection() {
   const p = state.publication;
-  return Boolean(state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+  return Boolean(!state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
     && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
 }
 function renderPublicationCorrection() {
@@ -2490,7 +2521,15 @@ function renderPublication() {
   const p = state.publication;
   const list = $('publication-link');
   list.replaceChildren();
-  const publishedURL = safeLocalUrl(p?.url);
+  $('sharing-title').textContent = state.features.teamTestCheckoutOnly ? 'Team TEST checkout' : 'Share and publish';
+  const publishingHeading = $('publishing-heading');
+  publishingHeading.textContent = state.features.teamTestCheckoutOnly ? 'TEST payment check' : 'Permanent link';
+  const description = publishingHeading.nextElementSibling;
+  if (description?.tagName === 'P') description.textContent = state.features.teamTestCheckoutOnly
+    ? 'Complete a test checkout to verify the payment flow. No real charge or public invitation is created.'
+    : 'Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.';
+  const teamTestOnly = state.features.teamTestCheckoutOnly;
+  const publishedURL = teamTestOnly ? null : safeLocalUrl(p?.url);
   const live = Boolean(publishedURL);
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
@@ -2498,19 +2537,7 @@ function renderPublication() {
   // Provider context is descriptive only: never infer it from the catalogue,
   // browser callback, old invitation or a legacy session without a provider pin.
   const contextOrder = !formalCandidate(inv) && matches && state.orderChecked && verifiedOwner() ? state.order : null;
-  const isExactRazorpayTest = contextOrder?.paymentProvider === 'razorpay' && contextOrder.paymentMode === 'test'
-    && contextOrder.invitationId === inv.id && /^shv_[a-f0-9]{32}$/.test(contextOrder.orderId)
-    && typeof contextOrder.revisionId === 'string' && contextOrder.revisionId.length > 0
-    && Number.isSafeInteger(contextOrder.amountPaisa) && contextOrder.amountPaisa >= 100 && contextOrder.amountPaisa <= 100000000
-    && contextOrder.currency === 'INR' && Number.isSafeInteger(contextOrder.expiresAt) && contextOrder.expiresAt > 0
-    && ['creating','active','paid_pending','paid','expired','superseded'].includes(contextOrder.status)
-    && contextOrder.paymentSessionId == null && !Object.hasOwn(contextOrder, 'payment_session_id')
-    && !Object.hasOwn(contextOrder, 'paid') && !Object.hasOwn(contextOrder, 'paymentVerified')
-    && typeof contextOrder.entitled === 'boolean'
-    && (contextOrder.entitled ? /^shv_[a-f0-9]{32}$/.test(contextOrder.entitlementOrderId) : contextOrder.entitlementOrderId === null)
-    && contextOrder.duplicateCapture === (contextOrder.status === 'paid' && contextOrder.entitled && contextOrder.entitlementOrderId !== contextOrder.orderId)
-    && (contextOrder.checkout == null || (contextOrder.checkout.provider === 'razorpay' && contextOrder.checkout.mode === 'test'
-      && contextOrder.checkout.amountPaisa === contextOrder.amountPaisa && contextOrder.checkout.currency === contextOrder.currency));
+  const isExactRazorpayTest = exactRazorpayTestOrder(contextOrder, inv);
   const providerContext = $('checkout-provider');
   if (providerContext) {
     providerContext.textContent = isExactRazorpayTest ? 'Razorpay · Test mode (no real charge)' : '';
@@ -2540,13 +2567,14 @@ function renderPublication() {
   if (selectPlan && state.features.saleEndsAt) {
     $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
   }
-  show($('refresh-payment'), Boolean(inv && !paid && (!state.orderChecked || (matches && orderId(state.order)))));
+  show($('refresh-payment'), Boolean(inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
-  show($('publish'), Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
+  show($('publish'), !teamTestOnly && Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
   $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
-  status.textContent = state.publicationUncertain
+  status.textContent = teamTestOnly && inv ? 'Team TEST checkout only. No real charge; sharing, permanent links and publishing are unavailable.'
+    : state.publicationUncertain
     ? 'The current publishing status is not confirmed. Check it again before sharing or retrying.'
     : canReviewCorrection()
     ? 'Payment is confirmed. A photo in the purchased version is unavailable. After replacing or removing it, review a corrected version. Nothing has been published.'
@@ -2561,7 +2589,7 @@ function renderPublication() {
     status.textContent += ' Hosting ends ' + formatTime(p.hostingExpiresAt) + '.';
   }
   show(status, Boolean(status.textContent));
-  show($('refresh-publication'), Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
+  show($('refresh-publication'), !teamTestOnly && Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
   if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL,
     state.publicationUncertain ? '' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
     undefined, !state.publicationUncertain);
@@ -2843,7 +2871,7 @@ async function checkout(event) {
       }
       return;
     }
-    if (providerMarks.some(value => value !== 'cashfree_sandbox') || modeMarks.some(value => value !== 'sandbox')) {
+    if (state.features.teamTestCheckoutOnly || providerMarks.some(value => value !== 'cashfree_sandbox') || modeMarks.some(value => value !== 'sandbox')) {
       state.order = null;
       state.orderChecked = false;
       state.paymentCheckNeedsRetry = true;
@@ -2923,7 +2951,7 @@ async function refreshOrder(reconcile = false) {
   else await refreshPublication();
 }
 async function publishInvitation(correction) {
-  if(formalCandidate())return;
+  if(formalCandidate() || state.features.teamTestCheckoutOnly)return;
   const inv = state.inv;
   if (!inv || state.publicationUncertain) return;
   if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
@@ -3212,6 +3240,7 @@ document.addEventListener('click', (event) => {
       $('review-publication-correction').focus();
     }
     else if (action === 'copy') {
+      if (state.features.teamTestCheckoutOnly) return;
       const url = safeLocalUrl(b.dataset.url);
       try {
         if (!url || !navigator.clipboard?.writeText) throw new Error();
