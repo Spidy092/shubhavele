@@ -56,7 +56,7 @@ if (resetToken || oauthError || resetRequested) {
 }
 const state = {
   auth: { google: false, password: false }, user: null, mode: 'signin',
-  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, teamTestCheckoutOnly: false, sandboxPrice: null },
+  templates: [], features: { sharedPreviewsEnabled: false, checkoutEnabled: false, paymentCheckEnabled: false, teamTestCheckoutOnly: false, catalogueConfirmed: false, sandboxPrice: null },
   invites: [], inv: null, dirty: false, timer: null, flight: null, saveConflict: null, choosing: 0,
   uploading: 0, previews: [], publication: null, publicationUncertain: false, order: null, orderChecked: false,
   paymentCheckNeedsRetry: false, previewKey: null, publishKey: null,
@@ -486,7 +486,7 @@ function accountPanel(visible) {
   else $('show-account').focus();
 }
 let publishingReturn = null;
-const hasPublishingReturn = () => !state.features.teamTestCheckoutOnly && publishingReturn && publishingReturn.inv === state.inv
+const hasPublishingReturn = () => state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && publishingReturn && publishingReturn.inv === state.inv
   && publishingReturn.user === state.user && orderId(state.order) === returnedOrder && serverPaid(state.order);
 function renderReturnedPublishingShortcut() {
   const visible = Boolean(hasPublishingReturn());
@@ -558,7 +558,7 @@ async function checkReturnedPayment({ requested = false } = {}) {
     if (!serverPaid(order) && state.features.paymentCheckEnabled) await refreshOrder(true);
     if (!sameSelection() || state.user !== signedInUser || state.inv?.id !== invite
         || orderId(state.order) !== returnedOrder || !serverPaid(state.order)) return;
-    if (state.features.teamTestCheckoutOnly) {
+    if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) {
       if (!focusMoved) { $('payment-status').tabIndex = -1; $('payment-status').focus(); }
       return;
     }
@@ -592,6 +592,11 @@ async function loadSession(resolved, refreshCatalogue = false) {
     catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
   }
   state.user = result?.user?.id ? result.user : null;
+  const accountChanged = Boolean(priorOwner && priorOwner !== state.user?.id);
+  if (refreshCatalogue || accountChanged || (priorOwner && state.user?.emailVerified !== true)) {
+    ++catalogueRequest; catalogueStatus = 'idle'; createIntentAvailable = false; knownTeamContext = false;
+    clearCatalogueCapabilities();
+  }
   if (state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
     clearCustomerDraftView();createNotice='';renderTemplateSelect();
     state.saveConflict = null;
@@ -637,7 +642,7 @@ async function loadSession(resolved, refreshCatalogue = false) {
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
   let operator = null;
   try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
-  if (!adminEntry && (refreshCatalogue || (priorOwner && priorOwner !== state.user.id))) await loadCatalogue();
+  if (!adminEntry && (refreshCatalogue || accountChanged)) await loadCatalogue();
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
   if (adminEntry) {
@@ -677,7 +682,7 @@ function cloneDraft(data) {
 const createIntentKey = owner => 'shv:invitation-create-intent:v1:' + encodeURIComponent(owner);
 const createIntentId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const createMemory = new Map();
-let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '';
+let catalogueStatus = 'idle', createIntentAvailable = false, createInFlight = false, createNotice = '', catalogueRequest = 0, knownTeamContext = false;
 // Only an explicit current-owner design choice is retained in this mounted tab.
 let catalogueChoice = null;
 let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
@@ -875,9 +880,20 @@ function updateCheckoutTerms(data) {
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
       ? state.features.checkoutEnabled : data.paymentCheckEnabled === true;
 }
+function clearCatalogueCapabilities() {
+  // A stale account or failed catalogue is not authority to show payment/public actions.
+  state.features.catalogueConfirmed = false;
+  state.features.teamTestCheckoutOnly = false;
+  state.features.sharedPreviewsEnabled = false;
+  state.features.privateWoodlandChapterStudy = false;
+  updateCheckoutTerms(null);
+}
 async function loadCatalogue() {
-  if (catalogueStatus === 'loading') return;
-  catalogueStatus = 'loading'; createIntentAvailable = false; renderTemplateSelect();
+  if (catalogueStatus === 'loading') return false;
+  const request = ++catalogueRequest, owner = state.user?.id;
+  const current = () => request === catalogueRequest && owner === state.user?.id;
+  catalogueStatus = 'loading'; createIntentAvailable = false; clearCatalogueCapabilities();
+  renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   // Bound only this ordinary catalogue read, including the response body.
   const controller=new AbortController();
   let timedOut=false;
@@ -893,23 +909,31 @@ async function loadCatalogue() {
     }
     const data=(res.headers.get('content-type')||'').includes('application/json')
       ? await res.json().catch(()=>null) : null;
-    if(timedOut||(data==null&&res.status!==204))throw new ApiError(timedOut?0:502,{});
-    const all = data?.templates;
+    if (!current()) return false;
+    if(timedOut || !data || typeof data !== 'object' || Array.isArray(data) ||
+        !data.templates || typeof data.templates !== 'object') throw new ApiError(timedOut?0:502,{});
+    // A previously established team context must not reinterpret an ordinary or malformed response as public authority for the same account.
+    if (knownTeamContext && data.teamTestCheckoutOnly !== true) throw new ApiError(502, {});
+    const all = data.templates;
     const list = Array.isArray(all) ? all : Object.entries(all || {}).map(([id, meta]) => ({ ...meta, id }));
     state.templates = list.map((t) => ({ ...t, id: plain(t.id || t.templateId || t.slug) })).filter((t) => t.id);
     createIntentAvailable = data?.invitationCreateIntentVersion === 1;
     state.features.privateWoodlandChapterStudy = data?.privateWoodlandChapterStudy === true;
     // Only a successful catalogue response supplies the server's verified team context.
-    state.features.teamTestCheckoutOnly = data?.teamTestCheckoutOnly === true;
+    state.features.teamTestCheckoutOnly = data.teamTestCheckoutOnly === true;
+    knownTeamContext = state.features.teamTestCheckoutOnly;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
-    updateCheckoutTerms(data); catalogueStatus = 'ready';
+    updateCheckoutTerms(data); state.features.catalogueConfirmed = true; catalogueStatus = 'ready';
   } catch (error) {
-    state.templates = []; catalogueStatus = 'error';
+    if (!current()) return false;
+    clearCatalogueCapabilities(); state.templates = []; catalogueStatus = 'error';
   } finally { clearTimeout(deadline); }
+  if (!current()) return false;
   renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
+  return catalogueStatus === 'ready';
 }
 function invitationListControls() {
   if (!$('invite-list-feedback')) {
@@ -2289,8 +2313,8 @@ function previewWithdrawalState(inv) {
   return previewWithdrawals.get(inv);
 }
 function renderPreviews({ focusId, focusAction } = {}) {
-  const shareEnabled = state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
-  $('share-disabled').textContent = state.features.teamTestCheckoutOnly ? 'Sharing is unavailable during team TEST checkout.' : 'Shareable previews aren’t enabled here yet.';
+  const shareEnabled = state.features.catalogueConfirmed && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
+  $('share-disabled').textContent = !state.features.catalogueConfirmed ? 'Sharing availability could not be confirmed.' : state.features.teamTestCheckoutOnly ? 'Sharing is unavailable during team TEST checkout.' : 'Shareable previews aren’t enabled here yet.';
   show($('share-disabled'), !shareEnabled);
   show($('share-preview'), shareEnabled && Boolean(state.inv));
   const list = $('preview-list');
@@ -2338,7 +2362,7 @@ function renderPreviews({ focusId, focusAction } = {}) {
 async function refreshPreviews(reportError = true) {
   if(formalCandidate())return;
   const inv = state.inv;
-  if (!inv || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly) return;
+  if (!inv || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly) return;
   try {
     const data = await api(invitePath(inv.id) + '/previews');
     if (state.inv !== inv) return;
@@ -2358,7 +2382,7 @@ async function refreshPreviews(reportError = true) {
 async function withdrawPreview(trigger) {
   if(formalCandidate())return;
   const inv = state.inv, user = state.user, id = trigger.dataset.id;
-  if (!inv || user?.emailVerified !== true || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !previewGrantId(id)) return;
+  if (!inv || user?.emailVerified !== true || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !previewGrantId(id)) return;
   const grant = state.previews.find(p => p.id === id);
   const withdrawals = previewWithdrawalState(inv);
   if (!grant || previewRevoked(grant) || previewExpired(grant) || withdrawals.get(id)?.pending) return;
@@ -2368,7 +2392,7 @@ async function withdrawPreview(trigger) {
     + '. Other links and copies already saved are not affected.')) return;
   const row = trigger.closest('li');
   const preserveFocus = () => row?.contains(document.activeElement) || document.activeElement?.closest('#preview-list li')?.dataset.previewId === id;
-  const sameOwner = () => state.user === user && state.inv === inv && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
+  const sameOwner = () => state.user === user && state.inv === inv && state.features.catalogueConfirmed && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
   const repaint = () => renderPreviews(preserveFocus() ? { focusId: id, focusAction: 'withdraw-preview' } : {});
   withdrawals.set(id, { pending: true, text: 'Withdrawing link…' });
   repaint();
@@ -2402,8 +2426,8 @@ async function sharePreview(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    if (!inv || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !invitationTitlePresent() || !(await ensureSaved())) return;
-    if (state.inv !== inv || state.features.teamTestCheckoutOnly) return;
+    if (!inv || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !invitationTitlePresent() || !(await ensureSaved())) return;
+    if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
     const memberEmails = [...new Set(plain(getForm(form).memberEmails).split(/[\s,;]+/).filter(Boolean).map((email) => email.toLowerCase()))];
     if (memberEmails.length > 3 || memberEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       tell('error', 'Enter up to three valid email addresses.');
@@ -2455,14 +2479,15 @@ function exactRazorpayTestOrder(order, inv) {
       && order.checkout.amountPaisa === order.amountPaisa && order.checkout.currency === order.currency));
 }
 function exactTeamTestCapture(order) {
-  return state.features.teamTestCheckoutOnly && state.orderChecked && verifiedOwner() && exactRazorpayTestOrder(order, state.inv)
+  return state.features.catalogueConfirmed && state.features.teamTestCheckoutOnly && state.orderChecked && verifiedOwner() && exactRazorpayTestOrder(order, state.inv)
     && order.status === 'paid' && order.entitled === false && order.entitlementOrderId === null && order.checkout == null;
 }
 function showPaymentState(order, scoped = true) {
   const notice = $('payment-status');
   if (!order) { show(notice, false); return; }
   const status = checkoutStatus(order);
-  const text = state.features.teamTestCheckoutOnly && serverPaid(order)
+  const text = !state.features.catalogueConfirmed ? 'Checkout status is unavailable until availability can be checked. Do not start another order.'
+    : state.features.teamTestCheckoutOnly && serverPaid(order)
     ? (exactTeamTestCapture(order) ? 'TEST capture verified. No real charge. Public invitation is unavailable.' : 'TEST payment status is not confirmed. Check the same order before trying again.')
     : serverPaid(order) ? 'Payment confirmed. You do not need to pay again.'
     : scoped && state.paymentCheckNeedsRetry ? 'Payment isn’t confirmed yet. Check this order before paying.'
@@ -2480,7 +2505,7 @@ function retryablePublication(p) {
 }
 function canReviewCorrection() {
   const p = state.publication;
-  return Boolean(!state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+  return Boolean(state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
     && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
 }
 function renderPublicationCorrection() {
@@ -2521,22 +2546,26 @@ function renderPublication() {
   const p = state.publication;
   const list = $('publication-link');
   list.replaceChildren();
-  $('sharing-title').textContent = state.features.teamTestCheckoutOnly ? 'Team TEST checkout' : 'Share and publish';
+  $('sharing-title').textContent = !state.features.catalogueConfirmed ? 'Checkout and sharing unavailable' : state.features.teamTestCheckoutOnly ? 'Team TEST checkout' : 'Share and publish';
   const publishingHeading = $('publishing-heading');
-  publishingHeading.textContent = state.features.teamTestCheckoutOnly ? 'TEST payment check' : 'Permanent link';
+  publishingHeading.textContent = !state.features.catalogueConfirmed ? 'Checkout status unavailable' : state.features.teamTestCheckoutOnly ? 'TEST payment check' : 'Permanent link';
   const description = publishingHeading.nextElementSibling;
-  if (description?.tagName === 'P') description.textContent = state.features.teamTestCheckoutOnly
+  if (description?.tagName === 'P') description.textContent = !state.features.catalogueConfirmed
+    ? 'Retry the catalogue to confirm availability before continuing.'
+    : state.features.teamTestCheckoutOnly
     ? 'Complete a test checkout to verify the payment flow. No real charge or public invitation is created.'
     : 'Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.';
   const teamTestOnly = state.features.teamTestCheckoutOnly;
-  const publishedURL = teamTestOnly ? null : safeLocalUrl(p?.url);
+  const confirmed = state.features.catalogueConfirmed;
+  const publicActionsAllowed = confirmed && !teamTestOnly;
+  const publishedURL = !publicActionsAllowed ? null : safeLocalUrl(p?.url);
   const live = Boolean(publishedURL);
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
   // Provider context is descriptive only: never infer it from the catalogue,
   // browser callback, old invitation or a legacy session without a provider pin.
-  const contextOrder = !formalCandidate(inv) && matches && state.orderChecked && verifiedOwner() ? state.order : null;
+  const contextOrder = confirmed && !formalCandidate(inv) && matches && state.orderChecked && verifiedOwner() ? state.order : null;
   const isExactRazorpayTest = exactRazorpayTestOrder(contextOrder, inv);
   const providerContext = $('checkout-provider');
   if (providerContext) {
@@ -2544,7 +2573,7 @@ function renderPublication() {
     show(providerContext, Boolean(providerContext.textContent));
   }
   const resume = matches && resumableCheckout(state.order);
-  const available = state.features.checkoutEnabled || (resume && state.features.resumeOnly);
+  const available = confirmed && (state.features.checkoutEnabled || (resume && state.features.resumeOnly));
   show($('checkout-disabled'), Boolean(inv) && !available && !paid);
   const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
@@ -2567,13 +2596,14 @@ function renderPublication() {
   if (selectPlan && state.features.saleEndsAt) {
     $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
   }
-  show($('refresh-payment'), Boolean(inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
+  show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
-  show($('publish'), !teamTestOnly && Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
+  show($('publish'), publicActionsAllowed && Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
   $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
-  status.textContent = teamTestOnly && inv ? 'Team TEST checkout only. No real charge; sharing, permanent links and publishing are unavailable.'
+  status.textContent = !confirmed && inv ? 'Checkout and sharing availability could not be confirmed. Retry the catalogue before continuing.'
+    : teamTestOnly && inv ? 'Team TEST checkout only. No real charge; sharing, permanent links and publishing are unavailable.'
     : state.publicationUncertain
     ? 'The current publishing status is not confirmed. Check it again before sharing or retrying.'
     : canReviewCorrection()
@@ -2589,7 +2619,7 @@ function renderPublication() {
     status.textContent += ' Hosting ends ' + formatTime(p.hostingExpiresAt) + '.';
   }
   show(status, Boolean(status.textContent));
-  show($('refresh-publication'), !teamTestOnly && Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
+  show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
   if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL,
     state.publicationUncertain ? '' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
     undefined, !state.publicationUncertain);
@@ -2698,13 +2728,13 @@ async function checkout(event) {
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
     const owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
-    const currentScope = () => Boolean(owner && verifiedOwner() === owner && scopeEpoch === epoch
+    const currentScope = () => Boolean(state.features.catalogueConfirmed && owner && verifiedOwner() === owner && scopeEpoch === epoch
       && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
     if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
         || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
     const resume = resumableCheckout(prior);
-    if (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly)) return;
+    if (!state.features.catalogueConfirmed || (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly))) return;
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
     if (state.inv !== inv) return;
@@ -2737,12 +2767,11 @@ async function checkout(event) {
         return;
       }
       if (confirmedNoOrder && error instanceof ApiError && error.data.error === 'hosting_offer_changed') {
-        updateCheckoutTerms(null);
+        clearCatalogueCapabilities();
         renderPublication();
         try {
-          const catalogue=await api('/api/templates');
+          if (!(await loadCatalogue())) throw new ApiError(503, {});
           if (state.inv !== inv) return;
-          updateCheckoutTerms(catalogue);
           renderPublication();
           tell('error', state.features.checkoutEnabled
             ? 'The offer changed. Review the updated price and choose a plan again.'
@@ -2923,7 +2952,7 @@ async function refreshOrder(reconcile = false) {
     return result;
   };
   const stillSelected = () => state.inv === inv && state.order === before;
-  const shouldReconcile = reconcile && state.features.paymentCheckEnabled && !serverPaid(before);
+  const shouldReconcile = reconcile && state.features.catalogueConfirmed && state.features.paymentCheckEnabled && !serverPaid(before);
   let order, verificationIssue;
   try {
     order = await read(shouldReconcile ? { method: 'POST', json: {} } : undefined);
@@ -2951,7 +2980,7 @@ async function refreshOrder(reconcile = false) {
   else await refreshPublication();
 }
 async function publishInvitation(correction) {
-  if(formalCandidate() || state.features.teamTestCheckoutOnly)return;
+  if(formalCandidate() || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly)return;
   const inv = state.inv;
   if (!inv || state.publicationUncertain) return;
   if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
@@ -2983,6 +3012,7 @@ async function publishInvitation(correction) {
     return;
   }
   if (!correction && (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved()))) return;
+  if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
   const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
   const payload = { idempotencyKey: state.publishKey.key, ...(correction ? {
@@ -3240,7 +3270,7 @@ document.addEventListener('click', (event) => {
       $('review-publication-correction').focus();
     }
     else if (action === 'copy') {
-      if (state.features.teamTestCheckoutOnly) return;
+      if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
       const url = safeLocalUrl(b.dataset.url);
       try {
         if (!url || !navigator.clipboard?.writeText) throw new Error();
