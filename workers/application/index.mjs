@@ -23,6 +23,7 @@ import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
 import { boundedBody, imageInfo } from './media.mjs';
+import { privateDraftUploadAllowed } from './private-draft-upload-pilot.mjs';
 import { readSharedPreviewMaterial } from './shared-preview-read.mjs';
 import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
@@ -857,7 +858,13 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const current=invitationDTO(await ownInvitation(env,row.id,owner));
   return asJSON({error:'version_conflict',...current},409);
  }
- if(action==='uploads'&&method==='POST'&&!child)return asJSON(await storeMedia(env,request,row),201);
+ if(action==='uploads'&&method==='POST'&&!child){
+  // Only the native session reader may establish production upload authority.
+  // The existing same-origin and ownInvitation checks already ran. Deny
+  // uniformly before reading the image body or touching storage.
+  if((env.APP_ENV==='production'&&resolveIdentity!==getIdentity)||!privateDraftUploadAllowed(env,identity))fail(503,'upload_policy_not_configured');
+  return asJSON(await storeMedia(env,request,row),201);
+ }
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
  if(action==='previews'&&read&&!child){
   const x=await stmt(env,'SELECT id,recipients,issued_at,expires_at,revoked_at FROM preview_grants WHERE invitation_id=? AND owner_id=? ORDER BY issued_at DESC',row.id,owner).all();
