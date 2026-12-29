@@ -171,7 +171,16 @@ async function readSummary(db, now = Date.now()) {
     )
     .bind(now)
     .first();
-  return Object.fromEntries(Object.entries(row || {}).map(([k, v]) => [k, Number(v ?? 0)]));
+  // Preserve the existing authorized aggregate field set. An unavailable
+  // or malformed driver value is not an observed zero and must not be
+  // coerced before the JSON summary and dashboard render it.
+  const fields = ['customers','verifiedCustomers','invitations','privateMediaBytes',
+    'liveHostedSites','publicationRetries','paidOrders','commerceEvents'];
+  return Object.fromEntries(fields.map(key => {
+    const field = Object.getOwnPropertyDescriptor(row ?? {}, key);
+    const value = field && Object.hasOwn(field, 'value') ? field.value : null;
+    return [key, Number.isSafeInteger(value) && value >= 0 ? value : null];
+  }));
 }
 
 async function queryCustomers(db, url) {
