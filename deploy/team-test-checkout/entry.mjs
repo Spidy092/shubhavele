@@ -14,7 +14,7 @@ function manifest(env,keySource){
  try{
   const config=JSON.parse(env.TEAM_TEST_AUTHORITY_JSON);
   if(!config||config.origin!==env.APP_ORIGIN||config.namespace!==env.TEAM_TEST_NAMESPACE||
-    !(approvedHost(config.origin)||(keySource&&syntheticHost(config.origin))))return null;
+    !((approvedHost(config.origin)&&config.origin==='https://'+config.namespace+'.shubhavele.life')||(keySource&&syntheticHost(config.origin))))return null;
   return config;
  }catch{return null}
 }
