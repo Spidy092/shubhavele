@@ -50,7 +50,7 @@ export function createProviderService(bindings,fetchImpl=noNetwork){
     if(raw.length>1024)return unavailable();
     const x=JSON.parse(raw);
     if(!x||Object.keys(x).sort().join(',')!=='amount,currency,partial_payment,receipt'||
-      x.amount!==amount||x.currency!=='INR'||x.partial_payment!==false||!receipt.test(x.receipt))return unavailable();
+      x.amount!==amount||x.currency!=='INR'||x.partial_payment!==false||typeof x.receipt!=='string'||!receipt.test(x.receipt))return unavailable();
     body=JSON.stringify(x);
    }else if(method==='GET'&&u.pathname==='/v1/orders'){
     if(u.searchParams.size!==3||!receipt.test(u.searchParams.get('receipt')||'')||
