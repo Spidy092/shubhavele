@@ -1,0 +1,94 @@
+name: Controller public Oxford mobile verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  public-mobile:
+    if: github.event.pull_request.head.ref == 'controller/live-oxford-mobile-verification-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and existing browser
+        run: |
+          git rev-parse HEAD
+          node --version
+          command -v google-chrome
+          google-chrome --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Actual signed-out HTTPS mobile-emulated guest test
+        run: |
+          node --input-type=module <<'OXFORD_TEST'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          const roots=['https://oxford-crescendo-2027.shubhavele.life/','https://shubhavele.life/i/oxford-crescendo-2027/'];
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          await fs.mkdir('oxford-public-mobile-evidence',{recursive:true});
+          const results=[];
+          let failed=0;
+          const record=(x)=>{results.push(x);console.log(JSON.stringify(x));};
+          try {
+          for(const [base,width] of [[roots[0],390],[roots[1],390],[roots[0],320]]){
+           const prefix=(base===roots[0]?'subdomain':'apex')+'-'+width;
+           const ctx=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce',acceptDownloads:true});
+           const blocked=[],errors=[],pageErrors=[],failedRequests=[],received=[];
+           await ctx.route('**/*',async r=>{let u;try{u=new URL(r.request().url())}catch{await r.abort();return}
+            if(u.href.startsWith(base)||['blob:','data:'].includes(u.protocol)){await r.continue();return}
+            blocked.push(u.origin+u.pathname);await r.abort();
+           });
+           const p=await ctx.newPage();p.on('pageerror',e=>pageErrors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});p.on('requestfailed',r=>failedRequests.push({url:r.url(),failure:r.failure()?.errorText}));p.on('response',r=>received.push({url:r.url(),status:r.status()}));
+           let step='navigation';
+           const result={prefix,width,mode:'mobile emulation, clean context, actual public HTTPS',steps:[]};
+           const ensureScene=async i=>{await p.locator('body[data-scene="'+i+'"]').waitFor({timeout:15000});await p.evaluate(()=>document.fonts.ready);const v=await p.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,innerWidth,scene:document.body.dataset.scene}));assert.equal(+v.scene,i);assert.ok(v.scrollWidth<=v.innerWidth,JSON.stringify(v));return v};
+           try{
+            const r=await p.goto(base,{waitUntil:'domcontentloaded',timeout:40000});assert.equal(r?.status(),200,'actual navigation status');assert.equal(p.url(),base);await p.locator('#opening').waitFor({state:'detached',timeout:20000});assert.ok((await p.title()).includes('Crescendo 2027'));
+            result.steps.push({scene:0,...await ensureScene(0)});
+            assert.match(await p.locator('main').innerText(),/3 January 2027/);
+            await p.screenshot({path:'oxford-public-mobile-evidence/'+prefix+'-hero.png'});
+            step='bell touch';await p.locator('[data-act="ring"]').tap();result.steps.push({scene:1,...await ensureScene(1)});assert.match(await p.locator('main').innerText(),/We saved you a seat/);result.bellPressed=await p.locator('#sound').getAttribute('aria-pressed');
+            step='mute touch';await p.locator('#sound').tap();result.muted=await p.locator('#sound').getAttribute('aria-pressed');
+            step='scene menu and mobile geometry';
+            for(let i=2;i<=10;i++){await p.locator('#menu').tap();await p.locator('dialog [data-go="'+i+'"]').tap();result.steps.push({scene:i,...await ensureScene(i)});
+             if(i===7){assert.match(await p.locator('main').innerText(),/Sunday, 3 January 2027/);assert.match(await p.locator('main').innerText(),/3:30 pm/);assert.match(await p.locator('main').innerText(),/Yelahanka/);
+              assert.equal(await p.getByRole('link',{name:'Save the date'}).getAttribute('href'),'crescendo.ics');assert.equal(await p.getByRole('link',{name:'Original card'}).getAttribute('href'),'invitation.jpeg');
+              // Fetch only the observed same-origin URLs; do not open a popup, map, phone or sharing surface.
+              const ics=await ctx.request.get(new URL('crescendo.ics',base).href,{maxRedirects:0});assert.equal(ics.status(),200);assert.match(await ics.text(),/DTSTART:20270103T100000Z/);result.ics='200, DTSTART matches 15:30 IST';
+              const original=await ctx.request.get(new URL('invitation.jpeg',base).href,{maxRedirects:0});assert.equal(original.status(),200);const b=await original.body();assert.equal(b.subarray(0,2).toString('hex'),'ffd8');result.originalCard={status:200,bytes:b.length};
+              await p.screenshot({path:'oxford-public-mobile-evidence/'+prefix+'-invitation.png',fullPage:true});
+             }
+             if(i===8){assert.match(await p.locator('main').innerText(),/Welcome Address/);assert.match(await p.locator('main').innerText(),/National Anthem/);result.programmeItems=await p.locator('.schedule > div').count();assert.equal(result.programmeItems,7);await p.screenshot({path:'oxford-public-mobile-evidence/'+prefix+'-programme.png',fullPage:true})}
+            }
+            assert.equal(ctx.pages().length,1);assert.equal(pageErrors.length,0,JSON.stringify(pageErrors));assert.equal((await ctx.cookies()).length,0);result.outsideLinksOpened=0;
+           }catch(e){result.failure={step,message:e.message};failed++;try{await p.screenshot({path:'oxford-public-mobile-evidence/'+prefix+'-failure.png'})}catch{}}
+           finally{
+            result.consoleErrors=errors;result.pageErrors=pageErrors;result.offOriginAttemptedBlocked=blocked;result.failedRequests=failedRequests;result.badResponses=received.filter(x=>x.status>=400);
+            // Observe console/request errors distinctly; make any unexpected error a failure.
+            const unexpected=errors.filter(x=>!x.includes('static.cloudflareinsights.com')&&!x.includes('ERR_BLOCKED_BY_CLIENT'));
+            const unexpectedNet=failedRequests.filter(x=>!x.url.startsWith('https://static.cloudflareinsights.com/')&&!blocked.some(y=>x.url.startsWith(y)));
+            if(!result.failure&&(unexpected.length||unexpectedNet.length||pageErrors.length||result.badResponses.length)){result.failure={step:'network/console',unexpected,unexpectedNet,badResponses:result.badResponses};failed++}
+            record(result);await ctx.close()
+           }
+          }
+          } finally {await browser.close();await fs.writeFile('oxford-public-mobile-evidence/report.json',JSON.stringify(results,null,2))}
+          if(failed)process.exitCode=1;
+          
+          OXFORD_TEST
+      - name: Keep private verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxford-public-mobile-guest-evidence
+          path: oxford-public-mobile-evidence/
+          retention-days: 7
+          if-no-files-found: ignore
