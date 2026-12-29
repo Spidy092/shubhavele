@@ -1,0 +1,43 @@
+name: Controller Workerd 542 second guest diagnostic only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-542-diagnostic-second-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Check exact corrected fixture
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 2f9cc52e48030d35b13bf84b308c7fc6002e7bfc
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/controller-542-second-diagnostic.yml
+          test "$(git rev-parse HEAD:tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs)" = 739f94ba3add19b766a7bdf339d10f6cf43afc22
+          test "$(git rev-parse HEAD:tools/rehearsal/platform-subdomain-r2-guest-reader.mjs)" = 4d6716e99c3963c0aa429a4dde9b377359ccdabc
+          test "$(git rev-parse HEAD:package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - run: npm ci
+      - name: Diagnose exact corrected fixture observed request and reader denial
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const reader='tools/rehearsal/platform-subdomain-r2-guest-reader.mjs',fixture='tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs';
+          const s=fs.readFileSync(reader,'utf8'),f=fs.readFileSync(fixture,'utf8');
+          const m='headers:{...headers,...(status===503?',t='assert.equal(response.status,expected===null?404:200);';
+          if(s.split(m).length!==2||f.split(t).length!==2)throw Error('unexpected diagnostic targets');
+          fs.writeFileSync(reader,s.replace(m,'headers:{...headers,"X-Fixture-Diagnostic":encodeURIComponent(request.url+" | Host:"+String(request.headers.get("host"))+" | "+new Error().stack),...(status===503?'));
+          fs.writeFileSync(fixture,f.replace(t,'if(response.status!==(expected===null?404:200)){console.error("local-fixture-diagnostic",decodeURIComponent(response.headers.get("X-Fixture-Diagnostic")||"absent"));} '+t));
+          JS
+          node --test tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs
