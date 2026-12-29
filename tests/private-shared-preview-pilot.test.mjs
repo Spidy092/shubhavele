@@ -100,7 +100,7 @@ test('current immutable recipient and issuer roster plus verified identity; issu
  assert.equal(privateSharedPreviewPilotReadDecision(f.env,{...row,request_key:p.keys.raw,recipients:JSON.stringify([recipient.email])},recipient),'legacy');
 });
 
-test('actual unchanged schema and old reader: version objects denied to email-only recipient even on rollback; legacy bytes/three slots intact',async t=>{
+test('actual unchanged schema and current reader: marked default-off denies, explicit immutable pilot permits only bound verified accounts; legacy bytes/three slots intact',async t=>{
  const f=fixture(t),p=await preparePrivateSharedPreviewPilotGrant(f.env,owner,request),d=f.sqlDb,issued=Date.now();
  const inv=request.invitationId,revision='fictional-revision';
  d.prepare('INSERT INTO invitations(id,owner_id,public_id,template_id,draft,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(inv,owner.id,'fictional-public','naadu','{}',issued,issued);
@@ -116,12 +116,17 @@ test('actual unchanged schema and old reader: version objects denied to email-on
  const emails=d.prepare(`SELECT DISTINCT CASE WHEN j.type='text' THEN j.value WHEN j.type='object' THEN json_extract(j.value,'$.email') END AS email FROM preview_grants p,json_each(p.recipients) j WHERE p.owner_id=?`).all(owner.id);
  assert.deepEqual(emails.map(x=>x.email),[recipient.email]);
  let reads=0;
- const readEnv={DB:f.DB,DRAFTS:{async get(){reads++;return {body:new Response('fictional bytes').body}}}};
- const read=(grantId,identity)=>readSharedPreviewMaterial(readEnv,new Request('https://fictional.example.test/share-preview/'+grantId+'/'),{grantId,identity,refreshIdentity:async()=>identity});
- // Exercise actual existing read adapter, not a reimplementation of includes().
+ const readEnv={...f.env,DRAFTS:{async get(){reads++;return {body:new Response('fictional bytes').body}}}};
+ const read=(grantId,identity,allowPilot=false,env=readEnv)=>readSharedPreviewMaterial(env,new Request('https://fictional.example.test/share-preview/'+grantId+'/'),{grantId,identity,refreshIdentity:async()=>identity,allowPilot});
+ // Historical actual old-reader rollback proof remains exact in #582. This
+ // is the integrated current adapter, with an explicit native marker gate.
  assert.equal((await read('fictional-new',recipient)).state,'missing');
- assert.equal((await read('fictional-new',successor)).state,'missing');assert.equal(reads,0);
+ assert.equal((await read('fictional-new',owner)).state,'missing');
+ assert.equal((await read('fictional-new',successor,true)).state,'missing');
+ assert.equal((await read('fictional-new',recipient,true,{...readEnv,PRIVATE_SHARED_PREVIEW_PILOT_POLICY:undefined})).state,'missing');
+ assert.equal(reads,0);
  const old=await read('fictional-old',recipient);assert.equal(old.state,'ready');assert.equal(await new Response(old.body).text(),'fictional bytes');
- const own=await read('fictional-new',owner);assert.equal(own.state,'ready');assert.equal(await new Response(own.body).text(),'fictional bytes');
- assert.equal(reads,2);
+ const own=await read('fictional-new',owner,true);assert.equal(own.state,'ready');assert.equal(await new Response(own.body).text(),'fictional bytes');
+ const shared=await read('fictional-new',recipient,true);assert.equal(shared.state,'ready');assert.equal(await new Response(shared.body).text(),'fictional bytes');
+ assert.equal(reads,3);
 });
