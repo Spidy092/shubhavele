@@ -73,16 +73,26 @@ export async function customerSettingsPage(request,env,identity,assurance){
    if(!again||['subject','sessionId','issuedAt','expiresAt'].some(k=>again[k]!==proof[k])||again.expiresAt<=Date.now())return deny();
    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
    <title>Customer settings</title><style>body{font:1rem/1.5 system-ui;margin:2rem auto;padding:0 1rem;max-width:48rem;color:#402132;background:#fffaf4}
-   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}
+   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form,#invitation-access-reference{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}#invitation-access-reference h2{font-size:1.3rem;margin:0 0 .5rem}#invitation-access-reference dt{font-weight:bold}#invitation-access-reference dd{margin:0 0 .7rem}
    fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
    label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
    [data-policy="registrationDraft"] legend{word-break:${heading.style.wordBreak};overflow-wrap:${heading.style.overflowWrap};hyphens:${heading.style.hyphens}}
    small{display:block;font-size:.86em;color:#594252} [aria-invalid="true"]{outline:2px solid #96253f}
-   @media(max-width:600px){body{padding:0 12px}form{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
+   @media(max-width:600px){body{padding:0 12px}form,#invitation-access-reference{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
    label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
    button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
    <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>
    <p>Save each group separately. Blank planning limits are unset. Registration drafts do not enable ticket sales. Enter amounts in minor units and durations in milliseconds.</p>
+   <section id="invitation-access-reference" aria-labelledby="invitation-access-heading">
+     <h2 id="invitation-access-heading">Invitation preview and publishing rules</h2>
+     <p><strong>Read-only policy reference, not current feature availability.</strong></p>
+     <dl>
+       <dt>Private preview</dt><dd>Editing and owner-only private preview are free and do not use a shared-preview credit.</dd>
+       <dt>Shared previews</dt><dd>Three shared previews per customer. Each frozen link expires one hour after issuance. Studio seat limits are separate.</dd>
+       <dt>Public invitation</dt><dd>A permanent public link requires verified payment and an authorised publication. A TEST capture does not grant public hosting.</dd>
+     </dl>
+     <p>Saving the settings below does not enable sharing, checkout or public publication.</p>
+   </section>
    <noscript><p>Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.</p></noscript>
    ${forms.join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
  }catch{return deny();}
