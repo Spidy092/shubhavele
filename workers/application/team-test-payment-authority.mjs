@@ -1,6 +1,5 @@
 // Server-only team TEST authority. Never inferred from a request payload or flags.
 // No actual host, roster, merchant, key, deployment or Access application is named here.
-import {createRemoteJWKSet,jwtVerify} from 'jose';
 const authorities=new WeakMap(),contexts=new WeakMap(),accessProofs=new WeakMap();
 const opaque=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const email=x=>typeof x==='string'&&x.length<=254&&x===x.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
@@ -25,7 +24,7 @@ export function createTeamTestPaymentAuthority(config,keySource){
  if(members.some(m=>!m)||['accessSubject','appSubject','email'].some(k=>new Set(members.map(m=>m[k])).size!==members.length))return null;
  const authority=Object.freeze({});
  authorities.set(authority,{...config,members:Object.freeze(members),
-  jwks:keySource??createRemoteJWKSet(new URL(config.issuer+'/cdn-cgi/access/certs'))});
+  jwks:keySource??null});
  return authority;
 }
 export function isTeamTestAuthority(authority){return authorities.has(authority)}
@@ -47,6 +46,8 @@ export async function verifyTeamTestAccess(authority,request,env){
  const token=request.headers.get('cf-access-jwt-assertion');
  if(!token||token.length>16384)return null;
  try{
+  const {jwtVerify,createRemoteJWKSet}=await import('jose');
+  if(!cfg.jwks)cfg.jwks=createRemoteJWKSet(new URL(cfg.issuer+'/cdn-cgi/access/certs'));
   const {payload}=await jwtVerify(token,cfg.jwks,{issuer:cfg.issuer,audience:cfg.audience,algorithms:['RS256'],requiredClaims:['exp','iat','sub','email']});
   if(payload.type!=='app'||!email(payload.email)||!opaque(payload.sub)||!Number.isSafeInteger(payload.exp)||payload.exp*1000<=Date.now())return null;
   const member=cfg.members.find(m=>m.accessSubject===payload.sub&&m.email===payload.email);
