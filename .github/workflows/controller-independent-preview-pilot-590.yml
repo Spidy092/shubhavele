@@ -1,0 +1,81 @@
+name: Independent private sharing pilot 590 current union
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/independent-preview-pilot-590-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate parent, files, lock and runtime
+        id: pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "0c26add8972083250a14641dbc9585d26f610282"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-independent-preview-pilot-590.yml"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "06b479e405e8dcdfbb559b19c093dbef4ab958cc"
+          test "$(git rev-parse HEAD:workers/application/auth.mjs)" = "f67b22e64775b347aa7fc4fb5554cc4b5be92787"
+          test "$(git rev-parse HEAD:workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git rev-parse HEAD:workers/application/auth-security.mjs)" = "69d5369111cc6fbe22873cb3b8134f8c7f92dbf0"
+          test "$(git rev-parse HEAD:workers/application/media.mjs)" = "2c5ad8726ddbc96b3536d80fc4acf1b3793695d2"
+          test "$(git rev-parse HEAD:workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git rev-parse HEAD:workers/application/studio-trials.mjs)" = "fcc36ec81ab8fe036f08a99607fd0a6991497db2"
+          test "$(git rev-parse HEAD:tests/preview-inflight-revocation.workerd.test.mjs)" = "8daacdade531b734f3a0935a2f815821b332a25e"
+          test "$(git rev-parse HEAD:tests/preview-last-credit.workerd.test.mjs)" = "94441f651add0c62033952ff6a2c6ba7318c2dad"
+          test "$(git rev-parse HEAD:tests/preview-sibling-revocation.workerd.test.mjs)" = "ae4ad5ffd7056c87a1446a3fcd5bd73325366b03"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/application/migrations/0003_payments.sql)" = "fa122d71690a9a498d3c49a7abd9436dcc6968a1"
+          test "$(git rev-parse HEAD:workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot.mjs)" = "928650d36e1299bd8edcd5b2a69160fc2995c2ae"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot-issue.mjs)" = "4cdc9e6502ced9d589960e83536c7c16dbd54e20"
+          test "$(git rev-parse HEAD:tests/private-shared-preview-pilot.test.mjs)" = "4a7b76b1505e4bfeb6a09f93a2413ec648f48b0d"
+          test "$(git rev-parse HEAD:tests/private-shared-preview-pilot.workerd.test.mjs)" = "a0d4dfe91f77f8257400498bddee757979038d33"
+          test "$(git rev-parse HEAD:docs/phase0/evidence/dot-private-shared-preview-pilot-integration-2026-12-29.md)" = "7d78140834019b3875f13b3d40ccb9bd437ec1c4"
+          test "$(git rev-parse HEAD:workers/application/private-draft-upload-pilot.mjs)" = "695eed72dc464119eddf83fda296f8a684a6161f"
+          test "$(git rev-parse HEAD:tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
+          test "$(git rev-parse HEAD:workers/shared/invitation-themes.mjs)" = "9d7db1a86366d849b96f08abd22a74b9cab65664"
+          git rev-parse HEAD
+          git rev-parse HEAD^
+          node --version
+      - name: Exact current-main union with only scoped candidate files
+        run: |
+          git checkout --detach 9b9dd6918389872fd0011ce395917a38742b0533
+          test "$(git rev-parse HEAD)" = "9b9dd6918389872fd0011ce395917a38742b0533"
+          git restore --source=0c26add8972083250a14641dbc9585d26f610282 -- workers/application/index.mjs workers/application/private-shared-preview-pilot.mjs workers/application/private-shared-preview-pilot-issue.mjs workers/application/shared-preview-read.mjs tests/private-shared-preview-pilot.test.mjs tests/private-shared-preview-pilot.workerd.test.mjs docs/phase0/evidence/dot-private-shared-preview-pilot-integration-2026-12-29.md
+          test "$(git hash-object workers/application/index.mjs)" = "9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8"
+          test "$(git hash-object workers/application/shared-preview-read.mjs)" = "06b479e405e8dcdfbb559b19c093dbef4ab958cc"
+          test "$(git hash-object workers/application/private-shared-preview-pilot.mjs)" = "928650d36e1299bd8edcd5b2a69160fc2995c2ae"
+          test "$(git hash-object workers/application/private-shared-preview-pilot-issue.mjs)" = "4cdc9e6502ced9d589960e83536c7c16dbd54e20"
+          test "$(git hash-object tests/private-shared-preview-pilot.test.mjs)" = "4a7b76b1505e4bfeb6a09f93a2413ec648f48b0d"
+          test "$(git hash-object tests/private-shared-preview-pilot.workerd.test.mjs)" = "a0d4dfe91f77f8257400498bddee757979038d33"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          git status --short
+      - name: Dependency-free exact current helper
+        run: node --test tests/private-shared-preview-pilot.test.mjs
+      - name: Install locked dependencies
+        id: deps
+        run: npm ci
+      - name: Native private team pilot
+        run: node --test --test-concurrency=1 --test-timeout=180000 tests/private-shared-preview-pilot.workerd.test.mjs
+      - name: Exact legacy unoverlaid and private upload native checks
+        if: (success() || failure()) && steps.pins.conclusion == 'success' && steps.deps.conclusion == 'success'
+        env:
+          SHUBHAVELE_WAVE2_PREVIEW_UNWIRED: '1'
+        run: node --test --test-concurrency=1 --test-timeout=180000 tests/preview-inflight-revocation.workerd.test.mjs tests/preview-last-credit.workerd.test.mjs tests/preview-sibling-revocation.workerd.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs
