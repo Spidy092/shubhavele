@@ -1,0 +1,49 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const dir=path.join(__dirname,'release');
+const bases=['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'];
+const result=[];
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--mute-audio']});
+ async function create(base,width,height,reducedMotion='no-preference'){
+  const ctx=await browser.newContext({viewport:{width,height},reducedMotion,acceptDownloads:true});
+  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await ctx.route('**/*',async r=>{
+   const u=new URL(r.request().url()), root=new URL(base);
+   if(u.origin!==root.origin||!u.pathname.startsWith(root.pathname))return r.abort();
+   const name=u.pathname.slice(root.pathname.length)||'index.html';
+   if(!/^[a-z0-9.-]+$/.test(name)||!fs.existsSync(path.join(dir,name))) return r.fulfill({status:404,body:''});
+   const ext=name.split('.').pop(),ct={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',jpeg:'image/jpeg',ttf:'font/ttf',svg:'image/svg+xml',ics:'text/calendar',txt:'text/plain'}[ext];
+   return r.fulfill({status:200,contentType:ct,body:fs.readFileSync(path.join(dir,name))});
+  });
+  await page.addInitScript(()=>{window.qaDraws=[];const p=CanvasRenderingContext2D.prototype,draw=p.drawImage,txt=p.fillText;p.drawImage=function(img,...a){if(this.canvas.id==='card'&&img.src?.endsWith('/brand-symbol.webp'))window.qaDraws.push({type:'logo',args:a});return draw.call(this,img,...a)};p.fillText=function(t,x,y,...a){if(this.canvas.id==='card')window.qaDraws.push({type:'text',t,x,y,align:this.textAlign,w:this.measureText(t).width});return txt.call(this,t,x,y,...a)}})
+  await page.goto(base);await page.locator('body[data-scene="0"]').waitFor({state:'attached',timeout:10000});
+  await page.locator('#opening').waitFor({state:'detached',timeout:10000});
+  return{page,ctx,errors};
+ }
+ async function ticket(page){await page.locator('body[data-scene="7"]').waitFor({state:'attached',timeout:6000});assert.match(await page.locator('main').innerText(),/36th Annual Day Celebration/);assert.match(await page.locator('main').innerText(),/3 January 2027 · 3:30 pm/);assert.equal(await page.getByText('Save the date',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Create a souvenir',exact:true}).count(),1);return await page.locator('main').innerText()}
+ async function direct(base,w,h,motion){
+  const {page,ctx,errors}=await create(base,w,h,motion);
+  await page.getByRole('button',{name:'Invitation',exact:true}).click();
+  if(motion!=='reduce'){await page.locator('body[data-scene="6"]').waitFor({state:'attached',timeout:1500});assert.equal(await page.getByRole('button',{name:'Open the curtains'}).count(),0);assert.equal(await page.getByText('It’s almost time.').count(),0)}
+  const info=await ticket(page);
+  await page.getByRole('button',{name:'View programme',exact:true}).click();assert.match(await page.locator('main').innerText(),/Programme highlights/);await page.getByRole('button',{name:'Back to invitation',exact:true}).click();assert.equal(await page.locator('body').getAttribute('data-scene'),'7');
+  await page.getByRole('button',{name:'Create a souvenir',exact:true}).click();await page.locator('#card').waitFor();await page.getByLabel('First name').fill('QA Guest');
+  const downloadP=page.waitForEvent('download',{timeout:10000});await page.getByRole('button',{name:'Save PNG',exact:true}).click();const dl=await downloadP;assert.equal(dl.suggestedFilename(),'Oxford-Crescendo-2027.png');
+  const output=path.join(__dirname,'souvenir-'+w+'-'+(base.includes('/i/')?'apex':'sub')+'.png');await dl.saveAs(output);
+  const draws=await page.evaluate(()=>window.qaDraws);const heading=draws.filter(x=>x.type==='text'&&x.t==='QA Guest ♥ Oxford').at(-1);const credit=draws.filter(x=>x.type==='text'&&x.t==='Invitation by Shubhavele.life').at(-1);const logo=draws.filter(x=>x.type==='logo').at(-1);
+  assert(heading&&credit&&logo);assert.equal(credit.align,'left');assert(credit.x-(logo.args[0]+logo.args[2])>=19.99);assert(credit.x+credit.w<=960);assert(logo.args[0]>=0);
+  assert.deepEqual(errors,[]);result.push({base,w,h,motion,route:'direct',gap:credit.x-logo.args[0]-logo.args[2],png:fs.statSync(output).size,info,pass:true});await ctx.close();return info
+ }
+ async function story(base,w,h,motion,drag=false){
+  const {page,ctx,errors}=await create(base,w,h,motion);
+  await page.getByRole('button',{name:'Ring the bell',exact:true}).click();await page.getByRole('button',{name:'Open the classroom'}).click();await page.getByRole('button',{name:'Go to the playground'}).click();await page.getByRole('button',{name:'Visit rehearsal'}).click();await page.getByRole('button',{name:'Open our scrapbook'}).click();await page.getByRole('button',{name:'Go backstage'}).click();
+  await page.locator('body[data-scene="6"]').waitFor({state:'attached'});await page.getByRole('button',{name:'Open the curtains',exact:true}).waitFor();assert.match(await page.locator('main').innerText(),/Pull the curtains apart/);
+  if(drag){const b=await page.locator('.drape').first().boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2-70,b.y+b.height/2,{steps:8});await page.mouse.up()}else await page.getByRole('button',{name:'Open the curtains',exact:true}).click();
+  const info=await ticket(page);assert.deepEqual(errors,[]);result.push({base,w,h,motion,route:drag?'story-drag':'story-button',info,pass:true});await ctx.close();return info;
+ }
+ for(const base of bases){const a=await direct(base,1280,800,'no-preference');const b=await story(base,1280,800,'no-preference',true);assert.equal(a,b);const c=await direct(base,390,844,'reduce');const d=await story(base,390,844,'reduce');assert.equal(c,d);assert.equal(a,c)}
+ await browser.close();fs.writeFileSync(path.join(__dirname,'revision-ui-report.json'),JSON.stringify(result.map(({info,...x})=>x),null,2));console.log('PASS',result.length,'actual browser cases; both hosts equivalent; 4 PNGs, nonoverlapping credit/logo.')
+})().catch(e=>{console.error(e);process.exit(1)});
