@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeReleasePlan} from './main-release-plan.mjs';
+const ctx={repository:'Spidy092/shubhavele',ref:'refs/heads/main',event:'workflow_dispatch',sha:'a'.repeat(40)};
+const plan={surface:'application',target:'shubhavele-live-application',commit:ctx.sha,artifactDigest:'b'.repeat(64),inventoryDigest:'c'.repeat(64),verificationDigest:'d'.repeat(64),previousVersion:'12345678-1234-1234-1234-123456789abc'};
+test('exact main app candidate normalized but never authorized',()=>{const actual=normalizeReleasePlan(plan,ctx);assert.deepEqual(actual,plan);assert.ok(Object.isFrozen(actual));assert.equal(actual.authorized,undefined)});
+test('independent pages target permitted only for pages',()=>assert.equal(normalizeReleasePlan({...plan,surface:'pages',target:'shubhavele.life'},ctx).surface,'pages'));
+test('reject protected other surfaces or mismatched target',()=>{for(const surface of ['oxford','studio','operator','delivery','__proto__'])assert.throws(()=>normalizeReleasePlan({...plan,surface},ctx));assert.throws(()=>normalizeReleasePlan({...plan,surface:'pages'},ctx))});
+test('reject branch, event, source and repository mismatch',()=>{for(const bad of [{ref:'refs/heads/feature'},{event:'pull_request'},{sha:'b'.repeat(40)},{repository:'other/repo'}])assert.throws(()=>normalizeReleasePlan(plan,{...ctx,...bad}));assert.throws(()=>normalizeReleasePlan({...plan,commit:'main'},ctx))});
+test('reject missing exact rollback or malformed evidence',()=>{for(const key of ['artifactDigest','inventoryDigest','verificationDigest','previousVersion'])assert.throws(()=>normalizeReleasePlan({...plan,[key]:'latest'},ctx));const {previousVersion,...rest}=plan;assert.throws(()=>normalizeReleasePlan(rest,ctx))});
+test('reject extra fields including secrets and self-approval',()=>{for(const key of ['secret','authorized','deploy','routes','migration'])assert.throws(()=>normalizeReleasePlan({...plan,[key]:true},ctx))});

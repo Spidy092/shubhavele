@@ -1,0 +1,28 @@
+name: Main release preflight (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'ops/cloudflare/release-preflight/**'
+      - '.github/workflows/main-release-preflight.yml'
+  workflow_dispatch:
+    inputs:
+      release_plan:
+        description: Non-secret exact candidate plan JSON
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test ops/cloudflare/release-preflight/main-release-plan.test.mjs
+      - name: Validate trusted manual intent only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_PLAN: ${{ inputs.release_plan }}
+        run: |
+          node --input-type=module -e 'import { normalizeReleasePlan } from "./ops/cloudflare/release-preflight/main-release-plan.mjs"; normalizeReleasePlan(JSON.parse(process.env.RELEASE_PLAN), {repository:process.env.GITHUB_REPOSITORY,ref:process.env.GITHUB_REF,event:process.env.GITHUB_EVENT_NAME,sha:process.env.GITHUB_SHA}); console.log("Plan syntax and target validated; deployment NOT authorized or executed.");'
