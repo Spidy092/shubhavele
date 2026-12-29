@@ -1,0 +1,66 @@
+import {spawnSync} from 'node:child_process'
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {fileURLToPath} from 'node:url'
+import {createHash} from 'node:crypto'
+import prior from './grant-previous.mjs'
+import next from './grant-revision.mjs'
+import {gate,trust,workers,fields,versionId,bindings,inventory,stageCore} from './stage-core.mjs'
+import './verify-release.mjs'
+const e=process.env,current=gate(e,next.release)
+if(!/^[a-f0-9]{32}$/.test(e.CLOUDFLARE_ACCOUNT_ID||'')||!/^[a-f0-9]{32}$/.test(e.OXFORD_ZONE_ID||'')||!e.CLOUDFLARE_API_TOKEN||!e.GH_TOKEN)throw Error('Protected Oxford connection missing')
+if(e.OXFORD_HTML_BUCKET!=='shubhavele-oxford-published-html'||e.OXFORD_ASSET_BUCKET!=='shubhavele-oxford-assets')throw Error('Isolated bucket identity not confirmed')
+const folder=fileURLToPath(new URL('./',import.meta.url)),root=fileURLToPath(new URL('../../',import.meta.url))
+async function json(url,token){
+ const r=await fetch(url,{redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(25000)})
+ const j=await r.json();if(!r.ok)throw Error('Read-only inventory unavailable '+r.status)
+ return j
+}
+const gh=path=>json('https://api.github.com/repos/Spidy092/shubhavele/'+path,e.GH_TOKEN)
+const branch=await gh('branches/main'),env=await gh('environments/oxford-production')
+if(branch.commit?.sha!==e.GITHUB_SHA)throw Error('Dispatch commit is not current protected main')
+trust(branch,env,env.deployment_branch_policy?.custom_branch_policies?await gh('environments/oxford-production/deployment-branch-policies'):null)
+const cf=async path=>{const j=await json('https://api.cloudflare.com/client/v4/'+path,e.CLOUDFLARE_API_TOKEN);if(j.success!==true||!j.result)throw Error('Cloudflare read-only inventory not verified');return j.result}
+const scripts='accounts/'+e.CLOUDFLARE_ACCOUNT_ID+'/workers/scripts/'
+const sha=b=>createHash('sha256').update(b).digest('hex')
+const tmp=mkdtempSync(tmpdir()+'/oxford-stage-')
+const provider={
+ async inventory(){
+  const routes=await cf('zones/'+e.OXFORD_ZONE_ID+'/workers/routes')
+  const domains=await cf('accounts/'+e.CLOUDFLARE_ACCOUNT_ID+'/workers/domains?zone_id='+e.OXFORD_ZONE_ID)
+  inventory(routes,domains,e.OXFORD_ZONE_ID)
+  for(const worker of workers){const sub=await cf(scripts+worker+'/subdomain');if(sub.enabled!==false||sub.previews_enabled!==false)throw Error('Unexpected public workers.dev or preview')}
+ },
+ async active(i){return versionId(await cf(scripts+workers[i]+'/deployments'))},
+ async verifyVersion(i,id){bindings(await cf(scripts+workers[i]+'/versions/'+id),id,i,e.OXFORD_HTML_BUCKET,e.OXFORD_ASSET_BUCKET)},
+ async schedules(){
+  const r=await cf(scripts+workers[2]+'/schedules');if(!Array.isArray(r.schedules))throw Error('Unexpected schedules inventory')
+  return r.schedules.map(x=>x.cron)
+ },
+ async publicGate(){
+  // This staging milestone expects generation 1 still active.
+  for(const base of ['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'])for(const [name,def] of Object.entries(prior.files)){
+   const r=await fetch(base+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)})
+   if(r.status!==200||sha(Buffer.from(await r.arrayBuffer()))!==def.sha||r.headers.get('etag')!=='"'+def.sha+'"')throw Error('Original public Oxford content not confirmed')
+  }
+ },
+ async upload(i){
+  const worker=workers[i],config=folder+'.oxford-'+i+'.json',output=tmp+'/'+i+'.ndjson'
+  const c={name:worker,main:fields[i],compatibility_date:'2025-10-01',workers_dev:false,preview_urls:false,r2_buckets:[{binding:'PUBLISHED_HTML',bucket_name:e.OXFORD_HTML_BUCKET},{binding:'ASSETS_R2',bucket_name:e.OXFORD_ASSET_BUCKET}]}
+  if(i===2)c.assets={directory:'./release',binding:'SOURCE',run_worker_first:true,html_handling:'none'}
+  // publisher activation is checked in as inactive. No cron or routes included. Never run wrangler deploy.
+  writeFileSync(config,JSON.stringify(c),{mode:0o600})
+  try{
+   const child=spawnSync(root+'node_modules/.bin/wrangler',['versions','upload','--config',config],{cwd:folder,env:{...e,GH_TOKEN:'',WRANGLER_OUTPUT_FILE_PATH:output,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_SANITIZE:'true'},stdio:'pipe',encoding:'utf8',timeout:180000})
+   if(child.status!==0)throw Error('Inactive upload uncertain or failed; stop, do not retry')
+   const matches=readFileSync(output,'utf8').trim().split('\n').map(JSON.parse).filter(x=>x.type==='version-upload'&&x.worker_name===worker)
+   if(matches.length!==1)throw Error('Inactive version receipt missing or ambiguous; stop, inspect provider')
+   console.log('Inactive version receipt '+worker+' '+matches[0].version_id)
+   return matches[0].version_id
+  }finally{rmSync(config,{force:true})}
+ }
+}
+try{
+ const staged=await stageCore({operation:e.OXFORD_OPERATION,current,provider})
+ console.log(staged.length?'Inactive staging checked; no live activation.':'Read-only Oxford preflight checked.')
+}finally{rmSync(tmp,{recursive:true,force:true})}

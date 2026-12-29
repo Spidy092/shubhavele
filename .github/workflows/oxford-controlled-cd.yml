@@ -1,0 +1,96 @@
+name: Oxford controlled CD
+on:
+  pull_request:
+    paths:
+      - 'deployments/oxford/**'
+      - '.github/workflows/oxford-controlled-cd.yml'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Read-only verify or inactive stage
+        type: choice
+        options: [verify, stage]
+        required: true
+      release_digest:
+        description: Exact reviewed candidate digest
+        type: string
+        required: true
+      apex_version:
+        description: Independently observed active apex Worker version UUID
+        type: string
+        required: true
+      subdomain_version:
+        description: Independently observed active subdomain Worker version UUID
+        type: string
+        required: true
+      publisher_version:
+        description: Independently observed active publisher Worker version UUID
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: oxford-controlled-${{ github.event_name == 'workflow_dispatch' && 'production' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and transaction regression
+        run: |
+          node deployments/oxford/verify-release.mjs
+          node --test deployments/oxford/revision-delivery.test.mjs deployments/oxford/scheduled-revision.test.mjs
+          node --check deployments/oxford/controlled-cd.mjs
+          node --test deployments/oxford/stage-core.test.mjs
+      - name: Locked local dependencies
+        run: npm ci --ignore-scripts
+      - name: Install official Chromium for reviewed browser fixtures
+        run: |
+          npx playwright install --with-deps chromium
+          EXEC=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$EXEC"
+          sudo ln -sf "$EXEC" /usr/bin/chromium
+      - name: Six-width and mixed-generation local-only browser QA
+        run: |
+          node deployments/oxford/revision-ui-qa.cjs
+          node deployments/oxford/mixed-generation-ui-qa.cjs
+  inactive-stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: oxford-production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install exact locked deployment CLI
+        run: npm ci --ignore-scripts
+      - name: Exact protected Oxford operation
+        env:
+          OXFORD_OPERATION: ${{ inputs.operation }}
+          OXFORD_RELEASE_DIGEST: ${{ inputs.release_digest }}
+          OXFORD_APEX_VERSION: ${{ inputs.apex_version }}
+          OXFORD_SUBDOMAIN_VERSION: ${{ inputs.subdomain_version }}
+          OXFORD_PUBLISHER_VERSION: ${{ inputs.publisher_version }}
+          OXFORD_CD_ENABLED: ${{ vars.OXFORD_CD_ENABLED }}
+          OXFORD_HTML_BUCKET: ${{ vars.OXFORD_HTML_BUCKET }}
+          OXFORD_ASSET_BUCKET: ${{ vars.OXFORD_ASSET_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_OXFORD_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_OXFORD_WORKERS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          OXFORD_ZONE_ID: ${{ secrets.CF_OXFORD_ZONE_ID }}
+        run: node deployments/oxford/controlled-cd.mjs

@@ -1,0 +1,27 @@
+import grant from './grant-previous.mjs'
+const prefix='/i/'+grant.id+'/'
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('')
+const reject=status=>new Response(null,{status,headers:{'Cache-Control':'no-store'}})
+export default {async fetch(request,env){
+ const url=new URL(request.url)
+ if(url.origin!=='https://shubhavele.life'||!url.pathname.startsWith(prefix))return reject(404)
+ if(!['GET','HEAD'].includes(request.method))return reject(405)
+ const file=url.pathname.slice(prefix.length)||'index.html'
+ if(!Object.hasOwn(grant.files,file))return reject(404)
+ try{
+ const key='live/'+grant.id+'/index.html'
+ const html=file==='index.html'
+ const live=html?await env.PUBLISHED_HTML.get(key):await env.PUBLISHED_HTML.head(key)
+ const meta=live?.customMetadata
+ if(!meta||meta.kind!=='live'||meta.publicId!==grant.id||meta.release!==grant.release||meta.sponsor!==grant.sponsor||meta.type!=='sponsored'||meta.generation!==String(grant.generation)||(meta.expiresAt!==undefined&&!(Number(meta.expiresAt)>Date.now())))return reject(404)
+ const obj=html?live:await env.ASSETS_R2.get('builds/'+grant.release+'/'+file)
+ if(!obj)return reject(503)
+ const bytes=await obj.arrayBuffer(),def=grant.files[file]
+ if(await hash(bytes)!==def.sha)return reject(503)
+ const headers=new Headers({'Content-Type':def.mime,'Cache-Control':'public, no-cache, must-revalidate','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','ETag':'"'+def.sha+'"'})
+ if(html)headers.set('Content-Security-Policy',"default-src 'none'; script-src https://shubhavele.life"+prefix+"story.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; object-src 'none'")
+ if(file==='crescendo.ics')headers.set('Content-Disposition','attachment; filename="Crescendo-2027.ics"')
+ if(request.headers.get('if-none-match')===headers.get('etag'))return new Response(null,{status:304,headers})
+ return new Response(request.method==='HEAD'?null:bytes,{headers})
+ }catch{return reject(503)}
+}}
