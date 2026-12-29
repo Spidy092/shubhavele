@@ -1,0 +1,41 @@
+// Explicitly invoked local-only rehearsal entry. Not a production Worker.
+import {createApp} from '../../workers/application/index.mjs';
+const uuid='[a-f0-9-]{36}', id='shv_[a-f0-9]{32}';
+const invitation=new RegExp('^/api/invitations/'+uuid+'(?:/(?:orders|publication))?$');
+const orders=new RegExp('^/api/orders/'+id+'(?:/verify-razorpay)?$');
+const preview=new RegExp('^/preview/'+uuid+'(?:/checkout/'+id+')?/?$');
+const read=method=>method==='GET'||method==='HEAD';
+const deny=()=>Response.json({error:'local_test_route_unavailable'},{status:404,headers:{'Cache-Control':'no-store'}});
+const readApi=new Set(['/api/templates','/api/invitations','/api/auth/get-session','/api/auth/capabilities']);
+const writeApi=new Set(['/api/auth/sign-in/email','/api/auth/sign-out','/api/invitations/claim-local','/api/invitations/create-intent','/api/invitations']);
+export default {
+ async fetch(req,env,ctx){
+  const url=new URL(req.url),p=url.pathname,m=req.method;
+  if(env.APP_ORIGIN!==url.origin||url.origin!=='https://127.0.0.1:'+url.port||
+     env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.LOCAL_TEST_MOUNT!=='true')return deny();
+  // Bootstrap only: internal runner uses a fresh random secret; browser may
+  // neither enroll additional users nor obtain captured email.
+  if(p==='/api/auth/sign-up/email'||p==='/api/auth/verify-email'){
+   if(req.headers.get('X-Local-Fixture-Bootstrap')!==env.LOCAL_FIXTURE_BOOTSTRAP)return deny();
+  }else if(p==='/api/auth/sign-in/email'){
+   if(m!=='POST')return deny();
+   let body;try{body=await req.clone().json()}catch{return deny()}
+   if(body?.email!==env.LOCAL_FIXTURE_EMAIL)return deny();
+  }else{
+   const owned=invitation.test(p)&&(
+     read(m)||(m==='PUT'&&!p.endsWith('/orders')&&!p.endsWith('/publication'))||
+     (m==='POST'&&p.endsWith('/orders')));
+   const payment=orders.test(p)&&(read(m)||m==='POST');
+   const allowed=(read(m)&&(readApi.has(p)||preview.test(p)))||
+     (m==='POST'&&writeApi.has(p))||owned||payment;
+   if(!allowed){
+    if(read(m)&&!p.startsWith('/api/')&&!p.startsWith('/i/')&&!p.startsWith('/share-preview/')&&!p.startsWith('/preview/'))
+     return env.LOCAL_STATIC.fetch(req);
+    return deny();
+   }
+  }
+  const app=createApp({razorpayTestFetcher:(url,options)=>env.LOCAL_TEST_PROVIDER.fetch(new Request(url,options))});
+  return app.fetch(req,env,ctx);
+ }
+ // No scheduler, public delivery, webhook, or production exports.
+};
