@@ -1,0 +1,38 @@
+name: Controller local native hosted-record scope baseline only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.event.pull_request.head.ref == 'controller/admin-hosted-record-scope-baseline-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify baseline renderer and parent
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 61584c58c175e09a1f92477ddeeb6ee0be9c2e18
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/controller-admin-hosted-record-scope-baseline.yml
+          test "$(git hash-object workers/application/admin-dashboard.mjs)" = 1f0f1d44f3535d3f287ff9cdf88e701533ad6245
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - run: npm ci
+      - name: Install pinned Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Current unmodified dashboard baseline
+        run: node --test tests/admin-hosted-record-scope.browser.mjs
