@@ -1,0 +1,57 @@
+name: Old base private team preview verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/verify-old-team-preview-05ca8ac4' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'controller/live-worker-team-preview-port-3bb3240b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Assert exact prior release source and reviewed test files
+        run: |
+          test "$(git rev-parse HEAD~5)" = "05ca8ac4e94f85e10243259f402b62ec89c339c2"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "80070ee59e5461050004c871fb2a84a7ae7fb142"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "06b479e405e8dcdfbb559b19c093dbef4ab958cc"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot.mjs)" = "928650d36e1299bd8edcd5b2a69160fc2995c2ae"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot-issue.mjs)" = "4cdc9e6502ced9d589960e83536c7c16dbd54e20"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          git diff --name-only HEAD~5 HEAD
+          node --version
+          test "$(git rev-parse HEAD:tests/private-shared-preview-pilot.test.mjs)" = "4a7b76b1505e4bfeb6a09f93a2413ec648f48b0d"
+          test "$(git rev-parse HEAD:tests/private-shared-preview-pilot.workerd.test.mjs)" = "a0d4dfe91f77f8257400498bddee757979038d33"
+          test "$(git rev-parse HEAD:tests/private-draft-upload-pilot.test.mjs)" = "3c1b3ab5ea1209234a993e52d8a3c9ef90e38365"
+          test "$(git rev-parse HEAD:tests/private-draft-upload-pilot.workerd.test.mjs)" = "30db5aadb8e86f5a0faadf811aae5e25960d74b0"
+      - name: Dependency-free exact helper and release generator tests
+        run: node --test tests/private-shared-preview-pilot.test.mjs tests/private-draft-upload-pilot.test.mjs ops/cloudflare/native-admin/generate-admin-refresh.test.mjs
+      - name: Install reviewed lock only
+        run: npm ci
+      - name: Native private pilot and legacy upload regressions
+        env:
+          SHUBHAVELE_WAVE2_PREVIEW_UNWIRED: '1'
+        run: node --test --test-concurrency=1 --test-timeout=180000 tests/private-shared-preview-pilot.workerd.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs tests/preview-inflight-revocation.workerd.test.mjs tests/preview-last-credit.workerd.test.mjs tests/preview-sibling-revocation.workerd.test.mjs
+      - name: Synthetic metadata only, original locked dry-run bundling
+        run: |
+          export FIXTURE_DIR="$RUNNER_TEMP/old-team-preview"
+          mkdir -m 700 "$FIXTURE_DIR"
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const account='a'.repeat(32),database='00000000-0000-4000-8000-000000000001',version='a85d20db-0000-4000-8000-000000000002';
+          function fixture(){const vars={APP_ENV:'production',APP_ORIGIN:'https://shubhavele.life',APP_PRIMARY_HOST_TARGET:'apex-primary',AUTH_PRODUCTION_APPROVED:'true',OPERATOR_TOTP_ENABLED:'true',OPERATOR_TOTP_OWNER_ID:'fixture-owner',OPERATOR_MFA_MODE:'native-owner',SUPER_ADMIN_ENABLED:'true',OPERATOR_PRICING_UI_ENABLED:'true',NATIVE_SUPPORT_CASE_ENABLED:'true',NATIVE_TEMPLATE_REVIEW_ENABLED:'true',GOOGLE_CLIENT_ID:'fixture-google',AUTH_FROM:'fixture@example.invalid'};const bindings=[...Object.entries(vars).map(([name,text])=>({name,type:'plain_text',text})),...['GOOGLE_CLIENT_SECRET','AUTH_EMAIL_OUTBOX_KEY','BETTER_AUTH_SECRET','RESEND_API_KEY'].map(name=>({name,type:'secret_text'})),{name:'OPERATOR_ACCESS',type:'service',service:'shubhavele-live-operator-access',environment:'production'},{name:'DB',type:'d1',database_id:database,id:database},...['DRAFTS','PUBLIC_ASSETS','PUBLISHED_HTML'].map(name=>({name,type:'r2_bucket',bucket_name:'fixture-'+name.toLowerCase().replaceAll('_','-')}))];const fresh={id:version,resources:{bindings,script_runtime:{compatibility_date:'2026-12-01',compatibility_flags:['nodejs_compat'],usage_model:'standard'}}};return {fresh,reviewed:structuredClone(fresh),target:{account_id:account,active_version_id:version,app_database_id:database,app_database_name:'shubhavele-live-app'}}}
+          const f=fixture(); for(const [name, value] of Object.entries(f)) writeFileSync(join(process.env.FIXTURE_DIR,name+'.json'),JSON.stringify(value),{mode:0o600});
+          JS
+          node ops/cloudflare/native-admin/generate-admin-refresh.mjs "$FIXTURE_DIR/fresh.json" "$FIXTURE_DIR/reviewed.json" "$FIXTURE_DIR/target.json" "$PWD" "$FIXTURE_DIR/candidate.json"
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$FIXTURE_DIR/candidate.json" --outdir "$FIXTURE_DIR/bundle"
+          sha256sum "$FIXTURE_DIR/bundle/index.js"
+          wc -c "$FIXTURE_DIR/bundle/index.js"
