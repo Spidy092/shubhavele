@@ -243,6 +243,11 @@ async function issue(env,row,identity,input,policy){
  if(await stmt(env,'SELECT id FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,marker).first())fail(409,'idempotency_key_reused');
  const existing=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
  if(existing){if(existing.fingerprint!==fingerprint)fail(409,'idempotency_key_reused');return previewDTO(existing);}
+ // Do not downgrade a marked account into global legacy issuance. Existing
+ // raw receipt replay/read remains unchanged; production pilot issuance owns
+ // the cross-format account union. Global rollback must keep issuance off.
+ const production=env.APP_ENV==='production';
+ if(production&&await stmt(env,"SELECT id FROM preview_grants WHERE owner_id=? AND instr(request_key,':')>0",row.owner_id).first())fail(503,'preview_policy_pending');
  const revision=await freeze(env,row), snapshot=JSON.parse(revision.snapshot), id=uuid();
  const doc=renderInvitationHtml(snapshot,{mediaUrl:a=>'/share-preview/'+id+'/media/'+a,preview:true});
  if(new TextEncoder().encode(doc).byteLength>400000)fail(413,'preview_too_large');
@@ -256,11 +261,12 @@ async function issue(env,row,identity,input,policy){
  SELECT ?1,?2,?3,?4,?5,?6,slots.slot,?7,?8,?8+3600000,?9
  FROM (SELECT 1 slot UNION ALL SELECT 2 UNION ALL SELECT 3) slots
  WHERE NOT EXISTS (SELECT 1 FROM preview_grants WHERE owner_id=?2 AND (slot=slots.slot OR request_key IN (?5,?12)))
+ AND (?13=0 OR NOT EXISTS(SELECT 1 FROM preview_grants WHERE owner_id=?2 AND instr(request_key,':')>0))
  AND (?10=0 OR (SELECT count(*) FROM (
   SELECT value FROM preview_grants pg, json_each(pg.recipients) WHERE pg.owner_id=?2
   UNION SELECT value FROM json_each(?7)
  ))<=?11) ORDER BY slots.slot LIMIT 1
- `,id,row.owner_id,row.id,revision.id,key,fingerprint,JSON.stringify(recipients),issued,htmlKey,Number(policy.scope==='account'),policy.ownerCounts?2:3,marker).run();
+ `,id,row.owner_id,row.id,revision.id,key,fingerprint,JSON.stringify(recipients),issued,htmlKey,Number(policy.scope==='account'),policy.ownerCounts?2:3,marker,Number(production)).run();
  const actual=await stmt(env,'SELECT * FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,key).first();
  if(actual){
   if(actual.id!==id)await env.DRAFTS.delete(htmlKey).catch(()=>{});
@@ -270,6 +276,7 @@ async function issue(env,row,identity,input,policy){
  if(result.meta.changes===0){
   await env.DRAFTS.delete(htmlKey).catch(()=>{});
   if(await stmt(env,'SELECT id FROM preview_grants WHERE owner_id=? AND request_key=?',row.owner_id,marker).first())fail(409,'idempotency_key_reused');
+  if(production&&await stmt(env,"SELECT id FROM preview_grants WHERE owner_id=? AND instr(request_key,':')>0",row.owner_id).first())fail(503,'preview_policy_pending');
   if(await stmt(env,'SELECT count(*) AS n FROM preview_grants WHERE owner_id=?',row.owner_id).first('n')>=3)fail(409,'preview_allowance_exhausted');
   fail(409,'member_limit');
  }
