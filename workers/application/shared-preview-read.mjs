@@ -1,6 +1,7 @@
 // D17 / REQ-023: narrow shared-preview read adapter. Integration requires the
 // controller-owned route hunk; this module does not mount a route or issue grants.
 import { getInvitationAssetIds } from '../shared/invitations.mjs';
+import {privateSharedPreviewPilotReadDecision} from './private-shared-preview-pilot.mjs';
 
 const query = `SELECT g.*,r.snapshot,m.storage_key AS media_key,
   m.mime AS media_mime,m.bytes AS media_bytes,m.sha256 AS media_sha
@@ -13,11 +14,13 @@ const scope = (env, grantId, assetId) => env.DB.prepare(query).bind(assetId ?? n
 const missing = () => ({state:'missing'});
 const mediaExtensions = Object.freeze({'image/png':'png','image/webp':'webp','image/jpeg':'jpg'});
 
-function authorized(row, identity, assetId) {
+function authorized(row, identity, assetId, env, allowPilot) {
   if (!row || !identity || row.revoked_at !== null ||
       !Number.isSafeInteger(row.expires_at) || row.expires_at <= Date.now()) return false;
   try {
-    if (identity.id !== row.owner_id &&
+    const pilot=privateSharedPreviewPilotReadDecision(env,row,identity);
+    if(pilot==='deny'||(pilot==='allow'&&allowPilot!==true))return false;
+    if (pilot==='legacy'&&identity.id !== row.owner_id &&
         !(identity.membershipEmailVerified === true && typeof identity.email === 'string' &&
           JSON.parse(row.recipients).includes(identity.email.toLowerCase()))) return false;
     if (row.html_key !== 'previews/'+row.id+'/index.html') return false;
@@ -54,11 +57,11 @@ async function discard(object) {
  * The caller preserves the existing no-store and CSP response format.
  */
 export async function readSharedPreviewMaterial(env, request, {
-  grantId, assetId = null, identity, refreshIdentity,
+  grantId, assetId = null, identity, refreshIdentity, allowPilot = false,
 }) {
   if (!['GET','HEAD'].includes(request.method) || !identity) return missing();
   const first = await scope(env, grantId, assetId);
-  if (!authorized(first, identity, assetId)) return missing();
+  if (!authorized(first, identity, assetId, env, allowPilot)) return missing();
   let object, streamTransferred = false, disposed = false;
   try {
     object = assetId && request.method === 'HEAD'
@@ -72,7 +75,7 @@ export async function readSharedPreviewMaterial(env, request, {
     const currentIdentity = await refreshIdentity();
     const current = await scope(env, grantId, assetId);
     if (currentIdentity?.id !== identity.id || !sameScope(first, current) ||
-        !authorized(current, currentIdentity, assetId)) return missing();
+        !authorized(current, currentIdentity, assetId, env, allowPilot)) return missing();
     if (!object) return assetId ? missing() : {state:'unavailable'};
     // Match the existing uploader's private media metadata. A mismatched or
     // incomplete restored object is not permission to disclose unrelated bytes.
