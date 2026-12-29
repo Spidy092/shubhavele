@@ -1,3 +1,4 @@
+import {isTeamTestAuthority,verifyTeamTestAccess,issueTeamTestPaymentContext,validTeamTestPaymentContext,teamTestAuthRoute,teamTestAppRoute} from './team-test-payment-authority.mjs';
 import {readSuggestionStatus} from './customer-settings-local.mjs';
 import {boundCustomerSettings} from './customer-settings-binding.mjs';
 import {renderSVG} from 'uqr';
@@ -455,9 +456,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const issues=quote||recoverable?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
   const resumeOnly=(legacyResume||(!sandboxPrice&&recoverable))&&!issues.length;
-  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
+  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:!!sharedPolicy(env),
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
-   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
+   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
  const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
  if(pricingResponse)return pricingResponse;
@@ -934,6 +935,10 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   }});
  }
  if(action==='publication'&&!child&&(read||method==='POST')){
+  if(validTeamTestPaymentContext(env,paymentOptions.teamTest,owner)){
+   if(!read)return missing();
+   return asJSON({state:'not-published',entitled:false,url:null,publicPath:null,pending:null,hostingExpiresAt:null,liveGeneration:null});
+  }
   if(method==='POST'){
    const {generation}=await json(request);
    await retryPublication(env,{ownerId:owner,invitationId:row.id,generation,render:args=>publishedRender(env,args)});
@@ -959,13 +964,42 @@ export const createApp=(adapter={})=>({
  async fetch(req,env,ctx){
   try{
     const bound=boundCustomerSettings(env)?.appOptions;
-    return await handler(req,env,adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher},
+    let teamTest;
+    const teamOnly=env.TEAM_TEST_ONLY==='true';
+    if(teamOnly){
+      // This branch is reachable only from an explicitly constructed isolated
+      // entry. A default Worker or caller flag cannot authorize this mode.
+      if(!isTeamTestAuthority(adapter.teamTestAuthority))return missing();
+      const proof=await verifyTeamTestAccess(adapter.teamTestAuthority,req,env);
+      if(!proof)return missing();
+      const path=new URL(req.url).pathname;
+      if(teamTestAuthRoute(req)){
+        if(path==='/api/auth/sign-in/email'){
+          let input;try{input=await req.clone().json()}catch{return missing()}
+          if(input?.email?.toLowerCase()!==proof.email)return missing();
+        }
+        if(path==='/api/auth/get-session'){
+          const identity=await getIdentity(req,env);
+          if(identity&&(identity.id!==proof.appSubject||identity.email?.toLowerCase()!==proof.email||identity.emailVerified!==true))return missing();
+        }
+      }else{
+        if(!teamTestAppRoute(req))return missing();
+        // Never use a caller/provider-selected identity adapter for team checkout.
+        const identity=await getIdentity(req,env);
+        teamTest=issueTeamTestPaymentContext(adapter.teamTestAuthority,proof,req,env,identity);
+        // Access-approved prelogin catalogue may show ordinary templates with
+        // checkout disabled; all data/payment routes require both proofs.
+        if(!teamTest&&!(path==='/api/templates'&&(req.method==='GET'||req.method==='HEAD')))return missing();
+      }
+    }
+    return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest},
       {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
       {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy});
   }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
+  if(env.TEAM_TEST_ONLY==='true')return;
   const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
   ctx.waitUntil(Promise.allSettled(tasks).then(results=>{
    const payment=results[0];

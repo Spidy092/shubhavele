@@ -1,4 +1,5 @@
 import { hostingOffer } from './hosting-offer.mjs';
+import {validTeamTestPaymentContext} from './team-test-payment-authority.mjs';
 import { createRazorpayTestTransport } from './providers/razorpay-test-transport.mjs';
 import { verifyRazorpayTestCheckoutSignature } from './providers/razorpay-checkout-signature.mjs';
 // Cashfree Payments API (sandbox only). Keep credentials and payment verification server-side.
@@ -352,9 +353,11 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
 // One common canonical settlement writer. Provider-specific proof is resolved
 // before calling. Bound Razorpay rows use a fresh in-batch identity/pin fence;
 // legacy Cashfree SQL and companion audit behavior remain as before.
-async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null) {
+async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null, teamTestContext) {
   const DB = store(env);
   const bound = razorpayPaymentId !== null;
+  const team=bound&&validTeamTestPaymentContext(env,teamTestContext,order.payer_subject);
+  if(env.TEAM_TEST_ONLY==='true'&&!team)throw problem(503,'RAZORPAY_TEST_UNAVAILABLE');
   const capture = bound ? bind(DB, `INSERT INTO payment_captures
     (provider_payment_id,order_id,amount_paisa,currency,verified_at,provider,provider_mode,merchant_ref,external_payment_id)
     VALUES (?,(SELECT o.id FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
@@ -380,6 +383,14 @@ async function commitVerifiedCapture(env, order, externalId, p, now, companions 
               provider_order_id=?,payment_session_id=NULL WHERE id=?
               AND EXISTS (SELECT 1 FROM payment_captures c WHERE c.provider_payment_id=? AND c.order_id=payment_orders.id)`,
       now, externalId, order.id, p),
+  ];
+  if(team) {
+    // Verified team TEST capture is evidence only: no hosting entitlement/job.
+    effects.push(bind(DB, `UPDATE payment_orders SET state='superseded',payment_session_id=NULL
+      WHERE invitation_id=? AND id<>? AND state IN ('creating','active','paid_pending')
+      AND EXISTS(SELECT 1 FROM payment_captures c WHERE c.provider_payment_id=? AND c.order_id=?)`,
+      order.invitation_id,order.id,p,order.id));
+  } else effects.push(
     bind(DB, `INSERT INTO entitlements (invitation_id,order_id,granted_at)
               SELECT o.invitation_id,o.id,? FROM payment_orders o
               JOIN payment_captures c ON c.order_id=o.id
@@ -391,7 +402,7 @@ async function commitVerifiedCapture(env, order, externalId, p, now, companions 
       order.invitation_id, order.id),
     initialPublicationStatement(env, { invitationId: order.invitation_id, revisionId: order.revision_id, orderId: order.id, now,
       expiresAt: order.hosting_days == null ? null : now + order.hosting_days * 86400000 }),
-  ];
+  );
   if (!bound && companions.size) {
     // Never adopt a secondary ID as a substitute if the primary belongs to another order.
     effects.push(bind(DB, `INSERT INTO payment_captures (provider_payment_id,order_id,amount_paisa,currency,verified_at)
@@ -448,6 +459,7 @@ export async function reconcilePaymentOrder(env, { orderId, ownerId }, options =
 }
 
 export async function reconcilePendingPayments(env, options = {}) {
+  if(env.TEAM_TEST_ONLY==='true')return {checked:0,errors:0,configured:false};
   const { limit = 8 } = options;
   // Missing credentials must fail closed, without repeated outbound attempts.
   const cashfree = !!env.CASHFREE_CLIENT_ID && !!env.CASHFREE_CLIENT_SECRET && env.CASHFREE_MODE === "sandbox";
@@ -480,16 +492,20 @@ export async function reconcilePendingPayments(env, options = {}) {
 // controller-owned. No global Razorpay fetch fallback or browser-selected
 // provider. Resume/reconcile use original stored binding, not current offer.
 function razorpayConfig(env, options) {
-  if (env.RAZORPAY_TEST_ENABLED !== "true" || env.APP_ENV !== "development" ||
-      env.AUTH_LOCAL_DEV !== "true" || typeof options?.fetcher !== "function") return null;
-  let u;
-  try { u = new URL(env.APP_ORIGIN); } catch { return null; }
-  if (u.origin !== env.APP_ORIGIN || u.protocol !== "https:" ||
-      !["localhost","127.0.0.1"].includes(u.hostname)) return null;
+  if (env.RAZORPAY_TEST_ENABLED !== "true" || typeof options?.fetcher !== "function") return null;
+  const team=validTeamTestPaymentContext(env,options.teamTest);
+  if(env.TEAM_TEST_ONLY==='true'&&!team)return null;
+  if(!team){
+    if(env.APP_ENV!=="development"||env.AUTH_LOCAL_DEV!=="true")return null;
+    let u;
+    try { u = new URL(env.APP_ORIGIN); } catch { return null; }
+    if (u.origin !== env.APP_ORIGIN || u.protocol !== "https:" ||
+        !["localhost","127.0.0.1"].includes(u.hostname)) return null;
+  }
   const cfg = { enabled: true, provider: RAZORPAY, mode: "test",
     merchantRef: env.RAZORPAY_TEST_MERCHANT_REF, keyId: env.RAZORPAY_TEST_KEY_ID, keySecret: env.RAZORPAY_TEST_KEY_SECRET };
   const transport = createRazorpayTestTransport(cfg, options.fetcher);
-  return transport ? { cfg, transport } : null;
+  return transport ? { cfg, transport, team } : null;
 }
 // Existing bound-order recovery readiness is independent of current
 // selected provider, price or offer. Per-order merchant scope remains checked
@@ -506,7 +522,7 @@ export function razorpayTestCheckoutQuote(env, options = {}) {
   const price = Number(text);
   if (!/^\d+$/.test(text) || !Number.isSafeInteger(price) || price < 100 || price > 100000000) return null;
   try {
-    const offer = hostingOffer(env, {currency: INR, amountPaisa: price});
+    const offer = hostingOffer(env, {currency: INR, amountPaisa: price},options.teamTest);
     if (!offer || env.RAZORPAY_TEST_OFFER_KEY !== offer.key) return null;
     return {amountPaisa: price, currency: INR, hostingOfferKey: offer.key};
   } catch (error) {
@@ -517,7 +533,7 @@ export function razorpayTestCheckoutQuote(env, options = {}) {
 function requireRazorpayConfig(env, options, order = null) {
   const ctx = razorpayConfig(env, options);
   if (!ctx || (order && (order.provider !== RAZORPAY || order.provider_mode !== "test" ||
-    order.merchant_ref !== ctx.cfg.merchantRef))) throw problem(503, "RAZORPAY_TEST_UNAVAILABLE");
+    order.merchant_ref !== ctx.cfg.merchantRef || (ctx.team&&!validTeamTestPaymentContext(env,options.teamTest,order.payer_subject))))) throw problem(503, "RAZORPAY_TEST_UNAVAILABLE");
   return ctx;
 }
 const rzOrderId = x => typeof x === "string" && /^order_[A-Za-z0-9]+$/.test(x) && x.length <= 128;
@@ -562,15 +578,17 @@ function requireOriginalRazorpayOffer(order,offer,price) {
 async function createRazorpayOrder(env,input,options) {
   const DB=store(env), ctx=requireRazorpayConfig(env,options);
   const {invitationId,ownerId,revisionId}=input;
+  if(ctx.team&&!validTeamTestPaymentContext(env,options.teamTest,ownerId))throw problem(403,'RAZORPAY_TEST_UNAVAILABLE');
   const price=Number(env.PAYMENT_PRICE_PAISA);
   if (!/^\d+$/.test(String(env.PAYMENT_PRICE_PAISA??"")) || !Number.isSafeInteger(price) || price<100 || price>100000000)
     throw problem(503,"PAYMENT_PRICE_NOT_CONFIGURED");
-  const offer=hostingOffer(env,{currency:INR,amountPaisa:price});
+  const offer=hostingOffer(env,{currency:INR,amountPaisa:price},options.teamTest);
   if (!offer || env.RAZORPAY_TEST_OFFER_KEY!==offer.key || input.hostingOfferKey!==offer.key)
     throw problem(409,"hosting_offer_changed");
   const now=requestClock(options);
   if (!Number.isSafeInteger(now)||now<1) throw problem(503,"RAZORPAY_TEST_UNAVAILABLE");
   if (await first(DB,entitlementSql,invitationId)) throw problem(409,"INVITATION_ALREADY_ENTITLED");
+  if(ctx.team&&await first(DB,"SELECT id FROM payment_orders WHERE invitation_id=? AND state='paid'",invitationId))throw problem(409,'INVITATION_ALREADY_PAID_TEST');
   let order=await first(DB,openOrderSql,invitationId);
   if (order) {
     if (order.provider!==RAZORPAY || order.payer_subject!==ownerId || order.revision_id!==revisionId)
@@ -587,6 +605,7 @@ async function createRazorpayOrder(env,input,options) {
     SELECT ?,i.id,r.id,?,?,'razorpay',?,'creating',?,?,?,?,'test',?,?,?
     FROM invitations i JOIN revisions r ON r.invitation_id=i.id
     WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+    ${ctx.team?`AND NOT EXISTS(SELECT 1 FROM payment_orders p WHERE p.invitation_id=i.id AND p.state='paid')`:''}
     ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
         AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'
           AND COALESCE(json_extract(terms,'$.validFrom'),0)<=?
@@ -631,7 +650,7 @@ async function reconcileRazorpayOrder(env,order,options={},expectedPaymentId=nul
   const observed=await ctx.transport.observeOrder(rzPin(order));
   if (observed.kind==="capture_candidate" && observed.providerOrderId===order.provider_order_id &&
       rzPaymentId(observed.providerPaymentId) && (expectedPaymentId===null||expectedPaymentId===observed.providerPaymentId)) {
-    await commitVerifiedCapture(env,order,order.provider_order_id,rzCaptureKey(order,observed.providerPaymentId),now,new Set(),observed.providerPaymentId);
+    await commitVerifiedCapture(env,order,order.provider_order_id,rzCaptureKey(order,observed.providerPaymentId),now,new Set(),observed.providerPaymentId,options.teamTest);
     return false;
   }
   if (observed.kind==="pending" && expectedPaymentId===null) {
