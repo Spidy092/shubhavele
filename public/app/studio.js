@@ -335,6 +335,7 @@ function accountReadUnauthorized(error) {
   ++subscriptionRequest;
   $('orders-load').textContent='Retry';
   $('orders-message').textContent='Order history unavailable. Check your account before retrying.';
+  clearSubscriptionRetry();
   $('subscription-status').textContent='';
   show($('subscription-status'),false);
   if (ordinaryVerifiedDashboard()) void revalidateDashboardScope({renew:true});
@@ -411,9 +412,57 @@ async function loadOrders(page=0) {
 }
 $('orders-load').onclick=()=>loadOrders(historyPage);
 let subscriptionRequest = 0;
+function clearSubscriptionRetry() {
+  $('subscription-retry')?.remove();
+}
+function ordinarySubscriptionRetryCurrent(request,user) {
+  return request===subscriptionRequest&&state.user===user&&ordinaryVerifiedDashboard()&&
+    verifiedOwner()===user?.id&&state.features.testSubscriptionsEnabled&&!scopeMask&&
+    !document.hidden&&!$('account').hidden;
+}
+function readAccountSubscription(request,user,status) {
+  void api('/api/subscription').then(data => {
+    if (request !== subscriptionRequest || state.user !== user) return;
+    const until=accountDate(data.until), from=accountDate(data.from), periodEnd=accountDate(data.periodEndsAt);
+    const label = data.state === 'active' && until ? 'Active until ' + until
+      : data.state === 'suspended' && until ? 'Suspended · term ends ' + until
+      : data.state === 'scheduled' && from ? 'Scheduled for ' + from
+      : data.state === 'expired' && until ? 'Expired on ' + until
+      : data.state === 'cancelled' ? 'Cancelled' : data.state === 'unconfigured' ? 'No subscription' : 'Subscription status unavailable';
+    const extension = ['active','suspended'].includes(data.state) && periodEnd && until && data.periodEndsAt < data.until
+      ? 'Current period ends ' + periodEnd + '. An extension is recorded.' : '';
+    status.replaceChildren(element('strong','TEST subscription'),element('span',label));
+    if (extension) status.append(element('span',extension));
+    status.append(element('small','Invitation hosting is separate.'));
+    show(status, true);
+  }).catch(error => {
+    if (request !== subscriptionRequest || state.user !== user) return;
+    if (accountReadUnauthorized(error)) return;
+    status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
+    show(status, true);
+    if (error instanceof ApiError && error.status===503 && ordinarySubscriptionRetryCurrent(request,user)) {
+      status.textContent = 'Subscription status unavailable.';
+      const retry=element('button','Retry subscription status','studio-button');
+      retry.id='subscription-retry';
+      retry.type='button';
+      status.after(retry);
+      retry.onclick=()=>{
+        if (!ordinarySubscriptionRetryCurrent(request,user)||!retry.isConnected) return;
+        const focused=document.activeElement===retry;
+        const next=++subscriptionRequest;
+        status.textContent='Checking subscription status…';
+        show(status,true);
+        if(focused){status.tabIndex=-1;status.focus({preventScroll:true});}
+        clearSubscriptionRetry();
+        readAccountSubscription(next,user,status);
+      };
+    }
+  });
+}
 function accountPanel(visible) {
   const request = ++subscriptionRequest;
   const user = state.user;
+  clearSubscriptionRetry();
   resetOrders();
   historyPage=0;
   $('orders-load').textContent='View orders';
@@ -430,26 +479,7 @@ function accountPanel(visible) {
       status.textContent='Checking subscription status…';
       show(status,true);
     }
-    void api('/api/subscription').then(data => {
-      if (request !== subscriptionRequest || state.user !== user) return;
-      const until=accountDate(data.until), from=accountDate(data.from), periodEnd=accountDate(data.periodEndsAt);
-      const label = data.state === 'active' && until ? 'Active until ' + until
-        : data.state === 'suspended' && until ? 'Suspended · term ends ' + until
-        : data.state === 'scheduled' && from ? 'Scheduled for ' + from
-        : data.state === 'expired' && until ? 'Expired on ' + until
-        : data.state === 'cancelled' ? 'Cancelled' : data.state === 'unconfigured' ? 'No subscription' : 'Subscription status unavailable';
-      const extension = ['active','suspended'].includes(data.state) && periodEnd && until && data.periodEndsAt < data.until
-        ? 'Current period ends ' + periodEnd + '. An extension is recorded.' : '';
-      status.replaceChildren(element('strong','TEST subscription'),element('span',label));
-      if (extension) status.append(element('span',extension));
-      status.append(element('small','Invitation hosting is separate.'));
-      show(status, true);
-    }).catch(error => {
-      if (request !== subscriptionRequest || state.user !== user) return;
-      if (accountReadUnauthorized(error)) return;
-      status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
-      show(status, true);
-    });
+    readAccountSubscription(request,user,status);
   }
   show($('account'), visible);
   if (visible) $('account').focus();
