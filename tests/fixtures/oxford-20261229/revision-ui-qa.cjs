@@ -27,8 +27,11 @@ const result=[];
  async function direct(base,w,h,motion){
   const {page,ctx,errors}=await create(base,w,h,motion);
   await page.getByRole('button',{name:'Invitation',exact:true}).click();
+  if(motion!=='reduce')await page.getByRole('button',{name:'Invitation',exact:true}).click();
   if(motion!=='reduce'){await page.locator('body[data-scene="6"]').waitFor({state:'attached',timeout:1500});assert.equal(await page.getByRole('button',{name:'Open the curtains'}).count(),0);assert.equal(await page.getByText('It’s almost time.').count(),0)}
   const info=await ticket(page);
+  const layout=await page.locator('.ticketActions').evaluate(el=>{const [a,b]=el.querySelectorAll('button');const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return {sameRow:Math.abs(x.top-y.top)<2,inside:[x,y].every(r=>r.left>=0&&r.right<=innerWidth),style:getComputedStyle(b).backgroundColor,overflow:document.documentElement.scrollWidth>innerWidth}});
+  assert.equal(layout.sameRow,w>=360);assert.equal(layout.inside,true);assert.equal(layout.overflow,false);assert.equal(layout.style,'rgb(20, 56, 91)');
   await page.getByRole('button',{name:'View programme',exact:true}).click();assert.match(await page.locator('main').innerText(),/Programme highlights/);await page.getByRole('button',{name:'Back to invitation',exact:true}).click();assert.equal(await page.locator('body').getAttribute('data-scene'),'7');
   await page.getByRole('button',{name:'Create a souvenir',exact:true}).click();await page.locator('#card').waitFor();await page.getByLabel('First name').fill('QA Guest');
   const downloadP=page.waitForEvent('download',{timeout:10000});await page.getByRole('button',{name:'Save PNG',exact:true}).click();const dl=await downloadP;assert.equal(dl.suggestedFilename(),'Oxford-Crescendo-2027.png');
@@ -44,6 +47,7 @@ const result=[];
   if(drag){const b=await page.locator('.drape').first().boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2-70,b.y+b.height/2,{steps:8});await page.mouse.up()}else await page.getByRole('button',{name:'Open the curtains',exact:true}).click();
   const info=await ticket(page);assert.deepEqual(errors,[]);result.push({base,w,h,motion,route:drag?'story-drag':'story-button',info,pass:true});await ctx.close();return info;
  }
- for(const base of bases){const a=await direct(base,1280,800,'no-preference');const b=await story(base,1280,800,'no-preference',true);assert.equal(a,b);const c=await direct(base,390,844,'reduce');const d=await story(base,390,844,'reduce');assert.equal(c,d);assert.equal(a,c)}
- await browser.close();fs.writeFileSync(path.join(__dirname,'revision-ui-report.json'),JSON.stringify(result.map(({info,...x})=>x),null,2));console.log('PASS',result.length,'actual browser cases; both hosts equivalent; 4 PNGs, nonoverlapping credit/logo.')
+ for(const base of bases)for(const width of [320,360,390,430,768,1440]){const h=width<768?844:900;const a=await direct(base,width,h,'no-preference');const b=await story(base,width,h,'no-preference',width>=768);assert.equal(a,b)}
+ for(const base of bases){const {page,ctx,errors}=await create(base,390,844,'reduce');await page.getByRole('button',{name:'Story menu'}).click();await page.locator('nav [data-direct-invite]').click();await ticket(page);assert.deepEqual(errors,[]);await ctx.close();result.push({base,w:390,h:844,motion:'reduce',route:'menu-direct',pass:true})}
+ await browser.close();fs.writeFileSync(path.join(__dirname,'revision-ui-report.json'),JSON.stringify(result.map(({info,...x})=>x),null,2));console.log('PASS',result.length,'actual browser cases; both hosts equivalent; 12 PNGs, nonoverlapping credit/logo.')
 })().catch(e=>{console.error(e);process.exit(1)});
