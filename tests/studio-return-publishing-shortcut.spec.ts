@@ -24,6 +24,7 @@ const scenarios = [
   { name: 'signed-out order return', outcome: 'signed-out', width: 390 },
   { name: 'unverified account return', outcome: 'unverified', width: 390 },
   { name: 'ordinary paid dashboard', outcome: 'no-return', width: 390 },
+  { name: 'ordinary paid dashboard rejects wrong-owner list receipt', outcome: 'no-return', wrongOwner: true, width: 390 },
 ];
 for (const scenario of scenarios) test('confirmed return publishing shortcut: ' + scenario.name, async ({ browser, baseURL }) => {
   const context = await browser.newContext({
@@ -60,7 +61,10 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
       return reply(r, { user: { ...owner, emailVerified: scenario.outcome !== 'unverified' }, session: {} });
     }
     if (path === '/api/templates') return reply(r, { templates: [{ id: 'classic-ivory', name: 'Classic Ivory' }], checkoutEnabled: true, sandboxPrice: { amountPaisa: 10000, currency: 'INR' } });
-    if (path === '/api/invitations') return reply(r, { invitations: [invitation, sibling] });
+    if (path === '/api/invitations') {
+      expect(req.headers()['x-invitation-context']).toBe(encodeURIComponent(owner.id));
+      return reply(r, { ownerId: scenario.wrongOwner ? 'synthetic-unrelated-owner' : owner.id, invitations: [invitation, sibling] });
+    }
     if (path === '/api/invitations/' + id) return reply(r, invitation);
     if (path === '/api/invitations/' + other) return reply(r, sibling);
     if (path === '/api/invitations/' + id + '/orders') return reply(r, { order: paid ? order(true) : null });
@@ -132,6 +136,10 @@ for (const scenario of scenarios) test('confirmed return publishing shortcut: ' 
       }
     } else {
       if (ordinary) await expect(page.locator('#payment-status')).toContainText('Payment confirmed.');
+      if (scenario.wrongOwner) {
+        await expect(page.getByRole('button', { name: 'Another saved invitation' })).toHaveCount(0);
+        expect(calls).not.toContain('GET /api/invitations/' + other);
+      }
       if (scenario.outcome === 'mismatch') await expect(page.getByRole('button', { name: 'Check this payment again' })).toBeVisible();
       if (scenario.outcome === 'signed-out') await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
       if (scenario.outcome === 'unverified') await expect(page.locator('#studio-error')).toContainText('Verify your email');
