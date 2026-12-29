@@ -1,0 +1,38 @@
+name: Guest delivery offline release check
+on:
+  pull_request:
+    paths:
+      - 'workers/delivery/**'
+      - 'workers/application/publication.mjs'
+      - 'workers/shared/**'
+      - 'tests/publication*.mjs'
+      - 'ops/cloudflare/apex-primary-locked/wrangler.delivery.json'
+      - 'ops/cloudflare/guest-delivery-cd/**'
+      - 'package*.json'
+      - '.github/workflows/guest-delivery-release-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node -e "import('miniflare').then(m=>{if(!m.Miniflare)process.exit(1)})"
+      - run: node --test ops/cloudflare/guest-delivery-cd/freeze.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs
+      - run: node ops/cloudflare/guest-delivery-cd/freeze.mjs "$RUNNER_TEMP/guest-delivery-release-check"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: guest-delivery-offline-review
+          path: ${{ runner.temp }}/guest-delivery-release-check
+          if-no-files-found: error
+          retention-days: 7
