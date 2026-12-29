@@ -1,0 +1,112 @@
+name: Private exact old Admin UI port artifact only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/private-artifact-old-admin-port-d0dc0416' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'controller/live-worker-admin-ui-port-05ca8ac4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      WRANGLER_SEND_METRICS: 'false'
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact old port source, locked dependencies, no cloud credentials
+        id: pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "d0dc0416065d5217d890e42a56893852992fa908"
+          test "$(git rev-parse HEAD^^^^)" = "05ca8ac4e94f85e10243259f402b62ec89c339c2"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-private-artifact-old-admin-port-d0dc0416.yml"
+          test "$(git diff --name-only HEAD^^^^ HEAD^ | paste -sd ' ')" = "workers/application/admin-dashboard.mjs workers/application/admin.mjs workers/application/native-workbench.mjs"
+          test "$(git rev-parse HEAD:workers/application/admin.mjs)" = "50cc85ec2b7091cdd3836944a754701ce69a5567"
+          test "$(git rev-parse HEAD:workers/application/admin-dashboard.mjs)" = "b656e82b1d7e1a6d6c23a44f9c63d07e7c841bd7"
+          test "$(git rev-parse HEAD:workers/application/native-workbench.mjs)" = "f50bb557faf2f7ef4eeadfbf3bc14b757943d8f0"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "80070ee59e5461050004c871fb2a84a7ae7fb142"
+          test "$(git rev-parse HEAD:workers/application/auth.mjs)" = "f67b22e64775b347aa7fc4fb5554cc4b5be92787"
+          test "$(git rev-parse HEAD:workers/application/admin-entry.mjs)" = "1337b40f87e1f4d66d5fd55fc72c456f318ae03e"
+          test "$(git rev-parse HEAD:workers/application/support-case.mjs)" = "fce33f81d5c54607ea3929a210ad1912668cc1ce"
+          test "$(git rev-parse HEAD:workers/application/template-lifecycle-review.mjs)" = "4035739b9c12ae5d59109e8129167e447d1b0887"
+          test "$(git rev-parse HEAD:workers/application/operator-native-assurance.mjs)" = "29778a89ddb2dc9f2f873a65621bbe6fd3c67041"
+          test "$(git rev-parse HEAD:workers/application/private-draft-upload-pilot.mjs)" = "695eed72dc464119eddf83fda296f8a684a6161f"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot.mjs)" = "928650d36e1299bd8edcd5b2a69160fc2995c2ae"
+          test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot-issue.mjs)" = "4cdc9e6502ced9d589960e83536c7c16dbd54e20"
+          test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "06b479e405e8dcdfbb559b19c093dbef4ab958cc"
+          test "$(git rev-parse HEAD:ops/cloudflare/native-admin/generate-admin-refresh.mjs)" = "bf36f48df8624e6e2079fc284a792b6a310edfe6"
+          test "$(git rev-parse HEAD:ops/cloudflare/native-admin/generate-admin-refresh.test.mjs)" = "e0dfc06e3f3b0bbee3772e277bf71876155f1765"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:tests/native-workbench.integration.test.mjs)" = "5548481526d613dc0ab1ebaa9220aeb7e538657a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0002_invitations.sql)" = "81d07e1f35445a273842526b84d902698741b221"
+          test "$(git rev-parse HEAD:workers/application/migrations/0003_payments.sql)" = "fa122d71690a9a498d3c49a7abd9436dcc6968a1"
+          test "$(git rev-parse HEAD:workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          test "$(git rev-parse HEAD:workers/application/migrations/0005_hosting.sql)" = "80af4d63da8fd79bae6e3883033904bc572ac1b7"
+          test "$(git rev-parse HEAD:workers/application/migrations/0006_commerce.sql)" = "1f4575f2e275943ea0faa5d29a8ca42b2ac20847"
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential variable name $key"; exit 1; }; done
+          git rev-parse HEAD HEAD^ HEAD^^^^
+          node --version
+      - name: Install exact locked dependencies
+        id: deps
+        run: npm ci
+      - name: Existing generator tests then scrubbed 22-binding dry-run ONLY
+        run: |
+          node --test ops/cloudflare/native-admin/generate-admin-refresh.test.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          const dir=path.join(process.env.RUNNER_TEMP,'old-admin-port-fictional');
+          fs.mkdirSync(dir,{mode:0o700});
+          const account='a'.repeat(32),database='00000000-0000-4000-8000-000000000001',version='a85d20db-0000-4000-8000-000000000002';
+          const vars={APP_ENV:'production',APP_ORIGIN:'https://shubhavele.life',APP_PRIMARY_HOST_TARGET:'apex-primary',AUTH_PRODUCTION_APPROVED:'true',OPERATOR_TOTP_ENABLED:'true',OPERATOR_TOTP_OWNER_ID:'fixture-owner',OPERATOR_MFA_MODE:'native-owner',SUPER_ADMIN_ENABLED:'true',OPERATOR_PRICING_UI_ENABLED:'true',NATIVE_SUPPORT_CASE_ENABLED:'true',NATIVE_TEMPLATE_REVIEW_ENABLED:'true',GOOGLE_CLIENT_ID:'fixture-google',AUTH_FROM:'fixture@example.invalid'};
+          const bindings=[...Object.entries(vars).map(([name,text])=>({name,type:'plain_text',text})),...['GOOGLE_CLIENT_SECRET','AUTH_EMAIL_OUTBOX_KEY','BETTER_AUTH_SECRET','RESEND_API_KEY'].map(name=>({name,type:'secret_text'})),{name:'OPERATOR_ACCESS',type:'service',service:'shubhavele-live-operator-access',environment:'production'},{name:'DB',type:'d1',database_id:database,id:database},...['DRAFTS','PUBLIC_ASSETS','PUBLISHED_HTML'].map(name=>({name,type:'r2_bucket',bucket_name:'fixture-'+name.toLowerCase().replaceAll('_','-')}))];
+          assert.equal(bindings.length,22);
+          const fresh={id:version,resources:{bindings,script_runtime:{compatibility_date:'2026-12-01',compatibility_flags:['nodejs_compat'],usage_model:'standard'}}};
+          for(const [name,value] of Object.entries({fresh,reviewed:structuredClone(fresh),target:{account_id:account,active_version_id:version,app_database_id:database,app_database_name:'shubhavele-live-app'}}))fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(value),{mode:0o600});
+          JS
+          d="$RUNNER_TEMP/old-admin-port-fictional"
+          node ops/cloudflare/native-admin/generate-admin-refresh.mjs "$d/fresh.json" "$d/reviewed.json" "$d/target.json" "$GITHUB_WORKSPACE" "$d/generated.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const d=process.env.RUNNER_TEMP+'/old-admin-port-fictional';
+          const c=JSON.parse(fs.readFileSync(d+'/generated.json'));
+          assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.equal(c.routes,undefined);
+          for(const key of ['PRIVATE_DRAFT_UPLOAD_PILOT_ENABLED','SHARED_PREVIEW_POLICY','PRIVATE_SHARED_PREVIEW_PILOT_ENABLED'])assert.equal(c.vars[key],undefined);
+          assert.equal(c.d1_databases[0].database_id,'00000000-0000-4000-8000-000000000001');
+          c.name='fictional-old-admin-port-dry-run';c.d1_databases[0].database_name='fictional-old-admin-port-db';c.services[0].service='fictional-old-admin-port-operator';
+          fs.writeFileSync(d+'/offline-only.json',JSON.stringify(c),{mode:0o600});
+          JS
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$d/offline-only.json" --outdir "$d/dry-run"
+          find "$d/dry-run" -type f -name '*.js' -exec sha256sum {} \;
+          find "$d/dry-run" -type f -name '*.js' -exec wc -c {} \;
+          test "$(wc -c < "$d/dry-run/index.js")" -eq 2704066
+          echo "22da3db31a1662418a29d95f577374d8e1c6d373b650c4b9a66e0b53e01c2a96  $d/dry-run/index.js" | sha256sum -c -
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const d=process.env.RUNNER_TEMP+'/old-admin-port-fictional', s=fs.readFileSync(d+'/dry-run/index.js','utf8');
+          for(const x of ['a'.repeat(32),'00000000-0000-4000-8000-000000000001','a85d20db-0000-4000-8000-000000000002','fictional-old-admin-port-dry-run','fictional-old-admin-port-db','fictional-old-admin-port-operator','fixture-drafts','fixture-public-assets','fixture-published-html','fixture-google','fixture-owner','fixture@example.invalid']) assert(!s.includes(x),'Fictional config value unexpectedly embedded');
+          assert(!/(?:rzp_(?:test|live)_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|re_[A-Za-z0-9_]{20,})/.test(s),'Credential-shaped literal detected');
+          JS
+      - name: Retain exactly one verified JS module in private repository for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-old-admin-ui-index-d0dc0416
+          path: ${{ runner.temp }}/old-admin-port-fictional/dry-run/index.js
+          if-no-files-found: error
+          retention-days: 1
