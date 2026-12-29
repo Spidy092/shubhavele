@@ -1,8 +1,8 @@
 // Offline only. This program never makes a provider request or promotes traffic.
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { resolve, relative } from 'node:path';
+import { resolve, relative, dirname, basename, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -31,7 +31,16 @@ export function reviewConfig(config) {
   return {target:TARGET,routes:ROUTES,binding:'PUBLISHED_HTML'};
 }
 
+export function assertOutside(root,out) {
+  const rel = relative(root,out);
+  if (!(rel === '..' || rel.startsWith('..'+sep) || isAbsolute(rel)))
+    throw new Error('Use a fresh runner-temporary path outside the checkout');
+}
+
 export async function freeze({root,out,revision}) {
+  root = await realpath(root);
+  out = resolve(await realpath(dirname(resolve(out))),basename(out));
+  assertOutside(root,out);
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Invalid source commit');
   const configBytes = await readFile(resolve(root,CONFIG));
   const scope = reviewConfig(JSON.parse(configBytes));
@@ -58,7 +67,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const revision = git('rev-parse','HEAD');
   if (git('status','--porcelain','--untracked-files=no')) throw new Error('Tracked worktree is not clean');
   const path = resolve(out);
-  const rel = relative(root,path);
-  if (rel === '' || (!rel.startsWith('..') && !rel.includes('..'))) throw new Error('Use a fresh runner-temporary path outside the checkout');
   await freeze({root,out:path,revision});
 }
