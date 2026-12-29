@@ -1,0 +1,53 @@
+name: Independent exact owner preview audience
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/independent-preview-audience-610-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Inspect exact candidate and locked source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "05e8d7daac2b018bc26e6db70127fadd3f543bb6"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-independent-preview-audience-610.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:public/app/studio.js)" = "4291246a645bf5a4b4866e2066152f8833a38496"
+          test "$(git rev-parse HEAD:tests/customer-pilot-preview-recipient-context.browser.mjs)" = "bf473b3e9ed79ec05170169c1144498864d808c7"
+          test "$(git rev-parse HEAD:tests/customer-pilot-preview-expiry.browser.mjs)" = "e349f38d9cae8d09c6fea4efa53f090a334c75ba"
+          git diff --name-status 8853cf08da7203d83377a87d097888bc7d971f87 HEAD^
+          node --version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install locked official Playwright Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          LOCAL_CHROMIUM=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$LOCAL_CHROMIUM"
+          echo "LOCAL_CHROMIUM=$LOCAL_CHROMIUM" >> "$GITHUB_ENV"
+      - name: Compile exact apex-primary Studio
+        run: |
+          npm run build
+          cmp public/app/studio.js dist/app/studio.js
+      - name: Actual native Workerd and browser audience and expiry
+        run: node --test --test-concurrency=1 tests/customer-pilot-preview-recipient-context.browser.mjs tests/customer-pilot-preview-expiry.browser.mjs
