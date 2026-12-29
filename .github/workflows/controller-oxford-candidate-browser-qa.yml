@@ -49,6 +49,10 @@ jobs:
           88db076b2015a09d02a682c4c965adbfe3ccc9ccf56c3521d577dd8ebd6b802c  tests/fixtures/oxford-20261229/release/story.js
           2ccc3c792d18f637105052fa790e60b9868dac7304effe33f83494350e6e4176  tests/fixtures/oxford-20261229/release/style.css
           90f74a1cbfc5f68e57fac91c903c8ecea56dc6e7c595a3b79e0f01fde4315dfe  tests/fixtures/oxford-20261229/revision-ui-qa.cjs
+          3de04a548ac954dd1b5d6a2c8ee227103aba69cc29d86d1fbbd3296a1c1179a4  tests/fixtures/oxford-20261229/old-release/index.html
+          1db65bcbf3ca6f8569a39d1ef7d00cb0e667f97da1102e760f116c7bd93eddbd  tests/fixtures/oxford-20261229/old-release/story.js
+          968c3698c6a22858c3e10d25d56636ddc83687beb10585495955f2486ebfd9f5  tests/fixtures/oxford-20261229/old-release/style.css
+          c6cd8a6a61ed6cdaa5fc9423fcd5e311449b271d901ca0cc81dd4cfa9b1e9916  tests/fixtures/oxford-20261229/mixed-generation-ui-qa.cjs
           EOF
       - name: Install locked local dependencies
         run: npm ci
@@ -60,3 +64,6 @@ jobs:
           sudo ln -sf "$EXEC" /usr/bin/chromium
       - name: Actual isolated browser simulation only
         run: node tests/fixtures/oxford-20261229/revision-ui-qa.cjs
+
+      - name: Mixed generation compatibility browser QA only
+        run: node tests/fixtures/oxford-20261229/mixed-generation-ui-qa.cjs
