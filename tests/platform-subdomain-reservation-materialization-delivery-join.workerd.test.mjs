@@ -82,9 +82,12 @@ test('native D1 reservation → independent fixture authority → R2 materialize
  const inviterRows=async()=>plain((await db.prepare('SELECT * FROM invitations ORDER BY id').all()).results);
  const eventRows=async()=>plain((await db.prepare('SELECT * FROM rehearsal_alias_event ORDER BY site_id,revision').all()).results);
  const hostRequest=(site,path='/')=>'https://'+site.hostname+path;
- async function guestRead(site,expected,method='GET',worker=guest,path='/'){
+ async function guestRead(site,expected,method='GET',worker=guest,path='/',requestHost=site.hostname){
   const before={mapping:await snapshot(maps),live:await snapshot(live),events:await eventRows(),invitations:await inviterRows()};
-  const response=await worker.fetch(hostRequest(site,path),{method,headers:{'If-None-Match':'*','Accept':'text/html'}});
+  // Miniflare's service-binding bridge otherwise supplies its local
+  // transport Host, not the synthetic URL host. Match the fixture's intended
+  // request explicitly; never rewrite a Host inside the guest Worker.
+  const response=await worker.fetch(hostRequest(site,path),{method,headers:{'If-None-Match':'*','Accept':'text/html',...(requestHost===null?{}:{Host:requestHost})}});
   assert.equal(response.status,expected===null?404:200);assert.equal(response.headers.get('Cache-Control'),'no-store, max-age=0');
   assert.equal(response.headers.get('Set-Cookie'),null);assert.equal(response.headers.get('Location'),null);assert.equal(response.headers.get('ETag'),null);
   if(expected!==null)assert.ok(response.headers.get('Content-Security-Policy').startsWith("default-src 'none'"));
@@ -122,6 +125,10 @@ test('native D1 reservation → independent fixture authority → R2 materialize
   assert.deepEqual(await writer.apply(action(s)),{status:'recorded',replayed:true,projection:expected});
   await guestRead(s,bytes(s,1));await guestRead(s,bytes(s,1),'HEAD');await guestRead(s,bytes(s,1),'GET',guest,'/?source=fictional');
   await guestRead(s,null,'GET',wrongGuest);await guestRead(s,null,'GET',guest,'/app/');
+  // Preserve the original default bridge mismatch as an explicit denial;
+  // a deliberately wrong synthetic Host may not cross-map a valid URL.
+  await guestRead(s,null,'GET',guest,'/',null);
+  await guestRead(s,null,'GET',guest,'/',s===school?paid.hostname:school.hostname);
  }
  assert.deepEqual(await eventRows(),originalClaims);assert.deepEqual(await snapshot(live),syntheticPublicationBefore);
  assert.deepEqual(await inviterRows(),initialInvites);
