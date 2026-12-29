@@ -935,6 +935,10 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   }});
  }
  if(action==='publication'&&!child&&(read||method==='POST')){
+  if(validTeamTestPaymentContext(env,paymentOptions.teamTest,owner)){
+   if(!read)return missing();
+   return asJSON({state:'not-published',entitled:false,url:null,publicPath:null,pending:null,hostingExpiresAt:null,liveGeneration:null});
+  }
   if(method==='POST'){
    const {generation}=await json(request);
    await retryPublication(env,{ownerId:owner,invitationId:row.id,generation,render:args=>publishedRender(env,args)});
