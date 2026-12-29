@@ -1,0 +1,49 @@
+name: Independent exact cover policy browser rehearsal
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/cover-policy-independent-ee92d743-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Inspect exact candidate and locked source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "ee92d743aed5ead0a0a86203e4a4c684bf7938d3"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-cover-policy-independent-ee92d743.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git rev-parse HEAD:tests/owner-cover-upload-policy.browser.mjs)" = "89e500553d49b6d36b1ef64612502f22d91af642"
+          git diff --name-status 1df94c42b9fafe8b231a42dc1e5dcd31aa5c1db7 HEAD^
+          node --version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install locked official Playwright Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          LOCAL_CHROMIUM=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
+          test -x "$LOCAL_CHROMIUM"
+          echo "LOCAL_CHROMIUM=$LOCAL_CHROMIUM" >> "$GITHUB_ENV"
+      - name: Compile apex-primary static Studio
+        run: npm run build
+      - name: Actual local browser and disposable Workerd cover policy regression
+        run: node --test tests/owner-cover-upload-policy.browser.mjs
