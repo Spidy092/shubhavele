@@ -22,7 +22,8 @@ export default {async fetch(request,env,ctx){
 }};
 `;
 test('Actual verified owner native shareable preview recipient row context', {timeout:180000},async t=>{
- let config={};const egress=[];
+ let config={},browser=null;const egress=[],contexts=[],routeTasks=new Set();
+ const drainRouteWork=async()=>{while(routeTasks.size)await Promise.all([...routeTasks]);};
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),
   SHARED_PREVIEW_POLICY:JSON.stringify(policy),MAX_UPLOAD_BYTES:'2000000',MAX_IMAGE_DIMENSION:'3000',MAX_IMAGES_PER_INVITATION:'10'};
@@ -33,7 +34,20 @@ test('Actual verified owner native shareable preview recipient row context', {ti
    r2Buckets:['DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS'],outboundService:'blocked-egress',serviceBindings:{FIXTURE_CONFIG(){return Response.json(config)}}},
   {name:'blocked-egress',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(r,e){return e.RECORD.fetch(r)}}',
    serviceBindings:{RECORD(r){egress.push(new URL(r.url).hostname);return new Response(null,{status:502})}}}
- ]}));t.after(async()=>{await mf.dispose();assert.deepEqual(egress,[])});
+ ]}));
+ t.after(async()=>{
+  try{
+   await drainRouteWork();
+   for(const ctx of contexts){
+    await ctx.setOffline(true);
+    await ctx.unrouteAll({behavior:'wait'});
+    await ctx.close();
+   }
+   await drainRouteWork();
+  }finally{
+   try{await browser?.close();}finally{await mf.dispose();assert.deepEqual(egress,[]);}
+  }
+ });
  const db=await mf.getD1Database('DB','preview-pilot'),drafts=await mf.getR2Bucket('DRAFTS','preview-pilot');
  const published=await mf.getR2Bucket('PUBLISHED_HTML','preview-pilot'),assets=await mf.getR2Bucket('PUBLIC_ASSETS','preview-pilot');
  for(const migration of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql']){
@@ -67,14 +81,13 @@ test('Actual verified owner native shareable preview recipient row context', {ti
   PRIVATE_SHARED_PREVIEW_PILOT_RECIPIENTS:JSON.stringify([a,b,c].map(x=>({subject:x.id,email:x.email}))),PRIVATE_SHARED_PREVIEW_PILOT_POLICY:JSON.stringify(policy),fixtureClock:fixed};
  const count=async()=>(await db.prepare('SELECT count(*) AS n FROM preview_grants WHERE owner_id=?').bind(owner.id).first()).n;
  const dist=resolve(root,'dist');assert.ok(process.env.LOCAL_CHROMIUM,'Existing pinned Chromium required');
- const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
- t.after(()=>browser.close());
+ browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
  const outside=[],unexpected=[],writes=[],errors=[],reads=[];
  async function visitor(who){
   let viewer=who;
   const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
-  t.after(()=>ctx.close());
-  await ctx.route('**/*',async route=>{
+  contexts.push(ctx);
+  const handleRoute=async route=>{
    const request=route.request(),u=new URL(request.url()),p=u.pathname,method=request.method();
    if(u.origin!==origin){outside.push(u.origin);return route.abort();}
    if(['image','media'].includes(request.resourceType())||/\.(?:mp3|wav|ogg|m4a)$/i.test(p))return route.abort();
@@ -91,6 +104,10 @@ test('Actual verified owner native shareable preview recipient row context', {ti
    if(!file.startsWith(dist+sep))return route.abort();
    try{const final=(await stat(file)).isDirectory()?resolve(file,'index.html'):file;return route.fulfill({path:final});}
    catch{return route.fulfill({status:404,body:'Not present in existing compiled fixture'});}
+  };
+  await ctx.route('**/*',route=>{
+   const work=handleRoute(route);routeTasks.add(work);
+   return work.finally(()=>routeTasks.delete(work));
   });
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date(fixed));
@@ -151,9 +168,12 @@ test('Actual verified owner native shareable preview recipient row context', {ti
  const signedOut=await anonymous.page.goto(links[0]);assert.equal(signedOut.status(),200);assert.doesNotMatch(await anonymous.page.content(),/pilot-recipient-[abc]@example\.invalid/);await expect(anonymous.page.locator('body')).not.toContainText('Fictional private preview invitation');
  await wrong.page.goto(origin+'/app/?invitation='+otherInvite.id);await expect(wrong.page.locator('#editor')).toBeVisible();await expect(wrong.page.locator('#share-preview')).toBeHidden();assert.doesNotMatch(await wrong.page.content(),/pilot-recipient-[abc]@example\.invalid/);
  // Same browser account rotation must clear prior view before rendering a new owner.
+ const priorOtherChecks=reads.filter(x=>x.who===other.email&&x.path==='/api/auth/get-session').length;
  vis.switchAccount(other);await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await expect.poll(()=>reads.some(x=>x.who===other.email&&x.path==='/api/auth/get-session')).toBe(true);
+ await expect.poll(()=>reads.filter(x=>x.who===other.email&&x.path==='/api/auth/get-session').length).toBeGreaterThan(priorOtherChecks);
  await expect(rows).toHaveCount(0);
+ await expect(p.locator('#studio-status')).toHaveText('Your account changed. Only the current account is shown.');
+ await expect.poll(()=>routeTasks.size).toBe(0);
  assert.doesNotMatch(await p.locator('#preview-list').innerText(),/pilot-recipient-[abc]@example\.invalid/);
  assert.equal(writes.length,3);assert.equal(await count(),3);
  for(const table of ['payment_orders','entitlements','publication_jobs','publication_live'])assert.equal(await db.prepare('SELECT count(*) AS n FROM '+table).first('n'),0,table);
