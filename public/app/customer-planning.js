@@ -147,15 +147,18 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    const field=node('input');field.type='text';field.value=row.label;if(l.labelLimit<=2147483647)field.maxLength=l.labelLimit;
    label.append(field);card.append(label);
    let labelGuidance=()=>{};
-   if(active==='tasks'){
-    const guidance=node('p','','studio-small studio-error');guidance.id='customer-planning-task-label-error-'+(index+1);guidance.hidden=true;guidance.setAttribute('role','status');
+   {
+    // All planning modules share the existing nonblank-label validation.
+    const guidanceKind=active==='tasks'?'task':active==='budgets'?'budget':active;
+    const guidance=node('p','','studio-small studio-error');guidance.id='customer-planning-'+guidanceKind+'-label-error-'+(index+1);guidance.hidden=true;guidance.setAttribute('role','status');
     card.append(guidance);
     let marked=false;
     labelGuidance=()=>{
      const invalid=row.label.length>0&&!row.label.trim();
      const refs=new Set((field.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
      if(invalid){
-      const message='Enter a task label that is not blank.';
+      const message=active==='tasks'?'Enter a task label that is not blank.':
+       'Enter a nonblank label for this '+itemLabels[active].toLowerCase()+'.';
       if(guidance.textContent!==message)guidance.textContent=message;
       guidance.hidden=false;field.setAttribute('aria-invalid','true');refs.add(guidance.id);marked=true;
      }else{
