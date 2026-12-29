@@ -1,0 +1,42 @@
+name: Controller native-local verification only 542 corrected
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/native-local-542-corrected-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    name: Native-local 542 exact corrected reservation materialization delivery join
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          node --version
+          test "$(git hash-object 'tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs')" = '739f94ba3add19b766a7bdf339d10f6cf43afc22'
+          test "$(git hash-object 'workers/application/hosting-alias-ledger.mjs')" = 'b8dda76bb75541a1f0649d493bd71176fd5212ef'
+          test "$(git hash-object 'tools/rehearsal/platform-subdomain-reservation.mjs')" = 'b8d0abf80f16972600dca03ce5af806a99a5f449'
+          test "$(git hash-object 'tools/rehearsal/platform-subdomain-r2-materializer.mjs')" = 'd2ef77526d7f8f7b3c923114f14c236bd5712266'
+          test "$(git hash-object 'tools/rehearsal/platform-subdomain-r2-guest-reader.mjs')" = '4d6716e99c3963c0aa429a4dde9b377359ccdabc'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'tools/rehearsal/hosting-alias.sql')" = '0cc8c73b7b3f0d9abe8f7b3bc0a988ba35d6c297'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Exact bounded fixture test
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: node --test tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs
