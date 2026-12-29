@@ -2307,12 +2307,41 @@ function formatTime(date) {
 const previewWithdrawals = new WeakMap();
 const previewGrantId = (value) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(plain(value));
 const previewRevoked = (p) => Boolean(p.revokedAt || p.revoked);
-const previewExpired = (p) => new Date(p.expiresAt || p.expires_at).valueOf() <= Date.now();
+const previewExpiryTime = (p) => new Date(p.expiresAt || p.expires_at).valueOf();
+const previewExpired = (p) => previewExpiryTime(p) <= Date.now();
+let previewExpiryTimer = null;
+// Presentation only: the server still decides whether a shareable link opens.
+function schedulePreviewExpiry(enabled, renderedAt) {
+  clearTimeout(previewExpiryTimer);
+  previewExpiryTimer = null;
+  const inv = state.inv, user = state.user;
+  if (!enabled || !inv) return;
+  const next = Math.min(...state.previews.filter(p => !previewRevoked(p))
+    .map(previewExpiryTime).filter(time => Number.isFinite(time) && time > renderedAt));
+  if (!Number.isFinite(next)) return;
+  previewExpiryTimer = setTimeout(() => {
+    previewExpiryTimer = null;
+    if (state.inv === inv && state.user === user) renderPreviews();
+  }, Math.max(1, Math.min(2147483647, next - Date.now())));
+}
+// A backgrounded tab can delay its timer. Do not copy or open an already
+// expired preview from a stale visible row, without touching other links.
+function previewControlAvailable(control) {
+  const row = control.closest('#preview-list li');
+  if (!row) return true;
+  const grant = state.previews.find(p => p.id === row.dataset.previewId);
+  if (state.features.catalogueConfirmed && state.features.sharedPreviewsEnabled &&
+      !state.features.teamTestCheckoutOnly && grant && !previewRevoked(grant) && !previewExpired(grant)) return true;
+  renderPreviews();
+  tell('status', 'This preview link has expired or is unavailable.');
+  return false;
+}
 function previewWithdrawalState(inv) {
   if (!previewWithdrawals.has(inv)) previewWithdrawals.set(inv, new Map());
   return previewWithdrawals.get(inv);
 }
 function renderPreviews({ focusId, focusAction } = {}) {
+  const renderedAt = Date.now();
   const shareEnabled = state.features.catalogueConfirmed && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
   $('share-disabled').textContent = !state.features.catalogueConfirmed ? 'Sharing availability could not be confirmed.' : state.features.teamTestCheckoutOnly ? 'Sharing is unavailable during team TEST checkout.' : 'Shareable previews aren’t enabled here yet.';
   show($('share-disabled'), !shareEnabled);
@@ -2327,13 +2356,13 @@ function renderPreviews({ focusId, focusAction } = {}) {
   let focusTarget;
   if (state.inv && shareEnabled) for (const p of state.previews) {
     const date = formatTime(p.expiresAt || p.expires_at);
-    const withdrawn = previewRevoked(p);
+    const withdrawn = previewRevoked(p), expired = previewExpired(p);
     const row = element('li');
     if (previewGrantId(p.id)) row.dataset.previewId = p.id;
-    if (withdrawn || previewExpired(p)) {
+    if (withdrawn || expired) {
       row.className = 'studio-small';
       row.textContent = withdrawn ? 'Preview withdrawn.' : 'Preview expired.';
-      if (withdrawn) row.tabIndex = -1;
+      row.tabIndex = -1;
       fragment.append(row);
     } else {
       if (!safeLocalUrl(p.url)) continue;
@@ -2353,11 +2382,12 @@ function renderPreviews({ focusId, focusAction } = {}) {
       }
     }
     if (row.dataset.previewId && row.dataset.previewId === focusId) {
-      focusTarget = withdrawn ? row : focusAction ? row.querySelector('[data-action="' + focusAction + '"]') : row.querySelector('a');
+      focusTarget = withdrawn || expired ? row : focusAction ? row.querySelector('[data-action="' + focusAction + '"]') : row.querySelector('a');
     }
   }
   list.replaceChildren(fragment);
   focusTarget?.focus({ preventScroll: true });
+  schedulePreviewExpiry(shareEnabled, renderedAt);
 }
 async function refreshPreviews(reportError = true) {
   if(formalCandidate())return;
@@ -3213,6 +3243,8 @@ async function openPrivatePreview(event) {
 }
 document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
+  const previewLink = event.target.closest('#preview-list li a');
+  if (previewLink && !previewControlAvailable(previewLink)) { event.preventDefault(); return; }
   const mode = event.target.closest('button[data-auth-mode]');
   if (mode) { if (!authInFlight) { clearNotices(); setAuthMode(mode.dataset.authMode); } return; }
   const b = event.target.closest('button[data-action]');
@@ -3270,7 +3302,7 @@ document.addEventListener('click', (event) => {
       $('review-publication-correction').focus();
     }
     else if (action === 'copy') {
-      if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
+      if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || !previewControlAvailable(b)) return;
       const url = safeLocalUrl(b.dataset.url);
       try {
         if (!url || !navigator.clipboard?.writeText) throw new Error();
