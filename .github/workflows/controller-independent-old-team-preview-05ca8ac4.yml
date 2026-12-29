@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event.pull_request.head.ref == 'controller/independent-old-team-preview-05ca8ac4-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    if: github.event.pull_request.head.ref == 'controller/independent-old-team-preview-05ca8ac4-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'controller/live-worker-team-preview-port-3bb3240b'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -27,10 +27,11 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = "05ca8ac4e94f85e10243259f402b62ec89c339c2"
-          test "$(git rev-parse HEAD~5)" = "3bb3240ba373e4758b27d9c7a68030fd0c9577df"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-independent-old-team-preview-05ca8ac4.yml"
-          test "$(git diff --name-only HEAD~5 HEAD^ | paste -sd ' ')" = "workers/application/index.mjs workers/application/private-shared-preview-pilot-issue.mjs workers/application/private-shared-preview-pilot.mjs workers/application/shared-preview-read.mjs"
+          test "$(git rev-parse HEAD^)" = "05b6c5cc93f64ef58e29825d4438f9f47256be11"
+          test "$(git rev-parse HEAD^^)" = "05ca8ac4e94f85e10243259f402b62ec89c339c2"
+          test "$(git rev-parse HEAD~6)" = "3bb3240ba373e4758b27d9c7a68030fd0c9577df"
+          test "$(git diff --name-only HEAD^^ HEAD)" = ".github/workflows/controller-independent-old-team-preview-05ca8ac4.yml"
+          test "$(git diff --name-only HEAD~6 HEAD^^ | paste -sd ' ')" = "workers/application/index.mjs workers/application/private-shared-preview-pilot-issue.mjs workers/application/private-shared-preview-pilot.mjs workers/application/shared-preview-read.mjs"
           test "$(git rev-parse HEAD:workers/application/index.mjs)" = "80070ee59e5461050004c871fb2a84a7ae7fb142"
           test "$(git rev-parse HEAD:workers/application/shared-preview-read.mjs)" = "06b479e405e8dcdfbb559b19c093dbef4ab958cc"
           test "$(git rev-parse HEAD:workers/application/private-shared-preview-pilot.mjs)" = "928650d36e1299bd8edcd5b2a69160fc2995c2ae"
@@ -39,7 +40,7 @@ jobs:
           test "$(git rev-parse HEAD:ops/cloudflare/native-admin/generate-admin-refresh.mjs)" = "bf36f48df8624e6e2079fc284a792b6a310edfe6"
           for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential variable name $key"; exit 1; }; done
           node --version
-          git rev-parse HEAD HEAD^ HEAD~5
+          git rev-parse HEAD HEAD^ HEAD~6
       - name: Exact four reviewed test-only overlays
         run: |
           for p in tests/private-shared-preview-pilot.test.mjs tests/private-shared-preview-pilot.workerd.test.mjs tests/private-draft-upload-pilot.test.mjs tests/private-draft-upload-pilot.workerd.test.mjs; do
