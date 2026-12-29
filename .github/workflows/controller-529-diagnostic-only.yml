@@ -1,0 +1,42 @@
+name: Controller Workerd 529 diagnostic only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.event.pull_request.head.ref == 'controller/workerd-local-529-diagnostic-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact diagnostic checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 4eddda6e884bd9bbc1222fb059cfc6026c6fe97e
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/controller-529-diagnostic-only.yml
+          test "$(git rev-parse HEAD:tools/rehearsal/platform-subdomain-r2-guest-reader.mjs)" = 4d139d6ab6ea76cdcec4fb9d74e9e703a0948ba2
+          test "$(git rev-parse HEAD:tests/platform-subdomain-r2-guest-reader.workerd.test.mjs)" = 8102a8d31455be7997f33152c0918a64cb4787be
+          test "$(git rev-parse HEAD:package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - run: npm ci
+      - name: Diagnose exact first failing synthetic fixture only
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const file='tools/rehearsal/platform-subdomain-r2-guest-reader.mjs';
+          const source=fs.readFileSync(file,'utf8');
+          const match='}catch{await discard(live);return fail(request,503)}';
+          if(source.split(match).length!==2)throw Error('unexpected diagnostic target');
+          fs.writeFileSync(file,source.replace(match,'}catch(error){console.error("local-fixture-diagnostic",error.name,error.message,error.stack);await discard(live);return fail(request,503)}'));
+          JS
+          node --test --test-name-pattern='actual isolated R2 exact active public host' tests/platform-subdomain-r2-guest-reader.workerd.test.mjs
