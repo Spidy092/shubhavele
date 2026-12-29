@@ -2340,6 +2340,26 @@ function previewWithdrawalState(inv) {
   if (!previewWithdrawals.has(inv)) previewWithdrawals.set(inv, new Map());
   return previewWithdrawals.get(inv);
 }
+// The verified owner already receives these email strings in the owned preview
+// DTO. Label the recorded audience, never infer identities or current access.
+function appendPreviewRecipientContext(row, preview) {
+  const owner = verifiedOwner();
+  if (!owner || !ordinaryVerifiedDashboard() || state.inv?.formalOwnerId !== owner ||
+      formalCandidate() || !row.dataset.previewId) return;
+  const recipients = preview.recipients;
+  if (!Array.isArray(recipients) || recipients.length > 3 ||
+      !recipients.every(email => typeof email === 'string' && email.length <= 254 &&
+        email === email.trim().toLowerCase() && /^\S+@[^\s@]+\.[^\s@]+$/.test(email) &&
+        email.split('@').length === 2) || new Set(recipients).size !== recipients.length) return;
+  const context = element('span', recipients.length ? 'Invited recipients: ' + recipients.join(', ') : 'No invited recipients.', 'studio-small');
+  context.id = 'preview-recipient-context-' + row.dataset.previewId;
+  row.append(context);
+  for (const control of row.querySelectorAll('a,button')) {
+    const ids = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    ids.add(context.id);
+    control.setAttribute('aria-describedby', [...ids].join(' '));
+  }
+}
 function renderPreviews({ focusId, focusAction } = {}) {
   const renderedAt = Date.now();
   const shareEnabled = state.features.catalogueConfirmed && state.features.sharedPreviewsEnabled && !state.features.teamTestCheckoutOnly;
@@ -2380,6 +2400,7 @@ function renderPreviews({ focusId, focusAction } = {}) {
           row.append(control, details);
         } else row.append(control);
       }
+      appendPreviewRecipientContext(row, p);
     }
     if (row.dataset.previewId && row.dataset.previewId === focusId) {
       focusTarget = withdrawn || expired ? row : focusAction ? row.querySelector('[data-action="' + focusAction + '"]') : row.querySelector('a');
