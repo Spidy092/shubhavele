@@ -1,0 +1,66 @@
+name: Controller native-local verification only 610 revised recipient context
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/native-local-610-recipient-context-revised-20261229' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          node --version
+          test "$(git hash-object 'public/app/studio.js')" = '4291246a645bf5a4b4866e2066152f8833a38496'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object 'src/components/CustomerProof.astro')" = '2d953da86624df20d89a407da7140cfc5e800531'
+          test "$(git hash-object 'workers/application/index.mjs')" = '9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8'
+          test "$(git hash-object 'workers/application/private-shared-preview-pilot.mjs')" = '928650d36e1299bd8edcd5b2a69160fc2995c2ae'
+          test "$(git hash-object 'workers/application/private-shared-preview-pilot-issue.mjs')" = '4cdc9e6502ced9d589960e83536c7c16dbd54e20'
+          test "$(git hash-object 'workers/application/shared-preview-read.mjs')" = '06b479e405e8dcdfbb559b19c093dbef4ab958cc'
+          test "$(git hash-object 'tests/private-shared-preview-pilot.workerd.test.mjs')" = 'a0d4dfe91f77f8257400498bddee757979038d33'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '11b39107850e47b1b76f49031991f0575ecd19ce'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'tests/customer-pilot-preview-expiry.browser.mjs')" = 'e349f38d9cae8d09c6fea4efa53f090a334c75ba'
+          test "$(git hash-object 'tests/customer-pilot-preview-recipient-context.browser.mjs')" = 'd6aab59eecee79f3736a49e11f406a016e4656cd'
+          test "$(git hash-object 'tests/studio-preview-withdraw.spec.ts')" = 'f1d3e53efc54b98d00662232ef7479de85eedc10'
+          test "$(git hash-object 'playwright.config.ts')" = '0d5394a7442b01760940aba577f3abc80e46787b'
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Existing pinned Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Exact local apex-primary build no publish
+        id: build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Actual native owner recipient context and disclosure fence
+        run: |
+          cmp public/app/studio.js dist/app/studio.js
+          node --test --test-concurrency=1 tests/customer-pilot-preview-recipient-context.browser.mjs
+      - name: Current native expiry and withdrawal regression unchanged
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node --test --test-concurrency=1 tests/customer-pilot-preview-expiry.browser.mjs
