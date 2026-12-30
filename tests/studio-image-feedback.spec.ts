@@ -47,7 +47,7 @@ async function setup(page:Page,{hold=false}={}){
 
 const filename={name:'sample.png',mimeType:'image/png',buffer:validPng};
 const cover=(page:Page)=>page.getByLabel('Upload a cover image',{exact:true});
-const gallery=(page:Page)=>page.getByLabel('Add photo',{exact:true});
+const gallery=(page:Page)=>page.getByLabel('Add photo — Section 1',{exact:true});
 
 test('a rejected upload gives an actionable error on the same input and keeps the previous photo',async({page})=>{
   await page.setViewportSize({width:320,height:800});
