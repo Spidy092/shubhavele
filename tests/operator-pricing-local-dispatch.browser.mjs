@@ -93,7 +93,7 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
     const acted=kind==='save'?null:[command,withdraw,previous].find(c=>match(c,body));
     if(kind!=='save')assert.ok(acted,'only exact fixture command from actual visible form');
     const outcome=await adapter(request);const result=await outcome.json();
-    posts.push({kind,operationId:acted?.operationId,status:outcome.status});
+    posts.push({kind,operationId:acted?.operationId,status:outcome.status,error:result.error??null,transport:{originMatches:headers.origin===base,fetchSite:headers['sec-fetch-site']??null,cookiePresent:Boolean(headers.cookie)}});
     last={kind,status:outcome.status,result,command:acted};
     if(kind==='save'&&outcome.status===201){
      viewRevision=result.offer.revision;command=make('publish',viewRevision,0);selection=null;
@@ -124,7 +124,7 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  await page.locator('input[name=referencePrice]').fill('286.13');
  await page.locator('select[name=initialHostingMonths]').selectOption('12');
  await page.locator('select[name=advertisedTotalTaxInclusive]').selectOption('true');
- await click('Save as new draft');await text(/Saved private draft revision 2.*Publication is separate/);
+ await click('Save as new draft');assert.equal(posts.at(-1).status,201,JSON.stringify({status:posts.at(-1).status,error:posts.at(-1).error,transport:posts.at(-1).transport}));await text(/Saved private draft revision 2.*Publication is separate/);
  assert.equal(await publicCount(),0);assert.equal(writes,0);assert.equal(await receipt().count(),0);
  await click('Record private review selection');await text(/Action not authorized.*No new confirmation/);
  assert.equal(posts.at(-1).status,403);assert.equal(await receipt().count(),0);assert.equal(await publicCount(),0);
