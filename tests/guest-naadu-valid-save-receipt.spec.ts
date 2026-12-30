@@ -74,3 +74,66 @@ test('earlier valid local ACK cannot show Saved while newer snapshot waits on se
  expect(after.draft).toEqual({...before.draft,title:'Fictional earlier queued title',celebrants:'Fictional newer queued names'});
  await expect(page.locator('#guest-sign-in')).toBeEnabled();await page.reload();await expect(title).toHaveValue(after.draft.title);await expect(names).toHaveValue(after.draft.celebrants);expect(await readDraft(page)).toEqual(after);expect(writes).toEqual([]);expect(outside).toEqual([]);
 });
+
+test('newest invalid text awaiting earlier real Web Lock is actionable; correcting it cannot receive obsolete failure or Saved ACK',async({page})=>{
+ test.setTimeout(60000);const {writes,outside,before}=await openGuest(page),status=page.locator('#guest-save-status'),title=page.locator('#guest-title'),names=page.locator('#guest-celebrants'),error=page.locator('#guest-error'),signIn=page.locator('#guest-sign-in');
+ const invalid='Fictional invalid\u0001name',valid='Fictional corrected latest names';
+ const message='Use readable text up to 180 characters; remove unsupported control characters.';
+ const feedback=()=>names.evaluate(el=>({invalid:el.getAttribute('aria-invalid'),descriptions:(el.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent.trim()||'')}));
+ let secondQueued=false,firstObservation;
+ await queueLock(page,'first');await waitHeld(page,'first');
+ try{
+  await title.fill('Fictional earlier valid title');await waitPending(page,1);
+  await names.fill(invalid);expect(await names.inputValue()).toBe(invalid);
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())));
+  // The older valid write must remain blocked; the newer invalid text must
+  // already be correctable without waiting for unrelated storage I/O.
+  expect(await readDraft(page)).toEqual(before);await expect(signIn).toBeDisabled();
+  firstObservation={status:await status.textContent(),feedback:await feedback(),error:await error.textContent()};
+  await queueLock(page,'second');secondQueued=true;await waitPending(page,2);
+  await names.fill(valid);await expect(status).toHaveText(saving);
+  await expect(names).not.toHaveAttribute('aria-invalid','true');
+  await expect(error).not.toContainText('unsupported control characters');
+  await status.evaluate(el=>{const w=window as any;w.localValidationTransitions=[];const err=document.getElementById('guest-error')!;
+   const observe=()=>w.localValidationTransitions.push({status:el.textContent,error:err.textContent});
+   const observer=new MutationObserver(observe);observer.observe(el,{childList:true,subtree:true,characterData:true});observer.observe(err,{childList:true,subtree:true,characterData:true});});
+  await release(page,'first');await waitHeld(page,'second');
+  await expect.poll(async()=> (await readDraft(page)).draft.title).toBe('Fictional earlier valid title');await waitPending(page,1);
+  const intermediate=await readDraft(page),transitions=await page.evaluate(()=> (window as any).localValidationTransitions);
+  console.log('invalid newest while prior held='+JSON.stringify(firstObservation)+' corrected later pending transitions='+JSON.stringify(transitions));
+  expect(intermediate.version).toBe(before.version+1);expect(intermediate.draft).toEqual({...before.draft,title:'Fictional earlier valid title'});
+  expect(transitions.every((x:any)=>x.status!==saved&&!x.error?.includes('unsupported control characters'))).toBe(true);
+  await expect(status).toHaveText(saving);await expect(names).toHaveValue(valid);await expect(names).not.toHaveAttribute('aria-invalid','true');await expect(signIn).toBeDisabled();
+ }finally{
+  await release(page,'first');if(secondQueued){await waitHeld(page,'second');await release(page,'second');}
+ }
+ await expect.poll(async()=> (await readDraft(page)).draft.celebrants).toBe(valid);await expect(status).toHaveText(saved);
+ const after=await readDraft(page);expect(after.id).toBe(before.id);expect(after.version).toBe(before.version+2);expect(after.draft).toEqual({...before.draft,title:'Fictional earlier valid title',celebrants:valid});
+ await expect(signIn).toBeEnabled();await page.reload();await expect(names).toHaveValue(valid);expect(await readDraft(page)).toEqual(after);expect(writes).toEqual([]);expect(outside).toEqual([]);
+ expect(firstObservation).toEqual({status:'Latest changes not saved',feedback:{invalid:'true',descriptions:[message]},error:message});
+});
+
+test('older real Web Lock ACK leaves latest invalid field actionable until valid correction',async({page})=>{
+ test.setTimeout(60000);const {writes,outside,before}=await openGuest(page),status=page.locator('#guest-save-status'),title=page.locator('#guest-title'),names=page.locator('#guest-celebrants'),error=page.locator('#guest-error'),signIn=page.locator('#guest-sign-in');
+ const invalid='Fictional invalid\u0001current',valid='Fictional corrected current names';
+ const message='Use readable text up to 180 characters; remove unsupported control characters.';
+ const expected=async()=>{
+  await expect(status).toHaveText('Latest changes not saved');
+  await expect(names).toHaveAttribute('aria-invalid','true');await expect(names).toHaveAccessibleDescription(message);
+  await expect(error).toHaveText(message);await expect(signIn).toBeDisabled();
+ };
+ await queueLock(page,'first');await waitHeld(page,'first');
+ try{
+  await title.fill('Fictional previous valid title');await waitPending(page,1);
+  await names.fill(invalid);await expect(names).toHaveValue(invalid);await expected();expect(await readDraft(page)).toEqual(before);
+  await status.evaluate(el=>{const w=window as any;w.invalidReceiptTransitions=[];const observer=new MutationObserver(()=>w.invalidReceiptTransitions.push(el.textContent));observer.observe(el,{childList:true,subtree:true,characterData:true});});
+ }finally{await release(page,'first');}
+ await expect.poll(async()=> (await readDraft(page)).draft.title).toBe('Fictional previous valid title');
+ const middle=await readDraft(page),transitions=await page.evaluate(()=> (window as any).invalidReceiptTransitions);
+ expect(middle.version).toBe(before.version+1);expect(middle.draft).toEqual({...before.draft,title:'Fictional previous valid title'});
+ expect(transitions).not.toContain(saved);expect(transitions).not.toContain(saving);await expected();
+ await page.locator('#guest-open-preview').click();await expect(page.locator('#guest-preview')).toBeHidden();await expect(names).toBeFocused();expect(await readDraft(page)).toEqual(middle);
+ await names.fill(valid);await expect.poll(async()=> (await readDraft(page)).draft.celebrants).toBe(valid);await expect(status).toHaveText(saved);
+ const after=await readDraft(page);expect(after.id).toBe(before.id);expect(after.version).toBe(before.version+2);expect(after.draft).toEqual({...before.draft,title:'Fictional previous valid title',celebrants:valid});
+ await expect(names).not.toHaveAttribute('aria-invalid','true');await expect(signIn).toBeEnabled();await page.reload();await expect(names).toHaveValue(valid);expect(await readDraft(page)).toEqual(after);expect(writes).toEqual([]);expect(outside).toEqual([]);
+});
