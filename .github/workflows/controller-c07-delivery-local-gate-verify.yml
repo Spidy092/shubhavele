@@ -1,0 +1,40 @@
+# NEVER MERGE: initial calendar carrier feasibility, not production.
+name: Controller C07 standalone local delivery gate native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-delivery-local-gate-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact unchanged shared pure calendar and existing delivery source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor '8d46951eec187a3f31ab57268667fe1f66417b8a' HEAD
+          test "$(git diff --name-only 8d46951eec187a3f31ab57268667fe1f66417b8a HEAD)" = '.github/workflows/controller-c07-delivery-local-gate-verify.yml'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/delivery-calendar-first-local.workerd.test.mjs)" = '6826c3742e73149b5d8cada326747118ecca9b77'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object ops/cloudflare/guest-delivery-cd/freeze.mjs)" = 'a273bea3bf4ea28a801db673b47862fa420f042b'
+          test "$(git hash-object ops/cloudflare/apex-primary-locked/wrangler.delivery.json)" = '10cd128afdc1408f9606adab66479c041ccbcd95'
+          test "$(git hash-object workers/delivery/wrangler.toml)" = 'e17cbd26a8e7474ce7925a0c1d68f8bee3cc889e'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Only new native carrier and fail-closed guest scenarios
+        run: |
+          node --test --test-concurrency=1 tests/delivery-calendar-first-local.workerd.test.mjs
