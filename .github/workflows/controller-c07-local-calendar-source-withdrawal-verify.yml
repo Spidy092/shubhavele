@@ -1,0 +1,54 @@
+# NEVER MERGE: actual local source withdrawal, no live database.
+name: Controller C07 actual local source withdrawal native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-calendar-source-withdrawal-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and pinned synthetic fixture
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor '55a4507f810c29eff67b882bb99491a4e801bf46' HEAD
+          test "$(git diff --name-only 55a4507f810c29eff67b882bb99491a4e801bf46 HEAD)" = '.github/workflows/controller-c07-local-calendar-source-withdrawal-verify.yml'
+          test "$(git hash-object workers/application/publication.mjs)" = '3d454560cf0926651d37404a75fad0607054c90f'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.sql)" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object tests/publication-local-calendar-withdrawal.workerd.test.mjs)" = 'c01f8eebd798d6cc19d6e36b4a0713ae8cd0c133'
+          test "$(git hash-object tests/publication-recovery-history.workerd.test.mjs)" = 'f1d759e8394af2ad5338c9bb491777f9fdbd3273'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Causal baseline actual prior source blocks special authorized withdrawal
+        run: |
+          git show 772fed8cd22466b7cfa5bf527d57f5226d59c1f0:workers/application/publication.mjs > workers/application/publication.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '297f78a7613c59df72f2474814bd151565725cfe'
+          set +e
+          node --test --test-concurrency=1 --test-name-pattern='actual existing owner withdrawal queues canonical' tests/publication-local-calendar-withdrawal.workerd.test.mjs > /tmp/withdrawal-baseline.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/withdrawal-baseline.log
+          test "$status" -ne 0
+          grep -q 'unrecognized-live-object' /tmp/withdrawal-baseline.log
+          git checkout -- workers/application/publication.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '3d454560cf0926651d37404a75fad0607054c90f'
+      - name: Exact native source withdrawal and unchanged raw legacy publication fixture
+        run: |
+          node --test --test-concurrency=1 tests/publication-local-calendar-withdrawal.workerd.test.mjs
+          node --test --test-concurrency=1 --test-name-pattern='normal native publication creates one exact archive and live snapshot' tests/publication-recovery-history.workerd.test.mjs
