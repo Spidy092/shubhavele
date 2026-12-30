@@ -15,6 +15,8 @@ import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
 const publicBuild = resolvePublicBuild(process.env);
 const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
 const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
+const offerOrigin=process.env.APP_ORIGIN;
+const publicOfferLocal=process.env.TEST_PUBLIC_OFFER_APP_READ==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof offerOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 ---
@@ -39,6 +41,14 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
       import { isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone } from '../../../workers/shared/registration-deadline-zone.mjs';
       Object.defineProperty(globalThis, 'shubhaveleRegistrationDeadlineZone', { value: Object.freeze({ isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone }), configurable: false, writable: false });
       window.dispatchEvent(new Event('shubhavele-registration-deadline-zone-ready'));
+    </script>
+    <script>
+      import { formatPublicOfferAmountPaisa } from '../../../tools/rehearsal/public-invitation-offer-minor-units.mjs';
+      const panel=document.getElementById('customer-public-offer');
+      if(panel?.dataset.localOrigin===location.origin){
+        Object.defineProperty(globalThis, 'shubhavelePublicOfferFormatter', { value: formatPublicOfferAmountPaisa, configurable: false, writable: false });
+        window.dispatchEvent(new Event('shubhavele-public-offer-formatter-ready'));
+      }
     </script>
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
@@ -274,6 +284,13 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <label>Selected design<select name="templateId" id="template-select" required><option value="">Loading designs…</option></select></label>
               <button class="studio-button studio-primary" type="submit" id="create-submit" disabled>Create a draft</button>
             </form>
+            {publicOfferLocal && <section id="customer-public-offer" class="studio-fieldset" aria-labelledby="customer-public-offer-heading" data-local-origin={offerOrigin} hidden>
+              <h3 id="customer-public-offer-heading">Invitation offer</h3>
+              <p id="customer-public-offer-status" class="studio-small" role="status">Invitation offer unavailable.</p>
+              <dl id="customer-public-offer-values" hidden></dl>
+              <p class="studio-small">Local offer display only. No purchase is available from this offer.</p>
+              <button type="button" class="studio-button" id="customer-public-offer-refresh">Refresh offer</button>
+            </section>}
             <a class="studio-button" href="#invite-list-title">Back to saved drafts</a>
           </section>
         </aside>
