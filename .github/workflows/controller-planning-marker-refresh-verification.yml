@@ -1,0 +1,48 @@
+name: Controller current planning marker refresh native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-planning-marker-refresh-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current source and native fixture
+        run: |
+          test "$(git hash-object public/app/customer-planning.js)" = 'e80f9c625b3dab01d8a54536e8f600f10d21b31c'
+          test "$(git hash-object public/app/studio.js)" = '889447efeeb0b2a7c42eee73e6102a8c87c11ee6'
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/customer-settings-local-entry.mjs)" = '8a088c64d219becc86bd806f6de611b849f4690f'
+          test "$(git hash-object workers/application/customer-settings-local.mjs)" = 'e9a06c65de3dc72d7221be67702534dc49f1a287'
+          test "$(git hash-object workers/application/customer-policy-readers.mjs)" = 'a28739b748c7e287432edcca0a15456854f8929f'
+          test "$(git hash-object workers/operator-access/settings/customer-publication.mjs)" = '3ef25a8e8591a729c3ddc069e3929607e6b9ade4'
+          test "$(git hash-object workers/application/index.mjs)" = '9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8'
+          test "$(git hash-object workers/application/customer-planning.mjs)" = 'faa42ce87e855dd1ddbed8b11a91ce3da3247bec'
+          test "$(git hash-object workers/application/optional-migrations/customer-planning/0001.sql)" = '4b3c082ccc8d6b6db432ed90289c050096b14a33'
+          test "$(git hash-object tests/customer-planning-marker-refresh-native.browser.mjs)" = '0cf754c082539805ddf74f6dd6733a267a847afe'
+          git show '48ebae8773363a249646b0c8f2d3c8b407a5a29e:public/app/customer-planning.js' > /tmp/current-cached-planning.js
+          test "$(git hash-object /tmp/current-cached-planning.js)" = 'e80f9c625b3dab01d8a54536e8f600f10d21b31c'
+      - name: Existing locked dependencies and pinned Chromium
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Actual local baseline mismatch and explicit recheck
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          PLANNING_MARKER_BASELINE: '1'
+        run: |
+          npm run build
+          CUSTOMER_NATIVE_DIST="$PWD/dist" CUSTOMER_PLANNING_CACHED_MODULE=/tmp/current-cached-planning.js node --test --test-concurrency=1 tests/customer-planning-marker-refresh-native.browser.mjs
