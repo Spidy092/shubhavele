@@ -37,7 +37,14 @@ const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AU
       } },
     },
   ] }));
-  t.after(async () => { await runtime.dispose(); assert.deepEqual(outbound, []); });
+  let browser,ctx;
+  t.after(async () => {
+    // Verifier-only: close all pages, then drain registered route handlers
+    // before disposing Workerd; preserve every product assertion below.
+    try {
+      if(ctx){await Promise.all(ctx.pages().map(page=>page.close()));await ctx.unrouteAll({behavior:'wait'});await ctx.close();}
+    } finally { try { await browser?.close(); } finally { await runtime.dispose(); assert.deepEqual(outbound, []); } }
+  });
   const appWorker = await runtime.getWorker('app-fixture');
   const db = await runtime.getD1Database('DB', 'app-fixture');
   for (const name of ['0001_auth.sql', '0002_invitations.sql', '0003_payments.sql', '0004_publication.sql', '0005_hosting.sql', '0006_commerce.sql']) {
@@ -64,10 +71,8 @@ const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AU
   const owner=(await json(await appWorker.fetch(origin+'/api/auth/get-session',{headers:{cookie}}),200)).user;
   assert.equal(owner.emailVerified,true);assert.equal(typeof owner.id,'string');assert.ok(owner.id);
   assert.ok(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,'Use the existing designated Chromium');
-  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
-  t.after(()=>browser.close());
-  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
-  t.after(()=>ctx.close());
+  browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
+  ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   const page=await ctx.newPage(),pageErrors=[],outside=[],unexpected=[],writes=[],uploads=[];
   page.on('pageerror',e=>pageErrors.push(e.message));
   await ctx.route('**/*',async route=>{
