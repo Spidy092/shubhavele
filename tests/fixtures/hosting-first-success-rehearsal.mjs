@@ -24,8 +24,10 @@ function marker(target){
  return `<!doctype html>\n<!-- sv:1:${target.publicId.replaceAll('-','%2D')}:${target.generation}:${target.kind}:${rev}:${target.expiresAt??''} -->\n`;
 }
 async function targetOf(artifact){
- if(!artifact||!opaque(artifact.revisionId)||artifact.kind!=='live'||!positive(artifact.generation)||
-   !(artifact.expiresAt===null||positive(artifact.expiresAt))||!exactDigest(artifact.sha256)||
+ if(!artifact||!['live','tombstone'].includes(artifact.kind)||
+   (artifact.kind==='live'?!opaque(artifact.revisionId):artifact.revisionId!==null)||
+   !positive(artifact.generation)||
+   (artifact.kind==='live'?!(artifact.expiresAt===null||positive(artifact.expiresAt)):artifact.expiresAt!==null)||!exactDigest(artifact.sha256)||
    typeof artifact.html!=='string'||encoder.encode(artifact.html).length>512*1024)fail('rehearsal-invalid-artifact');
  liveKey(artifact.publicId); // reuse current exact public ID validation
  const target={publicId:artifact.publicId,generation:artifact.generation,revisionId:artifact.revisionId,kind:artifact.kind,expiresAt:artifact.expiresAt,sha256:artifact.sha256};
@@ -59,6 +61,7 @@ export async function registerFirstSuccess(env,{soldTerm,artifact}){
  const checked=initialSold(soldTerm);
  if(checked.status==='legacy-retained')return checked; // no legacy write or promotion
  const sold=checked.soldTerm,target=await targetOf(artifact);
+ if(target.kind!=='live')fail('rehearsal-invalid-first-candidate');
  let r=await row(env,sold.invitationId);
  if(!r){
   const prior=await env.PUBLISHED_HTML.head(liveKey(target.publicId));
@@ -75,7 +78,7 @@ export async function registerFirstSuccess(env,{soldTerm,artifact}){
  if(!r||r.order_id!==sold.orderId||r.public_id!==target.publicId)fail('rehearsal-registration-conflict');
  const record=await parseRecorded(r);
  if(!same(record.soldTerm,sold)||!same(record.target,target))fail('rehearsal-registration-conflict');
- return {status:record.activation?'recorded':'awaiting-first-publication',activation:record.activation};
+ return {status:r.withdrawal_intent_json!==null?'withdrawn-or-pending':record.activation?'recorded':'awaiting-first-publication',activation:record.activation};
 }
 async function readLive(env,target){
  const obj=await env.PUBLISHED_HTML.get(liveKey(target.publicId));
@@ -83,7 +86,7 @@ async function readLive(env,target){
  try{
   const metadata=obj.customMetadata,uploaded=obj.uploaded?.getTime();
   if(!metadata||metadata.publicId!==target.publicId||metadata.generation!==String(target.generation)||
-    metadata.kind!==target.kind||metadata.revisionId!==target.revisionId||metadata.sha256!==target.sha256||
+    metadata.kind!==target.kind||(metadata.revisionId||null)!==target.revisionId||metadata.sha256!==target.sha256||
     (target.expiresAt===null?metadata.expiresAt!=null:metadata.expiresAt!==String(target.expiresAt))||
     !positive(uploaded)||typeof obj.version!=='string'||!obj.version||obj.version.length>256||
     typeof obj.httpEtag!=='string'||!obj.httpEtag||obj.httpEtag.length>256||obj.size>512*1024)
@@ -106,7 +109,7 @@ async function saveFirstSuccess(env,r,record,raw){
  // neither does. No newer R2 generation is eligible here until this commits.
  await db(env,`UPDATE hosting_first_success_rehearsal SET activation_json=?,r2_receipt_json=?
   WHERE invitation_id=? AND order_id=? AND public_id=? AND sold_term_json=? AND first_target_json=?
-  AND activation_json IS NULL AND r2_receipt_json IS NULL`,JSON.stringify(candidate.activation),JSON.stringify(raw),
+  AND activation_json IS NULL AND r2_receipt_json IS NULL AND withdrawal_receipt_json IS NULL`,JSON.stringify(candidate.activation),JSON.stringify(raw),
   r.invitation_id,r.order_id,r.public_id,r.sold_term_json,r.first_target_json).run();
  const saved=await row(env,r.invitation_id),parsed=await parseRecorded(saved);
  if(!parsed.activation||!same(parsed.activation,candidate.activation)||!same(JSON.parse(saved.r2_receipt_json),raw))
@@ -115,19 +118,21 @@ async function saveFirstSuccess(env,r,record,raw){
 }
 export async function promoteWithFirstSuccess(env,{invitationId,orderId,artifact}){
  const target=await targetOf(artifact);
+ if(target.kind!=='live')fail('rehearsal-invalid-first-candidate');
  let r=await row(env,invitationId);
  if(!r||r.order_id!==orderId||r.public_id!==target.publicId)fail('rehearsal-scope-denied');
  let record=await parseRecorded(r);
+ if(r.withdrawal_intent_json!==null)fail('rehearsal-withdrawn-or-pending');
  if(record.activation){
    // After the first receipt is durable, the existing generation/ETag CAS
    // drives ordinary re-publications; this never mutates the term record.
    if(target.generation<record.target.generation||
      (target.generation===record.target.generation&&!same(target,record.target)))fail('rehearsal-older-or-conflicting-generation');
    const current=await env.PUBLISHED_HTML.head(liveKey(target.publicId));
-   if(!current||current.customMetadata?.publicId!==target.publicId||
+   if(!current||current.customMetadata?.kind!=='live'||current.customMetadata?.publicId!==target.publicId||
      !positive(Number(current.customMetadata?.generation))||
      Number(current.customMetadata.generation)<record.target.generation)fail('rehearsal-recorded-live-missing');
-   const result=await promoteArtifact(env.PUBLISHED_HTML,artifact);
+   const result=await promoteArtifact(env.PUBLISHED_HTML,artifact,async()=>!(await row(env,invitationId)).withdrawal_intent_json);
    return {status:'recorded',outcome:result.outcome,activation:record.activation};
  }
  // Unknown first visibility cannot be superseded by another generation.
@@ -136,7 +141,7 @@ export async function promoteWithFirstSuccess(env,{invitationId,orderId,artifact
  try{
    let raw=await readLive(env,record.target);
    if(!raw){
-     const result=await promoteArtifact(env.PUBLISHED_HTML,artifact);
+     const result=await promoteArtifact(env.PUBLISHED_HTML,artifact,async()=>!(await row(env,invitationId)).withdrawal_intent_json);
      if(result.outcome!=='done')fail('rehearsal-first-promotion-unconfirmed');
      raw=await readLive(env,record.target);
    }
@@ -148,7 +153,78 @@ export async function promoteWithFirstSuccess(env,{invitationId,orderId,artifact
    // durable, a newer generation may legitimately have replaced the key.
    // Return that known receipt; do not infer success from the new object.
    r=await row(env,invitationId);record=await parseRecorded(r);
+   if(r.withdrawal_intent_json!==null)fail('rehearsal-withdrawn-or-pending');
    if(record.activation)return {status:'recorded',outcome:'reconciled',activation:record.activation};
    throw error;
+ }
+}
+
+// NONSHIPPING already-authorized fixture withdrawal only. Caller authority
+// comes from the existing synthetic withdrawal scenario, never from this
+// term state, provider status, or a caller-supplied commercial decision.
+// Urgent denial does not wait for a failed/unresolved first-success receipt.
+export async function withdrawAuthorizedFixture(env,{invitationId,orderId,artifact}){
+ const target=await targetOf(artifact);
+ let r=await row(env,invitationId);
+ if(!r||r.order_id!==orderId||r.public_id!==target.publicId||target.kind!=='tombstone')fail('rehearsal-scope-denied');
+ let record=await parseRecorded(r);
+ if(target.generation<=record.target.generation)fail('rehearsal-withdrawal-generation-conflict');
+ const expected=JSON.stringify(target);
+ const intentMatches=current=>current?.withdrawal_intent_json===expected;
+ const bindIntent=async()=>{
+  await db(env,`UPDATE hosting_first_success_rehearsal SET withdrawal_intent_json=?
+    WHERE invitation_id=? AND order_id=? AND public_id=? AND withdrawal_intent_json IS NULL`,
+    expected,invitationId,orderId,target.publicId).run();
+  const current=await row(env,invitationId);
+  if(!intentMatches(current))fail('rehearsal-withdrawal-generation-conflict');
+  return current;
+ };
+ if(r.withdrawal_intent_json!==null&&!intentMatches(r))fail('rehearsal-withdrawal-generation-conflict');
+ // Record the fence when possible. A term-table write fault alone must not
+ // override previously authorized guest withdrawal. Exact tombstone readback
+ // and another attempt to persist the local disposition will follow.
+ try{r=await bindIntent();}catch(error){
+  if(error.code==='rehearsal-withdrawal-generation-conflict')throw error;
+ }
+ // Preserve exact already-observed first success if feasible, but make only
+ // one ordinary recovery attempt; never wait for the term receipt or infer
+ // success from prepared history, payment, or the current tombstone.
+ if(!record.activation){
+  try{
+   const original=await readLive(env,record.target);
+   if(original)await saveFirstSuccess(env,r,record,original);
+  }catch{/* unresolved term, continue the authorized tombstone */}
+ }
+ let denied;
+ try{
+  const outcome=await promoteArtifact(env.PUBLISHED_HTML,artifact);
+  if(outcome.outcome!=='done')fail('rehearsal-withdrawal-unconfirmed');
+  denied=await readLive(env,target);
+ }catch(error){
+  // Native PUT acknowledgement can itself be lost after successful
+  // conditional promotion; only an exact current tombstone can confirm it.
+  try{denied=await readLive(env,target);}catch{throw error;}
+  if(!denied)throw error;
+ }
+ if(!denied)fail('rehearsal-withdrawal-unconfirmed');
+ try{
+  r=await bindIntent();
+  // Atomic private disposition: use the current durable activation field,
+  // not an earlier read that may race a same-candidate exact receipt CAS.
+  const disposition=termStatus=>JSON.stringify({termStatus,tombstone:denied});
+  await db(env,`UPDATE hosting_first_success_rehearsal
+    SET withdrawal_receipt_json=CASE WHEN activation_json IS NULL THEN ? ELSE ? END
+    WHERE invitation_id=? AND order_id=? AND public_id=? AND withdrawal_intent_json=?
+    AND withdrawal_receipt_json IS NULL`,
+    disposition('unresolved-first-success'),disposition('recorded'),invitationId,orderId,target.publicId,expected).run();
+  r=await row(env,invitationId);record=await parseRecorded(r);
+  const saved=JSON.parse(r.withdrawal_receipt_json);
+  if(!same(saved.tombstone,denied)||
+    saved.termStatus!==(record.activation?'recorded':'unresolved-first-success'))fail('rehearsal-withdrawal-receipt-conflict');
+  return {status:'withdrawn',termStatus:saved.termStatus,activation:record.activation};
+ }catch{
+  // Actual guest denial remains; do not report a durable term decision.
+  // A retry of the exact authorized tombstone can reconcile this receipt.
+  return {status:'withdrawn-receipt-pending',termStatus:'unconfirmed'};
  }
 }
