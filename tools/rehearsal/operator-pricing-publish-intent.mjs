@@ -28,7 +28,7 @@ function exact(o,keys){
 // Same native owner proof, session, verified factor, epoch and grant chronology
 // as the existing pricing executeNativePricing. Read + independently provisioned
 // local Publish are required; Edit neither implies Publish nor is needed here.
-const authority=`SELECT 1 FROM operator_native_proof p
+export const localPricingPublishAuthority=`SELECT 1 FROM operator_native_proof p
  JOIN operator_native_subject o ON o.user_id=p.user_id AND o.epoch=p.epoch
  JOIN session s ON s.id=p.session_id AND s.userId=o.user_id
  JOIN user u ON u.id=o.user_id JOIN twoFactor t ON t.userId=u.id
@@ -41,20 +41,27 @@ const authority=`SELECT 1 FROM operator_native_proof p
  AND (CASE typeof(s.expiresAt) WHEN 'integer' THEN s.expiresAt WHEN 'text' THEN CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) ELSE NULL END)>CAST(unixepoch('subsec')*1000 AS INTEGER)
  AND r.granted_at<=p.issued_ms AND r.revoked_at IS NULL
  AND g.granted_at<=p.issued_ms AND g.revoked_at IS NULL`;
+// Shared only by disposable pricing rehearsals. No new product authority or route.
+export function localPricingPublishProof(env,proof){
+ if(!gate(env)||!id(env.OPERATOR_TOTP_OWNER_ID))return null;
+ const p=exact(proof,['subject','sessionId','issuedAt','expiresAt']),now=Date.now();
+ if(!p||p.subject!==env.OPERATOR_TOTP_OWNER_ID||typeof p.sessionId!=='string'||!p.sessionId.length||p.sessionId.length>128||
+ !positive(p.issuedAt)||!positive(p.expiresAt)||p.issuedAt>now||p.expiresAt<=now||p.expiresAt-p.issuedAt>300000)return null;
+ return p;
+}
 export async function recordLocalPricingPublishIntent(env,proof,input){
  if(!gate(env)||!id(env.OPERATOR_TOTP_OWNER_ID))return deny();
  if(!env.DB?.batch||!env.DB?.prepare)return fail('unavailable');
  // Only an internal server-resolved proof object is accepted. The disposable
  // D1 validates every scalar against actual authority, not a client capability.
- const p=exact(proof,['subject','sessionId','issuedAt','expiresAt']),now=Date.now();
- if(!p||p.subject!==env.OPERATOR_TOTP_OWNER_ID||typeof p.sessionId!=='string'||!p.sessionId.length||p.sessionId.length>128||
- !positive(p.issuedAt)||!positive(p.expiresAt)||p.issuedAt>now||p.expiresAt<=now||p.expiresAt-p.issuedAt>300000)return deny();
+ const p=localPricingPublishProof(env,proof),now=Date.now();
+ if(!p)return deny();
  const c=exact(input,['action','offerId','privateRevision','expectedPublicVersion','operationId']);
  if(!c||c.action!=='publish'||!hosted.has(c.offerId)||!positive(c.privateRevision)||
  !Number.isSafeInteger(c.expectedPublicVersion)||c.expectedPublicVersion<0||c.expectedPublicVersion>=Number.MAX_SAFE_INTEGER||!op(c.operationId))return fail('invalid_command');
  const db=env.DB,bind=[p.subject,p.sessionId,p.issuedAt,p.expiresAt];
  try{
-  const check=db.prepare(`SELECT EXISTS (${authority}) AS allowed`).bind(...bind);
+  const check=db.prepare(`SELECT EXISTS (${localPricingPublishAuthority}) AS allowed`).bind(...bind);
   // The immutable current draft is selected directly from private D1. No price
   // or term supplied by the caller is accepted. Scope and revision CAS happen
   // at the same D1 statement, not in a separate read before the write.
@@ -69,8 +76,8 @@ export async function recordLocalPricingPublishIntent(env,proof,input){
     AND (v.tax_treatment IS NULL OR v.tax_treatment='inclusive')
     AND (v.reference_amount_paisa IS NULL OR v.reference_amount_paisa>=v.amount_paisa)
     AND NOT EXISTS(SELECT 1 FROM local_pricing_publish_intents WHERE operation_id=?)
-    AND EXISTS (${authority}) RETURNING operation_id`).bind(c.operationId,p.subject,c.expectedPublicVersion,now,c.offerId,c.privateRevision,c.operationId,...bind);
-  const read=db.prepare(`SELECT * FROM local_pricing_publish_intents WHERE operation_id=? AND actor_subject=? AND EXISTS (${authority})`).bind(c.operationId,p.subject,...bind);
+    AND EXISTS (${localPricingPublishAuthority}) RETURNING operation_id`).bind(c.operationId,p.subject,c.expectedPublicVersion,now,c.offerId,c.privateRevision,c.operationId,...bind);
+  const read=db.prepare(`SELECT * FROM local_pricing_publish_intents WHERE operation_id=? AND actor_subject=? AND EXISTS (${localPricingPublishAuthority})`).bind(c.operationId,p.subject,...bind);
   const [a,w,r]=await db.batch([check,write,read]);
   if(!a.success||!w.success||!r.success||a.results.length!==1||w.results.length>1||r.results.length>1)return fail('unavailable');
   if(a.results[0].allowed===0)return deny();
