@@ -10,32 +10,35 @@ import {chromium,expect} from '@playwright/test';
 import {readAuthEmail} from '../workers/application/auth-email.mjs';
 
 // AT-A05 bounded targeted local proof. Existing customer editor, private
-// V4 preview, genuine disposable native Worker/D1, no payment/publication.
+// V4 preview, genuine disposable native Worker/D1, and a separate synthetic
+// publication parity case using the existing no-egress checkout fixture.
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dist=resolve(root,'dist'),origin='https://localhost:8788';
 const textSection=(id,title,enabled=true)=>({id,type:'text',title,text:'Fictional '+title,enabled});
 const seed=[textSection('first','Arrival note'),textSection('move','Private note',false),textSection('third','Programme note'),textSection('fourth','Departure note')];
 
-test('AT-A05 V4 native section reorder persists through pointer, keyboard and emulated touch',{timeout:120000},async t=>{
+for(const publish of [false,true])test('AT-A05 V4 native section reorder persists through pointer, keyboard and emulated touch ('+(publish?'with isolated same-link publication':'private only')+')',{timeout:120000},async t=>{
  const bindings={
   APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),
-  INVITATION_NAVIGATION_RELEASE:JSON.stringify({version:4,approvalRef:'fixture-reviewed',effectiveAt:1,templates:['classic-ivory']})
+  INVITATION_NAVIGATION_RELEASE:JSON.stringify({version:4,approvalRef:'fixture-reviewed',effectiveAt:1,templates:['classic-ivory']}),
+  ...(publish?{CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'local-checkout-fixture',CASHFREE_CLIENT_SECRET:'local-checkout-fixture-secret',PAYMENT_PRICE_PAISA:'12345',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',TEST_GATEWAY_ORIGIN:'https://gateway.fixture.invalid'}:{})
  };
- const {outputFiles}=await build({entryPoints:[resolve(root,'workers/application/index.mjs')],bundle:true,write:false,
+ const {outputFiles}=await build({...(publish?{stdin:{contents:`import app from './workers/application/index.mjs';import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';export default checkoutFixture(app);`,resolveDir:root}}:{entryPoints:[resolve(root,'workers/application/index.mjs')]}),bundle:true,write:false,
   platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const outbound=[];
  const runtime=new Miniflare(convertV4MiniflareOptions({workers:[
   {name:'app-fixture',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
    modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],bindings,d1Databases:['DB'],
    r2Buckets:{DRAFTS:'owned',PUBLISHED_HTML:'live',PUBLIC_ASSETS:'assets'},outboundService:'no-egress'},
+  ...(publish?[{name:'guest-fixture',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],r2Buckets:{PUBLISHED_HTML:'live'},outboundService:'no-egress'}]:[]),
   {name:'no-egress',compatibilityDate:'2026-12-10',modules:true,
    script:'export default { fetch(request, env) { return env.RECORD.fetch(request); } }',
    serviceBindings:{RECORD(request){outbound.push(new URL(request.url).hostname);return new Response(null,{status:502});}}}
  ]}));
  t.after(async()=>{await runtime.dispose();assert.deepEqual(outbound,[]);});
  const app=await runtime.getWorker('app-fixture'),db=await runtime.getD1Database('DB','app-fixture');
- for(const name of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql']){
+ for(const name of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql',...(publish?['0005_hosting.sql','0006_commerce.sql']:[])]){
   const sql=await readFile(resolve(root,'workers/application/migrations',name),'utf8');
   await db.batch(sql.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
  }
@@ -57,6 +60,20 @@ test('AT-A05 V4 native section reorder persists through pointer, keyboard and em
   body:JSON.stringify({version:blank.version,draft:{...blank.draft,title:'Fictional section order',sections:seed}})}),200);
  assert.equal(currentSeed.draft._versions.renderer,4);
  const readDraft=async()=>json(await app.fetch(origin+api,{headers:{cookie}}),200);
+ let guest,link,originalPublication;
+ const guestRead=async()=>{const r=await guest.fetch(origin+link);assert.equal(r.status,200);return {etag:r.headers.get('etag'),html:await r.text()};};
+ const promote=async()=>json(await post('/__fixture/run-publication',{}),200);
+ if(publish){
+  guest=await runtime.getWorker('guest-fixture');
+  const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
+  const confirmed=await app.fetch(bindings.TEST_GATEWAY_ORIGIN+'/__fixture/pay',{method:'POST',headers:{origin:bindings.TEST_GATEWAY_ORIGIN},body:new URLSearchParams({session:order.paymentSessionId}),redirect:'manual'});
+  assert.equal(confirmed.status,303);await confirmed.body?.cancel();
+  assert.equal((await json(await post('/api/orders/'+order.orderId,{},cookie),200)).entitled,true);
+  await promote();
+  const publication=await json(await app.fetch(origin+api+'/publication',{headers:{cookie}}),200);
+  link=publication.publicPath;assert.ok(link?.startsWith('/i/'));
+  originalPublication=await guestRead();assert.ok(originalPublication.etag);
+ }
  assert.ok(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,'Use the existing designated Chromium');
  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
  t.after(()=>browser.close());
@@ -138,7 +155,46 @@ test('AT-A05 V4 native section reorder persists through pointer, keyboard and em
  for(const id of parsed.targets)assert.equal(parsed.ids.filter(x=>x===id).length,1);
  assert.ok(!parsed.ids.includes('guest-section-move'));assert.ok(!markup.includes('Fictional Private note'));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
+ if(publish){
+  // Signed-out guest sees only the old order until explicit same-link promotion.
+  assert.deepEqual(await guestRead(),originalPublication);
+  const publicContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',javaScriptEnabled:false,serviceWorkers:'block'});
+  t.after(()=>publicContext.close());
+  const publicPage=await publicContext.newPage();publicPage.on('pageerror',e=>errors.push(e.message));
+  await publicContext.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(['image','media'].includes(req.resourceType()))return route.abort();
+   if(url.origin!==origin||url.pathname!==link||url.search||req.method()!=='GET'){unexpected.push(req.method()+' '+url.pathname);return route.abort();}
+   const res=await guest.fetch(req.url());
+   return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  });
+  const guestOrder=async expectedIds=>{
+   assert.deepEqual(await publicContext.cookies(),[]);
+   await publicPage.goto('about:blank');assert.equal((await publicPage.goto(origin+link)).status(),200);
+   const nav=publicPage.getByRole('navigation',{name:'Invitation sections',exact:true});
+   const ids=expectedIds.map(id=>'guest-section-'+id);
+   assert.deepEqual(await publicPage.locator('section[id^="guest-section-"]').evaluateAll(nodes=>nodes.map(x=>x.id)),ids);
+   assert.deepEqual(await nav.getByRole('link').evaluateAll(nodes=>nodes.map(x=>x.getAttribute('href'))),ids.map(id=>'#'+id));
+   await publicPage.keyboard.press('Tab');
+   assert.equal(await publicPage.evaluate(()=>document.activeElement?.getAttribute('href')),'#invitation');
+   for(const id of ids){await publicPage.keyboard.press('Tab');assert.equal(await publicPage.evaluate(()=>document.activeElement?.getAttribute('href')),'#'+id);}
+   await publicPage.keyboard.press('Enter');assert.equal(new URL(publicPage.url()).hash,'#'+ids.at(-1));
+   assert.equal(await publicPage.evaluate(()=>document.activeElement?.id),ids.at(-1));
+   for(const id of ids)assert.equal(await publicPage.locator('[id="'+id+'"]').count(),1);
+   assert.equal(await publicPage.locator('#guest-section-move').count(),0);
+   assert.equal(await publicPage.getByText('Fictional Private note',{exact:true}).count(),0);
+  };
+  await guestOrder(seed.filter(x=>x.enabled).map(x=>x.id));
+  await json(await post(api+'/publish',{idempotencyKey:'native-reorder-parity'},cookie),202);await promote();
+  assert.equal((await json(await app.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
+  const next=await guestRead();assert.notEqual(next.etag,originalPublication.etag);
+  await guestOrder(expected.filter(id=>id!=='move'));
+  const stale=await guest.fetch(origin+link,{headers:{'if-none-match':originalPublication.etag}});assert.equal(stale.status,200);assert.equal(stale.headers.get('etag'),next.etag);assert.equal(await stale.text(),next.html);
+  assert.deepEqual(await readDraft(),saved);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,1);
+  const paymentEvidence=await json(await app.fetch(origin+'/__fixture/evidence'),200);assert.equal(paymentEvidence.creates,1);assert.equal(paymentEvidence.confirmations,1);
+  t.diagnostic('Separate signed-out guest, prior order retained until explicit promotion, same stable link and new accessible published order; one synthetic order and confirmation.');
+ }else assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,0);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  t.diagnostic('Actual local V4 saved order, stable identity, hidden omission and private-preview generated navigation targets: '+visible.join(', '));
 });
