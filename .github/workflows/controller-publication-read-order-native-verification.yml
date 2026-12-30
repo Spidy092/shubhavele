@@ -1,0 +1,56 @@
+name: Controller publication read-order current native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-publication-read-order-current-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current product and tests
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'ee0c1452e8a3e93586023a6ca58d11c492a78792'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-publication-read-order-native-verification.yml'
+          test "$(git hash-object public/app/studio.js)" = '4494b3c14d20c10bd332703a2867ec65424fc59b'
+          test "$(git hash-object tests/customer-publication-read-order.browser.mjs)" = 'b85e20567254a3179913c33bbc3696f51e01e65a'
+          test "$(git hash-object tests/customer-publication-status-readback.browser.mjs)" = '3ec7ae6b08733647b1462d688752a61fe9b20c3c'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked local dependencies and browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          node --check public/app/studio.js
+      - name: Full current type check
+        run: npm run check
+      - name: Full current static app build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Exact current causal and separate account native browser tests
+        env:
+          CUSTOMER_PUBLICATION_STATIC_DIST: dist
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$PLAYWRIGHT_CHROMIUM_EXECUTABLE"
+          node --test --test-concurrency=1 tests/customer-publication-read-order.browser.mjs
+      - name: Adjacent unchanged assertions current imported app
+        env:
+          CUSTOMER_PUBLICATION_STATIC_DIST: dist
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          node --test --test-concurrency=1 tests/customer-publication-status-readback.browser.mjs
