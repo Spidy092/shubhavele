@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomBytes} from 'node:crypto';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,readdir} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -30,9 +30,9 @@ test('AT-F05 local keyboard ordinary owner creation, validation, sections, save 
   {name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(r,e){return e.RECORD.fetch(r)}}',serviceBindings:{RECORD(r){egress.push(new URL(r.url).hostname);return new Response(null,{status:502})}}}
  ]}));
  const app=await runtime.getWorker('owner'),db=await runtime.getD1Database('DB','owner');
- for(const name of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql']){
+ for(const name of (await readdir(resolve(root,'workers/application/migrations'))).filter(f=>f.endsWith('.sql')).sort()){
   const sql=await readFile(resolve(root,'workers/application/migrations',name),'utf8');
-  await db.batch(sql.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
+  await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;(?=\s*(?:CREATE|INSERT|ALTER|$))/).map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
  }
  server.on('request',async(req,res)=>{
   try{
@@ -41,7 +41,7 @@ test('AT-F05 local keyboard ordinary owner creation, validation, sections, save 
    if(u.pathname.startsWith('/api/')||u.pathname.startsWith('/preview/')){
     if(!['GET','HEAD'].includes(req.method)){
      writes.push(req.method+' '+u.pathname);
-     if(!u.pathname.startsWith('/api/auth/')&&!(req.method==='POST'&&u.pathname==='/api/invitations')&&!(req.method==='PUT'&&/^\/api\/invitations\/[a-f0-9-]+$/.test(u.pathname))){
+     if(!u.pathname.startsWith('/api/auth/')&&!(req.method==='POST'&&u.pathname==='/api/invitations/create-intent')&&!(req.method==='PUT'&&/^\/api\/invitations\/[a-f0-9-]+$/.test(u.pathname))){
       unexpected.push(req.method+' '+u.pathname);return res.writeHead(404).end();
      }
     }
@@ -148,6 +148,6 @@ test('AT-F05 local keyboard ordinary owner creation, validation, sections, save 
  await activate(page.getByRole('button',{name:'Sign out',exact:true}));await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible({timeout:10000});
  for(const table of ['preview_grants','payment_orders','publication_jobs','media'])assert.equal((await db.prepare('SELECT COUNT(*) n FROM '+table).first()).n,0);
  assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);
- assert.equal(writes.filter(x=>x==='POST /api/invitations').length,1);
+ assert.equal(writes.filter(x=>x==='POST /api/invitations/create-intent').length,1);
  console.log('Actual native owner keyboard login/create/validation, move/hide/delete-cancel/delete/Undo, persisted newer text + exact IDs, reload and private preview, signout; no protected writes or pointer actions');
 });
