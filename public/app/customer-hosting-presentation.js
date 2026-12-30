@@ -29,9 +29,10 @@ export function customerHostingPresentation(status,{origin,now,uncertain=false}=
   // A previously confirmed response is not a current observation at/after expiry.
   // Do not promote the browser clock to authoritative server expiry state.
   if(expiry!==null&&expiry<=now)return empty('unavailable');
-  if(uncertain)return {...empty('last-known'),link};
   const pending=status.pending;
   if(pending!==null&&(!pending||typeof pending!=='object'||Array.isArray(pending)||!['live','tombstone'].includes(pending.kind)||!Number.isSafeInteger(pending.generation)||pending.generation<=status.liveGeneration))return empty();
+  // An invalid prior receipt cannot become last-known merely because a later read failed.
+  if(uncertain)return {...empty('last-known'),link};
   if(pending?.kind==='tombstone')return {...empty('withdrawal-pending',expiry),link};
   return {state:'live',link,canCopy:true,canDownloadQr:status.qrAvailable===true,hostingExpiresAt:expiry};
 }
