@@ -2,6 +2,7 @@ import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationE
 import { createDesignCopyController } from './design-copy.js';
 import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
+import { customerHostingPresentation } from './customer-hosting-presentation.js';
 let designCopyUI=null,planningUI=null,registrationUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
@@ -2764,6 +2765,10 @@ function renderPublication() {
   const publicActionsAllowed = confirmed && !teamTestOnly;
   const publishedURL = !publicActionsAllowed ? null : safeLocalUrl(p?.url);
   const live = Boolean(publishedURL);
+  // Descriptive only: preserve existing payment, entitlement and publishing decisions.
+  const hostingView = customerHostingPresentation(publicActionsAllowed && inv && verifiedOwner() && !formalCandidate(inv) ? p : null, {
+    origin: location.origin, now: Date.now(), uncertain: state.publicationUncertain
+  });
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
@@ -2820,16 +2825,23 @@ function renderPublication() {
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
     : p?.state === 'unpublished' ? 'Your invitation is not public.'
     : p?.entitled && !live ? (funding ? funding + ' You do not need to pay again.' : 'Payment is confirmed. You do not need to pay again.') : '';
-  if (live && !state.publicationUncertain && p.hostingExpiresAt) {
-    status.textContent += ' Hosting ends ' + formatTime(p.hostingExpiresAt) + '.';
+  const linkUnconfirmed = publicActionsAllowed && Boolean(inv && (p?.state === 'live' || p?.url)) && hostingView.state === 'unavailable';
+  if (linkUnconfirmed && !state.publicationUncertain) {
+    status.textContent = 'The current guest link is not confirmed. Check publishing status before sharing.';
+  }
+  if (hostingView.link && hostingView.hostingExpiresAt !== null) {
+    status.textContent += ' Hosting ends ' + formatTime(hostingView.hostingExpiresAt) + '.';
   }
   show(status, Boolean(status.textContent));
-  show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
-  const withdrawalPending = !state.publicationUncertain && pending?.kind === 'tombstone';
-  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : withdrawalPending ? 'Open current guest link (view only)' : 'Open permanent invitation', publishedURL,
-    state.publicationUncertain ? '' : withdrawalPending ? 'Do not share this link while taking the invitation offline.' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
-    undefined, !state.publicationUncertain && !withdrawalPending);
-  if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
+  show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain || linkUnconfirmed));
+  if (hostingView.link) {
+    const label = hostingView.state === 'last-known' ? 'Open last known guest link'
+      : hostingView.state === 'withdrawal-pending' ? 'Open current guest link (view only)' : 'Open permanent invitation';
+    const hint = hostingView.state === 'withdrawal-pending' ? 'Do not share this link while taking the invitation offline.'
+      : hostingView.canCopy ? 'Share this link yourself. Invitations and reminders are not sent automatically.' : '';
+    linkLine(list, label, hostingView.link, hint, undefined, hostingView.canCopy);
+  }
+  if (inv && hostingView.canDownloadQr) {
     const qr=element('a','Download invitation QR');
     qr.href=invitePath(inv.id)+'/qr';
     qr.download='invitation-qr.svg';
