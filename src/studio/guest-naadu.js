@@ -83,6 +83,7 @@ function start(){
   });
   window.addEventListener('pagehide',clearLocalPhotos);
   let storage, view=null, draft=empty(), busy=false, discarding=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
+  let latestLocalSave=0;
   let pendingMasked=false,sessionSuspended=false,sessionProbe=0;
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
   const panelOwner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
@@ -292,7 +293,9 @@ function start(){
     hidePreview();
     if(holdIncompleteTiming())return;
     if(!storage){unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);controls();return;}
-    const captured=structuredClone(draft);
+    const captured=structuredClone(draft), receipt=++latestLocalSave;
+    // Only the exact newest queued snapshot can acknowledge current edits.
+    unsaved=true;note('Saving on this device…');controls();
     sequence=sequence.then(async()=>{
       try{
         const data=clean(captured);
@@ -304,7 +307,14 @@ function start(){
         });
         // This completed transaction is only a receipt for its captured draft.
         if(holdIncompleteTiming())return;
-        unsaved=false;note('Saved on this device');alert();
+        if(receipt!==latestLocalSave){
+          unsaved=true;
+          if(!discarding)note('Saving on this device…');
+        }else{
+          unsaved=false;
+          if(!discarding)note('Saved on this device');
+          alert();
+        }
       }catch(e){
         unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
         const priorStillSaved=e.name==='QuotaExceededError'&&lastSavedDraftStillHere();
