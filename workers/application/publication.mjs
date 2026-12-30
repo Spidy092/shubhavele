@@ -69,10 +69,53 @@ function samePublication(a, b) {
     a.revisionId === b.revisionId && a.expiresAt === b.expiresAt;
 }
 
-async function readObject(bucket, key, publicId) {
+// New calendar carrier is recognized only for an explicitly local authorized
+// withdrawal. Ordinary read/restore/republish/QR and the default gate still
+// reject it. Its logical current identity is NOT a durable first-term receipt.
+function localCalendarWithdrawalEnabled(env) {
+  return localCalendarOrderCarrierEnabled(env) &&
+    env.TEST_HOSTING_CALENDAR_WITHDRAWAL === 'local-v1';
+}
+async function readCalendarFirstForWithdrawal(object, publicId) {
+  const metadata = object.customMetadata;
+  const fields = ['calendar','generation','kind','months','publicId','revisionId','sha256'];
+  if (!metadata || Object.keys(metadata).sort().join(',') !== fields.join(',') ||
+      metadata.publicId !== publicId || metadata.kind !== 'calendar-first-live-v1' ||
+      metadata.generation !== '1' || metadata.months !== '12' || metadata.calendar !== 'Asia/Kolkata' ||
+      typeof metadata.revisionId !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(metadata.revisionId) ||
+      !/^[a-f0-9]{64}$/.test(metadata.sha256 || '') ||
+      typeof object.version !== 'string' || !object.version ||
+      typeof object.httpEtag !== 'string' || !object.httpEtag ||
+      !Number.isSafeInteger(object.size) || object.size < 1 || object.size > MAX_HTML_BYTES) {
+    throw new PublicationError('unrecognized-calendar-first-object');
+  }
+  const uploaded = object.uploaded?.getTime();
+  let expiresAt;
+  try {
+    // Lazy pure dependency, only on the local withdrawal read path. Existing
+    // raw standalone native publication fixture/default reads remain unchanged.
+    const { addHostingCalendarMonthsIst } = await import('./hosting-calendar-term.mjs');
+    expiresAt = addHostingCalendarMonthsIst(uploaded, 12);
+  } catch {
+    throw new PublicationError('unrecognized-calendar-first-object');
+  }
+  const escape = value => encodeURIComponent(value).replaceAll('-', '%2D');
+  const prefix = `<!doctype html>\n<!-- sv:calendar-first:v1:${escape(publicId)}:1:${escape(metadata.revisionId)}:12:Asia/Kolkata -->\n`;
+  const html = await object.text();
+  if (encoder.encode(html).byteLength !== object.size || !html.startsWith(prefix) ||
+      !/^<html\b[\s\S]*<\/html>$/i.test(html.slice(prefix.length)) ||
+      await hash(html) !== metadata.sha256) throw new PublicationError('calendar-first-object-integrity-mismatch');
+  return { publicId, generation: 1, kind: 'live', revisionId: metadata.revisionId, expiresAt,
+    sha256: metadata.sha256, etag: object.httpEtag, html, calendarFirst: true, uploaded, version: object.version };
+}
+
+async function readObject(bucket, key, publicId, calendarWithdrawal = false) {
   const obj = await bucket.get(key);
   if (!obj) return null;
   try {
+    if (calendarWithdrawal && obj.customMetadata?.kind === 'calendar-first-live-v1') {
+      return await readCalendarFirstForWithdrawal(obj, publicId);
+    }
     const identity = readIdentity(obj, publicId);
     if (obj.size > MAX_HTML_BYTES) throw new PublicationError('html-too-large');
     const html = await obj.text();
@@ -139,9 +182,12 @@ async function prepareArtifact(bucket, target, render) {
  * Direct edits/deletes or in-place restores of live keys violate this model.
  */
 export async function promoteArtifact(bucket, artifact, canWrite = async () => true) {
+  return promoteArtifactWithReader(bucket, artifact, canWrite, readObject);
+}
+async function promoteArtifactWithReader(bucket, artifact, canWrite, readCurrent) {
   const key = liveKey(artifact.publicId);
   for (let tries = 0; tries < 5; tries++) {
-    const observed = await readObject(bucket, key, artifact.publicId);
+    const observed = await readCurrent(bucket, key, artifact.publicId);
     if (observed?.generation > artifact.generation) return { outcome: 'superseded', observed };
     if (observed?.generation === artifact.generation) {
       if (!samePublication(observed, artifact) || (artifact.sha256 && observed.sha256 !== artifact.sha256)) {
@@ -184,12 +230,31 @@ async function ownerInvitation(env, ownerId, invitationId) {
  * Keep public-ID mapping in backups; unknown IDs need manual review.
  */
 export async function reconcileRestoredPublication(env, { invitationId, publicId }) {
+  return reconcileCurrentPublication(env, { invitationId, publicId }, false);
+}
+// The current special carrier must be tied to the existing first purchase
+// intent. Do not require a known term receipt or a current entitlement to
+// withdraw; the actual existing owner check remains the authority.
+async function assertLocalCalendarWithdrawalIdentity(env, invitationId, observed, recorded) {
+  const first = await operation(env, `
+    SELECT j.generation FROM publication_jobs j
+    JOIN payment_orders o ON o.invitation_id=j.invitation_id AND o.revision_id=j.revision_id
+    WHERE j.invitation_id=? AND j.generation=1 AND j.kind='live' AND j.expires_at IS NULL
+      AND j.revision_id=? AND j.request_key='purchase:'||o.id AND o.paid_at>0 AND o.paid_at>=o.created_at`,
+    invitationId, observed.revisionId).first();
+  if (first?.generation !== 1 || (recorded && (recorded.public_id !== observed.publicId ||
+      recorded.generation !== observed.generation || recorded.revision_id !== observed.revisionId ||
+      recorded.kind !== 'live' || recorded.expires_at !== observed.expiresAt))) {
+    throw new PublicationError('calendar-first-withdrawal-identity-unverified');
+  }
+}
+async function reconcileCurrentPublication(env, { invitationId, publicId }, calendarWithdrawal) {
   const invitation = await operation(env, 'SELECT id, public_id FROM invitations WHERE id = ?', invitationId).first();
   if (!invitation || invitation.public_id !== publicId) {
     throw new PublicationError('restore-public-id-mismatch');
   }
   const [observed, recorded] = await Promise.all([
-    readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId),
+    readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId, calendarWithdrawal),
     operation(env, 'SELECT public_id, generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
       invitationId).first(),
   ]);
@@ -197,6 +262,13 @@ export async function reconcileRestoredPublication(env, { invitationId, publicId
   // trusted invitation. A higher R2 generation cannot authorize silently
   // rewriting a different recorded URL mapping.
   if (recorded && recorded.public_id !== publicId) throw new PublicationError('restore-public-id-mismatch');
+  if (observed?.calendarFirst) {
+    await assertLocalCalendarWithdrawalIdentity(env, invitationId, observed, recorded);
+    // No logical live observation, term activation, or expiry source is
+    // inserted from the special carrier. The existing gen1 purchase intent
+    // establishes the next tombstone generation; unknown receipt remains unknown.
+    return { generation: observed.generation, kind: 'live' };
+  }
   if (!observed && recorded) throw new PublicationError('recorded-live-object-missing');
   if (observed && recorded && (recorded.generation > observed.generation ||
       (recorded.generation === observed.generation &&
@@ -228,7 +300,8 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
   if (!KEY.test(idempotencyKey || '')) throw new PublicationError('invalid-idempotency-key', 400);
   if (kind === 'live' && !revisionId) throw new PublicationError('revision-not-found', 404);
   const invitation = await ownerInvitation(env, ownerId, invitationId);
-  const live = await reconcileRestoredPublication(env, { invitationId, publicId: invitation.public_id });
+  const live = await reconcileCurrentPublication(env, { invitationId, publicId: invitation.public_id },
+    kind === 'tombstone' && localCalendarWithdrawalEnabled(env));
   if (correction && (kind !== 'live' || !Number.isSafeInteger(correction.generation) || correction.generation < 1 ||
       !Number.isSafeInteger(correction.version) || correction.version < 1)) {
     throw new PublicationError('invalid-publication-correction', 400);
@@ -462,7 +535,19 @@ async function processJob(env, row, leaseId, render) {
   }
   // Correctly complete a prior successful R2 write even when the previous D1
   // transaction failed (or a provider response was lost).
-  const before = await readObject(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
+  const calendarWithdrawal = row.kind === 'tombstone' && localCalendarWithdrawalEnabled(env);
+  const readCurrent = calendarWithdrawal ? async (bucket, key, publicId) => {
+    const current = await readObject(bucket, key, publicId, true);
+    if (current?.calendarFirst) {
+      const recorded = await operation(env,
+        'SELECT public_id, generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
+        row.invitation_id).first();
+      await assertLocalCalendarWithdrawalIdentity(env, row.invitation_id, current, recorded);
+      if (target.generation <= current.generation) throw new PublicationError('calendar-first-withdrawal-generation-invalid');
+    }
+    return current;
+  } : readObject;
+  const before = await readCurrent(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
   if (before?.generation >= target.generation) {
     if (before.generation === target.generation) {
       if (!samePublication(before, target)) throw new PublicationError('conflicting-publication-generation');
@@ -485,27 +570,27 @@ async function processJob(env, row, leaseId, render) {
       }
     }
     const outcome = before.generation > target.generation ? 'superseded' : 'done';
-    await finish(env, row, leaseId, outcome, before);
+    await finish(env, row, leaseId, outcome, before?.calendarFirst ? null : before);
     return outcome;
   }
 
   const eligibility = await stillEligible(env, row, leaseId, date());
   if (eligibility === 'lease-lost') return eligibility;
   if (eligibility === 'superseded') {
-    await finish(env, row, leaseId, 'superseded', before);
+    await finish(env, row, leaseId, 'superseded', before?.calendarFirst ? null : before);
     return eligibility;
   }
   if (eligibility !== 'ok') throw new PublicationError(eligibility);
   const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, render);
-  const outcome = await promoteArtifact(env.PUBLISHED_HTML, artifact, async () =>
-    (await stillEligible(env, row, leaseId, date())) === 'ok');
+  const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () =>
+    (await stillEligible(env, row, leaseId, date())) === 'ok', readCurrent);
   // A stopped worker never updates guest state. If a different worker took the
   // lease, the conditional lease-token update avoids corrupting its task.
   if (outcome.outcome === 'stopped') {
     const after = await stillEligible(env, row, leaseId, date());
-    if (after === 'superseded') await finish(env, row, leaseId, 'superseded', outcome.observed);
+    if (after === 'superseded') await finish(env, row, leaseId, 'superseded', outcome.observed?.calendarFirst ? null : outcome.observed);
     else if (after !== 'lease-lost') throw new PublicationError(after === 'ok' ? 'publication-guard-changed' : after);
-  } else await finish(env, row, leaseId, outcome.outcome, outcome.observed);
+  } else await finish(env, row, leaseId, outcome.outcome, outcome.observed?.calendarFirst ? null : outcome.observed);
   return outcome.outcome;
 }
 
