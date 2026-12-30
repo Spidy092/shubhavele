@@ -7,7 +7,7 @@ const guidance = '<p>These settings could not be loaded. No changes can be made 
 export function renderAdminSettingsGroupUnavailableView(group) {
   switch (group) {
     case 'planning':
-      return '<section aria-label="Planning unavailable"><h2>Planning</h2>' + guidance + '</section>';
+      return '<section aria-label="Planning modules unavailable"><h2>Planning modules</h2>' + guidance + '</section>';
     case 'suggestions':
       return '<section aria-label="Optional AI suggestions unavailable"><h2>Optional AI suggestions</h2>' + guidance + '</section>';
     case 'registration':
