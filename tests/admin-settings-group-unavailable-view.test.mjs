@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {renderAdminSettingsGroupUnavailableView} from '../workers/application/admin-settings-group-unavailable-view.mjs';
 
 const cases = [
-  ['planning', 'Planning'],
+  ['planning', 'Planning modules'],
   ['suggestions', 'Optional AI suggestions'],
   ['registration', 'Registration drafts'],
 ];
