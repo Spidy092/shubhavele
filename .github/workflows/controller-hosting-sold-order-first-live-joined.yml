@@ -16,4 +16,5 @@ jobs:
         with:
           node-version: '24.24.0'
       - run: npm ci
+      - run: node --check tests/hosting-sold-order-first-live-joined.workerd.test.mjs
       - run: node --test --test-concurrency=1 tests/hosting-sold-order-first-live-joined.workerd.test.mjs
