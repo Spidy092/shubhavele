@@ -391,7 +391,7 @@ export const queueUnpublication = options => queue(options.env, { ...options, re
 // Local-only technical bridge from an ALREADY successful special first marker.
 // No first writer, route, authorization or schema supplied by this source.
 // The disposable trusted paid pin and first receipt are both required.
-async function readLocalCalendarBridgeReceipt(env, invitationId) {
+async function readLocalCalendarBridgeReceipt(env, invitationId, claimed = null) {
   if (!localCalendarFixedBridgeEnabled(env)) throw new PublicationError('calendar-fixed-bridge-disabled');
   let stored;
   try {
@@ -414,8 +414,12 @@ async function readLocalCalendarBridgeReceipt(env, invitationId) {
         AND p.offer_id IN ('standard-invitation','premium-invitation','signature-invitation')
         AND p.offer_version BETWEEN 1 AND 9007199254740991 AND p.months=12 AND p.calendar='Asia/Kolkata'
         AND EXISTS(SELECT 1 FROM payment_captures capture WHERE capture.order_id=o.id
-          AND capture.amount_paisa=o.amount_paisa AND capture.currency=o.currency AND capture.verified_at>=o.created_at)`,
-      invitationId).first();
+          AND capture.amount_paisa=o.amount_paisa AND capture.currency=o.currency AND capture.verified_at>=o.created_at)
+        ${claimed ? `AND EXISTS(SELECT 1 FROM publication_jobs running WHERE running.invitation_id=i.id
+          AND running.generation=? AND running.revision_id=r.id AND running.request_key=? AND running.kind='live'
+          AND running.expires_at=? AND running.work_state='running' AND running.lease_id=? AND running.lease_until>?
+          AND NOT EXISTS(SELECT 1 FROM publication_jobs newer WHERE newer.invitation_id=i.id AND newer.generation>running.generation))` : ''}`,
+      invitationId,...(claimed?[claimed.row.generation,claimed.row.request_key,claimed.row.expires_at,claimed.leaseId,date()]:[])).first();
   } catch {
     throw new PublicationError('calendar-fixed-bridge-receipt-unavailable');
   }
@@ -757,8 +761,24 @@ async function processJob(env, row, leaseId, render) {
   const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, bridgeRender);
   if(bridge&&await hash(artifact.html.slice(`<!doctype html>\n${marker(target)}`.length))!==bridgeReceipt.raw.bodySha256)
     throw new PublicationError('calendar-fixed-bridge-archive-conflict');
-  const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () =>
-    (await stillEligible(env, row, leaseId, date())) === 'ok', readCurrent);
+  const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () => {
+    if((await stillEligible(env,row,leaseId,date()))!=='ok')return false;
+    if(bridge){
+      // Ordinary eligibility checks any current entitlement. A local fixed
+      // bridge must revalidate its exact paid order/pin/receipt and claimed
+      // job/lease immediately before the conditional write, not infer from a
+      // replacement grant. There is still no cross-D1/R2 transaction.
+      try {
+        const fresh=await readLocalCalendarBridgeReceipt(env,row.invitation_id,{row,leaseId});
+        if(!localBridgeJobMatches(row,fresh)||fresh.stored.owner_id!==bridgeReceipt.stored.owner_id||
+          ['sold_json','target_json','activation_json','receipt_json'].some(k=>fresh.stored[k]!==bridgeReceipt.stored[k]))
+          throw Error('changed calendar grant');
+      } catch {
+        throw new PublicationError('calendar-fixed-bridge-scope-changed');
+      }
+    }
+    return true;
+  }, readCurrent);
   // A stopped worker never updates guest state. If a different worker took the
   // lease, the conditional lease-token update avoids corrupting its task.
   if (outcome.outcome === 'stopped') {
