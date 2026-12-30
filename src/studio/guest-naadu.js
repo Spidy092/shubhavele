@@ -123,7 +123,8 @@ function start(){
   document.addEventListener('visibilitychange',()=>document.hidden?suspendPendingSession():recheckPendingSession());
 
   const flag=(name,value)=>{$(name).disabled=value;};
-  function alert(text=''){err.textContent=text;err.hidden=!text;}
+  let semanticMessage='';
+  function alert(text=''){semanticMessage='';err.textContent=text;err.hidden=!text;}
   function note(text){if(status.textContent!==text)status.textContent=text;}
   // Native segmented date/time values can look blank while incomplete.
   // Preserve the last complete model until the user finishes or clears it.
@@ -132,6 +133,8 @@ function start(){
     for(const input of scope.querySelectorAll('input[type="date"],input[type="time"]')){
       if(input.validity.badInput){
         input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','guest-error');first??=input;
+        const hint=$('guest-semantic-'+input.dataset.guestSemantic);
+        if(hint){hint.hidden=true;hint.textContent='';}
       }else if(input.getAttribute('aria-describedby')==='guest-error'){
         input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
       }
@@ -185,6 +188,50 @@ function start(){
       'On a shared device, discard this draft when you’re done.';
   }
   const element=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
+  function registerSemantic(label,box,key,caption){
+    const hint=element('span');hint.id='guest-semantic-'+key;hint.className='studio-small';hint.hidden=true;
+    box.dataset.guestSemantic=key;box.setAttribute('aria-label',caption);label.append(hint);
+  }
+  function applySemantic(issues,focus=false){
+    let first=null;
+    for(const box of form.querySelectorAll('[data-guest-semantic]')){
+      const hint=$('guest-semantic-'+box.dataset.guestSemantic),message=issues.get(box.dataset.guestSemantic)||'';
+      if(!hint)continue;
+      const description=box.getAttribute('aria-describedby');
+      if(box.validity.badInput||(description&&description!==hint.id)){
+        hint.hidden=true;hint.textContent='';continue;
+      }
+      hint.textContent=message;hint.hidden=!message;
+      if(message){box.setAttribute('aria-invalid','true');box.setAttribute('aria-describedby',hint.id);first??=box;}
+      else if(description===hint.id){box.removeAttribute('aria-invalid');box.removeAttribute('aria-describedby');}
+    }
+    if(focus&&first)revealFocus(first);
+  }
+  // Explain the existing canonical rejection without introducing another validation rule.
+  function semanticIssues(data){
+    const issues=new Map();
+    if(data.eventTime&&!data.eventDate)issues.set('eventDate','Add an event date before entering a time.');
+    for(const c of data.ceremonies){
+      const prefix='ceremony-'+c.id+'-';
+      if(c.time&&!c.date)issues.set(prefix+'date','Add a date for this ceremony time.');
+      if(c.time&&!c.timeZone.trim())issues.set(prefix+'timeZone','Add a named time zone for this ceremony time.');
+      else if(c.timeZone.trim()){
+        try{normalizeInvitation({templateId:'naadu',ceremonies:[{id:c.id,enabled:c.enabled,timeZone:c.timeZone}]},{templateId:'naadu'});}
+        catch{issues.set(prefix+'timeZone','Choose a supported named time zone, such as Asia/Kolkata or UTC.');}
+      }
+    }
+    return issues;
+  }
+  function explainSemantic(issues,fallback){
+    return issues.size===1?[...issues.values()][0]:issues.size?'Correct the '+issues.size+' indicated fields before saving or previewing.':fallback;
+  }
+  function reportSemantic(issues,fallback){
+    const message=explainSemantic(issues,fallback);alert(message);
+    if(issues.size)semanticMessage=message;
+  }
+  function clearSemanticAlert(){
+    if(semanticMessage&&err.textContent===semanticMessage)alert();
+  }
   function input(caption,value,limit,onChange,multi=false,type="text"){
     const label=element('label',caption), box=element(multi?'textarea':'input');
     if(!multi)box.type=type;
@@ -256,7 +303,11 @@ function start(){
       const n=i+1,row=element('li'),actions=element('div'),visible=element('label','Show ceremony '+n), check=element('input');
       actions.className='studio-actions';visible.className='studio-check';check.type='checkbox';check.checked=c.enabled;visible.prepend(check);
       check.addEventListener('change',()=>{if(!locked){c.enabled=check.checked;save();}});
-      const field=(label,key,limit,type='text')=>input('Ceremony '+n+' '+label,c[key],limit,v=>{c[key]=v;},false,type);
+      const field=(label,key,limit,type='text')=>{
+        const caption='Ceremony '+n+' '+label,el=input(caption,c[key],limit,v=>{c[key]=v;},false,type);
+        if(key==='date'||key==='timeZone')registerSemantic(el,el.querySelector('input'),'ceremony-'+c.id+'-'+key,caption);
+        return el;
+      };
       const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
       const action=(label,disabled,change)=>{
         const b=element('button',label);b.type='button';b.className='studio-button';b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);
@@ -279,7 +330,7 @@ function start(){
   function fill(){
     removed=null;
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
-    renderSections();renderCeremonies();nativeTimingIssue();hidePreview();
+    renderSections();renderCeremonies();nativeTimingIssue();applySemantic(new Map());hidePreview();
   }
   function hydrate(){
     if(storage){
@@ -292,13 +343,22 @@ function start(){
   function save(){
     hidePreview();
     if(holdIncompleteTiming())return;
-    if(!storage){unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);controls();return;}
+    if(!storage){
+      unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);
+      try{clean(draft);applySemantic(new Map());clearSemanticAlert();}
+      catch{const issues=semanticIssues(draft);applySemantic(issues);if(issues.size)reportSemantic(issues,'');else clearSemanticAlert();}
+      controls();return;
+    }
     const captured=structuredClone(draft), receipt=++latestLocalSave;
     // Only the exact newest queued snapshot can acknowledge current edits.
     unsaved=true;note('Saving on this device…');controls();
     sequence=sequence.then(async()=>{
+      let semantic=null;
       try{
-        const data=clean(captured);
+        let data;
+        try{data=clean(captured);}
+        catch(e){semantic=semanticIssues(captured);throw e;}
+        if(receipt===latestLocalSave&&!nativeTimingIssue())applySemantic(new Map());
         view=await tx(()=>{
           const previous=read();
           if(previous?.pending||!same(previous,view))fail('concurrent');
@@ -316,12 +376,19 @@ function start(){
           alert();
         }
       }catch(e){
+        if(semantic?.size){
+          if(holdIncompleteTiming())return;
+          if(receipt!==latestLocalSave){controls();return;}
+        }
         unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
         const priorStillSaved=e.name==='QuotaExceededError'&&lastSavedDraftStillHere();
         alert(conflict?'This draft changed in another tab. Reload before saving again.':
           e.message==='date_required'?'Add an event date before entering a time.':
           priorStillSaved?'Browser storage is full. The last saved version is still on this device. If you refresh now, your latest edits won’t be included.':
           'Couldn’t save these details to the browser.');
+        if(semantic!==null&&receipt===latestLocalSave&&!nativeTimingIssue()){
+          applySemantic(semantic);if(semantic.size)reportSemantic(semantic,'');
+        }
       }
       controls();
     });
@@ -343,8 +410,8 @@ function start(){
   });
   form.addEventListener('submit',e=>{
     e.preventDefault();if(submit.disabled||holdIncompleteTiming({focus:true}))return;
-    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;previewControls.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();revealFocus(previewHeading);}
-    catch{alert('Check your event details before opening the preview.');}
+    try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});applySemantic(new Map());clearSemanticAlert();frame.hidden=false;previewControls.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();revealFocus(previewHeading);}
+    catch{const issues=semanticIssues(draft);applySemantic(issues,true);reportSemantic(issues,'Check your event details before opening the preview.');}
   });
   discard.addEventListener('click',async()=>{
     if(discard.disabled||busy||!confirm('Discard this draft from this browser?'))return;
@@ -435,5 +502,7 @@ function start(){
       catch{alert('The browser draft could not be read.');}
     });
   });
+  const eventDate=form.elements.namedItem('eventDate');
+  registerSemantic(eventDate.closest('label'),eventDate,'eventDate','Date');
   root.hidden=false;hydrate();
 }
