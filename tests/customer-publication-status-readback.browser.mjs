@@ -10,11 +10,12 @@ const dist=resolve(process.env.CUSTOMER_PUBLICATION_STATIC_DIST||'dist');
 const origin='http://fixture.invalid';
 const ids=['demo-invitation','demo-second'];
 const titles=['Sample invitation','Second fictional invitation'];
-const guest=['/i/example-permalink/','/i/second-fictional/'];
+const publicIds=['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002'];
+const guest=publicIds.map(id=>'/i/'+id+'/');
 const user={id:'demo-user',name:'Example Host',email:'host@example.invalid',emailVerified:true};
 const draft=i=>({templateId:'classic-ivory',title:titles[i],sections:[]});
 const dto=i=>({id:ids[i],version:1,draft:draft(i)});
-const publication=i=>({state:'live',entitled:true,url:guest[i],liveGeneration:1,pending:null,qrAvailable:true});
+const publication=i=>({state:'live',entitled:true,publicId:publicIds[i],publicPath:guest[i],url:guest[i],liveGeneration:1,pending:null,qrAvailable:true});
 const captureDir=process.env.CUSTOMER_PUBLICATION_CAPTURE_DIR;
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 
@@ -54,7 +55,7 @@ async function fixture(t) {
       return reply({error:'not_found'},404);
     }
     // No guest link, QR, media, font or external request is followed.
-    if(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|customer-(?:planning|registration-drafts|registration-presentation)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+    if(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|customer-(?:planning|registration-drafts|registration-presentation|hosting-presentation)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
     const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
     assert.ok(file.startsWith(dist+sep));
     try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await readFile(file)});}
