@@ -209,6 +209,9 @@ async function queryCustomers(db, url) {
         )
         .bind(limit + 1, offset)
         .all();
+  if (rows?.success !== true || !Array.isArray(rows.results) || rows.results.length > limit + 1) {
+    throw Error('Customer directory read unavailable');
+  }
   // One scoped lookahead confirms that the next page actually exists;
   // it never enters the returned customer records or changes the API shape.
   return { page, limit, q, customers: rows.results.slice(0, limit), hasMore: page < 1000 && rows.results.length > limit };
@@ -282,6 +285,20 @@ function renderCustomersHtml({ page, q, customers, hasMore }) {
 </section>
 <nav>${prev}${next}</nav>`,
   );
+}
+
+// Preserve a genuine empty result, never present an unconfirmed read as empty.
+async function renderCustomerDirectoryRead(db, url, asHtml) {
+  try {
+    const data = await queryCustomers(db, url);
+    if (asHtml) return renderCustomersHtml(data);
+    const { page, limit, customers } = data;
+    return json({ page, limit, customers });
+  } catch {
+    return asHtml
+      ? htmlPage('Customer directory unavailable', '<h1>Customer directory unavailable</h1><p>The service could not confirm matching customers. This does not mean no customers exist.</p><p><a href="/admin/customers/">Reload customer directory</a> · <a href="/admin/">Back to Super Admin</a></p>', 503)
+      : json({ error: 'operator_service_unavailable' }, 503);
+  }
 }
 
 function renderAuditHtml(events) {
@@ -468,7 +485,7 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
     if (!user?.emailVerified) return Response.redirect(env.APP_ORIGIN + '/app/?entry=admin', 303);
     const denial = await authorizeOperator(request, env, user, 'customer.read');
     if (denial) return wantsHtml && denial.status === 403 ? renderDeniedHtml() : denial;
-    return renderCustomersHtml(await queryCustomers(env.DB, url));
+    return renderCustomerDirectoryRead(env.DB, url, true);
   }
 
   if (path === '/admin/audit' || path === '/admin/audit/') {
@@ -499,8 +516,7 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
     if (!read) return json({ error: 'read_only' }, 405);
     const denial = await authorizeOperator(request, env, user, 'customer.read');
     if (denial) return denial;
-    const { page, limit, customers } = await queryCustomers(env.DB, url);
-    return json({ page, limit, customers });
+    return renderCustomerDirectoryRead(env.DB, url, false);
   }
 
   if (path === '/api/super-admin/audit') {
