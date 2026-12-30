@@ -1,0 +1,55 @@
+name: Controller AT-A08 local sample isolation native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-at-a08-local-sample-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object public/app/studio.js)" = "889447efeeb0b2a7c42eee73e6102a8c87c11ee6"
+          test "$(git hash-object src/studio/guest-naadu.js)" = "2ae611e83d809afe3a331e4086b0f2cd59931e79"
+          test "$(git hash-object src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
+          test "$(git hash-object src/templates/naadu/demo.json)" = "188fa4837f66bf55aba4d88bb7e54f6f6dba7f18"
+          test "$(git hash-object src/templates/naadu/Invitation.astro)" = "aee517d56380a8284e4356be5c6b4856209fb9a1"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git hash-object workers/application/index.mjs)" = "9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8"
+          test "$(git hash-object workers/delivery/index.mjs)" = "5b157d0d27932e8c76526d709330e6dba495c441"
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = "7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/customer-demo-sample-isolation.browser.mjs)" = "6e21d9262bf52b4d5d41955c7ebf7abd3d6c34dd"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build local ordinary static fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Exact native sample isolation scenario
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 tests/customer-demo-sample-isolation.browser.mjs
