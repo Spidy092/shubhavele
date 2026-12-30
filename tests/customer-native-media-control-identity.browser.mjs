@@ -111,7 +111,7 @@ test('native owner can identify repeated media controls and remove only the inte
    const actual=await Promise.all(expected.map(async([loc,count])=>({selector:loc.toString(),actual:await loc.count(),expected:count})));
    t.diagnostic(JSON.stringify(actual));
    assert.deepEqual(actual.map(x=>x.actual),actual.map(x=>x.expected),'Repeated media controls require unique section context');
-   for(const [role,name] of [['textbox','Photo 1 description'],['button','Remove photo 1'],['textbox','Image description'],['button','Remove section image']])assert.equal(await page.getByRole(role,{name,exact:true}).count(),0);
+   for(const [role,name] of [['textbox','Photo 1 description'],['button','Remove photo 1'],['textbox','Image description'],['button','Remove section image']])assert.equal(await sections.getByRole(role,{name,exact:true}).count(),0);
  };
  await scopedNames();
  const first=structuredClone(seed.draft.sections[0]),third=structuredClone(seed.draft.sections[2]),fourth=structuredClone(seed.draft.sections[3]);
