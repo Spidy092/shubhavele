@@ -1,0 +1,53 @@
+name: Controller owner native timing ACK and structure corrected verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-owner-native-timing-ack-corrected-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object public/app/studio.js)" = "5af19abd3ba70c1a2dd6f09bd556e5738d235eda"
+          test "$(git hash-object src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
+          test "$(git hash-object workers/application/index.mjs)" = "c014a37f63d7aab95679b502acd9146cfff3f486"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/customer-owner-timing-inflight-ack.browser.mjs)" = "b51a0e722f71ec38edabb690cfe5e7a7387c103b"
+          test "$(git hash-object tests/customer-owned-date-correction-new.browser.mjs)" = "cf509a92d4683c9033dc5b5f4cee5b2d3b13759b"
+          test "$(git hash-object tests/customer-ceremony-date-validation.browser.mjs)" = "5ade877ab112098d47a76d4a14456dcf2d470018"
+          test "$(git hash-object tests/customer-owned-time-native-partial-recovery.browser.mjs)" = "0ed25fbf5a118059b68fbf9d06c141099315d219"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build local ordinary static fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run check && npm run build
+      - name: Exact native pending time/ACK scenario
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 tests/customer-owner-timing-inflight-ack.browser.mjs tests/customer-owned-time-native-partial-recovery.browser.mjs tests/customer-owned-date-correction-new.browser.mjs tests/customer-ceremony-date-validation.browser.mjs
