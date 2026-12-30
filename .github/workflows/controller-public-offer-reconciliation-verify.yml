@@ -1,0 +1,41 @@
+# NEVER MERGE. Native local fictional journal only.
+name: NEVER MERGE public offer reconciliation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-public-offer-reconciliation-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-native-public-offer-reconciliation-20261230' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and fixture pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'ca4eaada60ae123426b03d4b3bbf232e5a493af3'
+          test "$(git rev-parse HEAD^^)" = 'a617887139fb29fe4d2682005af603cd03b18442'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-public-offer-reconciliation-verify.yml'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tests/public-invitation-offer-d1-journal.workerd.test.mjs)" = '3462995f239ab3108f6a8b0e612640881a37f27e'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-journal.mjs)" = 'b0a7f998fc218326eacbf1405822f6c1e9f6b512'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-projection.mjs)" = '3dd16e3ee072f5f64049b4b73971fe794f55e2e7'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tests/public-invitation-offer-current-read.workerd.test.mjs)" = '06ba47079fedcb3174a1d852b8163cde1127b718'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native lost ACK, replay and existing current reader
+        run: node --test --test-concurrency=1 tests/public-invitation-offer-d1-journal.workerd.test.mjs tests/public-invitation-offer-current-read.workerd.test.mjs
