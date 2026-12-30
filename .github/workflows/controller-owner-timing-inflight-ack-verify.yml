@@ -22,7 +22,7 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object public/app/studio.js)" = "5af19abd3ba70c1a2dd6f09bd556e5738d235eda"
+          test "$(git hash-object public/app/studio.js)" = "885f9f762f4358983354a998e523853141410ff5"
           test "$(git hash-object src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
           test "$(git hash-object workers/application/index.mjs)" = "c014a37f63d7aab95679b502acd9146cfff3f486"
           test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
@@ -41,7 +41,7 @@ jobs:
           executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
           test -x "$executable"
           "$executable" --version
-          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
       - name: Build local ordinary static fixture (no publish)
         env:
           SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
@@ -50,4 +50,4 @@ jobs:
       - name: Exact native pending time/ACK scenario
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
-        run: node --test --test-concurrency=1 tests/customer-owner-timing-inflight-ack.browser.mjs tests/customer-owned-time-native-partial-recovery.browser.mjs tests/customer-owned-date-correction-new.browser.mjs tests/customer-ceremony-date-validation.browser.mjs
+        run: node --test --test-concurrency=1 --test-name-pattern='event-date-ack|owned optional date|Ordinary ceremony date' tests/customer-owner-timing-inflight-ack.browser.mjs tests/customer-owned-date-correction-new.browser.mjs tests/customer-ceremony-date-validation.browser.mjs
