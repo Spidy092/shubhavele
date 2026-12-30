@@ -76,6 +76,13 @@ function localCalendarWithdrawalEnabled(env) {
   return localCalendarOrderCarrierEnabled(env) &&
     env.TEST_HOSTING_CALENDAR_WITHDRAWAL === 'local-v1';
 }
+function localCalendarFixedBridgeEnabled(env) {
+  return localCalendarWithdrawalEnabled(env) && env.TEST_HOSTING_CALENDAR_FIXED_BRIDGE === 'local-v1';
+}
+function calendarFirstPrefix(publicId, revisionId) {
+  const escape = value => encodeURIComponent(value).replaceAll('-', '%2D');
+  return `<!doctype html>\n<!-- sv:calendar-first:v1:${escape(publicId)}:1:${escape(revisionId)}:12:Asia/Kolkata -->\n`;
+}
 async function readCalendarFirstForWithdrawal(object, publicId) {
   const metadata = object.customMetadata;
   const fields = ['calendar','generation','kind','months','publicId','revisionId','sha256'];
@@ -99,8 +106,7 @@ async function readCalendarFirstForWithdrawal(object, publicId) {
   } catch {
     throw new PublicationError('unrecognized-calendar-first-object');
   }
-  const escape = value => encodeURIComponent(value).replaceAll('-', '%2D');
-  const prefix = `<!doctype html>\n<!-- sv:calendar-first:v1:${escape(publicId)}:1:${escape(metadata.revisionId)}:12:Asia/Kolkata -->\n`;
+  const prefix = calendarFirstPrefix(publicId, metadata.revisionId);
   const html = await object.text();
   if (encoder.encode(html).byteLength !== object.size || !html.startsWith(prefix) ||
       !/^<html\b[\s\S]*<\/html>$/i.test(html.slice(prefix.length)) ||
@@ -382,6 +388,147 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
 export const queuePublication = options => queue(options.env, options, 'live');
 export const queueUnpublication = options => queue(options.env, { ...options, revisionId: null }, 'tombstone');
 
+// Local-only technical bridge from an ALREADY successful special first marker.
+// No first writer, route, authorization or schema supplied by this source.
+// The disposable trusted paid pin and first receipt are both required.
+async function readLocalCalendarBridgeReceipt(env, invitationId, claimed = null) {
+  if (!localCalendarFixedBridgeEnabled(env)) throw new PublicationError('calendar-fixed-bridge-disabled');
+  let stored;
+  try {
+    stored = await operation(env, `
+      SELECT c.*,p.offer_id,p.offer_version,p.months,p.calendar,o.paid_at,
+        o.revision_id,o.id AS paid_order_id,i.owner_id
+      FROM calendar_first_live_rehearsal c
+      JOIN invitations i ON i.id=c.invitation_id AND i.public_id=c.public_id
+      JOIN entitlements e ON e.invitation_id=i.id AND e.order_id=c.order_id
+      JOIN payment_orders o ON o.id=c.order_id AND o.invitation_id=i.id
+      JOIN revisions r ON r.id=o.revision_id AND r.invitation_id=i.id
+      JOIN local_hosting_calendar_order_pin p ON p.order_id=o.id
+      JOIN publication_jobs j ON j.invitation_id=i.id AND j.generation=1
+        AND j.revision_id=r.id AND j.kind='live' AND j.expires_at IS NULL AND j.request_key='purchase:'||o.id
+      WHERE c.invitation_id=? AND c.activation_json IS NOT NULL AND c.receipt_json IS NOT NULL
+        AND o.provider='cashfree_sandbox' AND o.state='paid' AND o.paid_at>0 AND o.paid_at>=o.created_at
+        AND o.hosting_offer IS NULL AND o.hosting_days IS NULL AND o.currency='INR' AND o.amount_paisa>=100
+        AND p.invitation_id=i.id AND p.paid_revision_id=r.id AND p.amount_paisa=o.amount_paisa
+        AND p.currency=o.currency AND p.order_created_at=o.created_at
+        AND p.offer_id IN ('standard-invitation','premium-invitation','signature-invitation')
+        AND p.offer_version BETWEEN 1 AND 9007199254740991 AND p.months=12 AND p.calendar='Asia/Kolkata'
+        AND EXISTS(SELECT 1 FROM payment_captures capture WHERE capture.order_id=o.id
+          AND capture.amount_paisa=o.amount_paisa AND capture.currency=o.currency AND capture.verified_at>=o.created_at)
+        ${claimed ? `AND EXISTS(SELECT 1 FROM publication_jobs running WHERE running.invitation_id=i.id
+          AND running.generation=? AND running.revision_id=r.id AND running.request_key=? AND running.kind='live'
+          AND running.expires_at=? AND running.work_state='running' AND running.lease_id=? AND running.lease_until>?
+          AND NOT EXISTS(SELECT 1 FROM publication_jobs newer WHERE newer.invitation_id=i.id AND newer.generation>running.generation))` : ''}`,
+      invitationId,...(claimed?[claimed.row.generation,claimed.row.request_key,claimed.row.expires_at,claimed.leaseId,date()]:[])).first();
+  } catch {
+    throw new PublicationError('calendar-fixed-bridge-receipt-unavailable');
+  }
+  if (!stored) throw new PublicationError('calendar-fixed-bridge-receipt-unavailable');
+  try {
+    const sold = JSON.parse(stored.sold_json), target = JSON.parse(stored.target_json);
+    const raw = JSON.parse(stored.receipt_json), activation = JSON.parse(stored.activation_json);
+    const { resolveHostingSoldTerm } = await import('./hosting-calendar-term.mjs');
+    const verified = resolveHostingSoldTerm({soldTerm:sold,existingActivation:activation,firstSuccessReceipt:null});
+    const first = verified.activation?.firstSuccess;
+    const identityFields = ['publicId','generation','kind','revisionId','months','calendar','sha256','bodySha256'];
+    const exact = (obj,keys) => obj && Object.keys(obj).sort().join(',') === [...keys].sort().join(',');
+    if (verified.status !== 'recorded' || sold.kind !== 'calendar-months' || sold.invitationId !== invitationId ||
+        sold.orderId !== stored.order_id || sold.paidRevisionId !== stored.revision_id ||
+        sold.offerRevision !== stored.offer_id + ':v' + stored.offer_version || sold.purchasedAtMs !== stored.paid_at ||
+        sold.months !== 12 || sold.calendar !== 'Asia/Kolkata' ||
+        !exact(target,identityFields) || !exact(raw,[...identityFields,'uploaded','version','etag']) ||
+        identityFields.some(k=>target[k]!==raw[k]) || target.publicId !== stored.public_id ||
+        target.generation !== 1 || target.kind !== 'calendar-first-live-v1' || target.revisionId !== sold.paidRevisionId ||
+        target.months !== 12 || target.calendar !== 'Asia/Kolkata' ||
+        !/^[a-f0-9]{64}$/.test(raw.sha256 || '') || !/^[a-f0-9]{64}$/.test(raw.bodySha256 || '') ||
+        typeof raw.version !== 'string' || !raw.version || typeof raw.etag !== 'string' || !raw.etag ||
+        first.firstSucceededAtMs !== raw.uploaded || first.artifactSha256 !== raw.sha256 ||
+        first.publishedRevisionId !== raw.revisionId || first.publicationGeneration !== 1 ||
+        first.receiptRef !== 'r2receipt:' + await hash(JSON.stringify(raw))) throw Error('invalid receipt');
+    return {stored,sold,raw,activation:verified.activation,requestKey:'calendar-fixed-bridge:'+stored.order_id};
+  } catch {
+    throw new PublicationError('calendar-fixed-bridge-receipt-unverified');
+  }
+}
+
+async function validateCalendarBridgeCurrent(current, receipt) {
+  if (!current) throw new PublicationError('calendar-fixed-bridge-current-missing');
+  if (current.generation > 2) return current; // normal existing supersession; never treat as bridge proof
+  if (current.publicId !== receipt.raw.publicId || current.revisionId !== receipt.raw.revisionId ||
+      current.expiresAt !== receipt.activation.expiresAtMs) throw new PublicationError('calendar-fixed-bridge-current-conflict');
+  if (current.calendarFirst) {
+    const body = current.html.slice(calendarFirstPrefix(current.publicId,current.revisionId).length);
+    if (current.generation !== 1 || current.uploaded !== receipt.raw.uploaded || current.version !== receipt.raw.version ||
+        current.etag !== receipt.raw.etag || current.sha256 !== receipt.raw.sha256 ||
+        await hash(body) !== receipt.raw.bodySha256) throw new PublicationError('calendar-fixed-bridge-current-conflict');
+  } else {
+    const body = current.html.slice(`<!doctype html>\n${marker(current)}`.length);
+    if (current.generation !== 2 || current.kind !== 'live' || await hash(body) !== receipt.raw.bodySha256)
+      throw new PublicationError('calendar-fixed-bridge-current-conflict');
+  }
+  return current;
+}
+const localBridgeJobMatches = (job,receipt) => job?.generation===2 && job.kind==='live' &&
+  job.request_key===receipt.requestKey && job.revision_id===receipt.raw.revisionId && job.expires_at===receipt.activation.expiresAtMs;
+
+// Internal local fixture/controller entry only, no actual HTTP route. This
+// reserves the normal canonical generation-2 job AFTER exact first success
+// has been recorded; reserving it before success would supersede gen1.
+export async function queueLocalCalendarFixedBridge(env,{ownerId,invitationId}) {
+  if (!localCalendarFixedBridgeEnabled(env)) throw new PublicationError('calendar-fixed-bridge-disabled');
+  const inv = await ownerInvitation(env,ownerId,invitationId);
+  const receipt = await readLocalCalendarBridgeReceipt(env,invitationId);
+  if (receipt.stored.owner_id !== ownerId || receipt.raw.publicId !== inv.public_id)
+    throw new PublicationError('calendar-fixed-bridge-receipt-unverified');
+  const current = await validateCalendarBridgeCurrent(
+    await readObject(env.PUBLISHED_HTML,liveKey(inv.public_id),inv.public_id,true),receipt);
+  const recorded = await operation(env,'SELECT public_id,generation,revision_id,kind,expires_at FROM publication_live WHERE invitation_id=?',invitationId).first();
+  if(recorded && (current.calendarFirst || recorded.public_id!==current.publicId || recorded.generation!==current.generation ||
+      recorded.revision_id!==current.revisionId || recorded.kind!==current.kind || recorded.expires_at!==current.expiresAt))
+    throw new PublicationError('calendar-fixed-bridge-observation-conflict');
+  const newest = await operation(env,`SELECT generation,kind,revision_id,request_key,expires_at
+    FROM publication_jobs WHERE invitation_id=? ORDER BY generation DESC LIMIT 1`,invitationId).first();
+  if (newest?.generation>1) {
+    if (localBridgeJobMatches(newest,receipt) && current.generation<=2) return {generation:2,kind:'live'};
+    throw new PublicationError('calendar-fixed-bridge-superseded');
+  }
+  if (!current.calendarFirst || current.generation!==1 || receipt.activation.expiresAtMs<=date())
+    throw new PublicationError('calendar-fixed-bridge-current-conflict');
+  const now = date(), stored = receipt.stored;
+  // One canonical existing job insertion, conditional on the original paid
+  // intent, unchanged immutable local receipt/sold pin, current entitlement,
+  // owner and no newer generation. No D1 live observation is manufactured.
+  await operation(env,`
+    INSERT INTO publication_jobs(invitation_id,generation,request_key,revision_id,kind,expires_at,next_attempt_at,created_at)
+    SELECT i.id,2,?,first.revision_id,'live',?,?,?
+    FROM invitations i
+    JOIN publication_jobs first ON first.invitation_id=i.id AND first.generation=1 AND first.kind='live'
+      AND first.expires_at IS NULL AND first.work_state IN ('queued','retry','running') AND first.request_key='purchase:'||?
+    JOIN entitlements e ON e.invitation_id=i.id AND e.order_id=?
+    JOIN payment_orders paid ON paid.id=e.order_id AND paid.invitation_id=i.id
+      AND paid.revision_id=first.revision_id AND paid.state='paid' AND paid.provider='cashfree_sandbox'
+      AND paid.hosting_offer IS NULL AND paid.hosting_days IS NULL AND paid.paid_at=? AND paid.paid_at>=paid.created_at
+      AND paid.currency='INR' AND paid.amount_paisa>=100
+    JOIN local_hosting_calendar_order_pin pin ON pin.order_id=paid.id AND pin.invitation_id=i.id AND pin.paid_revision_id=first.revision_id
+      AND pin.offer_id=? AND pin.offer_version=? AND pin.months=12 AND pin.calendar='Asia/Kolkata'
+      AND pin.amount_paisa=paid.amount_paisa AND pin.currency=paid.currency AND pin.order_created_at=paid.created_at
+    JOIN calendar_first_live_rehearsal c ON c.invitation_id=i.id AND c.order_id=paid.id AND c.public_id=i.public_id
+      AND c.sold_json=? AND c.target_json=? AND c.activation_json=? AND c.receipt_json=?
+    WHERE i.id=? AND i.owner_id=? AND i.public_id=? AND first.revision_id=?
+      AND NOT EXISTS(SELECT 1 FROM publication_jobs newer WHERE newer.invitation_id=i.id AND newer.generation>1)
+      AND NOT EXISTS(SELECT 1 FROM publication_live l WHERE l.invitation_id=i.id)
+      AND EXISTS(SELECT 1 FROM payment_captures capture WHERE capture.order_id=paid.id
+        AND capture.amount_paisa=paid.amount_paisa AND capture.currency=paid.currency AND capture.verified_at>=paid.created_at)
+    ON CONFLICT DO NOTHING`,receipt.requestKey,receipt.activation.expiresAtMs,now,now,stored.order_id,stored.order_id,receipt.sold.purchasedAtMs,
+    stored.offer_id,stored.offer_version,stored.sold_json,stored.target_json,stored.activation_json,stored.receipt_json,
+    invitationId,ownerId,inv.public_id,receipt.raw.revisionId).run();
+  const queued = await operation(env,`SELECT generation,kind,revision_id,request_key,expires_at
+    FROM publication_jobs WHERE invitation_id=? ORDER BY generation DESC LIMIT 1`,invitationId).first();
+  if (!localBridgeJobMatches(queued,receipt)) throw new PublicationError('calendar-fixed-bridge-superseded');
+  return {generation:2,kind:'live'};
+}
+
+
 export async function getPublicationStatus(env, { ownerId, invitationId }) {
   const invitation = await ownerInvitation(env, ownerId, invitationId);
   const object = await env.PUBLISHED_HTML.head(liveKey(invitation.public_id));
@@ -430,7 +577,7 @@ async function claim(env, token, now, onlyRetry) {
         AND (j.expires_at IS NULL OR j.expires_at>?)
         AND EXISTS (SELECT 1 FROM entitlements e WHERE e.invitation_id=j.invitation_id)
         AND NOT EXISTS (SELECT 1 FROM publication_jobs n WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
-      RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts`,
+      RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts, request_key`,
       token, now + LEASE_MS, onlyRetry.invitationId, onlyRetry.generation, now, now).first();
   }
   // Claim at most one due generation. No read/modify/write race; condition is rechecked inside UPDATE.
@@ -442,7 +589,7 @@ async function claim(env, token, now, onlyRetry) {
        ((work_state IN ('queued','retry') AND next_attempt_at <= ?) OR
         (work_state = 'running' AND lease_until <= ?))
       ORDER BY next_attempt_at, generation DESC LIMIT 1)
-    RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts`,
+    RETURNING invitation_id, generation, revision_id, kind, expires_at, attempts, request_key`,
     token, now + LEASE_MS, now, now).first();
 }
 
@@ -531,12 +678,38 @@ async function processJob(env, row, leaseId, render) {
   if (!inv) throw new PublicationError('invitation-not-found', 404);
   const target = toTarget({ ...row, public_id: inv.public_id });
   if (localCalendarOrderCarrierEnabled(env) && row.kind === 'live' && row.expires_at === null) {
+    // An exact newer canonical tombstone/bridge intent uses the established
+    // generation supersession and current lease; never fabricate gen1 done.
+    const newer = await operation(env,`SELECT generation,kind,revision_id,request_key,expires_at
+      FROM publication_jobs WHERE invitation_id=? AND generation>? ORDER BY generation DESC LIMIT 1`,
+      row.invitation_id,row.generation).first();
+    if (newer && await stillEligible(env,row,leaseId,date())==='superseded') {
+      let supersede = newer.kind==='tombstone';
+      if (!supersede && localCalendarFixedBridgeEnabled(env) && newer.request_key?.startsWith('calendar-fixed-bridge:')) {
+        try { supersede=localBridgeJobMatches(newer,await readLocalCalendarBridgeReceipt(env,row.invitation_id)); } catch {}
+      }
+      if(supersede){await finish(env,row,leaseId,'superseded',null);return 'superseded';}
+    }
     await holdLocalCalendarCandidate(env, row, leaseId);
+  }
+  const bridge = row.request_key?.startsWith('calendar-fixed-bridge:') === true;
+  let bridgeReceipt = null;
+  if(bridge){
+    bridgeReceipt = await readLocalCalendarBridgeReceipt(env,row.invitation_id);
+    if(!localBridgeJobMatches(row,bridgeReceipt)||target.publicId!==bridgeReceipt.raw.publicId)
+      throw new PublicationError('calendar-fixed-bridge-job-unverified');
   }
   // Correctly complete a prior successful R2 write even when the previous D1
   // transaction failed (or a provider response was lost).
   const calendarWithdrawal = row.kind === 'tombstone' && localCalendarWithdrawalEnabled(env);
-  const readCurrent = calendarWithdrawal ? async (bucket, key, publicId) => {
+  const readCurrent = bridge ? async (bucket,key,publicId) => {
+    const current=await validateCalendarBridgeCurrent(await readObject(bucket,key,publicId,true),bridgeReceipt);
+    const observed=await operation(env,'SELECT public_id,generation,revision_id,kind,expires_at FROM publication_live WHERE invitation_id=?',row.invitation_id).first();
+    if(observed&&(current.calendarFirst||observed.public_id!==current.publicId||observed.generation>current.generation||
+      (observed.generation===current.generation&&(observed.revision_id!==current.revisionId||observed.kind!==current.kind||observed.expires_at!==current.expiresAt))))
+      throw new PublicationError('calendar-fixed-bridge-observation-conflict');
+    return current;
+  } : calendarWithdrawal ? async (bucket, key, publicId) => {
     const current = await readObject(bucket, key, publicId, true);
     if (current?.calendarFirst) {
       const recorded = await operation(env,
@@ -581,9 +754,31 @@ async function processJob(env, row, leaseId, render) {
     return eligibility;
   }
   if (eligibility !== 'ok') throw new PublicationError(eligibility);
-  const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, render);
-  const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () =>
-    (await stillEligible(env, row, leaseId, date())) === 'ok', readCurrent);
+  const bridgeRender = bridge ? () => {
+    if(!before?.calendarFirst)throw new PublicationError('calendar-fixed-bridge-current-conflict');
+    return '<!doctype html>'+before.html.slice(calendarFirstPrefix(before.publicId,before.revisionId).length);
+  } : render;
+  const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, bridgeRender);
+  if(bridge&&await hash(artifact.html.slice(`<!doctype html>\n${marker(target)}`.length))!==bridgeReceipt.raw.bodySha256)
+    throw new PublicationError('calendar-fixed-bridge-archive-conflict');
+  const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () => {
+    if((await stillEligible(env,row,leaseId,date()))!=='ok')return false;
+    if(bridge){
+      // Ordinary eligibility checks any current entitlement. A local fixed
+      // bridge must revalidate its exact paid order/pin/receipt and claimed
+      // job/lease immediately before the conditional write, not infer from a
+      // replacement grant. There is still no cross-D1/R2 transaction.
+      try {
+        const fresh=await readLocalCalendarBridgeReceipt(env,row.invitation_id,{row,leaseId});
+        if(!localBridgeJobMatches(row,fresh)||fresh.stored.owner_id!==bridgeReceipt.stored.owner_id||
+          ['sold_json','target_json','activation_json','receipt_json'].some(k=>fresh.stored[k]!==bridgeReceipt.stored[k]))
+          throw Error('changed calendar grant');
+      } catch {
+        throw new PublicationError('calendar-fixed-bridge-scope-changed');
+      }
+    }
+    return true;
+  }, readCurrent);
   // A stopped worker never updates guest state. If a different worker took the
   // lease, the conditional lease-token update avoids corrupting its task.
   if (outcome.outcome === 'stopped') {
