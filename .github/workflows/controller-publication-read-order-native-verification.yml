@@ -1,0 +1,55 @@
+name: Controller obsolete publication readback native baseline only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-publication-read-order-baseline-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact unmodified product and isolated test
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD~2)" = '83328aae050e8f775c4c26f0808ae2b3f1ae4569'
+          test "$(git diff --name-only HEAD~2 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/controller-publication-read-order-native-verification.yml' 'tests/customer-publication-read-order.browser.mjs' | sort)"
+          test "$(git hash-object public/app/studio.js)" = '4291246a645bf5a4b4866e2066152f8833a38496'
+          test "$(git hash-object tests/customer-publication-read-order.browser.mjs)" = 'b85e20567254a3179913c33bbc3696f51e01e65a'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked local dependencies and browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Compile current exact app
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Current native causal red and cross-account control
+        env:
+          CUSTOMER_PUBLICATION_STATIC_DIST: dist
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$PLAYWRIGHT_CHROMIUM_EXECUTABLE"
+          set +e
+          node --test --test-concurrency=1 tests/customer-publication-read-order.browser.mjs > /tmp/readback-baseline.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/readback-baseline.log
+          test "$rc" -ne 0
+          grep -E '(ℹ|#) pass 1' /tmp/readback-baseline.log
+          grep -E '(ℹ|#) fail 1' /tmp/readback-baseline.log
+          grep -F '"afterOldReceipt"' /tmp/readback-baseline.log | grep -F '"qr":true' | grep -F '"republish":true'
+          grep -F 'Your request to take the invitation offline is pending.' /tmp/readback-baseline.log
