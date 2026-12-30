@@ -18,10 +18,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
-      - name: Pin exact current baseline and regression
+      - name: Pin exact corrected candidate source and regression
         run: |
-          test "$(git hash-object public/app/studio.js)" = '4494b3c14d20c10bd332703a2867ec65424fc59b'
-          test "$(git hash-object src/pages/app/index.astro)" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object public/app/studio.js)" = 'c52135b956dc6918dbf5791e2b912ec1ceaa0dce'
+          test "$(git hash-object src/pages/app/index.astro)" = '55b216df1f3b7ac787db0ab5921a8ae79445221a'
           test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
           test "$(git hash-object tests/customer-editor-capacity-media-native.browser.mjs)" = '5e4f3656256a7178b5ec176446f8781e7d0aa32a'
       - name: Existing locked dependencies and pinned Chromium
@@ -34,5 +34,18 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
           EDITOR_CAPACITY_MEDIA_BASELINE: '1'
         run: |
+          git checkout '7469463c9ce80a00c94c761d070b05697b8d1136' -- public/app/studio.js src/pages/app/index.astro
+          test "$(git hash-object public/app/studio.js)" = '4494b3c14d20c10bd332703a2867ec65424fc59b'
+          test "$(git hash-object src/pages/app/index.astro)" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          npm run build
+          CUSTOMER_EDITOR_STATIC_DIST="$PWD/dist" node --test --test-concurrency=1 tests/customer-editor-capacity-media-native.browser.mjs
+          git checkout HEAD -- public/app/studio.js src/pages/app/index.astro
+          git diff --exit-code HEAD
+      - name: Exact current candidate check build and native regression
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run check
           npm run build
           CUSTOMER_EDITOR_STATIC_DIST="$PWD/dist" node --test --test-concurrency=1 tests/customer-editor-capacity-media-native.browser.mjs
