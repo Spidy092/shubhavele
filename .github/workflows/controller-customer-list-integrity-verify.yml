@@ -31,4 +31,5 @@ jobs:
           echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
           SHUBHAVELE_PAGES_SITE_TARGET=apex-primary ASTRO_TELEMETRY_DISABLED=1 npm run build
       - name: Four previously setup-blocked actual browser cases only
-        run: node --test --test-concurrency=1 --test-name-pattern='ordinary customer native browser|native held A-list response|native browser: unavailable first intent|actual customer dashboard' tests/customer-create-intent.workerd.test.mjs
+        run: |
+          node --test --test-concurrency=1 --test-name-pattern='ordinary customer native browser|native held A-list response|native browser: unavailable first intent|actual customer dashboard' tests/customer-create-intent.workerd.test.mjs
