@@ -22,7 +22,7 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object tests/customer-v4-section-reorder.browser.mjs)" = "5efaf6bb389eb95fccb9c0c267a701da60b40c3f"
+          test "$(git hash-object tests/customer-v4-section-reorder.browser.mjs)" = "f68950150b6a4fbfc4734ad295094f26b208660a"
           git rev-parse HEAD
           node --version
       - name: Install existing locked dependencies
