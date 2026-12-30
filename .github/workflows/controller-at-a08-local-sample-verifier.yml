@@ -32,7 +32,7 @@ jobs:
           test "$(git hash-object workers/delivery/index.mjs)" = "5b157d0d27932e8c76526d709330e6dba495c441"
           test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = "7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7"
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
-          test "$(git hash-object tests/customer-demo-sample-isolation.browser.mjs)" = "6e21d9262bf52b4d5d41955c7ebf7abd3d6c34dd"
+          test "$(git hash-object tests/customer-demo-sample-isolation.browser.mjs)" = "9f921d0f5d1aaf2a8d45d1d9a37d24cbe47ae30f"
           git rev-parse HEAD
           node --version
       - name: Install existing locked dependencies
