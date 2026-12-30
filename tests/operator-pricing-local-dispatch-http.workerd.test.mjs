@@ -81,7 +81,7 @@ test('actual native signed-in operator local HTTP Save versus separately authori
  assert.equal((await request('select',first)).status,403);
  const newWindow=await enrollmentStep(otp);await newWindow.waitForLogin();
  await auth('sign-out',{});jar.clear();assert.equal((await login()).data.twoFactorRedirect,true);
- assert.equal((await request('select',first)).status,403);
+ const pending=await request('select',first);assert.equal(pending.status,401);assert.deepEqual(await pending.json(),{error:'sign_in_required'});
  assert.equal((await auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
  assert.equal((await request('dispatch',first)).status,409); // no selection yet
  assert.equal((await request('select',{...first,sellingAmountPaisa:'1'})).status,400);
