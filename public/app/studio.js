@@ -2297,6 +2297,18 @@ function renderSections({ resetUndo = false } = {}) {
       fileLabel.append(file);
       card.append(fileLabel, feedback);
     }
+    // Only explain the existing ordinary list endpoints; no additional
+    // per-design or formal-candidate movement rule is introduced.
+    if (!formalCandidate() && (up.disabled || down.disabled)) {
+      const reason=up.disabled && down.disabled ? 'This is the only section. It cannot move up or down.'
+        : up.disabled ? 'This is the first section. It cannot move up.'
+        : 'This is the last section. It cannot move down.';
+      const boundary=element('p',reason,'studio-small');
+      boundary.id='section-move-boundary-'+(index+1);
+      if(up.disabled)up.setAttribute('aria-describedby',boundary.id);
+      if(down.disabled)down.setAttribute('aria-describedby',boundary.id);
+      card.append(boundary);
+    }
     card.append(row);
     list.append(card);
   }
