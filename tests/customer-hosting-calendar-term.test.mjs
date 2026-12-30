@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as calendarTerm from '../workers/application/hosting-calendar-term.mjs';
 import {HOSTING_SOLD_TERM_CONTRACT as TERM,FIRST_HOSTING_SUCCESS_CONTRACT as FIRST,
  addHostingCalendarMonthsUtc as add,resolveHostingSoldTerm as resolve} from '../workers/application/hosting-calendar-term.mjs';
 const at=s=>Date.parse(s);
@@ -91,4 +92,55 @@ test('strict exact object metadata fails closed before accessor read',()=>{
  const bad={...success};Object.defineProperty(bad,'firstSucceededAtMs',{get(){read++;throw Error('getter')}});
  assert.deepEqual(resolve(input({firstSuccessReceipt:bad})),unavailable);
  assert.equal(read,0);
+});
+
+test('owner India hosting term is measured in explicit India civil time, including UTC date boundaries',()=>{
+ const india={...sold,calendar:'Asia/Kolkata'};
+ const first={...success,firstSucceededAtMs:at('2028-02-28T20:00:00.123Z')}; // 29 Feb 01:30 IST
+ const pending=resolve(input({soldTerm:india}));assert.equal(pending.status,'awaiting-first-publication');
+ const result=resolve(input({soldTerm:india,firstSuccessReceipt:first}));
+ assert.equal(result.status,'activation-candidate');
+ assert.equal(result.activation.expiresAtMs,at('2029-02-27T20:00:00.123Z')); // 28 Feb 01:30 IST
+ assert.notEqual(result.activation.expiresAtMs,add(first.firstSucceededAtMs,12));
+ assert.notEqual(result.activation.expiresAtMs,calendarTerm.addHostingCalendarMonthsIst(sold.purchasedAtMs,12));
+ assert.deepEqual(result.activation.soldTerm,india);assert.deepEqual(result.activation.firstSuccess,first);
+ const addIst=calendarTerm.addHostingCalendarMonthsIst;
+ for(const [s,months,end] of [
+  ['2028-02-28T18:29:59.999Z',12,'2029-02-28T18:29:59.999Z'], // before India leap day begins
+  ['2028-02-28T18:30:00.000Z',12,'2029-02-27T18:30:00.000Z'], // India leap day midnight
+  ['2027-01-30T18:30:00.001Z',1,'2027-02-27T18:30:00.001Z'], // Jan31 -> Feb28
+  ['2028-01-30T18:30:00.001Z',1,'2028-02-28T18:30:00.001Z'], // Jan31 -> Feb29
+  ['2027-01-30T23:59:59.999Z',2,'2027-03-30T23:59:59.999Z'], // Jan31 -> Mar31, not chained
+  ['2027-12-30T20:15:30.456Z',2,'2028-02-28T20:15:30.456Z'], // Dec31 -> Feb29
+  ['2027-12-31T18:30:00.000Z',12,'2028-12-31T18:30:00.000Z'], // Jan1 year rollover
+  ['2027-01-31T18:30:00.000Z',1,'2027-02-28T18:30:00.000Z'], // Feb1 -> Mar1
+ ])assert.equal(addIst(at(s),months),at(end),s+' + '+months);
+ for(const [s,m] of [[NaN,12],[-1,12],[0,12],[1.5,12],[8640000000000001,1],[8640000000000000,1],
+  [at('2027-01-01T00:00:00Z'),0],[at('2027-01-01T00:00:00Z'),1.5],[at('2027-01-01T00:00:00Z'),'12'],
+  [at('2027-01-01T00:00:00Z'),Number.MAX_SAFE_INTEGER]])assert.throws(()=>addIst(s,m),RangeError);
+});
+
+test('India receipt replay preserves exact original calendar, scope and expiry; no payment or later publication reset',()=>{
+ const india={...sold,calendar:'Asia/Kolkata'};
+ const first={...success,firstSucceededAtMs:at('2028-02-28T20:00:00.123Z')};
+ const activation=resolve(input({soldTerm:india,firstSuccessReceipt:first})).activation;
+ assert.ok(activation&&Object.isFrozen(activation)&&Object.isFrozen(activation.firstSuccess));
+ const snapshot=JSON.stringify(activation);
+ const repeat=resolve(input({soldTerm:india,existingActivation:activation,firstSuccessReceipt:{...first}}));
+ assert.deepEqual(repeat,{status:'recorded',activation});assert.deepEqual(resolve(input({soldTerm:india,existingActivation:activation})),repeat);
+ for(const term of [{...india,calendar:'UTC'},{...india,calendar:'IST'},{...india,calendar:'Asia/Calcutta'},{...india,calendar:null},
+  {...india,calendar:undefined},{...india,months:0},{...india,months:11},{...india,offerRevision:'fictional-other-offer'}]){
+   assert.deepEqual(resolve(input({soldTerm:term,existingActivation:activation})),unavailable);
+ }
+ for(const receipt of [{...first,invitationId:'fictional-other-invitation'},{...first,orderId:'fictional-other-order'},
+  {...first,firstSucceededAtMs:india.purchasedAtMs-1},{...first,paidRevisionId:'fictional-other-paid-revision'},
+  {...first,publicationGeneration:first.publicationGeneration+1},{...first,firstSucceededAtMs:first.firstSucceededAtMs+1},
+  {...first,publishedRevisionId:'fictional-later-revision'},{...first,kind:'tombstone'},{...first,firstSuccessfulPublication:false},
+  {...first,artifactSha256:'b'.repeat(64)}])assert.deepEqual(resolve(input({soldTerm:india,existingActivation:activation,firstSuccessReceipt:receipt})),unavailable);
+ assert.deepEqual(resolve(input({soldTerm:india,existingActivation:{...activation,expiresAtMs:activation.expiresAtMs+1}})),unavailable);
+ assert.equal(JSON.stringify(activation),snapshot);
+ const malformed={...india};delete malformed.calendar;
+ assert.deepEqual(resolve(input({soldTerm:malformed,firstSuccessReceipt:first})),unavailable);
+ // Explicit UTC remains the old technical behavior; no default to India calendar.
+ assert.equal(resolve(input({firstSuccessReceipt:first})).activation.expiresAtMs,at('2029-02-28T20:00:00.123Z'));
 });
