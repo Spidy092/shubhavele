@@ -1,0 +1,39 @@
+name: Controller current public offer read native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-public-offer-read-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 12
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact source and existing journal dependencies
+        run: |
+          test "$(git rev-parse HEAD^)" = 'c5e9c4ffae183dd3a9f3a6d14456a538bb14c322'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-current-public-offer-read-native-verify.yml'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tests/public-invitation-offer-current-read.workerd.test.mjs)" = '06ba47079fedcb3174a1d852b8163cde1127b718'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = 'f2bda4de1d951019e8ed1f5d0952812eb72c34d5'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-journal.mjs)" = 'b0a7f998fc218326eacbf1405822f6c1e9f6b512'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-projection.mjs)" = '3dd16e3ee072f5f64049b4b73971fe794f55e2e7'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object workers/application/public-invitation-offer-response.mjs)" = 'af60692ef452b6925d0b5422cffcd6e08ad8bb0c'
+          test "$(git hash-object tests/public-invitation-offer-response.workerd.test.mjs)" = 'cb4117ccdbec125f5ce77a54a6f23496222a7647'
+          test "$(git hash-object tests/public-invitation-offer-d1-journal.workerd.test.mjs)" = 'e16a24500f5c90f303095cac704e3a7d7f697e55'
+          test "$(git hash-object tests/operator-pricing-durable-public-display-handoff.workerd.test.mjs)" = '7eb085d6769dbcc2890ceca6ff10c128f0b9a87f'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Existing locked native dependencies
+        run: npm ci
+      - name: Actual disposable native mounted reader and failure boundaries
+        run: node --test --test-concurrency=1 tests/public-invitation-offer-current-read.workerd.test.mjs
