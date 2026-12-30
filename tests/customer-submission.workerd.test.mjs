@@ -61,7 +61,7 @@ test('private submission through operator D1 and restricted Customer binding',as
             ()=>({id:'fiction',emailVerified:true}),
             ()=>({subject:'fiction',sessionId:'fake',issuedAt:now-100,expiresAt:now+10000}));
         }};`},...await modules([dir+'customer-submission.mjs','workers/application/admin-policy-save.mjs',
-          'workers/application/admin-customer-settings.mjs','src/lib/admin-setting-form-state.mjs','src/lib/admin-registration-presentation.mjs',...shared])]},
+          'workers/application/admin-customer-settings.mjs','workers/application/admin-settings-group-unavailable-view.mjs','src/lib/admin-setting-form-state.mjs','src/lib/admin-registration-presentation.mjs',...shared])]},
     {...base,name:'customer',d1Databases:{DB:'fictional-customer'},bindings:{...bindings,AUTH_LOCAL_DEV:'true',APP_ORIGIN:'https://localhost'},
       serviceBindings:{CUSTOMER_POLICY_SERVICE:'customer-service'},
       modules:[{type:'ESModule',path:'read.mjs',contents:`
@@ -133,7 +133,8 @@ INSERT INTO user VALUES('fiction',1);`);
     const page=await browser.newPage({serviceWorkers:'block'});
     page.setDefaultTimeout(5000);
     const origin='https://fiction.invalid';
-    let browserWrites=0;
+    let browserWrites=0,holdNextSave=false,releaseHeldSave,notifyHeldSave;
+    const waitForHeldSave=()=>new Promise(resolve=>{notifyHeldSave=resolve;holdNextSave=true;});
     await page.route('**/*',async route=>{
       const req=route.request();
       const url=new URL(req.url());
@@ -144,14 +145,21 @@ INSERT INTO user VALUES('fiction',1);`);
       if(url.pathname==='/api/super-admin/customer-policy'&&req.method()==='POST')browserWrites++;
       const res=await mf.dispatchFetch('https://localhost'+url.pathname,
         {method:req.method(),body:req.postData()??undefined});
+      if(holdNextSave&&url.pathname==='/api/super-admin/customer-policy'&&req.method()==='POST'){
+        holdNextSave=false;
+        await new Promise(resolve=>{releaseHeldSave=resolve;notifyHeldSave();});
+      }
       await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
     });
     await page.goto(origin+'/admin/customer-settings/');
     const tasks=page.locator('[name="planning.tasks_enabled"]');
     assert.equal(await tasks.inputValue(),'true');
     await tasks.selectOption('false');
-    await page.getByRole('button',{name:'Save planning modules'}).click();
+    const planningSave=page.getByRole('button',{name:'Save planning modules'});
+    await planningSave.focus();
+    await planningSave.press('Enter');
     await page.getByText('Saved revision 2.',{exact:true}).waitFor();
+    assert.equal(await planningSave.evaluate(el=>document.activeElement===el),true,'keyboard Save retains position after native acknowledgement');
     assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
     const writesAfterSave=browserWrites;
@@ -177,8 +185,16 @@ INSERT INTO user VALUES('fiction',1);`);
     assert.equal(browserWrites,writesAfterSave);
     const suggestions=page.locator('[data-policy="suggestions"]');
     await suggestions.locator('[name="ai.wording_enabled"]').selectOption('true');
-    await suggestions.getByRole('button').click();
+    const held=waitForHeldSave(),suggestionsSave=suggestions.getByRole('button');
+    await suggestionsSave.focus();
+    await suggestionsSave.press('Enter');
+    await held;
+    assert.equal(await suggestionsSave.isDisabled(),true);
+    await tasks.focus();
+    assert.equal(await tasks.evaluate(el=>document.activeElement===el),true);
+    releaseHeldSave();
     await suggestions.getByText('Saved revision 2.',{exact:true}).waitFor();
+    assert.equal(await tasks.evaluate(el=>document.activeElement===el),true,'a deliberate sibling focus during Save is preserved');
     assert.equal((await read())[2].reason,'policy-unavailable');
     const published=await status();
     assert.deepEqual(published.purposes.wording,{available:false,reason:'policy-unavailable'});
@@ -219,6 +235,19 @@ INSERT INTO user VALUES('fiction',1);`);
     assert.equal(await page.getByRole('button',{name:'Save planning modules'}).isDisabled(),true);
     assert.equal(browserWrites,writesAfterConflict);
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,true);
+    // Revocation is strictly confined to this disposable native fixture. The
+    // separate read still works, but the genuine scoped Save denies the edit.
+    await DB.prepare("UPDATE operator_settings_scopes SET revoked_at=? WHERE subject=? AND action='settings.edit'").bind(Date.now(),OWNER).run();
+    await suggestions.locator('[name="ai.wording_enabled"]').selectOption('false');
+    const writesBeforeDenied=browserWrites;
+    await suggestionsSave.focus();
+    await suggestionsSave.press('Enter');
+    await suggestions.getByText('Save denied. Check your verification and permissions.',{exact:true}).waitFor();
+    assert.equal(await suggestionsSave.isEnabled(),true);
+    assert.equal(await suggestionsSave.evaluate(el=>document.activeElement===el),true,'keyboard Save retains position after retryable denial');
+    assert.equal(await suggestions.locator('[name="ai.wording_enabled"]').inputValue(),'false');
+    assert.equal(browserWrites,writesBeforeDenied+1);
+    assert.deepEqual((await status()).purposes.wording,{available:false,reason:'policy-unavailable'});
   }
 });
 
