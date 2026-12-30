@@ -39,3 +39,14 @@ test('no price, term, grace, refund, alias or renewal inferred from arbitrary un
  const x=project({...live,hostingDays:365,hostingMonths:12,graceDays:15,alias:'new-name',renewalAvailable:true,refund:'confirmed'},opts);
  assert.deepEqual(x,project(live,opts));
 });
+
+test('malformed pending receipt remains unavailable on unconfirmed refresh',()=>{
+ for(const pending of [undefined,{},[],{kind:'live',generation:1},{kind:'tombstone',generation:0},{kind:'unknown',generation:2}]){
+  const invalid={...live,pending};
+  assert.equal(project(invalid,opts).state,'unavailable');
+  assert.deepEqual(project(invalid,{...opts,uncertain:true}),{state:'unavailable',link:null,canCopy:false,canDownloadQr:false,hostingExpiresAt:null});
+ }
+ for(const pending of [null,{kind:'live',generation:2},{kind:'tombstone',generation:2}]){
+  assert.deepEqual(project({...live,pending},{...opts,uncertain:true}),{state:'last-known',link:origin+path,canCopy:false,canDownloadQr:false,hostingExpiresAt:null});
+ }
+});
