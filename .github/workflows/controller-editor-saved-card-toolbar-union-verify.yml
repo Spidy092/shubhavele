@@ -17,16 +17,16 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 5
+          fetch-depth: 7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Exact current union and verified fixtures
         run: |
-          test "$(git rev-parse HEAD^)" = 'a2ed8ebae9381ad798dcdf7e0ec461d705a7011c'
-          test "$(git rev-parse HEAD~3)" = '84a425fccea7d4e0fe9603c79fdc6bb30353f2b9'
-          test "$(git hash-object src/pages/app/index.astro)" = '4333ec142e6016ca2601f28ed7b7e242c3b13869'
+          test "$(git rev-parse HEAD^)" = '3aea2b26650c1090ffcf325a36a2ea0772462906'
+          test "$(git rev-parse HEAD~5)" = '84a425fccea7d4e0fe9603c79fdc6bb30353f2b9'
+          test "$(git hash-object src/pages/app/index.astro)" = '896a5dcc12b509e4e0dc27f3d9e7e94ce37894f2'
           test "$(git hash-object src/styles/save-date-account.css)" = 'ce9da46f24b8158883bc4d40900e92c007a97d37'
           test "$(git hash-object public/app/studio.js)" = '003f84882766033437b08cc8882ab4f44b4e4adf'
           test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
