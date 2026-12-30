@@ -1,0 +1,43 @@
+# NEVER MERGE. Exact final current #705 + toolbar union and exact blocked decorative fixture corrections.
+name: Controller final editor toolbar union native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-editor-toolbar-union-final-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact final candidate and current source
+        run: |
+          test "$(git rev-parse HEAD^)" = '302bebbba779152c437e6b7eebb847efcb356202'
+          test "$(git rev-parse HEAD~4)" = 'fb03c5a885aff9b315c3920dbf3f3c8d7a503f8f'
+          test "$(git hash-object src/pages/app/index.astro)" = '896a5dcc12b509e4e0dc27f3d9e7e94ce37894f2'
+          test "$(git hash-object src/styles/save-date-account.css)" = 'ce9da46f24b8158883bc4d40900e92c007a97d37'
+          test "$(git hash-object public/app/studio.js)" = '003f84882766033437b08cc8882ab4f44b4e4adf'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object tests/customer-editor-list-entry-actions.browser.mjs)" = 'a67e535d3f649ed8058b6d2ceac8a46d9110afe5'
+          test "$(git hash-object tests/save-date-account-collection-layout.browser.mjs)" = '2bc4c44dab16b18b4da1cf97e8f886691f54abe1'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run check
+      - run: npm run build
+      - name: Exact final native saved-card and editor toolbar workflows
+        run: node --test --test-concurrency=1 tests/save-date-account-collection-layout.browser.mjs tests/customer-editor-list-entry-actions.browser.mjs
