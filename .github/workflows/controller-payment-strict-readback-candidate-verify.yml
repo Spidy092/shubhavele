@@ -1,0 +1,44 @@
+# NEVER MERGE. Current ordinary fictional readback fixture.
+name: Controller current strict payment wording corrected native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-strict-payment-candidate-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current candidate and fixture pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'b02c247202591a48a76717a4e639f6468ce8bd77'
+          test "$(git hash-object public/app/studio.js)" = '69e9a678109c724a38a1d43dcf20951630c9bef7'
+          test "$(git hash-object tests/customer-payment-strict-readback.browser.mjs)" = '2137d1582e58b4fd2cca922a238c4137172b149f'
+          test "$(git hash-object public/app/customer-payment-presentation.js)" = 'e0da54a939d81dd9769a8fd12ef7f7bc4b6d9736'
+          test "$(git hash-object tests/customer-payment-presentation.test.mjs)" = '4e638aebb08d1cf14d700f00716965c35feadd54'
+          test "$(git hash-object tests/studio-return-publishing-shortcut.spec.ts)" = '753a1e0f8f12072f4363a45b5ce905f80c177e00'
+          test "$(git hash-object tests/customer-hosting-canonical-readback.browser.mjs)" = 'b3da4d79d8e4b81a2925d04e199282c06b233684'
+          test "$(git hash-object tests/customer-publication-status-readback.browser.mjs)" = '6aef569f36d70f18a081b5d2ae0398c517273ae2'
+          test "$(git hash-object workers/application/payments.mjs)" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-payment-presentation.test.mjs tests/customer-payment-strict-readback.browser.mjs
+      - run: node --test --test-concurrency=1 tests/customer-hosting-canonical-readback.browser.mjs tests/customer-publication-status-readback.browser.mjs tests/at-c05-owner-first-publish-retry.browser.mjs
+      - run: npx --no-install playwright test tests/studio-return-publishing-shortcut.spec.ts --project=chromium --workers=1
