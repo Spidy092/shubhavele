@@ -100,3 +100,19 @@ test('Canonical owner readback requires exact current returned tuple before adve
  t.diagnostic(JSON.stringify(observations));
  for(const {name,observed} of observations){assert.deepEqual(observed.links,[],name);assert.equal(observed.copy,0,name);assert.equal(observed.qr,0,name);assert.match(observed.status,/link is not confirmed/i,name);}
 });
+
+// Independent review residual: a failed refresh must not turn an invalid
+// previously withheld pending receipt into a last-known shareable URL.
+test('Malformed pending readback stays withheld after failed refresh',{timeout:90000},async t=>{
+ const f=await fixture(t),links=()=>f.page.locator('#publication-link a').evaluateAll(a=>a.map(x=>({label:x.textContent,href:x.getAttribute('href')})));
+ const copy=f.page.getByRole('button',{name:'Copy link'});
+ const read=async()=>({links:await links(),copy:await copy.count(),qr:await f.qr.count()});
+ f.patch({pending:{kind:'live',generation:1}});await f.checkAgain();const malformed=await read();
+ assert.deepEqual(malformed,{links:[],copy:0,qr:0});
+ f.fail(503);await f.checkAgain();const failed=await read();
+ f.fail(null);f.patch(null);await f.checkAgain();const restored=await read();assert.equal(restored.links[0].href,origin+guest[0]);assert.equal(restored.copy,1);assert.equal(restored.qr,1);
+ f.fail(503);await f.checkAgain();const known=await read();assert.equal(known.links[0].label,'Open last known guest link');assert.equal(known.links[0].href,origin+guest[0]);assert.equal(known.copy,0);assert.equal(known.qr,0);
+ assert.deepEqual(f.writes,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
+ t.diagnostic(JSON.stringify({malformed,failed,restored,known}));
+ assert.deepEqual(failed,malformed,'failed refresh cannot re-expose a never-confirmed link');
+});
