@@ -184,5 +184,34 @@ test('AT-E02 local stable owner QR and opaque guest identity across explicit tit
  const counts=await json(await app.fetch(origin+'/__fixture/evidence'),200);assert.equal(counts.creates,1);assert.equal(counts.confirmations,1);
  assert.deepEqual(writes.map(w=>[w.method,w.path]),[['PUT',api],['POST',api+'/publish']]);
  assert.equal(qrSocketReads,3);assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);
+ // REQ073: actual native owner requests withdrawal. The currently published
+ // snapshot remains visible until the queued tombstone is promoted. The UI
+ // may open the last currently live link for inspection, not offer copying.
+ const copy=ownerPage.locator('#publication-link').getByRole('button',{name:'Copy link',exact:true});
+ await expect(copy).toHaveCount(1);
+ const withdrawal=await post(api+'/unpublish',{idempotencyKey:'fixture-withdrawal-'+randomBytes(16).toString('hex')},cookie);
+ assert.equal(withdrawal.status,202,await withdrawal.clone().text());await withdrawal.body?.cancel();
+ const withdrawing=await publication();assert.equal(withdrawing.state,'live');assert.equal(withdrawing.liveGeneration,2);
+ assert.equal(withdrawing.pending.kind,'tombstone');assert.equal(withdrawing.pending.generation,3);assert.equal(withdrawing.publicPath,stablePath);
+ assert.equal((await qrResponse()).status,404,'existing native QR already denies pending withdrawal');
+ assert.equal(await seeGuest(titleB,titleA,dateB,dateA),newTag,'queued withdrawal does not yet change independent guest delivery');
+ await ownerPage.locator('#refresh-publication').click();
+ await expect(ownerPage.locator('#publication-status')).toContainText('take the invitation offline is pending');
+ await expect(copy).toHaveCount(0);
+ await expect(qr).toHaveCount(0);await expect(permanent).toHaveCount(0);
+ const viewOnly=ownerPage.getByRole('link',{name:'Open current guest link (view only)',exact:true});
+ await expect(viewOnly).toHaveAttribute('href',stableURL);
+ await expect(ownerPage.locator('#publication-link')).toContainText('Do not share this link while taking the invitation offline.');
+ await expect(ownerPage.locator('#publish')).toBeHidden();
+ await promote();const removed=await publication();assert.equal(removed.state,'unpublished');assert.equal(removed.liveGeneration,3);assert.equal(removed.publicPath,null);
+ assert.equal((await guest.fetch(stableURL)).status,404);assert.equal((await qrResponse()).status,404);
+ await ownerPage.locator('#refresh-publication').click();
+ await expect(ownerPage.locator('#publication-status')).toContainText('Your invitation is not public');
+ await expect(viewOnly).toHaveCount(0);await expect(copy).toHaveCount(0);await expect(qr).toHaveCount(0);
+ assert.deepEqual(await record(),renamed);assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders WHERE invitation_id=?').bind(created.id).first()).n,1);
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM entitlements WHERE invitation_id=?').bind(created.id).first()).n,1);
+ assert.deepEqual(writes.map(w=>[w.method,w.path]),[['PUT',api],['POST',api+'/publish']]);
+ assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);
+ t.diagnostic('REQ073 native pending tombstone: view-only, no Copy/QR, independent guest stays live until actual promotion; confirmed withdrawal hides link, one unchanged synthetic order/entitlement.');
  t.diagnostic('AT-E02 local partial: actual owner link SVG response decoded (file-click save not established) to the same opaque URL before and after title/date change and explicit republish; unsupported template switch denied unchanged; signed-out guest served old then new revision; one synthetic order, no duplicate payment.');
 });
