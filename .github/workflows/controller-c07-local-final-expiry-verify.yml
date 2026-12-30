@@ -24,7 +24,8 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD~1)" = '93e130101729155b2846d457f01253b603296731'
+          git merge-base --is-ancestor '93e130101729155b2846d457f01253b603296731' HEAD
+          test "$(git diff --name-only 93e130101729155b2846d457f01253b603296731 HEAD)" = '.github/workflows/controller-c07-local-final-expiry-verify.yml'
           test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
           test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
           test "$(git hash-object workers/delivery/index.mjs)" = '5b157d0d27932e8c76526d709330e6dba495c441'
