@@ -43,6 +43,24 @@ function selection(offerId,input){
  return {ok:true,...c,version,state:'published',fingerprint:JSON.stringify([c.action,c.expectedVersion,...termsKeys.map(k=>terms[k])]),
   values:[s.currency,s.sellingAmountPaisa,s.referenceAmountPaisa,s.hostingCalendarMonths,s.hostingStartBasis,1]};
 }
+const reconciliationUnavailable=Object.freeze({status:'unavailable'});
+const reconciliationConflict=reason=>Object.freeze({status:'conflict',reason});
+const reconciliationAbsent=Object.freeze({status:'not-recorded'});
+const valueColumns=['currency','selling_amount_paisa','reference_amount_paisa','hosting_calendar_months','hosting_start_basis','advertised_total_tax_inclusive'];
+// Durable reads must match one canonical immutable ledger record, including
+// its raw (not merely projected) command fingerprint and normalized columns.
+function validStoredRow(row,offerId){
+ if(!row||row.offer_id!==offerId||!operation(row.operation_id)||!Number.isSafeInteger(row.version)||row.version<1||typeof row.fingerprint!=='string')return false;
+ try{
+  const f=JSON.parse(row.fingerprint);
+  if(!Array.isArray(f)||!['publish','withdraw'].includes(f[0])||f.length!==(f[0]==='publish'?8:2))return false;
+  const command={action:f[0],expectedVersion:f[1],operationId:row.operation_id,
+   ...(f[0]==='publish'?{terms:Object.fromEntries(termsKeys.map((k,i)=>[k,f[i+2]]))}:{})};
+  const c=selection(offerId,command);
+  return c.ok&&c.version===row.version&&c.state===row.state&&c.fingerprint===row.fingerprint&&
+   valueColumns.every((k,i)=>row[k]===c.values[i]);
+ }catch{return false;}
+}
 function receipt(row,replayed){return Object.freeze({ok:true,receipt:Object.freeze({version:row.version,state:row.state,replayed})});}
 function projection(row,offerId){
  if(!row||row.offer_id!==offerId||row.state!=='published')return unavailable;
@@ -92,6 +110,37 @@ export function createLocalPublicOfferJournalStore(env){
     if(c.state==='withdrawn'&&head?.state!=='published')return fail('not_published');
     return fail('unavailable');
    }catch{return fail('unavailable');}
+  },
+  // Advisory reconciliation only. Unknown response cannot authorize a retry.
+  // A recorded historical operation is not evidence its version remains current.
+  async reconcile(offerId,command){
+   if(!gate(env)||!id(offerId)||typeof db.withSession!=='function')return reconciliationUnavailable;
+   try{
+    const c=selection(offerId,command);if(!c.ok)return reconciliationUnavailable;
+    const primary=db.withSession('first-primary');
+    // Read operation and head in the same native transaction, never use a
+    // prior cached receipt or fallback binding after a primary read failure.
+    const [op,current]=await primary.batch([
+     primary.prepare('SELECT '+columns+' FROM local_public_offer_journal WHERE offer_id=? AND operation_id=?').bind(offerId,c.operationId),
+     primary.prepare(latest).bind(offerId)]);
+    if(!op?.success||!current?.success||!Array.isArray(op.results)||!Array.isArray(current.results)||op.results.length>1||current.results.length>1)return reconciliationUnavailable;
+    const saved=op.results[0],head=current.results[0];
+    if((saved&&!validStoredRow(saved,offerId))||(head&&!validStoredRow(head,offerId)))return reconciliationUnavailable;
+    if(saved){
+     if(saved.operation_id!==c.operationId||!head||head.version<saved.version||
+      (head.version===saved.version&&(head.operation_id!==saved.operation_id||head.fingerprint!==saved.fingerprint))||
+      (head.version>saved.version&&head.operation_id===saved.operation_id))return reconciliationUnavailable;
+     if(saved.fingerprint!==c.fingerprint||saved.version!==c.version||saved.state!==c.state)return reconciliationConflict('operation_conflict');
+     return Object.freeze({status:'recorded',receipt:receipt(saved,true).receipt,current:head.version===saved.version});
+    }
+    if(head?.operation_id===c.operationId)return reconciliationUnavailable;
+    if((head?.version??0)!==c.expectedVersion)return reconciliationConflict('version_conflict');
+    if(c.state==='withdrawn'&&head?.state!=='published')return reconciliationConflict('not_published');
+    // Absent at this observation and compatible with the current CAS only.
+    // The caller must freshly revalidate authority and the actual apply still
+    // needs to win its independent CAS; this response grants neither.
+    return reconciliationAbsent;
+   }catch{return reconciliationUnavailable;}
   },
   async readCurrent(offerId){
    if(!gate(env)||!id(offerId))return unavailable;
