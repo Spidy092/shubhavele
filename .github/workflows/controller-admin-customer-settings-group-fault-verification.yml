@@ -1,0 +1,32 @@
+name: NEVER MERGE SA22 exact native browser verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-admin-customer-settings-group-fault-verification.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact candidate product and native fixtures
+        run: |
+          test "$(git hash-object workers/application/admin-customer-settings.mjs)" = 7fcf5b21cc4674d3fdd163f34cf53c5c6d686548
+          test "$(git hash-object workers/application/admin-settings-group-unavailable-view.mjs)" = 6c182afdb06b4dd225e9485c91126847d4c5c90b
+          test "$(git hash-object tests/admin-customer-settings-group-fault.browser.mjs)" = d7605dd32332e1fc722cb80ae31ea2108634d115
+          test "$(git hash-object tests/admin-preview-publishing-reference.browser.mjs)" = cace088c41fa8b826b324dada211e058638306ed
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - name: Locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Actual scoped native D1 and responsive mounted browser
+        run: node --test --test-concurrency=1 tests/admin-customer-settings-group-fault.browser.mjs
+      - name: Existing adjacent admin settings browser regression
+        run: node --test --test-concurrency=1 tests/admin-preview-publishing-reference.browser.mjs
