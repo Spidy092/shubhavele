@@ -1,0 +1,44 @@
+# NEVER MERGE. Exact current conflict overwrite focus causal baseline; fictional intercepted CAS only.
+name: Controller current Customer conflict overwrite focus baseline only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-overwrite-focus-baseline-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current baseline and historical fixture
+        run: |
+          test "$(git rev-parse HEAD^)" = '27a9fe1df77dc35338fb42dd6015d4bc86f4b0cc'
+          test "$(git rev-parse HEAD~2)" = '19367c3e68c305159dca156afffa13ecf537b4fd'
+          test "$(git hash-object public/app/studio.js)" = '885f9f762f4358983354a998e523853141410ff5'
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object tests/customer-conflict-overwrite-focus.spec.ts)" = 'a0efad67049d526406cf03a4559085029faa6866'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run build
+      - name: Actual current baseline, retain exact four-case browser result
+        run: |
+          set +e
+          ./node_modules/.bin/playwright test tests/customer-conflict-overwrite-focus.spec.ts --project=chromium --workers=1
+          code=$?
+          set -e
+          echo "Baseline exit: $code"
