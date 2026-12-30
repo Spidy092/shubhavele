@@ -593,6 +593,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    // Preserve the original unscoped DTO and recent-list contract for old clients.
    if(context===null){
     const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
+    if(list?.success!==true||!Array.isArray(list.results))fail(503,'temporary_failure');
     return asJSON({invitations:list.results.map(invitationDTO)});
    }
    // Scoped clients can continue the existing recency order, even when multiple
@@ -608,6 +609,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     args.push(timestamp,timestamp,cursor[2]);
    }
    const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=?'+limitClause+' ORDER BY updated_at DESC,id DESC LIMIT 101',...args).all();
+   if(list?.success!==true||!Array.isArray(list.results))fail(503,'temporary_failure');
    const page=list.results.slice(0,100),last=page[page.length-1];
    const nextCursor=list.results.length>100?String(last.updated_at)+':'+last.id:null;
    return asJSON({ownerId:owner,invitations:page.map(invitationDTO),pageCursor:before,nextCursor});
