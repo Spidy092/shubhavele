@@ -60,10 +60,15 @@ function terms(p){
 }
 // A missing optional migration is not a zoned capability. When explicitly
 // enabled, fail unavailable rather than silently falling back to UTC writes.
+async function verifyEmptySchemaProbe(env,sql){
+ try{
+  const r=await stmt(env,sql).all();
+  if(r?.success!==true||!Array.isArray(r.results)||r.results.length!==0)fail(503,'registration_draft_storage_unavailable');
+ }catch{fail(503,'registration_draft_storage_unavailable');}
+}
 async function deadlineZoneAvailable(env){
  if(env.EVENT_REGISTRATION_DEADLINE_ZONE_LOCAL!=='true')return false;
- try{await stmt(env,'SELECT deadline_zone_contract,deadline_local_datetime,deadline_time_zone,deadline_offset_minutes FROM event_registration_offer_draft_versions LIMIT 0').all();}
- catch{fail(503,'registration_draft_storage_unavailable');}
+ await verifyEmptySchemaProbe(env,'SELECT deadline_zone_contract,deadline_local_datetime,deadline_time_zone,deadline_offset_minutes FROM event_registration_offer_draft_versions LIMIT 0');
  return true;
 }
 const zoneKeys=['contract','localDateTime','timeZone','offsetMinutes','registrationDeadlineMs'];
@@ -102,8 +107,7 @@ function validateDraft(p,o,now){
 export async function readEventRegistrationDraftCapabilities(env,o){
  requireScope(env,o,{needsEvent:false});await enforce(env,o);
  const p=await policy(o);
- try{await stmt(env,'SELECT invitation_id,owner_id,event_key,version,config_ref FROM event_registration_offer_draft_versions LIMIT 0').all();}
- catch{fail(503,'registration_draft_storage_unavailable');}
+ await verifyEmptySchemaProbe(env,'SELECT invitation_id,owner_id,event_key,version,config_ref FROM event_registration_offer_draft_versions LIMIT 0');
  const zoned=await deadlineZoneAvailable(env);await enforce(env,o);
  return {available:true,state:'draft-disabled',registrationEnabled:false,configRef:p.configRef,limits:terms(p),...(zoned?{deadlineZoneAvailable:true}:{})};
 }
