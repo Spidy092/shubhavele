@@ -1,0 +1,63 @@
+# NEVER MERGE. Exact fixture-only native baseline and candidate.
+name: NEVER MERGE current saved-card layout
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-current-saved-date-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-saved-date-saved-first-corrected-20261230' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [baseline, candidate]
+    env:
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and fixture pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'dd3d25870cffa5ed7786d04023ece5d15c2eb94b'
+          test "$(git rev-parse HEAD^^^)" = '19367c3e68c305159dca156afffa13ecf537b4fd'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-current-saved-date-verify.yml'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object src/pages/app/index.astro)" = '5100c4b94f002e346d30b82ac8b622d342a31861'
+          test "$(git hash-object src/styles/save-date-account.css)" = 'ce9da46f24b8158883bc4d40900e92c007a97d37'
+          test "$(git hash-object tests/save-date-account-collection-layout.browser.mjs)" = 'dbae1d20349aa5d0c1d65d22cba47b4fcc5d76c5'
+      - name: Baseline two exact source preimages only
+        if: matrix.case == 'baseline'
+        run: |
+          git checkout '19367c3e68c305159dca156afffa13ecf537b4fd' -- src/pages/app/index.astro src/styles/save-date-account.css
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object src/styles/save-date-account.css)" = 'bec180e153bc2068fa8460a5449b67ad6e5ad1f9'
+      - name: Locked deps and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual compile
+        run: npm run build
+      - name: Native baseline expected saved-before-design failure
+        if: matrix.case == 'baseline'
+        run: |
+          set +e
+          node --test --test-concurrency=1 tests/save-date-account-collection-layout.browser.mjs > /tmp/saved-cards-test.log 2>&1
+          code=$?
+          cat /tmp/saved-cards-test.log
+          test "$code" -ne 0 || exit 1
+          grep -q 'ordinary.compareDocumentPosition(saved)' /tmp/saved-cards-test.log
+      - name: Actual native saved-card collection layout, no browser writes
+        if: matrix.case == 'candidate'
+        run: node --test --test-concurrency=1 tests/save-date-account-collection-layout.browser.mjs
