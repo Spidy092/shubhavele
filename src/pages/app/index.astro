@@ -10,7 +10,7 @@ import '../../styles/customer-workspace.css';
 import '../../styles/customer-dashboard.css';
 import '../../styles/customer-account.css';
 import { GUEST_DRAFT_ENTRY_URL, publicStudioEntry } from '../../studio/guest-entry.mjs';
-import { MAX_CEREMONIES } from '../../../workers/shared/invitations.mjs';
+import { MAX_CEREMONIES, ORDINARY_NAADU_V1_CAPABILITY } from '../../../workers/shared/invitations.mjs';
 import { printableLocalBuild } from '../../printable/normal-entry-contract.mjs';
 const publicBuild = resolvePublicBuild(process.env);
 const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
@@ -278,7 +278,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
         </aside>
 
-        <section id="editor" class="studio-editor" aria-labelledby="editor-title" hidden>
+        <section id="editor" class="studio-editor" aria-labelledby="editor-title" data-naadu-v1-capability={JSON.stringify(ORDINARY_NAADU_V1_CAPABILITY)} hidden>
           <section class="studio-card customer-compose">
             <div class="studio-row studio-editor-heading">
               <div><p class="eyebrow" id="chosen-template">Your design</p><h2 id="editor-title" tabindex="-1">Edit invitation</h2></div>
