@@ -72,6 +72,9 @@ test('AT-A08 untouched Naadu fictional demo cannot substitute sample details int
  const ownerPage=await ownerContext.newPage();ownerPage.on('pageerror',e=>pageErrors.push(e.message));const dist=resolve(root,'dist');
  await ownerContext.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
+  // Exact compiled demo CTA intentionally targets the canonical apex. Map
+  // this one known navigation to the isolated local fixture, never fetch production.
+  if(req.isNavigationRequest()&&req.method()==='GET'&&u.href==='https://shubhavele.life/app/?template=naadu')return route.fulfill({status:302,headers:{location:origin+'/app/?template=naadu'}});
   // Block all external network, images and audio; only text and local controls exercised.
   if(u.origin!==origin||['image','media'].includes(req.resourceType())||/\.(?:mp3|wav|ogg|m4a)$/i.test(u.pathname))return route.abort();
   if(u.pathname.startsWith('/api/')){
@@ -90,8 +93,8 @@ test('AT-A08 untouched Naadu fictional demo cannot substitute sample details int
  const sample=['Anand Menon','Divya Pillai','AnandWedsDivya','Vellavoor','2027-01-23','Menon Family Home','The tea shop, where it began'];
  const demo=await ownerPage.goto(origin+'/invitations/naadu/');assert.equal(demo.status(),200);
  const releasedDemo=await demo.text();for(const value of sample)assert.ok(releasedDemo.includes(value),'expected sample in original demo: '+value);
- const openStudio=ownerPage.getByRole('link',{name:'Customize Naadu',exact:true});await expect(openStudio).toHaveAttribute('href','/app/?template=naadu');await openStudio.click();
- await expect(ownerPage).toHaveURL(origin+'/app/?template=naadu');await expect(ownerPage.getByRole('heading',{name:'Start your invitation'})).toBeVisible();
+ const openStudio=ownerPage.getByRole('link',{name:'Customize Naadu',exact:true});await expect(openStudio).toHaveAttribute('href','https://shubhavele.life/app/?template=naadu');await openStudio.click();
+ await expect(ownerPage).toHaveURL(origin+'/app/?template=naadu');await expect(ownerPage.getByRole('heading',{name:'Create your invitation'})).toBeVisible();
  const title=ownerPage.locator('#guest-title'),names=ownerPage.locator('#guest-celebrants'),claim=ownerPage.locator('#guest-claim');
  await expect(title).toHaveValue('');await expect(names).toHaveValue('');await expect(claim).toBeVisible();await expect(claim).toBeDisabled();
  await ownerPage.getByRole('button',{name:'Preview invitation'}).click();const preview=ownerPage.frameLocator('#guest-preview');
