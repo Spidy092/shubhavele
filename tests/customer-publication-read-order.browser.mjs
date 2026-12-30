@@ -78,17 +78,18 @@ test('same selected invitation: older automatic live receipt cannot overwrite la
   f.setLatest(1,withdrawal(1));
   const newer=f.page.waitForResponse(r=>new URL(r.url()).pathname===pub(1)&&r.request().method()==='GET');
   await f.check.click();assert.equal((await newer).status(),200);
-  await expect(f.current).toHaveAttribute('href',origin+guest(1));
+  const withdrawalView=f.page.getByRole('link',{name:'Open current guest link (view only)',exact:true});
+  await expect(withdrawalView).toHaveAttribute('href',origin+guest(1));
   await expect(f.status).toHaveText('Your request to take the invitation offline is pending.');
-  await expect(f.qr).toBeHidden();await expect(f.republish).toBeHidden();
-  const currentSharingPresentation={link:await f.current.isVisible(),copy:await f.copy.isVisible()};
+  await expect(f.current).toBeHidden();await expect(f.copy).toBeHidden();await expect(f.qr).toBeHidden();await expect(f.republish).toBeHidden();
+  const currentSharingPresentation={link:await withdrawalView.isVisible(),copy:await f.copy.isVisible()};
   assert.deepEqual(f.reads.filter(r=>r.i===1).map(r=>r.receipt),['held','tombstone']);
   await f.release(h);
-  t.diagnostic(JSON.stringify({afterOldReceipt:{status:await f.status.textContent(),link:await f.current.isVisible(),copy:await f.copy.isVisible(),qr:await f.qr.isVisible(),republish:await f.republish.isVisible()},reads:f.reads}));
+  t.diagnostic(JSON.stringify({afterOldReceipt:{status:await f.status.textContent(),link:await withdrawalView.isVisible(),copy:await f.copy.isVisible(),qr:await f.qr.isVisible(),republish:await f.republish.isVisible()},reads:f.reads}));
   f.audit();
-  await expect(f.title).toHaveValue(titles[1]);await expect(f.current).toHaveAttribute('href',origin+guest(1));await expect(f.status).toHaveText('Your request to take the invitation offline is pending.');
-  assert.deepEqual({link:await f.current.isVisible(),copy:await f.copy.isVisible()},currentSharingPresentation);
-  await expect(f.qr).toBeHidden();await expect(f.republish).toBeHidden();
+  await expect(f.title).toHaveValue(titles[1]);await expect(withdrawalView).toHaveAttribute('href',origin+guest(1));await expect(f.status).toHaveText('Your request to take the invitation offline is pending.');
+  assert.deepEqual({link:await withdrawalView.isVisible(),copy:await f.copy.isVisible()},currentSharingPresentation);
+  await expect(f.current).toBeHidden();await expect(f.copy).toBeHidden();await expect(f.qr).toBeHidden();await expect(f.republish).toBeHidden();
   f.audit();
 });
 
