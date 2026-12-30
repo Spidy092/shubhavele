@@ -202,7 +202,7 @@ test('authorized local withdrawal preserves a recorded first success and recover
   const replay=await f.call('/withdraw',payload(s,deny));assert.deepEqual(replay,withdrew);
   assert.deepEqual(await f.record(s.invitationId),recorded);assert.deepEqual(await f.snapshot(live(id)),oldDenial);
   assert.equal((await f.call('/promote',payload(s,b),409)).error,'rehearsal-withdrawn-or-pending');
-  assert.equal(await f.guestRead(id,404),'guest remains withdrawn regardless of term state');
+  assert.equal(await f.guestRead(id,404),'Invitation not found.','guest remains withdrawn regardless of term state');
  }
 });
 
