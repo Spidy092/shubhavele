@@ -1,0 +1,44 @@
+name: NEVER MERGE exact ordinary Naadu V1 shared capability
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-naadu-v1-capability-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact candidate source and tests
+        run: |
+          test "$(git hash-object workers/shared/invitations.mjs)" = 5792b5e2e8db2316b62adc6275d9f4f37c23643d
+          test "$(git hash-object workers/application/index.mjs)" = fe1ccc0d61c797f852549825205c352884bea6f0
+          test "$(git hash-object src/pages/app/index.astro)" = 110aa0e41055351b779269e97169d194635f5d1f
+          test "$(git hash-object public/app/studio.js)" = 746db57f749ee973e548c2729cf17346d7732268
+          test "$(git hash-object tests/customer-naadu-capability-joined.browser.mjs)" = c876a7eb5c2c4d4ab5693fcb588931209aac7527
+          test "$(git hash-object tests/customer-invitations.test.mjs)" = 79c1a28291978a78943a9984babc7fa78d576d41
+          test "$(git hash-object tests/template-version.test.mjs)" = 37bd9754a1da65b4f4286933ae35e511840f60d1
+          test "$(git hash-object workers/application/template-version.mjs)" = 8b2ed276fa12655716c51bc10c8b090ab9a15e8f
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - name: Locked dependencies Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Existing canonical validation and version tests
+        run: node --test --test-concurrency=1 tests/customer-invitations.test.mjs tests/template-version.test.mjs
+      - name: Actual full current check and build
+        run: |
+          npm run check
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Actual modern and legacy owner capability joined workflow
+        run: node --test --test-concurrency=1 tests/customer-naadu-capability-joined.browser.mjs
