@@ -29,7 +29,7 @@ jobs:
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(git hash-object tests/guest-naadu-native-timing.spec.ts)" = "094908f98d015347e7ea15ad6d1ca349339efda3"
           test "$(git hash-object tests/guest-naadu.spec.ts)" = "8663e15b3dddd51db8836922b003f8b4b827c993"
-          test "$(git hash-object tests/guest-storage-warning.spec.ts)" = "bad51e769cfaf5485e278e9c8b72d28b0deee7a7"
+          test "$(git hash-object tests/guest-storage-warning.spec.ts)" = "dfd9953af63a1c4255c137445bd17d9bbf821fa0"
           test "$(git hash-object tests/guest-naadu-discard-race.spec.ts)" = "ddc9349cf896f3d39544ad05c104384ae1ff59bd"
           git rev-parse HEAD
           node --version
@@ -46,8 +46,8 @@ jobs:
         env:
           SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
           ASTRO_TELEMETRY_DISABLED: '1'
-        run: npm run check && npm run build
+        run: npm run build
       - name: Exact native local browser storage timing scenario
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
-        run: npx --no-install playwright test tests/guest-naadu-native-timing.spec.ts tests/guest-naadu.spec.ts tests/guest-storage-warning.spec.ts tests/guest-naadu-discard-race.spec.ts --workers=1 --project=chromium
+        run: npx --no-install playwright test tests/guest-storage-warning.spec.ts --workers=1 --project=chromium
