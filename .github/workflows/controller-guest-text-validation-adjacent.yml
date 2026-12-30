@@ -1,0 +1,53 @@
+name: Guest text adjacent native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-guest-text-adjacent-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout source
+        run: |
+          test "$(git rev-parse HEAD^)" = 'fa83313bc8b449c5f3aa09ab9cb5d041da54498f'
+          test "$(git rev-parse HEAD^^)" = '772fed8cd22466b7cfa5bf527d57f5226d59c1f0'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-guest-text-validation-adjacent.yml'
+          test "$(git hash-object src/studio/guest-naadu.js)" = '597e52cf325d82486c687a1bb4355db80eec180e'
+          test "$(git hash-object tests/guest-naadu-text-validation-feedback.browser.mjs)" = '20e931969fcbc5fd2c85bae95935d70bfe6f9e8f'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object public/app/studio.js)" = '96bec412be5375b12442c0e011708e6ad7e328d8'
+          test "$(git hash-object src/studio/local-guest-images.mjs)" = '6e3d134983bb9af4dda0c1ea66857c99261613b0'
+          test "$(git hash-object src/studio/guest-entry.mjs)" = '9c4564e2581ed49c5ea91bc86e2de43d0acfc627'
+          test "$(git hash-object public/app/studio.css)" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object src/styles/base.css)" = '0228bc08dac816f411647b1baca6d06ed8de6bf1'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object playwright.config.ts)" = '0d5394a7442b01760940aba577f3abc80e46787b'
+          test "$(git hash-object tests/guest-naadu-semantic-timing.browser.mjs)" = '9989d139ef7984834edc50e99cab87efc5dcbd42'
+          test "$(git hash-object tests/guest-naadu-native-timing.spec.ts)" = '094908f98d015347e7ea15ad6d1ca349339efda3'
+          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = 'c1806019db2d5ed022b3b8f7ff4cd57f73c4ea1c'
+          test "$(git hash-object tests/guest-naadu-discard-race.spec.ts)" = 'ddc9349cf896f3d39544ad05c104384ae1ff59bd'
+      - name: Locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Build ordinary static fixture
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Only adjacent existing native timing receipt and discard
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: ./node_modules/.bin/playwright test --project=chromium tests/guest-naadu-native-timing.spec.ts tests/guest-naadu-valid-save-receipt.spec.ts tests/guest-naadu-discard-race.spec.ts
