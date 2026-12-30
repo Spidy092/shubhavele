@@ -287,7 +287,11 @@ async function readMedia(env,request,invitation,id){
  if(!row)return missing();
  // Protected endpoints ignore conditional and Range headers, and never emit 304.
  const object=request.method==='HEAD'?await env.DRAFTS.head(row.storage_key):await env.DRAFTS.get(row.storage_key);
- if(!object)return missing();
+ // As with checkout/publication, the owned row must agree with the stored object.
+ if(!object||object.size!==row.bytes||object.customMetadata?.sha256!==row.sha256){
+  await object?.body?.cancel().catch(()=>{});
+  return missing();
+ }
  return new Response(request.method==='HEAD'?null:object.body,{headers:{...headers,'Content-Type':row.mime,'Content-Length':String(row.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});
 }
 async function storeMedia(env,request,row){
