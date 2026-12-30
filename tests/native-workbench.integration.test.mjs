@@ -57,7 +57,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   const table=kind==='support'?'native_support_case_grants':'native_template_candidate_grants',key=kind==='support'?'case_id':'candidate_id';
   await DB.prepare('INSERT INTO '+table+'(id,'+key+',subject,action,epoch,granted_by,authority_ref,issued_ms,expires_ms) VALUES(?,?,?,?,?,?,?,?,?)').bind(id+'-'+action,id,owner,action,epoch,'fixture-grantor','fixture-authority',opts.issued??Date.now()-1000,Date.now()+240000).run();
  };
- for(const [id,cat,studio] of [['case-a','wrong-match','studio-fixture'],['case-read-only','orders',null],['case-unassigned','access',null],['case-write-only','orders',null]]){
+ for(const [id,cat,studio] of [['case-a','wrong-match','studio-fixture'],['case-read-only','orders',null],['case-unassigned','access',null],['case-write-only','orders',null],['case-recovery','orders',null],['case-recovery-write-only','orders',null]]){
   await DB.prepare('INSERT INTO native_support_cases(id,category,target_ref,accountable_studio_ref,authority_ref,opened_ms) VALUES(?,?,?,?,?,?)').bind(id,cat,'target-'+id,studio,'authority-ref',Date.now()).run();
  }
  for(const id of ['candidate-a','candidate-unassigned','candidate-write-only','candidate-release-history'])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
@@ -71,7 +71,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
  const en=await a.auth('two-factor/enable',{password,enrollmentKey:setup});assert.equal(en.status,200);
  const otp=createOTP(base32.decode(new URL(en.data.totpURI).searchParams.get('secret')));
  assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
- await grant('support','case-a','case.read');await grant('support','case-a','case.transition');await grant('support','case-read-only','case.read');
+ await grant('support','case-a','case.read');await grant('support','case-a','case.transition');await grant('support','case-read-only','case.read');await grant('support','case-recovery','case.read');await grant('support','case-recovery','case.transition');await grant('support','case-recovery-write-only','case.transition');
  await grant('template','candidate-a','template.read');await grant('template','candidate-a','template.review.request');for(const action of ['template.read','template.review.request','template.review','template.release.request'])await grant('template','candidate-release-history',action);await grant('template','candidate-write-only','template.review.request');await grant('support','case-write-only','case.transition');
  await DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,'pricing.read','fictional-grantor',?)").bind(owner,Date.now()).run();
  await a.auth('sign-out',{});a.jar.clear();assert.equal((await login(a,owner)).data.twoFactorRedirect,true);assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
@@ -114,6 +114,48 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.deepEqual(await stats(),[before[0]+2,before[1]+1,before[2]]);
    const staleForm=await writeForm(1);assert.equal(staleForm.status,403);assert.doesNotMatch(await staleForm.text(),/Recorded revision/);
    assert.deepEqual(await stats(),[before[0]+2,before[1]+1,before[2]]);
+ });
+
+ await t.test('unconfirmed support transition keeps the exact submitted reference, never a success receipt or read grant',async()=>{
+  const transitionCount=async id=>(await DB.prepare("SELECT COUNT(*) n FROM native_support_case_events WHERE case_id=? AND action='case.transition'").bind(id).first()).n;
+  for(const [id,canRead] of [['case-recovery',true],['case-recovery-write-only',false]]){
+   let lost=0;
+   // Native D1 commits the exact selected fictional transition, then the
+   // test loses only that response before the actual handler can render it.
+   const faultyDB=new Proxy(DB,{get(target,key){
+    const original=Reflect.get(target,key,target);
+    if(key!=='prepare')return typeof original==='function'?original.bind(target):original;
+    return sql=>{
+     const stmt=original.call(target,sql);
+     if(!sql.includes('INSERT INTO native_support_case_events'))return stmt;
+     return {bind(...args){
+      const bound=stmt.bind(...args);
+      if(args[0]!==id||args[2]!=='case.transition')return bound;
+      return {async first(){
+       const recorded=await bound.first();assert.ok(recorded);lost++;
+       throw Error('fictional committed receipt lost');
+      }};
+     }};
+    };
+   }});
+   const opts={method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id,expectedRevision:'0',state:'review',reason:'review_started'}).toString()};
+   assert.equal(await transitionCount(id),0);
+   const result=await a.send('/admin/support/record',opts,{...env,DB:faultyDB});
+   assert.equal(result.status,503);
+   const markup=await result.text();
+   assert.equal(lost,1);assert.equal(await transitionCount(id),1);
+   assert.match(markup,new RegExp('href="/admin/support/\\?case='+id+'"'));
+   assert.match(markup,/separate read permission required/);
+   assert.doesNotMatch(markup,/Recorded revision|Workflow step recorded|target-|fixture-native-owner|authority-ref|review_started/);
+   const reopened=await a.send('/admin/support/?case='+id);
+   assert.equal(reopened.status,canRead?200:403);
+   const reopenedHtml=await reopened.text();
+   if(canRead)assert.match(reopenedHtml,/review · revision 1/);
+   else assert.doesNotMatch(reopenedHtml,/target-|Recorded details/);
+   const stale=await a.send('/admin/support/record',opts);
+   assert.equal(stale.status,403);assert.doesNotMatch(await stale.text(),/Open latest assigned case|Recorded revision/);
+   assert.equal(await transitionCount(id),1,'unconfirmed receipt and re-open never duplicate transition');
+  }
  });
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
