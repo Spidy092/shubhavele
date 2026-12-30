@@ -84,7 +84,7 @@ function start(){
   });
   window.addEventListener('pagehide',clearLocalPhotos);
   let storage, view=null, draft=empty(), busy=false, discarding=false, unsaved=false, conflict=false, locked=false, saved='', sequence=Promise.resolve();
-  let latestLocalSave=0;
+  let latestLocalSave=0,latestLocalRejection=0;
   let pendingMasked=false,sessionSuspended=false,sessionProbe=0;
   try{storage=window.localStorage;storage.getItem(key);if(!navigator.locks?.request)storage=null;}catch{storage=null;}
   const panelOwner=()=>root.dataset.sessionState==='verified'&&(root.dataset.accountId||'')||'';
@@ -364,6 +364,17 @@ function start(){
       controls();return;
     }
     const captured=structuredClone(draft), receipt=++latestLocalSave;
+    // Known canonical field errors belong to the current form, not to an
+    // earlier storage transaction. Diagnose before waiting on the Web Lock.
+    // The existing queued canonical check remains authoritative for writes.
+    let valid=false,issues=null;
+    try{clean(captured);valid=true;}catch{try{issues=semanticIssues(captured);}catch{/* existing queued generic failure */}}
+    if(issues?.size){
+      latestLocalRejection=receipt;unsaved=true;
+      applySemantic(issues);note('Latest changes not saved');reportSemantic(issues,'');controls();return;
+    }
+    latestLocalRejection=0;
+    if(valid){applySemantic(new Map());clearSemanticAlert();}
     // Only the exact newest queued snapshot can acknowledge current edits.
     unsaved=true;note('Saving on this device…');controls();
     sequence=sequence.then(async()=>{
@@ -383,13 +394,16 @@ function start(){
         if(holdIncompleteTiming())return;
         if(receipt!==latestLocalSave){
           unsaved=true;
-          if(!discarding)note('Saving on this device…');
+          if(!discarding&&latestLocalRejection!==latestLocalSave)note('Saving on this device…');
         }else{
           unsaved=false;
           if(!discarding)note('Saved on this device');
           alert();
         }
       }catch(e){
+        // Keep a current field rejection actionable across an older local
+        // non-concurrent failure. Genuine storage conflicts still lock editing.
+        if(receipt!==latestLocalSave&&latestLocalRejection===latestLocalSave&&e.message!=='concurrent'){controls();return;}
         if(semantic?.size){
           if(holdIncompleteTiming())return;
           if(receipt!==latestLocalSave){controls();return;}
