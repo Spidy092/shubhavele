@@ -20,8 +20,17 @@ jobs:
           node-version: '24.24.0'
       - name: Exact review source
         run: |
-          test "$(git rev-parse HEAD^)" = 'f69a6290db7dc15f0d9ff7de7994f3b7846f0bd7'
-          test "$(git hash-object tests/public-sample-four-leaf-port.browser.mjs)" = '10bcedc85770b621b421a666ce1ae563b46885c9'
+          test "$(git hash-object src/templates/deepa-muhurtham/Invitation.astro)" = '4d93d341105a48d1119325956cbdbb121123efd4'
+          test "$(git hash-object src/templates/kankotri/Invitation.astro)" = 'eb4c06888b7d1b5ba1f4f7c87f3c2407f18a2a6e'
+          test "$(git hash-object src/templates/bengaluru-in-bloom/Invitation.astro)" = '7b9e1e9380f500325a4b559decd81383c383b16c'
+          test "$(git hash-object src/templates/thiruvathira/Invitation.astro)" = '4b293128053584ea123a9c2cfdc283121dfae092'
+          test "$(git hash-object src/components/PublicInvitationSamplePreview.astro)" = 'c660c66461c1e0a0be74e87e927e010ae0dbc3dc'
+          test "$(git hash-object src/lib/public-invitation-sample-preview.mjs)" = 'f1c20e936431235d423c49d6ddba8414b198ff63'
+          test "$(git hash-object src/lib/public-invitation-readiness.mjs)" = '7816bcebc5c827746ace4d7775ff112388fd5997'
+          test "$(git hash-object src/styles/public-invitation-sample-preview.css)" = '35b4a6a6a38492349628f9c062830c2d79f80405'
+          test "$(git hash-object src/templates/shared/details.ts)" = 'cec054956ae699e6af4132bbe18888ea28878bd5'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/public-sample-four-leaf-port.browser.mjs)" = '0a3e5952e26125b06873adb52db981e7072fcc99'
           git rev-parse HEAD
           node --version
       - name: Existing locked dependencies and pinned Chromium
