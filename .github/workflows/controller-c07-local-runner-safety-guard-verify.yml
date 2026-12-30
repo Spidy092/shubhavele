@@ -1,0 +1,41 @@
+# NEVER MERGE: initial calendar carrier feasibility, not production.
+name: Controller C07 actual local runner guard native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-runner-safety-guard-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact unchanged shared pure calendar and existing delivery source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor '7334386ca67f61addc8a10c673c83f795c1867b7' HEAD
+          test "$(git diff --name-only 7334386ca67f61addc8a10c673c83f795c1867b7 HEAD)" = '.github/workflows/controller-c07-local-runner-safety-guard-verify.yml'
+          test "$(git hash-object workers/application/publication.mjs)" = '297f78a7613c59df72f2474814bd151565725cfe'
+          test "$(git hash-object workers/application/payments.mjs)" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.mjs)" = 'd2a97cc0a587cf1806d7e7707109e6a11bd4f71a'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.sql)" = '60de610b0fc852b8b71ccf374b14094f4f9b5653'
+          test "$(git hash-object tests/publication-local-calendar-runner-guard.workerd.test.mjs)" = '82c71710703e7b83105ee691381e274832e11ba1'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Only new native carrier and fail-closed guest scenarios
+        run: |
+          node --test --test-concurrency=1 tests/publication-local-calendar-runner-guard.workerd.test.mjs
