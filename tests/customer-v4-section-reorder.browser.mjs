@@ -24,7 +24,8 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
   INVITATION_NAVIGATION_RELEASE:JSON.stringify({version:4,approvalRef:'fixture-reviewed',effectiveAt:1,templates:['classic-ivory']}),
   ...(publish?{CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'local-checkout-fixture',CASHFREE_CLIENT_SECRET:'local-checkout-fixture-secret',PAYMENT_PRICE_PAISA:'12345',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',TEST_GATEWAY_ORIGIN:'https://gateway.fixture.invalid'}:{})
  };
- const {outputFiles}=await build({...(publish?{stdin:{contents:`import app from './workers/application/index.mjs';import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';export default checkoutFixture(app);`,resolveDir:root}}:{entryPoints:[resolve(root,'workers/application/index.mjs')]}),bundle:true,write:false,
+ const {outputFiles}=await build({...(publish?{stdin:{contents:`import app from './workers/application/index.mjs';import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';const fixture=checkoutFixture(app);
+ export default {async fetch(req,env,ctx){if(new URL(req.url).pathname==='/__fixture/pay-owned-local-order'&&req.method==='POST'){const {session}=await req.json();return fixture.fetch(new Request(env.TEST_GATEWAY_ORIGIN+'/__fixture/pay',{method:'POST',headers:{origin:env.TEST_GATEWAY_ORIGIN},body:new URLSearchParams({session})}),env,ctx);}return fixture.fetch(req,env,ctx);}};`,resolveDir:root}}:{entryPoints:[resolve(root,'workers/application/index.mjs')]}),bundle:true,write:false,
   platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const outbound=[];
  const runtime=new Miniflare(convertV4MiniflareOptions({workers:[
@@ -66,7 +67,7 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
  if(publish){
   guest=await runtime.getWorker('guest-fixture');
   const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
-  const confirmed=await app.fetch(bindings.TEST_GATEWAY_ORIGIN+'/__fixture/pay',{method:'POST',headers:{origin:bindings.TEST_GATEWAY_ORIGIN},body:new URLSearchParams({session:order.paymentSessionId}),redirect:'manual'});
+  const confirmed=await post('/__fixture/pay-owned-local-order',{session:order.paymentSessionId});
   assert.equal(confirmed.status,303);await confirmed.body?.cancel();
   assert.equal((await json(await post('/api/orders/'+order.orderId,{},cookie),200)).entitled,true);
   await promote();
