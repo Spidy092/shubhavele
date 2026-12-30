@@ -1,0 +1,50 @@
+name: Controller guest local valid save receipt native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-guest-valid-save-receipt-baseline-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object src/studio/guest-naadu.js)" = "5a423c7f8ed2014b7de0097847c54645a93cca69"
+          test "$(git hash-object src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git hash-object playwright.config.ts)" = "0d5394a7442b01760940aba577f3abc80e46787b"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = "f990ba1a8df6766f5261ebc81d7616b067c2b223"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build local ordinary static fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Exact native local browser storage timing scenario
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npx --no-install playwright test tests/guest-naadu-valid-save-receipt.spec.ts --workers=1 --project=chromium
