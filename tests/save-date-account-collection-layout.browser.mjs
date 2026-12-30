@@ -95,7 +95,7 @@ test('actual native owned Saved Cards precede design choices with readable respo
  // The ordinary Customer carousel also attempts decorative same-origin art.
  // Record exact catalogue metadata paths, not an /art/ prefix, and keep all
  // images blocked. No asset bytes are read or forwarded by this fixture.
- const decoration=new Set(['/brand/logo-transparent.webp','/brand/brand-symbol.webp']);
+ const decoration=new Set(['/brand/logo-transparent.webp','/brand/brand-symbol.webp','/brand/favicon-32.png']);
  const catalogue=resolve(root,'src/templates');
  for(const entry of await readdir(catalogue,{withFileTypes:true})){
   if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews'||entry.name==='review')continue; // shared, previews and review are not direct catalogue demo folders.
