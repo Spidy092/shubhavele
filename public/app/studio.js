@@ -2691,9 +2691,14 @@ function renderPublication() {
   showPaymentState(matches ? state.order : null);
   renderPublicationCorrection();
 }
+// Readback results are ordered by initiation, not network completion. An
+// accepted status or an explicit uncertainty hold supersedes outstanding reads.
+let publicationReadRequest = 0;
+const obsoletePublicationRead = Symbol('obsolete publication read');
 function acceptPublicationStatus(data) {
   const latest = unwrap(data, 'publication');
   if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
+  publicationReadRequest++;
   state.publication = latest;
   state.publicationUncertain = false;
   renderPublication();
@@ -2701,6 +2706,7 @@ function acceptPublicationStatus(data) {
 }
 function holdUnconfirmedPublication() {
   const focus = document.activeElement;
+  publicationReadRequest++;
   state.publicationUncertain = true;
   renderPublication();
   if (focus === $('publish') || focus === document.body) $('refresh-publication').focus();
@@ -2708,14 +2714,17 @@ function holdUnconfirmedPublication() {
 }
 async function refreshPublication(reportError = true) {
   if(formalCandidate())return;
-  const inv = state.inv, before = state.publication;
-  if (!inv) return;
+  const inv = state.inv, owner = verifiedOwner(), before = state.publication;
+  if (!inv || !owner) return;
+  const request = ++publicationReadRequest;
+  const current = () => state.inv === inv && verifiedOwner() === owner && request === publicationReadRequest;
   try {
     const data = await api(invitePath(inv.id) + '/publication');
-    if (state.inv !== inv) return;
+    if (!current()) return obsoletePublicationRead;
     return acceptPublicationStatus(data);
   } catch (error) {
-    if (!reportError || state.inv !== inv || state.publication !== before) return;
+    if (!current()) return obsoletePublicationRead;
+    if (!reportError || state.publication !== before) return;
     // A failed read cannot certify a previously confirmed guest link as current.
     if (safeLocalUrl(before?.url) && ![401, 403, 404].includes(error?.status)) {
       state.publicationUncertain = true;
@@ -3049,7 +3058,7 @@ async function publishInvitation(correction) {
       if (state.inv !== inv) return;
       latest = await refreshPublication(false);
     }
-    if (state.inv !== inv) return;
+    if (state.inv !== inv || latest === obsoletePublicationRead) return;
     const currentLink = latest?.state === 'live' && safeLocalUrl(latest.url);
     if (!latest) {
       holdUnconfirmedPublication();
@@ -3087,7 +3096,7 @@ async function publishInvitation(correction) {
       renderPublicationCorrection();
       $('refresh-publication').focus();
       const refreshed = await refreshPublication(false);
-      if (state.inv !== inv) return;
+      if (state.inv !== inv || refreshed === obsoletePublicationRead) return;
       if (refreshed) tell('error', publicError(error, 'The corrected draft could not be published. Review the current saved draft and its publishing status.'));
       else holdUnconfirmedPublication();
       return;
@@ -3098,7 +3107,7 @@ async function publishInvitation(correction) {
     unconfirmed = true;
   }
   const latest = await refreshPublication(false);
-  if (state.inv !== inv) return;
+  if (state.inv !== inv || latest === obsoletePublicationRead) return;
   if (!latest) {
     holdUnconfirmedPublication();
   } else if (unconfirmed) {
