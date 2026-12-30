@@ -1,0 +1,40 @@
+# NEVER MERGE: initial calendar carrier feasibility, not production.
+name: Controller C07 local reader compatibility native preflight
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-reader-compatibility-preflight-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact unchanged shared pure calendar and existing delivery source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor '9a6262d77dc22629dfb30cc230a996ea241cf619' HEAD
+          test "$(git diff --name-only 9a6262d77dc22629dfb30cc230a996ea241cf619 HEAD)" = '.github/workflows/controller-c07-reader-compatibility-preflight-verify.yml'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.sql)" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object tests/fixtures/calendar-reader-compatibility-preflight.mjs)" = '4487776d6244ed6ef6d2739249fe48dd23b4fec6'
+          test "$(git hash-object tests/calendar-reader-compatibility-preflight.workerd.test.mjs)" = '74c66990e88b40912011373e20a615a9a41357db'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Only new native carrier and fail-closed guest scenarios
+        run: |
+          node --test --test-concurrency=1 tests/calendar-reader-compatibility-preflight.workerd.test.mjs
