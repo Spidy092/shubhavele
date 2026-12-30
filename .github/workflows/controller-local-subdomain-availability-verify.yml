@@ -1,0 +1,40 @@
+# NEVER MERGE. Local-only fictional D1/R2 regression, no deployment.
+name: NEVER MERGE local subdomain availability
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-local-subdomain-availability-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-local-subdomain-availability-20261230' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and native fixture pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'abe7e58995cad93e5fa8af8752dab1d48a816b9d'
+          test "$(git rev-parse HEAD^^)" = '84a425fccea7d4e0fe9603c79fdc6bb30353f2b9'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-local-subdomain-availability-verify.yml'
+          test "$(git hash-object tools/rehearsal/platform-subdomain-reservation.mjs)" = '699db291260652a0be32432f889b013d64bd1e33'
+          test "$(git hash-object tests/platform-subdomain-reservation.workerd.test.mjs)" = 'cdb51acb73384f79763046f37dafbc73170df619'
+          test "$(git hash-object workers/application/hosting-alias-ledger.mjs)" = 'b8dda76bb75541a1f0649d493bd71176fd5212ef'
+          test "$(git hash-object tools/rehearsal/hosting-alias.sql)" = '0cc8c73b7b3f0d9abe8f7b3bc0a988ba35d6c297'
+          test "$(git hash-object workers/application/migrations/0002_invitations.sql)" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs)" = '788884ebc325310f5efc8d30c60acfb0c74a3634'
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual local native reservation/availability and previous independent delivery join
+        run: node --test --test-concurrency=1 tests/platform-subdomain-reservation.workerd.test.mjs tests/platform-subdomain-reservation-materialization-delivery-join.workerd.test.mjs
