@@ -1,6 +1,8 @@
 // Separate protected Shubhavele operator pricing surface. No public route or activation.
 import {resolveNativeOperatorAssurance} from './auth.mjs';
 import {executeNativePricing} from './pricing/index.mjs';
+import {renderAdminSavedOfferReviewView} from './admin-saved-offer-review-view.mjs';
+import {renderAdminPricingDispatchFeedbackView} from './admin-pricing-dispatch-feedback-view.mjs';
 const ROOT='/admin/pricing/', EDIT=ROOT+'revise';
 const ORIGIN='https://shubhavele.life';
 const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,46}$/.test(x);
@@ -84,9 +86,34 @@ function editForm(o,operation=crypto.randomUUID(),reason='market-review',terms=f
  ${termFields(o,terms)}${advertisedFields(o,advertised)}<label>Reason<select name="reason">${[['market-review','Market review'],['owner-adjustment','Owner adjustment'],['correction','Correction']].map(([k,v])=>`<option value="${k}" ${reason===k?'selected':''}>${v}</option>`).join('')}</select></label>
  <p class="help">Saving creates a new private version. It does not publish or activate pricing. Earlier versions remain unchanged.</p><button type="submit">Save as new draft</button><span class="help" role="status" aria-live="polite"></span></fieldset></form>`
 }
-export function renderOperatorPricingDetail(o,history,next,latest,canEdit,terms=false,advertised=false){
+// Optional display envelope, accepted only from an already-authorized,
+// server-resolved caller which has confirmed its selection/feedback. This
+// renderer does not read receipts, infer outcomes, authorize or enable actions.
+// Existing mounted callers omit it; malformed or noncurrent decoration fails
+// closed without changing the authorized ordinary private detail.
+function pricingDetailDisplay(o,latest,display){
+ if(latest!==true||display===undefined||display===null)return '';
+ let value;
+ try{
+  if(typeof display!=='object'||Array.isArray(display)||![Object.prototype,null].includes(Object.getPrototypeOf(display)))return '';
+  const keys=['offerId','privateRevision','selectionRecorded','feedback'];
+  if(Reflect.ownKeys(display).length!==keys.length)return '';
+  value=Object.create(null);
+  for(const key of keys){
+   const d=Object.getOwnPropertyDescriptor(display,key);
+   if(!d||!Object.hasOwn(d,'value')||!d.enumerable)return '';
+   value[key]=d.value;
+  }
+ }catch{return ''}
+ if(value.offerId!==o.id||value.privateRevision!==o.revision||typeof value.selectionRecorded!=='boolean'||
+    ![null,'failed-recheck','outcome-unconfirmed','historical-record'].includes(value.feedback))return '';
+ const receipt=value.selectionRecorded?renderAdminSavedOfferReviewView('Draft revision '+o.revision):'';
+ const feedback=value.feedback===null?'':'<div role="status" aria-label="Pricing review feedback">'+renderAdminPricingDispatchFeedbackView(value.feedback)+'</div>';
+ return receipt+feedback;
+}
+export function renderOperatorPricingDetail(o,history,next,latest,canEdit,terms=false,advertised=false,display=undefined){
  if(typeof advertised!=='boolean'||typeof terms!=='boolean'||advertised&&!terms||typeof latest!=='boolean'||typeof canEdit!=='boolean'||!validOffer(o,terms,advertised)||!Array.isArray(history)||history.length>50||!history.every(v=>validOffer(v,terms,advertised)&&v.id===o.id)||!nullable(next)||(latest&&history[0]?.revision!==o.revision))return message('Temporarily unavailable','Pricing could not be confirmed. Try again after refreshing.',503);
- return page(o.label,`<span class="tag">Draft only · v${o.revision}</span><h1>${esc(o.label)}</h1><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${notice}<div class="panel">${commercialCaps(o,terms,advertised)}${!latest?'<p>You are viewing older history. <a href="'+ROOT+'?offer='+esc(o.id)+'">Open the latest draft</a>'+(canEdit?' to edit.':'. Read-only pricing access.')+'</p>':canEdit?editForm(o,undefined,undefined,terms,advertised):'<p><strong>Read-only pricing access.</strong> A separate pricing edit permission and fresh MFA are required to save draft revisions.</p>'}</div><section class="group"><h2>Version history</h2><div class="history panel">${history.map(v=>`<article><h3>v${v.revision} · ₹${showMoney(v.amountPaisa)}</h3><p class="meta">${esc(v.reason)} · ${v.recordedAt?esc(new Date(v.recordedAt).toISOString().slice(0,16).replace('T',' ')+' UTC'):'Owner-approved seed (24 Dec 2026)'}</p>${caps(v)}${commercialCaps(v,terms,advertised)}</article>`).join('')||'<p>No older revisions on this page.</p>'}</div>${next?`<p><a href="${ROOT}?offer=${esc(o.id)}&amp;before=${next}">Older versions →</a></p>`:''}</section>`)}
+ return page(o.label,`<span class="tag">Draft only · v${o.revision}</span><h1>${esc(o.label)}</h1><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${notice}<div class="panel">${commercialCaps(o,terms,advertised)}${!latest?'<p>You are viewing older history. <a href="'+ROOT+'?offer='+esc(o.id)+'">Open the latest draft</a>'+(canEdit?' to edit.':'. Read-only pricing access.')+'</p>':canEdit?editForm(o,undefined,undefined,terms,advertised):'<p><strong>Read-only pricing access.</strong> A separate pricing edit permission and fresh MFA are required to save draft revisions.</p>'}</div><section class="group"><h2>Version history</h2><div class="history panel">${history.map(v=>`<article><h3>v${v.revision} · ₹${showMoney(v.amountPaisa)}</h3><p class="meta">${esc(v.reason)} · ${v.recordedAt?esc(new Date(v.recordedAt).toISOString().slice(0,16).replace('T',' ')+' UTC'):'Owner-approved seed (24 Dec 2026)'}</p>${caps(v)}${commercialCaps(v,terms,advertised)}</article>`).join('')||'<p>No older revisions on this page.</p>'}</div>${next?`<p><a href="${ROOT}?offer=${esc(o.id)}&amp;before=${next}">Older versions →</a></p>`:''}</section>${pricingDetailDisplay(o,latest,display)}`)}
 export async function parseOperatorPricingForm(req,terms=false,advertised=false){
  if(typeof advertised!=='boolean'||typeof terms!=='boolean'||advertised&&!terms)return null;
  if((req.headers.get('content-type')||'').split(';')[0].toLowerCase()!=='application/x-www-form-urlencoded'||!req.body)return null;
