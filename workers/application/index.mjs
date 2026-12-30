@@ -4,7 +4,7 @@ import {boundCustomerSettings} from './customer-settings-binding.mjs';
 import {renderSVG} from 'uqr';
 import * as commerce from './commerce.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
-import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES } from '../shared/invitations.mjs';
+import { emptyInvitation, normalizeInvitation, renderInvitationHtml, getInvitationAssetIds, INVITATION_TEMPLATES, SECTION_TYPES, ordinaryNaaduV1Capability } from '../shared/invitations.mjs';
 import { currentTemplatePins, navigationPinsForNewInvitation, formalNaaduLocalReleaseEnabled } from './template-version.mjs';
 import { checkedRevisionDraft, readPinnedPaidDraft, isFormalV8DraftReference, checkedCurrentNaaduFormalDraft } from './pinned-revision.mjs';
 import { NAADU_FORMAL_V8_PINS, NAADU_FORMAL_V8_MANIFEST, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition } from '../shared/naadu-formal-v8.mjs';
@@ -820,6 +820,16 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    dto.draft=checkedCurrentNaaduFormalDraft(row.draft,row.template_id,row.id);
    if(identity.emailVerified===true&&formalNaaduLocalReleaseEnabled(env,request,row.created_at))
     return asJSON({...dto,formalManifest:NAADU_FORMAL_V8_MANIFEST});
+  }
+  // Existing owner-context header is only a modern descriptive opt-in here;
+  // it grants no access and does not alter the ordinary detail response.
+  if(method==='GET'&&row.template_id==='naadu'&&identity.emailVerified===true&&
+     request.headers.get('x-invitation-context')===encodeURIComponent(owner)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&!isFormalV8DraftReference(dto.draft)){
+   try{
+    const capability=ordinaryNaaduV1Capability(row.template_id,await invitationPins(env,row));
+    if(capability)dto.ordinaryCapability=capability;
+   }catch{/* Optional descriptor unavailable; preserve the existing detail. */}
   }
   // Optional capability only on the verified owner's ordinary detail GET.
   // The storage helper checks actual current eligibility; missing/held
