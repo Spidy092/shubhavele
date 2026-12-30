@@ -1,0 +1,46 @@
+name: Controller AT-F03 local static fallback native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-at-f03-local-fallback-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object public/app/studio.js)" = "17313f6cdf6635de16412c6b057944bfe4c0d607"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git hash-object workers/application/index.mjs)" = "9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8"
+          test "$(git hash-object workers/delivery/index.mjs)" = "5b157d0d27932e8c76526d709330e6dba495c441"
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = "7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/customer-published-static-fallback.browser.mjs)" = "f5bdb3d1d375329a800dbf457c2b4eeabf56c46a"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Exact native static fallback scenario
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 tests/customer-published-static-fallback.browser.mjs
