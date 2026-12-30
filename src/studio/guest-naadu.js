@@ -1,4 +1,4 @@
-import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds,MAX_CEREMONIES} from '../../workers/shared/invitations.mjs';
+import {emptyInvitation,normalizeInvitation,renderInvitationHtml,getInvitationAssetIds,MAX_CEREMONIES,ORDINARY_NAADU_V1_CAPABILITY} from '../../workers/shared/invitations.mjs';
 import {createLocalImageSelection, LOCAL_IMAGE_ACCEPT} from './local-guest-images.mjs';
 import {GUEST_DRAFT_TEMPLATE_ID} from './guest-entry.mjs';
 const $=id=>document.getElementById(id);
@@ -11,6 +11,7 @@ const validId=x=>typeof x==='string'&&x.length===36&&/^[a-f0-9]{8}(?:-[a-f0-9]{4
 const fail=code=>{throw new Error(code);};
 const empty=()=>emptyInvitation('naadu');
 const fields=['title','celebrants','eventDate','eventTime','venue','description'];
+const guestTextFields=['title','celebrants','venue','description'];
 const clean=x=>{
   const d=normalizeInvitation(x,{templateId:'naadu'});
   if(d.eventTime&&!d.eventDate)fail('date_required');
@@ -209,10 +210,22 @@ function start(){
   }
   // Explain the existing canonical rejection without introducing another validation rule.
   function semanticIssues(data){
-    const issues=new Map();
+    const issues=new Map(),limits=ORDINARY_NAADU_V1_CAPABILITY;
+    // Isolate just the rejected text using the same canonical normalizer.
+    // Shared limits are descriptive guidance; no additional validation rule.
+    const checkText=(key,value,max)=>{
+      try{normalizeInvitation({templateId:'naadu',...value},{templateId:'naadu'});}
+      catch{issues.set(key,'Use readable text up to '+max+' characters; remove unsupported control characters.');}
+    };
+    for(const name of guestTextFields)checkText(name,{[name]:data[name]},limits.fieldLimits[name]);
     if(data.eventTime&&!data.eventDate)issues.set('eventDate','Add an event date before entering a time.');
+    for(const section of data.sections){
+      const base={id:section.id,type:section.type,enabled:section.enabled};
+      for(const name of ['title','text'])checkText('section-'+section.id+'-'+name,{sections:[{...base,[name]:section[name]}]},limits.sectionFieldLimits[name]);
+    }
     for(const c of data.ceremonies){
-      const prefix='ceremony-'+c.id+'-';
+      const prefix='ceremony-'+c.id+'-',base={id:c.id,enabled:c.enabled};
+      for(const name of ['title','venue'])checkText(prefix+name,{ceremonies:[{...base,[name]:c[name]}]},limits.ceremonyFieldLimits[name]);
       if(c.time&&!c.date)issues.set(prefix+'date','Add a date for this ceremony time.');
       if(c.time&&!c.timeZone.trim())issues.set(prefix+'timeZone','Add a named time zone for this ceremony time.');
       else if(c.timeZone.trim()){
@@ -232,7 +245,7 @@ function start(){
   function clearSemanticAlert(){
     if(semanticMessage&&err.textContent===semanticMessage)alert();
   }
-  function input(caption,value,limit,onChange,multi=false,type="text"){
+  function input(caption,value,limit,onChange,multi=false,type="text",semanticKey=''){
     const label=element('label',caption), box=element(multi?'textarea':'input');
     if(!multi)box.type=type;
     if(type==='text')box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
@@ -240,7 +253,7 @@ function start(){
     const changed=()=>{if(locked)return;if(timing&&box.validity.badInput){save();return;}onChange(box.value);save();};
     box.addEventListener('input',changed);
     if(timing)box.addEventListener('keyup',()=>{if(box.value===''&&(box.validity.badInput||box.getAttribute('aria-invalid')==='true'))changed();});
-    label.append(box);return label;
+    label.append(box);if(semanticKey)registerSemantic(label,box,semanticKey,caption);return label;
   }
   const undoSection=$('guest-undo-section'), sectionStatus=$('guest-section-status');
   let removed=null;
@@ -293,7 +306,8 @@ function start(){
         draft.sections.splice(i,1);
         return Math.min(i,draft.sections.length-1);
       });
-      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v),input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true),visible,actions);list.append(row);
+      row.append(input('Section '+(i+1)+' title',s.title,160,v=>s.title=v,false,'text','section-'+s.id+'-title'),
+        input('Section '+(i+1)+' text',s.text,1500,v=>s.text=v,true,'text','section-'+s.id+'-text'),visible,actions);list.append(row);
     });
     add.disabled=draft.sections.length>=32;
   }
@@ -305,7 +319,7 @@ function start(){
       check.addEventListener('change',()=>{if(!locked){c.enabled=check.checked;save();}});
       const field=(label,key,limit,type='text')=>{
         const caption='Ceremony '+n+' '+label,el=input(caption,c[key],limit,v=>{c[key]=v;},false,type);
-        if(key==='date'||key==='timeZone')registerSemantic(el,el.querySelector('input'),'ceremony-'+c.id+'-'+key,caption);
+        if(['date','timeZone','title','venue'].includes(key))registerSemantic(el,el.querySelector('input'),'ceremony-'+c.id+'-'+key,caption);
         return el;
       };
       const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
@@ -504,5 +518,9 @@ function start(){
   });
   const eventDate=form.elements.namedItem('eventDate');
   registerSemantic(eventDate.closest('label'),eventDate,'eventDate','Date');
+  for(const name of guestTextFields){
+    const box=form.elements.namedItem(name),label=box.closest('label');
+    if(label)registerSemantic(label,box,name,label.textContent.trim());
+  }
   root.hidden=false;hydrate();
 }
