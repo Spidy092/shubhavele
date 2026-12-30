@@ -311,6 +311,30 @@ function renderAuditHtml(events) {
   );
 }
 
+// Both existing audit surfaces consume only the exact bounded producer shape.
+const auditUnavailable = (asHtml) => asHtml
+  ? htmlPage('Audit history unavailable', '<h1>Audit history unavailable</h1><p>The service could not confirm the recorded history. This does not mean no entries exist.</p><p><a href="/admin/audit/">Reload audit history</a> · <a href="/admin/">Back to Super Admin</a></p>', 503)
+  : json({ error: 'operator_service_unavailable' }, 503);
+function validAuditEvent(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event) ||
+      Object.keys(event).sort().join(',') !== 'action,actor_subject,event_type,id,reason,recorded_at,target_subject') return false;
+  const textOrNull = value => value === null || typeof value === 'string';
+  return Number.isSafeInteger(event.id) && event.id > 0 && Number.isSafeInteger(event.recorded_at) &&
+    ['authorize_allow', 'authorize_deny', 'grant_revoked', 'subject_revoked'].includes(event.event_type) &&
+    [event.actor_subject, event.target_subject, event.action].every(textOrNull) && typeof event.reason === 'string';
+}
+async function renderAuditReadResult(response, asHtml) {
+  try {
+    const payload = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).join(',') !== 'events' ||
+        !Array.isArray(payload.events) || payload.events.length > 100 || !payload.events.every(validAuditEvent))
+      return auditUnavailable(asHtml);
+    return asHtml ? renderAuditHtml(payload.events) : json(payload);
+  } catch {
+    return auditUnavailable(asHtml);
+  }
+}
+
 function renderDeniedHtml({ native = false, owner = false } = {}) {
   return htmlPage(
     'Access restricted',
@@ -459,10 +483,9 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
         headers: { Cookie: request.headers.get('cookie') || '' },
       }),
     );
-    if (resp.status === 503) return json({ error: 'operator_service_unavailable' }, 503);
+    if (resp.status === 503) return auditUnavailable(wantsHtml);
     if (resp.status !== 200) return wantsHtml ? renderDeniedHtml() : json({ error: 'operator_access_required' }, 403);
-    const { events } = await resp.json();
-    return renderAuditHtml(events || []);
+    return renderAuditReadResult(resp, true);
   }
 
   if (path === '/api/super-admin/summary') {
@@ -491,9 +514,9 @@ export async function handleSuperAdmin(request, env, resolveIdentity) {
         headers: { Cookie: request.headers.get('cookie') || '' },
       }),
     );
-    if (resp.status === 503) return json({ error: 'operator_service_unavailable' }, 503);
+    if (resp.status === 503) return auditUnavailable(false);
     if (resp.status !== 200) return json({ error: 'operator_access_required' }, 403);
-    return json(await resp.json());
+    return renderAuditReadResult(resp, false);
   }
 
   if (path === '/api/super-admin/operators/revoke') {
