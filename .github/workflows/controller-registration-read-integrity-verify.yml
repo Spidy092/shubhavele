@@ -1,0 +1,19 @@
+name: Controller registration read integrity native verification
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  actual-disposable-d1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci
+      - run: node --test --test-concurrency=1 tests/event-registration-names.workerd.test.mjs tests/event-registration-deadline-zone.workerd.test.mjs tests/event-registration-drafts.workerd.test.mjs
