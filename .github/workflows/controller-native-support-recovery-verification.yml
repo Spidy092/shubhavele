@@ -1,0 +1,39 @@
+name: Controller native support recovery verification only 642
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  support-recovery:
+    if: github.event.pull_request.head.ref == 'controller/verify-native-support-recovery-642' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact reviewed source and test pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "32e8733699c82d77e326c9d5da8be1ecf43fe33d"
+          test "$(git hash-object workers/application/native-workbench.mjs)" = "797e500bcb6b3521126ef46df75b587753b576be"
+          test "$(git hash-object tests/native-workbench.integration.test.mjs)" = "355fdf1ee0cb6a730cfcd1b3856d47827782ab39"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install locked official Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'SHUBHAVELE_TEST_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Existing full native workbench and exact recovery regression
+        run: node --test --test-concurrency=1 tests/native-workbench.integration.test.mjs
