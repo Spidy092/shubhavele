@@ -1545,6 +1545,12 @@ function ordinarySaveReceiptMatches(draft,sent) {
   const strings=(value,keys)=>object(value)&&keys.every(key=>typeof value[key]==='string');
   const sameRows=(rows,original,check)=>Array.isArray(rows)&&Array.isArray(original)&&rows.length===original.length&&rows.every((row,index)=>check(row,original[index]));
   if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId||draft.coverImageAssetId!==plain(sent.coverImageAssetId).trim())return false;
+  // Ordinary PUT retains only the server-stored renderer pin. A legacy
+  // unpinned draft stays unpinned; the response cannot choose a new renderer.
+  if(Object.hasOwn(draft,'_versions')!==Object.hasOwn(sent,'_versions'))return false;
+  if(Object.hasOwn(sent,'_versions')&&(!object(draft._versions)||!object(sent._versions)||
+    Object.keys(draft._versions).length!==3||
+    !['schema','template','renderer'].every(key=>Number.isSafeInteger(draft._versions[key])&&draft._versions[key]===sent._versions[key])))return false;
   if(!sameRows(draft.sections,sent.sections,(row,old)=>
     strings(row,['id','type','title','text','imageAssetId','imageAlt'])&&typeof row.enabled==='boolean'&&
     row.id===old.id&&row.type===old.type&&row.enabled===(old.enabled??true)&&row.imageAssetId===plain(old.imageAssetId).trim()&&
