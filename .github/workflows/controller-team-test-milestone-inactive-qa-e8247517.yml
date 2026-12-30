@@ -1,0 +1,170 @@
+name: Controller milestone team TEST inactive package e8247517
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/team-test-milestone-inactive-qa-e8247517' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify source and no cloud/provider configuration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "e8247517e42b2751e5f828b22d0677dddf1f87cb"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-team-test-milestone-inactive-qa-e8247517.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:public/app/studio.js)" = "96bec412be5375b12442c0e011708e6ad7e328d8"
+          test "$(git rev-parse HEAD:public/app/razorpay-test-checkout.js)" = "004d7798abc967ad7ff2e6b8fd3ba5700bff8cb7"
+          test "$(git rev-parse HEAD:src/pages/app/index.astro)" = "d92b6a29c071202ec3303ce774a3c5ec1cb4cad9"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "fe1ccc0d61c797f852549825205c352884bea6f0"
+          test "$(git rev-parse HEAD:workers/delivery/index.mjs)" = "50ad9430f7b70149c2203e722ddf92b95f6a3b06"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/entry.mjs)" = "40086a9b30071025f113140753141224f5076b42"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/pilot.mjs)" = "697fb362bcac65adf8f599f2c70b4fea98933f5a"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/prepare-assets.mjs)" = "bbd87b5671a35ca2c4490ab7b9789e23815fb777"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/render-inactive-config.mjs)" = "b05d69ea95928d15360dc5aa1845c8f386aafccd"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/wrangler.example.jsonc)" = "1a2d96f4b84312409efd68dc6ebd1b855fb3cb98"
+          test "$(git rev-parse HEAD:tests/team-test-pilot-package.test.mjs)" = "df3c22d47b091237de8e736f2e605ce4fd6ad73a"
+          test "$(git rev-parse HEAD:tests/team-test-checkout.workerd.test.mjs)" = "4a19dd5c67bcdd85b98ca07ba1294875a296da02"
+          test "$(git rev-parse HEAD:public/app/customer-public-offer.js)" = "b2ceb530c885453b76fa1eb060e0bb5496b0e604"
+          test "$(git rev-parse HEAD:tests/customer-public-offer-app.browser.mjs)" = "688b736e1237b2054cd714bda8f9989ebdef9b5f"
+          test "$(git rev-parse HEAD:workers/application/team-test-payment-authority.mjs)" = "ed5d05881d3e01e0cf29a76519e0c00492048ca0"
+          test "$(git rev-parse HEAD:workers/application/hosting-offer.mjs)" = "56c276b5caaf5b3b50c0289ead3d754fc8160ef6"
+          test "$(git rev-parse HEAD:tools/rehearsal/public-invitation-offer-minor-units.mjs)" = "239f2c7dd7256ec24d59fda60b29f516f49aab56"
+          test "$(git rev-parse HEAD:workers/shared/invitations.mjs)" = "5792b5e2e8db2316b62adc6275d9f4f37c23643d"
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET TEAM_TEST_AUTHORITY_JSON TEAM_TEST_AUTH_SECRET RESEND_API_KEY APP_ENV APP_ORIGIN AUTH_LOCAL_DEV TEST_PUBLIC_OFFER_APP_READ TEST_PUBLIC_OFFER_JOURNAL_D1 CF_PAGES CF_PAGES_BRANCH CF_PAGES_URL; do test -z "${!key+x}" || { echo "Unexpected credential/config variable name: $key"; exit 1; }; done
+          node --version
+          git rev-parse HEAD HEAD^
+          # The immutable main source, not the verifier commit, is the package manifest identity.
+          git checkout --detach 'e8247517e42b2751e5f828b22d0677dddf1f87cb'
+          test "$(git rev-parse HEAD)" = 'e8247517e42b2751e5f828b22d0677dddf1f87cb'
+          test -z "$(git status --porcelain -uno)"
+      - name: Locked dependencies
+        run: npm ci
+      - name: Focused fictional package and native team contract
+        run: |
+          node --test tests/team-test-pilot-package.test.mjs
+          node --test tests/team-test-checkout.workerd.test.mjs
+      - name: Build and package reviewed static assets
+        run: |
+          npm run build
+          node deploy/team-test-checkout/prepare-assets.mjs --expected-head "$(git rev-parse HEAD)"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {eligible} from './deploy/team-test-checkout/prepare-assets.mjs';
+          const m=JSON.parse(fs.readFileSync('.team-test-dist.manifest.json','utf8'));
+          assert.ok(m.files.length>4);
+          assert.equal(m.sourceHead, (await import('node:child_process')).execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+          for(const f of m.files) {
+            assert.ok(eligible(f.path));
+            const b=fs.readFileSync('.team-test-dist/'+f.path);
+            assert.equal(b.length,f.bytes);
+            assert.equal(createHash('sha256').update(b).digest('hex'),f.sha256);
+          }
+          assert.ok(m.files.some(f=>f.path==='app/studio.js'));
+          assert.ok(m.files.some(f=>f.path==='app/razorpay-test-checkout.js'));
+          assert.equal(m.files.filter(f=>f.path.endsWith('.html')).map(f=>f.path).join(','),'app/index.html');
+          // The ordinary target MUST NOT emit the local rehearsal offer panel.
+          // Its inert static JS may be present, but no local capability/DOM is enabled.
+          for(const path of ['dist/app/index.html','.team-test-dist/app/index.html']){
+            const html=fs.readFileSync(path,'utf8');
+            assert.doesNotMatch(html,/\bid\s*=\s*["']?customer-public-offer(?:-heading|-values|-status|-refresh)?(?:["'\s>])/i);
+            assert.equal(html.includes('data-local-origin='),false);
+          }
+          assert.ok(m.files.some(f=>f.path==='app/customer-public-offer.js'));
+          assert.ok(fs.readFileSync('.team-test-dist/app/customer-public-offer.js').equals(fs.readFileSync('public/app/customer-public-offer.js')));
+          // A complete, sorted all-dist byte inventory as well as the narrow
+          // reviewed package manifest; no credentials or artifacts uploaded.
+          function inventory(root,dir=''){
+            const rows=[];
+            for(const ent of fs.readdirSync(root+(dir?'/'+dir:''),{withFileTypes:true})){
+              const rel=dir?dir+'/'+ent.name:ent.name;
+              assert.equal(ent.isSymbolicLink(),false);
+              if(ent.isDirectory())rows.push(...inventory(root,rel));
+              else if(ent.isFile()){const b=fs.readFileSync(root+'/'+rel);rows.push({path:rel,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});}
+              else assert.fail('Unexpected non-file artifact');
+            }
+            return rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+          }
+          const full=inventory('dist'),packed=inventory('.team-test-dist');
+          assert.deepEqual(packed,m.files.map(f=>({path:f.path,bytes:f.bytes,sha256:f.sha256})));
+          assert.ok(full.some(f=>f.path==='app/index.html'));
+          const staticDigest=createHash('sha256').update(JSON.stringify(full)).digest('hex');
+          console.log('Full static files:',full.length,'HTML pages:',full.filter(f=>f.path.endsWith('.html')).length,'bytes:',full.reduce((n,f)=>n+f.bytes,0),'SHA256 sorted inventory:',staticDigest);
+          console.log('Ordinary local-only offer panel absent in full and packaged app HTML; inert presenter exact source bytes.');
+          const manifestBytes=fs.readFileSync('.team-test-dist.manifest.json');
+          const staticImports=['app/formal-invitation-editor.js','app/design-copy.js','app/customer-planning.js','app/customer-registration-drafts.js','app/customer-registration-presentation.js','app/customer-hosting-presentation.js','app/customer-payment-presentation.js','app/customer-public-offer.js'];
+          assert.ok(staticImports.every(p=>m.files.some(f=>f.path===p)));
+          assert.ok(m.files.every(f=>!f.path.endsWith('.mp3')&&!f.path.endsWith('.wav')&&!f.path.endsWith('.map')));
+          console.log('Exact packaged files:',m.files.length,'Packaged bytes:',m.files.reduce((n,f)=>n+f.bytes,0),'Manifest SHA256:',createHash('sha256').update(manifestBytes).digest('hex'),'Studio SHA256:',m.studioSha256,'Checkout SHA256:',m.checkoutSha256);
+          JS
+      - name: Inactive example and fictional resource config dry-run only
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const sample=JSON.parse(fs.readFileSync('deploy/team-test-checkout/wrangler.example.jsonc'));
+          assert.equal(sample.workers_dev,false);assert.equal(sample.preview_urls,false);assert.deepEqual(sample.routes,[]);
+          assert.equal(sample.assets.run_worker_first,true);assert.equal(sample.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(sample.vars.RAZORPAY_TEST_ENABLED,'false');assert.equal(sample.vars.TEAM_TEST_ONLY,'false');assert.equal(sample.vars.APP_ENV,'staging');
+          for(const k of ['AUTH_LOCAL_DEV','TEST_PUBLIC_OFFER_APP_READ','TEST_PUBLIC_OFFER_JOURNAL_D1','TEAM_TEST_AUTHORITY_JSON','RAZORPAY_TEST_KEY_ID','RAZORPAY_TEST_KEY_SECRET'])assert.equal(Object.hasOwn(sample.vars,k),false);
+          const worker='shubhavele-team-test-fictional';
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/fictional-team-resource.json',JSON.stringify({slug:'fictional',origin:'https://team-test-fictional.shubhavele.life',databaseName:worker+'-db',databaseId:'12345678-1234-4234-8234-123456789abc',buckets:{drafts:worker+'-drafts',publicationHold:worker+'-publication-hold',assets:worker+'-assets'}}),{mode:0o600});
+          JS
+          node deploy/team-test-checkout/render-inactive-config.mjs "$RUNNER_TEMP/fictional-team-resource.json" "$RUNNER_TEMP/fictional-inactive.jsonc"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/fictional-inactive.jsonc'));
+          assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.deepEqual(c.routes,[]);assert.equal(c.assets.run_worker_first,true);assert.equal(c.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(c.vars.RAZORPAY_TEST_ENABLED,'false');assert.equal(c.vars.TEAM_TEST_ONLY,'true');assert.equal(c.vars.APP_ENV,'staging');
+          for(const k of ['AUTH_LOCAL_DEV','TEST_PUBLIC_OFFER_APP_READ','TEST_PUBLIC_OFFER_JOURNAL_D1','TEAM_TEST_AUTHORITY_JSON','RAZORPAY_TEST_KEY_ID','RAZORPAY_TEST_KEY_SECRET'])assert.equal(Object.hasOwn(c.vars,k),false);
+          assert.equal(c.d1_databases[0].database_id,'12345678-1234-4234-8234-123456789abc');
+          assert.deepEqual(c.r2_buckets.map(b=>b.bucket_name),['shubhavele-team-test-fictional-drafts','shubhavele-team-test-fictional-publication-hold','shubhavele-team-test-fictional-assets']);
+          JS
+          ./node_modules/.bin/wrangler --version
+          ./node_modules/.bin/wrangler deploy --dry-run --config deploy/team-test-checkout/wrangler.example.jsonc --outdir "$RUNNER_TEMP/team-sample-dry-run"
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$RUNNER_TEMP/fictional-inactive.jsonc" --outdir "$RUNNER_TEMP/team-inactive-dry-run"
+
+          echo 'Exact local dry-run output hashes (no upload):'
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          const sha=b=>createHash('sha256').update(b).digest('hex');
+          function walk(root,dir=''){
+            const rows=[];
+            for(const ent of fs.readdirSync(root+(dir?'/'+dir:''),{withFileTypes:true})){
+              const rel=dir?dir+'/'+ent.name:ent.name;
+              assert.equal(ent.isSymbolicLink(),false);
+              if(ent.isDirectory())rows.push(...walk(root,rel));
+              else if(ent.isFile()){const b=fs.readFileSync(root+'/'+rel);rows.push({path:rel,bytes:b.length,sha256:sha(b)});}
+              else assert.fail('Unexpected non-file dry-run artifact');
+            }
+            return rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+          }
+          for(const name of ['team-sample-dry-run','team-inactive-dry-run']){
+            const files=walk(process.env.RUNNER_TEMP+'/'+name);
+            assert.ok(files.some(f=>f.path.endsWith('.js')));
+            console.log(name+' exact sorted worker artifact inventory SHA256 '+sha(JSON.stringify(files))+' · '+files.length+' files');
+            for(const f of files)console.log(f.sha256+' '+f.bytes+' '+f.path);
+          }
+          JS
