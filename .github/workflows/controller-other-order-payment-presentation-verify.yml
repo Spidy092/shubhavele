@@ -1,0 +1,36 @@
+name: NEVER MERGE exact ordinary other-order status baseline
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-other-order-payment-presentation-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current source and synthetic scenarios
+        run: |
+          test "$(git hash-object public/app/studio.js)" = 96f548551f5c4fe8c99a5843f345c7fc3ed403ed
+          test "$(git hash-object tests/studio-return-publishing-shortcut.spec.ts)" = 47d63cf6d92f2eee2a3e4fda724e92517dfe1f3b
+          test "$(git hash-object workers/application/payments.mjs)" = 7debe41ae38c2a576a89b7cb8ad7664fb654ae6c
+          test "$(git hash-object src/pages/app/index.astro)" = f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - name: Locked dependencies Chromium and current build
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Six exact ordinary synthetic other-order causal cases
+        run: |
+          npx --no-install playwright test tests/studio-return-publishing-shortcut.spec.ts --project=chromium --workers=1 --grep 'existing entitlement through another order'
