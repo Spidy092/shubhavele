@@ -1,0 +1,55 @@
+# NEVER MERGE: current local AT-B01 evidence refresh, separate emulated profiles only.
+name: Controller exact SW catalogue interrupted save verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-at-b01-catalogue-current-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current merged source and existing native fixtures
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD~1)" = '414280e8575c7cb2adca6215e23be62c5fb69de0'
+          test "$(git diff --name-only HEAD~1 HEAD)" = '.github/workflows/controller-at-b01-catalogue-current-verify.yml'
+          test "$(git hash-object public/app/studio.js)" = '003f84882766033437b08cc8882ab4f44b4e4adf'
+          test "$(git hash-object src/pages/app/index.astro)" = '896a5dcc12b509e4e0dc27f3d9e7e94ce37894f2'
+          test "$(git hash-object tests/catalogue-owner-browser.test.mjs)" = '3a31c53da2b079d56e295d23f7b86ae713632f5d'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Existing locked Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'LOCAL_CHROMIUM=%s\nPLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build exact ordinary local app artifact only
+        id: build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Exact stale heading correction in disposable fixture only
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const p='tests/catalogue-owner-browser.test.mjs', s=fs.readFileSync(p,'utf8'), old=\"getByRole('heading', { name: 'Start your invitation' })\", current=\"getByRole('heading', { name: 'Create your invitation' })\"; assert.equal(s.split(old).length,2); fs.writeFileSync(p,s.replace(old,current));"
+          git diff -- tests/catalogue-owner-browser.test.mjs
+          test "$(git hash-object tests/catalogue-owner-browser.test.mjs)" = '991052c71a17b38bd7ac9c3e07b0a054511e63ac'
+      - name: AT-B01 remaining exact interruption reload and independent fictional profile only
+        run: node --test --test-concurrency=1 --test-name-pattern='AT-B01 reload before save acknowledgement' tests/catalogue-owner-browser.test.mjs
