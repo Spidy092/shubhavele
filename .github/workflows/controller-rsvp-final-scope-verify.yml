@@ -1,0 +1,25 @@
+name: Controller local RSVP final scope native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-rsvp-final-scope-red-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact local source + synthetic fixture
+        run: |
+          test "$(git hash-object workers/application/rsvp-owner-aggregate.mjs)" = '68b6b4946ee6397b5e80fc61a2dc5fbe51042f17'
+          test "$(git hash-object tests/rsvp-owner-aggregate.workerd.test.mjs)" = 'd10f33f9fa4a4780988ad10c51e2e35b04bd6396'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/rsvp-owner-aggregate.workerd.test.mjs
