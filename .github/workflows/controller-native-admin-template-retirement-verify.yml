@@ -1,0 +1,37 @@
+name: Controller native Admin template retirement (verification only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-native-admin-template-retirement-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native-workbench-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and fixture pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'bc73879646bfed30c76c0dff04bc9978011e7878'
+          test "$(git rev-parse HEAD:tests/native-workbench.integration.test.mjs)" = 'f53e536fadfa911d60e06d9e1ed5eefa0cf8dc7b'
+          test "$(git rev-parse HEAD:workers/application/native-workbench.mjs)" = '5c2ca940868aa5f21e2005dca6e2134657ae6283'
+          test "$(git rev-parse HEAD:workers/application/support-case.mjs)" = 'fce33f81d5c54607ea3929a210ad1912668cc1ce'
+          test "$(git rev-parse HEAD:workers/application/template-lifecycle-review.mjs)" = '4035739b9c12ae5d59109e8129167e447d1b0887'
+          test "$(git rev-parse HEAD:tests/native-template-review.workerd.test.mjs)" = '7c0e96acefc7b1faad73c21c778f2bf6b4d600f8'
+          test "$(git rev-parse HEAD:package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked deps and actual Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Actual isolated native workbench and browser
+        run: |
+          export SHUBHAVELE_TEST_CHROMIUM="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          node --test --test-timeout=180000 --test-concurrency=1 tests/native-template-review.workerd.test.mjs tests/native-workbench.integration.test.mjs
