@@ -1,0 +1,19 @@
+name: Controller joined local C07 order first publication
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  actual-disposable-d1-r2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci
+      - run: node --test --test-concurrency=1 tests/hosting-sold-order-first-live-joined.workerd.test.mjs
