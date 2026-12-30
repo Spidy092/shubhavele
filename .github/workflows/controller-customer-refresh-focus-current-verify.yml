@@ -1,0 +1,53 @@
+# NEVER MERGE. Exact current local Refresh focus regression; fictional intercepted read receipts only.
+name: Controller current Customer Refresh focus native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-customer-refresh-focus-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current base and candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '22d6c0fc7df3fafbef7571b9358346d286bb567d'
+          test "$(git rev-parse HEAD~3)" = '442e16be85f26652f238db41ebee32f0d5a6fab5'
+          test "$(git hash-object public/app/studio.js)" = '96f548551f5c4fe8c99a5843f345c7fc3ed403ed'
+          test "$(git hash-object tests/customer-list-refresh-focus.spec.ts)" = '9ea5113dff4b89ca67a784c875e59af27b419ba0'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Current causal baseline and exact unchanged four-case browser
+        run: |
+          git show 442e16be85f26652f238db41ebee32f0d5a6fab5:public/app/studio.js > public/app/studio.js
+          test "$(git hash-object public/app/studio.js)" = '885f9f762f4358983354a998e523853141410ff5'
+          npm run build
+          set +e
+          ./node_modules/.bin/playwright test tests/customer-list-refresh-focus.spec.ts --project=chromium --workers=1
+          code=$?
+          set -e
+          echo "Baseline exit: $code"
+      - name: Restore exact candidate and full local check/build
+        run: |
+          git restore public/app/studio.js
+          test "$(git hash-object public/app/studio.js)" = '96f548551f5c4fe8c99a5843f345c7fc3ed403ed'
+          npm run check
+          npm run build
+      - name: Exact candidate actual local browser
+        run: ./node_modules/.bin/playwright test tests/customer-list-refresh-focus.spec.ts --project=chromium --workers=1
