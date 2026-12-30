@@ -20,7 +20,7 @@ async function guest(page:Page){
     return route.continue();
   });
   await page.goto('/app/?template=naadu');
-  await expect(page.getByRole('heading',{name:'Start your invitation'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Create your invitation'})).toBeVisible();
   await expect(page.locator('#guest-sign-in')).toBeVisible();
   return {outbound,writes};
 }
@@ -45,7 +45,7 @@ for(const capability of ['blocked-storage','missing-locks'] as const){
     const preview=page.frameLocator('#guest-preview');
     await expect(preview.getByText('Local-only Kannada ಕನ್ನಡ',{exact:true})).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading',{name:'Start your invitation'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Create your invitation'})).toBeVisible();
     await expect(title).toHaveValue('');
     await expect(page.locator('#guest-save-status')).toHaveText(/Preview only.*Refreshing or closing this tab will discard your edits/);
     expect(trace.writes).toEqual([]);
