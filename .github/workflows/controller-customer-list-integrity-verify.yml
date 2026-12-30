@@ -1,0 +1,30 @@
+name: NEVER MERGE exact customer list integrity candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-customer-list-integrity-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin current source and synthetic test
+        run: |
+          test "$(git hash-object workers/application/index.mjs)" = fc7c7454affd64be365cad705c1e581145a4798f
+          test "$(git hash-object tests/customer-invitation-list-integrity.workerd.test.mjs)" = 9d8df9f0e2803aebb47a0e41b2a3071b0eb4af14
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object tests/customer-create-intent.workerd.test.mjs)" = 4bf74a91c20ba573938be2fdd0b02c35b1540d95
+          test "$(git hash-object tests/customer-journey.workerd.mjs)" = 1f56fabc4e6af6122f82c50b7b383923abc73ecf
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native customer list result candidate
+        run: node --test --test-concurrency=1 tests/customer-invitation-list-integrity.workerd.test.mjs
+
+      - name: Existing adjacent native intent and customer workflow
+        run: node --test --test-concurrency=1 tests/customer-create-intent.workerd.test.mjs tests/customer-journey.workerd.mjs
