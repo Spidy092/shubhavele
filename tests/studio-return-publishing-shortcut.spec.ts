@@ -9,7 +9,7 @@ const invitation = { id, version: 1, draft };
 const sibling = { id: other, version: 1, draft: { ...draft, title: 'Another saved invitation' } };
 const orderPath = '/api/orders/' + orderId;
 const reply = (r: Route, json: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
-const order = (paid: boolean) => ({ orderId, invitationId: id, currency: 'INR', amountPaisa: 10000, status: paid ? 'paid' : 'active', entitled: paid });
+const order = (paid: boolean) => ({ orderId, invitationId: id, currency: 'INR', amountPaisa: 10000, status: paid ? 'paid' : 'active', entitled: paid, entitlementOrderId: paid ? orderId : null, duplicateCapture: false });
 
 const entitlementOrderId = 'shv_' + '3'.repeat(32);
 const otherEntitlementCases = [
