@@ -1,0 +1,30 @@
+name: Controller local public Naadu optional fallback verify
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.24.0
+      - name: Verify exact test and source identity
+        run: |
+          test "$(git rev-parse HEAD^)" = '6e2a771e71a1f3d0b9aab0e74ddee7730b75814c'
+          test "$(git hash-object tests/naadu-public-optional-motion-fallback.browser.mjs)" = 'df2449baa3a08ac76cab10f4bc7bee5c277e3d2e'
+          test "$(git hash-object src/templates/naadu/Invitation.astro)" = 'aee517d56380a8284e4356be5c6b4856209fb9a1'
+          test "$(git hash-object src/templates/shared/invitation-client.ts)" = 'e4a21a57417a4d7d6627d33c35ce7d3478351e86'
+          test "$(git hash-object src/templates/shared/guest.ts)" = 'c6df316cc961464efc0c2fc5698afd331ccb0a91'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          node --check tests/naadu-public-optional-motion-fallback.browser.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Actual compiled public sample only
+        run: CUSTOMER_PUBLIC_TRIAL_DIST="$PWD/dist" node --test --test-concurrency=1 tests/naadu-public-optional-motion-fallback.browser.mjs
