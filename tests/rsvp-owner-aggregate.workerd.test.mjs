@@ -156,6 +156,19 @@ test('actual native owner RSVP counts: current scoped valid heads, consent unava
    return decision;
  }),missing);
 
+ // A second disclosure callback may complete while the same publication is withdrawn.
+ // The last D1 count read alone cannot prove guest delivery remains current.
+ await bucket.put(key,bytes,{customMetadata:metadata});
+ let finalPolicyCalls=0;
+ assert.deepEqual(await readNativeAggregate(async input=>{
+   const decision=await readDisclosurePolicy(input);
+   finalPolicyCalls++;
+   if(input.candidate!==null)await bucket.delete(key);
+   return decision;
+ }),missing);
+ assert.equal(finalPolicyCalls,2);
+ assert.equal(await bucket.head(key),null);
+
  assert.deepEqual(await read(),{state:'available',eventId:'main',eventVersion:2,counts:totals,visits:'off'});
  assert.deepEqual(await read(a,'empty'),{state:'available',eventId:'empty',eventVersion:1,counts:zero,visits:'off'});
  assert.deepEqual(await read(a,'simple'),{state:'available',eventId:'simple',eventVersion:1,counts:{...zero,submittedHouseholds:2,attendingHouseholds:1,declinedHouseholds:1,attendingHeadcount:3,reservedHeadcount:3},visits:'off'});
