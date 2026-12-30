@@ -1,0 +1,63 @@
+name: Controller existing local Admin passive feedback integration verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/verify-local-admin-dispatch-feedback-view-20261230' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact existing fixture-only changes and dependencies
+        run: |
+          test "$(git rev-parse HEAD^)" = "3b4fe8a242b5c6f85f0061e43a583b959cb85313"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-local-admin-dispatch-feedback-view-verify.yml"
+          test "$(git rev-parse HEAD:tests/operator-pricing-local-dispatch.browser.mjs)" = "77760386e889521bf88575cfa162a6eccb8e98ab"
+          test "$(git rev-parse HEAD:workers/application/migrations/0001_auth.sql)" = "66e890ff37920d5bd7b39fcd6166159d689cfc0a"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/operator-native-totp/0001.sql)" = "647da95d4ec96af369a95466b837a08bc3efabda"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/native-pricing/0001.sql)" = "ae5919df653778875cba8ae51156852c3bf0408a"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/native-pricing/0002_private_draft_terms.sql)" = "a6512c4005bdedee86deafeb6fa5ca5d0881d88b"
+          test "$(git rev-parse HEAD:workers/application/optional-migrations/native-pricing/0003_private_draft_advertised_price.sql)" = "18d994073fcc9ef624fbfe0a9221fcc9890d7022"
+          test "$(git rev-parse HEAD:tools/rehearsal/migrations/operator-pricing-publish-intent.local.sql)" = "b5d02386eda8c178e4be437c3b2e0126ab363423"
+          test "$(git rev-parse HEAD:tools/rehearsal/migrations/operator-pricing-public-dispatch.local.sql)" = "0cb84b418b3fad9924878b1f3f5852d7481d9069"
+          test "$(git rev-parse HEAD:tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = "7af0687505a183b2a6aef9095b4bb0e91cdaf449"
+          test "$(git rev-parse HEAD:tests/fixtures/operator-enrollment-step.mjs)" = "51a5d8481913268cf84572cce1f846d9ae77c0cc"
+          test "$(git rev-parse HEAD:workers/application/auth.mjs)" = "f67b22e64775b347aa7fc4fb5554cc4b5be92787"
+          test "$(git rev-parse HEAD:tests/fixtures/operator-pricing-local-dispatch-http.mjs)" = "96ad0e0bef0524aedc4438d0adcb89a4f0b10220"
+          test "$(git rev-parse HEAD:tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = "6129f6040cff2f70598d80e52a6e502d58c950b9"
+          test "$(git rev-parse HEAD:tests/fixtures/operator-pricing-local-dispatch-browser-ui.mjs)" = "92bae9f4087b897d7b4b7e04fc7c98b49502c9cd"
+          test "$(git rev-parse HEAD:workers/application/operator-native-assurance.mjs)" = "29778a89ddb2dc9f2f873a65621bbe6fd3c67041"
+          test "$(git rev-parse HEAD:workers/application/auth-security.mjs)" = "69d5369111cc6fbe22873cb3b8134f8c7f92dbf0"
+          test "$(git rev-parse HEAD:workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git rev-parse HEAD:workers/application/operator-pricing.mjs)" = "2c483600bdc63189a03e7791e8a237843fbaebef"
+          test "$(git rev-parse HEAD:workers/application/pricing/index.mjs)" = "c0fe74dc7507b10f2d417aad2c5ed5f81baf0cee"
+          test "$(git rev-parse HEAD:tools/rehearsal/operator-pricing-publish-intent.mjs)" = "ac42727ce13855f6c06d2b41d6595e09b785a0d8"
+          test "$(git rev-parse HEAD:tools/rehearsal/operator-pricing-public-dispatch.mjs)" = "4c1d8fc38b9ad524be3cce5aea20bfc64d7b21d9"
+          test "$(git rev-parse HEAD:tools/rehearsal/public-invitation-offer-journal.mjs)" = "b0a7f998fc218326eacbf1405822f6c1e9f6b512"
+          test "$(git rev-parse HEAD:tools/rehearsal/public-invitation-offer-projection.mjs)" = "3dd16e3ee072f5f64049b4b73971fe794f55e2e7"
+          test "$(git rev-parse HEAD:tests/fixtures/admin-saved-offer-review-join.mjs)" = "e7301bdeb0e85d6c62a3613c5aa206a7d0c30172"
+          test "$(git rev-parse HEAD:workers/application/admin-saved-offer-review-view.mjs)" = "1af0eca66404227409c8e579b5fd3b0eed6862ff"
+          test "$(git rev-parse HEAD:workers/application/admin-pricing-dispatch-feedback-view.mjs)" = "7a6503f934aa67e0a4b0c1b29f364aef29ccf149"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          node --version
+          openssl version
+      - name: Locked dependencies and official Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Existing exact current native browser suite with passive feedback sections
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          export LOCAL_CHROMIUM="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          node --test --test-timeout=180000 tests/operator-pricing-local-dispatch.browser.mjs
