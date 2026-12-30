@@ -44,7 +44,8 @@ const setup=async()=>{
  return env
 }
 const when=()=>Math.floor(Date.now()/60000)*60000
-const run=(env,operation,scheduledTime=when(),eventTime=scheduledTime)=>executeApprovedRevision({scheduledTime:eventTime},env,{operation,scheduledTime})
+const cronFor=t=>{const d=new Date(t);return d.getUTCMinutes()+' '+d.getUTCHours()+' '+d.getUTCDate()+' '+(d.getUTCMonth()+1)+' *'}
+const run=(env,operation,scheduledTime=when(),eventTime=scheduledTime,cron=cronFor(scheduledTime))=>executeApprovedRevision({scheduledTime:eventTime,cron},env,{operation,scheduledTime})
 test('default fetch always 404, inactive default schedule leaves pointer unchanged',async()=>{
  const env=await setup(),before=await env.PUBLISHED_HTML.get(live),writes=env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes
  assert.equal(handler.fetch(new Request('https://example.test/',{method:'POST'})).status,404)
@@ -97,4 +98,18 @@ test('missing approved source stops before switch; already promoted state is ver
  const writes=env2.PUBLISHED_HTML.writes
  await assert.rejects(run(env2,'forward'))
  assert.equal(env2.PUBLISHED_HTML.writes,writes)
+})
+
+test('same approved cron with 25s scheduler jitter publishes; wrong cron, adjacent minute, and closed window never write',async()=>{
+ const env=await setup(),intended=when()-60000,before=env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes
+ assert.equal(await run(env,'forward',intended,intended+25000,'* * * * *'),'inactive')
+ assert.equal(await run(env,'forward',intended,intended-1),'inactive')
+ assert.equal(await run(env,'forward',intended,intended+60000),'inactive')
+ assert.equal(await run(env,'forward',when()-3600000,when()-3600000+25000),'inactive')
+ assert.equal(env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes,before)
+ assert.equal(await run(env,'forward',intended,intended+25000),'published generation 2')
+ await both(env,fresh,newRoot)
+ const after=env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes
+ assert.equal(await run(env,'forward',intended,intended+59000),'already complete')
+ assert.equal(env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes,after)
 })

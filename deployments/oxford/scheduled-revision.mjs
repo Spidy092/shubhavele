@@ -24,7 +24,10 @@ async function verifyComplete(env,g){
  return row
 }
 export async function executeApprovedRevision(event,env,approved){
- if(!['forward','rollback'].includes(approved.operation)||!Number.isSafeInteger(approved.scheduledTime)||approved.scheduledTime%60000!==0||event.scheduledTime!==approved.scheduledTime)return 'inactive'
+ if(!['forward','rollback'].includes(approved.operation)||!Number.isSafeInteger(approved.scheduledTime)||approved.scheduledTime%60000!==0)return 'inactive'
+ // Match the exact provider cron and authorized UTC minute, allowing only sub-minute timestamp jitter.
+ const d=new Date(approved.scheduledTime),cron=d.getUTCMinutes()+' '+d.getUTCHours()+' '+d.getUTCDate()+' '+(d.getUTCMonth()+1)+' *'
+ if(event?.cron!==cron||!Number.isSafeInteger(event.scheduledTime)||event.scheduledTime<approved.scheduledTime||event.scheduledTime>=approved.scheduledTime+60000)return 'inactive'
  // Late recurring triggers never execute; even a delayed exact event cannot run after the short window.
  if(Date.now()<approved.scheduledTime||Date.now()>=approved.scheduledTime+5*60000)return 'inactive'
  const forward=approved.operation==='forward',from=forward?previous:revised,to=forward?revised:previous
@@ -48,6 +51,6 @@ export async function executeApprovedRevision(event,env,approved){
 }
 
 export default {
- async scheduled(event,env){console.log(await executeApprovedRevision(event,env,activation))},
+ async scheduled(event,env){const outcome=await executeApprovedRevision(event,env,activation);console.log({outcome,cron:event.cron,scheduledTime:event.scheduledTime,approvedMinute:activation.scheduledTime})},
  fetch(){return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}})}
 }
