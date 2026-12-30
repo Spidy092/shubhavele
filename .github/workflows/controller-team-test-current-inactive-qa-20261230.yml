@@ -1,0 +1,112 @@
+name: Controller current-main team TEST inactive package a030ec1e
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'controller/team-test-current-inactive-qa-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+      TZ: 'UTC'
+      SHUBHAVELE_PAGES_SITE_TARGET: 'apex-primary'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify source and no cloud/provider configuration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "a030ec1eb279acbf6b31abd36c68e1f4f342475d"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/controller-team-test-current-inactive-qa-20261230.yml"
+          test "$(git rev-parse HEAD:package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git rev-parse HEAD:public/app/studio.js)" = "17313f6cdf6635de16412c6b057944bfe4c0d607"
+          test "$(git rev-parse HEAD:public/app/razorpay-test-checkout.js)" = "004d7798abc967ad7ff2e6b8fd3ba5700bff8cb7"
+          test "$(git rev-parse HEAD:src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
+          test "$(git rev-parse HEAD:workers/application/index.mjs)" = "c014a37f63d7aab95679b502acd9146cfff3f486"
+          test "$(git rev-parse HEAD:workers/delivery/index.mjs)" = "5b157d0d27932e8c76526d709330e6dba495c441"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/entry.mjs)" = "40086a9b30071025f113140753141224f5076b42"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/pilot.mjs)" = "697fb362bcac65adf8f599f2c70b4fea98933f5a"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/prepare-assets.mjs)" = "bbd87b5671a35ca2c4490ab7b9789e23815fb777"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/render-inactive-config.mjs)" = "b05d69ea95928d15360dc5aa1845c8f386aafccd"
+          test "$(git rev-parse HEAD:deploy/team-test-checkout/wrangler.example.jsonc)" = "1a2d96f4b84312409efd68dc6ebd1b855fb3cb98"
+          test "$(git rev-parse HEAD:tests/team-test-pilot-package.test.mjs)" = "df3c22d47b091237de8e736f2e605ce4fd6ad73a"
+          test "$(git rev-parse HEAD:tests/team-test-checkout.workerd.test.mjs)" = "4a19dd5c67bcdd85b98ca07ba1294875a296da02"
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_ACCOUNT_ID WRANGLER_CI_TOKEN RAZORPAY_TEST_KEY_ID RAZORPAY_TEST_KEY_SECRET TEAM_TEST_AUTHORITY_JSON TEAM_TEST_AUTH_SECRET RESEND_API_KEY; do test -z "${!key+x}" || { echo "Unexpected credential/config variable name: $key"; exit 1; }; done
+          node --version
+          git rev-parse HEAD HEAD^
+          # The immutable main source, not the verifier commit, is the package manifest identity.
+          git checkout --detach 'a030ec1eb279acbf6b31abd36c68e1f4f342475d'
+          test "$(git rev-parse HEAD)" = 'a030ec1eb279acbf6b31abd36c68e1f4f342475d'
+          test -z "$(git status --porcelain -uno)"
+      - name: Locked dependencies
+        run: npm ci
+      - name: Focused fictional package and native team contract
+        run: |
+          node --test tests/team-test-pilot-package.test.mjs
+          node --test tests/team-test-checkout.workerd.test.mjs
+      - name: Build and package reviewed static assets
+        run: |
+          npm run build
+          node deploy/team-test-checkout/prepare-assets.mjs --expected-head "$(git rev-parse HEAD)"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {eligible} from './deploy/team-test-checkout/prepare-assets.mjs';
+          const m=JSON.parse(fs.readFileSync('.team-test-dist.manifest.json','utf8'));
+          assert.ok(m.files.length>4);
+          assert.equal(m.sourceHead, (await import('node:child_process')).execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+          for(const f of m.files) {
+            assert.ok(eligible(f.path));
+            const b=fs.readFileSync('.team-test-dist/'+f.path);
+            assert.equal(b.length,f.bytes);
+            assert.equal(createHash('sha256').update(b).digest('hex'),f.sha256);
+          }
+          assert.ok(m.files.some(f=>f.path==='app/studio.js'));
+          assert.ok(m.files.some(f=>f.path==='app/razorpay-test-checkout.js'));
+          assert.equal(m.files.filter(f=>f.path.endsWith('.html')).map(f=>f.path).join(','),'app/index.html');
+          const manifestBytes=fs.readFileSync('.team-test-dist.manifest.json');
+          const staticImports=['app/formal-invitation-editor.js','app/design-copy.js','app/customer-planning.js','app/customer-registration-drafts.js','app/customer-registration-presentation.js'];
+          assert.ok(staticImports.every(p=>m.files.some(f=>f.path===p)));
+          assert.ok(m.files.every(f=>!f.path.endsWith('.mp3')&&!f.path.endsWith('.wav')&&!f.path.endsWith('.map')));
+          console.log('Exact packaged files:',m.files.length,'Packaged bytes:',m.files.reduce((n,f)=>n+f.bytes,0),'Manifest SHA256:',createHash('sha256').update(manifestBytes).digest('hex'),'Studio SHA256:',m.studioSha256,'Checkout SHA256:',m.checkoutSha256);
+          JS
+      - name: Inactive example and fictional resource config dry-run only
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const sample=JSON.parse(fs.readFileSync('deploy/team-test-checkout/wrangler.example.jsonc'));
+          assert.equal(sample.workers_dev,false);assert.equal(sample.preview_urls,false);assert.deepEqual(sample.routes,[]);
+          assert.equal(sample.assets.run_worker_first,true);assert.equal(sample.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(sample.vars.RAZORPAY_TEST_ENABLED,'false');
+          const worker='shubhavele-team-test-fictional';
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/fictional-team-resource.json',JSON.stringify({slug:'fictional',origin:'https://team-test-fictional.shubhavele.life',databaseName:worker+'-db',databaseId:'12345678-1234-4234-8234-123456789abc',buckets:{drafts:worker+'-drafts',publicationHold:worker+'-publication-hold',assets:worker+'-assets'}}),{mode:0o600});
+          JS
+          node deploy/team-test-checkout/render-inactive-config.mjs "$RUNNER_TEMP/fictional-team-resource.json" "$RUNNER_TEMP/fictional-inactive.jsonc"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/fictional-inactive.jsonc'));
+          assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.deepEqual(c.routes,[]);assert.equal(c.assets.run_worker_first,true);assert.equal(c.vars.TEAM_TEST_PILOT_APPROVED,'false');assert.equal(c.vars.RAZORPAY_TEST_ENABLED,'false');
+          assert.equal(c.d1_databases[0].database_id,'12345678-1234-4234-8234-123456789abc');
+          assert.deepEqual(c.r2_buckets.map(b=>b.bucket_name),['shubhavele-team-test-fictional-drafts','shubhavele-team-test-fictional-publication-hold','shubhavele-team-test-fictional-assets']);
+          JS
+          ./node_modules/.bin/wrangler --version
+          ./node_modules/.bin/wrangler deploy --dry-run --config deploy/team-test-checkout/wrangler.example.jsonc --outdir "$RUNNER_TEMP/team-sample-dry-run"
+          ./node_modules/.bin/wrangler deploy --dry-run --config "$RUNNER_TEMP/fictional-inactive.jsonc" --outdir "$RUNNER_TEMP/team-inactive-dry-run"
+
+          echo 'Exact local dry-run output hashes (no upload):'
+          find "$RUNNER_TEMP/team-sample-dry-run" "$RUNNER_TEMP/team-inactive-dry-run" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum
