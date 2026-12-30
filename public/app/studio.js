@@ -2257,11 +2257,13 @@ function renderSections({ resetUndo = false } = {}) {
           const item = element('li');
           const [label, alt] = labeledInput('Photo ' + (i + 1) + ' description', image.alt, { field: 'gallery-alt', limit: capability?.sectionFieldLimits.imageAlt??240 });
           alt.dataset.index = String(i);
+          if (!formalCandidate()) alt.setAttribute('aria-label', 'Photo ' + (i + 1) + ' description — Section ' + (index + 1));
           const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
           help.id='section-alt-help-'+(index+1)+'-photo-'+(i+1);
           alt.setAttribute('aria-describedby',help.id);
           const btn = sectionButton('Remove photo ' + (i + 1), 'gallery-remove', id);
           btn.dataset.index = String(i);
+          if (!formalCandidate()) btn.setAttribute('aria-label', 'Remove photo ' + (i + 1) + ' — Section ' + (index + 1));
           item.append(label, help, btn);
           gallery.append(item);
         }
@@ -2272,14 +2274,20 @@ function renderSections({ resetUndo = false } = {}) {
         const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
         help.id='section-alt-help-'+(index+1);
         alt.setAttribute('aria-describedby',help.id);
+        if (!formalCandidate()) alt.setAttribute('aria-label', 'Image description — Section ' + (index + 1));
         card.append(caption, altLabel, help);
-        if (sec.imageAssetId) card.append(sectionButton('Remove section image', 'section-image-remove', id));
+        if (sec.imageAssetId) {
+          const removeImage=sectionButton('Remove section image', 'section-image-remove', id);
+          if (!formalCandidate()) removeImage.setAttribute('aria-label', 'Remove section image — Section ' + (index + 1));
+          card.append(removeImage);
+        }
       }
       const fileLabel = element('label', sec.type === 'gallery' ? 'Add photo' : sec.imageAssetId ? 'Replace image' : 'Add an image');
       const file = element('input');
       file.type = 'file';
       file.accept = 'image/jpeg,image/png,image/webp';
       file.dataset.field = 'file';
+      if (!formalCandidate()) file.setAttribute('aria-label', fileLabel.textContent + ' — Section ' + (index + 1));
       const feedback = element('p', null, 'studio-small');
       feedback.id = 'section-upload-feedback-' + (index + 1);
       feedback.dataset.imageUploadFeedback = '';
