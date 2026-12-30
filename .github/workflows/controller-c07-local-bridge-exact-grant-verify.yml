@@ -1,0 +1,56 @@
+# NEVER MERGE: canonical local exact-grant red-green, no live DB.
+name: Controller C07 local canonical bridge exact grant native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-bridge-exact-grant-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact product and local fixture
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor 'e84a392df047680ffebe31027a0b11ba6d660ad6' HEAD
+          test "$(git diff --name-only e84a392df047680ffebe31027a0b11ba6d660ad6 HEAD)" = '.github/workflows/controller-c07-local-bridge-exact-grant-verify.yml'
+          test "$(git hash-object workers/application/publication.mjs)" = '1601005c8c4a4619359e4b7bb32135bebb7a1f53'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/application/payments.mjs)" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.sql)" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.mjs)" = 'd2a97cc0a587cf1806d7e7707109e6a11bd4f71a'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.sql)" = '60de610b0fc852b8b71ccf374b14094f4f9b5653'
+          test "$(git hash-object tests/publication-local-calendar-fixed-bridge.workerd.test.mjs)" = '1f91342ed3f4c50d01a4b246074a343a892b2a5c'
+          test "$(git hash-object tests/publication-local-calendar-runner-guard.workerd.test.mjs)" = '82c71710703e7b83105ee691381e274832e11ba1'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual previous candidate accepted replacement entitlement after archive preparation
+        run: |
+          git show af84505f99646ef7d294a97bfe56e4c578293342:workers/application/publication.mjs > workers/application/publication.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '5da0661500df1fddaeca4986f5102479884343ec'
+          set +e
+          node --test --test-concurrency=1 --test-name-pattern='actual local bridge rechecks exact original paid grant' tests/publication-local-calendar-fixed-bridge.workerd.test.mjs > /tmp/bridge-grant-baseline.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/bridge-grant-baseline.log
+          test "$status" -ne 0
+          grep -q 'EXACT_GRANT_FINAL_OUTCOME {"done":1}' /tmp/bridge-grant-baseline.log
+          git checkout -- workers/application/publication.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '1601005c8c4a4619359e4b7bb32135bebb7a1f53'
+      - name: Corrected native exact grant and same bridge runner race/recovery
+        run: |
+          node --test --test-concurrency=1 tests/publication-local-calendar-fixed-bridge.workerd.test.mjs
