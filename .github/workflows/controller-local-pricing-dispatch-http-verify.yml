@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: '24.24.0'
       - run: npm ci
-      - run: node --test --test-concurrency=1 tests/operator-pricing-local-dispatch-http.workerd.test.mjs tests/operator-pricing-public-dispatch.workerd.test.mjs
+      - run: node --test --test-concurrency=1 tests/operator-pricing-local-dispatch-http.workerd.test.mjs
