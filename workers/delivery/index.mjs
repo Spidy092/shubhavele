@@ -71,6 +71,60 @@ async function discardBody(object) {
   await object?.body?.cancel().catch(() => {});
 }
 
+// Default-off, deliberately local/test-only carrier. Do not add these
+// bindings to a production config. The locked guest freeze is one source file
+// with no imports; keep this small disjoint helper standalone.
+const CALENDAR_FIRST_KIND = 'calendar-first-live-v1';
+function calendarFirstLocalEnabled(request, env) {
+  const hostname = new URL(request.url).hostname;
+  return env.DELIVERY_ENV === 'local-test' &&
+    env.CALENDAR_FIRST_LIVE_VERSION === CALENDAR_FIRST_KIND &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+}
+
+// Exact fixed 12-month specialization of the approved pure
+// workers/application/hosting-calendar-term.mjs India UTC-shift/month-clamp.
+// Separate native parity tests prevent divergence; no other calendar or default.
+function calendarFirstCutoff(uploaded) {
+  const valid = n => Number.isSafeInteger(n) && n > 0 && n <= 8640000000000000;
+  const offset = 330 * 60 * 1000;
+  if (!valid(uploaded) || !valid(uploaded + offset)) return null;
+  const date = new Date(uploaded + offset);
+  const day = date.getUTCDate(), year = date.getUTCFullYear(), month = date.getUTCMonth();
+  const last = new Date(date);
+  last.setUTCFullYear(year + 1, month + 1, 0);
+  date.setUTCDate(1);
+  date.setUTCFullYear(year + 1, month, Math.min(day, last.getUTCDate()));
+  const cutoff = date.getTime() - offset;
+  return valid(cutoff) && cutoff > uploaded ? cutoff : null;
+}
+
+async function verifyCalendarFirstObject(object, publicId) {
+  const meta = object?.customMetadata;
+  const keys = ['calendar', 'generation', 'kind', 'months', 'publicId', 'revisionId', 'sha256'];
+  if (!object?.body || !meta || Object.keys(meta).sort().join(',') !== keys.join(',') ||
+      meta.kind !== CALENDAR_FIRST_KIND || meta.publicId !== publicId || meta.generation !== '1' ||
+      meta.months !== '12' || meta.calendar !== 'Asia/Kolkata' ||
+      typeof meta.revisionId !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(meta.revisionId) ||
+      typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
+      typeof object.version !== 'string' || !object.version ||
+      typeof object.httpEtag !== 'string' || !object.httpEtag ||
+      !Number.isSafeInteger(object.size) || object.size < 1 || object.size > 512 * 1024) return null;
+  const uploaded = object.uploaded?.getTime(), cutoff = calendarFirstCutoff(uploaded);
+  if (cutoff === null) return null;
+  const escape = v => encodeURIComponent(v).replaceAll('-', '%2D');
+  const marker = `<!doctype html>\n<!-- sv:calendar-first:v1:${escape(publicId)}:1:${escape(meta.revisionId)}:12:Asia/Kolkata -->\n`;
+  const html = await object.text(), bytes = new TextEncoder().encode(html);
+  if (bytes.byteLength !== object.size || !html.startsWith(marker) ||
+      !/^<html\b[\s\S]*<\/html>$/i.test(html.slice(marker.length))) return null;
+  const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map(byte => byte.toString(16).padStart(2, '0')).join('');
+  // Gate and fresh clock check before ETag handling; never grant a provisional
+  // interval or let a conditional request return 304 after this exact cutoff.
+  const now = Date.now();
+  return digest === meta.sha256 && Number.isSafeInteger(now) && now >= uploaded && now < cutoff ? html : null;
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -90,7 +144,18 @@ export default {
     const meta = object?.customMetadata;
     const generation = Number(meta?.generation);
     const expiresAt = meta?.expiresAt == null ? null : Number(meta.expiresAt);
-    if (!object || !object.body || meta?.kind !== 'live' || meta?.publicId !== id ||
+    let calendarHtml = null;
+    if (meta?.kind === CALENDAR_FIRST_KIND && calendarFirstLocalEnabled(request, env)) {
+      try {
+        calendarHtml = await verifyCalendarFirstObject(object, id);
+      } catch {
+        // Unsupported or malformed new local carrier always fails closed.
+      }
+      if (calendarHtml === null) {
+        await discardBody(object);
+        return notFound(request);
+      }
+    } else if (!object || !object.body || meta?.kind !== 'live' || meta?.publicId !== id ||
         !Number.isSafeInteger(generation) || generation < 1 ||
         (expiresAt !== null && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()))) {
       await discardBody(object);
@@ -114,6 +179,6 @@ export default {
       return new Response(null, { status: 200, headers });
     }
     // This endpoint intentionally ignores Range. It serves a complete document.
-    return new Response(object.body, { status: 200, headers });
+    return new Response(calendarHtml ?? object.body, { status: 200, headers });
   },
 };
