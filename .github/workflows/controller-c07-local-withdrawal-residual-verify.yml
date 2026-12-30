@@ -1,0 +1,37 @@
+# NEVER MERGE: local receipt orchestration proof only
+name: Controller C07 native authorized withdrawal residual only
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-withdrawal-residual-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact independently prepared candidate and pure calendar helper
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD~1)" = '25d997fc163fcb48bfce1b644ccb1753c2484695'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
+          test "$(git hash-object workers/delivery/index.mjs)" = '5b157d0d27932e8c76526d709330e6dba495c441'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/fixtures/hosting-first-success-rehearsal.mjs)" = 'd79527a8577c40ab33aed7066548a9e8568d9ecb'
+          test "$(git hash-object tests/fixtures/hosting-first-success-rehearsal.sql)" = 'f004cce22737647460956eabcddff1d9b325a506'
+          test "$(git hash-object tests/hosting-first-success-rehearsal.workerd.test.mjs)" = '1a948ba6e6cf175ef2017518b954ac5c5e8d3266'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual isolated native first-success R2 and D1 receipt only
+        run: node --test --test-concurrency=1 --test-name-pattern='authorized local withdrawal preserves a recorded first success' tests/hosting-first-success-rehearsal.workerd.test.mjs
