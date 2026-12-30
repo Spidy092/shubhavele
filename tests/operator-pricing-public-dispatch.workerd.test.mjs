@@ -88,6 +88,18 @@ test('local trusted pricing dispatch joins exact selected revision with distinct
  const run=(cmd,store=writer,p=proof,override={})=>dispatch({...env,...override},p,cmd,store);
  const withdrawal=(version)=>({action:'withdraw',offerId,privateRevision:null,expectedPublicVersion:version,operationId:crypto.randomUUID()});
  const dispatchCount=async()=> (await DB.prepare('SELECT COUNT(*) n FROM local_pricing_public_dispatch').first()).n;
+ // Every initial fence test must reach the actual private D1 batch, record no
+ // immutable dispatch, and not even ask the separate public journal to read.
+ async function deniedInitial(command,expected,candidateProof=proof,beforeBatch=async()=>{}){
+  const before=await dispatchCount(),journal=await counts();let batches=0,publicCalls=0;
+  const localDB={prepare:DB.prepare.bind(DB),async batch(statements){batches++;await beforeBatch();return DB.batch(statements);}};
+  const noPublic={reconcile:async()=>{publicCalls++;throw Error('denied private intent must not reconcile');},
+   apply:async()=>{publicCalls++;throw Error('denied private intent must not apply');}};
+  assert.deepEqual(await run(command,noPublic,candidateProof,{DB:localDB}),expected);
+  assert.equal(batches,1);assert.equal(publicCalls,0);assert.equal(await dispatchCount(),before);
+  assert.deepEqual(await counts(),journal);
+  assert.equal(await DB.prepare('SELECT operation_id FROM local_pricing_public_dispatch WHERE operation_id=?').bind(command.operationId).first(),null);
+ }
  assert.deepEqual(await run(first),scopeDenied);
  await grant('pricing.read');await grant('pricing.edit');
  assert.equal((await executeNativePricing(env,proof,save(1))).status,201);
@@ -99,6 +111,18 @@ test('local trusted pricing dispatch joins exact selected revision with distinct
  assert.deepEqual(await run({...first,terms:{sellingAmountPaisa:1}}),{ok:false,error:'invalid_command'});
  assert.equal(await dispatchCount(),0);assert.deepEqual(await counts(),[0,0]);
  const selected=await call(first);assert.equal(selected.ok,true);await catalogue(unavailable);
+ // Current exact proof passes the JavaScript precheck, then really expires
+ // before the initial native D1 transaction (not a mocked database result).
+ const shortProof={...proof,expiresAt:Date.now()+1500};
+ await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(shortProof.expiresAt,sessionId).run();
+ try{
+  await deniedInitial(first,scopeDenied,shortProof,async()=>{
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,shortProof.expiresAt-Date.now()+30)));
+  });
+ }finally{
+  await DB.prepare('UPDATE operator_native_proof SET expires_ms=? WHERE session_id=?').bind(proof.expiresAt,sessionId).run();
+ }
+ await catalogue(unavailable);
  // Pre-commit uncertainty must not be reported as successful; later explicit caller retry is fresh.
  let writes=0;
  const before={reconcile:writer.reconcile,apply:async()=>{writes++;throw Error('fixture before native commit');}};
@@ -113,11 +137,16 @@ test('local trusted pricing dispatch joins exact selected revision with distinct
  assert.deepEqual(await run({...first,expectedPublicVersion:1}),{ok:false,error:'operation_conflict'});
  // Old private selection cannot deliver after a new private revision appears.
  const stale=publish(2,1);assert.equal((await call(stale)).ok,true);
+ const neverDispatchedStale=publish(2,1);assert.equal((await call(neverDispatchedStale)).ok,true);
  const changeBehindRead={reconcile:async(id,cmd)=>{const r=await writer.reconcile(id,cmd);
    assert.equal((await executeNativePricing(env,proof,save(2,18347,18347))).status,201);return r;},
    apply:async()=>{assert.fail('stale private selection must not reach public apply');}};
  assert.deepEqual(await run(stale,changeBehindRead),{ok:false,error:'stale_private_selection'});
- assert.deepEqual(await reader.readCurrent(offerId),initial);assert.deepEqual(await counts(),[2,1]);await catalogue(dto(1,17239,28613));
+ assert.deepEqual(await reader.readCurrent(offerId),initial);assert.deepEqual(await counts(),[3,1]);await catalogue(dto(1,17239,28613));
+ // Another exact selection never acquired a dispatch record: the latest
+ // private revision changed before its first actual private transaction.
+ await deniedInitial(neverDispatchedStale,{ok:false,error:'conflict_or_unapproved_draft'});
+ await catalogue(dto(1,17239,28613));
  const next=publish(3,1);assert.equal((await call(next)).ok,true);await catalogue(dto(1,17239,28613));
  assert.deepEqual(await run(next),{ok:true,state:'recorded-current',receipt:{version:2,state:'published'}});
  const current=await reader.readCurrent(offerId);assert.equal(current.sellingAmountPaisa,18347);await catalogue(dto(2,18347,null));
@@ -139,8 +168,12 @@ test('local trusted pricing dispatch joins exact selected revision with distinct
  assert.deepEqual(await run(revokedAfterRead,revoke),scopeDenied);
  assert.deepEqual(await run(remove,after),scopeDenied);
  assert.deepEqual(await reader.readCurrent(offerId),{state:'unavailable'});
- assert.deepEqual(await counts(),[4,3]);assert.equal(writes,2);await catalogue(unavailable);
+ assert.deepEqual(await counts(),[5,3]);assert.equal(writes,2);await catalogue(unavailable);
+ // New explicit operation arrives with an already revoked native Publish
+ // scope. Its first real D1 transaction cannot record even a private intent.
+ await deniedInitial(withdrawal(3),scopeDenied);
+ await catalogue(unavailable);
  await assert.rejects(DB.prepare('UPDATE local_pricing_public_dispatch SET expected_public_version=7 WHERE operation_id=?').bind(first.operationId).run(),/immutable/i);
  await assert.rejects(DB.prepare('DELETE FROM local_pricing_public_dispatch WHERE operation_id=?').bind(first.operationId).run(),/immutable/i);
- t.diagnostic('Distinct native D1: explicit immutable dispatch, pre/post ACK uncertainty, exact observed receipt, stale private revision and revoked scope rechecked before actual apply; explicit withdrawal, newer public CAS and historical replay preserved. Cross-binding race NOT claimed closed. Actual same-fixture signed-out Customer catalogue exact current DTO at all boundaries, unchanged checkout/catalogue, no private residue, no egress/read mutation.');
+ t.diagnostic('Distinct native D1: explicit immutable dispatch, pre/post ACK uncertainty, exact observed receipt, stale private revision and revoked scope rechecked before actual apply; explicit withdrawal, newer public CAS and historical replay preserved. Initial private D1 batch rejects newly expired proof, stale never-dispatched selection and revoked scope without writing or reading separate public journal. Cross-binding race NOT claimed closed. Actual same-fixture signed-out Customer catalogue exact current DTO at all boundaries, unchanged checkout/catalogue, no private residue, no egress/read mutation.');
 });
