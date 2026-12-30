@@ -128,7 +128,13 @@ test('actual compiled local Customer catalogue displays only current public-safe
  assert.equal((await db.prepare('SELECT count(*) n FROM payment_orders').first()).n,0);
  assert.equal((await db.prepare('SELECT count(*) n FROM invitations').first()).n,0);
  const journal=await writerDB.prepare('SELECT version FROM local_public_offer_journal ORDER BY version').all();assert.deepEqual(journal.results,[{version:1},{version:2},{version:3},{version:4}]);
+ // A current native session whose fictional email verification is no longer
+ // valid must never retain the just-rendered local price values.
+ await db.prepare('UPDATE user SET emailVerified=0 WHERE id=?').bind(user.id).run();
+ const unverified=await (await app.fetch(origin+'/api/auth/get-session',{headers:{cookie:pair}})).json();
+ assert.equal(unverified.user.id,user.id);assert.equal(unverified.user.emailVerified,false);
+ await page.reload();await expect(page.locator('#workspace')).toBeHidden();await expect(panel).toBeHidden();await expect(values).toHaveText('');
  await context.clearCookies();await page.reload();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();await expect(panel).toBeHidden();await expect(values).toHaveText('');
  assert.deepEqual(writes,[]);assert.deepEqual(outside,[]);assert.deepEqual(pageErrors,[]);assert.ok(catalogueReads.length>=10);
- t.diagnostic('Actual compiled local Customer catalogue + native Better Auth synthetic session + separate actual D1 current reader: 320/390/1440 display, current prices/term/tax only, pending/malformed/503/default-off/withdrawal clears, historical replay no stale price, signed out clears, no checkout or Customer writes/egress.');
+ t.diagnostic('Actual compiled local Customer catalogue + native Better Auth synthetic session + separate actual D1 current reader: 320/390/1440 display, current prices/term/tax only, pending/malformed/503/default-off/withdrawal clears, historical replay no stale price, unverified and signed-out clear, no checkout or Customer writes/egress.');
 });
