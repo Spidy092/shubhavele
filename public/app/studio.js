@@ -16,6 +16,22 @@ const sectionNames = {
   gallery: 'Photo gallery', note: 'A note to guests',
 };
 const maxDraftSections = 32; // Existing canonical invitation section cap.
+// An optional current owner-detail projection must match the compiled shared
+// V1 capability exactly. An absent/mixed/stale receipt keeps legacy controls.
+function mountedNaaduCapability(inv=state.inv) {
+  const owner=verifiedOwner();
+  if(!inv||state.inv!==inv||inv.draft?.templateId!=='naadu'||formalCandidate(inv)||!owner||scopeMask||
+    inv.ordinaryCapabilityOwner!==owner||inv.ordinaryCapabilitySelection!==state.choosing||!inv.ordinaryCapability)return null;
+  let expected;
+  try{expected=JSON.parse($('editor')?.dataset.naaduV1Capability||'null');}catch{return null;}
+  if(!expected||JSON.stringify(inv.ordinaryCapability)!==JSON.stringify(expected))return null;
+  const pins=inv.draft._versions;
+  if(pins&&(Object.keys(pins).sort().join(',')!=='renderer,schema,template'||
+    ['schema','template','renderer'].some(key=>pins[key]!==expected.pins[key])))return null;
+  return inv.ordinaryCapability;
+}
+const currentSectionTypes=()=>mountedNaaduCapability()?.sectionTypes??Object.keys(sectionNames);
+const currentSectionLimit=()=>mountedNaaduCapability()?.sectionLimit??maxDraftSections;
 const copyableSectionTypes = new Set(['text', 'image', 'text-image', 'gallery']);
 // Capture the entry before any recovery fields are stripped from the address.
 const plainStudioEntry = !location.search && !location.hash;
@@ -1299,7 +1315,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
     const suggestionEpoch=scopeEpoch, suggestionRevision=suggestionStatusRevision;
-    let item;try{item=unwrap(await api(invitePath(id)),'invitation');}catch(error){if(!current())return false;throw error;}
+    let item;try{item=unwrap(await api(invitePath(id),{headers:owner?{'x-invitation-context':encodeURIComponent(owner)}:{}}),'invitation');}catch(error){if(!current())return false;throw error;}
     if(!current())return false;
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
@@ -1308,7 +1324,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     // replace a newer version acknowledged while the read was in flight.
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
-    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,ordinaryCapability:item.ordinaryCapability??null,ordinaryCapabilityOwner:owner,ordinaryCapabilitySelection:pick,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
     captureSuggestionStatus(state.inv,item.suggestionStatus,owner,pick,suggestionEpoch,suggestionRevision);
     publishingReturn=null;
     renderReturnedPublishingShortcut();
@@ -1419,6 +1435,15 @@ function renderEditor({ focus = false } = {}) {
   const inv = state.inv;
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
+  const capability=mountedNaaduCapability(inv);
+  const editor=$('editor');if(editor){if(capability)editor.dataset.ordinaryCapability='naadu-v1';else delete editor.dataset.ordinaryCapability;}
+  if(capability){
+    const form=$('draft-form');
+    for(const [name,limit] of Object.entries(capability.fieldLimits)){
+      const field=form?.elements.namedItem(name);
+      if(field&&(field.tagName==='TEXTAREA'||['text','url'].includes(field.type)))field.maxLength=limit;
+    }
+  }
   renderSavedDraftVersion();
   renderSuggestionStatus();
   renderOwnerCeremonies();
@@ -1807,7 +1832,7 @@ async function resolveConflict(action, initiatingControl = null) {
     const isCurrent = () => state.inv === inv && boundSaveConflict() === conflict;
     const suggestionEpoch=scopeEpoch, suggestionSelection=state.choosing, suggestionOwner=verifiedOwner(), suggestionRevision=suggestionStatusRevision;
     let remote;
-    try { remote = unwrap(await api(invitePath(inv.id)), 'invitation'); }
+    try { remote = unwrap(await api(invitePath(inv.id),{headers:suggestionOwner?{'x-invitation-context':encodeURIComponent(suggestionOwner)}:{}}), 'invitation'); }
     catch (error) { if (!isCurrent()) return; throw error; }
     // A slow read can no longer act on this draft after another choice or more edits.
     if (!isCurrent()) return;
@@ -1820,6 +1845,7 @@ async function resolveConflict(action, initiatingControl = null) {
     if (!remote?.draft || remote.id !== inv.id || !Number.isInteger(Number(remote.version))) throw new ApiError(502, {});
     if(!formalGuard())return;
     inv.formalManifest=remote.formalManifest??null; inv.formalOwnerId=verifiedOwner(); inv.formalReview=null; formalReviewSeq++;
+    inv.ordinaryCapability=remote.ordinaryCapability??null;inv.ordinaryCapabilityOwner=verifiedOwner();inv.ordinaryCapabilitySelection=state.choosing;
     inv.designCopy=remote.designCopy??null;inv.designCopyOwner=verifiedOwner();inv.designCopySelection=state.choosing;
     inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
     inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
@@ -1916,11 +1942,12 @@ function renderOwnerCeremonies(focusId) {
   const items=ownerCeremonies();
   show(panel,Boolean(items));list.replaceChildren();
   if(!items){ownerCeremonyReady();return;}
-  const limit=Number(panel.dataset.limit);
+  const capability=mountedNaaduCapability();
+  const limit=capability?.ceremonyLimit??Number(panel.dataset.limit);
   add.disabled=!Number.isSafeInteger(limit)||limit<1||items.length>=limit;
   for(const [index,entry] of items.entries()){
     const n=index+1,row=element('li');row.dataset.ceremony=entry.id;
-    const field=(label,key,type='text',limit=160)=>labeledInput('Ceremony '+n+' '+label,entry[key],{field:key,type,limit})[0];
+    const field=(label,key,type='text',limit=160)=>labeledInput('Ceremony '+n+' '+label,entry[key],{field:key,type,limit:capability?.ceremonyFieldLimits[key]??limit})[0];
     const zone=field('time zone','timeZone','text',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
     const toggle=element('label',null,'studio-check'), check=element('input');
     check.type='checkbox';check.checked=entry.enabled===true;check.dataset.field='enabled';
@@ -1991,7 +2018,7 @@ function ownerCeremonyAction(event) {
   touch();renderOwnerCeremonies(focus);refreshFormalControls();
 }
 function addOwnerCeremony() {
-  const items=ownerCeremonies(), limit=Number($('owner-ceremony-panel').dataset.limit);
+  const items=ownerCeremonies(), limit=mountedNaaduCapability()?.ceremonyLimit??Number($('owner-ceremony-panel').dataset.limit);
   if(!formalGuard()||!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit||!ownerCeremonyStructureReady())return;
   const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
   touch();renderOwnerCeremonies(id);refreshFormalControls();
@@ -2045,7 +2072,7 @@ function currentSectionUndo() {
 }
 function renderSectionUndo() {
   const entry = currentSectionUndo(), status = $('section-undo-status'), undo = $('undo-section-delete');
-  const atLimit = Boolean(entry && state.inv.draft.sections.length >= maxDraftSections);
+  const atLimit = Boolean(entry && state.inv.draft.sections.length >= currentSectionLimit());
   if (status) status.textContent = entry ? atLimit
     ? 'Undo is unavailable because this draft already has 32 sections. Deleting another section replaces the last deletion you can undo.'
     : 'Section deleted. You can undo it in this tab before leaving this invitation.' : '';
@@ -2058,7 +2085,7 @@ function undoSectionDeletion() {
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
   const { section, beforeId, afterId, index } = entry;
   const sections = state.inv.draft.sections;
-  if (sections.length >= maxDraftSections) { tell('error', 'There is no room to restore this section. An invitation can have up to 32 sections.'); return; }
+  if (sections.length >= currentSectionLimit()) { tell('error', 'There is no room to restore this section. An invitation can have up to '+currentSectionLimit()+' sections.'); return; }
   if (sections.some(s => s.id === section.id)) { removedSection = null; renderSectionUndo(); return; }
   const before = sections.findIndex(s => s.id === beforeId), after = sections.findIndex(s => s.id === afterId);
   // Reinsert near surviving neighbors without reverting later edits or moves.
@@ -2078,6 +2105,12 @@ function renderSections({ resetUndo = false } = {}) {
   const select=$('add-section').elements.namedItem('type');
   const previous=select.value;
   select.querySelector('option[value="formal-invitation"]')?.remove();
+  const types=currentSectionTypes();
+  if([...select.options].map(option=>option.value).join('|')!==types.join('|')){
+    select.replaceChildren();
+    for(const type of types){const option=element('option',sectionNames[type]);option.value=type;select.append(option);}
+    if(types.includes(previous))select.value=previous;
+  }
   if(formalAvailable()) { const option=element('option','Formal invitation'); option.value='formal-invitation'; select.append(option); if(previous===option.value)select.value=previous; }
   draggedSection = null;
   if (resetUndo) removedSection = null;
@@ -2087,10 +2120,12 @@ function renderSections({ resetUndo = false } = {}) {
   const list = $('section-list');
   list.replaceChildren();
   const sections = state.inv?.draft.sections || [];
-  const atLimit = sections.length >= maxDraftSections;
+  const capability=mountedNaaduCapability();
+  const limit=currentSectionLimit();
+  const atLimit = sections.length >= limit;
   const capacityNote=$('section-copy-limit'), add=$('add-section').querySelector('button[type="submit"]');
   if(capacityNote){
-    capacityNote.textContent='This draft has 32 sections. Delete a section before adding or duplicating another.';
+    capacityNote.textContent='This draft has '+limit+' sections. Delete a section before adding or duplicating another.';
     show(capacityNote,atLimit);
   }
   if(add){
@@ -2110,8 +2145,8 @@ function renderSections({ resetUndo = false } = {}) {
     visibility.dataset.sectionVisibility = '';
     show(visibility, sec.enabled === false);
     heading.append(visibility);
-    const [titleLabel, title] = labeledInput('Section title', sec.title, { field: 'title' });
-    const [textLabel, input] = labeledInput('Section text', sec.text, { multiline: true, field: 'text', limit: 1500 });
+    const [titleLabel, title] = labeledInput('Section title', sec.title, { field: 'title', limit:capability?.sectionFieldLimits.title??160 });
+    const [textLabel, input] = labeledInput('Section text', sec.text, { multiline: true, field: 'text', limit: capability?.sectionFieldLimits.text??1500 });
     title.setAttribute('aria-label', 'Section ' + (index + 1) + ' title');
     input.setAttribute('aria-label', 'Section ' + (index + 1) + ' text');
     const enabledLabel = element('label', null, 'studio-check');
@@ -2180,7 +2215,7 @@ function renderSections({ resetUndo = false } = {}) {
         const gallery = element('ol', null, 'studio-link-list');
         for (const [i, image] of (sec.images || []).entries()) {
           const item = element('li');
-          const [label, alt] = labeledInput('Photo ' + (i + 1) + ' description', image.alt, { field: 'gallery-alt', limit: 240 });
+          const [label, alt] = labeledInput('Photo ' + (i + 1) + ' description', image.alt, { field: 'gallery-alt', limit: capability?.sectionFieldLimits.imageAlt??240 });
           alt.dataset.index = String(i);
           const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
           help.id='section-alt-help-'+(index+1)+'-photo-'+(i+1);
@@ -2193,7 +2228,7 @@ function renderSections({ resetUndo = false } = {}) {
         card.append(gallery);
       } else {
         const caption = element('p', sec.imageAssetId ? 'Image attached.' : 'No image attached.', 'studio-small');
-        const [altLabel,alt] = labeledInput('Image description', sec.imageAlt, { field: 'imageAlt', limit: 240 });
+        const [altLabel,alt] = labeledInput('Image description', sec.imageAlt, { field: 'imageAlt', limit: capability?.sectionFieldLimits.imageAlt??240 });
         const help=element('p','Describe the image for guests who use a screen reader.','studio-small');
         help.id='section-alt-help-'+(index+1);
         alt.setAttribute('aria-describedby',help.id);
@@ -2247,7 +2282,7 @@ function sectionChange(event) {
 function duplicateDraftSection(sections, index) {
   const source = sections[index];
   if (!source || !copyableSectionTypes.has(source.type)) return;
-  if (sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (sections.length >= currentSectionLimit()) { tell('error', 'An invitation can have up to '+currentSectionLimit()+' sections.'); return; }
   if (state.uploading) { tell('status', 'Wait for the image upload to finish before duplicating a section.'); return; }
   let id;
   do { id = uid(); } while (sections.some(section => section.id === id));
@@ -2317,8 +2352,8 @@ function addSection(event) {
   event.preventDefault();
   if (!state.inv || !formalGuard()) return;
   const type = plain(getForm(event.currentTarget).type);
-  if (!sectionNames[type] && !(type==='formal-invitation'&&formalAvailable())) return;
-  if (state.inv.draft.sections.length >= maxDraftSections) { tell('error', 'An invitation can have up to 32 sections.'); return; }
+  if (!currentSectionTypes().includes(type) && !(type==='formal-invitation'&&formalAvailable())) return;
+  if (state.inv.draft.sections.length >= currentSectionLimit()) { tell('error', 'An invitation can have up to '+currentSectionLimit()+' sections.'); return; }
   const id = uid();
   if(type==='formal-invitation'){if(!formalPlan('add',{sectionId:id}))return;}
   else state.inv.draft.sections.push({ id, type, title: '', text: '', imageAssetId: '', imageAlt: '', enabled: true });
