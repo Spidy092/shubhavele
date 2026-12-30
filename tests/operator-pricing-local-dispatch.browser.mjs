@@ -2,6 +2,13 @@ import {enrollmentStep} from './fixtures/operator-enrollment-step.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash,X509Certificate} from 'node:crypto';
+import {createServer as createTlsServer} from 'node:https';
+import {createServer as createProxyServer} from 'node:http';
+import {connect} from 'node:net';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {chromium} from 'playwright';
 import {hashPassword} from 'better-auth/crypto';
@@ -60,16 +67,10 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  assert.equal((await auth('two-factor/verify-totp',{code:firstWindow.code})).status,200);
  await firstWindow.waitForLogin();await auth('sign-out',{});jar.clear();
  assert.equal((await login()).data.twoFactorRedirect,true);assert.equal((await auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
- const browser=await chromium.launch({headless:true,...(process.env.LOCAL_CHROMIUM?{executablePath:process.env.LOCAL_CHROMIUM}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
- const ctx=await browser.newContext({viewport:{width:390,height:844}});
- const putCookies=async()=>{
-  await ctx.clearCookies();await ctx.addCookies([...jar].map(([name,value])=>({name,value,url:base+'/',secure:true,httpOnly:true,sameSite:'Lax'})));
- };
- await putCookies();
- const page=await ctx.newPage(),offerId='standard-invitation';
+ const offerId='standard-invitation';
  const make=(action,privateRevision,expectedPublicVersion)=>({action,offerId,privateRevision,expectedPublicVersion,operationId:crypto.randomUUID()});
  let viewRevision=1,command=make('publish',1,0),selection=null,withdraw=null,previous=null,last=null,original=null;
- const posts=[],blocked=[],errors=[];
+ const posts=[],errors=[],tlsPaths=[],acceptedTargets=[];
  const publicCount=async()=> (await readerDB.prepare('SELECT COUNT(*) n FROM local_public_offer_journal').first()).n;
  const match=(candidate,body)=>candidate&&['action','offerId','privateRevision','expectedPublicVersion','operationId'].every(k=>String(candidate[k]??'')===body.get(k));
  async function html(request){
@@ -77,23 +78,54 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
   if(!proof)return new Response('Fresh fixture verification required',{status:403});
   return render({env:local,proof,offerId,viewRevision,command,selection,withdraw,previous,last});
  }
- // All browser navigation intercepted, no real domain egress. No product route.
- await page.route('**/*',async route=>{
-  const r=route.request(),url=new URL(r.url());
-  if(url.origin!==base||!['view','save','select','dispatch'].some(p=>url.pathname===prefix+p)){
-   blocked.push(url.origin+url.pathname);return route.abort();
-  }
+ // True loopback TLS transport, because intercepted Playwright requests OMITTED
+ // Sec-Fetch-Site (#770/#772). Do not synthesize any browser security headers.
+ // The fresh browser certificate exception is restricted to this one ephemeral
+ // leaf SPKI; no global trust, ignoreHTTPSErrors, real DNS or upstream access.
+ // Chromium documents exact leaf SPKI and local endpoint mapping:
+ // https://chromium.googlesource.com/website/+/refs/heads/main/site/quic/playing-with-quic/index.md
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),'fictional-pricing-tls-'));
+ const keyPath=path.join(temp,'key.pem'),certPath=path.join(temp,'leaf.pem');
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-sha256','-nodes','-days','1','-subj','/CN=shubhavele.life','-addext','subjectAltName=DNS:shubhavele.life','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+ await fs.chmod(keyPath,0o600);
+ const key=await fs.readFile(keyPath),cert=await fs.readFile(certPath);
+ const pin=createHash('sha256').update(new X509Certificate(cert).publicKey.export({type:'spki',format:'der'})).digest('base64');
+ const challenge=crypto.randomUUID();let browser,proxy,tls;
+ const sockets=new Set();
+ function bound(server){
+  server.on('connection',socket=>{sockets.add(socket);socket.once('close',()=>sockets.delete(socket));});
+  return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve(server.address().port));});
+ }
+ t.after(async()=>{
+  if(browser)await browser.close();
+  for(const socket of sockets)socket.destroy();
+  for(const server of [proxy,tls])if(server?.listening)await new Promise(resolve=>server.close(resolve));
+  await fs.rm(temp,{recursive:true,force:true});
+ });
+ tls=createTlsServer({key,cert},async(req,res)=>{
   try{
-   const method=r.method(),headers=await r.allHeaders();
-   const request=new Request(r.url(),{method,headers,body:method==='POST'?r.postDataBuffer():undefined});
+   assert.equal(req.socket.remoteAddress,'127.0.0.1');assert.equal(req.socket.encrypted,true);
+   assert.ok(['shubhavele.life','shubhavele.life:443'].includes(req.headers.host));
+   const url=new URL(req.url,base);assert.equal(url.origin,base);tlsPaths.push(url.pathname);
+   const method=req.method,headers=req.headers;
+   if(method==='GET'&&url.pathname===prefix+'challenge'){
+    assert.equal(Boolean(headers.cookie),false);
+    res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(challenge);return;
+   }
+   if(method==='GET'&&url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
+   if(url.search||!['view','save','select','dispatch'].some(p=>url.pathname===prefix+p)){res.writeHead(404);res.end();return;}
+   let raw,bytes=0;
+   if(method==='POST'){const chunks=[];for await(const chunk of req){bytes+=chunk.length;assert.ok(bytes<=4096);chunks.push(chunk);}raw=Buffer.concat(chunks);}
+   const request=new Request(url.href,{method,headers,body:raw});
    let response;
    if(method==='GET'&&url.pathname===prefix+'view')response=await html(request);
    else if(method==='POST'&&['save','select','dispatch'].some(p=>url.pathname===prefix+p)){
-    const kind=url.pathname.slice(prefix.length),body=new URLSearchParams(r.postData()??'');
+    const kind=url.pathname.slice(prefix.length),body=new URLSearchParams(raw.toString('utf8'));
     const acted=kind==='save'?null:[command,withdraw,previous].find(c=>match(c,body));
     if(kind!=='save')assert.ok(acted,'only exact fixture command from actual visible form');
     const outcome=await adapter(request);const result=await outcome.json();
-    posts.push({kind,operationId:acted?.operationId,status:outcome.status,error:result.error??null,transport:{originPresent:Boolean(headers.origin),originMatches:headers.origin===base,fetchSitePresent:Boolean(headers['sec-fetch-site']),fetchSiteSameOrigin:headers['sec-fetch-site']==='same-origin',cookiePresent:Boolean(headers.cookie)}});
+    posts.push({kind,operationId:acted?.operationId,status:outcome.status,error:result.error??null,
+     transport:{originPresent:Boolean(headers.origin),originMatches:headers.origin===base,fetchSitePresent:Boolean(headers['sec-fetch-site']),fetchSiteSameOrigin:headers['sec-fetch-site']==='same-origin',cookiePresent:Boolean(headers.cookie)}});
     last={kind,status:outcome.status,result,command:acted};
     if(kind==='save'&&outcome.status===201){
      viewRevision=result.offer.revision;command=make('publish',viewRevision,0);selection=null;
@@ -110,9 +142,36 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
     }
     response=await html(new Request(base+prefix+'view',{headers}));
    }else throw Error('unexpected fixture method');
-   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
-  }catch(e){errors.push(String(e));await route.fulfill({status:500,body:'Fixture failed'});}
+   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
+  }catch(e){errors.push(String(e));if(!res.headersSent)res.writeHead(500);res.end('Fixture failed');}
  });
+ const localPort=await bound(tls);
+ // Deny-by-default local CONNECT tunnel. It can connect to exactly one fixed
+ // loopback TLS port, never DNS or a real remote hostname. All other requests
+ // are refused; the browser also has DNS resolution disabled as defense in depth.
+ proxy=createProxyServer((_req,res)=>{res.writeHead(403);res.end();});
+ proxy.on('connect',(req,client,head)=>{
+  if(req.url!=='shubhavele.life:443'||client.remoteAddress!=='127.0.0.1'){client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
+  acceptedTargets.push(req.url);
+  const destination=connect({host:'127.0.0.1',port:localPort});
+  sockets.add(destination);destination.once('close',()=>sockets.delete(destination));
+  destination.once('connect',()=>{client.write('HTTP/1.1 200 Connection Established\r\n\r\n');if(head.length)destination.write(head);destination.pipe(client);client.pipe(destination);});
+  destination.on('error',()=>client.destroy());client.on('error',()=>destination.destroy());
+  destination.on('close',()=>client.destroy());client.on('close',()=>destination.destroy());
+ });
+ const proxyPort=await bound(proxy);
+ browser=await chromium.launch({headless:true,...(process.env.LOCAL_CHROMIUM?{executablePath:process.env.LOCAL_CHROMIUM}:{}),
+  proxy:{server:'http://127.0.0.1:'+proxyPort},args:['--no-sandbox','--disable-quic','--host-resolver-rules=MAP * ~NOTFOUND','--ignore-certificate-errors-spki-list='+pin]});
+ const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();
+ // Confirm endpoint is the actual local ephemeral TLS server before any
+ // browser cookie is installed. A wrong route fails closed without credentials.
+ const challengeResponse=await page.goto(base+prefix+'challenge');
+ assert.equal(challengeResponse.status(),200);assert.equal(await page.locator('body').innerText(),challenge);
+ assert.ok(acceptedTargets.length>0&&tlsPaths.includes(prefix+'challenge'));
+ const putCookies=async()=>{
+  await ctx.clearCookies();await ctx.addCookies([...jar].map(([name,value])=>({name,value,url:base+'/',secure:true,httpOnly:true,sameSite:'Lax'})));
+ };
+ await putCookies();
  const panel=()=>page.getByRole('region',{name:'Local delivery rehearsal'});
  const status=()=>panel().getByRole('status',{name:'Local delivery status'});
  const receipt=()=>page.getByRole('region',{name:'Private offer revision review'});
@@ -162,6 +221,8 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  await text(/Action not authorized.*No new confirmation/);
  assert.equal(await receipt().count(),0);assert.equal(writes,2);assert.equal(await publicCount(),2);
  assert.deepEqual(await reader.readCurrent(offerId),{state:'unavailable'});
- assert.deepEqual(errors,[]);assert.ok(blocked.every(url=>url===base+'/favicon.ico'));
- t.diagnostic('Actual Chromium native forms + signed synthetic cookie/TOTP + existing #754 adapter and #757 receipt, explicit local-only status/readback, zero outbound browser or provider. No runtime mount.');
+ assert.deepEqual(errors,[]);assert.ok(acceptedTargets.length>0&&acceptedTargets.every(host=>host==='shubhavele.life:443'));
+ assert.ok(posts.every(p=>p.transport.originPresent&&p.transport.originMatches&&p.transport.fetchSitePresent&&p.transport.fetchSiteSameOrigin&&p.transport.cookiePresent));
+ assert.ok(tlsPaths.every(p=>[prefix+'challenge',prefix+'view',prefix+'save',prefix+'select',prefix+'dispatch','/favicon.ico'].includes(p)));
+ t.diagnostic('Actual Chromium loopback TLS native forms with real same-origin Sec-Fetch-Site + signed synthetic cookie/TOTP + existing #754 adapter and #757 receipt; fixed-loopback-only tunnel, exact private local status/readback, no real egress or runtime mount.');
 });
