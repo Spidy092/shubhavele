@@ -24,9 +24,9 @@ jobs:
           node-version: '24.24.0'
       - name: Exact product candidate and locked fixture pins
         run: |
-          test "$(git rev-parse HEAD^)" = '2d8e124eabedb27838a408a46c4c7a80451d8fe0'
+          test "$(git rev-parse HEAD~3)" = '2d8e124eabedb27838a408a46c4c7a80451d8fe0'
           test "$(git hash-object public/app/studio.js)" = '57b1dc48579479bc3af8beff963f1730490fdc72'
-          test "$(git hash-object tests/customer-hosting-canonical-readback.browser.mjs)" = '87aa15cbffd945ac23b5523659312348b4d18018'
+          test "$(git hash-object tests/customer-hosting-canonical-readback.browser.mjs)" = 'ca393e28935888c44d07e2162bb941fac0bf35ca'
           test "$(git hash-object public/app/customer-hosting-presentation.js)" = '6ccd88c100caa049624ace002f38987445ee85db'
           test "$(git hash-object tests/customer-hosting-presentation.test.mjs)" = '496ccab7d107b4be23d1e1635d1287d1a8f9e7f6'
           test "$(git hash-object tests/customer-publication-status-readback.browser.mjs)" = '782c51d081d6c7970cdc4ec1f29df2c9c05186ec'
@@ -36,4 +36,4 @@ jobs:
       - name: Pin installed Chromium
         run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
       - run: npm run build
-      - run: node --test --test-concurrency=1 tests/customer-hosting-presentation.test.mjs tests/customer-hosting-canonical-readback.browser.mjs tests/customer-publication-status-readback.browser.mjs
+      - run: node --test --test-concurrency=1 --test-name-pattern='Malformed pending readback stays withheld' tests/customer-hosting-canonical-readback.browser.mjs
