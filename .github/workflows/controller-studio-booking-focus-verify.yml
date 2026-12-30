@@ -1,0 +1,28 @@
+name: Controller current Studio booking focus
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-studio-booking-focus-red-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact source and test
+        run: |
+          test "$(git hash-object studio-source/service/desk.mjs)" = '34da2e8100fa6be5df8da225af2873e9c1f3080d'
+          test "$(git hash-object studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs)" = 'b801b558a97fe6fd7844882a56e70ac89a170be2'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix studio-source/service --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Current native causal baseline
+        run: node --test studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs
