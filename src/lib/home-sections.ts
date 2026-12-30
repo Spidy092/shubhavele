@@ -378,6 +378,7 @@ function initHomeSections(): void {
       revealAll();
     }
   });
+  document.documentElement.classList.add('js');
 }
 
 initHomeSections();
