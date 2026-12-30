@@ -137,3 +137,43 @@ test('older real Web Lock ACK leaves latest invalid field actionable until valid
  const after=await readDraft(page);expect(after.id).toBe(before.id);expect(after.version).toBe(before.version+2);expect(after.draft).toEqual({...before.draft,title:'Fictional previous valid title',celebrants:valid});
  await expect(names).not.toHaveAttribute('aria-invalid','true');await expect(signIn).toBeEnabled();await page.reload();await expect(names).toHaveValue(valid);expect(await readDraft(page)).toEqual(after);expect(writes).toEqual([]);expect(outside).toEqual([]);
 });
+
+test('older local quota rejection cannot report newest valid pending edit as failed',async({page})=>{
+ test.setTimeout(60000);const {writes,outside,before}=await openGuest(page),status=page.locator('#guest-save-status'),title=page.locator('#guest-title'),names=page.locator('#guest-celebrants'),error=page.locator('#guest-error'),signIn=page.locator('#guest-sign-in');
+ const latestTitle='Fictional title across previous quota rejection', latestNames='Fictional newer names awaiting local write';
+ const inject=()=>page.evaluate(key=>{
+  const w=window as any;
+  if(!w.fixtureQuotaOriginal){
+   w.fixtureQuotaOriginal=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(k:string,v:string){
+    if(this===localStorage&&k===key&&w.fixtureQuotaNext){w.fixtureQuotaNext=false;w.fixtureQuotaCount=(w.fixtureQuotaCount||0)+1;throw new DOMException('Fictional one-write quota failure','QuotaExceededError');}
+    return w.fixtureQuotaOriginal.call(this,k,v);
+   };
+  }
+  w.fixtureQuotaNext=true;
+ },key);
+ await queueLock(page,'first');await waitHeld(page,'first');let second=false,observed:any;
+ try{
+  await inject();await title.fill(latestTitle);await waitPending(page,1);
+  await queueLock(page,'second');second=true;await waitPending(page,2);await names.fill(latestNames);
+  expect(await readDraft(page)).toEqual(before);
+  await release(page,'first');await waitHeld(page,'second');await waitPending(page,1);
+  expect(await page.evaluate(()=> (window as any).fixtureQuotaCount)).toBe(1);
+  expect(await readDraft(page)).toEqual(before);
+  observed={status:await status.textContent(),errorVisible:await error.isVisible(),error:await error.textContent()};
+  console.log('older quota/new pending actual '+JSON.stringify(observed));await expect(names).toHaveValue(latestNames);await expect(signIn).toBeDisabled();
+ }finally{
+  await release(page,'first');if(second){await waitHeld(page,'second');await release(page,'second');}
+ }
+ await expect.poll(async()=> (await readDraft(page)).draft.celebrants).toBe(latestNames);await expect(status).toHaveText(saved);
+ const recovered=await readDraft(page);expect(recovered.version).toBe(before.version+1);expect(recovered.id).toBe(before.id);expect(recovered.draft).toEqual({...before.draft,title:latestTitle,celebrants:latestNames});
+ await expect(error).toBeHidden();await expect(signIn).toBeEnabled();
+ // A rejection of the actual newest edit still requires a truthful warning.
+ await inject();await names.fill('Fictional genuinely failed newest names');
+ await expect(status).toHaveText('Latest changes not saved');await expect(error).toContainText('Browser storage is full. The last saved version is still on this device.');await expect(signIn).toBeDisabled();expect(await readDraft(page)).toEqual(recovered);
+ expect(await page.evaluate(()=> (window as any).fixtureQuotaCount)).toBe(2);
+ await names.fill('Fictional exact recovery after current failure');await expect(status).toHaveText(saved);await expect(error).toBeHidden();
+ const after=await readDraft(page);expect(after.id).toBe(before.id);expect(after.version).toBe(before.version+2);expect(after.draft).toEqual({...recovered.draft,celebrants:'Fictional exact recovery after current failure'});
+ await page.reload();await expect(names).toHaveValue(after.draft.celebrants);expect(await readDraft(page)).toEqual(after);expect(writes).toEqual([]);expect(outside).toEqual([]);
+ expect(observed).toEqual({status:saving,errorVisible:false,error:''});
+});

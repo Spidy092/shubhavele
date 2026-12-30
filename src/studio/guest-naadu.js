@@ -403,7 +403,14 @@ function start(){
       }catch(e){
         // Keep a current field rejection actionable across an older local
         // non-concurrent failure. Genuine storage conflicts still lock editing.
-        if(receipt!==latestLocalSave&&latestLocalRejection===latestLocalSave&&e.message!=='concurrent'){controls();return;}
+        if(receipt!==latestLocalSave&&e.message!=='concurrent'){
+          if(latestLocalRejection===latestLocalSave){controls();return;}
+          // An older quota rejection did not reject the newer queued edit.
+          // Keep its pending receipt truthful only when the exact previous
+          // confirmed storage record is still present. Latest failures and
+          // genuine conflicts keep their existing actionable warnings.
+          if(e.name==='QuotaExceededError'&&lastSavedDraftStillHere()){controls();return;}
+        }
         if(semantic?.size){
           if(holdIncompleteTiming())return;
           if(receipt!==latestLocalSave){controls();return;}
