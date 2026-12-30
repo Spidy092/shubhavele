@@ -1,0 +1,48 @@
+name: SW disposable mounted offer verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-public-offer-mounted-fixture-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact disposable verification source pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = '7a4ca0c008f81a4a78190fe15451ab5112360d16'
+          test "$(git rev-parse HEAD~4)" = '3e5e11805882880dbfc3341ddad70be2ea6bdabd'
+          test "$(git diff --name-only HEAD~4 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/sw-customer-public-offer-mounted-fixture-verify.yml' 'public/app/customer-public-offer.js' 'tests/customer-public-offer-presentation.test.mjs' 'tests/customer-public-offer-mounted-fixture.browser.mjs' | sort)"
+          test "$(git hash-object public/app/customer-public-offer.js)" = 'b2ceb530c885453b76fa1eb060e0bb5496b0e604'
+          test "$(git hash-object tests/customer-public-offer-presentation.test.mjs)" = '8fefbf95aa30f4a98d8d45c29cef727bc872ab72'
+          test "$(git hash-object tests/customer-public-offer-mounted-fixture.browser.mjs)" = '3da48d924194453a545880160e8bf6084cd1eb4b'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-minor-units.mjs)" = '239f2c7dd7256ec24d59fda60b29f516f49aab56'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = 'f2bda4de1d951019e8ed1f5d0952812eb72c34d5'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-journal.mjs)" = 'b0a7f998fc218326eacbf1405822f6c1e9f6b512'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-projection.mjs)" = '3dd16e3ee072f5f64049b4b73971fe794f55e2e7'
+          test "$(git hash-object workers/application/public-invitation-offer-response.mjs)" = 'af60692ef452b6925d0b5422cffcd6e08ad8bb0c'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object tests/public-invitation-offer-current-read.workerd.test.mjs)" = '06ba47079fedcb3174a1d852b8163cde1127b718'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked dependencies and existing isolated browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Staged presenter exact pure assertions
+        run: node --test tests/customer-public-offer-presentation.test.mjs
+      - name: Actual disposable public reader and browser fixture
+        run: node --test --test-concurrency=1 tests/customer-public-offer-mounted-fixture.browser.mjs
