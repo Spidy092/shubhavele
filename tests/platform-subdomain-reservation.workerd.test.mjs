@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {configureAliasNamespace,resolveAlias} from '../workers/application/hosting-alias-ledger.mjs';
-import {platformSubdomainRehearsalNamespace,reserveLocalPlatformSubdomain as reserve,retireLocalPlatformSubdomain as retire,readLocalPlatformSubdomain as read} from '../tools/rehearsal/platform-subdomain-reservation.mjs';
+import {platformSubdomainRehearsalNamespace,reserveLocalPlatformSubdomain as reserve,retireLocalPlatformSubdomain as retire,readLocalPlatformSubdomain as read,checkLocalPlatformSubdomainAvailability as check} from '../tools/rehearsal/platform-subdomain-reservation.mjs';
 
 const base='fictional-platform.test',version='fictional-reservation-policy';
 const ns=platformSubdomainRehearsalNamespace(base);
@@ -16,8 +16,8 @@ async function schema(db,path){
  await db.batch(source.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
 }
 test('actual disposable D1 existing alias ledger + atomic current owner/public-ID reservation, race, terminal no-reuse', {timeout:120000},async t=>{
- const worker=name=>({name,modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:'fictional-subdomain-reservation'},outboundService:'denied'});
- const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker('reserve-a'),worker('reserve-b'),{name:'denied',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){throw Error("fixture egress denied")}}'}]}));
+ const worker=(name,database='fictional-subdomain-reservation')=>({name,modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:database},outboundService:'denied'});
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker('reserve-a'),worker('reserve-b'),worker('empty','fictional-empty-schema'),{name:'denied',modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){throw Error("fixture egress denied")}}'}]}));
  t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB','reserve-a'),db2=await mf.getD1Database('DB','reserve-b');assert.notEqual(db,db2);
  await schema(db,'workers/application/migrations/0002_invitations.sql');
@@ -34,6 +34,7 @@ test('actual disposable D1 existing alias ledger + atomic current owner/public-I
  const env={DB:db,APP_ENV:'development',AUTH_LOCAL_DEV:'true',TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1:'enabled',
  TEST_PLATFORM_SUBDOMAIN_BASE_HOST:base,TEST_PLATFORM_SUBDOMAIN_POLICY_VERSION:version};
  const env2={...env,DB:db2};
+ const emptyDB=await mf.getD1Database('DB','empty');
  const command=(i,slug,operationId=crypto.randomUUID())=>({invitationId:i.id,hostname:host(slug),operationId});
  const ownerRead=(e,i)=>read(e,i.owner,{invitationId:i.id});
  const rows=async()=>((await db.prepare('SELECT * FROM rehearsal_alias_event ORDER BY site_id,revision').all()).results);
@@ -52,6 +53,27 @@ test('actual disposable D1 existing alias ledger + atomic current owner/public-I
  assert.deepEqual(await read(env,B.owner,{invitationId:A.id}),unavailable);
  for(const slug of ['fixture-admin','fixture-app','fixture-www','fixture-api','ab','UPPER','nested.name','xn--fake','-first','last-','a'.repeat(64)])assert.deepEqual(await reserve(env,A.owner,command(A,slug)),notApplied,slug);
  for(const hostname of [base,host('fixture-celebration')+':443',host('fixture-celebration')+'.','https://'+host('fixture-celebration'),'fixture-celebration.shubhavele.life'])assert.deepEqual(await reserve(env,A.owner,{...qA,hostname}),notApplied,hostname);
+ const available={status:'available'},chooseAnother={status:'choose-another',reason:'name-unavailable'},invalidName={status:'choose-another',reason:'invalid-name'};
+ const checkName=(e,i,slug)=>check(e,i.owner,{invitationId:i.id,hostname:host(slug)});
+ const checkA={invitationId:A.id,hostname:host('fixture-celebration')};
+ assert.deepEqual(await check({...env,APP_ENV:'production'},A.owner,checkA),unavailable);
+ assert.deepEqual(await check({...env,TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1:'disabled'},A.owner,checkA),unavailable);
+ assert.deepEqual(await check({...env,TEST_PLATFORM_SUBDOMAIN_POLICY_VERSION:'unregistered'},A.owner,checkA),unavailable);
+ assert.deepEqual(await check({...env,TEST_PLATFORM_SUBDOMAIN_BASE_HOST:emptyBase},A.owner,{...checkA,hostname:'story.'+emptyBase}),unavailable);
+ assert.deepEqual(await check({...env,DB:emptyDB},A.owner,checkA),unavailable);
+ let primaryCalls=[];
+ assert.deepEqual(await check({...env,DB:{withSession(mode){primaryCalls.push(mode);throw Error('fictional read failure')}}},A.owner,checkA),unavailable);
+ assert.deepEqual(primaryCalls,['first-primary']);
+ assert.deepEqual(await check(env,B.owner,checkA),unavailable);
+ assert.deepEqual(await check(env,A.owner,{...checkA,publicId:A.publicId}),unavailable);
+ assert.deepEqual(await check(env,A.owner,{...checkA,invitationId:'missing-invitation'}),unavailable);
+ for(const slug of ['fixture-admin','fixture-app','fixture-www','fixture-api','ab'])assert.deepEqual(await checkName(env,A,slug),chooseAnother,slug);
+ for(const slug of ['UPPER','Fixture-celebration','nested.name','xn--fake','-first','last-','a'.repeat(64)])assert.deepEqual(await checkName(env,A,slug),invalidName,slug);
+ for(const hostname of [base,host('fixture-celebration')+':443',host('fixture-celebration')+'.','https://'+host('fixture-celebration'),'fixture-celebration.shubhavele.life'])assert.deepEqual(await check(env,A.owner,{...checkA,hostname}),invalidName,hostname);
+ // Both owners can observe the same name as momentarily available, but
+ // availability is advisory and does not reserve or return any owner detail.
+ assert.deepEqual(await Promise.all([checkName(env,A,'fixture-celebration'),checkName(env2,B,'fixture-celebration')]),[available,available]);
+ assert.deepEqual(await invitationRows(),originalInvites);
  assert.deepEqual(await rows(),[]);
  const [a,b]=await Promise.all([reserve(env,A.owner,qA),reserve(env2,B.owner,qB)]);
  assert.deepEqual([a.status,b.status].sort(),['not-applied','recorded']);
@@ -61,6 +83,12 @@ test('actual disposable D1 existing alias ledger + atomic current owner/public-I
  assert.deepEqual(await rows(),[{namespace:ns,site_id:winner.publicId,revision:1,request_id:winnerCmd.operationId,verb:'claim',slug:'fixture-celebration'}]);
  assert.deepEqual(await ownerRead(winnerEnv,winner),{status:'current',reservation:expected});
  assert.deepEqual(await ownerRead(loserEnv,loser),unavailable);
+ const afterRace=await rows();
+ assert.deepEqual(await checkName(loserEnv,loser,'fixture-celebration'),chooseAnother);
+ assert.deepEqual(await checkName(loserEnv,loser,'Fixture-celebration'),invalidName);
+ assert.deepEqual(await checkName(loserEnv,loser,'fixture-other'),available);
+ assert.deepEqual(await checkName(winnerEnv,winner,'fixture-other'),unavailable);
+ assert.deepEqual(await rows(),afterRace);
  assert.deepEqual(await read(loserEnv,loser.owner,{invitationId:winner.id}),unavailable);
  assert.deepEqual(await reserve(winnerEnv,winner.owner,winnerCmd),{status:'recorded',replayed:true,receipt:expected});
  assert.deepEqual(await reserve(loserEnv,loser.owner,{...winnerCmd,invitationId:loser.id}),notApplied);
@@ -86,12 +114,20 @@ test('actual disposable D1 existing alias ledger + atomic current owner/public-I
   {namespace:ns,site_id:winner.publicId,revision:1,request_id:winnerCmd.operationId,verb:'claim',slug:'fixture-celebration'},
   {namespace:ns,site_id:winner.publicId,revision:2,request_id:stop.operationId,verb:'retire',slug:null}
  ]);
+ const afterRetirement=await rows();
+ assert.deepEqual(await checkName(loserEnv,loser,'fixture-celebration'),chooseAnother);
+ assert.deepEqual(await checkName(env,C,'fixture-celebration'),chooseAnother);
+ assert.deepEqual(await checkName(winnerEnv,winner,'fixture-other'),unavailable);
+ assert.deepEqual(await checkName(loserEnv,loser,'fixture-other'),available);
+ assert.deepEqual(await rows(),afterRetirement);
  // Independent namespace and different exact hostname still use current
  // underlying ledger. No active publication or actual customer grant.
  const second=await reserve(loserEnv,loser.owner,command(loser,'fixture-other'));
  assert.equal(second.status,'recorded');assert.equal(second.receipt.publicId,loser.publicId);assert.equal(second.receipt.state,'reserved');
+ assert.deepEqual(await checkName(env,C,'fixture-other'),chooseAnother);
+ assert.deepEqual(await checkName(env,C,'third-fictional'),available);
  for(const x of [expected,ended,second.receipt])for(const k of ['publicationGeneration','accessRevision','expiresAt','active','ownerId'])assert.equal(Object.hasOwn(x,k),false);
  assert.deepEqual(await invitationRows(),originalInvites);
  assert.equal((await rows()).length,3);
- t.diagnostic('Existing actual invitations + alias ledger, separate local owner-scoped adapter; concurrent local D1 writers, terminal no reuse; no public materialization or network.');
+ t.diagnostic('Existing actual invitations + alias ledger, separate local owner-scoped adapter; primary advisory availability before/after race, strict lowercase/blocked alternative, concurrent local D1 writers, terminal no reuse; no public materialization or network.');
 });

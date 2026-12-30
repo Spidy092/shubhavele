@@ -49,6 +49,32 @@ function receipt(c,row,expectedVerb){
  return Object.freeze({schema:1,hostname:row.claim_slug+'.'+c.base,bindingId:row.binding_id,publicId:row.site_id,
   mappingVersion:row.revision,state:expectedVerb==='claim'?'reserved':'retired'});
 }
+// Advisory availability for the isolated current owner/eligible invitation.
+// Not a claim, entitlement or approval: a concurrent reservation may win after
+// this primary read. A blocked name never identifies another owner/public ID.
+// Strict lowercase syntax is unchanged: no implicit case/Unicode normalization.
+export async function checkLocalPlatformSubdomainAvailability(env,owner,input){
+ const c=context(env,owner),q=exact(input,['invitationId','hostname']);
+ if(!c||!q||!token(q.invitationId))return unavailable();
+ const slug=slugForHost(q.hostname,c.base);
+ if(!slug)return {status:'choose-another',reason:'invalid-name'};
+ try{
+  const row=await env.DB.withSession('first-primary').prepare(`SELECT CASE WHEN
+   length(?) BETWEEN json_extract(p.policy_json,'$.minLength') AND json_extract(p.policy_json,'$.maxLength')
+   AND NOT EXISTS (SELECT 1 FROM json_each(p.policy_json,'$.reserved') WHERE value=?)
+   AND NOT EXISTS (SELECT 1 FROM rehearsal_alias_event WHERE namespace=p.namespace AND slug=?)
+   THEN 1 ELSE 0 END AS available
+   FROM rehearsal_alias_policy p JOIN invitations i ON ${owned}
+   WHERE ${policy}
+   AND NOT EXISTS(SELECT 1 FROM rehearsal_alias_event WHERE namespace=p.namespace AND site_id=i.public_id)`)
+   .bind(slug,slug,slug,...ownerBind(q.invitationId,c),...policyBind(c)).first();
+  // Missing current ownership/eligible invitation or exact policy is not a
+  // name result. Reserved, already held (including retired), and out-of-policy
+  // length are indistinguishable to avoid revealing claim/owner information.
+  return row?.available===1?{status:'available'}:row?.available===0?{status:'choose-another',reason:'name-unavailable'}:unavailable();
+ }catch{return unavailable()}
+}
+
 // This wrapper intentionally uses the existing ledger's unique namespace/slug,
 // site/revision and request keys, adding the missing same-statement owner
 // predicate and trusted public-ID selection. Never pass a client public ID.
