@@ -1,0 +1,129 @@
+# NEVER MERGE. Source-only offline artifact regression; no production provider.
+name: Controller main inactive artifact verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  artifacts:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-main-inactive-artifacts-e133428b' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      SOURCE_REVISION: 'e133428bf12d60de50c12dc37bb558243cd936a3'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin immutable main and verify workflow-only overlay
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "$SOURCE_REVISION"
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-main-inactive-artifact-verification.yml'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object workers/application/wrangler.toml)" = 'b8ca61a39de6633a0d0d310b36a8aa1e92894424'
+          test "$(git hash-object ops/cloudflare/release-preflight/main-release-plan.mjs)" = '9796c66abcd1206121f492080d5ac4dc95991fb2'
+          test "$(git hash-object ops/cloudflare/release-preflight/main-release-plan.test.mjs)" = 'ff72bdfcf8eda952cc29db99d1dc45418d442e3d'
+          test "$(git hash-object ops/cloudflare/release-preflight/main-release-runner.mjs)" = '8a3d246e1a868aefd128aa756a5288091f72bd7e'
+          test "$(git hash-object ops/cloudflare/release-preflight/main-release-runner.test.mjs)" = 'a43589a3af2135001cd115cc94407d3992eca6b2'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object workers/delivery/wrangler.toml)" = 'e17cbd26a8e7474ce7925a0c1d68f8bee3cc889e'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object public/app/studio.js)" = '96bec412be5375b12442c0e011708e6ad7e328d8'
+          test ! -e .env
+          test ! -e .dev.vars
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Existing provider-free main release contracts
+        run: node --test ops/cloudflare/release-preflight/main-release-plan.test.mjs ops/cloudflare/release-preflight/main-release-runner.test.mjs
+      - name: Build exact public Pages source (locked default, no private legal inputs)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run check
+          npm run build
+          test -f dist/index.html
+          test -f dist/app/index.html
+          test -f dist/app/operator-mfa/index.html
+          test -f dist/product-readiness/index.html
+          test -f dist/app/studio.js
+          test -f dist/sitemap.xml
+          test ! -e dist/research
+          test ! -e dist/i
+          test ! -e dist/admin
+          test ! -e dist/.env
+          test ! -e dist/.dev.vars
+          # The passive static presenter may ship as an inert asset; no local-only
+          # DOM or activation configuration may be emitted by the locked apex build.
+          if grep -F 'id="customer-public-offer"' dist/app/index.html; then exit 1; fi
+          if grep -F 'Local offer display only. No purchase is available from this offer.' dist/app/index.html; then exit 1; fi
+          test -f dist/app/customer-public-offer.js
+          grep -F 'panel.dataset.localOrigin===location.origin' dist/app/studio.js >/dev/null
+          if git grep -n -E 'CALENDAR_FIRST_LIVE_VERSION|TEST_PUBLIC_OFFER_APP_READ|TEST_HOSTING_SOLD_ORDER_CARRIER' -- 'workers/**/*.toml' 'ops/cloudflare/**/*.toml'; then exit 1; fi
+          echo 'Locked apex local offer panel absent; passive exact-origin guarded asset present; calendar/offer/carrier config absent in tracked Worker TOML.'
+      - name: Compile existing local-only application Worker (dry run, never upload)
+        run: |
+          mkdir -p "$RUNNER_TEMP/main-release-offline/application"
+          ./node_modules/.bin/wrangler deploy --config workers/application/wrangler.toml --dry-run --outdir "$RUNNER_TEMP/main-release-offline/application"
+          test -n "$(find "$RUNNER_TEMP/main-release-offline/application" -type f -name '*.js' -print -quit)"
+          if grep -R -l -E 'local_hosting_calendar_order_pin|local_pricing_public_dispatch|local_public_offer_journal|calendar_first_live_rehearsal' "$RUNNER_TEMP/main-release-offline/application" --include='*.js'; then exit 1; fi
+          echo 'Local-only rehearsal stores absent from current application Worker bundle; deployment NOT attempted.'
+      - name: Hash complete local artifacts and exercise inactive release contract
+        run: |
+          set -euo pipefail
+          export ARTIFACT_ROOT="$RUNNER_TEMP/main-release-offline"
+          for surface in pages application; do
+            if [ "$surface" = pages ]; then dir=dist; else dir="$ARTIFACT_ROOT/application"; fi
+            (cd "$dir" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$ARTIFACT_ROOT/$surface.files.sha256"
+            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - -C "$dir" . | gzip -n > "$ARTIFACT_ROOT/$surface.tar.gz"
+            printf '%s: files=' "$surface"
+            wc -l < "$ARTIFACT_ROOT/$surface.files.sha256"
+            sha256sum "$ARTIFACT_ROOT/$surface.files.sha256" "$ARTIFACT_ROOT/$surface.tar.gz"
+            wc -c < "$ARTIFACT_ROOT/$surface.tar.gz"
+          done
+          node --input-type=module - <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {runMainRelease} from './ops/cloudflare/release-preflight/main-release-runner.mjs';
+          import {normalizeReleasePlan} from './ops/cloudflare/release-preflight/main-release-plan.mjs';
+          const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+          const context={repository:'Spidy092/shubhavele',ref:'refs/heads/main',event:'workflow_dispatch',sha:process.env.SOURCE_REVISION};
+          const previous='11111111-1111-1111-1111-111111111111',candidate='22222222-2222-2222-2222-222222222222';
+          for(const [surface,target] of [['pages','shubhavele.life'],['application','shubhavele-live-application']]){
+            const artifact=readFileSync(process.env.ARTIFACT_ROOT+'/'+surface+'.tar.gz');
+            const plan={surface,target,commit:context.sha,artifactDigest:hash(artifact),previousVersion:previous,
+              inventoryDigest:hash('SYNTHETIC NON-PROVIDER INVENTORY '+surface),verificationDigest:hash('SYNTHETIC NON-AUTHORIZATION EVIDENCE '+surface)};
+            assert.throws(()=>normalizeReleasePlan(plan,{...context,event:'pull_request'}));
+            let staged=false,activation=0;
+            const snapshot={target,version:previous,inventoryDigest:plan.inventoryDigest};
+            const evidence={verifyReviewedRelease:async()=>true,authorizeActivation:async()=>false};
+            const provider={readActive:async()=>snapshot,verifyRollback:async()=>true,
+              stageInactive:async(t,bytes,commit)=>{assert.equal(t,target);assert.equal(hash(bytes),plan.artifactDigest);assert.equal(commit,context.sha);staged=true;return candidate;},
+              readInactive:async()=>({...snapshot,version:candidate,commit:context.sha,artifactDigest:plan.artifactDigest,active:false}),
+              activateIfCurrentSnapshot:async()=>{activation++;throw Error('Verification-only adapter must never activate');}};
+            const result=await runMainRelease(plan,context,artifact,{evidence,provider});
+            assert.deepEqual(result,{status:'inactive-awaiting-authorization',candidate});
+            assert.equal(staged,true);assert.equal(activation,0);
+            let invalidStage=false;
+            await assert.rejects(runMainRelease(plan,context,Buffer.from('wrong bytes'),{evidence,provider:{...provider,stageInactive:async()=>{invalidStage=true;return candidate}}}));
+            assert.equal(invalidStage,false);
+            console.log(surface+' actual artifact hash carried through LOCAL synthetic inactive adapter; PR event rejected; no approval, upload or activation');
+          }
+          NODE
+      - name: Upload only complete local manifest receipts (not deployment archives)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: main-inactive-local-manifests-e133428b
+          path: ${{ runner.temp }}/main-release-offline/*.files.sha256
+          retention-days: 7
