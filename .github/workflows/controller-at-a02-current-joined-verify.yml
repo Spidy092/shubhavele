@@ -1,0 +1,37 @@
+name: NEVER MERGE exact current AT-A02 joined Naadu capability
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-at-a02-current-joined-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current source and test
+        run: |
+          test "$(git hash-object public/app/studio.js)" = 003f84882766033437b08cc8882ab4f44b4e4adf
+          test "$(git hash-object src/pages/app/index.astro)" = 5100c4b94f002e346d30b82ac8b622d342a31861
+          test "$(git hash-object workers/application/index.mjs)" = 2c5fdce55007af57c2c5980e4c650118e2c5824f
+          test "$(git hash-object workers/shared/invitations.mjs)" = 11b39107850e47b1b76f49031991f0575ecd19ce
+          test "$(git hash-object workers/application/template-version.mjs)" = 8b2ed276fa12655716c51bc10c8b090ab9a15e8f
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object tests/customer-naadu-capability-joined.browser.mjs)" = 4d3853196bfb5e41fe995f8042130b33c9514118
+      - name: Locked dependencies Chromium and current build
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Actual current joined normal owner capability scenario
+        run: node --test --test-concurrency=1 tests/customer-naadu-capability-joined.browser.mjs
