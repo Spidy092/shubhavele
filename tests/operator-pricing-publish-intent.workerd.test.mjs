@@ -75,7 +75,24 @@ test('local verified read plus distinct Publish scope, immutable exact current s
  // ONLY the test's separate explicit fixture delivery uses the journal's own CAS.
  // No production cross-D1 delivery or revocation protocol is provided by this module.
  const deliver=r=>writer.apply(r.offerId,{action:'publish',expectedVersion:r.expectedPublicVersion,operationId:r.operationId,terms:r.terms});
- assert.deepEqual(await deliver(selected.receipt),{ok:true,receipt:{version:1,state:'published',replayed:false}});
+ // Inject transport failure at the boundary around an actual native D1 batch.
+ const privateSnapshot=async()=>({selections:(await DB.prepare('SELECT * FROM local_pricing_publish_intents ORDER BY operation_id').all()).results,
+    history:await (await executeNativePricing(env,proof,{action:'history',offerId,beforeRevision:null})).json()});
+ const initialPrivate=await privateSnapshot();
+ let commits=0;
+ const failBefore=publicStore({...pubEnv,DB:{prepare:writerDB.prepare.bind(writerDB),batch:async()=>{throw Error('fixture unavailable before native batch');}}});
+ const failAfter=publicStore({...pubEnv,DB:{prepare:writerDB.prepare.bind(writerDB),batch:async statements=>{await writerDB.batch(statements);commits++;throw Error('fixture ACK lost after native commit');}}});
+ const command=r=>({action:'publish',expectedVersion:r.expectedPublicVersion,operationId:r.operationId,terms:r.terms});
+ assert.deepEqual(await failBefore.apply(offerId,command(selected.receipt)),{ok:false,error:'unavailable'});
+ assert.deepEqual(await counts(),[1,0]);assert.deepEqual(await privateSnapshot(),initialPrivate);
+ assert.deepEqual(await failAfter.apply(offerId,command(selected.receipt)),{ok:false,error:'unavailable'});
+ assert.equal(commits,1);assert.deepEqual(await counts(),[1,1]);
+ assert.deepEqual(await privateSnapshot(),initialPrivate);
+ assert.equal((await reader.readCurrent(offerId)).version,1);
+ assert.deepEqual(await deliver(selected.receipt),{ok:true,receipt:{version:1,state:'published',replayed:true}});
+ assert.deepEqual(await privateSnapshot(),initialPrivate);
+ assert.deepEqual(await writer.apply(offerId,command({...selected.receipt,terms:{...selected.receipt.terms,sellingAmountPaisa:17240}})),{ok:false,error:'operation_conflict'});
+ assert.deepEqual(await counts(),[1,1]);
  const public1=await reader.readCurrent(offerId);assert.deepEqual(public1,{state:'available',offerId,version:1,...selected.receipt.terms});
  const saved2=await executeNativePricing(env,proof,save(2,18347,18347));assert.equal(saved2.status,201);
  assert.equal((await saved2.json()).offer.revision,3);assert.deepEqual(await reader.readCurrent(offerId),public1);
@@ -91,6 +108,11 @@ test('local verified read plus distinct Publish scope, immutable exact current s
  assert.deepEqual(await deliver(next.receipt),{ok:true,receipt:{version:2,state:'published',replayed:false}});
  const public2=await reader.readCurrent(offerId);assert.deepEqual(public2,{...public1,version:2,sellingAmountPaisa:18347,referenceAmountPaisa:null});
  assert.deepEqual(await counts(),[3,2]);
+ const laterPrivate=await privateSnapshot();
+ assert.deepEqual(await deliver(selected.receipt),{ok:true,receipt:{version:1,state:'published',replayed:true}});
+ assert.deepEqual(await reader.readCurrent(offerId),public2);
+ assert.deepEqual(await privateSnapshot(),laterPrivate);assert.deepEqual(await counts(),[3,2]);
+ t.diagnostic('Native distinct D1: pre-batch failure leaves public empty; post-commit lost ACK leaves public version 1; exact retry receipts version 1 without private writes; newer version 2 remains current on older replay.');
  // Same-grant revocation blocks even exact replay; no mutation on denial.
  await DB.prepare('UPDATE local_pricing_publish_scopes SET revoked_at=? WHERE subject=?').bind(Date.now(),subject).run();
  assert.deepEqual(await call(first),scopeDenied);assert.deepEqual(await call(publish(3,2)),scopeDenied);
