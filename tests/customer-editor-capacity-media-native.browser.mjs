@@ -97,16 +97,16 @@ test('current editor image controls: add/replace names and retained alt guidance
   if(has)await expect(p.locator('#cover-remove')).toBeVisible();else await expect(p.locator('#cover-remove')).toBeHidden();
   await expect(coverAlt).toHaveAccessibleName('Image description');await expect(coverAlt).toHaveAccessibleDescription(baseline?'':guidance);
   await expect(coverAlt).toHaveAttribute('maxlength','240');await expect(coverAlt).toHaveValue(r.draft.coverImageAlt);
-  for(const item of r.draft.sections.slice(0,2)){
+  for(const [index,item] of r.draft.sections.slice(0,2).entries()){
    const box=row(item.id),file=box.locator('[data-field="file"]'),alt=box.locator('[data-field="imageAlt"]');
-   await expect(file).toHaveAccessibleName(baseline?'Upload an image':has?'Replace image':'Add an image');
+   await expect(file).toHaveAccessibleName(baseline?'Upload an image':(has?'Replace image':'Add an image')+' — Section '+(index+1));
    await expect(file).toHaveAttribute('accept',accept);await expect(file).toBeEnabled();await expect(box).toContainText(has?'Image attached.':'No image attached.');
    if(has)await expect(box.locator('[data-action="section-image-remove"]')).toBeVisible();else await expect(box.locator('[data-action="section-image-remove"]')).toHaveCount(0);
-   await expect(alt).toHaveAccessibleName('Image description');await expect(alt).toHaveAccessibleDescription(baseline?'':guidance);await expect(alt).toHaveAttribute('maxlength','240');await expect(alt).toHaveValue(item.imageAlt);
+   await expect(alt).toHaveAccessibleName('Image description'+(baseline?'':' — Section '+(index+1)));await expect(alt).toHaveAccessibleDescription(baseline?'':guidance);await expect(alt).toHaveAttribute('maxlength','240');await expect(alt).toHaveValue(item.imageAlt);
   }
-  const gallery=row(r.draft.sections[2].id);await expect(gallery.locator('[data-field="file"]')).toHaveAccessibleName('Add photo');await expect(gallery.locator('[data-field="file"]')).toHaveAttribute('accept',accept);
+  const gallery=row(r.draft.sections[2].id);await expect(gallery.locator('[data-field="file"]')).toHaveAccessibleName('Add photo'+(baseline?'':' — Section 3'));await expect(gallery.locator('[data-field="file"]')).toHaveAttribute('accept',accept);
   const photos=gallery.locator('[data-field="gallery-alt"]');await expect(photos).toHaveCount(r.draft.sections[2].images.length);
-  for(const [i,photo] of r.draft.sections[2].images.entries()){const alt=photos.nth(i);await expect(alt).toHaveAccessibleName('Photo '+(i+1)+' description');await expect(alt).toHaveAccessibleDescription(baseline?'':guidance);await expect(alt).toHaveValue(photo.alt);await expect(alt).toHaveAttribute('maxlength','240');}
+  for(const [i,photo] of r.draft.sections[2].images.entries()){const alt=photos.nth(i);await expect(alt).toHaveAccessibleName('Photo '+(i+1)+' description'+(baseline?'':' — Section 3'));await expect(alt).toHaveAccessibleDescription(baseline?'':guidance);await expect(alt).toHaveValue(photo.alt);await expect(alt).toHaveAttribute('maxlength','240');}
   await expect(gallery.locator('[data-action="gallery-remove"]')).toHaveCount(r.draft.sections[2].images.length);
   t.diagnostic(JSON.stringify({baseline,record:r.draft.title,has,coverLabel:await cover.evaluate(x=>x.labels[0].textContent.trim()),coverDescription:await coverAlt.getAttribute('aria-describedby'),photoCount:await photos.count()}));f.audit();
  };
