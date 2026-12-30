@@ -128,8 +128,13 @@ export class OwnerRenditions {
   read(s,{allowPrevious=false}={}) {
     const info=this.status(s);
     if(!info?.goodRevision || (!allowPrevious && (info.state!=='ready'||info.goodRevision!==info.revision))) return null;
-    return this.db.prepare('SELECT goodRevision AS revision,goodHash AS hash,width,height,good AS bytes FROM job WHERE '
-      +where+' AND revision=? AND goodRevision=?').get(...args(s),info.revision,info.goodRevision)??null;
+    const row=this.db.prepare('SELECT goodRevision AS revision,goodHash AS hash,width,height,good AS bytes FROM job WHERE '
+      +where+' AND revision=? AND goodRevision=?').get(...args(s),info.revision,info.goodRevision);
+    // The locally persisted rendition is a cache, not proof that its bytes are intact.
+    // A corrupt current or previous entry is unavailable, with source and queue unchanged.
+    if(!row || !(row.bytes instanceof Uint8Array) || !positive(row.bytes.length) ||
+      row.bytes.length>this.p.maxOutputBytes || digest(row.bytes)!==row.hash) return null;
+    return row;
   }
   claim() {
     return this.tx(()=>{
