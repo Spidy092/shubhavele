@@ -129,7 +129,7 @@ for(const navigation of [false,true])test('hidden duplicated text and galleries 
   let hiddenAsset,hiddenAssetKey,hiddenAssetUrl,originalAssetKey,assets,publications;
   if(navigation){
     // Independently generated, distinct valid red 1×1 PNG, not a real photograph.
-    await card(gallery).getByRole('button',{name:'Remove photo 1',exact:true}).click();
+    await card(gallery).getByRole('button',{name:'Remove photo 1 — Section 4',exact:true}).click();
     await card(gallery).getByLabel('Photo 1 description').waitFor({state:'detached'});
     await card(gallery).getByLabel('Add photo').setInputFiles({name:'fictional-hidden-pixel.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64')});
     await card(gallery).getByLabel('Photo 1 description').waitFor({state:'visible'});
