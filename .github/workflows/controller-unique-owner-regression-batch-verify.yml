@@ -1,0 +1,50 @@
+# NEVER MERGE. Three unique historical ordinary local regression slices.
+name: Controller unique owner content renderer and pointer native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-unique-owner-regression-batch-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current source and historical test pins
+        run: |
+          test "$(git rev-parse HEAD^)" = '902faf8e4997d73a6ee0cb7c948da481908f45e7'
+          test "$(git hash-object tests/customer-native-v4-cover-content-republish.browser.mjs)" = '6f65556714e4e30fd32be0794f2181fedb876061'
+          test "$(git hash-object tests/customer-missing-renderer-pin.workerd.test.mjs)" = '36717637daef2072b87524d64a0e5a490f3924be'
+          test "$(git hash-object tests/customer-native-section-pointer-recovery.browser.mjs)" = '56855b0026c92592b0342b92401eee4d977ae944'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
+          test "$(git hash-object workers/application/pinned-revision.mjs)" = '934f1ebe5f4d8dff795d891957549b039f9199cb'
+          test "$(git hash-object workers/application/auth.mjs)" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object workers/application/auth-email.mjs)" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = '7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object public/app/studio.js)" = '96bec412be5375b12442c0e011708e6ad7e328d8'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: |
+          chromium=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$chromium" >> "$GITHUB_ENV"
+          echo "LOCAL_CHROMIUM=$chromium" >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-native-v4-cover-content-republish.browser.mjs tests/customer-missing-renderer-pin.workerd.test.mjs tests/customer-native-section-pointer-recovery.browser.mjs
