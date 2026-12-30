@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {chromium} from 'playwright';
 import {executeNativePricing} from '../workers/application/pricing/index.mjs';
+import {renderOperatorPricingDetail} from '../workers/application/operator-pricing.mjs';
 import {recordLocalPricingPublishIntent as record} from '../tools/rehearsal/operator-pricing-publish-intent.mjs';
 import {renderLocalPrivateOfferReview as render} from './fixtures/admin-saved-offer-review-join.mjs';
 
@@ -67,6 +68,33 @@ test('native local selection joins current private pricing detail only, never hi
  assert.deepEqual(selected.receipt,{offerId,privateRevision:2,expectedPublicVersion:0,operationId:first.operationId,replayed:false,
   terms:{currency:'INR',sellingAmountPaisa:17239,referenceAmountPaisa:28613,hostingCalendarMonths:12,hostingStartBasis:'first-successful-publication',advertisedTotalTaxInclusive:true}});
  assert.equal(await selections(),1);assert.equal(await versions(),2);
+ // Actual native current private history feeds the ordinary production detail
+ // renderer. Compare only the two pre-existing per-render random strings.
+ const nativeHistory=await executeNativePricing(env,proof,{action:'history',offerId,beforeRevision:null});
+ assert.equal(nativeHistory.status,200);const current=await nativeHistory.json();
+ const normalize=html=>html.replace(/nonce="[^"]+"/g,'nonce="[nonce]"').replace(/name="operation" value="[^"]+"/g,'name="operation" value="[operation]"');
+ const ordinary=async(display,older=false)=>{
+  const o=older?current.offers[1]:current.offers[0];
+  const response=renderOperatorPricingDetail(o,current.offers,current.nextBeforeRevision,!older,current.canEditDrafts,true,true,display);
+  assert.equal(response.status,200);return normalize(await response.text());
+ };
+ const normal=await ordinary(undefined);
+ assert.doesNotMatch(normal,/Private offer revision review|Pricing review feedback/);
+ assert.match(normal,/Save as new draft/);
+ const verifiedDisplay={offerId:selected.receipt.offerId,privateRevision:selected.receipt.privateRevision,selectionRecorded:true,feedback:null};
+ assert.match(await ordinary(verifiedDisplay),/Recorded selection: Draft revision 2/);
+ const older=await ordinary(undefined,true);
+ assert.doesNotMatch(older,/Private offer revision review|Pricing review feedback/);
+ assert.equal(await ordinary(verifiedDisplay,true),older);
+ let getterReads=0;const accessor={...verifiedDisplay};
+ Object.defineProperty(accessor,'feedback',{get(){getterReads++;throw Error('Unexpected display getter')}});
+ for(const malformed of [null,{},'fictional',Object.create(verifiedDisplay),{...verifiedDisplay,other:true},
+  {...verifiedDisplay,[Symbol('extra')]:true},{...verifiedDisplay,offerId:'premium-invitation'},
+  {...verifiedDisplay,privateRevision:3},{...verifiedDisplay,selectionRecorded:'true'},
+  {...verifiedDisplay,feedback:'published'},accessor]){
+  assert.equal(await ordinary(malformed),normal);
+ }
+ assert.equal(getterReads,0);
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:844});
   const html=await renderPage(await view(2,selected,first));assert.equal(await receipt().count(),1);
