@@ -248,20 +248,21 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
 
       <div id="workspace" class="studio-layout" hidden>
         <aside class="studio-side">
-          <section id="save-date-account" class="studio-card" aria-labelledby="save-date-account-title" hidden>
-            <p class="eyebrow">Save the Date</p><h2 id="save-date-account-title">Your Save the Dates</h2>
-            <p class="studio-small">Create and reopen private date cards. Each design has its own illustrated reveal. Sharing, publishing and payment are not available here.</p>
-            <ul class="save-date-template-grid" data-save-date-templates></ul>
-            <h3>Saved cards</h3><p class="studio-small" data-save-date-status role="status"></p>
-            <ul class="save-date-saved-list" data-save-date-drafts></ul>
-            <button class="studio-button" type="button" data-save-date-retry hidden>Retry loading saved cards</button>
-          </section>
           <section class="studio-card customer-saved" aria-labelledby="invite-list-title">
             <div class="collection-heading">
               <h2 id="invite-list-title" tabindex="-1">Saved drafts</h2>
               <a class="studio-button studio-primary" href="#template-title"><span aria-hidden="true">＋</span> New invitation</a>
             </div>
             <ul class="studio-invite-list" id="invite-list"></ul>
+          </section>
+          <section id="save-date-account" class="studio-card" aria-labelledby="save-date-account-title" hidden>
+            <p class="eyebrow">Save the Date</p><h2 id="save-date-account-title">Your Save the Dates</h2>
+            <p class="studio-small">Create and reopen private date cards. Each design has its own illustrated reveal. Sharing, publishing and payment are not available here.</p>
+            <h3>Saved cards</h3><p class="studio-small" data-save-date-status role="status"></p>
+            <ul class="save-date-saved-list" data-save-date-drafts></ul>
+            <button class="studio-button" type="button" data-save-date-retry hidden>Retry loading saved cards</button>
+            <h3>Choose a design</h3>
+            <ul class="save-date-template-grid" data-save-date-templates></ul>
           </section>
           <section class="studio-card" id="templates" aria-labelledby="template-title">
             <h2 id="template-title" tabindex="-1">Choose a design</h2>
