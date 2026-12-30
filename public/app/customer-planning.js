@@ -133,8 +133,11 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    (budget(active)?' Total limit '+l.currency+' '+formatMinor(l.amountLimitMinor,l.minorUnitPrecision)+'.':'')+
    (!data.withinCurrentLimits?' Saved entries exceed the current limits. Adjust them before saving.':'')+
    (!data.selected&&data.hasSavedItems?' Saved entries are retained while the tool is hidden.':'');
-  summary.textContent=selected&&budget(active)?(draft.every(x=>nn(x.amountMinor))?
-    'Total: '+l.currency+' '+formatMinor(total(draft).toString(),l.minorUnitPrecision):'Enter valid amounts to calculate the total.'):'';
+  const draftTotal=selected&&budget(active)&&draft.every(x=>nn(x.amountMinor))?total(draft):null;
+  summary.textContent=selected&&budget(active)?(draftTotal!==null?
+    'Total: '+l.currency+' '+formatMinor(draftTotal.toString(),l.minorUnitPrecision)+
+    (live&&draftTotal>BigInt(l.amountLimitMinor)?'. Reduce the total to '+l.currency+' '+formatMinor(l.amountLimitMinor,l.minorUnitPrecision)+' or less to save.':''):
+    'Enter valid amounts to calculate the total.'):'';
  }
  function updateInput(){dirty=!sameItems(draft,data.items);message=dirty?'Unsaved planning changes.':'Saved planning is current.';paintControls();}
  function drawRows(){
