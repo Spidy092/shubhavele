@@ -1,0 +1,54 @@
+name: SW public sample comparison native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-public-template-comparison-current-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'e2d037655938bd626d8a548be7469fcd7a31dbd8'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-public-template-comparison-current-verify.yml'
+          test "$(git hash-object src/pages/index.astro)" = 'b48887015aa32a6b82d5b26a9bbada0f07055178'
+          test "$(git hash-object src/components/PublicTemplateComparison.astro)" = 'b814db383fab11b0b2cb3182eefcc5fd4c2a6928'
+          test "$(git hash-object src/lib/public-template-comparison.mjs)" = '9de92db97ce4c7b8c323c87782891434c4ae3ee2'
+          test "$(git hash-object src/styles/public-template-comparison.css)" = '1f8e24eab1db28769c3090706470157215c5615e'
+          test "$(git hash-object tests/dot-public-template-comparison.test.mjs)" = '0f984a0cfffd433fd3fc751d1f4eeafaf74cb249'
+          test "$(git hash-object tests/customer-public-template-comparison.browser.mjs)" = '3e10f3da28fd4dfe888f9b2c1a4fa4068e07e1c6'
+          test "$(git hash-object docs/phase0/evidence/dot-req021-public-template-comparison-current-2026-12-30.md)" = 'c8223be0b648d04cca689dd73bf73be247e9a926'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object src/templates/shared/catalogue.ts)" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object src/lib/home-sections.ts)" = '3327ecf5302c5a1b619bc07b0546d41400335306'
+      - name: Locked dependencies and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Existing original comparison tests
+        run: node --test tests/dot-public-template-comparison.test.mjs
+      - name: Current full check and local apex build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run check
+          npm run build
+      - name: Current native comparison browser
+        env:
+          CUSTOMER_PUBLIC_TRIAL_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-public-template-comparison.browser.mjs
