@@ -2743,9 +2743,10 @@ function renderPublication() {
   }
   show(status, Boolean(status.textContent));
   show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain));
-  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : 'Open permanent invitation', publishedURL,
-    state.publicationUncertain ? '' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
-    undefined, !state.publicationUncertain);
+  const withdrawalPending = !state.publicationUncertain && pending?.kind === 'tombstone';
+  if (live) linkLine(list, state.publicationUncertain ? 'Open last known guest link' : withdrawalPending ? 'Open current guest link (view only)' : 'Open permanent invitation', publishedURL,
+    state.publicationUncertain ? '' : withdrawalPending ? 'Do not share this link while taking the invitation offline.' : 'Share this link yourself. Invitations and reminders are not sent automatically.',
+    undefined, !state.publicationUncertain && !withdrawalPending);
   if (inv && live && p.qrAvailable && p.state==='live' && !state.publicationUncertain && pending?.kind!=='tombstone') {
     const qr=element('a','Download invitation QR');
     qr.href=invitePath(inv.id)+'/qr';
