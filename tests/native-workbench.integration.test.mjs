@@ -62,6 +62,8 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   await DB.prepare('INSERT INTO native_support_cases(id,category,target_ref,accountable_studio_ref,authority_ref,opened_ms) VALUES(?,?,?,?,?,?)').bind(id,cat,'target-'+id,studio,'authority-ref',Date.now()).run();
  }
  for(const id of ['candidate-a','candidate-unassigned','candidate-write-only','candidate-release-history','candidate-recovery','candidate-recovery-write-only',...receiptFaults.map(({suffix})=>'candidate-receipt-'+suffix)])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
+ for(const [candidateId,intent] of [['candidate-retirement-ui','retirement'],['candidate-rejected-ui','release']])
+  await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(candidateId,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence',intent,Date.now()).run();
  await t.test('disabled, signed out, password-only owner and ordinary visitor cannot open scoped tools',async()=>{
   for(const path of ['/admin/tools/','/admin/support/','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/admin/template-reviews/','/admin/template-reviews/history?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a/history','/admin/pricing/']){
     assert.notEqual((await anon.send(path)).status,200);assert.notEqual((await b.send(path)).status,200);assert.notEqual((await a.send(path)).status,200);
@@ -80,6 +82,11 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   await grant('template',candidateId,'template.review.request');
   if(canRead){await grant('support',caseId,'case.read');await grant('template',candidateId,'template.read');}
  }
+ // Only the existing per-candidate scopes from the separately verified
+ // native template fixture. A retirement request is never retirement itself.
+ for(const candidateId of ['candidate-retirement-ui','candidate-rejected-ui'])
+  for(const action of ['template.read','template.review.request','template.review'])await grant('template',candidateId,action);
+ await grant('template','candidate-retirement-ui','template.retirement.request');
  await DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,'pricing.read','fictional-grantor',?)").bind(owner,Date.now()).run();
  await a.auth('sign-out',{});a.jar.clear();assert.equal((await login(a,owner)).data.twoFactorRedirect,true);assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
  await t.test('hub and selected scopes work without dashboard.read, no enumeration or implied edit/release permissions',async()=>{
@@ -377,6 +384,66 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/history-recorded-'+width+'.png',fullPage:true});
   }
   assert.deepEqual(await stats(),[beforeHistory[0]+1,beforeHistory[1],beforeHistory[2]]);
+  // The direct native ledger fixture already proves the same immutable
+  // retirement request policy. Here exercise its actual browser workflow,
+  // plus the existing terminal rejection, using their exact scoped forms.
+  const ids=['candidate-retirement-ui','candidate-rejected-ui'];
+  const candidates=async()=>(await DB.prepare('SELECT * FROM native_template_candidates WHERE id IN (?,?) ORDER BY id').bind(...ids).all()).results;
+  const unrelatedTemplates=async()=>(await DB.prepare('SELECT * FROM native_template_events WHERE candidate_id NOT IN (?,?) ORDER BY id').bind(...ids).all()).results;
+  const beforeCandidates=await candidates(),beforeUnrelated=await unrelatedTemplates(),beforeOther=await stats();
+  const transitions=async candidateId=>(await DB.prepare("SELECT action,reason_code,previous_state,result_state,previous_revision,result_revision FROM native_template_events WHERE candidate_id=? AND action<>'template.read' ORDER BY result_revision").bind(candidateId).all()).results;
+  async function openCandidate(candidateId,width){
+   await p.setViewportSize({width,height:900});
+   await p.getByRole('link',{name:'Operator tools',exact:true}).click();
+   await p.getByRole('link',{name:'Open template reviews →'}).click();
+   await p.getByRole('textbox',{name:'Candidate reference'}).fill(candidateId);
+   await p.getByRole('button',{name:'Open assigned record'}).click();
+   assert.equal(await p.getByRole('heading',{name:'Template review',exact:true}).count(),1);
+   assert.match(await p.locator('.badge').innerText(),/draft · revision 0/);
+  }
+  async function recordStep(label,revision){
+   await p.getByRole('button',{name:label,exact:true}).click();
+   assert.equal(await p.getByRole('heading',{name:'Workflow step recorded'}).count(),1);
+   assert.equal(await p.getByText('Recorded revision '+revision+'. This receipt confirms the recorded review step, not the latest candidate status.',{exact:true}).count(),1);
+   assert.doesNotMatch(await p.locator('main').innerText(),/fictional-evidence|[ab]{40}|fixture-native-owner/);
+   await p.getByRole('link',{name:'Open the latest record'}).click();
+  }
+  async function assertTerminal(candidateId,state,historyHeading,historyStatus,expectedChanges,expectedTransitions){
+   assert.match(await p.locator('.badge').innerText(),new RegExp(state+' · revision '+expectedTransitions.length));
+   assert.equal(await p.getByText('There is no next workflow action for this recorded state.',{exact:true}).count(),1);
+   assert.equal(await p.locator('main form button').count(),0);
+   await p.getByRole('link',{name:'Review template history →'}).click();
+   assert.equal(await p.getByRole('heading',{name:'Template review history',exact:true}).count(),1);
+   assert.equal(await p.getByRole('heading',{name:historyHeading,exact:true}).count(),1);
+   assert.match(await p.locator('.badge').innerText(),new RegExp(historyStatus+' · revision '+expectedTransitions.length));
+   assert.deepEqual(await p.locator('.timeline .change').allInnerTexts(),expectedChanges);
+   assert.doesNotMatch(await p.locator('main').innerText(),/fictional-evidence|[ab]{40}|fixture-native-owner/);
+   assert.match(await p.locator('main').innerText(),/No change to the live catalogue or pinned paid invitations is performed here/);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   const actual=await transitions(candidateId);
+   assert.deepEqual(actual.map(x=>[x.action,x.reason_code,x.previous_state,x.result_state,x.previous_revision,x.result_revision]),expectedTransitions);
+  }
+  const submit=['template.review.request','review_requested','draft','submitted',0,1];
+  await openCandidate(ids[0],390);
+  await recordStep('Request review',1);
+  await recordStep('Record review complete',2);
+  assert.equal(await p.getByRole('button',{name:'Request retirement review',exact:true}).count(),1);
+  assert.equal(await p.getByRole('button',{name:'Request release review',exact:true}).count(),0);
+  await recordStep('Request retirement review',3);
+  await assertTerminal(ids[0],'retirement-requested','Retirement review requested','Retirement review requested',
+   ['Draft → Submitted for review','Submitted for review → Reviewed','Reviewed → Retirement review requested'],
+   [submit,['template.review','review_recorded','submitted','reviewed',1,2],['template.retirement.request','retirement_review_requested','reviewed','retirement-requested',2,3]]);
+  await openCandidate(ids[1],1440);
+  await recordStep('Request review',1);
+  await recordStep('Record changes required',2);
+  await assertTerminal(ids[1],'rejected','Changes required','Changes required',
+   ['Draft → Submitted for review','Submitted for review → Changes required'],
+   [submit,['template.review','changes_required','submitted','rejected',1,2]]);
+  assert.deepEqual(await candidates(),beforeCandidates,'candidate definitions, pins and intents stay immutable');
+  assert.deepEqual(await unrelatedTemplates(),beforeUnrelated,'only these exact local candidate records receive events');
+  const afterOther=await stats();
+  assert.equal(afterOther[0],beforeOther[0]);assert.equal(afterOther[2],beforeOther[2]);
+  console.log('Actual mounted template retirement REQUEST at 390 and terminal rejection at 1440: exact 3+2 recorded review workflow steps, immutable candidates, no release/retirement action or unrelated record changes.');
   assert.equal(unexpected,0);assert.equal(errors,0);
  });
  await t.test('signout invalidates all scoped access and no extra admin rights are minted',async()=>{
