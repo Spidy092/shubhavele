@@ -1,0 +1,44 @@
+name: Controller AT-C07 exact local native term observation only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-at-c07-local-term-observation-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact existing product and diagnostic test
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object tests/at-c07-local-legacy-term-observation.workerd.test.mjs)" = "831334533b497dd4a1bffedc13e55f9d98fadebb"
+          test "$(git hash-object workers/application/index.mjs)" = "2c5fdce55007af57c2c5980e4c650118e2c5824f"
+          test "$(git hash-object workers/application/payments.mjs)" = "7debe41ae38c2a576a89b7cb8ad7664fb654ae6c"
+          test "$(git hash-object workers/application/publication.mjs)" = "d5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00"
+          test "$(git hash-object workers/application/hosting-offer.mjs)" = "56c276b5caaf5b3b50c0289ead3d754fc8160ef6"
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = "2a49bfd4037e1d76ea39ad235a6f14e3090a18d1"
+          test "$(git hash-object workers/application/hosting-term-disclosure.mjs)" = "a2309d323584896be9b2418fe1d3a7d7b9536324"
+          test "$(git hash-object workers/application/pinned-revision.mjs)" = "934f1ebe5f4d8dff795d891957549b039f9199cb"
+          test "$(git hash-object workers/delivery/index.mjs)" = "5b157d0d27932e8c76526d709330e6dba495c441"
+          test "$(git hash-object tests/customer-hosting-calendar-term.test.mjs)" = "072515971cfc379d852eeba8b5dd63375945eab1"
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = "7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7"
+          test "$(git hash-object workers/application/migrations/0004_publication.sql)" = "235d6edc4f80cb568e7116ba115fb82ebd459f9a"
+          test "$(git hash-object workers/application/migrations/0005_hosting.sql)" = "80af4d63da8fd79bae6e3883033904bc572ac1b7"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Actual legacy native observation and exact isolated calendar helper
+        run: node --test --test-concurrency=1 tests/at-c07-local-legacy-term-observation.workerd.test.mjs tests/customer-hosting-calendar-term.test.mjs
