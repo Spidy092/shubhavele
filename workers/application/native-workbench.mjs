@@ -23,6 +23,9 @@ const page=(title,body,status=200)=>new Response(`<!doctype html><html lang="en"
 const failure=(title,description,status,back=HUB)=>page(title,`<h1>${escape(title)}</h1><p>${escape(description)}</p><p><a href="${escape(back)}">Return to the workbench</a> · <a href="/app/operator-mfa/">Verify owner identity</a></p>`,status);
 const denied=(back=HUB)=>failure('Access not confirmed','This record or action is not available. Verify your identity again and confirm the exact permission and latest revision before retrying. No successful change is confirmed.',403,back);
 const unavailable=(back=HUB)=>failure('Temporarily unavailable','The service could not confirm the result. Open the latest record before retrying; a previous action may already have been recorded.',503,back);
+// Keep an unconfirmed support POST tied to its already supplied opaque reference.
+// This is a separate read path, never a receipt or permission to retry the write.
+const supportReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested support workflow step was recorded. Open the latest case before retrying; a previous action may already have been recorded.</p><p><a href="${SUPPORT}?case=${escape(id)}">Open latest assigned case</a> (separate read permission required).</p><p><a href="${SUPPORT}">Return to support cases</a></p>`,503);
 const native=(e)=>e.SUPER_ADMIN_ENABLED==='true'&&e.OPERATOR_MFA_MODE==='native-owner'&&e.OPERATOR_TOTP_ENABLED==='true'&&
  e.APP_ENV==='production'&&e.APP_ORIGIN===ORIGIN&&e.APP_PRIMARY_HOST_TARGET==='apex-primary'&&e.AUTH_PRODUCTION_APPROVED==='true'&&
  e.REQUIRE_CLOUDFLARE_ACCESS!=='true'&&!e.AUTH_LOCAL_DEV&&!e.TEST_COMMERCE&&!e.AUTH_EMAIL_MODE&&safeId(e.OPERATOR_TOTP_OWNER_ID);
@@ -172,6 +175,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   const forwarded=new Headers(request.headers);forwarded.delete('content-length');
   if(writing)forwarded.set('content-type','application/json');
   const response=await handler(new Request(ORIGIN+api+id+(viewingHistory?'/history':''),{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
+  if(response?.status===503&&writing&&isSupport)return supportReceiptUnavailable(id);
   if(!response||response.status===503)return unavailable(root);
   if(response.status!==200)return denied(root);
   const data=await response.json();
