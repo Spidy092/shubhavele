@@ -1,0 +1,41 @@
+# NEVER MERGE. Exact current conflict overwrite focus candidate; fictional intercepted CAS only.
+name: Controller current Customer conflict overwrite focus native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-overwrite-conflict-focus-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current candidate and historical fixtures
+        run: |
+          test "$(git rev-parse HEAD^)" = '22f186f1c3a834594bb22636a9be7f4d8910f374'
+          test "$(git rev-parse HEAD~3)" = 'e8827fc958cc39eb0a382dc1e948ca58a3477545'
+          test "$(git hash-object public/app/studio.js)" = '0e0faf2e8323323f12a8279054cd69e5c39984ce'
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object tests/customer-conflict-overwrite-focus.spec.ts)" = 'a0efad67049d526406cf03a4559085029faa6866'
+          test "$(git hash-object tests/customer-list-refresh-focus.spec.ts)" = '9ea5113dff4b89ca67a784c875e59af27b419ba0'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run check
+      - run: npm run build
+      - name: Exact candidate current conflict and adjacent Refresh browser cases
+        run: ./node_modules/.bin/playwright test tests/customer-conflict-overwrite-focus.spec.ts tests/customer-list-refresh-focus.spec.ts --project=chromium --workers=1
