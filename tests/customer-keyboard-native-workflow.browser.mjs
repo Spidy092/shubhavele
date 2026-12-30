@@ -136,7 +136,7 @@ test('AT-F05 local keyboard ordinary owner creation, validation, sections, save 
  await activate(undo);await expect(cards).toHaveCount(2);await expect(cards.nth(0)).toHaveAttribute('data-section',second);
  await expect(page.getByLabel('Section 1 title',{exact:true})).toBeFocused();
  await saved(d=>d.sections[0].id===second&&d.sections[0].enabled===false&&d.sections[0].text==='Private hidden wording'&&d.sections[1].id===first&&d.sections[1].text==='Newer visible keyboard wording');
- const final=await read();await page.reload();await expect(page.getByLabel('Invitation title')).toHaveValue('Fictional keyboard invitation');
+ const final=await read();await page.reload();await activate(page.getByRole('button',{name:'Fictional keyboard invitation',exact:true}));await expect(page.getByLabel('Invitation title')).toHaveValue('Fictional keyboard invitation');
  await expect(cards.nth(0)).toHaveAttribute('data-section',second);await expect(page.getByRole('checkbox',{name:'Show this section — Section 1',exact:true})).not.toBeChecked();
  await expect(page.getByLabel('Section 2 text',{exact:true})).toHaveValue('Newer visible keyboard wording');
  const preview=page.getByRole('link',{name:'Open private preview',exact:true});await tabTo(preview);await visibleFocus(preview);
