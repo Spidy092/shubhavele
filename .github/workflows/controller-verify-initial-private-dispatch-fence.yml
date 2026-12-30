@@ -1,0 +1,42 @@
+name: Verify initial private D1 authorization only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-initial-private-dispatch-fence-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD^)" = '3b27d36e50bab693ce1f81c51d4fa8b570f80dd4'
+          test "$(git rev-parse HEAD^^)" = 'b7febff64cb54df3de66dfedfc10fa265734dfe0'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-verify-initial-private-dispatch-fence.yml'
+          test "$(git hash-object tests/operator-pricing-public-dispatch.workerd.test.mjs)" = '8a05be81a348f7e32a09bd65b57189a0bffa651d'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-app-entry.mjs)" = '34c101070c61c1e54c940cccfc23a24411dc035a'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tools/rehearsal/operator-pricing-public-dispatch.mjs)" = '4c1d8fc38b9ad524be3cce5aea20bfc64d7b21d9'
+          test "$(git hash-object tools/rehearsal/operator-pricing-publish-intent.mjs)" = 'ac42727ce13855f6c06d2b41d6595e09b785a0d8'
+          test "$(git hash-object tools/rehearsal/migrations/operator-pricing-public-dispatch.local.sql)" = '0cb84b418b3fad9924878b1f3f5852d7481d9069'
+          test "$(git hash-object tools/rehearsal/migrations/operator-pricing-publish-intent.local.sql)" = 'b5d02386eda8c178e4be437c3b2e0126ab363423'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object workers/application/pricing/index.mjs)" = 'c0fe74dc7507b10f2d417aad2c5ed5f81baf0cee'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/optional-migrations/operator-native-totp/0001.sql)" = '647da95d4ec96af369a95466b837a08bc3efabda'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Focused native initial fence and existing joined regression
+        run: node --test --test-concurrency=1 tests/operator-pricing-public-dispatch.workerd.test.mjs
