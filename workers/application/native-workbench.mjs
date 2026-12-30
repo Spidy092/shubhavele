@@ -26,6 +26,7 @@ const unavailable=(back=HUB)=>failure('Temporarily unavailable','The service cou
 // Keep an unconfirmed support POST tied to its already supplied opaque reference.
 // This is a separate read path, never a receipt or permission to retry the write.
 const supportReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested support workflow step was recorded. Open the latest case before retrying; a previous action may already have been recorded.</p><p><a href="${SUPPORT}?case=${escape(id)}">Open latest assigned case</a> (separate read permission required).</p><p><a href="${SUPPORT}">Return to support cases</a></p>`,503);
+const templateReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested template review step was recorded. Open the latest candidate before retrying; a previous action may already have been recorded.</p><p><a href="${TEMPLATE}?candidate=${escape(id)}">Open latest assigned candidate</a> (separate read permission required).</p><p><a href="${TEMPLATE}">Return to template reviews</a></p>`,503);
 const native=(e)=>e.SUPER_ADMIN_ENABLED==='true'&&e.OPERATOR_MFA_MODE==='native-owner'&&e.OPERATOR_TOTP_ENABLED==='true'&&
  e.APP_ENV==='production'&&e.APP_ORIGIN===ORIGIN&&e.APP_PRIMARY_HOST_TARGET==='apex-primary'&&e.AUTH_PRODUCTION_APPROVED==='true'&&
  e.REQUIRE_CLOUDFLARE_ACCESS!=='true'&&!e.AUTH_LOCAL_DEV&&!e.TEST_COMMERCE&&!e.AUTH_EMAIL_MODE&&safeId(e.OPERATOR_TOTP_OWNER_ID);
@@ -175,7 +176,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   const forwarded=new Headers(request.headers);forwarded.delete('content-length');
   if(writing)forwarded.set('content-type','application/json');
   const response=await handler(new Request(ORIGIN+api+id+(viewingHistory?'/history':''),{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
-  if(response?.status===503&&writing&&isSupport)return supportReceiptUnavailable(id);
+  if(response?.status===503&&writing)return isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id);
   if(!response||response.status===503)return unavailable(root);
   if(response.status!==200)return denied(root);
   const data=await response.json();
