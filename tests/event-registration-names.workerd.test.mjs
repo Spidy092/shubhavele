@@ -18,6 +18,17 @@ const count=async(db,table)=>(await all(db,'SELECT count(*) n FROM '+table))[0].
 const failure=(status,code)=>e=>e?.status===status&&e?.code===code;
 const noWrite=(status,code,intent)=>e=>failure(status,code)(e)&&e.noWrite===true&&e.createIntentId===intent;
 const withoutAck=(status,code)=>e=>failure(status,code)(e)&&!Object.hasOwn(e,'noWrite')&&!Object.hasOwn(e,'createIntentId');
+// Read-only fixture transport: actual native .all() executes first, then the
+// envelope is altered to simulate unavailable/malformed storage readback.
+function faultyRead(db,match,alter){
+ let seen=0;
+ return {get seen(){return seen},batch:db.batch.bind(db),prepare(sql){
+  const s=db.prepare(sql);
+  if(!match(sql))return s;
+  return {bind(...args){const bound=s.bind(...args);return {async all(){const r=await bound.all();assert.equal(r.success,true);seen++;return alter(r)}}}};
+ }};
+}
+const readOutcome=async action=>{try{await action();return 'unexpected-success'}catch(e){return e?.status+':'+e?.code}};
 const simple=s=>s.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean);
 const annotated=s=>s.split(/^-- @statement\s*$/m).slice(1).map(x=>x.replace(/^\s*--.*$/gm,'').trim()).filter(Boolean);
 const create=(o,configRef,name,n)=>({...o,configRef,name,createIntentId:id(n)});
@@ -47,6 +58,23 @@ test('native private named registrations, exact create/receipt replay, rename CA
  await assert.rejects(createNamedRegistration(e,create(o,ref,first.name,12)),noWrite(409,'registration_name_duplicate',id(12)));
  const b=await createNamedRegistration(e,create(o,ref,'Workshop',13));
  assert.notEqual(a.registrationId,b.registrationId);
+ assert.equal((await listNamedRegistrations(e,o)).registrations.length,2);
+ const beforeFaultNames=await all(db,'SELECT * FROM event_registration_named_ids ORDER BY registration_id');
+ const beforeFaultVersions=await all(db,'SELECT * FROM event_registration_name_versions ORDER BY registration_id,version');
+ const scopes=[
+  ['base-schema',sql=>sql.startsWith('SELECT invitation_id,owner_id,event_key,version,config_ref')&&sql.endsWith('LIMIT 0'),x=>readNamedRegistrationCapabilities(env(x),o),true],
+  ['named-id-schema',sql=>sql.startsWith('SELECT registration_id,invitation_id,owner_id,create_intent_id')&&sql.endsWith('LIMIT 0'),x=>readNamedRegistrationCapabilities(env(x),o),true],
+  ['name-version-schema',sql=>sql.startsWith('SELECT registration_id,version,name')&&sql.endsWith('LIMIT 0'),x=>readNamedRegistrationCapabilities(env(x),o),true],
+  ['nonempty-owned-list',sql=>sql.startsWith('SELECT n.registration_id,v.name,v.version,'),x=>listNamedRegistrations(env(x),o),false]
+ ];
+ const outcomes=[];
+ for(const [label,match,action,probe] of scopes){
+  const cases=[r=>({...r,success:false,results:[]}),r=>({results:r.results}),r=>({...r,results:null}),...(probe?[r=>({...r,results:[{}]})]:[])];
+  for(const alter of cases){const fault=faultyRead(db,match,alter);outcomes.push([label,await readOutcome(()=>action(fault))]);assert.equal(fault.seen,1);}
+ }
+ assert.deepEqual(outcomes,outcomes.map(([label])=>[label,'503:registration_draft_storage_unavailable']));
+ assert.deepEqual(await all(db,'SELECT * FROM event_registration_named_ids ORDER BY registration_id'),beforeFaultNames);
+ assert.deepEqual(await all(db,'SELECT * FROM event_registration_name_versions ORDER BY registration_id,version'),beforeFaultVersions);
  assert.equal((await listNamedRegistrations(e,o)).registrations.length,2);
  let policyReads=0;
  const policyLost=opts(async input=>policy(policyReads++===0?{}:{enabled:false})(input));

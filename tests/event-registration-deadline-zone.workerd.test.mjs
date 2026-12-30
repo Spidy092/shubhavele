@@ -16,6 +16,17 @@ const run=(db,sql,...a)=>db.prepare(sql).bind(...a).run();
 const all=async(db,sql,...a)=>(await db.prepare(sql).bind(...a).all()).results;
 const count=async(db,table)=>(await all(db,'SELECT count(*) n FROM '+table))[0].n;
 const failure=(status,code)=>e=>e?.status===status&&e?.code===code;
+// Read-only fixture transport: actual native .all() executes first, then the
+// envelope is altered to simulate unavailable/malformed storage readback.
+function faultyRead(db,match,alter){
+ let seen=0;
+ return {get seen(){return seen},batch:db.batch.bind(db),prepare(sql){
+  const s=db.prepare(sql);
+  if(!match(sql))return s;
+  return {bind(...args){const bound=s.bind(...args);return {async all(){const r=await bound.all();assert.equal(r.success,true);seen++;return alter(r)}}}};
+ }};
+}
+const readOutcome=async action=>{try{await action();return 'unexpected-success'}catch(e){return e?.status+':'+e?.code}};
 const simple=s=>s.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean);
 const annotated=s=>s.split(/^-- @statement\s*$/m).slice(1).map(x=>x.replace(/^\s*--.*$/gm,'').trim()).filter(Boolean);
 const draft=(configRef,expectedVersion,registrationDeadlineMs,deadlineZone)=>({...opts,configRef,expectedVersion,ticketMinor:1234,capacity:5,registrationDeadlineMs,...(deadlineZone===undefined?{}:{deadlineZone})});
@@ -48,6 +59,20 @@ test('native additive disabled deadline zone receipt, exact legacy UTC, current 
  const afterMigration=await all(db,'SELECT * FROM event_registration_offer_draft_versions ORDER BY version');
  assert.deepEqual(Object.fromEntries(Object.keys(oldRows[0]).map(k=>[k,afterMigration[0][k]])),oldRows[0]);
  assert.ok(['deadline_zone_contract','deadline_local_datetime','deadline_time_zone','deadline_offset_minutes'].every(k=>afterMigration[0][k]===null));
+ const outcomes=[];
+ const match=sql=>sql.startsWith('SELECT deadline_zone_contract,deadline_local_datetime,deadline_time_zone,deadline_offset_minutes')&&sql.endsWith('LIMIT 0');
+ const cases=[r=>({...r,success:false,results:[]}),r=>({results:r.results}),r=>({...r,results:null}),r=>({...r,results:[{}]})];
+ for(const alter of cases){
+  const fault=faultyRead(db,match,alter),e={...on,DB:fault};
+  outcomes.push(await readOutcome(()=>readEventRegistrationDraftCapabilities(e,capScope)),await readOutcome(()=>readEventRegistrationDraft(e,opts)));
+  assert.equal(fault.seen,2);
+ }
+ const saveFault=faultyRead(db,match,cases[0]);
+ outcomes.push(await readOutcome(()=>saveEventRegistrationDraft({...on,DB:saveFault},draft(ref,1,earlier.registrationDeadlineMs,earlier))));
+ assert.equal(saveFault.seen,1);
+ assert.deepEqual(outcomes,outcomes.map(()=> '503:registration_draft_storage_unavailable'));
+ assert.deepEqual(await all(db,'SELECT * FROM event_registration_offer_draft_versions ORDER BY version'),afterMigration);
+
  await assert.rejects(saveEventRegistrationDraft(on,draft(ref,1,utcMs)),failure(400,'invalid_registration_deadline_zone'));
  for(const candidate of [{...earlier,offsetMinutes:null},{...earlier,offsetMinutes:-300},{...earlier,registrationDeadlineMs:later.registrationDeadlineMs},{...earlier,timeZone:'Invalid/Fictional'}])
   await assert.rejects(saveEventRegistrationDraft(on,draft(ref,1,earlier.registrationDeadlineMs,candidate)),failure(400,'invalid_registration_deadline_zone'));

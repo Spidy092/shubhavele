@@ -22,23 +22,28 @@ async function enforce(env,o){
  if(!(await stmt(env,'SELECT 1 ok WHERE '+sessionFence,o.sessionId,o.ownerId).first())?.ok)fail(401,'verified_sign_in_required');
  if(!(await stmt(env,'SELECT 1 ok WHERE '+ownerFence,o.invitationId,o.ownerId).first())?.ok)fail(404,'not_found');
 }
+async function readRows(env,sql,args=[],emptyProbe=false){
+ try{
+  const r=await stmt(env,sql,...args).all();
+  if(r?.success!==true||!Array.isArray(r.results)||(emptyProbe&&r.results.length!==0))fail(503,'registration_draft_storage_unavailable');
+  return r.results;
+ }catch{fail(503,'registration_draft_storage_unavailable');}
+}
 export async function readNamedRegistrationCapabilities(env,o){
  const cap=await readEventRegistrationDraftCapabilities(env,o);
- try{
-  await stmt(env,'SELECT registration_id,invitation_id,owner_id,create_intent_id FROM event_registration_named_ids LIMIT 0').all();
-  await stmt(env,'SELECT registration_id,version,name FROM event_registration_name_versions LIMIT 0').all();
- }catch{fail(503,'registration_draft_storage_unavailable');}
+ await readRows(env,'SELECT registration_id,invitation_id,owner_id,create_intent_id FROM event_registration_named_ids LIMIT 0',[],true);
+ await readRows(env,'SELECT registration_id,version,name FROM event_registration_name_versions LIMIT 0',[],true);
  await enforce(env,o);return cap;
 }
 function descriptor(row){
  return {registrationId:row.registration_id,name:row.name,nameVersion:row.version,draftVersion:row.draft_version};
 }
 async function listRows(env,o){
- return (await stmt(env,`SELECT n.registration_id,v.name,v.version,
+ return readRows(env,`SELECT n.registration_id,v.name,v.version,
   COALESCE((SELECT max(d.version) FROM event_registration_offer_draft_versions d WHERE d.invitation_id=n.invitation_id AND d.owner_id=n.owner_id AND d.event_key=n.registration_id),0) AS draft_version
   FROM event_registration_named_ids n JOIN event_registration_name_versions v ON v.registration_id=n.registration_id
   WHERE n.invitation_id=? AND n.owner_id=? AND ${currentName} AND ${ownerFence} AND ${sessionFence}
-  ORDER BY n.created_at,n.registration_id`,o.invitationId,o.ownerId,...scopeArgs(o)).all()).results;
+  ORDER BY n.created_at,n.registration_id`,[o.invitationId,o.ownerId,...scopeArgs(o)]);
 }
 export async function listNamedRegistrations(env,o){
  const cap=await readNamedRegistrationCapabilities(env,o),rows=await listRows(env,o);await enforce(env,o);
