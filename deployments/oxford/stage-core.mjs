@@ -15,8 +15,15 @@ export function trust(branch,environment,policies){
  if(p?.custom_branch_policies===true&&policies?.total_count===1&&policies.branch_policies?.length===1&&policies.branch_policies[0]?.name==='main'&&policies.branch_policies[0]?.type==='branch')return
  throw Error('Environment branch policy is not verified')
 }
+export const publicRequestHeaders=Object.freeze({'Cache-Control':'no-cache','Accept-Encoding':'identity'})
 export function versionId(result){
- const v=result?.deployments?.[0]?.versions
+ const rows=result?.deployments
+ if(!Array.isArray(rows)||rows.length===0)throw Error('Missing deployment inventory')
+ const ordered=rows.map(row=>({row,at:Date.parse(row?.created_on)}))
+ if(ordered.some(x=>!Number.isFinite(x.at)))throw Error('Invalid deployment timestamp')
+ ordered.sort((a,b)=>b.at-a.at)
+ if(ordered.length>1&&ordered[0].at===ordered[1].at)throw Error('Ambiguous latest deployment')
+ const v=ordered[0].row.versions
  if(!Array.isArray(v)||v.length!==1||v[0].percentage!==100||!uuid.test(v[0].version_id))throw Error('Unexpected active version distribution')
  return v[0].version_id
 }

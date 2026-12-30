@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import prior from './grant-previous.mjs'
 import next from './grant-revision.mjs'
-import {gate,trust,workers,fields,versionId,bindings,inventory,stageCore} from './stage-core.mjs'
+import {gate,trust,workers,fields,versionId,bindings,inventory,stageCore,publicRequestHeaders} from './stage-core.mjs'
 import './verify-release.mjs'
 const e=process.env,current=gate(e,next.release)
 if(!/^[a-f0-9]{32}$/.test(e.CLOUDFLARE_ACCOUNT_ID||'')||!/^[a-f0-9]{32}$/.test(e.OXFORD_ZONE_ID||'')||!e.CLOUDFLARE_API_TOKEN||!e.GH_TOKEN)throw Error('Protected Oxford connection missing')
@@ -40,7 +40,7 @@ const provider={
  async publicGate(){
   // This staging milestone expects generation 1 still active.
   for(const base of ['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'])for(const [name,def] of Object.entries(prior.files)){
-   const r=await fetch(base+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)})
+   const r=await fetch(base+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',headers:publicRequestHeaders,signal:AbortSignal.timeout(15000)})
    if(r.status!==200||sha(Buffer.from(await r.arrayBuffer()))!==def.sha||r.headers.get('etag')!=='"'+def.sha+'"')throw Error('Original public Oxford content not confirmed')
   }
  },
