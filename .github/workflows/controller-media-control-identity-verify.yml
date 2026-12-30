@@ -1,0 +1,41 @@
+# NEVER MERGE. Dedicated current native media accessibility verification.
+name: Controller media control final adjacent
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-media-control-final-adjacent' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current source and historical test pins
+        run: |
+          test "$(git rev-parse HEAD^)" = '99e90657eeac414855def212ae194408c3703d35'
+          test "$(git hash-object public/app/studio.js)" = '0954576eb6762376deedd4f4a3002421562a00d5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: |
+          chromium=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$chromium" >> "$GITHUB_ENV"
+          echo "LOCAL_CHROMIUM=$chromium" >> "$GITHUB_ENV"
+      - run: npm run build
+      - name: Capacity and media browser (existing isolated GET fixture)
+        run: CUSTOMER_EDITOR_STATIC_DIST="$PWD/dist" node --test --test-concurrency=1 tests/customer-editor-capacity-media-native.browser.mjs
+      - name: Image feedback existing isolated browser fixture
+        if: always()
+        run: ./node_modules/.bin/playwright test tests/studio-image-feedback.spec.ts --project=chromium --workers=1
