@@ -899,6 +899,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
  if(action==='previews'&&read&&!child){
   const x=await stmt(env,'SELECT id,request_key,recipients,issued_at,expires_at,revoked_at FROM preview_grants WHERE invitation_id=? AND owner_id=? ORDER BY issued_at DESC',row.id,owner).all();
+  if(x?.success!==true||!Array.isArray(x.results))fail(503,'preview_temporarily_unavailable');
   return asJSON({previews:x.results.map(previewDTO)});
  }
  if(action==='previews'&&method==='POST'&&!child){
