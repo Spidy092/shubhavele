@@ -27,7 +27,7 @@ jobs:
           test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
           test "$(git hash-object playwright.config.ts)" = "0d5394a7442b01760940aba577f3abc80e46787b"
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
-          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = "f990ba1a8df6766f5261ebc81d7616b067c2b223"
+          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = "c1806019db2d5ed022b3b8f7ff4cd57f73c4ea1c"
           test "$(git hash-object tests/guest-naadu-native-timing.spec.ts)" = "094908f98d015347e7ea15ad6d1ca349339efda3"
           test "$(git hash-object tests/guest-naadu.spec.ts)" = "8663e15b3dddd51db8836922b003f8b4b827c993"
           test "$(git hash-object tests/guest-storage-warning.spec.ts)" = "dfd9953af63a1c4255c137445bd17d9bbf821fa0"
