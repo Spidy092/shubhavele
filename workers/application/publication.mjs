@@ -401,10 +401,65 @@ async function finish(env, row, leaseId, outcome, observed) {
   else await final.run();
 }
 
+// Local-only sold-calendar sidecar guard, deliberately not a publisher.
+// A null legacy expiry is not a calendar term. When the existing explicit
+// disposable carrier is enabled, never send its null live job to the old
+// unbounded publication path. Default/historical behavior is unchanged.
+// No source marker/bridge write yet: current restore/withdrawal reader and
+// generation job/lease/archive contract cannot safely reconcile that carrier.
+function localCalendarOrderCarrierEnabled(env) {
+  return env.APP_ENV === 'development' && env.AUTH_LOCAL_DEV === 'true' &&
+    env.TEST_HOSTING_SOLD_ORDER_CARRIER === 'enabled';
+}
+
+async function holdLocalCalendarCandidate(env, row, leaseId) {
+  let exact;
+  try {
+    exact = await operation(env, `
+      SELECT 1 AS valid
+      FROM publication_jobs j
+      JOIN invitations i ON i.id=j.invitation_id
+      JOIN revisions r ON r.id=j.revision_id AND r.invitation_id=i.id
+      JOIN entitlements e ON e.invitation_id=i.id
+      JOIN payment_orders o ON o.id=e.order_id AND o.invitation_id=i.id AND o.revision_id=r.id
+      JOIN local_hosting_calendar_order_pin p ON p.order_id=o.id
+      WHERE j.invitation_id=? AND j.generation=? AND j.generation=1 AND j.revision_id=?
+        AND j.kind='live' AND j.expires_at IS NULL AND j.request_key='purchase:'||o.id
+        AND j.work_state='running' AND j.lease_id=? AND j.lease_until>?
+        AND o.provider='cashfree_sandbox' AND o.state='paid' AND o.paid_at IS NOT NULL
+        AND o.paid_at>=o.created_at AND o.hosting_offer IS NULL AND o.hosting_days IS NULL
+        AND o.currency='INR' AND o.amount_paisa>=100
+        AND p.invitation_id=i.id AND p.paid_revision_id=r.id
+        AND p.offer_id IN ('standard-invitation','premium-invitation','signature-invitation')
+        AND p.offer_version BETWEEN 1 AND 9007199254740991
+        AND p.amount_paisa=o.amount_paisa AND p.currency=o.currency AND p.order_created_at=o.created_at
+        AND p.months=12 AND p.calendar='Asia/Kolkata'
+        AND EXISTS (SELECT 1 FROM payment_captures c
+          WHERE c.order_id=o.id AND c.amount_paisa=o.amount_paisa
+            AND c.currency=o.currency AND c.verified_at>=o.created_at)
+        AND NOT EXISTS (SELECT 1 FROM publication_jobs n
+          WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
+        AND NOT EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=i.id)`,
+      row.invitation_id, row.generation, row.revision_id, leaseId, date()).first();
+  } catch {
+    // The sidecar table is local only. Missing/corrupt schema must never
+    // silently fall through to ordinary null-expiry publication.
+    throw new PublicationError('calendar-local-paid-scope-unavailable');
+  }
+  if (exact?.valid !== 1) throw new PublicationError('calendar-local-paid-scope-unverified');
+  // Exact trusted pin is necessary, not sufficient. Keep this claimed job in
+  // the existing retry flow without creating a clock, history/live object,
+  // second generation or observation. No actual local marker emitted here.
+  throw new PublicationError('calendar-local-publication-carrier-required');
+}
+
 async function processJob(env, row, leaseId, render) {
   const inv = await operation(env, 'SELECT public_id FROM invitations WHERE id=?', row.invitation_id).first();
   if (!inv) throw new PublicationError('invitation-not-found', 404);
   const target = toTarget({ ...row, public_id: inv.public_id });
+  if (localCalendarOrderCarrierEnabled(env) && row.kind === 'live' && row.expires_at === null) {
+    await holdLocalCalendarCandidate(env, row, leaseId);
+  }
   // Correctly complete a prior successful R2 write even when the previous D1
   // transaction failed (or a provider response was lost).
   const before = await readObject(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
