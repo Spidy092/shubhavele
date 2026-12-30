@@ -4,7 +4,6 @@
 // request, not a browser-supplied receipt, durable read authority or delivery.
 import {executeNativePricing} from '../../workers/application/pricing/index.mjs';
 import {renderOperatorPricingDetail} from '../../workers/application/operator-pricing.mjs';
-import {renderAdminSavedOfferReviewView} from '../../workers/application/admin-saved-offer-review-view.mjs';
 
 const same=(actual,expected,keys)=>keys.every(key=>actual[key]===expected[key]);
 const selectedKeys=['offerId','privateRevision','expectedPublicVersion','operationId'];
@@ -25,7 +24,7 @@ const unavailable=status=>new Response('<!doctype html><html lang="en"><head><me
 // A historical result is never displayed as a current recorded selection.
 // This is a local mounted composition receipt, not a trusted production read
 // carrier: no claim of current permission after response or cross-D1 atomicity.
-export async function renderLocalPrivateOfferReview({env,proof,offerId,viewRevision,selection,command}){
+export async function renderLocalPrivateOfferReview({env,proof,offerId,viewRevision,selection,command,feedback=null}){
  const response=await executeNativePricing(env,proof,{action:'history',offerId,beforeRevision:null});
  if(response.status!==200)return unavailable(response.status===403?403:503);
  const data=await response.json();
@@ -36,10 +35,7 @@ export async function renderLocalPrivateOfferReview({env,proof,offerId,viewRevis
  const offer=data.offers.find(o=>o.revision===viewRevision);
  if(!offer)return unavailable(503);
  const latest=offer.revision===data.offers[0].revision;
- const detail=renderOperatorPricingDetail(offer,data.offers,data.nextBeforeRevision,latest,data.canEditDrafts,true,true);
- if(detail.status!==200||!confirmedCurrentReceipt(selection,command,offer,latest))return detail;
- const html=await detail.text(),anchor='</main>';
- if(html.split(anchor).length!==2)return unavailable(503);
- const view=renderAdminSavedOfferReviewView('Draft revision '+offer.revision);
- return new Response(html.replace(anchor,view+anchor),{status:detail.status,headers:detail.headers});
+ const selectionRecorded=Boolean(confirmedCurrentReceipt(selection,command,offer,latest));
+ const display=latest&&(selectionRecorded||feedback!==null)?{offerId,privateRevision:offer.revision,selectionRecorded,feedback}:undefined;
+ return renderOperatorPricingDetail(offer,data.offers,data.nextBeforeRevision,latest,data.canEditDrafts,true,true,display);
 }
