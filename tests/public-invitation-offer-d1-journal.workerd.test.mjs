@@ -107,3 +107,82 @@ test('actual disposable D1 public journal: independent bindings, atomic race, ex
  assert.equal((await rows()).length,4);assert.deepEqual(await b.readCurrent(offer),current);
  t.diagnostic('Actual shared disposable D1 through two independent bindings; no real publisher, route, configuration, provider or checkout.');
 });
+
+test('read-only native reconciliation of unknown ACK distinguishes exact current and historical operations without retry writes',async t=>{
+ const worker=name=>({name,modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:'fictional-reconciliation-public'}});
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker('writer'),worker('reader')]}));t.after(()=>mf.dispose());
+ const A=await mf.getD1Database('DB','writer'),B=await mf.getD1Database('DB','reader');assert.notEqual(A,B);
+ const writer=create({...gate,DB:A}),reader=create({...gate,DB:B});assert.ok(writer&&reader);
+ const noResult={status:'unavailable'},absent={status:'not-recorded'},conflict=reason=>({status:'conflict',reason});
+ const recorded=(version,state,current)=>({status:'recorded',receipt:{version,state,replayed:true},current});
+ const rows=async()=>(await B.prepare('SELECT * FROM local_public_offer_journal ORDER BY offer_id,version').all()).results;
+ const check=async(store,id,command,expected)=>{
+  const before=await rows();assert.deepEqual(await store.reconcile(id,command),expected);assert.deepEqual(await rows(),before);
+ };
+ const first=publish(0,101,{sellingAmountPaisa:18037,referenceAmountPaisa:18037});
+ assert.deepEqual(await reader.reconcile(offer,first),noResult); // no schema
+ await ddl(A);
+ // The actual native batch can fail before any mutation, or commit before
+ // its caller loses the ACK. Deliberately distinguish those observations.
+ let beforeAttempts=0,afterAttempts=0;
+ const beforeFault=create({...gate,DB:{prepare:A.prepare.bind(A),withSession:A.withSession.bind(A),async batch(){
+  beforeAttempts++;throw Error('fictional transport failed before native write');
+ }}});
+ const afterFault=create({...gate,DB:{prepare:A.prepare.bind(A),withSession:A.withSession.bind(A),async batch(statements){
+  afterAttempts++;const result=await A.batch(statements);assert.equal(result[0].results.length,1);
+  throw Error('fictional native write committed but its acknowledgement was lost');
+ }}});
+ const uncertain={ok:false,error:'unavailable'};
+ assert.deepEqual(await beforeFault.apply(offer,first),uncertain);assert.equal(beforeAttempts,1);assert.deepEqual(await rows(),[]);
+ await check(reader,offer,first,absent);
+ await check(reader,offer,withdraw(0,102),conflict('not_published'));
+ assert.deepEqual(await afterFault.apply(offer,first),uncertain);assert.equal(afterAttempts,1);assert.equal((await rows()).length,1);
+ await check(reader,offer,first,recorded(1,'published',true));
+ // Reopened independent primary reader; require first-primary and exactly two
+ // SELECT statements inside one actual native batch, never a write/fallback.
+ const calls=[],fallback=()=>{calls.push('fallback');throw Error('unexpected fallback')};
+ const primaryReader=create({...gate,DB:{prepare:fallback,batch:fallback,withSession(mode){
+  calls.push(mode);const session=B.withSession(mode);return {prepare(sql){assert.match(sql,/^SELECT /);calls.push('select');return session.prepare(sql)},batch(statements){assert.equal(statements.length,2);calls.push('batch');return session.batch(statements)}};
+ }}});
+ await check(primaryReader,offer,first,recorded(1,'published',true));
+ assert.deepEqual(calls,['first-primary','select','select','batch']);
+ const brokenPrimary=create({...gate,DB:{prepare:fallback,batch:fallback,withSession(mode){calls.push(mode);throw Error('fictional primary unreadable')}}});
+ await check(brokenPrimary,offer,first,noResult);assert.equal(calls.at(-1),'first-primary');assert.ok(!calls.includes('fallback'));
+ const noPrimary=create({...gate,DB:{prepare:fallback,batch:fallback}});
+ await check(noPrimary,offer,first,noResult);assert.ok(!calls.includes('fallback'));
+ const changedGate={...gate,DB:B};const gated=create(changedGate);changedGate.TEST_PUBLIC_OFFER_JOURNAL_D1='off';
+ await check(gated,offer,first,noResult);
+ const inconsistentRow=(await rows())[0];
+ const inconsistent=create({...gate,DB:{prepare:fallback,batch:fallback,withSession(){
+  const statement={bind(){return statement}};
+  return {prepare(){return statement},async batch(){return [{success:true,results:[inconsistentRow]},{success:true,results:[]}]}};
+ }}});
+ await check(inconsistent,offer,first,noResult);assert.ok(!calls.includes('fallback'));
+ await check(reader,'bad offer',first,noResult);
+ await check(reader,offer,{...first,approved:true},noResult);
+ await check(reader,offer,publish(0,101,{sellingAmountPaisa:18037,referenceAmountPaisa:null}),conflict('operation_conflict'));
+ await check(reader,other,first,absent); // scope is exact offer, not global operation
+ const beforeSecond=publish(1,103,{sellingAmountPaisa:19001});
+ assert.deepEqual(await beforeFault.apply(offer,beforeSecond),uncertain);assert.equal(beforeAttempts,2);
+ await check(reader,offer,beforeSecond,absent);
+ const second=publish(1,104,{sellingAmountPaisa:19002});
+ assert.deepEqual(await writer.apply(offer,second),{ok:true,receipt:{version:2,state:'published',replayed:false}});
+ await check(reader,offer,beforeSecond,conflict('version_conflict'));
+ await check(reader,offer,first,recorded(1,'published',false));
+ await check(reader,offer,second,recorded(2,'published',true));
+ const removal=withdraw(2,105);
+ assert.deepEqual(await afterFault.apply(offer,removal),uncertain);assert.equal(afterAttempts,2);
+ await check(reader,offer,removal,recorded(3,'withdrawn',true));
+ await check(reader,offer,second,recorded(2,'published',false));
+ assert.deepEqual(await reader.readCurrent(offer),unavailable);
+ await check(reader,offer,withdraw(3,106),conflict('not_published'));
+ const fourth=publish(3,107,{sellingAmountPaisa:20592,referenceAmountPaisa:null});
+ await check(reader,offer,fourth,absent);
+ assert.deepEqual(await writer.apply(offer,fourth),{ok:true,receipt:{version:4,state:'published',replayed:false}});
+ await check(reader,offer,removal,recorded(3,'withdrawn',false));
+ await check(reader,offer,first,recorded(1,'published',false));
+ await check(reader,offer,fourth,recorded(4,'published',true));
+ assert.equal((await reader.readCurrent(offer)).version,4);
+ assert.equal((await rows()).length,4);
+ t.diagnostic('Actual native public D1 before/after lost ACK; exact current/historical receipt, raw fingerprint conflict, absent current CAS, stale and withdrawal reconciliation. Every read leaves immutable rows unchanged; no fallback, private authority or real publication.');
+});
