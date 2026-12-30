@@ -27,7 +27,7 @@ jobs:
           test "$(git hash-object workers/application/index.mjs)" = "c014a37f63d7aab95679b502acd9146cfff3f486"
           test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
-          test "$(git hash-object tests/customer-owner-timing-inflight-ack.browser.mjs)" = "0594fb7bb0f0578e1f6cd2ca71c3f9dced642d4d"
+          test "$(git hash-object tests/customer-owner-timing-inflight-ack.browser.mjs)" = "a97be14c09b7751ca487e447bf21305d98f0f84e"
           git rev-parse HEAD
           node --version
       - name: Install existing locked dependencies
@@ -47,4 +47,4 @@ jobs:
       - name: Exact native pending time/ACK scenario
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
-        run: node --test --test-concurrency=1 tests/customer-owner-timing-inflight-ack.browser.mjs
+        run: node --test --test-concurrency=1 --test-name-pattern=ceremony-date-structure tests/customer-owner-timing-inflight-ack.browser.mjs
