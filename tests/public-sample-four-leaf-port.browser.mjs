@@ -29,7 +29,8 @@ for(const leaf of leaves)for(const {width,javascript} of viewports)test(leaf.id+
   if(u.origin!==origin){outside.push(req.method()+' '+u.origin);return route.abort();}
   if(!['GET','HEAD'].includes(req.method())){mutations.push(req.method()+' '+p);return route.abort();}
   if(['image','media'].includes(req.resourceType())||/^\/(?:art|brand|audio|music|media)\//.test(p)||/\.(?:mp3|wav|ogg|m4a)$/i.test(p))return route.abort();
-  if(u.search||!(p===publicPath||/^\/_astro\/[A-Za-z0-9._-]+\.(?:js|css|woff2?|svg)$/.test(p))){unexpected.push(p);return route.abort();}
+  const localDeepaFont=leaf.id==='deepa-muhurtham'&&['/fonts/deepa/marcellus.woff2','/fonts/deepa/jost.woff2'].includes(p);
+  if(u.search||!(p===publicPath||localDeepaFont||/^\/_astro\/[A-Za-z0-9._-]+\.(?:js|css|woff2?|svg)$/.test(p))){unexpected.push(p);return route.abort();}
   const f=resolve(dist,p===publicPath?'.'+p+'index.html':'.'+p);assert.ok(f.startsWith(dist+sep));
   try{return route.fulfill({body:await readFile(f),contentType:mime[extname(f)]});}catch{unexpected.push(p);return route.abort();}
  });
