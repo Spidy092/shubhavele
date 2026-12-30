@@ -1414,6 +1414,7 @@ function renderEditor({ focus = false } = {}) {
   renderEditorCategoryLabels(inv);
   for (const field of formFields) $('draft-form').elements.namedItem(field).value = plain(inv.draft[field]);
   ownerDateReady();
+  ownerTimeReady();
   ownerMapReady();
   $('cover-file').value = '';
   $('private-preview').href = '/preview/' + encodeURIComponent(inv.id) + '/';
@@ -1467,7 +1468,7 @@ async function flushDraft() {
     return ok && (!state.dirty || await flushDraft());
   }
   if (!state.dirty) return true;
-  if (!ownerDateReady() || !ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
+  if (!ownerDateReady() || !ownerTimeReady() || !ownerMapReady() || !ownerCeremonyReady()) { setSave('Not saved'); return false; }
   const inv = state.inv, owner = state.user?.id;
   if (!navigator.onLine) {
     inv.retryOwner = owner;
@@ -1513,7 +1514,7 @@ async function flushDraft() {
         !scopeMask&&!document.hidden&&!state.dirty&&!state.saveConflict&&!state.uploading&&
         feedback&&!feedback.hidden&&feedback.textContent==='Preview didn’t open. Correct the highlighted field before trying again.'&&
         !document.querySelector('#draft-form [aria-invalid="true"],#owner-ceremony-list [aria-invalid="true"]')&&
-        ![...document.querySelectorAll('#draft-form input[type="date"],#owner-ceremony-list input[type="date"]')].some(input=>input.validity.badInput)){
+        ![...document.querySelectorAll('#draft-form input[type="date"],#draft-form input[type="time"],#owner-ceremony-list input[type="date"],#owner-ceremony-list input[type="time"]')].some(input=>input.validity.badInput)){
         setPrivatePreviewFeedback();
       }
       if (state.dirty) state.timer = setTimeout(() => { void flushDraft(); }, 400);
@@ -1565,7 +1566,7 @@ async function flushDraft() {
 }
 async function ensureSaved() {
   if(!formalGuard({write:state.dirty}))return false;
-  if (!ownerDateReady()) { setSave('Not saved'); return false; }
+  if (!ownerDateReady() || !ownerTimeReady() || (!formalCandidate() && !ownerCeremonyReady())) { setSave('Not saved'); return false; }
   if (state.uploading) { tell('status', 'Wait for image uploads to finish.'); return false; }
   while (state.inv && (state.dirty || state.flight)) {
     if (!(await flushDraft())) return false;
@@ -1578,6 +1579,28 @@ function ownerDateReady({ focus = false } = {}) {
   const valid = !input?.validity.badInput && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
   if (notice) {
     const message = valid ? '' : 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.';
+    show(notice, !valid);
+    if (notice.textContent !== message) notice.textContent = message;
+  }
+  if (input) {
+    if (valid) input.removeAttribute('aria-invalid');
+    else {
+      input.setAttribute('aria-invalid', 'true');
+      if (focus) input.focus();
+    }
+  }
+  return valid;
+}
+// A segmented native time can expose an empty value while incomplete. Keep
+// this distinct from an intentionally cleared optional time, just as dates.
+function ordinaryTimeValid(value, input) {
+  return !input?.validity.badInput && (!value || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value));
+}
+function ownerTimeReady({ focus = false } = {}) {
+  const input = $('draft-form')?.elements.namedItem('eventTime'), notice = $('event-time-error');
+  const valid = formalCandidate() || ordinaryTimeValid(plain(state.inv?.draft.eventTime), input);
+  if (notice) {
+    const message = valid ? '' : 'Enter a complete valid time, or clear the time.';
     show(notice, !valid);
     if (notice.textContent !== message) notice.textContent = message;
   }
@@ -1622,12 +1645,18 @@ function formChange(event) {
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name) || formalCandidate()&&!formalAvailable()) return;
   const next = input.value;
+  // An incomplete native time is not a valid empty draft value. Retain the
+  // last complete value in case some other action redraws this form.
+  if (input.name === 'eventTime' && !formalCandidate() && input.validity.badInput) {
+    ownerTimeReady(); touch(); return;
+  }
   if (input.name === 'title' && plain(next).trim()) setPrivatePreviewTitleGuidance(false);
   const changed = state.inv.draft[input.name] !== next;
-  const recoveringDate = input.name === 'eventDate' && input.getAttribute('aria-invalid') === 'true';
+  const timingReady = input.name === 'eventDate' ? ownerDateReady : input.name === 'eventTime' && !formalCandidate() ? ownerTimeReady : null;
+  const recoveringTiming = timingReady && input.getAttribute('aria-invalid') === 'true';
   state.inv.draft[input.name] = next;
-  const dateReady = input.name !== 'eventDate' || ownerDateReady();
-  if (!changed && dateReady && !(recoveringDate && state.dirty)) return;
+  const ready = !timingReady || timingReady();
+  if (!changed && ready && !(recoveringTiming && state.dirty)) return;
   if (input.name === 'mapUrl') ownerMapReady();
   touch();
 }
@@ -1784,12 +1813,13 @@ function labeledInput(labelText, value, { multiline = false, field = '', type = 
 function ownerCeremonies() {
   return state.inv?.draft.templateId === 'naadu' ? state.inv.draft.ceremonies : null;
 }
-function ownerCeremonyIssue(ceremony, dateInput) {
+function ownerCeremonyIssue(ceremony, dateInput, timeInput) {
   const date=plain(ceremony.date);
   if(!formalCandidate()&&(dateInput?.validity.badInput||date&&
     (!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000-')||
      !Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)))
     return ['date','Enter a valid date with a four-digit year (0001–9999), or leave it blank.'];
+  if(!formalCandidate()&&!ordinaryTimeValid(plain(ceremony.time),timeInput))return ['time','Enter a complete valid time, or clear the time.'];
   const zone=plain(ceremony.timeZone).trim();
   if(ceremony.time&&!ceremony.date)return ['date','Choose a date before saving this time.'];
   if(ceremony.time&&!zone)return ['timeZone','Choose a time zone for this time, such as Asia/Kolkata or UTC.'];
@@ -1807,14 +1837,14 @@ function ownerCeremonyReady({focus=false}={}) {
   const rows=$('owner-ceremony-list')?.children;
   let firstInvalid=null, invalid=false;
   for(const [index,ceremony] of items.entries()){
-    const row=rows?.[index],issue=ownerCeremonyIssue(ceremony,row?.querySelector('[data-field="date"]'));
+    const row=rows?.[index],issue=ownerCeremonyIssue(ceremony,row?.querySelector('[data-field="date"]'),row?.querySelector('[data-field="time"]'));
     if(issue)invalid=true;
     const notice=row?.querySelector('[data-ceremony-issue]');
     if(!notice)continue;
     const message=issue?.[1]||'';
     if(notice.textContent!==message)notice.textContent=message;
     show(notice,Boolean(issue));
-    for(const field of ['date','timeZone']){
+    for(const field of ['date','time','timeZone']){
       const input=row.querySelector('[data-field="'+field+'"]');
       if(!input)continue;
       if(issue?.[0]===field){
@@ -1873,20 +1903,29 @@ function ownerCeremonyChange(event) {
   const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
   if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
   const value=field==='enabled'?input.checked:input.value;
-  const ordinaryDate=field==='date'&&!formalCandidate();
-  const recoveringDate=ordinaryDate&&input.getAttribute('aria-invalid')==='true';
+  // Preserve the last complete model value across any list redraw.
+  if(field==='time'&&!formalCandidate()&&input.validity.badInput){ownerCeremonyReady();touch();return;}
+  const ordinaryTiming=(field==='date'||field==='time')&&!formalCandidate();
+  const recoveringTiming=ordinaryTiming&&input.getAttribute('aria-invalid')==='true';
   const changed=entry[field]!==value;
   if(changed)entry[field]=value;
-  const dateReady=!ordinaryDate||ownerCeremonyReady();
-  if(changed||recoveringDate&&dateReady&&state.dirty){
-    if(!ordinaryDate)ownerCeremonyReady();
+  const timingReady=!ordinaryTiming||ownerCeremonyReady();
+  if(changed||recoveringTiming&&timingReady&&state.dirty){
+    if(!ordinaryTiming)ownerCeremonyReady();
     touch();
     if(field==='title'||field==='enabled')refreshFormalFunctionLabel(entry);
   }
 }
+// Structural list actions redraw native inputs. Do not discard an incomplete
+// time segment; the user can complete it or deliberately clear it first.
+function ownerCeremonyStructureReady() {
+  if(formalCandidate())return true;
+  if(![...($('owner-ceremony-list')?.querySelectorAll('input[data-field="time"]')??[])].some(input=>input.validity.badInput))return true;
+  ownerCeremonyReady({focus:true});setSave('Not saved');return false;
+}
 function ownerCeremonyAction(event) {
   const button=event.target.closest('button[data-ceremony-action]'), items=ownerCeremonies();
-  if(!button||button.disabled||!items||!formalGuard())return;
+  if(!button||button.disabled||!items||!formalGuard()||!ownerCeremonyStructureReady())return;
   const id=button.closest('[data-ceremony]')?.dataset.ceremony, index=items.findIndex(x=>x.id===id);
   if(index<0)return;
   const action=button.dataset.ceremonyAction;
@@ -1911,7 +1950,7 @@ function ownerCeremonyAction(event) {
 }
 function addOwnerCeremony() {
   const items=ownerCeremonies(), limit=Number($('owner-ceremony-panel').dataset.limit);
-  if(!formalGuard()||!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit)return;
+  if(!formalGuard()||!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit||!ownerCeremonyStructureReady())return;
   const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
   touch();renderOwnerCeremonies(id);refreshFormalControls();
 }
@@ -3196,7 +3235,7 @@ async function openPrivatePreview(event) {
     if(inv&&!formalCandidate(inv))setPrivatePreviewTitleGuidance(true);
     return;
   }
-  if (!formalCandidate(inv) && (!ownerDateReady({ focus: true }) || !ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true }))) {
+  if (!formalCandidate(inv) && (!ownerDateReady({ focus: true }) || !ownerTimeReady({ focus: true }) || !ownerMapReady({ focus: true }) || !ownerCeremonyReady({ focus: true }))) {
     event.preventDefault();
     setSave('Not saved');
     setPrivatePreviewFeedback('Preview didn’t open. Correct the highlighted field before trying again.');
@@ -3361,6 +3400,7 @@ $('draft-form').addEventListener('change', formChange);
 $('draft-form').addEventListener('keyup', (event) => {
   const input = event.target;
   if (input.name === 'eventDate' && input.value === '' && input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput) formChange(event);
+  if (!formalCandidate() && input.name === 'eventTime' && input.value === '' && (input.validity.badInput || input.getAttribute('aria-invalid') === 'true')) formChange(event);
 });
 $('draft-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -3370,7 +3410,7 @@ $('draft-form').addEventListener('submit', (event) => {
     if (!$('section-list').hasAttribute('data-section-retryable') || !state.dirty || state.flight || state.saveConflict || state.uploading) return;
     submitter.closest('[role="group"]')?.focus({ preventScroll: true });
   }
-  if (!ownerDateReady({ focus: !sectionRetry }) || !ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
+  if (!ownerDateReady({ focus: !sectionRetry }) || !ownerTimeReady({ focus: !sectionRetry }) || !ownerMapReady({ focus: !sectionRetry }) || !ownerCeremonyReady({ focus: !sectionRetry })) { setSave('Not saved'); return; }
   const retry = submitter?.id === 'draft-save-retry';
   if (retry) $('save-state').focus();
   void busy(submitter || $('draft-save-primary') || $('draft-form').querySelector('[type=submit]'), ensureSaved, { clearGlobalNotices: !retry && !sectionRetry });
@@ -3386,7 +3426,7 @@ $('owner-ceremony-list')?.addEventListener('change',ownerCeremonyChange);
 // Native blank date segments can change validity without an input/change event.
 $('owner-ceremony-list')?.addEventListener('keyup',event=>{
   const input=event.target;
-  if(!formalCandidate()&&input instanceof HTMLInputElement&&input.dataset.field==='date'&&input.value===''&&
+  if(!formalCandidate()&&input instanceof HTMLInputElement&&['date','time'].includes(input.dataset.field)&&input.value===''&&
     (input.validity.badInput||input.getAttribute('aria-invalid')==='true'))ownerCeremonyChange(event);
 });
 $('owner-ceremony-list')?.addEventListener('click',ownerCeremonyAction);
