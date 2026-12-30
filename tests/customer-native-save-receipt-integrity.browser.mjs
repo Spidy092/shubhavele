@@ -14,9 +14,9 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 const dist=path.resolve(process.env.CUSTOMER_NATIVE_DIST||path.join(root,'dist'));
 
 // Actual local native owner Save. Only browser response DTO is fault-injected after real disposable D1 commit; no actual customer/provider/publication/media or external requests. Actual compiled UI and native Worker/D1.
-test('ordinary native Save requires complete scoped acknowledgement and exact retry recovery',{timeout:150_000},async t=>{
+for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(stableIdentity?'stable media and visibility identity':'canonical structure')+' and exact retry recovery',{timeout:150_000},async t=>{
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
-  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex')};
+  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8'};
  const {outputFiles}=await build({stdin:{contents:"export {default} from './workers/application/index.mjs';",resolveDir:root},
   bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const outbound=[];
@@ -46,8 +46,22 @@ test('ordinary native Save requires complete scoped acknowledgement and exact re
  await json(signed,200);
  const blank=await json(await post('/api/invitations',{templateId:'naadu'},cookie),201);
  const api='/api/invitations/'+blank.id;
+ let identity={};
+ if(stableIdentity){
+  const pixels=[
+   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC','base64'),
+   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64')];
+  const images=[];for(const body of pixels)images.push(await json(await app.fetch(origin+api+'/uploads',{method:'POST',headers:{origin,cookie,'content-type':'image/png'},body}),201));
+  const [one,two]=images.map(r=>r.id);assert.notEqual(one,two);
+  identity={coverImageAssetId:one,coverImageAlt:'Fictional cover',
+    sections:[{id:'original-note',type:'text-image',enabled:true,title:'Original greeting',text:'Original fictional text',imageAssetId:one,imageAlt:'Fictional section image'},
+      {id:'hidden-gallery',type:'gallery',enabled:false,title:'Hidden fictional gallery',images:[{assetId:one,alt:'First fictional photo'}]}],
+    ceremonies:[{id:'ceremony-one',enabled:true,title:'Fictional ceremony',date:'',time:'',timeZone:'',venue:''}]};
+  identity.alternate=two;
+ }
+ const alternate=identity.alternate;delete identity.alternate;
  const seed=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
-  body:JSON.stringify({version:blank.version,draft:{...blank.draft,title:'Fictional text ceremony',sections:[{id:'original-note',type:'text',enabled:true,title:'Original greeting',text:'Original fictional text'}]}})}),200);
+  body:JSON.stringify({version:blank.version,draft:{...blank.draft,title:'Fictional text ceremony',sections:[{id:'original-note',type:'text',enabled:true,title:'Original greeting',text:'Original fictional text'}],...identity}})}),200);
  const confirm=async(expected)=>{
   const stored=await json(await app.fetch(origin+api,{headers:{cookie}}),200);
   const row=await db.prepare('SELECT draft,draft_version FROM invitations WHERE id=?').bind(blank.id).first();
@@ -91,7 +105,14 @@ test('ordinary native Save requires complete scoped acknowledgement and exact re
  const title=page.locator('#draft-form [name="title"]'),status=page.locator('#save-state'),savedVersion=page.locator('#editor-draft-version'),retry=page.locator('#draft-save-retry'),save=page.getByRole('button',{name:'Save changes',exact:true});
  await title.waitFor();await page.waitForFunction(()=>document.querySelector('#save-state')?.textContent==='Saved');
  let current=structuredClone(seed),writesSoFar=0;
- const cases=[
+ const cases=stableIdentity?[
+  ['substituted cover asset',v=>{v.draft.coverImageAssetId=alternate;}],
+  ['substituted section asset',v=>{v.draft.sections[0].imageAssetId=alternate;}],
+  ['substituted section visibility',v=>{v.draft.sections[0].enabled=false;}],
+  ['substituted gallery asset',v=>{v.draft.sections[1].images[0].assetId=alternate;}],
+  ['substituted hidden gallery visibility',v=>{v.draft.sections[1].enabled=true;}],
+  ['substituted ceremony visibility',v=>{v.draft.ceremonies[0].enabled=false;}],
+ ]:[
   ['missing draft',v=>{delete v.draft;}],
   ['array draft',v=>{v.draft=[];}],
   ['wrong template',v=>{v.draft.templateId='classic-ivory';}],
@@ -154,6 +175,6 @@ test('ordinary native Save requires complete scoped acknowledgement and exact re
  const observed=new Set(["/art/baby-shower.webp","/art/bengaluru-in-bloom.webp","/art/birthday.webp","/art/blush-minimal.webp","/art/chandni-mahal-3d.webp","/art/cinematic-night.webp","/art/classic-ivory.webp","/art/deepa-muhurtham.webp","/art/deepotsav.webp","/art/emerald-arch.webp","/art/housewarming.webp","/art/ivory-editorial.webp","/art/kalyanam.webp","/art/kankotri-couple.webp","/art/lotus-lights.webp","/art/mallige-morning.webp","/art/marigold-courtyard.webp","/art/midnight-groove.webp","/art/naadu.webp","/art/panna.webp","/art/peacock-hall-3d.webp","/art/petal-post.webp","/art/rajdwar.webp","/art/royal-nikah-emerald.webp","/art/sealed-in-gold.webp","/art/silk-and-kolam.webp","/art/temple-doors.webp","/art/thiruvathira-couple.webp","/art/wedding.webp","/brand/brand-symbol.webp"]);
  assert.ok([...observed].every(p=>decoration.has(p)),'All known blocked paths match actual current catalogue metadata');
  assert.ok(outside.every(x=>[...observed].some(p=>x==='GET '+origin+p)),JSON.stringify(outside));
- t.diagnostic('Eight malformed ordinary receipts + valid canonical trim verified; exact native retry, saved rows retained, no duplicate versions.');
+ t.diagnostic(cases.length+' malformed ordinary receipts + valid canonical trim verified; exact native retry, saved rows retained, no duplicate versions.');
  await ctx.close();
 });
