@@ -190,10 +190,12 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  await putCookies();
  const panel=()=>page.getByRole('region',{name:'Local delivery rehearsal'});
  const status=()=>panel().getByRole('status',{name:'Local delivery status'});
+ const feedbackStatus=()=>page.getByRole('status',{name:'Pricing review feedback'});
  const receipt=()=>page.getByRole('region',{name:'Private offer revision review'});
  const click=async name=>{await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.getByRole('button',{name,exact:true}).click()]);assert.deepEqual(errors,[]);};
  const text=async re=>assert.match(await status().innerText(),re);
- await page.goto(base+prefix+'view');assert.equal(await panel().count(),1);
+ const feedbackText=async re=>assert.match(await feedbackStatus().innerText(),re);
+ await page.goto(base+prefix+'view');assert.equal(await panel().count(),1);assert.equal(await feedbackStatus().count(),0);
  // Existing native Save form, not a synthetic direct DB action; browser submits to exact #754 parser through fixture.
  await page.locator('input[name=price]').fill('172.39');
  await page.locator('input[name=referencePrice]').fill('286.13');
@@ -216,10 +218,10 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  assert.equal(await publicCount(),0);assert.equal(writes,0);
  const selectedOperation=command.operationId;
  reads=0;fault='unknown-after';await click('Publish selected local offer');
- assert.equal(posts.at(-1).status,503);await text(/Result could not be confirmed[\s\S]*Check the current record before trying again/);
- const uncertainFeedback=panel().getByRole('region',{name:'Result could not be confirmed'});assert.equal(await uncertainFeedback.count(),1);
+ assert.equal(posts.at(-1).status,503);await feedbackText(/Result could not be confirmed[\s\S]*Check the current record before trying again/);
+ const uncertainFeedback=feedbackStatus().getByRole('region',{name:'Result could not be confirmed'});assert.equal(await uncertainFeedback.count(),1);
  assert.equal(await uncertainFeedback.getByRole('button').count(),0);assert.equal(await uncertainFeedback.getByRole('link').count(),0);
- assert.doesNotMatch(await status().innerText(),/publication confirmed/i);assert.equal(await publicCount(),1);assert.equal(writes,1);
+ assert.doesNotMatch(await feedbackStatus().innerText(),/publication confirmed/i);assert.equal(await publicCount(),1);assert.equal(writes,1);
  assert.equal(await page.getByRole('button',{name:'Check same local operation'}).count(),1);
  fault='none';await click('Check same local operation');assert.equal(posts.at(-1).operationId,selectedOperation);
  await text(/Local publication confirmed · version 1.*not a hosted release/);
@@ -231,15 +233,15 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
  await click('Withdraw local offer');await text(/Local withdrawal confirmed · version 2/);
  assert.deepEqual(await reader.readCurrent(offerId),{state:'unavailable'});assert.equal(writes,2);assert.equal(await publicCount(),2);
  await click('Check earlier local operation');assert.equal(posts.at(-1).operationId,selectedOperation);
- await text(/Previous result recorded[\s\S]*This does not confirm the current offer/);
- const historicalFeedback=panel().getByRole('region',{name:'Previous result recorded'});assert.equal(await historicalFeedback.count(),1);
+ await feedbackText(/Previous result recorded[\s\S]*This does not confirm the current offer/);
+ const historicalFeedback=feedbackStatus().getByRole('region',{name:'Previous result recorded'});assert.equal(await historicalFeedback.count(),1);
  assert.equal(await historicalFeedback.getByRole('button').count(),0);assert.equal(await historicalFeedback.getByRole('link').count(),0);
- assert.doesNotMatch(await status().innerText(),/publication confirmed/i);assert.equal(writes,2);
+ assert.doesNotMatch(await feedbackStatus().innerText(),/publication confirmed/i);assert.equal(writes,2);
  await click('Record private review selection');await text(/Private review selection recorded/);
  assert.match(await receipt().innerText(),/Draft revision 2/);
  fault='revoke';await click('Publish selected local offer');assert.equal(posts.at(-1).status,403);
- await text(/Current offer could not be confirmed[\s\S]*No successful change is confirmed[\s\S]*Action not authorized/);
- const recheckFeedback=panel().getByRole('region',{name:'Current offer could not be confirmed'});assert.equal(await recheckFeedback.count(),1);
+ await feedbackText(/Current offer could not be confirmed[\s\S]*No successful change is confirmed/);await text(/Action not authorized/);
+ const recheckFeedback=feedbackStatus().getByRole('region',{name:'Current offer could not be confirmed'});assert.equal(await recheckFeedback.count(),1);
  assert.equal(await recheckFeedback.getByRole('button').count(),0);assert.equal(await recheckFeedback.getByRole('link').count(),0);
  assert.equal(await receipt().count(),0);assert.equal(writes,2);assert.equal(await publicCount(),2);
  assert.deepEqual(await reader.readCurrent(offerId),{state:'unavailable'});
