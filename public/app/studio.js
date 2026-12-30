@@ -1544,13 +1544,13 @@ function ordinarySaveReceiptMatches(draft,sent) {
   const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const strings=(value,keys)=>object(value)&&keys.every(key=>typeof value[key]==='string');
   const sameRows=(rows,original,check)=>Array.isArray(rows)&&Array.isArray(original)&&rows.length===original.length&&rows.every((row,index)=>check(row,original[index]));
-  if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId)return false;
+  if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId||draft.coverImageAssetId!==plain(sent.coverImageAssetId).trim())return false;
   if(!sameRows(draft.sections,sent.sections,(row,old)=>
     strings(row,['id','type','title','text','imageAssetId','imageAlt'])&&typeof row.enabled==='boolean'&&
-    row.id===old.id&&row.type===old.type&&
-    sameRows(row.images,old.images??[],(photo,prior)=>strings(photo,['assetId','alt'])&&photo.assetId===prior.assetId)))return false;
+    row.id===old.id&&row.type===old.type&&row.enabled===(old.enabled??true)&&row.imageAssetId===plain(old.imageAssetId).trim()&&
+    sameRows(row.images,old.images??[],(photo,prior)=>strings(photo,['assetId','alt'])&&photo.assetId===plain(prior.assetId).trim())))return false;
   return draft.templateId!=='naadu'||sameRows(draft.ceremonies,sent.ceremonies??[],(row,old)=>
-    strings(row,['id','title','date','time','timeZone','venue'])&&typeof row.enabled==='boolean'&&row.id===old.id);
+    strings(row,['id','title','date','time','timeZone','venue'])&&typeof row.enabled==='boolean'&&row.id===old.id&&row.enabled===old.enabled);
 }
 async function flushDraft() {
   clearTimeout(state.timer);
