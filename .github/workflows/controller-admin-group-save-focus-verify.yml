@@ -1,0 +1,37 @@
+name: Controller native Admin group Save focus (verification only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-admin-group-save-focus-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native-admin-group-save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact baseline and fixture pins
+        run: |
+          test "$(git rev-parse HEAD^^)" = 'd6e787641c4fab692e404bd492cfb104e2be4158'
+          test "$(git rev-parse HEAD^:tests/customer-submission.workerd.test.mjs)" = 'b86452b9e7f160bab5eeb36d89f5a30cbfdebdcb'
+          test "$(git rev-parse HEAD:public/admin-policy-save.mjs)" = '3da1a66c9eab9b3acc91ba5d3706c3baaa799744'
+          test "$(git rev-parse HEAD:workers/application/admin-customer-settings.mjs)" = '7fcf5b21cc4674d3fdd163f34cf53c5c6d686548'
+          test "$(git rev-parse HEAD:package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install locked deps and actual Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Native browser baseline
+        env:
+          POLICY_BROWSER_TEST: '1'
+        run: |
+          export CHROMIUM_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          node --test --test-timeout=180000 --test-name-pattern='private submission through operator D1' tests/customer-submission.workerd.test.mjs
