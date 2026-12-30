@@ -23,6 +23,12 @@ function capability(v){
  if(!exact(v,['modules'])||!exact(v.modules,modules)||!modules.every(m=>descriptor(m,v.modules[m])||unavailable(v.modules[m])))return null;
  return v.modules;
 }
+// A trusted owned-detail adapter may copy only the existing validated marker.
+export function normalizeCustomerPlanningMarker(value){
+ const offered=capability(value);if(!offered)return null;
+ return {modules:Object.fromEntries(modules.map(m=>[m,descriptor(m,offered[m])?
+  {...offered[m],limits:{...offered[m].limits}}:{...offered[m]}]))};
+}
 function validItems(m,rows,limits=null){
  if(!Array.isArray(rows)||limits&&rows.length>limits.entryLimit)return false;
  const seen=new Set();let total=0n;
@@ -61,20 +67,20 @@ const sameScope=(a,b)=>Boolean(a&&b&&a.inv===b.inv&&a.ownerId===b.ownerId&&a.inv
 const leaseKey=(c,m)=>c&&m?JSON.stringify([c.ownerId,c.invitationId,m]):null;
 const planningWaitMs=10000;
 
-export function createCustomerPlanningController({readContext,api,confirmLeave=message=>window.confirm(message)}){
+export function createCustomerPlanningController({readContext,api,refreshMarker,confirmLeave=message=>window.confirm(message)}){
  const panel=byId('customer-planning-panel'),choices=byId('customer-planning-modules'),detail=byId('customer-planning-detail'),heading=byId('customer-planning-tool-heading'),
   note=byId('customer-planning-status'),limits=byId('customer-planning-limits'),items=byId('customer-planning-items'),summary=byId('customer-planning-total'),
   select=byId('customer-planning-select'),add=byId('customer-planning-add'),save=byId('customer-planning-save'),check=byId('customer-planning-check'),discard=byId('customer-planning-discard');
  if(![panel,choices,detail,heading,note,limits,items,summary,select,add,save,check,discard].every(Boolean))return null;
  let context=null,active=null,data=null,draft=[],amountText=new Map(),dirty=false,loading=false,mutating=false,needsCheck=false,conflict=false,sequence=0,
-  suppressed=new Set(),scopeDenied=false,message='',attempt=null;
+  suppressed=new Set(),scopeDenied=false,message='',attempt=null,refreshRequired=false;
  // A timed-out UI wait does not cancel the original POST. Keep its opaque
  // exact-scope lease until the actual original promise settles, even if the
  // customer leaves/reopens the invitation. It contains no planning values.
  const leases=new Map();
  const leaseFor=(c=context,m=active)=>leases.get(leaseKey(c,m));
  const hide=(e,v=true)=>{e.hidden=v;};
- const resetTool=()=>{sequence++;active=null;data=null;draft=[];amountText.clear();dirty=false;loading=false;mutating=false;needsCheck=false;conflict=false;attempt=null;message='';};
+ const resetTool=()=>{sequence++;active=null;data=null;draft=[];amountText.clear();dirty=false;loading=false;mutating=false;needsCheck=false;conflict=false;attempt=null;refreshRequired=false;message='';};
  const clear=()=>{resetTool();context=null;suppressed.clear();scopeDenied=false;wipeDOM();hide(panel);};
  const wipeDOM=()=>{choices.replaceChildren();items.replaceChildren();heading.textContent='';note.textContent='';limits.textContent='';summary.textContent='';hide(detail);};
  const scopeNow=()=>{const c=readContext();return c&&capability(c.marker)?c:null;};
@@ -96,6 +102,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    const changed=modules.filter(m=>!sameOffer(m,before[m],after[m]));
    if(!scopeDenied)for(const m of changed)suppressed.delete(m);
    const activeChanged=active&&changed.includes(active);
+   if(activeChanged)refreshRequired=false;
    if(c.epoch!==context.epoch||(!c.ready&&context.ready)||activeChanged){
     sequence++;loading=false;mutating=false;
     if(active){
@@ -124,7 +131,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   hide(select,!hasData||conflict);select.disabled=loading||mutating||Boolean(leaseFor());select.textContent=data?.selected?'Hide this tool':'Choose this tool';
   hide(add,!selected||conflict);add.disabled=!live||draft.length>=data?.limits.entryLimit;
   hide(save,!selected||conflict);save.disabled=!live||!dirty||!validDraft();
-  hide(check,!active);check.disabled=loading||mutating;
+  hide(check,!active);check.disabled=loading||mutating;check.textContent=refreshRequired&&typeof refreshMarker==='function'?'Refresh planning availability':'Check saved planning';
   hide(discard,!conflict);discard.disabled=loading||mutating||Boolean(leaseFor());
   hide(items,!selected);items.inert=!live;
   if(!hasData){limits.textContent='';summary.textContent='';return;}
@@ -238,7 +245,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
   const keep=read&&retained&&v.selected&&old?.version===v.version&&old.configRef===v.configRef;
   const matched=read&&retained&&v.selected&&sameItems(oldDraft,v.items);
   const collided=read&&retained&&!keep&&!matched;
-  data=v;attempt=null;needsCheck=false;conflict=collided;
+  data=v;attempt=null;needsCheck=false;refreshRequired=false;conflict=collided;
   if(keep||collided){draft=oldDraft;dirty=true;}
   else{draft=clone(v.items);amountText.clear();dirty=false;}
   message=collided?'Saved planning changed. Your staged entries are kept locally. Discard them to load the current saved version.':
@@ -254,12 +261,40 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    if(denied(error)){denyCurrent();}
    else{
     needsCheck=true;
-    message=error?.code==='planning_marker_changed'?'Planning configuration differs from this invitation. Reopen the invitation to check current availability.':
+    if(error?.code==='planning_marker_changed')refreshRequired=true;
+    message=error?.code==='planning_marker_changed'?'Planning configuration differs from this invitation. '+(typeof refreshMarker==='function'?'Refresh planning availability before editing.':'Reopen the invitation to check current availability.'):
      'Could not check saved planning. Try Check saved planning again.';
     if(dirty&&error?.code==='planning_marker_changed')message+=' Your staged entries are kept in this tab.';
    }
   }
   finally{if(current(c,m,seq)||context===c&&sequence===seq){loading=false;render();}}
+ }
+ // Only an explicit recheck after a mismatch uses the trusted owned-detail
+ // reader. It must not write the draft, replace the invitation, or infer a
+ // marker from planning DTOs. The optional callback fences its own GET and
+ // calls stillCurrent immediately before applying only the normalized marker.
+ async function recheck(){
+  if(!refreshRequired||typeof refreshMarker!=='function')return fetchCurrent();
+  const c=fresh(),m=active;if(!c||!m||loading||mutating)return;
+  const seq=++sequence;loading=true;message='Checking current planning availability…';render();
+  const sameRefresh=()=>{const now=readContext();return Boolean(now?.ready&&sameScope(c,now)&&now.epoch===c.epoch&&active===m&&sequence===seq);};
+  const stillCurrent=()=>Boolean(sameRefresh()&&fresh());
+  let applied,timer;
+  try{
+   applied=await Promise.race([refreshMarker(c,stillCurrent),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Planning availability wait elapsed')),planningWaitMs);})]);
+  }catch(error){
+   if(!sameRefresh())return;
+   sequence++;loading=false;needsCheck=true;
+   if(denied(error)){denyCurrent();return;}
+   message='Could not refresh planning availability. Try again.'+(dirty||attempt?' Your staged entries are kept in this tab.':'');render();return;
+  }finally{clearTimeout(timer);}
+  if(!sameRefresh())return;
+  loading=false;
+  if(applied!==true){needsCheck=true;message='Could not confirm current planning availability. Try again.'+(dirty||attempt?' Your staged entries are kept in this tab.':'');render();return;}
+  refreshRequired=false;render();
+  // An absent, disabled or invalid marker clears the affected UI. A new
+  // configured marker still requires a matching explicit planning read.
+  if(active===m&&fresh())await fetchCurrent();
  }
  function allowLeave(){
   if(mutating){message='Wait for the planning request to finish.';paintControls();return false;}
@@ -269,7 +304,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  }
  async function open(m){
   const c=fresh();if(!c||!descriptor(m,capability(c.marker)?.[m])||suppressed.has(m))return;
-  if(m===active){if(needsCheck)await fetchCurrent();return;}
+  if(m===active){if(needsCheck)await recheck();return;}
   if(!allowLeave())return;resetTool();active=m;render();heading.focus();await fetchCurrent();
  }
  async function write(action){
@@ -296,7 +331,8 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
    if(denied(error)){denyCurrent();}
    else{
     needsCheck=true;
-    message=error?.code==='planning_marker_changed'?'Could not confirm the planning change: configuration differs from this invitation. Reopen the invitation to check current availability. Your staged entries are kept in this tab.':
+    if(error?.code==='planning_marker_changed')refreshRequired=true;
+    message=error?.code==='planning_marker_changed'?'Could not confirm the planning change: configuration differs from this invitation. '+(typeof refreshMarker==='function'?'Refresh planning availability before editing.':'Reopen the invitation to check current availability.')+' Your staged entries are kept in this tab.':
      'Could not confirm the planning change. Check saved planning before trying again. Your unsaved entries are kept in this tab.';
    }
   }finally{
@@ -318,7 +354,7 @@ export function createCustomerPlanningController({readContext,api,confirmLeave=m
  }
  select.addEventListener('click',()=>void write('select'));
  save.addEventListener('click',()=>void write('save'));
- check.addEventListener('click',()=>void fetchCurrent());
+ check.addEventListener('click',()=>void recheck());
  discard.addEventListener('click',()=>{if(!fresh()||!conflict||leaseFor()||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});
  add.addEventListener('click',()=>{
   if(!editable()||draft.length>=data.limits.entryLimit)return;
