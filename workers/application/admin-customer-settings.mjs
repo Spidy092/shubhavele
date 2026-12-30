@@ -76,6 +76,7 @@ async function section(env,proof,[group,title,keys]){
    keys.some(k=>!Object.hasOwn(values,k)))throw Error();
  return {available:true,html:'<form method="post" data-policy="'+group+'" data-revision="'+revision+'"><fieldset><legend>'+title+
    '</legend><p>'+(revision?'Loaded revision '+revision:'No settings published yet.')+'</p>'+
+   (group==='registrationDraft'?'<p>Saving with Disabled selected stores only that setting. Other values shown in this form are not saved and are cleared when you reload.</p>':'')+
    keys.map(k=>field(k,values[k],group==='registrationDraft')).join('')+'</fieldset><button disabled>Save '+title.toLowerCase()+
    '</button> <output aria-live="polite"></output></form>'};
 }
