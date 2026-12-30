@@ -7,7 +7,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash,X509Certificate} from 'node:crypto';
 import {createServer as createTlsServer} from 'node:https';
-import {createServer as createProxyServer} from 'node:http';
+import {createServer as createProxyServer,request as requestProxy} from 'node:http';
 import {connect} from 'node:net';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {chromium} from 'playwright';
@@ -160,14 +160,30 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
   destination.on('close',()=>client.destroy());client.on('close',()=>destination.destroy());
  });
  const proxyPort=await bound(proxy);
+ // Verify the local proxy is actually listening and reaches its one fixed
+ // loopback target independently before Chromium starts. No credentials.
+ await new Promise((resolve,reject)=>{
+  const probe=requestProxy({hostname:'127.0.0.1',port:proxyPort,method:'CONNECT',path:'shubhavele.life:443'});
+  probe.once('error',reject);probe.setTimeout(5000,()=>probe.destroy(new Error('Local proxy preflight timed out')));
+  probe.once('connect',(response,socket)=>{socket.destroy();if(response.statusCode===200)resolve();else reject(new Error('Local proxy preflight denied'));});probe.end();
+ });
+ assert.equal(acceptedTargets.length,1);
+ const beforeBrowser=acceptedTargets.length;
+ // Chromium's own network design documents explain why the blanket DNS
+ // denial must explicitly EXCLUDE the local proxy address, otherwise
+ // PROXY_CONNECTION_FAILED. Modern Chromium tests use ^NOTFOUND:
+ // https://chromium.googlesource.com/website/+/refs/heads/main/site/developers/design-documents/network-stack/socks-proxy/index.md
+ // https://chromium.googlesource.com/chromium/src/+/main/chrome/test/chromedriver/test/run_py_tests.py
  browser=await chromium.launch({headless:true,...(process.env.LOCAL_CHROMIUM?{executablePath:process.env.LOCAL_CHROMIUM}:{}),
-  proxy:{server:'http://127.0.0.1:'+proxyPort},args:['--no-sandbox','--disable-quic','--host-resolver-rules=MAP * ~NOTFOUND','--ignore-certificate-errors-spki-list='+pin]});
+  proxy:{server:'http://127.0.0.1:'+proxyPort},args:['--no-sandbox','--disable-quic','--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1','--ignore-certificate-errors-spki-list='+pin]});
  const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();
  // Confirm endpoint is the actual local ephemeral TLS server before any
  // browser cookie is installed. A wrong route fails closed without credentials.
- const challengeResponse=await page.goto(base+prefix+'challenge');
+ let challengeResponse;
+ try{challengeResponse=await page.goto(base+prefix+'challenge');}
+ catch(e){throw Error('Uncredentialed local challenge failed: '+JSON.stringify({proxyListening:proxy.listening,tlsListening:tls.listening,additionalBrowserTunnels:acceptedTargets.length-beforeBrowser,challengeReached:tlsPaths.includes(prefix+'challenge')})+'; '+String(e.message));}
  assert.equal(challengeResponse.status(),200);assert.equal(await page.locator('body').innerText(),challenge);
- assert.ok(acceptedTargets.length>0&&tlsPaths.includes(prefix+'challenge'));
+ assert.ok(acceptedTargets.length>beforeBrowser&&tlsPaths.includes(prefix+'challenge'));
  const putCookies=async()=>{
   await ctx.clearCookies();await ctx.addCookies([...jar].map(([name,value])=>({name,value,url:base+'/',secure:true,httpOnly:true,sameSite:'Lax'})));
  };
