@@ -1,0 +1,49 @@
+# NEVER MERGE. Current exact public trial + ready-empty local native evidence only.
+name: Controller current public trial and ready-empty native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-public-trial-ready-empty-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current source and reusable test pins
+        run: |
+          test "$(git rev-parse HEAD^)" = '915aea4a9e713f6b3c5094fa9f2f533d942c7c19'
+          test "$(git hash-object tests/customer-public-naadu-trial-entry.browser.mjs)" = '935070b3c9818cf612697c48ee8d559cf792f790'
+          test "$(git hash-object tests/customer-ready-empty-native.browser.mjs)" = '55b0445ee87ca581247e6b325e125ff63e9072d0'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object workers/application/auth.mjs)" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object workers/application/auth-email.mjs)" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object src/pages/index.astro)" = 'b48887015aa32a6b82d5b26a9bbada0f07055178'
+          test "$(git hash-object src/pages/app/index.astro)" = 'e581cf8ac3438fc1438961584537e6b886cdf7de'
+          test "$(git hash-object src/studio/guest-naadu.js)" = 'afba11393e6b49b51f4c99b60e8815599d9eaffd'
+          test "$(git hash-object public/app/studio.js)" = '69e9a678109c724a38a1d43dcf20951630c9bef7'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - run: npm run build
+      - name: Pin exact emitted local build and browser
+        run: |
+          echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+          echo "CUSTOMER_PUBLIC_TRIAL_DIST=$PWD/dist" >> "$GITHUB_ENV"
+          PINS=$(node --input-type=module -e 'import {execFileSync} from "node:child_process"; const paths=["index.html","app/index.html","app/studio.js"]; console.log(JSON.stringify(Object.fromEntries(paths.map(p=>[p,execFileSync("git",["hash-object","dist/"+p],{encoding:"utf8"}).trim()]))))')
+          echo "Exact emitted trial hashes: $PINS"
+          echo "CUSTOMER_PUBLIC_TRIAL_PINS=$PINS" >> "$GITHUB_ENV"
+      - run: node --test --test-concurrency=1 tests/customer-public-naadu-trial-entry.browser.mjs tests/customer-ready-empty-native.browser.mjs
