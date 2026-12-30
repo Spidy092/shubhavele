@@ -1,0 +1,51 @@
+name: Current locale foundation verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-current-locale-foundation-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout source
+        run: |
+          test "$(git rev-parse HEAD^)" = 'eb07565ff754f4316770947e75c6e6b428f04402'
+          test "$(git rev-parse HEAD^^)" = 'bbe66f6d5276c9d8420d79593c426e4c82e49e48'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-current-locale-foundation-verify.yml'
+          test "$(git hash-object src/lib/application-localization.mjs)" = '6d598c0c10376f04f1074505f5277bf753532cd1'
+          test "$(git hash-object tests/application-localization.browser.mjs)" = '7925a4a0a6d6d498a0bbf91c232f6bdecde4ae25'
+          test "$(git hash-object tests/application-localization.test.mjs)" = '86cf0ebab07c1cba1d38ee3dc9cd88bb699391db'
+          test "$(git hash-object workers/shared/application-localization.mjs)" = '0ed22af2f78bd72cab3bea4f520816fdb9f4f3a6'
+          test "$(git hash-object workers/shared/application-message-inventory.mjs)" = 'ae04f2edd6eb1be3da814659cd42cbb6b927fa8a'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/business-settings.workerd.test.mjs)" = '7211544b057c550a75d853ef222fa6fff9467045'
+          test "$(git hash-object tests/locales-and-retention.test.mjs)" = '6f557ad4fdd3fac3159487029ab81049f9de3a9c'
+          test "$(git hash-object workers/operator-access/migrations/0001_operator_access.sql)" = 'ff1ebd71f1b656052cf742a2b1b0896ec70526fc'
+          test "$(git hash-object workers/operator-access/migrations/0002_native_dashboard.sql)" = '5093ad64457ff62950f125bc5160899a6574a97f'
+          test "$(git hash-object workers/operator-access/migrations/0004_business_settings.sql)" = '934b5adf35767ca5b5a4b75779c040e13ff250e8'
+          test "$(git hash-object workers/operator-access/settings/customer-admin.mjs)" = '8d8a391e42164afc5c75cceb1e791e1c2adffd59'
+          test "$(git hash-object workers/operator-access/settings/customer-publication.mjs)" = '3ef25a8e8591a729c3ddc069e3929607e6b9ade4'
+          test "$(git hash-object workers/operator-access/settings/customer-service.mjs)" = 'cd66626f5c19c6d5e9e32bc3a7f002f795056194'
+          test "$(git hash-object workers/operator-access/settings/customer-store.mjs)" = 'cf6a53ac8f808c7ac26101170d4592e9464d4c42'
+          test "$(git hash-object workers/operator-access/settings/customer-submission.mjs)" = 'aad647a61d9ad57d782dd17cb0014704bd84a6a0'
+          test "$(git hash-object workers/operator-access/settings/index.mjs)" = 'faf61602bac4239ff1e9358fb65dcfa03eee4222'
+          test "$(git hash-object workers/shared/locales.mjs)" = '8987493579f1f58ec66c57485f5c7d1443f5aba2'
+      - name: Locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual current native settings and locale foundation
+        run: node --test --test-concurrency=1 tests/application-localization.test.mjs tests/locales-and-retention.test.mjs tests/business-settings.workerd.test.mjs
+      - name: Existing isolated native Chromium locale fixture
+        run: node --test --test-concurrency=1 tests/application-localization.browser.mjs
