@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 5
+          fetch-depth: 7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -32,7 +32,7 @@ jobs:
           test "$(git hash-object public/app/studio.js)" = '885f9f762f4358983354a998e523853141410ff5'
           test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
           test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
-          test "$(git hash-object tests/customer-keyboard-native-workflow.browser.mjs)" = '799fa0aba7f4daa3eeff8ccb0fb9f5cdd850de46'
+          test "$(git hash-object tests/customer-keyboard-native-workflow.browser.mjs)" = 'f13db3ae3f889e81b09e42e0d4280962cffe8c63'
       - name: Locked dependencies and native browser
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
