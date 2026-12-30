@@ -146,3 +146,20 @@ test('real application schema -> authorized receipt -> private object -> renditi
   db.prepare('UPDATE invitations SET owner_id=? WHERE id=?').run('transferred',s.invitation);
   assert.equal(q.read(s,{allowPrevious:true}),null);assert.equal(q.read({...s,owner:'transferred'}),null);
 });
+
+test('corrupted stored derived rendition is unavailable, including private previous fallback, without mutating source',async t=>{
+  const r=await rig(t), data=await sample();
+  const source=await r.put(s,1,data);r.q.enqueue(s);assert.equal(await r.q.workOne(),'ready');
+  const good=r.q.read(s);assert.ok(good);assert.equal(hash(good.bytes),good.hash);
+  const damaged=Buffer.from(good.bytes);damaged[damaged.length-1]^=127;
+  r.q.db.prepare('UPDATE job SET good=? WHERE owner=? AND invitation=? AND asset=?')
+    .run(damaged,s.owner,s.invitation,s.asset);
+  assert.equal(r.q.read(s),null);
+  assert.equal(r.q.read(s,{allowPrevious:true}),null);
+  assert.equal((await stat(source.path)).size,data.length);
+  // A new authoritative immutable receipt still generates a valid fresh result.
+  await r.put(s,2,data);assert.equal(r.q.enqueue(s),'queued');
+  assert.equal(r.q.read(s,{allowPrevious:true}),null);
+  assert.equal(await r.q.workOne(),'ready');const fresh=r.q.read(s);
+  assert.equal(fresh.revision,2);assert.equal(hash(fresh.bytes),fresh.hash);
+});
