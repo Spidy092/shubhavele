@@ -1,0 +1,26 @@
+name: NEVER MERGE exact private media-read integrity residual
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-private-media-read-integrity-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin current source and synthetic test
+        run: |
+          test "$(git hash-object workers/application/index.mjs)" = c014a37f63d7aab95679b502acd9146cfff3f486
+          test "$(git hash-object tests/customer-private-media-read-integrity.workerd.test.mjs)" = e167c717a4dcca57fd8316bf4ecb07840f4b16e8
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object tests/application.test.mjs)" = 7897445690d3dfa5018f3a7db9dc97fc7142079d
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exact residual current native checkout assertion
+        run: node --test --test-concurrency=1 --test-name-pattern='staging storage misconfiguration stops' tests/application.test.mjs
