@@ -57,10 +57,11 @@ test('actual app native owner tools independently authorize audited same-D1 oper
   const table=kind==='support'?'native_support_case_grants':'native_template_candidate_grants',key=kind==='support'?'case_id':'candidate_id';
   await DB.prepare('INSERT INTO '+table+'(id,'+key+',subject,action,epoch,granted_by,authority_ref,issued_ms,expires_ms) VALUES(?,?,?,?,?,?,?,?,?)').bind(id+'-'+action,id,owner,action,epoch,'fixture-grantor','fixture-authority',opts.issued??Date.now()-1000,Date.now()+240000).run();
  };
- for(const [id,cat,studio] of [['case-a','wrong-match','studio-fixture'],['case-read-only','orders',null],['case-unassigned','access',null],['case-write-only','orders',null],['case-recovery','orders',null],['case-recovery-write-only','orders',null]]){
+ const receiptFaults=['malformed','wrong-revision'].flatMap(fault=>[true,false].map(canRead=>({fault,canRead,suffix:fault+(canRead?'-read':'-write-only')})));
+ for(const [id,cat,studio] of [['case-a','wrong-match','studio-fixture'],['case-read-only','orders',null],['case-unassigned','access',null],['case-write-only','orders',null],['case-recovery','orders',null],['case-recovery-write-only','orders',null],...receiptFaults.map(({suffix})=>['case-receipt-'+suffix,'orders',null])]){
   await DB.prepare('INSERT INTO native_support_cases(id,category,target_ref,accountable_studio_ref,authority_ref,opened_ms) VALUES(?,?,?,?,?,?)').bind(id,cat,'target-'+id,studio,'authority-ref',Date.now()).run();
  }
- for(const id of ['candidate-a','candidate-unassigned','candidate-write-only','candidate-release-history','candidate-recovery','candidate-recovery-write-only'])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
+ for(const id of ['candidate-a','candidate-unassigned','candidate-write-only','candidate-release-history','candidate-recovery','candidate-recovery-write-only',...receiptFaults.map(({suffix})=>'candidate-receipt-'+suffix)])await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence','release',Date.now()).run();
  await t.test('disabled, signed out, password-only owner and ordinary visitor cannot open scoped tools',async()=>{
   for(const path of ['/admin/tools/','/admin/support/','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/admin/template-reviews/','/admin/template-reviews/history?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a/history','/admin/pricing/']){
     assert.notEqual((await anon.send(path)).status,200);assert.notEqual((await b.send(path)).status,200);assert.notEqual((await a.send(path)).status,200);
@@ -73,6 +74,12 @@ test('actual app native owner tools independently authorize audited same-D1 oper
  assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.hotp(Math.floor(Date.now()/30000)-1)})).status,200);
  await grant('support','case-a','case.read');await grant('support','case-a','case.transition');await grant('support','case-read-only','case.read');await grant('support','case-recovery','case.read');await grant('support','case-recovery','case.transition');await grant('support','case-recovery-write-only','case.transition');
  await grant('template','candidate-a','template.read');await grant('template','candidate-a','template.review.request');for(const action of ['template.read','template.review.request','template.review','template.release.request'])await grant('template','candidate-release-history',action);await grant('template','candidate-write-only','template.review.request');await grant('support','case-write-only','case.transition');await grant('template','candidate-recovery','template.read');await grant('template','candidate-recovery','template.review.request');await grant('template','candidate-recovery-write-only','template.review.request');
+ for(const {suffix,canRead} of receiptFaults){
+  const caseId='case-receipt-'+suffix,candidateId='candidate-receipt-'+suffix;
+  await grant('support',caseId,'case.transition');
+  await grant('template',candidateId,'template.review.request');
+  if(canRead){await grant('support',caseId,'case.read');await grant('template',candidateId,'template.read');}
+ }
  await DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,'pricing.read','fictional-grantor',?)").bind(owner,Date.now()).run();
  await a.auth('sign-out',{});a.jar.clear();assert.equal((await login(a,owner)).data.twoFactorRedirect,true);assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
  await t.test('hub and selected scopes work without dashboard.read, no enumeration or implied edit/release permissions',async()=>{
@@ -198,6 +205,53 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.equal(await transitionCount(id),1,'unconfirmed receipt and re-open never duplicate transition');
   }
  });
+ for(const kind of ['support','template'])for(const {fault,canRead,suffix} of receiptFaults){
+  await t.test(kind+' '+suffix+' committed but unusable HTML receipt retains exact safe recovery',async()=>{
+   const support=kind==='support',id=(support?'case-receipt-':'candidate-receipt-')+suffix;
+   const root=support?'/admin/support/':'/admin/template-reviews/',query=support?'case':'candidate';
+   const table=support?'native_support_case_events':'native_template_events',ref=support?'case_id':'candidate_id';
+   const action=support?'case.transition':'template.review.request';
+   const transitionRows=async()=>(await DB.prepare('SELECT result_revision,result_state FROM '+table+' WHERE '+ref+'=? AND action=?').bind(id,action).all()).results;
+   let corrupt=0;
+   // Real native fixture commits the original transition; only the returned
+   // projection is deliberately damaged, never actual ledger data.
+   const faultyDB=new Proxy(DB,{get(target,key){
+    const original=Reflect.get(target,key,target);
+    if(key!=='prepare')return typeof original==='function'?original.bind(target):original;
+    return sql=>{
+     const stmt=original.call(target,sql);
+     if(!sql.includes('INSERT INTO '+table))return stmt;
+     return {bind(...args){
+      const bound=stmt.bind(...args);
+      if(args[0]!==id||args[support?2:6]!==action)return bound;
+      return {async first(){
+       const recorded=await bound.first();assert.equal(recorded.revision,1);corrupt++;
+       return {...recorded,revision:fault==='malformed'?'unconfirmed':recorded.revision+1};
+      }};
+     }};
+    };
+   }});
+   const opts={method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(support?{id,expectedRevision:'0',state:'review',reason:'review_started'}:{id,expectedRevision:'0',decision:'submit'}).toString()};
+   assert.deepEqual(await transitionRows(),[]);
+   const result=await a.send(root+'record',opts,{...env,DB:faultyDB});
+   const markup=await result.text();
+   const expectedRows=[{result_revision:1,result_state:support?'review':'submitted'}];
+   assert.equal(corrupt,1);assert.deepEqual(await transitionRows(),expectedRows);
+   const reopened=await a.send(root+'?'+query+'='+id);
+   assert.equal(reopened.status,canRead?200:403);
+   const reopenedHtml=await reopened.text();
+   if(canRead)assert.match(reopenedHtml,new RegExp((support?'review':'submitted')+' · revision 1'));
+   else assert.doesNotMatch(reopenedHtml,/target-|fictional-evidence|Recorded details/);
+   const stale=await a.send(root+'record',opts);
+   assert.equal(stale.status,403);assert.doesNotMatch(await stale.text(),/Open latest assigned|Recorded revision/);
+   assert.deepEqual(await transitionRows(),expectedRows,'receipt corruption never duplicates the actual transition');
+   console.log(kind,suffix,'actual committed revision1, independent read',reopened.status,'stale retry denied, UI result',result.status);
+   assert.equal(result.status,503,'unusable acknowledgement must not confirm success');
+   assert.ok(markup.includes('href="'+root+'?'+query+'='+id+'"'),'unconfirmed result must preserve exact submitted opaque reference');
+   assert.match(markup,/separate read permission required/);
+   assert.doesNotMatch(markup,/Recorded revision|Workflow step recorded|target-|fictional-evidence|fixture-native-owner|authority-ref|review_started|review_requested/);
+  });
+ }
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
   for(const path of ['/admin/support/?case=case-a','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/admin/template-reviews/history?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a/history','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
