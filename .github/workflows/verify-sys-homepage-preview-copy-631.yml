@@ -1,0 +1,53 @@
+name: SYS homepage preview copy 631 native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sys/verify-homepage-preview-copy-631-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'c167c05902b2abc9cce126d9dfca18a48b30d69e'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/verify-sys-homepage-preview-copy-631.yml'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object package.json)" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object src/layouts/Base.astro)" = '2a83282bbd628968a479d3e1e194c8f1d7592f17'
+          test "$(git hash-object src/lib/home-sections.ts)" = '3327ecf5302c5a1b619bc07b0546d41400335306'
+          test "$(git hash-object src/lib/showcase-carousel.ts)" = '2a3fd90055812dbebe4c33d750b03e160caa4c17'
+          test "$(git hash-object src/pages/app/index.astro)" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object src/pages/index.astro)" = '8c8c34eab38249c3d060aba19f78a0fac82184a2'
+          test "$(git hash-object src/styles/home.css)" = '8d31bcb160dea243bd2bb008679bb7483503e375'
+          test "$(git hash-object tests/admin-public-homepage-preview-copy.browser.mjs)" = '5ea774ffc194193332155eb9433642c804a130ca'
+      - name: Locked dependencies and browser
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+      - name: Exact local apex-primary build only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Focused truthful static public homepage test
+        env:
+          CUSTOMER_PUBLIC_TRIAL_DIST: dist
+        run: node --test --test-concurrency=1 tests/admin-public-homepage-preview-copy.browser.mjs
