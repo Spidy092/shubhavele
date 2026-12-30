@@ -3421,7 +3421,7 @@ $('draft-form').addEventListener('change', formChange);
 // Native date segments can clear badInput without changing the exposed blank value or emitting input/change.
 $('draft-form').addEventListener('keyup', (event) => {
   const input = event.target;
-  if (input.name === 'eventDate' && input.value === '' && input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput) formChange(event);
+  if (input.name === 'eventDate' && input.value === '' && ((!formalCandidate() && input.validity.badInput) || (input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput))) formChange(event);
   if (!formalCandidate() && input.name === 'eventTime' && input.value === '' && (input.validity.badInput || input.getAttribute('aria-invalid') === 'true')) formChange(event);
 });
 $('draft-form').addEventListener('submit', (event) => {
