@@ -41,10 +41,10 @@ const rows=(db,sql,...v)=>db.prepare(sql).bind(...v).all().then(r=>r.results);
 test('joined native C07 local paid calendar carrier → exact first R2 receipt → gated guest → same-link fixed expiry republish; legacy unchanged',async t=>{
  const stub=(name,id,bucket)=>({name,modules:true,compatibilityDate:'2026-12-10',script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:id},...(bucket?{r2Buckets:{PUBLISHED_HTML:bucket}}:{})});
  const delivery=await readFile(new URL('../workers/delivery/index.mjs',import.meta.url),'utf8');
- const guest=(name,bindings={})=>({name,compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:delivery}],r2Buckets:{PUBLISHED_HTML:'joined-live'},bindings});
+ const guestWorker=(name,bindings={})=>({name,compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:delivery}],r2Buckets:{PUBLISHED_HTML:'joined-live'},bindings});
  const runtime=new Miniflare(convertV4MiniflareOptions({workers:[
   stub('private','joined-private','joined-live'),stub('public','joined-public'),
-  guest('default-guest'),guest('local-guest',{DELIVERY_ENV:'local-test',CALENDAR_FIRST_LIVE_VERSION:'calendar-first-live-v1'})
+  guestWorker('default-guest'),guestWorker('local-guest',{DELIVERY_ENV:'local-test',CALENDAR_FIRST_LIVE_VERSION:'calendar-first-live-v1'})
  ]}));t.after(()=>runtime.dispose());
  const DB=await runtime.getD1Database('DB','private'),publicDB=await runtime.getD1Database('DB','public'),bucket=await runtime.getR2Bucket('PUBLISHED_HTML','private');
  const defaultGuest=await runtime.getWorker('default-guest'),localGuest=await runtime.getWorker('local-guest');
