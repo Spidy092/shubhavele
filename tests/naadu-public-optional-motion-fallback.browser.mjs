@@ -37,12 +37,12 @@ async function exercise(t,width,scripts){
    const req=route.request(),u=new URL(req.url()),p=u.pathname;
    if(u.origin!==origin){outside.push(req.method()+' '+u.origin);return route.abort();}
    if(!['GET','HEAD'].includes(req.method())){writes.push(req.method()+' '+p);return route.abort();}
-   if(req.resourceType()==='media'||/\\.(?:mp3|wav|ogg|m4a)$/i.test(p)){blockedAudio.push(p);return route.abort();}
-   if(req.resourceType()==='image'||/^\\/(?:art|brand)\\//.test(p)){
+   if(req.resourceType()==='media'||/\.(?:mp3|wav|ogg|m4a)$/i.test(p)){blockedAudio.push(p);return route.abort();}
+   if(req.resourceType()==='image'||/^\/(?:art|brand)\//.test(p)){
     blockedImages.push(p);if(!delayed&&p.startsWith('/art/')){delayed=true;await new Promise(r=>setTimeout(r,350));}return route.abort();
    }
    if(p==='/favicon.ico')return route.fulfill({status:204,body:''});
-   if(!(p===path||/^\\/_astro\\/[A-Za-z0-9._-]+\\.(?:js|css|woff2?|svg)$/.test(p)||/^\\/fonts\\/[A-Za-z0-9_./-]+\\.woff2?$/.test(p))||(u.search&&p!==path)){unexpected.push(p);return route.abort();}
+   if(!(p===path||/^\/_astro\/[A-Za-z0-9._-]+\.(?:js|css|woff2?|svg)$/.test(p)||/^\/fonts\/[A-Za-z0-9_./-]+\.woff2?$/.test(p))||(u.search&&p!==path)){unexpected.push(p);return route.abort();}
    const f=resolve(dist,p===path?'.'+p+'index.html':'.'+p);assert.ok(f.startsWith(dist+sep));
    try{if(p===path)await new Promise(r=>setTimeout(r,350));return route.fulfill({body:await readFile(f),contentType:mime[extname(f)]});}
    catch{unexpected.push(p);return route.abort();}
@@ -65,11 +65,11 @@ async function exercise(t,width,scripts){
   await expect(open).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>window.__fallbackTrace.petalContextDenied)).toBeGreaterThan(0);
   // Normal pointer opening despite optional canvas unavailable.
-  await open.click();await expect(scene).toHaveClass(/\\bopened\\b/);await expect(open).toHaveText('View event details');
+  await open.click();await expect(scene).toHaveClass(/\bopened\b/);await expect(open).toHaveText('View event details');
   await open.focus();await page.keyboard.press('Enter');await expect(details).toBeFocused();await essentials();
   // Replay and use independent keyboard bypass, no animation prerequisite.
-  const replay=root.locator('[data-replay]');await expect(replay).toBeVisible();await replay.click();await expect(scene).not.toHaveClass(/\\bopened\\b/);
-  await skip.focus();await page.keyboard.press('Enter');await expect(details).toBeFocused();await expect(scene).toHaveClass(/\\bskipped\\b/);await essentials();
+  const replay=root.locator('[data-replay]');await expect(replay).toBeVisible();await replay.click();await expect(scene).not.toHaveClass(/\bopened\b/);
+  await skip.focus();await page.keyboard.press('Enter');await expect(details).toBeFocused();await expect(scene).toHaveClass(/\bskipped\b/);await essentials();
   await expect(share).toBeVisible();await share.click();
   await expect(root.locator('[data-status]')).toHaveText('Copy this demo link: '+origin+path);
   const trace=await page.evaluate(()=>window.__fallbackTrace);
