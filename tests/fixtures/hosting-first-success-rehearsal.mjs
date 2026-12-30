@@ -128,6 +128,12 @@ export async function promoteWithFirstSuccess(env,{invitationId,orderId,artifact
    // drives ordinary re-publications; this never mutates the term record.
    if(target.generation<record.target.generation||
      (target.generation===record.target.generation&&!same(target,record.target)))fail('rehearsal-older-or-conflicting-generation');
+   // The first native upload time was unknowable when that initial artifact
+   // was prepared. After the private activation is durable, every newer
+   // rehearsal live artifact must carry its one exact immutable India cutoff.
+   // This does not authorize an initial production provisional expiry/grace.
+   if(target.generation>record.target.generation&&target.expiresAt!==record.activation.expiresAtMs)
+     fail('rehearsal-calendar-expiry-conflict');
    const current=await env.PUBLISHED_HTML.head(liveKey(target.publicId));
    if(!current||current.customMetadata?.kind!=='live'||current.customMetadata?.publicId!==target.publicId||
      !positive(Number(current.customMetadata?.generation))||
