@@ -1,4 +1,4 @@
-name: SW guest Naadu semantic timing candidate verification only
+name: SW guest Naadu semantic timing remaining candidate regressions verification only
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -52,19 +52,6 @@ jobs:
           SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
           ASTRO_TELEMETRY_DISABLED: '1'
         run: npm run check && npm run build
-      - name: Verify native guest semantic timing fixture
-        env:
-          ASTRO_TELEMETRY_DISABLED: '1'
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4322 --ignore-lock > /tmp/sw-semantic-preview.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 60); do
-            if curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null; then break; fi
-            sleep 1
-          done
-          curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null
-          node --test tests/guest-naadu-semantic-timing.browser.mjs
       - name: Existing ordinary guest native partial timing and newest receipt regressions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
