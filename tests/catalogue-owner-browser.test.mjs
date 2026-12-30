@@ -216,7 +216,7 @@ async function catalogueOwner(t, withCheckout, mediaJourney = false, commerce = 
   await page.getByRole('link', { name: 'Customize Naadu' }).click();
   await expect(page).toHaveURL(origin + '/app/?template=naadu');
   }
-  await expect(page.getByRole('heading', { name: 'Start your invitation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create your invitation' })).toBeVisible();
   await expect(page.locator('#auth')).toBeHidden();
   await page.locator('#guest-title').fill('A private invitation');
   await page.locator('#guest-celebrants').fill('ಮೀರಾ ಮತ್ತು ಕಿರಣ್');
