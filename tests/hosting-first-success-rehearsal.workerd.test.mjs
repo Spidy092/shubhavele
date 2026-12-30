@@ -22,35 +22,39 @@ const candidate=(generation,expiresAt,id=publicId)=>{
 const live=id=>'live/'+id+'/index.html';
 const archive=(id,generation)=>'history/'+id+'/'+generation+'/index.html';
 const workerSource=`
- import {registerFirstSuccess,promoteWithFirstSuccess} from './tests/fixtures/hosting-first-success-rehearsal.mjs';
+ import {registerFirstSuccess,promoteWithFirstSuccess,withdrawAuthorizedFixture} from './tests/fixtures/hosting-first-success-rehearsal.mjs';
  globalThis.fetch=async()=>{throw new Error('Unexpected external request')};
  export default {async fetch(request,env){
   const mode=new URL(request.url).pathname,data=await request.json();
   try{
    if(mode==='/register')return Response.json(await registerFirstSuccess(env,data));
    const bucket=env.PUBLISHED_HTML;
-   if(mode==='/fail-before' || mode==='/lose-live-ack'){
+   if(['/fail-before','/lose-live-ack','/withdraw-lose-live-ack','/hold-first'].includes(mode)){
     env={...env,PUBLISHED_HTML:{
      head:bucket.head.bind(bucket),get:bucket.get.bind(bucket),
      async put(key,value,options){
+      if(mode==='/hold-first'){const gate=await env.PAUSE.fetch('https://fixture.test/claim');if(!gate.ok)throw Error('fixture gate unavailable');return bucket.put(key,value,options);}
       if(mode==='/fail-before')throw new Error('fictional live write failed before commit');
       const result=await bucket.put(key,value,options);
       if(result)throw new Error('fictional live acknowledgement lost after commit');
       return result;
      }
     }};
-   }else if(mode!=='/promote')return new Response(null,{status:404});
+   }else if(!['/promote','/withdraw'].includes(mode))return new Response(null,{status:404});
+   if(mode.startsWith('/withdraw'))return Response.json(await withdrawAuthorizedFixture(env,data));
    return Response.json(await promoteWithFirstSuccess(env,data));
   }catch(error){return Response.json({error:error.code||error.message},{status:409})}
  }};
 `;
+const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done});return {resolve,promise}};
 async function fixture(t){
+ const gate={arrived:deferred(),release:deferred()};
  const {outputFiles}=await build({stdin:{contents:workerSource,resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module']});
  const runtime=new Miniflare(convertV4MiniflareOptions({workers:[
-  {name:'orchestration-fixture',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'worker.mjs',contents:outputFiles[0].text}],d1Databases:{DB:'rehearsal-db'},r2Buckets:{PUBLISHED_HTML:'rehearsal-live'}},
+  {name:'orchestration-fixture',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'worker.mjs',contents:outputFiles[0].text}],d1Databases:{DB:'rehearsal-db'},r2Buckets:{PUBLISHED_HTML:'rehearsal-live'},serviceBindings:{async PAUSE(request){if(new URL(request.url).pathname!=='/claim')return new Response(null,{status:404});gate.arrived.resolve();await gate.release.promise;return new Response(null,{status:204});}}},
   {name:'guest-fixture',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await read('workers/delivery/index.mjs')}],r2Buckets:{PUBLISHED_HTML:'rehearsal-live'}}
  ]}));
- t.after(()=>runtime.dispose());
+ t.after(async()=>{gate.release.resolve();await runtime.dispose()});
  const db=await runtime.getD1Database('DB','orchestration-fixture');
  const bucket=await runtime.getR2Bucket('PUBLISHED_HTML','orchestration-fixture');
  const app=await runtime.getWorker('orchestration-fixture'),guest=await runtime.getWorker('guest-fixture');
@@ -67,7 +71,7 @@ async function fixture(t){
  const guestRead=async(id,code)=>{
   const r=await guest.fetch('https://guest.fixture/i/'+id+'/');assert.equal(r.status,code);return r.text();
  };
- return {db,bucket,record,snapshot,call,guestRead};
+ return {db,bucket,record,snapshot,call,guestRead,gate};
 }
 const pause=()=>new Promise(r=>setTimeout(r,30));
 function metadata(a){return {publicId:a.publicId,generation:String(a.generation),kind:a.kind,revisionId:a.revisionId,expiresAt:String(a.expiresAt),sha256:a.sha256};}
@@ -161,4 +165,90 @@ test('local first calendar success: mismatched or pre-existing untracked live ne
  assert.equal((await f.call('/promote',payload(different,good),409)).error,'rehearsal-live-not-exact');
  assert.equal((await f.record(different.invitationId)).activation_json,null);
  assert.deepEqual(await f.snapshot(live(id)),wrongReceipt);
+});
+
+const tombstone=(id,generation)=>{
+ const html=`<!doctype html>\n<!-- sv:1:${id.replaceAll('-','%2D')}:${generation}:tombstone:: -->\n<html lang="en"><title>Invitation unavailable</title><p>Invitation unavailable.</p></html>`;
+ return {publicId:id,generation,kind:'tombstone',revisionId:null,expiresAt:null,html,sha256:sha(html)};
+};
+const terminal=async(f,s,expected)=>{
+ const row=await f.record(s.invitationId);
+ assert.ok(row.withdrawal_intent_json&&row.withdrawal_receipt_json);
+ const receipt=JSON.parse(row.withdrawal_receipt_json);
+ assert.equal(receipt.termStatus,expected);assert.equal(receipt.tombstone.kind,'tombstone');
+ const denied=await f.snapshot(live(receipt.tombstone.publicId));
+ assert.equal(receipt.tombstone.uploaded,denied.uploaded);assert.equal(receipt.tombstone.version,denied.version);
+ assert.equal(receipt.tombstone.sha256,denied.metadata.sha256);assert.equal(receipt.tombstone.etag,denied.etag);
+ assert.equal(denied.metadata.kind,'tombstone');await f.guestRead(denied.metadata.publicId,404);
+ return row;
+};
+
+test('authorized local withdrawal preserves a recorded first success and recovers exact pending visible first success once',async t=>{
+ const f=await fixture(t),expiry=Date.now()+3600000;
+ for(const [i,mode] of ['recorded','lost'].entries()){
+  const id='fictional-calendar-withdrawal-'+mode,s=sold(Date.now()-2000,{invitationId:'fictional-'+mode+'-invitation',orderId:'fictional-'+mode+'-order'});
+  const a=candidate(1,expiry,id),b=candidate(3,expiry,id),deny=tombstone(id,2);
+  await f.call('/register',{soldTerm:s,artifact:a});
+  let originalActivation=null;
+  if(mode==='recorded')originalActivation=(await f.call('/promote',payload(s,a))).activation;
+  else assert.match((await f.call('/lose-live-ack',payload(s,a),409)).error,/lost after commit/);
+  const first=await f.snapshot(live(id));assert.equal(await f.guestRead(id,200),a.html);
+  if(mode==='lost')assert.equal((await f.record(s.invitationId)).activation_json,null);
+  const withdrew=await f.call(i?'/withdraw-lose-live-ack':'/withdraw',payload(s,deny));
+  assert.equal(withdrew.status,'withdrawn');assert.equal(withdrew.termStatus,'recorded');
+  assert.equal(withdrew.activation.firstSuccess.firstSucceededAtMs,first.uploaded);
+  if(originalActivation)assert.deepEqual(withdrew.activation,originalActivation);
+  const recorded=await terminal(f,s,'recorded'),oldDenial=await f.snapshot(live(id));
+  const replay=await f.call('/withdraw',payload(s,deny));assert.deepEqual(replay,withdrew);
+  assert.deepEqual(await f.record(s.invitationId),recorded);assert.deepEqual(await f.snapshot(live(id)),oldDenial);
+  assert.equal((await f.call('/promote',payload(s,b),409)).error,'rehearsal-withdrawn-or-pending');
+  assert.equal(await f.guestRead(id,404),'guest remains withdrawn regardless of term state');
+ }
+});
+
+test('authorized local withdrawal continues after first receipt CAS fault, records explicit unresolved term and denies every unsafe republish',async t=>{
+ const f=await fixture(t),id='fictional-calendar-withdrawal-unresolved',s=sold(Date.now()-2000),expiry=Date.now()+3600000,a=candidate(1,expiry,id),deny=tombstone(id,2);
+ await f.call('/register',{soldTerm:s,artifact:a});
+ assert.match((await f.call('/lose-live-ack',payload(s,a),409)).error,/lost after commit/);
+ const first=await f.snapshot(live(id));assert.equal(await f.guestRead(id,200),a.html);
+ await f.db.prepare(`CREATE TRIGGER injected_activation_receipt_failure BEFORE UPDATE ON hosting_first_success_rehearsal
+  WHEN NEW.activation_json IS NOT NULL AND OLD.activation_json IS NULL
+  BEGIN SELECT RAISE(ABORT,'fictional first receipt unavailable'); END;`).run();
+ const withdrew=await f.call('/withdraw',payload(s,deny));
+ assert.deepEqual(withdrew,{status:'withdrawn',termStatus:'unresolved-first-success',activation:null});
+ const recorded=await terminal(f,s,'unresolved-first-success');
+ assert.equal(recorded.activation_json,null);assert.equal(recorded.r2_receipt_json,null);
+ assert.notEqual((await f.snapshot(live(id))).version,first.version);
+ await f.db.prepare('DROP TRIGGER injected_activation_receipt_failure').run();
+ assert.equal((await f.call('/promote',payload(s,a),409)).error,'rehearsal-withdrawn-or-pending');
+ assert.equal((await f.call('/promote',payload(s,candidate(3,expiry,id)),409)).error,'rehearsal-withdrawn-or-pending');
+ await assert.rejects(()=>f.db.prepare('UPDATE hosting_first_success_rehearsal SET activation_json=?,r2_receipt_json=? WHERE invitation_id=?').bind('{}','{}',s.invitationId).run(),/immutable first-success rehearsal record/);
+ assert.deepEqual(await f.record(s.invitationId),recorded);await f.guestRead(id,404);
+});
+
+test('authorized withdrawal while first native conditional PUT is held wins; lost withdrawal disposition stays denied until exact retry',async t=>{
+ const f=await fixture(t),id='fictional-calendar-withdrawal-held',s=sold(Date.now()-2000),expiry=Date.now()+3600000,a=candidate(1,expiry,id),deny=tombstone(id,2);
+ await f.call('/register',{soldTerm:s,artifact:a});
+ // Actual older candidate is paused between eligibility and native R2 CAS.
+ const old=f.call('/hold-first',payload(s,a),409);
+ await Promise.race([f.gate.arrived.promise,old.then(()=>{throw Error('did not hold first actual conditional write')})]);
+ assert.equal(await f.bucket.head(live(id)),null);await f.guestRead(id,404);
+ await f.db.prepare(`CREATE TRIGGER injected_withdrawal_receipt_failure BEFORE UPDATE ON hosting_first_success_rehearsal
+  WHEN NEW.withdrawal_receipt_json IS NOT NULL AND OLD.withdrawal_receipt_json IS NULL
+  BEGIN SELECT RAISE(ABORT,'fictional withdrawal receipt lost'); END;`).run();
+ const pending=await f.call('/withdraw',payload(s,deny));
+ assert.deepEqual(pending,{status:'withdrawn-receipt-pending',termStatus:'unconfirmed'});
+ const actualTombstone=await f.snapshot(live(id));assert.equal(actualTombstone.metadata.kind,'tombstone');
+ const pendingRow=await f.record(s.invitationId);assert.ok(pendingRow.withdrawal_intent_json);
+ assert.equal(pendingRow.withdrawal_receipt_json,null);assert.equal(pendingRow.activation_json,null);
+ await f.guestRead(id,404);
+ f.gate.release.resolve();
+ assert.equal((await old).error,'rehearsal-withdrawn-or-pending');
+ assert.deepEqual(await f.snapshot(live(id)),actualTombstone);
+ assert.equal((await f.call('/promote',payload(s,candidate(3,expiry,id)),409)).error,'rehearsal-withdrawn-or-pending');
+ await f.db.prepare('DROP TRIGGER injected_withdrawal_receipt_failure').run();
+ const recovered=await f.call('/withdraw',payload(s,deny));
+ assert.deepEqual(recovered,{status:'withdrawn',termStatus:'unresolved-first-success',activation:null});
+ const recorded=await terminal(f,s,'unresolved-first-success');
+ assert.equal(recorded.activation_json,null);assert.deepEqual(await f.snapshot(live(id)),actualTombstone);
 });
