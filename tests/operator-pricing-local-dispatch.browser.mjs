@@ -93,7 +93,7 @@ test('actual local authenticated Admin browser Save, review, publication, unknow
     const acted=kind==='save'?null:[command,withdraw,previous].find(c=>match(c,body));
     if(kind!=='save')assert.ok(acted,'only exact fixture command from actual visible form');
     const outcome=await adapter(request);const result=await outcome.json();
-    posts.push({kind,operationId:acted?.operationId,status:outcome.status,error:result.error??null,transport:{originMatches:headers.origin===base,fetchSite:headers['sec-fetch-site']??null,cookiePresent:Boolean(headers.cookie)}});
+    posts.push({kind,operationId:acted?.operationId,status:outcome.status,error:result.error??null,transport:{originPresent:Boolean(headers.origin),originMatches:headers.origin===base,fetchSitePresent:Boolean(headers['sec-fetch-site']),fetchSiteSameOrigin:headers['sec-fetch-site']==='same-origin',cookiePresent:Boolean(headers.cookie)}});
     last={kind,status:outcome.status,result,command:acted};
     if(kind==='save'&&outcome.status===201){
      viewRevision=result.offer.revision;command=make('publish',viewRevision,0);selection=null;
