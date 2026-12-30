@@ -887,6 +887,28 @@ function renderTemplateSelect() {
   else if (pending && !createInFlight) text = createNotice || 'A draft attempt is waiting for confirmation. Check and open that same draft; this will not start another.';
   note.textContent = text; show(note, Boolean(text));
 }
+// Optional local-only offer display. It is deliberately separate from
+// updateCheckoutTerms and never sets checkout, payment or entitlement state.
+let presentPublicOffer=null;
+function localPublicOfferPanel(){
+  const panel=$('customer-public-offer');
+  return panel&&panel.dataset.localOrigin===location.origin&&/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)?panel:null;
+}
+function renderLocalPublicOffer(){
+  const panel=localPublicOfferPanel();if(!panel)return;
+  const visible=!adminEntry&&!state.features.teamTestCheckoutOnly;
+  show(panel,visible);
+  const values=$('customer-public-offer-values'),status=$('customer-public-offer-status'),refresh=$('customer-public-offer-refresh');
+  const model=visible&&state.features.catalogueConfirmed&&catalogueStatus==='ready'&&presentPublicOffer
+    ?presentPublicOffer(state.features.publicInvitationOffer,globalThis.shubhavelePublicOfferFormatter):{state:'unavailable'};
+  values.replaceChildren();show(values,model.state==='available');
+  status.textContent=model.state==='available'?'Current invitation offer.':catalogueStatus==='loading'?'Checking invitation offer…':'Invitation offer unavailable.';
+  refresh.disabled=catalogueStatus==='loading';
+  if(model.state==='available'){
+    if(model.reference!==null){const reference=element('dd');reference.append(element('s',model.reference));values.append(element('dt','Reference price'),reference);}
+    values.append(element('dt','Selling price'),element('dd',model.selling),element('dt','Hosting'),element('dd',model.term),element('dt','Tax'),element('dd',model.tax));
+  }
+}
 function updateCheckoutTerms(data) {
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.resumeOnly = data?.resumeOnly === true;
@@ -908,6 +930,8 @@ function clearCatalogueCapabilities() {
   state.features.sharedPreviewsEnabled = false;
   state.features.privateWoodlandChapterStudy = false;
   updateCheckoutTerms(null);
+  delete state.features.publicInvitationOffer;
+  renderLocalPublicOffer();
 }
 async function loadCatalogue() {
   if (catalogueStatus === 'loading') return false;
@@ -945,16 +969,29 @@ async function loadCatalogue() {
     knownTeamContext = state.features.teamTestCheckoutOnly;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     updateCheckoutTerms(data); state.features.catalogueConfirmed = true; catalogueStatus = 'ready';
+    if(localPublicOfferPanel()&&!state.features.teamTestCheckoutOnly)state.features.publicInvitationOffer=data.publicInvitationOffer;
   } catch (error) {
     if (!current()) return false;
     clearCatalogueCapabilities(); state.templates = []; catalogueStatus = 'error';
   } finally { clearTimeout(deadline); }
   if (!current()) return false;
   renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
+  renderLocalPublicOffer();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
   return catalogueStatus === 'ready';
+}
+if(localPublicOfferPanel()){
+  // Load the passive staged presenter only for the exact disposable local
+  // build panel. Both the formatter and presenter may arrive in either order;
+  // rerender always uses the latest successfully confirmed catalogue state.
+  window.addEventListener('shubhavele-public-offer-formatter-ready',renderLocalPublicOffer);
+  import('./customer-public-offer.js').then(module=>{
+    presentPublicOffer=module.presentCustomerPublicOffer;renderLocalPublicOffer();
+  }).catch(()=>renderLocalPublicOffer());
+  $('customer-public-offer-refresh').addEventListener('click',()=>void loadCatalogue());
+  renderLocalPublicOffer();
 }
 function invitationListControls() {
   if (!$('invite-list-feedback')) {
