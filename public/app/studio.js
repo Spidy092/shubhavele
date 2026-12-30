@@ -961,7 +961,18 @@ function invitationListControls() {
       if(loaded){const first=[...$('invite-list').querySelectorAll('button[data-id]')].find(b=>!seen.has(b.dataset.id));(first||(!more.hidden?more:$('invite-list-title'))).focus();}
       else if(!more.hidden)more.focus();
     });
-    refresh.addEventListener('click',async()=>{try{await loadInvites();}catch{/* adjacent retry */}});
+    refresh.addEventListener('click',async()=>{
+      const owner=verifiedOwner(),epoch=scopeEpoch,selection=state.choosing,request=inviteListRequest+1;
+      const focused=document.activeElement===refresh;
+      let moved=false,loaded=false;
+      const watchFocus=event=>{if(![refresh,document.body].includes(event.target))moved=true;};
+      document.addEventListener('focusin',watchFocus);
+      try{loaded=await loadInvites();}catch{/* adjacent retry */}
+      finally{document.removeEventListener('focusin',watchFocus);}
+      if(!focused||moved||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![refresh,document.body].includes(document.activeElement))return;
+      const destination=loaded?refresh:inviteListStatus==='error'?retry:null;
+      if(destination?.isConnected&&!destination.hidden&&!destination.disabled)destination.focus();
+    });
     openRetry.addEventListener('click',async()=>{
       const t=inviteOpenState,owner=verifiedOwner(),focused=document.activeElement===openRetry;
       if(!owner||t?.owner!==owner)return;
