@@ -15,7 +15,9 @@ const fail=code=>{throw Object.assign(new Error(code),{code})};
 const stamp=o=>o?.uploaded?.getTime();
 async function identify(listed,object){
  const publicId=listed.key.match(keyPattern)?.[1];
- if(!idPattern.test(publicId||'')||!object?.body)fail('inventory-key-or-object-invalid');
+ // Node Miniflare R2 proxy exposes body as a one-use accessor; do not
+ // claim it before the single text() read. Native object identity is checked below.
+ if(!idPattern.test(publicId||'')||!object||typeof object.text!=='function')fail('inventory-key-or-object-invalid');
  try{
   if(object.key!==listed.key||object.version!==listed.version||object.etag!==listed.etag||
     object.size!==listed.size||stamp(object)!==stamp(listed))fail('inventory-object-changed');
