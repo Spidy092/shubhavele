@@ -1,0 +1,60 @@
+name: SW guest Naadu semantic timing baseline verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'sw/verify-guest-naadu-semantic-timing-baseline-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object src/studio/guest-naadu.js)" = "4dd860340787a041a4af4952bca49f8f5df752f7"
+          test "$(git hash-object src/pages/app/index.astro)" = "f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "11b39107850e47b1b76f49031991f0575ecd19ce"
+          test "$(git hash-object playwright.config.ts)" = "0d5394a7442b01760940aba577f3abc80e46787b"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = "c1806019db2d5ed022b3b8f7ff4cd57f73c4ea1c"
+          test "$(git hash-object tests/guest-naadu-native-timing.spec.ts)" = "094908f98d015347e7ea15ad6d1ca349339efda3"
+          test "$(git hash-object tests/guest-naadu-semantic-timing.browser.mjs)" = "9989d139ef7984834edc50e99cab87efc5dcbd42"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+      - name: Build local ordinary static fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run check && npm run build
+      - name: Verify native guest semantic timing fixture
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4322 --ignore-lock > /tmp/sw-semantic-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null
+          node --test tests/guest-naadu-semantic-timing.browser.mjs
