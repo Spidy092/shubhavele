@@ -1,0 +1,70 @@
+# NEVER MERGE: canonical local fixture bridge only.
+name: Controller C07 local canonical bridge native runner
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-canonical-fixed-bridge-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact product and isolated fixture pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor 'af84505f99646ef7d294a97bfe56e4c578293342' HEAD
+          test "$(git diff --name-only af84505f99646ef7d294a97bfe56e4c578293342 HEAD)" = '.github/workflows/controller-c07-local-canonical-fixed-bridge-verify.yml'
+          test "$(git hash-object workers/application/publication.mjs)" = '5da0661500df1fddaeca4986f5102479884343ec'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/application/payments.mjs)" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object workers/delivery/index.mjs)" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.sql)" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.mjs)" = 'd2a97cc0a587cf1806d7e7707109e6a11bd4f71a'
+          test "$(git hash-object tests/fixtures/hosting-sold-order-carrier.sql)" = '60de610b0fc852b8b71ccf374b14094f4f9b5653'
+          test "$(git hash-object tests/publication-local-calendar-fixed-bridge.workerd.test.mjs)" = '47ab5b26df4fac42a1c0a620f43a5a3004a00cb0'
+          test "$(git hash-object tests/publication-local-calendar-runner-guard.workerd.test.mjs)" = '82c71710703e7b83105ee691381e274832e11ba1'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual prior runner refuses special current object with exact synthetic existing bridge intent
+        run: |
+          git show f8678dcb365f4fb395ddadc17a0658960bf0ec1b:workers/application/publication.mjs > workers/application/publication.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '3d454560cf0926651d37404a75fad0607054c90f'
+          cat >> tests/publication-local-calendar-fixed-bridge.workerd.test.mjs <<'BASELINE'
+          test('disposable exact existing bridge intent prior runner causal refusal',async t=>{
+            const f=await fixture(t),activation=JSON.parse((await f.receipt()).activation_json);
+            // Local synthetic baseline setup only: reconstitute the exact fixed
+            // bridge job to expose current runner read failure, without claiming
+            // an existing product queue. No actual generation authority.
+            await f.DB.prepare("UPDATE publication_jobs SET next_attempt_at=? WHERE invitation_id=? AND generation=1").bind(Date.now()+3600000,f.scope.invitationId).run();
+            await f.DB.prepare("INSERT INTO publication_jobs(invitation_id,generation,request_key,revision_id,kind,expires_at,next_attempt_at,created_at) VALUES (?,2,?,?,'live',?,?,?)").bind(f.scope.invitationId,'calendar-fixed-bridge:'+f.scope.orderId,f.scope.paidRevisionId,activation.expiresAtMs,Date.now()-1,Date.now()).run();
+            const result=await f.run();t.diagnostic('BASELINE_NATIVE_ERROR '+(await f.jobs())[1].last_error);
+            assert.deepEqual(result,{done:1});
+          });
+          BASELINE
+          set +e
+          node --test --test-concurrency=1 --test-name-pattern='disposable exact existing bridge intent' tests/publication-local-calendar-fixed-bridge.workerd.test.mjs > /tmp/calendar-bridge-baseline.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/calendar-bridge-baseline.log
+          test "$status" -ne 0
+          grep -q 'BASELINE_NATIVE_ERROR unrecognized-live-object' /tmp/calendar-bridge-baseline.log
+          git checkout -- workers/application/publication.mjs tests/publication-local-calendar-fixed-bridge.workerd.test.mjs
+          test "$(git hash-object workers/application/publication.mjs)" = '5da0661500df1fddaeca4986f5102479884343ec'
+          test "$(git hash-object tests/publication-local-calendar-fixed-bridge.workerd.test.mjs)" = '47ab5b26df4fac42a1c0a620f43a5a3004a00cb0'
+      - name: Exact current canonical local bridge, race and one necessary guard adjacency
+        run: |
+          node --test --test-concurrency=1 tests/publication-local-calendar-fixed-bridge.workerd.test.mjs
+          node --test --test-concurrency=1 --test-name-pattern='actual local runner holds exact claimed calendar sidecar' tests/publication-local-calendar-runner-guard.workerd.test.mjs
