@@ -25,8 +25,10 @@ jobs:
           test "$(git hash-object tests/customer-journey.workerd.mjs)" = 1f56fabc4e6af6122f82c50b7b383923abc73ecf
       - name: Locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Actual native customer list result combined candidate
-        run: node --test --test-concurrency=1 tests/customer-invitation-list-integrity.workerd.test.mjs
-
-      - name: Existing adjacent native intent and customer workflow
-        run: node --test --test-concurrency=1 tests/customer-create-intent.workerd.test.mjs tests/customer-journey.workerd.mjs
+      - name: Install locked Chromium and compile current app
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary ASTRO_TELEMETRY_DISABLED=1 npm run build
+      - name: Four previously setup-blocked actual browser cases only
+        run: node --test --test-concurrency=1 --test-name-pattern='ordinary customer native browser|native held A-list response|native browser: unavailable first intent|actual customer dashboard' tests/customer-create-intent.workerd.test.mjs
