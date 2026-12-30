@@ -1,0 +1,39 @@
+# NEVER MERGE: initial calendar carrier feasibility, not production.
+name: Controller C07 local initial upload-derived expiry carrier native
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-local-initial-calendar-carrier-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact unchanged shared pure calendar and existing delivery source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor '265a97fb01a24057df4ea2069b56e856e8fbf919' HEAD
+          test "$(git diff --name-only 265a97fb01a24057df4ea2069b56e856e8fbf919 HEAD)" = '.github/workflows/controller-c07-initial-calendar-carrier-verify.yml'
+          test "$(git hash-object workers/application/hosting-calendar-term.mjs)" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
+          test "$(git hash-object workers/delivery/index.mjs)" = '5b157d0d27932e8c76526d709330e6dba495c441'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.mjs)" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object tests/fixtures/hosting-calendar-first-live-rehearsal.sql)" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object tests/hosting-calendar-first-live-rehearsal.workerd.test.mjs)" = 'd7084182a7e7a6518e6e9ba4461c58dee18e7438'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Only new native carrier and fail-closed guest scenarios
+        run: |
+          node --test --test-concurrency=1 tests/hosting-calendar-first-live-rehearsal.workerd.test.mjs
