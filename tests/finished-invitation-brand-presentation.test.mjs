@@ -89,32 +89,36 @@ test('actual static fictional view: direct, opt-in, revised brand and unsupporte
   const ctx=await browser.newContext({reducedMotion:'reduce',javaScriptEnabled:false});
   const requests=[];await ctx.route('**/*',r=>{requests.push(r.request().url());return r.abort()});
   for(const input of [{...base,mode:'direct'},base,{...base,currentBrand:{...fixtureContact,logo_url:'fixture:mark-b'},supportedFinishedExport:false}]){
-    const p=present(input),page=await ctx.newPage();
-    await page.setContent(fixtureHtml(p));
-    assert.equal(await page.getByRole('status').textContent(),p.reviewLabel);
-    const region=page.getByRole('region',{name:'Optional Studio display'});
-    assert.equal(await region.count(),p.brand?1:0);
-    if(p.brand){
-      assert.equal(await region.getByRole('heading').textContent(),p.brand.display_name);
-      assert.ok(await region.getByText('Studio contact: '+p.brand.contact,{exact:true}).isVisible());
-      assert.equal(await region.getByRole('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),64);
-    }else{
-      assert.equal(await page.getByText(fixtureBrand.display_name,{exact:true}).count(),0);
-      assert.equal(await page.getByText('Studio contact: '+fixtureBrand.contact,{exact:true}).count(),0);
-    }
-    assert.ok(await page.getByText('Supplied receipt payee: '+base.suppliedPayee,{exact:true}).isVisible());
-    assert.ok(await page.getByText(p.rawSourcePolicy,{exact:true}).isVisible());
-    assert.ok(await page.getByText(p.exportLabel,{exact:true}).isVisible());
-    assert.equal(await page.getByRole('button').count(),0);
+    const p=present(input);
     for(const width of [320,360,390,768,1440]){
+      const page=await ctx.newPage();
       await page.setViewportSize({width,height:900});
+      await page.setContent(fixtureHtml(p));
+      assert.equal(await page.getByRole('status').textContent(),p.reviewLabel);
+      const region=page.getByRole('region',{name:'Optional Studio display'});
+      assert.equal(await region.count(),p.brand?1:0);
+      if(p.brand){
+        assert.equal(await region.getByRole('heading').textContent(),p.brand.display_name);
+        assert.ok(await region.getByText('Studio contact: '+p.brand.contact,{exact:true}).isVisible());
+        assert.equal(await region.getByRole('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),64);
+      }else{
+        assert.equal(await page.getByText(fixtureBrand.display_name,{exact:true}).count(),0);
+        assert.equal(await page.getByText('Studio contact: '+fixtureBrand.contact,{exact:true}).count(),0);
+      }
+      assert.ok(await page.getByText('Supplied receipt payee: '+base.suppliedPayee,{exact:true}).isVisible());
+      assert.ok(await page.getByText(p.rawSourcePolicy,{exact:true}).isVisible());
+      assert.ok(await page.getByText(p.exportLabel,{exact:true}).isVisible());
+      assert.equal(await page.getByRole('button').count(),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      await page.getByRole('link',{name:'Read summary'}).focus();
-      await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');
-      const focus=await page.getByRole('link',{name:'Read summary'}).evaluate(el=>({active:el===document.activeElement,outline:getComputedStyle(el).outlineStyle,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
-      assert.ok(focus.active&&focus.outline==='solid'&&focus.width>=44&&focus.height>=44);
+      // A fresh document at each width starts its own native Tab order.
+      // Do not Shift+Tab from the only link into browser chrome: returning
+      // from browser chrome is not part of the fixture's page-focus behavior.
+      await page.keyboard.press('Tab');
+      const focus=await page.getByRole('link',{name:'Read summary'}).evaluate(el=>({active:el===document.activeElement,outline:getComputedStyle(el).outlineStyle,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,documentFocus:document.hasFocus(),activeTag:document.activeElement?.tagName}));
+      assert.ok(focus.active&&focus.outline==='solid'&&focus.width>=44&&focus.height>=44,
+        `Native first Tab in ${input.mode} ${p.brand?.logo_url??'unbranded'} at ${width}px: ${JSON.stringify(focus)}`);
+      await page.close();
     }
-    await page.close();
   }
   assert.deepEqual(requests,[]);
  });
