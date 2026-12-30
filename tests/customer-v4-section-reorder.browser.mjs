@@ -78,7 +78,7 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
  assert.ok(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,'Use the existing designated Chromium');
  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
  t.after(()=>browser.close());
- const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',hasTouch:true});
+ const context=await browser.newContext({viewport:{width:publish?1440:320,height:844},reducedMotion:'reduce',hasTouch:true});
  t.after(()=>context.close());
  const errors=[],outside=[],writes=[],unexpected=[];
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
@@ -117,7 +117,29 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
   for(const item of record.draft.sections)assert.deepEqual(item,original.get(item.id));
   return record;
  };
+ const boundary=async(expected,{attempt=false}={})=>{
+  const top=expected[0],bottom=expected.at(-1),first=control(top,'up'),last=control(bottom,'down');
+  const firstMessage='This is the first section. It cannot move up.',lastMessage='This is the last section. It cannot move down.';
+  await expect(first).toBeDisabled();await expect(last).toBeDisabled();
+  await expect(first).toHaveAccessibleDescription(firstMessage);await expect(last).toHaveAccessibleDescription(lastMessage);
+  await expect(row(top).getByText(firstMessage,{exact:true})).toBeVisible();
+  await expect(row(bottom).getByText(lastMessage,{exact:true})).toBeVisible();
+  for(const id of expected.slice(1,-1)){await expect(control(id,'up')).toBeEnabled();await expect(control(id,'down')).toBeEnabled();
+   await expect(control(id,'up')).toHaveAccessibleDescription('');await expect(control(id,'down')).toHaveAccessibleDescription('');}
+  await expect(control(top,'down')).toBeEnabled();await expect(control(bottom,'up')).toBeEnabled();
+  const before=await readDraft(),count=writes.length;
+  if(attempt){
+   for(const disabled of [first,last]){
+    await disabled.scrollIntoViewIfNeeded();const box=await disabled.boundingBox();assert.ok(box);
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+   }
+   await page.waitForTimeout(800);
+   assert.deepEqual(await order(),expected);assert.equal(writes.length,count);
+   assert.deepEqual(await readDraft(),before);const stored=await db.prepare('SELECT draft_version AS version,draft FROM invitations WHERE id=?').bind(blank.id).first();assert.equal(stored.version,before.version);assert.deepEqual(JSON.parse(stored.draft),before.draft);
+  }
+ };
  assert.deepEqual(await order(),['first','move','third','fourth']);
+ await boundary(['first','move','third','fourth'],{attempt:true});
  // A real pointer activation, followed by two repeated keyboard activations.
  await control('move','down').click();
  assert.deepEqual(await order(),['first','third','move','fourth']);
@@ -128,6 +150,7 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
  assert.deepEqual(await order(),['first','third','fourth','move']);
  await expect(status).toHaveText('Section moved to position 4 of 4.');
  await expect(control('move','down')).toBeDisabled();await expect(control('move','up')).toBeFocused();
+ await boundary(['first','third','fourth','move']);
  await page.keyboard.press('Enter');
  assert.deepEqual(await order(),['first','third','move','fourth']);
  await expect(control('move','up')).toBeFocused();
@@ -140,6 +163,7 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
  await page.reload();await expect(rows).toHaveCount(4);assert.deepEqual(await order(),expected);
  await expect(row('move').getByLabel('Show this section')).not.toBeChecked();
  assert.deepEqual(await readDraft(),saved);
+ await boundary(expected,{attempt:true});
  assert.ok(writes.length>0);assert.equal(new Set(saved.draft.sections.map(x=>x.id)).size,4);
  // Parse the actual ordinary private preview markup without navigating or
  // requesting any referenced media; generated V4 targets follow saved order.
@@ -184,12 +208,13 @@ for(const publish of [false,true])test('AT-A05 V4 native section reorder persist
    for(const id of ids)assert.equal(await publicPage.locator('[id="'+id+'"]').count(),1);
    assert.equal(await publicPage.locator('#guest-section-move').count(),0);
    assert.equal(await publicPage.getByText('Fictional Private note',{exact:true}).count(),0);
+   assert.equal(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   };
-  await guestOrder(seed.filter(x=>x.enabled).map(x=>x.id));
+  for(const width of [320,1440]){await publicPage.setViewportSize({width,height:844});await guestOrder(seed.filter(x=>x.enabled).map(x=>x.id));}
   await json(await post(api+'/publish',{idempotencyKey:'native-reorder-parity'},cookie),202);await promote();
   assert.equal((await json(await app.fetch(origin+api+'/publication',{headers:{cookie}}),200)).publicPath,link);
   const next=await guestRead();assert.notEqual(next.etag,originalPublication.etag);
-  await guestOrder(expected.filter(id=>id!=='move'));
+  for(const width of [320,1440]){await publicPage.setViewportSize({width,height:844});await guestOrder(expected.filter(id=>id!=='move'));}
   const stale=await guest.fetch(origin+link,{headers:{'if-none-match':originalPublication.etag}});assert.equal(stale.status,200);assert.equal(stale.headers.get('etag'),next.etag);assert.equal(await stale.text(),next.html);
   assert.deepEqual(await readDraft(),saved);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders').first()).n,1);
