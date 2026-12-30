@@ -1,0 +1,53 @@
+name: Controller four-leaf public sample port verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-public-sample-four-leaf-port-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 12
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact review source
+        run: |
+          test "$(git rev-parse HEAD^)" = 'f69a6290db7dc15f0d9ff7de7994f3b7846f0bd7'
+          test "$(git hash-object tests/public-sample-four-leaf-port.browser.mjs)" = '10bcedc85770b621b421a666ce1ae563b46885c9'
+          git rev-parse HEAD
+          node --version
+      - name: Existing locked dependencies and pinned Chromium
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Current pre-port baseline — four actual routes without cards
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          PUBLIC_SAMPLE_PORT_BASELINE: '1'
+        run: |
+          git checkout '83328aae050e8f775c4c26f0808ae2b3f1ae4569' -- src/templates/deepa-muhurtham/Invitation.astro src/templates/kankotri/Invitation.astro src/templates/bengaluru-in-bloom/Invitation.astro src/templates/thiruvathira/Invitation.astro
+          test "$(git hash-object src/templates/deepa-muhurtham/Invitation.astro)" = '6dfe426bcd91f1f04da7e8729deda6c0fc179a44'
+          test "$(git hash-object src/templates/kankotri/Invitation.astro)" = 'b8bf99aa0fc9ab6d4dd278e05944b9cbabfa1d84'
+          test "$(git hash-object src/templates/bengaluru-in-bloom/Invitation.astro)" = '5b62e9cc9761cff795bca4d55c3c12ccd5e5ece1'
+          test "$(git hash-object src/templates/thiruvathira/Invitation.astro)" = '17e519d028d8eeb7d433996f1cbf447708040206'
+          npm run build
+          CUSTOMER_PUBLIC_TRIAL_DIST="$PWD/dist" node --test --test-concurrency=1 tests/public-sample-four-leaf-port.browser.mjs
+          git checkout HEAD -- src/templates/deepa-muhurtham/Invitation.astro src/templates/kankotri/Invitation.astro src/templates/bengaluru-in-bloom/Invitation.astro src/templates/thiruvathira/Invitation.astro
+          git diff --exit-code HEAD
+      - name: Exact candidate compile and current native matrix
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run check
+          npm run build
+          CUSTOMER_PUBLIC_TRIAL_DIST="$PWD/dist" node --test --test-concurrency=1 tests/public-sample-four-leaf-port.browser.mjs
