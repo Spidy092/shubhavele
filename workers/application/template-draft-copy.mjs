@@ -96,7 +96,10 @@ async function compile(row){
 export async function readTemplateDraftCopyPlan(env,o){
  requireInput(env,o);await enforce(env,o);
  // Missing review-only optional schema must not advertise an actionable plan.
- await stmt(env,'SELECT owner_id,copy_intent_id FROM invitation_design_copy_receipts LIMIT 0').all();
+ try{
+  const probe=await stmt(env,'SELECT owner_id,copy_intent_id FROM invitation_design_copy_receipts LIMIT 0').all();
+  if(probe?.success!==true||!Array.isArray(probe.results)||probe.results.length!==0)fail(503,'design_copy_receipt_unavailable');
+ }catch{fail(503,'design_copy_receipt_unavailable');}
  const row=await currentSource(env,o),plan=await compile(row);
  await enforce(env,o);
  // Recheck current exact raw state after the asynchronous plan digest.
@@ -131,6 +134,10 @@ export async function copyTemplateDraft(env,o){
    FROM invitation_design_copy_receipts WHERE owner_id=? AND copy_intent_id=? AND created_invitation_id=?`,
    newPublicId,plan.draft,o.ownerId,o.copyIntentId,newId),
  ]);
+ // An unconfirmed native batch may have committed. Do not return a
+ // fabricated success or retry the write; only the exact original intent
+ // receipt can resolve it on a later caller retry.
+ if(!Array.isArray(result)||result.length!==2||result.some(r=>r?.success!==true))fail(503,'design_copy_receipt_unavailable');
  if(result[0]?.meta?.changes===1&&result[1]?.meta?.changes===1){
   await enforce(env,o);return {invitationId:newId,version:1,replayed:false};
  }
