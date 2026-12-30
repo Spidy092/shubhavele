@@ -34,4 +34,5 @@ jobs:
           test "$(git hash-object tests/hosting-first-success-rehearsal.workerd.test.mjs)" = 'ca4df9858891493adcef92c6e212a3fadb3c7875'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Actual isolated native first-success R2 and D1 receipt only
-        run: node --test --test-concurrency=1 --test-name-pattern='local final India expiry|local first calendar success: failed initial write' tests/hosting-first-success-rehearsal.workerd.test.mjs
+        run: |
+          node --test --test-concurrency=1 --test-name-pattern='local final India expiry|local first calendar success: failed initial write' tests/hosting-first-success-rehearsal.workerd.test.mjs
