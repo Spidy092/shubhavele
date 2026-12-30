@@ -1,0 +1,39 @@
+name: Verify local Customer public offer app only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-local-customer-offer-app-read-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD^)" = 'a82d8ccdacb5094602a5f17acd6cec92a0a6c79c'
+          test "$(git rev-parse HEAD^^)" = '0ac5ea846cdf6bfd530005a909b5f2fe3e27b721'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-verify-local-customer-offer-app-read.yml'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-app-entry.mjs)" = '34c101070c61c1e54c940cccfc23a24411dc035a'
+          test "$(git hash-object tests/public-invitation-offer-app-entry.workerd.test.mjs)" = 'b90348a15a5b910c9aa0c278f10c804a7379226b'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-journal.mjs)" = 'b0a7f998fc218326eacbf1405822f6c1e9f6b512'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-projection.mjs)" = '3dd16e3ee072f5f64049b4b73971fe794f55e2e7'
+          test "$(git hash-object workers/application/public-invitation-offer-response.mjs)" = 'af60692ef452b6925d0b5422cffcd6e08ad8bb0c'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Native application carrier and existing public journal regressions
+        run: node --test --test-concurrency=1 tests/public-invitation-offer-app-entry.workerd.test.mjs tests/public-invitation-offer-current-read.workerd.test.mjs tests/public-invitation-offer-d1-journal.workerd.test.mjs
