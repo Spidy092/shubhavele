@@ -124,6 +124,26 @@ function start(){
   const flag=(name,value)=>{$(name).disabled=value;};
   function alert(text=''){err.textContent=text;err.hidden=!text;}
   function note(text){if(status.textContent!==text)status.textContent=text;}
+  // Native segmented date/time values can look blank while incomplete.
+  // Preserve the last complete model until the user finishes or clears it.
+  function nativeTimingIssue(scope=root){
+    let first=null;
+    for(const input of scope.querySelectorAll('input[type="date"],input[type="time"]')){
+      if(input.validity.badInput){
+        input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','guest-error');first??=input;
+      }else if(input.getAttribute('aria-describedby')==='guest-error'){
+        input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+      }
+    }
+    return first;
+  }
+  function holdIncompleteTiming({focus=false,scope=root}={}){
+    const input=nativeTimingIssue(scope);
+    if(!input)return false;
+    unsaved=true;hidePreview();note(storage?'Latest changes not saved':'Preview only · Not saved. '+temporaryDraftWarning);
+    alert('Enter a complete valid date or time, or clear the field.');
+    controls();if(focus)revealFocus(input);return true;
+  }
   const read=()=>{
     const raw=storage.getItem(key);if(raw===null)return null;
     if(raw.length>65536)fail('bad_storage');
@@ -168,7 +188,11 @@ function start(){
     const label=element('label',caption), box=element(multi?'textarea':'input');
     if(!multi)box.type=type;
     if(type==='text')box.maxLength=limit;box.value=value;box.autocomplete='off';if(multi)box.rows=2;
-    box.addEventListener('input',()=>{if(!locked){onChange(box.value);save();}});label.append(box);return label;
+    const timing=type==='date'||type==='time';
+    const changed=()=>{if(locked)return;if(timing&&box.validity.badInput){save();return;}onChange(box.value);save();};
+    box.addEventListener('input',changed);
+    if(timing)box.addEventListener('keyup',()=>{if(box.value===''&&(box.validity.badInput||box.getAttribute('aria-invalid')==='true'))changed();});
+    label.append(box);return label;
   }
   const undoSection=$('guest-undo-section'), sectionStatus=$('guest-section-status');
   let removed=null;
@@ -235,7 +259,7 @@ function start(){
       const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
       const action=(label,disabled,change)=>{
         const b=element('button',label);b.type='button';b.className='studio-button';b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);
-        b.addEventListener('click',()=>{if(!locked){const j=change();renderCeremonies();save();(ceremonies.children[j]?.querySelector('input')||addCeremony).focus();}});
+        b.addEventListener('click',()=>{if(!locked&&!holdIncompleteTiming({focus:true,scope:ceremonies})){const j=change();renderCeremonies();save();(ceremonies.children[j]?.querySelector('input')||addCeremony).focus();}});
         actions.append(b);
       };
       const move=step=>{const j=i+step;[draft.ceremonies[i],draft.ceremonies[j]]=[draft.ceremonies[j],draft.ceremonies[i]];return j;};
@@ -246,7 +270,7 @@ function start(){
     addCeremony.disabled=draft.ceremonies.length>=MAX_CEREMONIES;
   }
   addCeremony.addEventListener('click',()=>{
-    if(locked||draft.ceremonies.length>=MAX_CEREMONIES)return;
+    if(locked||draft.ceremonies.length>=MAX_CEREMONIES||holdIncompleteTiming({focus:true,scope:ceremonies}))return;
     draft.ceremonies.push({id:crypto.randomUUID(),enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
     renderCeremonies();save();ceremonies.lastElementChild?.querySelector('input')?.focus();
   });
@@ -254,7 +278,7 @@ function start(){
   function fill(){
     removed=null;
     for(const name of fields)form.elements.namedItem(name).value=draft[name];
-    renderSections();renderCeremonies();hidePreview();
+    renderSections();renderCeremonies();nativeTimingIssue();hidePreview();
   }
   function hydrate(){
     if(storage){
@@ -266,6 +290,7 @@ function start(){
   }
   function save(){
     hidePreview();
+    if(holdIncompleteTiming())return;
     if(!storage){unsaved=true;note('Preview only · Not saved. '+temporaryDraftWarning);controls();return;}
     const captured=structuredClone(draft);
     sequence=sequence.then(async()=>{
@@ -277,6 +302,8 @@ function start(){
           const next={schema:1,id:previous?.id||crypto.randomUUID(),version:(previous?.version||0)+1,draft:data,pending:null};
           put(next);return next;
         });
+        // This completed transaction is only a receipt for its captured draft.
+        if(holdIncompleteTiming())return;
         unsaved=false;note('Saved on this device');alert();
       }catch(e){
         unsaved=true;conflict=e.message==='concurrent';note('Latest changes not saved');
@@ -289,13 +316,23 @@ function start(){
       controls();
     });
   }
-  form.addEventListener('input',e=>{const name=e.target.name;if(!locked&&fields.includes(name)){draft[name]=e.target.value;save();}});
+  function formChange(e){
+    const input=e.target,name=input.name;
+    if(locked||!fields.includes(name))return;
+    if((name==='eventDate'||name==='eventTime')&&input.validity.badInput){save();return;}
+    draft[name]=input.value;save();
+  }
+  form.addEventListener('input',formChange);
+  form.addEventListener('keyup',e=>{
+    const input=e.target;
+    if((input.name==='eventDate'||input.name==='eventTime')&&input.value===''&&(input.validity.badInput||input.getAttribute('aria-invalid')==='true'))formChange(e);
+  });
   add.addEventListener('click',()=>{
     if(locked||draft.sections.length>=32)return;
     draft.sections.push({type:'text',id:crypto.randomUUID(),enabled:true,title:'',text:''});renderSections();save();list.lastChild?.querySelector('input')?.focus();
   });
   form.addEventListener('submit',e=>{
-    e.preventDefault();if(submit.disabled)return;
+    e.preventDefault();if(submit.disabled||holdIncompleteTiming({focus:true}))return;
     try{frame.srcdoc=renderInvitationHtml(clean(draft),{preview:true,requireTitle:false});frame.hidden=false;previewControls.hidden=false;$('guest-preview-empty').hidden=true;if(!unsaved)alert();revealFocus(previewHeading);}
     catch{alert('Check your event details before opening the preview.');}
   });
