@@ -95,6 +95,9 @@ export async function readOwnerRsvpAggregate(request,env,{siteId,eventId,resolve
   if(!sameScope(nextScope,current))return unavailable();
   const decision=await readDisclosurePolicy({...policyInput,candidate});
   if(!allowed(decision,current,eventId,version)||!samePolicy(decision,initialPolicy))return unavailable();
+  // Recheck the same current publication after the final disclosure decision.
+  // The following D1 read remains the final session/count fence; these stores are not atomic.
+  if(!sameScope(await resolveCurrentPublication({request,env,siteId,actor}),current))return unavailable();
   const final=await readCounts(env,current,actor,eventId);
   if(!validCounts(final,version)||!countsEqual(first,final))return unavailable();
   return {state:'available',eventId,eventVersion:version,counts:candidate,visits:'off'};
