@@ -1,0 +1,37 @@
+name: NEVER MERGE exact current AT-A03 native verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-at-a03-current-local-verification.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin current source and exact historical fixture
+        run: |
+          test "$(git hash-object public/app/studio.js)" = 889447efeeb0b2a7c42eee73e6102a8c87c11ee6
+          test "$(git hash-object src/pages/app/index.astro)" = f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c
+          test "$(git hash-object workers/application/index.mjs)" = 9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8
+          test "$(git hash-object workers/delivery/index.mjs)" = 5b157d0d27932e8c76526d709330e6dba495c441
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object workers/shared/invitations.mjs)" = 11b39107850e47b1b76f49031991f0575ecd19ce
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = 7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7
+          test "$(git hash-object tests/customer-native-v4-cover-content-republish.browser.mjs)" = 6f65556714e4e30fd32be0794f2181fedb876061
+      - name: Locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Compile exact current apex app
+        run: SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Actual current isolated native scenario
+        run: node --test --test-concurrency=1 tests/customer-native-v4-cover-content-republish.browser.mjs
