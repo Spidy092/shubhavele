@@ -22,16 +22,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 3
+          fetch-depth: 5
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Exact source and fixture pins
         run: |
-          test "$(git rev-parse HEAD^)" = 'dd3d25870cffa5ed7786d04023ece5d15c2eb94b'
-          test "$(git rev-parse HEAD^^^)" = '19367c3e68c305159dca156afffa13ecf537b4fd'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-current-saved-date-verify.yml'
+          test "$(git rev-parse HEAD^^)" = 'dd3d25870cffa5ed7786d04023ece5d15c2eb94b'
+          test "$(git rev-parse HEAD^^^^)" = '19367c3e68c305159dca156afffa13ecf537b4fd'
+          test "$(git diff --name-only HEAD^^ HEAD)" = '.github/workflows/controller-current-saved-date-verify.yml'
           test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
           test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
           test "$(git hash-object src/pages/app/index.astro)" = '5100c4b94f002e346d30b82ac8b622d342a31861'
