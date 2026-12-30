@@ -147,14 +147,16 @@ test('native customer pointer Add and same-tab deletion recovery preserve exact 
  // The current ordinary catalogue also requests its existing decorative
  // metadata. Allow only exact inventoried local paths, all blocked before
  // retrieval above (no actual user media, outside origin or API write).
- const decoration=new Set(['/brand/brand-symbol.webp','/brand/logo-transparent.webp','/brand/favicon-32.png']);
+ const decoration=new Set(['/brand/brand-symbol.webp']);
  const catalogue=path.resolve(root,'src/templates');
  for(const entry of await readdir(catalogue,{withFileTypes:true})){
   if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews'||entry.name==='review')continue;
   const demo=JSON.parse(await readFile(path.resolve(catalogue,entry.name,'demo.json'),'utf8'));
   assert.equal(demo.id,entry.name);assert.match(demo.art.src,/^\/art\/[a-z0-9-]+\.webp$/);decoration.add(demo.art.src);
  }
- assert.ok(outside.every(x=>[...decoration].some(p=>x==='GET '+origin+p)),JSON.stringify(outside));
+ const observed=new Set(["/art/baby-shower.webp","/art/bengaluru-in-bloom.webp","/art/birthday.webp","/art/blush-minimal.webp","/art/chandni-mahal-3d.webp","/art/cinematic-night.webp","/art/classic-ivory.webp","/art/deepa-muhurtham.webp","/art/deepotsav.webp","/art/emerald-arch.webp","/art/housewarming.webp","/art/ivory-editorial.webp","/art/kalyanam.webp","/art/kankotri-couple.webp","/art/lotus-lights.webp","/art/mallige-morning.webp","/art/marigold-courtyard.webp","/art/midnight-groove.webp","/art/naadu.webp","/art/panna.webp","/art/peacock-hall-3d.webp","/art/petal-post.webp","/art/rajdwar.webp","/art/royal-nikah-emerald.webp","/art/sealed-in-gold.webp","/art/silk-and-kolam.webp","/art/temple-doors.webp","/art/thiruvathira-couple.webp","/art/wedding.webp","/brand/brand-symbol.webp"]);
+ assert.ok([...observed].every(p=>decoration.has(p)),'All known blocked paths match actual current catalogue metadata');
+ assert.ok(outside.every(x=>[...observed].some(p=>x==='GET '+origin+p)),JSON.stringify(outside));
  t.diagnostic(`Native section writes=${writes.length}; confirmed versions ${seed.version} to ${lastVersion}; exact restoration and independent edit survived reload.`);
  await ctx.close();
 });
