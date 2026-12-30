@@ -1,0 +1,37 @@
+# NEVER MERGE. Independent exact candidate offline fixture, no provider or production.
+name: Controller support receipt native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-native-support-receipt-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact candidate and one workflow-only overlay
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = '32e8733699c82d77e326c9d5da8be1ecf43fe33d'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-native-support-receipt-verification.yml'
+          test "$(git hash-object workers/application/native-workbench.mjs)" = '797e500bcb6b3521126ef46df75b587753b576be'
+          test "$(git hash-object tests/native-workbench.integration.test.mjs)" = '355fdf1ee0cb6a730cfcd1b3856d47827782ab39'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Exact native Workerd D1 and existing full browser suite
+        run: node --test --test-concurrency=1 tests/native-workbench.integration.test.mjs
