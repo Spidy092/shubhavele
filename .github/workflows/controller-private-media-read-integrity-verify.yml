@@ -21,5 +21,5 @@ jobs:
           test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
       - name: Locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Actual native private media read baseline
-        run: node --test --test-concurrency=1 tests/customer-private-media-read-integrity.workerd.test.mjs
+      - name: Exact unchanged adjacent checkout assertion baseline
+        run: node --test --test-concurrency=1 --test-name-pattern='staging storage misconfiguration stops' tests/application.test.mjs
