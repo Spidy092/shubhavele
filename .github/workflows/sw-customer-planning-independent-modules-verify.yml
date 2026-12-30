@@ -1,0 +1,58 @@
+name: SW independent Customer planning modules native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-planning-independent-modules-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object tests/customer-planning-independent-modules.browser.mjs)" = "7da24ef20c64667c01115d461c33a2cf6d69fd8a"
+          test "$(git hash-object tests/customer-planning-native.browser.mjs)" = "0f0d97fbf0cb1df6689bbfc9dc87e1c6a2df4811"
+          test "$(git hash-object workers/application/index.mjs)" = "fe1ccc0d61c797f852549825205c352884bea6f0"
+          test "$(git hash-object workers/application/customer-planning.mjs)" = "faa42ce87e855dd1ddbed8b11a91ce3da3247bec"
+          test "$(git hash-object workers/application/customer-settings-local-entry.mjs)" = "8a088c64d219becc86bd806f6de611b849f4690f"
+          test "$(git hash-object workers/operator-access/settings/customer-publication.mjs)" = "3ef25a8e8591a729c3ddc069e3929607e6b9ade4"
+          test "$(git hash-object workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
+          test "$(git hash-object workers/application/optional-migrations/customer-planning/0001.sql)" = "4b3c082ccc8d6b6db432ed90289c050096b14a33"
+          test "$(git hash-object public/app/customer-planning.js)" = "64d435125f7b8dacea99dfffa7d1d547614f0267"
+          test "$(git hash-object public/app/studio.js)" = "96bec412be5375b12442c0e011708e6ad7e328d8"
+          test "$(git hash-object src/pages/app/index.astro)" = "d92b6a29c071202ec3303ce774a3c5ec1cb4cad9"
+          test "$(git hash-object public/app/studio.css)" = "c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5"
+          test "$(git hash-object workers/shared/invitations.mjs)" = "5792b5e2e8db2316b62adc6275d9f4f37c23643d"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          git rev-parse HEAD
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+      - name: Build actual ordinary local fixture
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run check && npm run build
+      - name: Independent native Customer planning module retention (no deploy)
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 tests/customer-planning-independent-modules.browser.mjs
