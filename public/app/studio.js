@@ -1537,6 +1537,21 @@ window.addEventListener('online', () => {
   if (inv?.retryOwner && inv.retryOwner === state.user?.id && state.user.emailVerified &&
       state.dirty && !state.flight && !state.saveConflict) void flushDraft();
 });
+// A successful HTTP status and next version alone do not acknowledge an
+// ordinary Save. The existing Worker returns complete canonical content,
+// preserving row identities/order while normalizing text and media fields.
+function ordinarySaveReceiptMatches(draft,sent) {
+  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const strings=(value,keys)=>object(value)&&keys.every(key=>typeof value[key]==='string');
+  const sameRows=(rows,original,check)=>Array.isArray(rows)&&Array.isArray(original)&&rows.length===original.length&&rows.every((row,index)=>check(row,original[index]));
+  if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId)return false;
+  if(!sameRows(draft.sections,sent.sections,(row,old)=>
+    strings(row,['id','type','title','text','imageAssetId','imageAlt'])&&typeof row.enabled==='boolean'&&
+    row.id===old.id&&row.type===old.type&&
+    sameRows(row.images,old.images??[],(photo,prior)=>strings(photo,['assetId','alt'])&&photo.assetId===prior.assetId)))return false;
+  return draft.templateId!=='naadu'||sameRows(draft.ceremonies,sent.ceremonies??[],(row,old)=>
+    strings(row,['id','title','date','time','timeZone','venue'])&&typeof row.enabled==='boolean'&&row.id===old.id);
+}
 async function flushDraft() {
   clearTimeout(state.timer);
   if (!state.inv) return true;
@@ -1576,6 +1591,7 @@ async function flushDraft() {
         updated = current;
       }
       if (updated?.id !== inv.id || !Number.isSafeInteger(updated.version) || updated.version !== inv.version + 1) throw new ApiError(502, {});
+      if (!formalCandidate(inv) && !ordinarySaveReceiptMatches(updated.draft,sent)) throw new ApiError(502, {});
       if (state.inv !== inv) return true;
       inv.version = Number(updated.version);
       // A segmented date/time can be incomplete without changing the
