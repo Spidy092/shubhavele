@@ -145,10 +145,18 @@ export function createOperatorAccessWorker({ nowFn = () => Date.now() } = {}) {
           await audit(env.DB, 'authorize_deny', subject, null, 'audit.read', 'audit_access_denied', now);
           return json({ error: 'operator_access_required' }, 403);
         }
-        const rows = await env.DB
-          .prepare('SELECT id, event_type, actor_subject, target_subject, action, reason, recorded_at FROM operator_audit_log ORDER BY id DESC LIMIT 100')
-          .all();
-        return json({ events: rows.results }, 200);
+        try {
+          const rows = await env.DB
+            .prepare('SELECT id, event_type, actor_subject, target_subject, action, reason, recorded_at FROM operator_audit_log ORDER BY id DESC LIMIT 100')
+            .all();
+          // A failed or missing read is not an observed empty audit history.
+          if (rows?.success !== true || !Array.isArray(rows.results)) {
+            return json({ error: 'operator_audit_unavailable' }, 503);
+          }
+          return json({ events: rows.results }, 200);
+        } catch {
+          return json({ error: 'operator_audit_unavailable' }, 503);
+        }
       }
 
       if (request.method === 'POST' && url.pathname === '/revoke') {
