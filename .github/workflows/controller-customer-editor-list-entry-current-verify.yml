@@ -1,0 +1,41 @@
+# NEVER MERGE. Exact current editor list entry action candidate, disposable native owner and text only.
+name: Controller current editor list entry actions native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-editor-list-entry-actions-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current native candidate and fixture
+        run: |
+          test "$(git rev-parse HEAD^)" = 'e6ad2494861af7e95c705c13b710f47c45d20718'
+          test "$(git rev-parse HEAD~3)" = '3e5e11805882880dbfc3341ddad70be2ea6bdabd'
+          test "$(git hash-object src/pages/app/index.astro)" = 'b76b41ef3c4df8b1a34a34b965f1ca6991cf78ee'
+          test "$(git hash-object public/app/studio.js)" = '08fdfe8bc64359a620a24cebf09716d64bccccb5'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object tests/customer-editor-list-entry-actions.browser.mjs)" = 'b5610ae40aae36a265e21c25d7c8e28a7cc14e2b'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "LOCAL_CHROMIUM=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run check
+      - run: npm run build
+      - name: Actual native editor action candidate
+        run: node --test --test-concurrency=1 tests/customer-editor-list-entry-actions.browser.mjs
