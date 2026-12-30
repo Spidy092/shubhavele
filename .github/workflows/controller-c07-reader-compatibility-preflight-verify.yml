@@ -35,6 +35,9 @@ jobs:
           test "$(git hash-object tests/calendar-reader-compatibility-preflight.workerd.test.mjs)" = '74c66990e88b40912011373e20a615a9a41357db'
           test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Local synthetic diagnostic only, preserve original production candidate pins
+        run: |
+          node --input-type=module -e "import fs from 'node:fs';const p='tests/fixtures/calendar-reader-compatibility-preflight.mjs',s=fs.readFileSync(p,'utf8'),old=\"catch(error){return unavailable(error.code||'inventory-unavailable');}\",next=\"catch(error){console.error('LOCAL INVENTORY DIAGNOSTIC',error.stack);return unavailable(error.code||'inventory-unavailable');}\";if(s.split(old).length!==2)throw Error('not unique');fs.writeFileSync(p,s.replace(old,next));"
       - name: Only new native carrier and fail-closed guest scenarios
         run: |
           node --test --test-concurrency=1 tests/calendar-reader-compatibility-preflight.workerd.test.mjs
