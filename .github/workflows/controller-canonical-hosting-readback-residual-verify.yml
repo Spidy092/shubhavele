@@ -1,0 +1,41 @@
+# NEVER MERGE. Current ordinary fictional readback fixture.
+name: Controller canonical hosting residual native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-current-canonical-hosting-residual-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact residual corrected candidate pins
+        run: |
+          test "$(git rev-parse HEAD^)" = 'cd48cddb9a5b1165fb61c39383c35b028f9d1a33'
+          test "$(git hash-object public/app/studio.js)" = '57b1dc48579479bc3af8beff963f1730490fdc72'
+          test "$(git hash-object tests/customer-hosting-canonical-readback.browser.mjs)" = 'ca393e28935888c44d07e2162bb941fac0bf35ca'
+          test "$(git hash-object public/app/customer-hosting-presentation.js)" = '975f5a5607ef99d3cd1ded260d4cf3c4b32d9ae3'
+          test "$(git hash-object tests/customer-hosting-presentation.test.mjs)" = 'fb14b5d3ef6f4e695c24557a90adeea50f68a112'
+          test "$(git hash-object tests/customer-publication-status-readback.browser.mjs)" = '782c51d081d6c7970cdc4ec1f29df2c9c05186ec'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-hosting-presentation.test.mjs
+      - run: node --test --test-concurrency=1 --test-name-pattern='Malformed pending readback stays withheld' tests/customer-hosting-canonical-readback.browser.mjs
+      - run: node --test --test-concurrency=1 tests/customer-publication-status-readback.browser.mjs
