@@ -1,0 +1,36 @@
+# NEVER MERGE. Current ordinary fictional readback fixture.
+name: Controller canonical hosting readback native only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-canonical-hosting-readback-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact current causal baseline pins
+        run: |
+          test "$(git rev-parse HEAD~2)" = '0ac5ea846cdf6bfd530005a909b5f2fe3e27b721'
+          test "$(git hash-object public/app/studio.js)" = '746db57f749ee973e548c2729cf17346d7732268'
+          test "$(git hash-object tests/customer-hosting-canonical-readback.browser.mjs)" = '87aa15cbffd945ac23b5523659312348b4d18018'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Pin installed Chromium
+        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-hosting-canonical-readback.browser.mjs
