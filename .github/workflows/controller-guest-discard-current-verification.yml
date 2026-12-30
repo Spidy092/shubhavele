@@ -1,0 +1,70 @@
+name: Controller guest discard native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-guest-discard-current-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact current candidate source and baseline
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'da387cb02c02768fb769f431bbf9cf0f4942fa62'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-guest-discard-current-verification.yml'
+          test "$(git hash-object src/studio/guest-naadu.js)" = '2ae611e83d809afe3a331e4086b0f2cd59931e79'
+          test "$(git hash-object tests/guest-naadu-discard-race.spec.ts)" = 'ddc9349cf896f3d39544ad05c104384ae1ff59bd'
+          test "$(git rev-parse 92d419c2a34b012c81dd6cf701829c5ee77e41f9:src/studio/guest-naadu.js)" = 'e6b40e8eacfdcdf312a9a0a6197d3df3b33f87f7'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Locked dependencies and browser
+        id: deps
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          node --check src/studio/guest-naadu.js
+      - name: Candidate complete type check
+        run: npm run check
+      - name: Reproduce current old source race with actual native Web Lock
+        if: always() && steps.deps.outcome == 'success'
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          cp src/studio/guest-naadu.js /tmp/exact-candidate-guest-naadu.js
+          trap 'cp /tmp/exact-candidate-guest-naadu.js src/studio/guest-naadu.js' EXIT
+          git show 92d419c2a34b012c81dd6cf701829c5ee77e41f9:src/studio/guest-naadu.js > src/studio/guest-naadu.js
+          npm run build
+          set +e
+          npx --no-install playwright test tests/guest-naadu-discard-race.spec.ts --workers=1 --grep 'confirmed local discard locks editing' > /tmp/guest-discard-baseline.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/guest-discard-baseline.log
+          test "$rc" -ne 0
+          grep -F 'toBeDisabled' /tmp/guest-discard-baseline.log
+      - name: Current exact candidate full build and native discard regressions
+        if: always() && steps.deps.outcome == 'success'
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          test "$(git hash-object src/studio/guest-naadu.js)" = '2ae611e83d809afe3a331e4086b0f2cd59931e79'
+          npm run build
+          npx --no-install playwright test tests/guest-naadu-discard-race.spec.ts --workers=1
+      - name: Adjacent current guest journey isolated native regression
+        if: always() && steps.deps.outcome == 'success'
+        run: |
+          test "$(git hash-object src/studio/guest-naadu.js)" = '2ae611e83d809afe3a331e4086b0f2cd59931e79'
+          npx --no-install playwright test tests/guest-naadu.spec.ts --workers=1
