@@ -635,6 +635,7 @@ async function loadSession(resolved, refreshCatalogue = false) {
   show($('sign-out'), Boolean(state.user));
   show($('auth'), !state.user && (!guestNaadu || oauthError));
   show($('workspace'), Boolean(state.user?.emailVerified));
+  renderLocalPublicOffer();
   guestSession();
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
@@ -896,7 +897,7 @@ function localPublicOfferPanel(){
 }
 function renderLocalPublicOffer(){
   const panel=localPublicOfferPanel();if(!panel)return;
-  const visible=!adminEntry&&!state.features.teamTestCheckoutOnly;
+  const visible=state.user?.emailVerified===true&&!adminEntry&&!state.features.teamTestCheckoutOnly;
   show(panel,visible);
   const values=$('customer-public-offer-values'),status=$('customer-public-offer-status'),refresh=$('customer-public-offer-refresh');
   const model=visible&&state.features.catalogueConfirmed&&catalogueStatus==='ready'&&presentPublicOffer
