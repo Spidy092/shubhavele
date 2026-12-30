@@ -25,6 +25,34 @@ const MAX_SECTIONS = 32;
 export const MAX_CEREMONIES = 32;
 const MAX_SECTION_IMAGES = 12;
 const MAX_ASSETS = 48;
+// Existing ordinary field limits, shared by canonical validation and the
+// descriptive V1 editor capability. This does not approve any new field.
+const NORMAL_FIELD_LIMITS = Object.freeze({
+  title:160, description:1400, celebrants:180, eventDate:10, eventTime:5,
+  venue:260, address:720, mapUrl:2048, coverImageAlt:240,
+});
+const SECTION_FIELD_LIMITS = Object.freeze({title:160,text:1500,imageAlt:240});
+const CEREMONY_FIELD_LIMITS = Object.freeze({
+  title:160,date:NORMAL_FIELD_LIMITS.eventDate,time:NORMAL_FIELD_LIMITS.eventTime,timeZone:64,venue:260,
+});
+export const ORDINARY_NAADU_V1_CAPABILITY = Object.freeze({
+  templateId:"naadu",
+  pins:Object.freeze({schema:1,template:1,renderer:1}),
+  fieldLimits:NORMAL_FIELD_LIMITS,
+  sectionTypes:SECTION_TYPES,
+  sectionLimit:MAX_SECTIONS,
+  sectionFieldLimits:SECTION_FIELD_LIMITS,
+  ceremonyLimit:MAX_CEREMONIES,
+  ceremonyFieldLimits:CEREMONY_FIELD_LIMITS,
+});
+// A caller supplies the actual server-resolved retained pin, not a client
+// preference. All other templates/versions keep their previous contract.
+export function ordinaryNaaduV1Capability(templateId, pins) {
+  const expected=ORDINARY_NAADU_V1_CAPABILITY.pins;
+  return templateId==="naadu" && pins && Object.keys(pins).sort().join(",")==="renderer,schema,template"
+    && pins.schema===expected.schema && pins.template===expected.template && pins.renderer===expected.renderer
+    ? ORDINARY_NAADU_V1_CAPABILITY : null;
+}
 const ASSET_ID = /^[A-Za-z0-9_-]{8,128}$/;
 const SECTION_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const NO_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
@@ -51,21 +79,21 @@ function asset(value, field) {
 }
 
 function mapAddress(value) {
-  const input = string(value, "mapUrl", 2048);
+  const input = string(value, "mapUrl", NORMAL_FIELD_LIMITS.mapUrl);
   if (!input) return "";
   let url;
   if (/[\s\\]/u.test(input) || !/^https:\/\//i.test(input)) {
     throw new TypeError("mapUrl must be an absolute HTTPS URL");
   }
   try { url = new URL(input); } catch { throw new TypeError("mapUrl must be an absolute HTTPS URL"); }
-  if (url.protocol !== "https:" || url.username || url.password || url.href.length > 2048) {
+  if (url.protocol !== "https:" || url.username || url.password || url.href.length > NORMAL_FIELD_LIMITS.mapUrl) {
     throw new TypeError("mapUrl must be an absolute HTTPS URL without credentials");
   }
   return url.href;
 }
 
 function dateOnly(value) {
-  const input = string(value, "eventDate", 10);
+  const input = string(value, "eventDate", NORMAL_FIELD_LIMITS.eventDate);
   if (!input) return "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input) || input.startsWith("0000-")
       || !Number.isFinite(Date.parse(input))
@@ -76,7 +104,7 @@ function dateOnly(value) {
 }
 
 function timeOnly(value) {
-  const input = string(value, "eventTime", 5);
+  const input = string(value, "eventTime", NORMAL_FIELD_LIMITS.eventTime);
   if (input && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input)) {
     throw new TypeError("eventTime must be a valid time in HH:mm format");
   }
@@ -108,14 +136,14 @@ function normalizeSections(input) {
       const image = object(entry, "Image");
       const assetId = asset(image.assetId, "image.assetId");
       if (!assetId) throw new TypeError("image.assetId is required");
-      return { assetId, alt: string(image.alt, "image.alt", 240) };
+      return { assetId, alt: string(image.alt, "image.alt", SECTION_FIELD_LIMITS.imageAlt) };
     });
     return {
       id, type, enabled: row.enabled ?? true,
-      title: string(row.title, "section.title", 160),
-      text: string(row.text, "section.text", 1500),
+      title: string(row.title, "section.title", SECTION_FIELD_LIMITS.title),
+      text: string(row.text, "section.text", SECTION_FIELD_LIMITS.text),
       imageAssetId: asset(row.imageAssetId, "section.imageAssetId"),
-      imageAlt: string(row.imageAlt, "section.imageAlt", 240),
+      imageAlt: string(row.imageAlt, "section.imageAlt", SECTION_FIELD_LIMITS.imageAlt),
       images,
     };
   });
@@ -131,14 +159,14 @@ function normalizeCeremonies(input, templateId) {
     if (!SECTION_ID.test(id) || ids.has(id)) throw new TypeError("Each ceremony needs a distinct valid ID");
     ids.add(id);
     if (typeof row.enabled !== "boolean") throw new TypeError("ceremony.enabled must be explicit");
-    const date = dateOnly(row.date), time = timeOnly(row.time), timeZone = string(row.timeZone, "ceremony.timeZone", 64);
+    const date = dateOnly(row.date), time = timeOnly(row.time), timeZone = string(row.timeZone, "ceremony.timeZone", CEREMONY_FIELD_LIMITS.timeZone);
     if (time && (!date || !timeZone)) throw new TypeError("A ceremony time needs its date and time zone");
     if (timeZone) {
       if (!/^(?:UTC|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/.test(timeZone)) throw new TypeError("Choose a supported named ceremony time zone");
       try { new Intl.DateTimeFormat("en", { timeZone }); }
       catch { throw new TypeError("Choose a supported named ceremony time zone"); }
     }
-    return {id, enabled: row.enabled, title: string(row.title, "ceremony.title", 160), date, time, timeZone, venue: string(row.venue, "ceremony.venue", 260)};
+    return {id, enabled: row.enabled, title: string(row.title, "ceremony.title", CEREMONY_FIELD_LIMITS.title), date, time, timeZone, venue: string(row.venue, "ceremony.venue", CEREMONY_FIELD_LIMITS.venue)};
   });
 }
 
@@ -149,20 +177,20 @@ export function normalizeInvitation(input, options = {}) {
   if (options.templateId != null && value.templateId != null && value.templateId !== templateId) {
     throw new TypeError("Invitation template does not match this draft");
   }
-  const title = string(value.title, "title", 160);
+  const title = string(value.title, "title", NORMAL_FIELD_LIMITS.title);
   if (options.requireTitle && !title) throw new TypeError("Invitation title is required");
   const normalized = {
     templateId,
     title,
-    description: string(value.description, "description", 1400),
-    celebrants: string(value.celebrants, "celebrants", 180),
+    description: string(value.description, "description", NORMAL_FIELD_LIMITS.description),
+    celebrants: string(value.celebrants, "celebrants", NORMAL_FIELD_LIMITS.celebrants),
     eventDate: dateOnly(value.eventDate),
     eventTime: timeOnly(value.eventTime),
-    venue: string(value.venue, "venue", 260),
-    address: string(value.address, "address", 720),
+    venue: string(value.venue, "venue", NORMAL_FIELD_LIMITS.venue),
+    address: string(value.address, "address", NORMAL_FIELD_LIMITS.address),
     mapUrl: mapAddress(value.mapUrl),
     coverImageAssetId: asset(value.coverImageAssetId, "coverImageAssetId"),
-    coverImageAlt: string(value.coverImageAlt, "coverImageAlt", 240),
+    coverImageAlt: string(value.coverImageAlt, "coverImageAlt", NORMAL_FIELD_LIMITS.coverImageAlt),
     sections: normalizeSections(value.sections),
   };
   const ceremonies = normalizeCeremonies(value.ceremonies, templateId);
