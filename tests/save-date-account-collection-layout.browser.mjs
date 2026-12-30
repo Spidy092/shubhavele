@@ -98,7 +98,7 @@ test('actual native owned Saved Cards precede design choices with readable respo
  const decoration=new Set(['/brand/logo-transparent.webp','/brand/brand-symbol.webp']);
  const catalogue=resolve(root,'src/templates');
  for(const entry of await readdir(catalogue,{withFileTypes:true})){
-  if(!entry.isDirectory()||entry.name==='shared')continue;
+  if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews')continue; // previews is a nested bespoke tree, not a catalogue demo folder.
   const demo=JSON.parse(await readFile(resolve(catalogue,entry.name,'demo.json'),'utf8'));
   assert.equal(demo.id,entry.name);assert.match(demo.art.src,/^\/art\/[a-z0-9-]+\.webp$/);decoration.add(demo.art.src);
  }
