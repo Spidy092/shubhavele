@@ -57,6 +57,10 @@ if(typeof document!=='undefined'){
           raw===''?null:field.type==='number'?Number(raw):raw;
       }
       if(value.enabled===false)for(const key of Object.keys(value))if(key!=='enabled')delete value[key];
+      // Disabling the focused button during an asynchronous save can move
+      // keyboard focus to the document. Reclaim it only if the user has not
+      // moved to another control and the Save action becomes available again.
+      const restoreSaveFocus=document.activeElement===button;
       busy=true;
       button.disabled=true;
       const fields=form.querySelector('fieldset');
@@ -91,6 +95,7 @@ if(typeof document!=='undefined'){
       }
       busy=['conflict','unavailable'].includes(result.reason);
       button.disabled=busy;
+      if(restoreSaveFocus&&!busy&&document.activeElement===document.body)button.focus();
     });
     button.disabled=false;
   }
