@@ -90,3 +90,48 @@ test('native D1 copy atomicity, malformed stored input, intent collision and cur
  for(const table of ['revisions','media','payment_orders','payment_captures','entitlements','preview_grants','publication_jobs','publication_live'])assert.equal(await count(db,table),0,table);
  tc.diagnostic('Native target failure rolled back receipt; exact retry recovered; conflict race one persisted tuple; unsupported source rows unchanged; session expiry at prebatch produced [0,0], historical replay denied.');
 });
+
+test('actual native design copy unavailable ACK requires exact durable intent recovery, never a false creation',{timeout:120000},async tc=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'copy-data-fixture',modules:true,script:'export default {fetch(){return new Response(null,{status:404})}}',compatibilityDate:'2026-12-10',d1Databases:{DB:'copy-data'},outboundService:'denied'},{name:'denied',modules:true,script:'export default {fetch(){throw Error("Unexpected fixture egress")}}',compatibilityDate:'2026-12-10'}]}));tc.after(()=>mf.dispose());
+ const db=await mf.getD1Database('DB','copy-data-fixture'),e=env(db);await seed(db);
+ const o=own(id(1)),plan=await readTemplateDraftCopyPlan(e,o),original=await state(db),outcomes=[];
+ const outcome=async fn=>{try{await fn();return 'unexpected-success'}catch(e){return e.status+':'+e.code}};
+ // Genuine native zero-row schema read, then simulated unsuccessful response.
+ for(const alter of [r=>({...r,success:false,results:[]}),r=>({results:r.results}),r=>({...r,results:null}),r=>({...r,results:[{}]})]){
+  let seen=0;const wrapped={batch:db.batch.bind(db),prepare(sql){
+   const p=db.prepare(sql);if(sql!=='SELECT owner_id,copy_intent_id FROM invitation_design_copy_receipts LIMIT 0')return p;
+   return {bind(...args){const s=p.bind(...args);return {async all(){const native=await s.all();assert.equal(native.success,true);assert.deepEqual(native.results,[]);seen++;return alter(native)}}}};
+  }};
+  outcomes.push(await outcome(()=>readTemplateDraftCopyPlan(env(wrapped),o)));assert.equal(seen,1);
+ }
+ assert.deepEqual(await state(db),original);
+ // These are exact real committed D1 writes; only the response envelope is
+ // modified after commit. Retry same user intent must recover one known receipt.
+ const variants=[
+  r=>[{...r[0],success:false},r[1]],
+  r=>{const {success,...uncertain}=r[1];return [r[0],uncertain]},
+  r=>[...r,{success:true,meta:{changes:0}}]
+ ];
+ for(const [n,alter] of variants.entries()){
+  const input=claim(o,plan,id(300+n)),before=await state(db);let batches=0;
+  const wrapped={prepare:db.prepare.bind(db),async batch(stmts){
+   batches++;const r=await db.batch(stmts);assert.deepEqual(r.map(x=>[x.success,x.meta.changes]),[[true,1],[true,1]]);return alter(r);
+  }};
+  outcomes.push(await outcome(()=>copyTemplateDraft(env(wrapped),input)));assert.equal(batches,1);
+  const after=await state(db);assert.equal(after.receipts.length,before.receipts.length+1);assert.equal(after.invitations.length,before.invitations.length+1);
+  const receipt=after.receipts.find(x=>x.copy_intent_id===input.copyIntentId);
+  assert.ok(receipt);assert.deepEqual(await copyTemplateDraft(e,input),{invitationId:receipt.created_invitation_id,version:1,replayed:true});
+  assert.deepEqual(await state(db),after);
+ }
+ // An unavailable batch acknowledgment before commit cannot manufacture a
+ // success merely because a malformed meta.changes field claims two inserts.
+ const input=claim(o,plan,id(399)),before=await state(db),bad={prepare:db.prepare.bind(db),async batch(){return [{success:false,meta:{changes:1}},{success:false,meta:{changes:1}}]}};
+ outcomes.push(await outcome(()=>copyTemplateDraft(env(bad),input)));assert.deepEqual(await state(db),before);
+ const recovered=await copyTemplateDraft(e,input);assert.equal(recovered.replayed,false);
+ assert.deepEqual(await copyTemplateDraft(e,input),{...recovered,replayed:true});
+ assert.equal(await count(db,'invitation_design_copy_receipts'),4);
+ assert.equal(await count(db,'invitations'),9);
+ assert.deepEqual(outcomes,outcomes.map(()=> '503:design_copy_receipt_unavailable'));
+ for(const table of ['revisions','media','payment_orders','payment_captures','entitlements','preview_grants','publication_jobs','publication_live'])assert.equal(await count(db,table),0,table);
+ tc.diagnostic('Actual native committed copy with malformed ACK denied, exact same intent recovers one durable creation; precommit malformed false success denied; original source and unrelated data preserved.');
+});
