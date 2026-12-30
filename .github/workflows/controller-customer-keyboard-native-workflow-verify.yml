@@ -1,0 +1,43 @@
+# NEVER MERGE. Exact compiled local ordinary owner, fictional no-payment workflow.
+name: NEVER MERGE current native keyboard Customer workflow
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-customer-keyboard-native-workflow-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-native-customer-keyboard-workflow' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current base, test-only overlay and source
+        run: |
+          test "$(git rev-parse HEAD^^)" = '442e16be85f26652f238db41ebee32f0d5a6fab5'
+          test "$(git diff --name-only HEAD^^ HEAD)" = "$(printf '%s\n' '.github/workflows/controller-customer-keyboard-native-workflow-verify.yml' 'tests/customer-keyboard-native-workflow.browser.mjs' | sort)"
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object public/app/studio.js)" = '885f9f762f4358983354a998e523853141410ff5'
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object tests/customer-keyboard-native-workflow.browser.mjs)" = '31e5b026393aa24dca21ebe933d2bbb215a6ee77'
+      - name: Locked dependencies and native browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Compile current public app
+        run: npm run build
+      - name: Actual native owner keyboard-only ordinary editor workflow
+        run: node --test --test-concurrency=1 tests/customer-keyboard-native-workflow.browser.mjs
