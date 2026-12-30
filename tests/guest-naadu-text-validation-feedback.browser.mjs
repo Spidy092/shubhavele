@@ -38,13 +38,13 @@ const fieldState=el=>el.evaluate(e=>({nativeBad:e.validity.badInput,invalid:e.ge
 const described=(state,max)=>state.invalid==='true'&&state.descriptions.includes(message(max));
 function fields(page){return [
  ['title',page.locator('#guest-title'),160,d=>d.title],
- ['celebrants',page.getByLabel('Names',{exact:true}),180,d=>d.celebrants],
- ['venue',page.getByLabel('Venue',{exact:true}),260,d=>d.venue],
- ['description',page.getByLabel('Welcome message',{exact:true}),1400,d=>d.description],
- ['section title',page.getByLabel('Section 1 title',{exact:true}),160,d=>d.sections[0].title],
- ['section text',page.getByLabel('Section 1 text',{exact:true}),1500,d=>d.sections[0].text],
- ['ceremony name',page.getByLabel('Ceremony 1 name',{exact:true}),160,d=>d.ceremonies[0].title],
- ['ceremony venue',page.getByLabel('Ceremony 1 venue',{exact:true}),260,d=>d.ceremonies[0].venue]
+ ['celebrants',page.locator('#guest-form').getByLabel('Names',{exact:true}),180,d=>d.celebrants],
+ ['venue',page.locator('#guest-form').getByLabel('Venue',{exact:true}),260,d=>d.venue],
+ ['description',page.locator('#guest-form').getByLabel('Welcome message',{exact:true}),1400,d=>d.description],
+ ['section title',page.locator('#guest-form').getByLabel('Section 1 title',{exact:true}),160,d=>d.sections[0].title],
+ ['section text',page.locator('#guest-form').getByLabel('Section 1 text',{exact:true}),1500,d=>d.sections[0].text],
+ ['ceremony name',page.locator('#guest-form').getByLabel('Ceremony 1 name',{exact:true}),160,d=>d.ceremonies[0].title],
+ ['ceremony venue',page.locator('#guest-form').getByLabel('Ceremony 1 venue',{exact:true}),260,d=>d.ceremonies[0].venue]
 ]}
 const invalid='Fictional inserted\u0001invalid';
 async function rejectText(ctx,before,field){
@@ -81,7 +81,7 @@ for(const width of [320,1440])test('canonical guest text errors retain current d
 });
 test('two invalid text fields and existing missing date timing stay independently actionable',{timeout:90000},async t=>{
  const ctx=await open(t,390),{page,status,preview}=ctx;
- const name=page.getByLabel('Names',{exact:true}),section=page.getByLabel('Section 1 text',{exact:true}),date=page.getByLabel('Date',{exact:true}),time=page.getByLabel('Time',{exact:true});
+ const name=page.locator('#guest-form').getByLabel('Names',{exact:true}),section=page.locator('#guest-form').getByLabel('Section 1 text',{exact:true}),date=page.locator('#guest-form').getByLabel('Date',{exact:true}),time=page.locator('#guest-form').getByLabel('Time',{exact:true});
  const before=await read(page);
  await name.fill(invalid);await expect(status).toHaveText(unsaved);
  await section.fill(invalid);await expect(status).toHaveText(unsaved);

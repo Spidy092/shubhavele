@@ -20,8 +20,9 @@ jobs:
           node-version: '24.24.0'
       - name: Exact checkout source
         run: |
-          test "$(git rev-parse HEAD^)" = 'e133428bf12d60de50c12dc37bb558243cd936a3'
-          test "$(git hash-object tests/guest-naadu-text-validation-feedback.browser.mjs)" = '995da1d5e9a8fe339e41f6dbdcfcab2620094049'
+          test "$(git rev-parse HEAD^)" = 'e496111c9366fb7fecebf5d25b3b65b3748b35e1'
+          test "$(git rev-parse HEAD^^)" = 'e133428bf12d60de50c12dc37bb558243cd936a3'
+          test "$(git hash-object tests/guest-naadu-text-validation-feedback.browser.mjs)" = '20e931969fcbc5fd2c85bae95935d70bfe6f9e8f'
           test "$(git hash-object src/studio/guest-naadu.js)" = 'afba11393e6b49b51f4c99b60e8815599d9eaffd'
           test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
           test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
