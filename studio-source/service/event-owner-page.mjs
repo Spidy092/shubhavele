@@ -19,7 +19,7 @@ const css=`
 .studio-events .event-metrics>div{display:flex;flex-direction:column;padding:9px 10px;border-radius:6px;background:#edf1e9;min-width:0}.studio-events .event-metrics dt{font-size:12px;color:var(--sp-muted);line-height:1.3}
 .studio-events .event-metrics dd{order:-1;margin:0 0 2px;font-size:20px;font-weight:680;font-variant-numeric:tabular-nums;word-break:break-word}
 .studio-events .event-warning{padding:11px;border-radius:7px;background:#f7edd7;border:1px solid #c9b788;color:#4e391d;font-size:13px}
-.studio-events .event-panel form{display:grid;gap:8px}.studio-events .event-panel form label{margin:4px 0}
+.studio-events .event-panel form{display:grid;gap:8px}.studio-events .event-panel form label{margin:4px 0}.studio-events .event-field-error{color:#862f32;font-size:13px;margin:0!important}.studio-events [aria-invalid=true]{border-color:#862f32!important}
 .studio-events .event-panel button,.studio-events .event-panel .studio-primary{min-height:44px;max-width:100%;width:auto;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .studio-events .event-panel input,.studio-events .event-panel select{border-color:var(--sp-control-line);min-width:0;max-width:100%;font-size:16px}
 .studio-events .event-toggle{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 0!important}
@@ -56,7 +56,7 @@ export function eventOwnerPage(path,internalOnly=false){
  <p id="event-status" class="studio-notice event-status" role="status" aria-live="polite">Checking Studio owner access…</p><p id="event-signin" hidden><a href="/app/?entry=studio" class="studio-primary">Sign in to your account</a></p>
  <section id="event-content" hidden>
  <div id="event-list" class="event-layout"><section class="event-panel" aria-labelledby="event-list-heading"><div class="studio-section-head"><h2 id="event-list-heading" tabindex="-1">Your events</h2></div><div class="event-filter"><label for="event-filter">Status<select id="event-filter"><option value="">All events</option><option value="open">Open</option><option value="closed">Closed</option><option value="expired">Expired</option></select></label><p id="event-count" class="event-text" aria-live="polite"></p></div><div id="event-history" class="event-history"></div><div class="event-actions"><button type="button" class="studio-secondary" id="event-more" hidden>Load earlier events</button></div></section>
- <section class="event-panel" aria-labelledby="create-title"><h2 id="create-title" tabindex="-1">${internalOnly?"Create an event record":"Create an event link"}</h2><p class="event-text">Choose the latest saved gallery revision. This event stays pinned to that revision.</p><form id="event-create"><label for="event-gallery">Gallery revision<select id="event-gallery" required></select></label><p id="event-gallery-info" class="event-text"></p><label for="event-minutes">${internalOnly?"Review window in minutes":"Link lifetime in minutes (1–1440)"}<input id="event-minutes" type="number" min="1" max="1440" step="1" required inputmode="numeric"></label><p id="record-window-note" class="event-text">${internalOnly?"The window must end within your evaluation access. This creates a private event record, not a guest link.":"Guests must sign in and submit a manual request. A QR code does not grant access to any proof."}</p><button id="event-create-button" type="submit">${internalOnly?"Create record":"Create event"}</button></form><div class="event-actions"><a id="event-open-gallery" class="studio-primary studio-secondary" href="/desk/">Import proofs in gallery</a></div><p id="event-create-empty" class="event-text" hidden>Save a gallery revision in the gallery desk before creating an event.</p></section></div>
+ <section class="event-panel" aria-labelledby="create-title"><h2 id="create-title" tabindex="-1">${internalOnly?"Create an event record":"Create an event link"}</h2><p class="event-text">Choose the latest saved gallery revision. This event stays pinned to that revision.</p><form id="event-create"><label for="event-gallery">Gallery revision<select id="event-gallery" required aria-describedby="event-gallery-info event-gallery-error"></select></label><p id="event-gallery-error" class="event-field-error" role="alert" hidden></p><p id="event-gallery-info" class="event-text"></p><label for="event-minutes">${internalOnly?"Review window in minutes":"Link lifetime in minutes (1–1440)"}<input id="event-minutes" type="number" min="1" max="1440" step="1" required inputmode="numeric" aria-describedby="record-window-note event-minutes-error"></label><p id="event-minutes-error" class="event-field-error" role="alert" hidden></p><p id="record-window-note" class="event-text">${internalOnly?"The window must end within your evaluation access. This creates a private event record, not a guest link.":"Guests must sign in and submit a manual request. A QR code does not grant access to any proof."}</p><button id="event-create-button" type="submit">${internalOnly?"Create record":"Create event"}</button></form><div class="event-actions"><a id="event-open-gallery" class="studio-primary studio-secondary" href="/desk/">Import proofs in gallery</a></div><p id="event-create-empty" class="event-text" hidden>Save a gallery revision in the gallery desk before creating an event.</p></section></div>
  <div id="event-manage" class="event-manage" hidden></div>
  <p class="event-warning" id="event-capture-boundary">${internalOnly?"Internal planning and proof status only. Camera connection, upload queues, AI matching and guest delivery are not connected here. Proof records are saved metadata for the pinned gallery revision, not a guarantee of object availability. Verify sample previews or import proofs through the gallery desk.":"Manual photo release only. Camera connection, upload-queue progress and AI matching are not connected to this desk. Proof records count saved metadata for the chosen revision. Visible grants count access permissions, not successful downloads or verified object availability. Import proofs in the gallery desk and verify each preview before release."}</p>
  <p class="event-footnote">${internalOnly?"Evaluation event records are retained after closure and expiry. The evaluation lease controls account access. No guest tokens, links, release or biometric processing are created here. Use sample photos and project details only.":"Closing an event, withdrawing a request or suppressing a proof stops future access; copies a guest already downloaded cannot be recalled. No original files or biometric data are processed here."}</p></section><noscript><p>Enable JavaScript to manage your private event records.</p></noscript></main></div><script src="/desk/events/app.js" defer></script></body></html>`;
@@ -77,8 +77,17 @@ function ownerClient(){
  function node(parent,tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;parent.append(el);return el;}
  function button(parent,label,run,cls="studio-secondary"){const b=node(parent,"button",label,cls);b.type="button";b.onclick=run;return b;}
  function say(message,tone="ready"){if(status.textContent!==message)status.textContent=message;status.dataset.tone=tone;}
+ function fieldError(input,errorId,message=""){
+  const note=$(errorId);if(note.textContent!==message)note.textContent=message;note.hidden=!message;
+  if(message)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
+ }
+ function setupFieldError(input){
+  const gallery=input===gallerySelect;
+  const message=input.validity.valid?"":gallery?"Choose a saved gallery revision.":"Enter a whole number from 1 to "+minutes.max+" minutes.";
+  fieldError(input,gallery?"event-gallery-error":"event-minutes-error",message);
+ }
  function cleanMedia(){clearTimeout(expiryTimer);for(const u of urls)URL.revokeObjectURL(u);urls=[];manage.replaceChildren();}
- function clearSensitive(){focusAfter=null;clearTimeout(listTimer);epoch++;actor=null;busy=false;galleries=[];rows=[];next=null;code=ticket=verified=cursor="";cleanMedia();history.replaceChildren();gallerySelect.replaceChildren();minutes.value="";filter.value="";content.hidden=true;content.inert=false;refresh.disabled=false;createUncertain=false;lastFilter="";$("event-new-jump").hidden=true;}
+ function clearSensitive(){fieldError(gallerySelect,"event-gallery-error");fieldError(minutes,"event-minutes-error");focusAfter=null;clearTimeout(listTimer);epoch++;actor=null;busy=false;galleries=[];rows=[];next=null;code=ticket=verified=cursor="";cleanMedia();history.replaceChildren();gallerySelect.replaceChildren();minutes.value="";filter.value="";content.hidden=true;content.inert=false;refresh.disabled=false;createUncertain=false;lastFilter="";$("event-new-jump").hidden=true;}
  function denied(e){return [401,403].includes(e?.status);}
  function lock(e){clearSensitive();$("event-signin").hidden=e?.status!==401;say(e?.status===401?"Sign in with your verified Studio owner account.":"Studio owner access could not be verified. Refresh to check access.","error");}
  async function api(path,body,blob=false,subject=actor){
@@ -136,6 +145,7 @@ function ownerClient(){
     $("record-window-note").textContent=maxMinutes>0?"Up to "+maxMinutes+" minutes remain for a review window. This creates an internal record only, without guest links.":"Less than one minute of evaluation access remains. A new review window cannot be created.";
   }
   createButton.disabled=!selected||createUncertain||(internal&&!maxMinutes);
+  for(const input of [gallerySelect,minutes])if(input.getAttribute("aria-invalid")==="true")setupFieldError(input);
  }
  function renderHistory(serverNow){
   clearTimeout(listTimer);history.replaceChildren();
@@ -385,6 +395,10 @@ function ownerClient(){
   },"Creating event…");
  };
  gallerySelect.onchange=renderGalleries;
+ for(const input of [gallerySelect,minutes]){
+  input.addEventListener("invalid",()=>setupFieldError(input));
+  input.addEventListener("input",()=>{if(input.getAttribute("aria-invalid")==="true")setupFieldError(input);});
+ }
  filter.onchange=()=>run(async id=>{try{if(await readList(id)&&id===epoch){deferFocus(filter);say("Event records refreshed.");}}catch(e){filter.value=lastFilter;deferFocus(filter);throw e;}});
  $("event-more").onclick=()=>run(async id=>{
   const priorCodes=new Set(rows.map(r=>r.code));
