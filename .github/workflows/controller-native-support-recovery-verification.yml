@@ -16,6 +16,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.24.0'
@@ -25,7 +26,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = "32e8733699c82d77e326c9d5da8be1ecf43fe33d"
+          git merge-base --is-ancestor 32e8733699c82d77e326c9d5da8be1ecf43fe33d HEAD
+          test "$(git diff --name-only 32e8733699c82d77e326c9d5da8be1ecf43fe33d..HEAD)" = ".github/workflows/controller-native-support-recovery-verification.yml"
           test "$(git hash-object workers/application/native-workbench.mjs)" = "797e500bcb6b3521126ef46df75b587753b576be"
           test "$(git hash-object tests/native-workbench.integration.test.mjs)" = "355fdf1ee0cb6a730cfcd1b3856d47827782ab39"
       - run: npm ci --ignore-scripts --no-audit --no-fund
