@@ -1499,7 +1499,12 @@ async function flushDraft() {
       if (updated?.id !== inv.id || !Number.isSafeInteger(updated.version) || updated.version !== inv.version + 1) throw new ApiError(502, {});
       if (state.inv !== inv) return true;
       inv.version = Number(updated.version);
-      const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON;
+      // A segmented date/time can be incomplete without changing the
+      // retained draft value. An older ACK must not acknowledge that input.
+      const incompleteOrdinaryTiming=!formalCandidate(inv)&&[...document.querySelectorAll(
+        '#draft-form input[type="date"],#draft-form input[type="time"],#owner-ceremony-list input[type="date"],#owner-ceremony-list input[type="time"]'
+      )].some(input=>input.validity.badInput);
+      const changedDuringSave = JSON.stringify(inv.draft) !== sentJSON || incompleteOrdinaryTiming;
       state.dirty = changedDuringSave;
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
       const acknowledgedDraft=updated.draft&&typeof updated.draft==='object'?updated.draft:sent;
@@ -1903,8 +1908,8 @@ function ownerCeremonyChange(event) {
   const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
   if(!entry||!['title','date','time','timeZone','venue','enabled'].includes(field))return;
   const value=field==='enabled'?input.checked:input.value;
-  // Preserve the last complete model value across any list redraw.
-  if(field==='time'&&!formalCandidate()&&input.validity.badInput){ownerCeremonyReady();touch();return;}
+  // Preserve the last complete date/time value across any list redraw.
+  if((field==='date'||field==='time')&&!formalCandidate()&&input.validity.badInput){ownerCeremonyReady();touch();return;}
   const ordinaryTiming=(field==='date'||field==='time')&&!formalCandidate();
   const recoveringTiming=ordinaryTiming&&input.getAttribute('aria-invalid')==='true';
   const changed=entry[field]!==value;
@@ -1917,10 +1922,10 @@ function ownerCeremonyChange(event) {
   }
 }
 // Structural list actions redraw native inputs. Do not discard an incomplete
-// time segment; the user can complete it or deliberately clear it first.
+// date/time segment; the user can complete it or deliberately clear it first.
 function ownerCeremonyStructureReady() {
   if(formalCandidate())return true;
-  if(![...($('owner-ceremony-list')?.querySelectorAll('input[data-field="time"]')??[])].some(input=>input.validity.badInput))return true;
+  if(![...($('owner-ceremony-list')?.querySelectorAll('input[data-field="date"],input[data-field="time"]')??[])].some(input=>input.validity.badInput))return true;
   ownerCeremonyReady({focus:true});setSave('Not saved');return false;
 }
 function ownerCeremonyAction(event) {
@@ -3416,7 +3421,7 @@ $('draft-form').addEventListener('change', formChange);
 // Native date segments can clear badInput without changing the exposed blank value or emitting input/change.
 $('draft-form').addEventListener('keyup', (event) => {
   const input = event.target;
-  if (input.name === 'eventDate' && input.value === '' && input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput) formChange(event);
+  if (input.name === 'eventDate' && input.value === '' && ((!formalCandidate() && input.validity.badInput) || (input.getAttribute('aria-invalid') === 'true' && !input.validity.badInput))) formChange(event);
   if (!formalCandidate() && input.name === 'eventTime' && input.value === '' && (input.validity.badInput || input.getAttribute('aria-invalid') === 'true')) formChange(event);
 });
 $('draft-form').addEventListener('submit', (event) => {
