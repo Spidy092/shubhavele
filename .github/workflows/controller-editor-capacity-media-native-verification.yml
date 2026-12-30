@@ -1,0 +1,38 @@
+name: Controller editor capacity and media native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-customer-editor-capacity-media-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current baseline and regression
+        run: |
+          test "$(git hash-object public/app/studio.js)" = '4494b3c14d20c10bd332703a2867ec65424fc59b'
+          test "$(git hash-object src/pages/app/index.astro)" = '71757bfbcd4786a6fc82c14234ba1ebec5c827c0'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/customer-editor-capacity-media-native.browser.mjs)" = '5e4f3656256a7178b5ec176446f8781e7d0aa32a'
+      - name: Existing locked dependencies and pinned Chromium
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Existing current-source baseline behavior
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          EDITOR_CAPACITY_MEDIA_BASELINE: '1'
+        run: |
+          npm run build
+          CUSTOMER_EDITOR_STATIC_DIST="$PWD/dist" node --test --test-concurrency=1 tests/customer-editor-capacity-media-native.browser.mjs
