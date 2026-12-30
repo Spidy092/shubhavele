@@ -2,7 +2,7 @@ import {expect,test,type Page} from '@playwright/test';
 
 const key='shubhavele:guest:naadu:v1',saving='Saving on this device…',saved='Saved on this device';
 const readDraft=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),key);
-const waitPending=(page:Page,n:number)=>page.waitForFunction(({key,n})=>((navigator.locks.query()).then(q=>q.pending.filter(x=>x.name===key).length>=n)),{key,n});
+const waitPending=(page:Page,n:number)=>page.waitForFunction(({key,n})=>((navigator.locks.query()).then(q=>(q.pending??[]).filter(x=>x.name===key).length>=n)),{key,n});
 async function queueLock(page:Page,name:string){
  await page.evaluate(({key,name})=>{
   const w=window as any;w.fixtureLockReleases??={};
