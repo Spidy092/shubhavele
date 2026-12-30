@@ -1,0 +1,63 @@
+name: Verify final local Customer offer UI only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-final-local-customer-offer-ui-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD^)" = '2b949410cb2c8812830c872b6b7b35ba4a20cb51'
+          test "$(git rev-parse HEAD^^)" = '89c3d090b5bd25b373cd511d7c5ecfaff9a4ca0e'
+          test "$(git rev-parse HEAD~3)" = 'c8a9893d69a249ae9790dd70495715f1385903b6'
+          test "$(git rev-parse HEAD~4)" = '129bb7cd2305ad0fdcd7f7f0f4611bd3463d8f78'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-verify-final-local-customer-offer-ui.yml'
+          test "$(git hash-object public/app/customer-public-offer.js)" = 'b2ceb530c885453b76fa1eb060e0bb5496b0e604'
+          test "$(git hash-object tests/customer-public-offer-presentation.test.mjs)" = '8fefbf95aa30f4a98d8d45c29cef727bc872ab72'
+          test "$(git hash-object public/app/studio.js)" = '96bec412be5375b12442c0e011708e6ad7e328d8'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object tests/customer-public-offer-app.browser.mjs)" = '688b736e1237b2054cd714bda8f9989ebdef9b5f'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-minor-units.mjs)" = '239f2c7dd7256ec24d59fda60b29f516f49aab56'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-app-entry.mjs)" = '34c101070c61c1e54c940cccfc23a24411dc035a'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '3e50d92203c6a6bdae0cc61929a2563a30ec9ab1'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object workers/application/auth.mjs)" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object workers/application/auth-email.mjs)" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object workers/application/migrations/0001_auth.sql)" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object workers/application/migrations/0002_invitations.sql)" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object workers/application/migrations/0003_payments.sql)" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object workers/application/migrations/0004_publication.sql)" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Exact presenter and canonical formatter
+        run: node --test tests/customer-public-offer-presentation.test.mjs tests/public-invitation-offer-minor-units.test.mjs
+      - name: Default primary release does not contain local offer panel
+        run: |
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+          test -f dist/app/index.html
+          ! grep -q 'id="customer-public-offer"' dist/app/index.html
+      - name: Local-only build with exact loopback origin
+        run: |
+          APP_ENV=development AUTH_LOCAL_DEV=true TEST_PUBLIC_OFFER_APP_READ=enabled APP_ORIGIN=https://localhost:8788 npm run check
+          APP_ENV=development AUTH_LOCAL_DEV=true TEST_PUBLIC_OFFER_APP_READ=enabled APP_ORIGIN=https://localhost:8788 npm run build
+          grep -q 'id="customer-public-offer"' dist/app/index.html
+      - name: Actual compiled native Customer catalogue browser
+        run: node --test --test-concurrency=1 tests/customer-public-offer-app.browser.mjs
