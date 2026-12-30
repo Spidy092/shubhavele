@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import {build} from 'esbuild';
@@ -144,9 +144,17 @@ test('native customer pointer Add and same-tab deletion recovery preserve exact 
  await confirm({version:lastVersion,draft:final});
  assert.deepEqual(writes,Array(lastVersion-seed.version).fill(200));
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
- // No actual media requested. Ordinary static branding images, if requested,
- // were blocked before retrieval and are not part of this text-only exercise.
- assert.ok(outside.every(x=>x.startsWith('GET '+origin+'/brand/')),JSON.stringify(outside));
+ // The current ordinary catalogue also requests its existing decorative
+ // metadata. Allow only exact inventoried local paths, all blocked before
+ // retrieval above (no actual user media, outside origin or API write).
+ const decoration=new Set(['/brand/brand-symbol.webp','/brand/logo-transparent.webp','/brand/favicon-32.png']);
+ const catalogue=path.resolve(root,'src/templates');
+ for(const entry of await readdir(catalogue,{withFileTypes:true})){
+  if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews'||entry.name==='review')continue;
+  const demo=JSON.parse(await readFile(path.resolve(catalogue,entry.name,'demo.json'),'utf8'));
+  assert.equal(demo.id,entry.name);assert.match(demo.art.src,/^\/art\/[a-z0-9-]+\.webp$/);decoration.add(demo.art.src);
+ }
+ assert.ok(outside.every(x=>[...decoration].some(p=>x==='GET '+origin+p)),JSON.stringify(outside));
  t.diagnostic(`Native section writes=${writes.length}; confirmed versions ${seed.version} to ${lastVersion}; exact restoration and independent edit survived reload.`);
  await ctx.close();
 });
