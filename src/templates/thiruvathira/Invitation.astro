@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import { formatDate, formatTime, getTemplateMetaDescription, malligeEvents, type Template } from '../shared/details';
 import './styles.css';
 
@@ -119,6 +120,7 @@ const dimensions = { width: 506, height: 506 };
         <p role="status" data-thv-wish-status></p>
       </form>
     </section>
+    <PublicInvitationSamplePreview template={{ id: template.id, name: template.name, title: template.title, date: template.date, venue: template.venue ?? template.city }} />
     <footer class="thv-footer">
       <p>Thank you for sharing this day with us.</p>
       <a href="/">Made with Shubhavele</a>
