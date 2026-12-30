@@ -67,7 +67,7 @@ test('Native editor jump reaches existing Add controls before long ceremony and 
  const decoration=new Set(['/brand/logo-transparent.webp','/brand/brand-symbol.webp']);
  const catalogue=path.resolve(root,'src/templates');
  for(const entry of await readdir(catalogue,{withFileTypes:true})){
-  if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews')continue; // previews is a nested bespoke tree, not a catalogue demo folder.
+  if(!entry.isDirectory()||entry.name==='shared'||entry.name==='previews'||entry.name==='review')continue; // Nested non-catalogue trees, not design demo folders.
   const demo=JSON.parse(await readFile(path.resolve(catalogue,entry.name,'demo.json'),'utf8'));
   assert.equal(demo.id,entry.name);assert.match(demo.art.src,/^\/art\/[a-z0-9-]+\.webp$/);decoration.add(demo.art.src);
  }
