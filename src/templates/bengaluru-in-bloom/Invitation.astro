@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import { getTemplateMetaDescription } from '../shared/details';
 import type { BloomTemplate } from './parse';
 import Lotus from './Lotus.astro';
@@ -222,6 +223,7 @@ const eventAnchor = (event: typeof ceremony) => `function-${event.id}`;
         <a class="bloom-link" data-bloom-return href="#garden">Back to the glasshouse</a>
       </div>
     </section>
+    <PublicInvitationSamplePreview template={{ id: template.id, name: template.name, title: template.title, date: ceremony.startsAt, venue: ceremony.venue }} />
     {pictures.length > 0 && (
       <dialog class="bloom-viewer" aria-label="Photograph">
         <form method="dialog"><button type="submit" class="bloom-close" aria-label="Close photograph">×</button></form>
