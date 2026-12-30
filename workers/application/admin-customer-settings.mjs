@@ -3,6 +3,7 @@ import {registrationPresentationHeading as heading,registrationFieldPresentation
 import {CUSTOMER_PLANNING_SETTING_KEYS} from './customer-planning.mjs';
 import {ASSISTED_SUGGESTION_KEYS} from '../../src/studio/assisted-suggestion-review.mjs';
 import {createLocalFormField} from '../../src/lib/admin-setting-form-state.mjs';
+import {renderAdminSettingsGroupUnavailableView} from './admin-settings-group-unavailable-view.mjs';
 
 const registration=['enabled','currency','precision','minTicketMinor','maxTicketMinor','maxCapacity',
  'quantityLimit','feeMinor','feePayer','feeBasis','reservationTtlMs','maxDeadlineHorizonMs','nameLimit','maxEvents','allowDuplicateNames'];
@@ -12,6 +13,10 @@ const groups=[
  ['registrationDraft',heading.text,registration]
 ];
 const choices={feePayer:['organizer','attendee'],feeBasis:['per_ticket','per_registration'],currency:['INR']};
+const exact=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&
+ Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+const metadata=(row,revision)=>Number.isSafeInteger(row.revision)&&row.revision>0&&row.revision<=revision&&
+ Number.isSafeInteger(row.recordedAt)&&row.recordedAt>0;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 function field(key,value,isRegistration){
  const boolean=key.endsWith('_enabled')||key==='enabled'||key==='allowDuplicateNames';
@@ -41,19 +46,38 @@ async function section(env,proof,[group,title,keys]){
  const response=await env.CUSTOMER_POLICY_ADMIN.fetch(new Request('https://operator.internal/business-settings',{
    method:'POST',redirect:'manual',headers:{'content-type':'application/json'},
    body:JSON.stringify({action:'readCustomerPolicy',group,subject,issuedAt,expiresAt})}));
+ // Only the existing private service's explicit unavailable envelope can
+ // omit one group's form. Unexpected status/body or invalid success still
+ // fails the whole page; no unavailable-group payload is rendered.
+ if(response.status===503){
+  const data=await response.json();
+  if(!exact(data,['error'])||data.error!=='settings_unavailable')throw Error();
+  return {available:false,html:renderAdminSettingsGroupUnavailableView(group==='registrationDraft'?'registration':group)};
+ }
  if(response.status!==200)throw Error();
  const data=await response.json();
+ if(!exact(data,['group','revision','publication']))throw Error();
  const {revision,publication}=data;
  if(data.group!==group||!Number.isSafeInteger(revision)||revision<0||
     (revision===0?publication!==null:!publication))throw Error();
+ if(revision){
+  if(group==='registrationDraft'){
+   const fields=publication?.enabled===false?['enabled','revision','recordedAt']:[...keys,'revision','recordedAt'];
+   if(!exact(publication,fields)||publication.revision!==revision||!metadata(publication,revision))throw Error();
+  }else{
+   if(!Array.isArray(publication)||publication.length!==keys.length||
+      new Set(publication.map(row=>row?.key)).size!==keys.length||
+      publication.some(row=>!exact(row,['key','value','revision','recordedAt'])||!keys.includes(row.key)||!metadata(row,revision)))throw Error();
+  }
+ }
  const values=!revision?{}:group==='registrationDraft'?publication:
    Object.fromEntries(publication.map(row=>[row.key,row.value]));
  if(revision && !(group==='registrationDraft'&&values.enabled===false) &&
    keys.some(k=>!Object.hasOwn(values,k)))throw Error();
- return '<form method="post" data-policy="'+group+'" data-revision="'+revision+'"><fieldset><legend>'+title+
+ return {available:true,html:'<form method="post" data-policy="'+group+'" data-revision="'+revision+'"><fieldset><legend>'+title+
    '</legend><p>'+(revision?'Loaded revision '+revision:'No settings published yet.')+'</p>'+
    keys.map(k=>field(k,values[k],group==='registrationDraft')).join('')+'</fieldset><button disabled>Save '+title.toLowerCase()+
-   '</button> <output aria-live="polite"></output></form>';
+   '</button> <output aria-live="polite"></output></form>'};
 }
 
 export async function customerSettingsPage(request,env,identity,assurance){
@@ -71,14 +95,15 @@ export async function customerSettingsPage(request,env,identity,assurance){
    const forms=await Promise.all(groups.map(g=>section(env,proof,g)));
    const again=await assurance(request,env);
    if(!again||['subject','sessionId','issuedAt','expiresAt'].some(k=>again[k]!==proof[k])||again.expiresAt<=Date.now())return deny();
+   if(!forms.some(group=>group.available))return deny();
    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
    <title>Customer settings</title><style>body{font:1rem/1.5 system-ui;margin:2rem auto;padding:0 1rem;max-width:48rem;color:#402132;background:#fffaf4}
-   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form,#invitation-access-reference{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}#invitation-access-reference h2{font-size:1.3rem;margin:0 0 .5rem}#invitation-access-reference dt{font-weight:bold}#invitation-access-reference dd{margin:0 0 .7rem}
+   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form,#invitation-access-reference,main>section[aria-label]{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}#invitation-access-reference h2,main>section[aria-label] h2{font-size:1.3rem;margin:0 0 .5rem}#invitation-access-reference dt{font-weight:bold}#invitation-access-reference dd{margin:0 0 .7rem}
    fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
    label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
    [data-policy="registrationDraft"] legend{word-break:${heading.style.wordBreak};overflow-wrap:${heading.style.overflowWrap};hyphens:${heading.style.hyphens}}
    small{display:block;font-size:.86em;color:#594252} [aria-invalid="true"]{outline:2px solid #96253f}
-   @media(max-width:600px){body{padding:0 12px}form,#invitation-access-reference{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
+   @media(max-width:600px){body{padding:0 12px}form,#invitation-access-reference,main>section[aria-label]{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
    label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
    button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
    <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>
@@ -94,6 +119,6 @@ export async function customerSettingsPage(request,env,identity,assurance){
      <p>Saving the settings below does not enable sharing, checkout or public publication.</p>
    </section>
    <noscript><p>Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.</p></noscript>
-   ${forms.join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
+   ${forms.map(group=>group.html).join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
  }catch{return deny();}
 }
