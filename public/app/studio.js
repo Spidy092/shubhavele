@@ -1757,7 +1757,7 @@ function renderRetainedConflictText() {
   show($('conflict-retained'), Boolean(item));
 }
 
-async function resolveConflict(action) {
+async function resolveConflict(action, initiatingControl = null) {
   const inv = state.inv;
   const conflict = boundSaveConflict();
   if (!inv || !conflict || !formalGuard()) return;
@@ -1767,11 +1767,34 @@ async function resolveConflict(action) {
       return;
     }
     if (!window.confirm('Replace the newer saved draft with the edits from this tab? This replaces the whole invitation, including other changes.')) return;
+    // The actual invoking choice is about to be hidden by the existing CAS flow.
+    // A keyboard handoff is presentation only and cannot authorize another save.
+    const owner=verifiedOwner(), selection=state.choosing, epoch=scopeEpoch;
+    const current=()=>Boolean(owner && owner===conflict.owner && verifiedOwner()===owner && state.inv===inv
+      && state.choosing===selection && scopeEpoch===epoch && !scopeMask && !document.hidden);
+    const invokingFocus=Boolean(initiatingControl?.isConnected && (document.activeElement===initiatingControl || document.activeElement===document.body));
+    const visible=target=>Boolean(target?.isConnected && target.getClientRects().length && getComputedStyle(target).visibility==='visible' && !target.closest('[inert]'));
     inv.version = conflict.version;
     state.saveConflict = null;
     renderSaveConflict();
     state.dirty = true;
-    await ensureSaved();
+    const receipt=$('save-state');
+    let handedOff=false, moved=false;
+    const watchFocus=event=>{if(event.target!==receipt)moved=true;};
+    if(invokingFocus && current() && visible(receipt)){
+      receipt.focus();
+      handedOff=document.activeElement===receipt;
+      if(handedOff)document.addEventListener('focusin',watchFocus);
+    }
+    try {
+      await ensureSaved();
+      const heading=$('conflict-title');
+      // A repeated conflict needs a new deliberate choice, not another write.
+      // Move focus only if this handoff remains current and the user stayed there.
+      if(handedOff && !moved && current() && document.activeElement===receipt && boundSaveConflict() && visible(heading))heading.focus();
+    } finally {
+      if(handedOff)document.removeEventListener('focusin',watchFocus);
+    }
   } else {
     if (state.uploading) { tell('status', 'Wait for the image upload to finish before using the saved version.'); return; }
     const kept = $('conflict-keep-text')?.checked ? selectedConflictText(conflict) : null;
@@ -3375,6 +3398,7 @@ document.addEventListener('click', (event) => {
     state.inv.draft.coverImageAssetId = '';
     renderCover(); touch(); return;
   }
+  const conflictOverwriteFocus=action==='conflict-overwrite' && document.activeElement===b ? b : null;
   void busy(b, async () => {
     if (action === 'operator-mfa' && state.user?.emailVerified) {
       if (await ensureSaved()) location.assign('/app/operator-mfa/');
@@ -3390,7 +3414,7 @@ document.addEventListener('click', (event) => {
       tell('status', 'If verification mail can be sent, check your inbox.');
     } else if (action === 'open-invite' && id) await openDashboardInvitation(id,{resumeCard:event.isTrusted?b:null});
     else if (action === 'conflict-reload') await resolveConflict('reload');
-    else if (action === 'conflict-overwrite') await resolveConflict('overwrite');
+    else if (action === 'conflict-overwrite') await resolveConflict('overwrite', conflictOverwriteFocus);
     else if (action === 'refresh-payment') await refreshOrder(true);
     else if (action === 'retry-returned-payment' && state.returnedPaymentPhase === 'retry') await checkReturnedPayment({ requested: true });
     else if (action === 'refresh-publication') await refreshPublication();
