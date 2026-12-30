@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PublicInvitationSamplePreview from '../../components/PublicInvitationSamplePreview.astro';
 import { formatDate, formatTime, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
 
@@ -92,6 +93,7 @@ const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIC
           <p data-kan-wish-confirm hidden>P &amp; H · Made with Shubhavele</p>
         </form>
       </section>
+      <PublicInvitationSamplePreview template={{ id: template.id, name: template.name, title, date, venue: venue ?? city }} />
       <section class="kan-section kan-close" aria-labelledby="kan-close-title"><div class="kan-frame"><p class="kan-kicker">With love from both families</p><h2 id="kan-close-title">We hope to see you there.</h2><p>{families?.groom} · {families?.bride}</p></div></section>
     </main>
     <footer class="kan-footer"><p>P &amp; H &nbsp; · &nbsp; <a href="/">Made with Shubhavele</a></p><div><a href="mailto:invitation@bhaivatech.com">invitation@bhaivatech.com</a><a href="tel:+918861331340">+91 88613 31340</a><button type="button" data-share hidden>Share invitation</button></div><p data-status role="status" class="kan-share-status"></p></footer>
