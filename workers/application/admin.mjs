@@ -199,7 +199,7 @@ async function queryCustomers(db, url) {
            FROM user u WHERE u.email LIKE ? ESCAPE '\\' OR u.id = ?
            ORDER BY u.createdAt DESC,u.id LIMIT ? OFFSET ?`,
         )
-        .bind('%' + escapeLike(q) + '%', q, limit, offset)
+        .bind('%' + escapeLike(q) + '%', q, limit + 1, offset)
         .all()
     : await db
         .prepare(
@@ -207,9 +207,11 @@ async function queryCustomers(db, url) {
                   (SELECT COUNT(*) FROM invitations i WHERE i.owner_id = u.id) AS invitations
            FROM user u ORDER BY u.createdAt DESC,u.id LIMIT ? OFFSET ?`,
         )
-        .bind(limit, offset)
+        .bind(limit + 1, offset)
         .all();
-  return { page, limit, q, customers: rows.results };
+  // One scoped lookahead confirms that the next page actually exists;
+  // it never enters the returned customer records or changes the API shape.
+  return { page, limit, q, customers: rows.results.slice(0, limit), hasMore: page < 1000 && rows.results.length > limit };
 }
 
 function renderDashboardHtml(summary, { studioLinked, userLabel, native = false, scopedTools = [] }) {
@@ -248,7 +250,7 @@ function renderDashboardHtml(summary, { studioLinked, userLabel, native = false,
   );
 }
 
-function renderCustomersHtml({ page, q, customers }) {
+function renderCustomersHtml({ page, q, customers, hasMore }) {
   const tableRows = customers.length
     ? customers
         .map(
@@ -263,7 +265,7 @@ function renderCustomersHtml({ page, q, customers }) {
         .join('')
     : '<tr><td colspan="5">No matching customers found.</td></tr>';
   const prev = page > 0 ? `<a href="/admin/customers/?page=${page - 1}${q ? '&amp;q=' + encodeURIComponent(q) : ''}">Previous page</a>` : '';
-  const next = customers.length === 25 ? `<a href="/admin/customers/?page=${page + 1}${q ? '&amp;q=' + encodeURIComponent(q) : ''}">Next page</a>` : '';
+  const next = hasMore ? `<a href="/admin/customers/?page=${page + 1}${q ? '&amp;q=' + encodeURIComponent(q) : ''}">Next page</a>` : '';
   return htmlPage(
     'Customer directory',
     `<nav><a href="/admin/">← Super Admin</a><a href="/api/super-admin/customers?page=${page}${q ? '&amp;q=' + encodeURIComponent(q) : ''}">JSON</a></nav>
