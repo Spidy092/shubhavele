@@ -1,0 +1,49 @@
+# NEVER MERGE. Exact current-main local Admin regression, independent fictional scopes.
+name: Controller current Admin native acceptance verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-admin-current-native-acceptance-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact current main and workflow-only overlay
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = '74186e7626e36f666cf429c4e830d473bda9472b'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-admin-current-native-acceptance.yml'
+          test "$(git hash-object tests/native-workbench.integration.test.mjs)" = '53c84c3653296c37fe5215d0001a877b607655fe'
+          test "$(git hash-object tests/admin-customer-settings-group-fault.browser.mjs)" = 'd7605dd32332e1fc722cb80ae31ea2108634d115'
+          test "$(git hash-object tests/operator-audit-read-integrity.workerd.test.mjs)" = '8dd9168a107cafa9a20184fbc537d42448deeb88'
+          test "$(git hash-object tests/admin-audit-response-integrity.test.mjs)" = 'ae909598bef7ec6c2df26ea63a8b3f91e6837c8e'
+          test "$(git hash-object tests/admin-customer-directory-pagination.test.mjs)" = '8dd3db736ef48006633e81cb5a4fe12c19553d19'
+          test "$(git hash-object tests/admin-customer-directory-read-integrity.test.mjs)" = '3cf23b67fbc48fd1cff43dc6135151fc525a3327'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/admin.mjs)" = 'e0c27493cabb4d3896ea302770b32bde75ca03f3'
+          test "$(git hash-object workers/application/native-workbench.mjs)" = '45fd67a12cc7c2ae0040067bb41b42d605b671af'
+          test "$(git hash-object workers/application/admin-customer-settings.mjs)" = '7fcf5b21cc4674d3fdd163f34cf53c5c6d686548'
+          test "$(git hash-object workers/operator-access/index.mjs)" = '7073d34ee3c1727b0cffef0e086d0eafd2a70856'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual native workbench permission-scoped browser and recovery
+        run: node --test --test-concurrency=1 tests/native-workbench.integration.test.mjs
+      - name: Distinct settings actor native D1 and mounted renderer
+        run: node --test --test-concurrency=1 tests/admin-customer-settings-group-fault.browser.mjs
+      - name: Separately authorized legacy audit receipts and isolated directory reads
+        run: node --test --test-concurrency=1 tests/operator-audit-read-integrity.workerd.test.mjs tests/admin-audit-response-integrity.test.mjs tests/admin-customer-directory-pagination.test.mjs tests/admin-customer-directory-read-integrity.test.mjs
