@@ -1,0 +1,53 @@
+name: Controller owned Naadu time native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-owned-time-candidate-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object tests/customer-owned-time-native-partial-recovery.browser.mjs)" = "0ed25fbf5a118059b68fbf9d06c141099315d219"
+          git rev-parse HEAD
+          test "$(git hash-object public/app/studio.js)" = "7da1dfe9bd746d19fec648e60d9702a5b3c812dd"
+          test "$(git hash-object src/pages/app/index.astro)" = "3dd92297abee3ba7a3b651885dcf3c4a6396c7b1"
+          test "$(git hash-object tests/customer-owned-date-correction-new.browser.mjs)" = "5202d06ca758761c1ea897b5306eb60c938ecfda"
+          node --check public/app/studio.js
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Current combined full Astro type check
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run check
+      - name: Install pinned Playwright Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build local ordinary static fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Exact bounded native fixture tests
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 tests/customer-owned-date-correction-new.browser.mjs
