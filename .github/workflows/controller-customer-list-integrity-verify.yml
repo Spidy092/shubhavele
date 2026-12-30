@@ -1,0 +1,25 @@
+name: NEVER MERGE exact customer list integrity baseline
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-customer-list-integrity-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin current source and synthetic test
+        run: |
+          test "$(git hash-object workers/application/index.mjs)" = 9acea0703bd9fed7e1d9dc5b995bfa0d03b578c8
+          test "$(git hash-object tests/customer-invitation-list-integrity.workerd.test.mjs)" = 9d8df9f0e2803aebb47a0e41b2a3071b0eb4af14
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native customer list result baseline
+        run: node --test --test-concurrency=1 tests/customer-invitation-list-integrity.workerd.test.mjs
