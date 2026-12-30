@@ -20,7 +20,7 @@ jobs:
       - name: Verify exact source and test
         run: |
           test "$(git hash-object studio-source/service/desk.mjs)" = '34da2e8100fa6be5df8da225af2873e9c1f3080d'
-          test "$(git hash-object studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs)" = 'b801b558a97fe6fd7844882a56e70ac89a170be2'
+          test "$(git hash-object studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs)" = '0c8eeace0efa866372a2caa10b9045324c1745aa'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix studio-source/service --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps chromium
