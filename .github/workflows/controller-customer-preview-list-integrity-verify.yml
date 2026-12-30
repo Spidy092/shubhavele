@@ -1,0 +1,39 @@
+# NEVER MERGE. Exact product candidate, local fictional accounts and no outbound.
+name: NEVER MERGE exact owner preview inventory candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-customer-preview-list-integrity-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-customer-preview-list-integrity' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact candidate and unchanged local fixtures
+        run: |
+          test "$(git rev-parse HEAD^)" = '04365cb9087b7d74777e4312c7fda53c17b7beb8'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-customer-preview-list-integrity-verify.yml'
+          test "$(git hash-object workers/application/index.mjs)" = '388f440776da0b485d097fbb059fc94de23f6ea8'
+          test "$(git hash-object tests/customer-preview-list-integrity.workerd.test.mjs)" = 'bce124deb88df0cec378b0ac732389ab8b28db91'
+          test "$(git hash-object tests/private-shared-preview-pilot.workerd.test.mjs)" = a0d4dfe91f77f8257400498bddee757979038d33
+          test "$(git hash-object tests/preview-last-credit.workerd.test.mjs)" = 94441f651add0c62033952ff6a2c6ba7318c2dad
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native owner preview inventory
+        run: node --test --test-concurrency=1 tests/customer-preview-list-integrity.workerd.test.mjs
+      - name: Existing adjacent approved synthetic preview and last-credit regressions
+        run: node --test --test-concurrency=1 tests/private-shared-preview-pilot.workerd.test.mjs tests/preview-last-credit.workerd.test.mjs
