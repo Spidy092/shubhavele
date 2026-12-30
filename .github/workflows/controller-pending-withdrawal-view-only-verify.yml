@@ -1,0 +1,40 @@
+name: NEVER MERGE exact current withdrawal read-order residual
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-pending-withdrawal-view-only-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current source and native fixture
+        run: |
+          test "$(git hash-object public/app/studio.js)" = 02a166b580c8eacde06804ef2f9bc899efa81d2d
+          test "$(git hash-object src/pages/app/index.astro)" = f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c
+          test "$(git hash-object workers/application/index.mjs)" = 2c5fdce55007af57c2c5980e4c650118e2c5824f
+          test "$(git hash-object workers/application/publication.mjs)" = d5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00
+          test "$(git hash-object workers/delivery/index.mjs)" = 5b157d0d27932e8c76526d709330e6dba495c441
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = 7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7
+          test "$(git hash-object tests/customer-stable-link-qr.browser.mjs)" = ae11d03d7dd9df1391f254e8ce597cacdd4f625f
+          test "$(git hash-object tests/customer-publication-read-order.browser.mjs)" = ccbe70f663888a30ae834950a7f5f5513630eb74
+      - name: Locked dependencies Chromium and current build
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')" >> "$GITHUB_ENV"
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Only pending withdrawal stale read residual
+        run: |
+          CUSTOMER_PUBLICATION_STATIC_DIST="$PWD/dist" node --test --test-concurrency=1 --test-name-pattern='older automatic live receipt cannot overwrite' tests/customer-publication-read-order.browser.mjs
