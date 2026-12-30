@@ -14,9 +14,10 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 const dist=path.resolve(process.env.CUSTOMER_NATIVE_DIST||path.join(root,'dist'));
 
 // Actual local native owner Save. Only browser response DTO is fault-injected after real disposable D1 commit; no actual customer/provider/publication/media or external requests. Actual compiled UI and native Worker/D1.
-for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(stableIdentity?'stable media and visibility identity':'canonical structure')+' and exact retry recovery',{timeout:150_000},async t=>{
+for(const mode of ['structure','stable media and visibility','retained V4 pins'])test('ordinary native Save receipt '+mode+' and exact retry recovery',{timeout:150_000},async t=>{
+ const stableIdentity=mode==='stable media and visibility',pinned=mode==='retained V4 pins';
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
-  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8'};
+  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8',...(pinned?{INVITATION_NAVIGATION_RELEASE:JSON.stringify({version:4,approvalRef:'fixture-reviewed',effectiveAt:1,templates:['classic-ivory']})}:{})};
  const {outputFiles}=await build({stdin:{contents:"export {default} from './workers/application/index.mjs';",resolveDir:root},
   bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
  const outbound=[];
@@ -44,7 +45,7 @@ for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(s
  const signed=await post('/api/auth/sign-in/email',{email,password});
  const cookie=signed.headers.getSetCookie().find(h=>h.startsWith('__Secure-better-auth.session_token=')).split(';')[0];
  await json(signed,200);
- const blank=await json(await post('/api/invitations',{templateId:'naadu'},cookie),201);
+ const blank=await json(await post('/api/invitations',{templateId:pinned?'classic-ivory':'naadu'},cookie),201);
  const api='/api/invitations/'+blank.id;
  let identity={};
  if(stableIdentity){
@@ -62,6 +63,7 @@ for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(s
  const alternate=identity.alternate;delete identity.alternate;
  const seed=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
   body:JSON.stringify({version:blank.version,draft:{...blank.draft,title:'Fictional text ceremony',sections:[{id:'original-note',type:'text',enabled:true,title:'Original greeting',text:'Original fictional text'}],...identity}})}),200);
+ if(pinned)assert.equal(seed.draft._versions.renderer,4);else assert.equal(Object.hasOwn(seed.draft,'_versions'),false);
  const confirm=async(expected)=>{
   const stored=await json(await app.fetch(origin+api,{headers:{cookie}}),200);
   const row=await db.prepare('SELECT draft,draft_version FROM invitations WHERE id=?').bind(blank.id).first();
@@ -105,7 +107,13 @@ for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(s
  const title=page.locator('#draft-form [name="title"]'),status=page.locator('#save-state'),savedVersion=page.locator('#editor-draft-version'),retry=page.locator('#draft-save-retry'),save=page.getByRole('button',{name:'Save changes',exact:true});
  await title.waitFor();await page.waitForFunction(()=>document.querySelector('#save-state')?.textContent==='Saved');
  let current=structuredClone(seed),writesSoFar=0;
- const cases=stableIdentity?[
+ const cases=pinned?[
+  ['missing V4 pins',v=>{delete v.draft._versions;}],
+  ['substituted renderer pin',v=>{v.draft._versions.renderer=999;}],
+  ['substituted schema pin',v=>{v.draft._versions.schema=999;}],
+  ['substituted template pin',v=>{v.draft._versions.template=999;}],
+  ['extra pin key',v=>{v.draft._versions.guessed=1;}],
+ ]:stableIdentity?[
   ['substituted cover asset',v=>{v.draft.coverImageAssetId=alternate;}],
   ['substituted section asset',v=>{v.draft.sections[0].imageAssetId=alternate;}],
   ['substituted section visibility',v=>{v.draft.sections[0].enabled=false;}],
@@ -121,6 +129,7 @@ for(const stableIdentity of [false,true])test('ordinary native Save receipt '+(s
   ['wrong section ID',v=>{v.draft.sections[0].id='unrelated';}],
   ['invalid gallery shape',v=>{v.draft.sections[0].images={};}],
   ['missing ceremony list',v=>{delete v.draft.ceremonies;}],
+  ['unexpected legacy pin',v=>{v.draft._versions={schema:1,template:4,renderer:4};}],
  ];
  for(const [label,mutate] of cases){
   faulty=mutate;
