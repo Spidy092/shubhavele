@@ -1,6 +1,6 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
 import { createDesignCopyController } from './design-copy.js';
-import { createCustomerPlanningController } from './customer-planning.js';
+import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 let designCopyUI=null,planningUI=null,registrationUI=null;
 const $ = (id) => document.getElementById(id);
@@ -3565,12 +3565,33 @@ designCopyUI=createDesignCopyController({
   api,openInvitation:id=>openDashboardInvitation(id)
 });
 
-planningUI=createCustomerPlanningController({
+planningUI=customerPlanningModule.createCustomerPlanningController({
   readContext:()=>{
     const inv=state.inv,owner=verifiedOwner();
     if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.planningOwner!==owner||inv.planningSelection!==state.choosing)return null;
     return {inv,ownerId:owner,invitationId:inv.id,marker:inv.planning,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
-  },api
+  },api,
+  // The unversioned planning module may be cached from an older shell. That
+  // controller has no marker refresh contract; preserve its existing hold.
+  // Explicit availability refresh only when the exact normalizer is present.
+  ...(typeof customerPlanningModule.normalizeCustomerPlanningMarker==='function' ? {refreshMarker:async(c,stillCurrent)=>{
+    const current=()=>Boolean(c?.ready && state.inv===c.inv && c.invitationId===state.inv?.id
+      && ordinaryVerifiedDashboard() && verifiedOwner()===c.ownerId && !formalCandidate(c.inv)
+      && !scopeMask && !document.hidden && scopeEpoch===c.epoch && state.choosing===c.selection
+      && c.inv.planningOwner===c.ownerId && c.inv.planningSelection===c.selection);
+    if(!current() || !stillCurrent())return false;
+    let detail;
+    try{detail=unwrap(await api(invitePath(c.invitationId)),'invitation');}
+    catch(error){
+      if(!current() || !stillCurrent())return false;
+      if(error instanceof ApiError && [401,403,404].includes(error.status)){c.inv.planning=null;return true;}
+      throw error;
+    }
+    if(!current() || !stillCurrent())return false;
+    if(detail?.id!==c.invitationId)throw new ApiError(502,{});
+    c.inv.planning=customerPlanningModule.normalizeCustomerPlanningMarker(detail.planning);
+    return true;
+  }} : {})
 });
 registrationUI=createCustomerRegistrationDraftController({
   readContext:()=>{
