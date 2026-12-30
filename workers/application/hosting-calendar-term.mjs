@@ -20,7 +20,7 @@ const copy=(v,keys)=>Object.freeze(Object.fromEntries(keys.map(k=>[k,v[k]])));
 const same=(a,b,keys)=>keys.every(k=>a[k]===b[k]);
 const unavailable=()=>Object.freeze({status:'unavailable'});
 
-// Technical UTC calendar arithmetic only; no actual billing zone selected.
+// Explicit UTC technical fixture compatibility; never infer this calendar for new Indian terms.
 // Preserve UTC time-of-day; clamp source day to final target month, once.
 export function addHostingCalendarMonthsUtc(firstSucceededAtMs,months){
  if(!stamp(firstSucceededAtMs)||!positive(months))throw new RangeError('Invalid calendar hosting term');
@@ -38,9 +38,23 @@ export function addHostingCalendarMonthsUtc(firstSucceededAtMs,months){
  return expiry;
 }
 
+// Owner-selected India civil calendar. All accepted epochs are after 1970;
+// IANA Asia/Kolkata has UTC+05:30 and no DST since October 1945.
+// https://data.iana.org/time-zones/tzdb/asia
+// Shift the instant into India wall-clock fields, reuse the same once-only
+// target-month clamp, then shift back to the UTC epoch stored in receipts.
+const IST_OFFSET_MS=330*60*1000;
+export function addHostingCalendarMonthsIst(firstSucceededAtMs,months){
+ if(!stamp(firstSucceededAtMs)||!positive(months))throw new RangeError('Invalid calendar hosting term');
+ const civil=firstSucceededAtMs+IST_OFFSET_MS;
+ const expiry=addHostingCalendarMonthsUtc(civil,months)-IST_OFFSET_MS;
+ if(!stamp(expiry)||expiry<=firstSucceededAtMs)throw new RangeError('Invalid calendar hosting term');
+ return expiry;
+}
+
 function calendarSold(v){
  return exact(v,MONTH_KEYS)&&v.contract===HOSTING_SOLD_TERM_CONTRACT&&v.kind==='calendar-months'&&
- scopeKeys.every(k=>opaque(v[k]))&&stamp(v.purchasedAtMs)&&positive(v.months)&&v.calendar==='UTC';
+ scopeKeys.every(k=>opaque(v[k]))&&stamp(v.purchasedAtMs)&&positive(v.months)&&['UTC','Asia/Kolkata'].includes(v.calendar);
 }
 function legacySold(v){
  return exact(v,LEGACY_KEYS)&&v.contract===HOSTING_SOLD_TERM_CONTRACT&&v.kind==='legacy-days'&&
@@ -58,7 +72,7 @@ function firstSuccess(v,sold){
 }
 function newActivation(sold,success){
  return Object.freeze({soldTerm:copy(sold,MONTH_KEYS),firstSuccess:copy(success,SUCCESS_KEYS),
-  expiresAtMs:addHostingCalendarMonthsUtc(success.firstSucceededAtMs,sold.months)});
+  expiresAtMs:(sold.calendar==='Asia/Kolkata'?addHostingCalendarMonthsIst:addHostingCalendarMonthsUtc)(success.firstSucceededAtMs,sold.months)});
 }
 
 // Future consumer must load the original immutable sold record and a
