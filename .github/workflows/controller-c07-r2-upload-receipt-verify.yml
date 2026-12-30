@@ -1,0 +1,42 @@
+# NEVER MERGE: disposable local receipt diagnostic only.
+name: Controller C07 native R2 first-success receipt technical diagnostic
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-c07-r2-upload-receipt-20261230' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact unchanged current product and existing synthetic fixture
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD~2)" = 'a617887139fb29fe4d2682005af603cd03b18442'
+          git diff --name-only HEAD~2 HEAD
+          test "$(git hash-object workers/application/publication.mjs)" = 'd5a71598e5d62f7ac5daf9c42bdd53e5f52f0a00'
+          test "$(git hash-object workers/delivery/index.mjs)" = '5b157d0d27932e8c76526d709330e6dba495c441'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/migrations/0001_auth.sql)" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object workers/application/migrations/0002_invitations.sql)" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object workers/application/migrations/0003_payments.sql)" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object workers/application/migrations/0004_publication.sql)" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object workers/application/migrations/0005_hosting.sql)" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object workers/application/migrations/0006_commerce.sql)" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object tests/publication-recovery-history.workerd.test.mjs)" = 'f1d759e8394af2ad5338c9bb491777f9fdbd3273'
+          test "$(git hash-object tests/at-c07-r2-upload-receipt.workerd.test.mjs)" = '76324e1a8f6f1f209e6aa8a6a7f73ab2b2e994bf'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Only new native technical diagnostic, no older scenarios rerun
+        run: node --test --test-concurrency=1 tests/at-c07-r2-upload-receipt.workerd.test.mjs
