@@ -451,10 +451,10 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
           </section>
           <section class="studio-card" id="owner-ceremony-panel" aria-labelledby="owner-ceremony-title" data-limit={MAX_CEREMONIES} hidden>
             <h2 id="owner-ceremony-title">Ceremonies</h2>
+            <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
             <p class="studio-small">Hidden or unnamed ceremonies stay private in this draft. Hiding a ceremony changes the draft only. It does not cancel or postpone the event, update a published invitation, or update saved calendars. Enter a named time zone if you set a time.</p>
             <p class="studio-notice studio-error" id="owner-ceremony-error" role="alert" hidden></p>
             <p id="owner-ceremony-move-status" class="studio-small" role="status" aria-atomic="true"></p>
-            <div class="studio-actions"><button id="owner-add-ceremony" class="studio-button" type="button">Add a ceremony</button><button class="studio-button" type="submit" form="draft-form">Save ceremony changes</button></div>
             <ol id="owner-ceremony-list" class="studio-section-list"></ol>
           </section>
           <section class="studio-card" id="formal-sections-panel" aria-labelledby="sections-title">
