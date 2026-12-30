@@ -71,7 +71,7 @@ async function fixture(t){
  const guestRead=async(id,code)=>{
   const r=await guest.fetch('https://guest.fixture/i/'+id+'/');assert.equal(r.status,code);return r.text();
  };
- return {db,bucket,record,snapshot,call,guestRead,gate};
+ return {db,bucket,record,snapshot,call,guestRead,gate,guest};
 }
 const pause=()=>new Promise(r=>setTimeout(r,30));
 function metadata(a){return {publicId:a.publicId,generation:String(a.generation),kind:a.kind,revisionId:a.revisionId,expiresAt:String(a.expiresAt),sha256:a.sha256};}
@@ -131,11 +131,12 @@ test('local first calendar success: failed initial write and lost ACK cannot sta
  assert.deepEqual(await f.snapshot(archive(publicId,1)),prepared);
  await assert.rejects(()=>f.db.prepare('UPDATE hosting_first_success_rehearsal SET activation_json=? WHERE invitation_id=?').bind('{}',s.invitationId).run(),/immutable first-success rehearsal record/);
  await pause();
- const next=await f.call('/promote',payload(s,b));
+ const final=candidate(2,activation.expiresAtMs);
+ const next=await f.call('/promote',payload(s,final));
  assert.equal(next.outcome,'done');assert.deepEqual(next.activation,activation);
  const current=await f.snapshot(live(publicId));
  assert.notEqual(current.version,original.version);assert.ok(current.uploaded>original.uploaded);
- assert.equal(current.html,b.html);assert.equal(await f.guestRead(publicId,200),b.html);
+ assert.equal(current.html,final.html);assert.equal(await f.guestRead(publicId,200),final.html);
  assert.deepEqual(await f.record(s.invitationId),r,'republish cannot change sold first-success receipt/start/expiry');
  const replay=await f.call('/promote',payload(s,a));
  assert.equal(replay.outcome,'superseded');assert.deepEqual(replay.activation,activation);
@@ -251,4 +252,68 @@ test('authorized withdrawal while first native conditional PUT is held wins; los
  assert.deepEqual(recovered,{status:'withdrawn',termStatus:'unresolved-first-success',activation:null});
  const recorded=await terminal(f,s,'unresolved-first-success');
  assert.equal(recorded.activation_json,null);assert.deepEqual(await f.snapshot(live(id)),actualTombstone);
+});
+
+// Pure fixture artifact framing: preserve the already-published exact HTML
+// content and revision, changing only the existing generation/expiry marker.
+// The initial expiry below is the existing finite test eligibility fixture,
+// NOT an approved provisional commercial expiry or guest access grace.
+function reframed(artifact,generation,expiresAt){
+ const body=artifact.html.split('\n').slice(2).join('\n');
+ const html=`<!doctype html>\n<!-- sv:1:${artifact.publicId.replaceAll('-','%2D')}:${generation}:live:${artifact.revisionId.replaceAll('-','%2D')}:${expiresAt??''} -->\n${body}`;
+ return {...artifact,generation,expiresAt,html,sha256:sha(html)};
+}
+test('local final India expiry: same URL and revision use next immutable artifact, not first-generation rewrite or a reset',async t=>{
+ const f=await fixture(t),id='fictional-calendar-c07-final-expiry',s=sold(Date.now()-2000);
+ const technicalFixtureExpiry=Date.now()+3600000,first=candidate(1,technicalFixtureExpiry,id);
+ await f.call('/register',{soldTerm:s,artifact:first});
+ const paid=await f.call('/promote',payload(s,first));
+ const activation=paid.activation,firstStored=await f.snapshot(live(id)),record=await f.record(s.invitationId);
+ const expectedExpiry=addHostingCalendarMonthsIst(firstStored.uploaded,12);
+ assert.equal(activation.firstSuccess.firstSucceededAtMs,firstStored.uploaded);
+ assert.equal(activation.expiresAtMs,expectedExpiry);
+ assert.notEqual(expectedExpiry,technicalFixtureExpiry);
+ assert.equal(firstStored.metadata.expiresAt,String(technicalFixtureExpiry));
+ const url='https://guest.fixture/i/'+id+'/';
+ const initialGuest=await f.guest.fetch(url);
+ assert.equal(initialGuest.status,200);assert.equal(initialGuest.headers.get('ETag'),firstStored.etag);
+ assert.equal(await initialGuest.text(),first.html);
+ // Exact production identity includes generation, revision, expiry and SHA.
+ // Changing the first generation's marker is not permitted.
+ const sameGen=reframed(first,1,expectedExpiry);
+ assert.equal((await f.call('/promote',payload(s,sameGen),409)).error,'rehearsal-older-or-conflicting-generation');
+ for(const wrong of [technicalFixtureExpiry,expectedExpiry+1,null]){
+  const changed=reframed(first,2,wrong);
+  assert.equal((await f.call('/promote',payload(s,changed),409)).error,'rehearsal-calendar-expiry-conflict');
+ }
+ assert.deepEqual(await f.snapshot(live(id)),firstStored);assert.deepEqual(await f.record(s.invitationId),record);
+ await pause();
+ const final=reframed(first,2,expectedExpiry);
+ assert.equal(final.revisionId,first.revisionId);
+ assert.equal(final.html.split('\n').slice(2).join('\n'),first.html.split('\n').slice(2).join('\n'));
+ assert.notEqual(final.sha256,first.sha256);
+ const completed=await f.call('/promote',payload(s,final));
+ assert.equal(completed.outcome,'done');assert.deepEqual(completed.activation,activation);
+ const current=await f.snapshot(live(id));
+ assert.equal(current.metadata.publicId,id);assert.equal(current.metadata.generation,'2');
+ assert.equal(current.metadata.revisionId,first.revisionId);assert.equal(current.metadata.expiresAt,String(expectedExpiry));
+ assert.equal(current.metadata.sha256,final.sha256);assert.equal(current.html,final.html);
+ assert.ok(current.uploaded>firstStored.uploaded);assert.notEqual(current.version,firstStored.version);assert.notEqual(current.etag,firstStored.etag);
+ const oldTag=await f.guest.fetch(url,{headers:{'If-None-Match':firstStored.etag}});
+ assert.equal(oldTag.status,200);assert.equal(oldTag.headers.get('ETag'),current.etag);assert.equal(await oldTag.text(),final.html);
+ const finalTag=await f.guest.fetch(url,{headers:{'If-None-Match':current.etag}});
+ assert.equal(finalTag.status,304);assert.equal(await finalTag.text(),'');
+ // Same-generation final replay and delayed original first generation replay
+ // cannot rewrite R2 or reset the original privately recorded first clock.
+ const exactReplay=await f.call('/promote',payload(s,final));
+ assert.equal(exactReplay.outcome,'done');assert.deepEqual(exactReplay.activation,activation);
+ const oldReplay=await f.call('/promote',payload(s,first));
+ assert.equal(oldReplay.outcome,'superseded');assert.deepEqual(oldReplay.activation,activation);
+ assert.equal((await f.call('/promote',payload(s,reframed(final,3,expectedExpiry+86400000)),409)).error,'rehearsal-calendar-expiry-conflict');
+ assert.deepEqual(await f.snapshot(live(id)),current);
+ assert.deepEqual(await f.record(s.invitationId),record);
+ const raw=JSON.parse(record.r2_receipt_json);
+ assert.equal(raw.uploaded,firstStored.uploaded);assert.equal(raw.version,firstStored.version);assert.equal(raw.etag,firstStored.etag);
+ assert.notEqual(raw.uploaded,current.uploaded);
+ assert.equal(activation.expiresAtMs,expectedExpiry);
 });
