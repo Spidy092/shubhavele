@@ -325,10 +325,11 @@ test('staging storage misconfiguration stops a stale new checkout but leaves rec
  assert.equal((await textResume.json()).paymentSessionId,'private-text-fixture-session');
  assert.deepEqual(requests,['/pg/orders/'+textOrderId]);
  await db.prepare('UPDATE revisions SET snapshot=? WHERE id=?').bind('{}','revision-'+textOrderId).run();
+ const diagnosticsBeforeUncertain=diagnostics.length;
  const uncertain=await req(textRoute,{method:'POST',body:{resumeOrderId:textOrderId}});
- assert.equal(uncertain.status,503);
- assert.deepEqual(await uncertain.json(),{error:'CHECKOUT_STORAGE_NOT_CONFIGURED'});
- assert.deepEqual(diagnostics.pop(),['checkout_storage_not_configured',{issues:['CHECKOUT_REVISION']}]);
+ assert.equal(uncertain.status,409);
+ assert.deepEqual(await uncertain.json(),{error:'payment_revision_unavailable'});
+ assert.equal(diagnostics.length,diagnosticsBeforeUncertain);
  assert.equal((await(await req('/api/orders/'+textOrderId)).json()).paymentSessionId,null);
  assert.deepEqual(requests,['/pg/orders/'+textOrderId]);
  requests.length=0;
