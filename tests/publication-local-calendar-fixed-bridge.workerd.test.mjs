@@ -164,3 +164,40 @@ test('actual local bridge refuses malformed durable calendar receipt without wri
  await assert.rejects(()=>f.gateQueue(),errorCode('calendar-fixed-bridge-receipt-unverified'));
  assert.deepEqual(await f.jobs(),old);assert.equal(await f.observed(),null);assert.deepEqual(await f.snapshot(),before);
 });
+
+test('actual local bridge rechecks exact original paid grant after archive preparation before live CAS',async t=>{
+ const f=await fixture(t),first=await f.snapshot(),receipt=await f.receipt();
+ assert.deepEqual(await f.gateQueue(),{generation:2,kind:'live'});
+ assert.deepEqual(await f.run(),{superseded:1});
+ const prepared=gate(),release=gate();let livePuts=0;
+ const wrap={...f.env,PUBLISHED_HTML:{head:f.bucket.head.bind(f.bucket),get:f.bucket.get.bind(f.bucket),
+  async put(key,value,options){
+   if(key.startsWith('live/'))livePuts++;
+   const result=await f.bucket.put(key,value,options);
+   if(key.startsWith('history/')&&options.customMetadata.generation==='2'){prepared.resolve();await release.promise;}
+   return result;
+  }}};
+ const run=f.run(wrap);
+ try{
+  await Promise.race([prepared.promise,run.then(()=>{throw Error('bridge archive preparation did not pause')})]);
+  assert.equal((await f.jobs())[1].work_state,'running');assert.deepEqual(await f.snapshot(),first);
+  // Deliberate synthetic changed grant in the existing mutable D1 entitlement
+  // table. Generic existence remains TRUE, but original trusted sold order is
+  // no longer the grant. No provider request or real database.
+  const now=Date.now(),other='fictional-local-substituted-paid-order';
+  await f.DB.batch([
+   f.DB.prepare("INSERT INTO payment_orders (id,invitation_id,revision_id,amount_paisa,currency,provider,idempotency_key,state,created_at,expires_at,paid_at) VALUES (?,?,?,4900,'INR','cashfree_sandbox','fictional-substituted-order-key','paid',?,?,?)").bind(other,f.scope.invitationId,f.scope.paidRevisionId,now-1000,now+60000,now),
+   f.DB.prepare("INSERT INTO payment_captures VALUES ('fictional-substitute-capture',?,4900,'INR',?)").bind(other,now),
+   f.DB.prepare("UPDATE entitlements SET order_id=?,granted_at=? WHERE invitation_id=?").bind(other,now,f.scope.invitationId)
+  ]);
+  assert.equal((await row(f.DB,'SELECT order_id FROM entitlements WHERE invitation_id=?',f.scope.invitationId)).order_id,other);
+  release.resolve();
+  const result=await run;
+  t.diagnostic('EXACT_GRANT_FINAL_OUTCOME '+JSON.stringify(result));
+  assert.deepEqual(result,{retry:1});
+  const jobs=await f.jobs();assert.equal(jobs[1].work_state,'retry');assert.equal(jobs[1].last_error,'calendar-fixed-bridge-scope-changed');
+  assert.equal(livePuts,0);assert.equal(await f.observed(),null);assert.deepEqual(await f.snapshot(),first);
+  assert.ok(await f.snapshot('history/'+f.publicId+'/2/index.html'),'prepared archive alone is not guest publication');
+  assert.deepEqual(await f.receipt(),receipt);
+ }finally{release.resolve();}
+});
