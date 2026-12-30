@@ -1,0 +1,43 @@
+# NEVER MERGE. Exact current test-only candidate reproof.
+name: NEVER MERGE AT-F05 current native keyboard regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-customer-keyboard-native-workflow-verify.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'controller/verify-at-f05-native-keyboard-current' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Pin exact current source and test-only candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'ccd85b40d75706d0cde0a4b2efe8cb11fdb5393e'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-customer-keyboard-native-workflow-verify.yml'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object workers/application/index.mjs)" = '2c5fdce55007af57c2c5980e4c650118e2c5824f'
+          test "$(git hash-object public/app/studio.js)" = '96f548551f5c4fe8c99a5843f345c7fc3ed403ed'
+          test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object tests/customer-keyboard-native-workflow.browser.mjs)" = '85a13269c35d352480cef8cec8a3716e82e0228e'
+      - name: Locked dependencies and native browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Compile current exact public app source
+        run: npm run build
+      - name: Actual native owner keyboard workflow including current Refresh
+        run: node --test --test-concurrency=1 tests/customer-keyboard-native-workflow.browser.mjs
