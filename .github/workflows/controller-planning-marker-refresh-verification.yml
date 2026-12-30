@@ -20,8 +20,8 @@ jobs:
           node-version: '24.24.0'
       - name: Exact current source and native fixture
         run: |
-          test "$(git hash-object public/app/customer-planning.js)" = 'e80f9c625b3dab01d8a54536e8f600f10d21b31c'
-          test "$(git hash-object public/app/studio.js)" = '889447efeeb0b2a7c42eee73e6102a8c87c11ee6'
+          test "$(git hash-object public/app/customer-planning.js)" = '64d435125f7b8dacea99dfffa7d1d547614f0267'
+          test "$(git hash-object public/app/studio.js)" = '17313f6cdf6635de16412c6b057944bfe4c0d607'
           test "$(git hash-object src/pages/app/index.astro)" = 'f374db0e08a934f2cbe59bbdb8fabba6f3a5a01c'
           test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
           test "$(git hash-object workers/application/customer-settings-local-entry.mjs)" = '8a088c64d219becc86bd806f6de611b849f4690f'
@@ -44,5 +44,22 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
           PLANNING_MARKER_BASELINE: '1'
         run: |
+          git checkout '48ebae8773363a249646b0c8f2d3c8b407a5a29e' -- public/app/customer-planning.js public/app/studio.js
+          test "$(git hash-object public/app/customer-planning.js)" = 'e80f9c625b3dab01d8a54536e8f600f10d21b31c'
+          test "$(git hash-object public/app/studio.js)" = '889447efeeb0b2a7c42eee73e6102a8c87c11ee6'
           npm run build
           CUSTOMER_NATIVE_DIST="$PWD/dist" CUSTOMER_PLANNING_CACHED_MODULE=/tmp/current-cached-planning.js node --test --test-concurrency=1 tests/customer-planning-marker-refresh-native.browser.mjs
+          git checkout HEAD -- public/app/customer-planning.js public/app/studio.js
+          git diff --exit-code HEAD
+      - name: Exact current corrected native planning and cached-controller regression
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run check
+          npm run build
+          CUSTOMER_NATIVE_DIST="$PWD/dist" CUSTOMER_PLANNING_CACHED_MODULE=/tmp/current-cached-planning.js node --test --test-concurrency=1 tests/customer-planning-marker-refresh-native.browser.mjs
+      - name: Preserve current adjacent #622 budget guidance
+        run: |
+          test "$(git hash-object tests/customer-planning-budget-total-guidance.browser.mjs)" = 'eb5c6562f381650f10818ccbf5c8f8dbb02d8460'
+          LOCAL_CHROMIUM="$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath())")" CUSTOMER_NATIVE_DIST="$PWD/dist" CUSTOMER_NATIVE_APP_HTML_BLOB="$(git hash-object dist/app/index.html)" node --test --test-concurrency=1 tests/customer-planning-budget-total-guidance.browser.mjs
