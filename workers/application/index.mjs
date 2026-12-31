@@ -893,8 +893,10 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    // Retain an inherited time-only value unchanged so legacy drafts stay
    // editable; a newly introduced/changed time needs a date. Do not alter
    // historical renderer pins, reads, or stale-version conflict behavior.
-   if(input.version===row.draft_version&&draft.eventTime&&!draft.eventDate&&
+   if(draft.eventTime&&!draft.eventDate&&
       ordinaryNaaduV1Capability(row.template_id,pins??currentTemplatePins(row.template_id))){
+    if(input.version!==row.draft_version)
+     return asJSON({error:'version_conflict',...invitationDTO(await ownInvitation(env,row.id,owner))},409);
     const prior=JSON.parse(row.draft);
     if(prior.eventDate||prior.eventTime!==draft.eventTime)fail(400,'invalid_invitation_content');
    }
