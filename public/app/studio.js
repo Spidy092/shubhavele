@@ -1345,8 +1345,9 @@ function canBoundOrdinaryDashboardDetail(id,owner){
   return Boolean(owner&&owner===verifiedOwner()&&ordinaryVerifiedDashboard()&&!scopeMask&&!formalCandidate()&&
     target?.draft&&typeof target.draft==='object'&&!formalCandidate(target));
 }
-// Bound only known ordinary dashboard saved-detail reads. The global API,
-// initial-entry, create, returned-order and formal candidate paths are unchanged.
+// Bound only known ordinary dashboard saved-detail reads, including the
+// confirmed-create handoff after a current list receipt. The global API,
+// initial-entry, returned-order and formal candidate paths are unchanged.
 async function readOrdinaryDashboardInvitation(id,owner){
   const controller=new AbortController();
   let timedOut=false;
@@ -1452,7 +1453,9 @@ async function createInvite(event) {
     try{fresh=await loadInvites();}catch{/* explicit list recovery remains visible */}
     if(!sameOwner())return;
     if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
-    await selectInvitation(id,{registrationLeave});
+    const knownCreated=fresh&&inviteListOwner===owner?state.invites.find(item=>valueId(item)===id):null;
+    const boundedDashboardRead=Boolean(knownCreated?.draft?.templateId===pending.templateId&&canBoundOrdinaryDashboardDetail(id,owner));
+    await selectInvitation(id,{registrationLeave,boundedDashboardRead});
     if(!sameOwner()||state.inv?.id!==id)return;
     clearCreate(owner);createNotice='';
     if(!fresh)tell('status','Your draft is open. Retry the invitation list to refresh the other saved drafts.');
