@@ -1,9 +1,17 @@
 export const workers=Object.freeze(['shubhavele-oxford-delivery','shubhavele-oxford-subdomain-delivery','shubhavele-oxford-publisher'])
 export const fields=Object.freeze(['delivery-two-generations.mjs','dual-delivery-two-generations.mjs','scheduled-revision.mjs'])
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
+export function freezeActivation(operation,iso,now=Date.now()){
+ if(!['forward','rollback'].includes(operation)||!iso||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(iso))throw Error('Use forward or rollback and an exact future UTC minute YYYY-MM-DDTHH:mm:00.000Z')
+ const scheduledTime=Date.parse(iso)
+ if(!Number.isSafeInteger(scheduledTime)||new Date(scheduledTime).toISOString()!==iso||scheduledTime%60000||scheduledTime<now+2*60000||scheduledTime>now+30*60000)throw Error('Choose a UTC minute 2-30 minutes ahead of current time')
+ return Object.freeze({operation,scheduledTime})
+}
 export function gate(e,digest){
  if(e.GITHUB_REPOSITORY!=='Spidy092/shubhavele'||e.GITHUB_EVENT_NAME!=='workflow_dispatch'||e.GITHUB_REF!=='refs/heads/main'||e.GITHUB_REF_PROTECTED!=='true'||e.OXFORD_CD_ENABLED!=='true'||e.OXFORD_RELEASE_DIGEST!==digest)throw Error('Trusted protected main and exact review digest required')
- if(!['verify','stage'].includes(e.OXFORD_OPERATION))throw Error('Active Worker deployment/schedule mutation blocked: provider CAS not verified')
+ if(!['verify','stage','stage-forward-publisher'].includes(e.OXFORD_OPERATION))throw Error('Active Worker deployment/schedule mutation blocked: provider CAS not verified')
+ if(e.OXFORD_OPERATION==='stage-forward-publisher')freezeActivation('forward',e.OXFORD_FORWARD_MINUTE)
+ else if(e.OXFORD_FORWARD_MINUTE)throw Error('Forward minute only allowed for inactive forward publisher staging')
  const current=[e.OXFORD_APEX_VERSION,e.OXFORD_SUBDOMAIN_VERSION,e.OXFORD_PUBLISHER_VERSION]
  if(!current.every(v=>uuid.test(v||'')))throw Error('All three current Worker version UUIDs required')
  return current
@@ -43,8 +51,11 @@ export function inventory(routes,domains,zone){
  const relevantDomains=domains.filter(x=>workers.includes(x.service)||x.hostname==='oxford-crescendo-2027.shubhavele.life')
  if(relevantDomains.length!==1||relevantDomains[0].service!==workers[1]||relevantDomains[0].hostname!=='oxford-crescendo-2027.shubhavele.life'||relevantDomains[0].zone_id!==zone||relevantDomains[0].environment!=='production'||relevantDomains[0].enabled===false)throw Error('Unexpected Oxford custom domain inventory')
 }
-export async function stageCore({operation,current,provider}){
- if(!['verify','stage'].includes(operation))throw Error('Active mutation blocked')
+export async function stageCore({operation,current,provider,forwardMinute}){
+ if(!['verify','stage','stage-forward-publisher'].includes(operation))throw Error('Active mutation blocked')
+ const frozen=()=>freezeActivation('forward',forwardMinute)
+ if(operation==='stage-forward-publisher')frozen()
+ else if(forwardMinute)throw Error('Forward minute only allowed for inactive forward publisher staging')
  const prove=async()=>{
    await provider.inventory()
    for(let i=0;i<workers.length;i++){
@@ -56,15 +67,16 @@ export async function stageCore({operation,current,provider}){
  await prove();await provider.publicGate()
  if(operation==='verify')return []
  const staged=[]
- for(let i=0;i<workers.length;i++){
+ for(const i of operation==='stage-forward-publisher'?[2]:[0,1,2]){
    // Inactive upload does not change deployment traffic. No rollback or schedule mutation operation exists here.
    await prove()
-   const id=await provider.upload(i)
+   const id=operation==='stage-forward-publisher'?await provider.upload(i,frozen()):await provider.upload(i)
    if(!uuid.test(id)||id===current[i])throw Error('Invalid inactive upload receipt')
    await provider.verifyVersion(i,id)
    await prove()
    staged.push(id)
  }
  await provider.publicGate()
+ if(operation==='stage-forward-publisher')frozen()
  return staged
 }
