@@ -1,0 +1,54 @@
+# NEVER MERGE -- one existing AT-B01 local regression on frozen current main.
+name: Controller current AT-B01 native regression only
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/controller-at-b01-current-regression-verify.yml'
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-at-b01-current-20261231' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact parent, only workflow change and source pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'e8a4f5385fe2a52a62569f95a9ce30c517501cbf'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-at-b01-current-regression-verify.yml'
+          test "$(git hash-object tests/catalogue-owner-browser.test.mjs)" = '991052c71a17b38bd7ac9c3e07b0a054511e63ac'
+          test "$(git hash-object public/app/studio.js)" = 'f82d63a709b7ef4b5beeb7c60e3e6afec4ff1907'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install locked Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build exact existing local application
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run check && npm run build
+      - name: Existing consolidated AT-B01 actual local native test only
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: node --test --test-concurrency=1 --test-name-pattern='AT-B01 reload before save acknowledgement and independently reopen the same fictional account' tests/catalogue-owner-browser.test.mjs
