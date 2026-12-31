@@ -197,7 +197,7 @@ const malligeMood = moodDetails('mallige-morning');
             </div>
             <p class="moods-lead">Explore three fictional weddings, each with its own sample couple, date and venue.</p>
           </div>
-          <div class="mood-controls" role="group" aria-label="Wedding style moods" data-mood-controls>
+          <div class="mood-controls" role="group" aria-label="Wedding style moods" data-mood-controls hidden>
             <button type="button" class="mood-btn" data-mood="emerald-arch" data-mood-title={emeraldMood.title} data-mood-meta={emeraldMood.meta} aria-pressed="true">
               <span class="mood-dots" aria-hidden="true">
                 <span style="background:#0c2920"></span>
@@ -387,10 +387,13 @@ const malligeMood = moodDetails('mallige-morning');
     transitionMoodPreview(moodPreview, moodArt, config.art, config.alt);
   }
 
-  moodControls?.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-mood]') : null;
-    if (target?.dataset.mood && target.dataset.moodTitle && target.dataset.moodMeta) {
-      applyMood(target.dataset.mood, target.dataset.moodTitle, target.dataset.moodMeta);
-    }
-  });
+  if (moodControls && moodPreview) {
+    moodControls.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-mood]') : null;
+      if (target?.dataset.mood && target.dataset.moodTitle && target.dataset.moodMeta) {
+        applyMood(target.dataset.mood, target.dataset.moodTitle, target.dataset.moodMeta);
+      }
+    });
+    moodControls.hidden = false;
+  }
 </script>
