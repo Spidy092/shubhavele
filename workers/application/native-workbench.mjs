@@ -25,6 +25,12 @@ const denied=(back=HUB)=>failure('Access not confirmed','This record or action i
 const unavailable=(back=HUB)=>failure('Temporarily unavailable','The service could not confirm the result. Open the latest record before retrying; a previous action may already have been recorded.',503,back);
 // Keep an unconfirmed support POST tied to its already supplied opaque reference.
 // This is a separate read path, never a receipt or permission to retry the write.
+// A history GET can fail without confirming a case or recording a workflow step.
+// Retain only the reference already present in that request; retry rechecks read authority.
+const historyReadUnavailable=(kind,id)=>{
+ const support=kind==='support',root=support?SUPPORT:TEMPLATE,history=support?SUPPORT_HISTORY:TEMPLATE_HISTORY,query=support?'case':'candidate';
+ return page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The requested history could not be read. Retry the history read or open another record. Separate read permission is required.</p><p><a href="${history}?${query}=${escape(id)}">Retry requested history</a></p><p><a href="${root}">Return to ${support?'support cases':'template reviews'}</a></p>`,503);
+};
 const supportReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested support workflow step was recorded. Open the latest case before retrying; a previous action may already have been recorded.</p><p><a href="${SUPPORT}?case=${escape(id)}">Open latest assigned case</a> (separate read permission required).</p><p><a href="${SUPPORT}">Return to support cases</a></p>`,503);
 const templateReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested template review step was recorded. Open the latest candidate before retrying; a previous action may already have been recorded.</p><p><a href="${TEMPLATE}?candidate=${escape(id)}">Open latest assigned candidate</a> (separate read permission required).</p><p><a href="${TEMPLATE}">Return to template reviews</a></p>`,503);
 const native=(e)=>e.SUPER_ADMIN_ENABLED==='true'&&e.OPERATOR_MFA_MODE==='native-owner'&&e.OPERATOR_TOTP_ENABLED==='true'&&
@@ -176,6 +182,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   const forwarded=new Headers(request.headers);forwarded.delete('content-length');
   if(writing)forwarded.set('content-type','application/json');
   const response=await handler(new Request(ORIGIN+api+id+(viewingHistory?'/history':''),{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
+  if(viewingHistory&&response?.status===503)return historyReadUnavailable(kind,id);
   if(response?.status===503&&writing)return isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id);
   if(!response||response.status===503)return unavailable(root);
   if(response.status!==200)return denied(root);
