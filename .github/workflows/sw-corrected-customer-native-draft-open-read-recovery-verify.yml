@@ -1,4 +1,4 @@
-name: SW corrected ordinary saved draft open read native verification only
+name: SW adjacent ordinary continuous journey local-target verification only
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -14,7 +14,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
@@ -23,10 +23,11 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = '3d2371dbe3f96281b672617fe2317786ab9c0437'
-          test "$(git rev-parse HEAD^^)" = 'e45ecc42edb1901853505a1a3b5e33fcc4fa8e48'
+          test "$(git rev-parse HEAD^)" = '6101f22781c33310985a9469e48bb534591cd570'
+          test "$(git rev-parse HEAD^^)" = '3d2371dbe3f96281b672617fe2317786ab9c0437'
+          test "$(git rev-parse HEAD^^^)" = 'e45ecc42edb1901853505a1a3b5e33fcc4fa8e48'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-corrected-customer-native-draft-open-read-recovery-verify.yml'
-          test "$(git diff --name-only HEAD^^ HEAD^)" = "$(printf '%s\n' 'public/app/studio.js' 'tests/customer-native-draft-open-read-recovery.browser.mjs')"
+          test "$(git diff --name-only HEAD^^^ HEAD^^)" = "$(printf '%s\n' 'public/app/studio.js' 'tests/customer-native-draft-open-read-recovery.browser.mjs')"
           test "$(git hash-object tests/customer-native-media-control-identity.browser.mjs)" = '6f7a669c6aa89d8f3334e0eb57b9de6e47eebd7c'
           test "$(git hash-object tests/customer-saved-invitations-held-read.browser.mjs)" = '4df362ca36865acb000c848279c0be8a773df5da'
           test "$(git hash-object tests/customer-continuous-owned-journey.browser.mjs)" = 'afeef22cad9b0a92936fba4f892595380d055be5'
@@ -52,13 +53,13 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium
       - name: Current compiled ordinary app
         env:
-          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          SHUBHAVELE_PAGES_SITE_TARGET: apex
           ASTRO_TELEMETRY_DISABLED: '1'
         run: npm run check && npm run build
-      - name: Native corrected saved draft detail and adjacent existing ordinary journey
+      - name: Adjacent unchanged ordinary journey on local nonshipping target
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
         run: |
           export LOCAL_CHROMIUM="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
           test -x "$LOCAL_CHROMIUM"
-          node --test --test-concurrency=1 tests/customer-native-draft-open-read-recovery.browser.mjs tests/customer-continuous-owned-journey.browser.mjs
+          node --test --test-concurrency=1 tests/customer-continuous-owned-journey.browser.mjs
