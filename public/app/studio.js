@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
 const saveConflictCue = $('conflict-cue');
+let conflictReloadFeedback = null;
 const clone = (data) => JSON.parse(JSON.stringify(data));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 const formFields = ['title', 'celebrants', 'description', 'eventDate', 'eventTime', 'venue', 'address', 'mapUrl', 'coverImageAlt'];
@@ -1847,6 +1848,10 @@ function placeSaveConflictCue(focused) {
 }
 function renderSaveConflict({ placeCue = false } = {}) {
   const item = boundSaveConflict(), field = $('conflict-field'), keep = $('conflict-keep-text');
+  if (conflictReloadFeedback && conflictReloadFeedback.conflict !== item) {
+    conflictReloadFeedback.node.remove();
+    conflictReloadFeedback = null;
+  }
   show($('conflict'), Boolean(item));
   // Older cached editor markup can still use its explicit reload and overwrite controls.
   if (!field || !keep || !saveConflictCue) return;
@@ -1921,9 +1926,23 @@ async function resolveConflict(action, initiatingControl = null) {
     const confirmedDraft = JSON.stringify(inv.draft);
     const isCurrent = () => state.inv === inv && boundSaveConflict() === conflict;
     const suggestionEpoch=scopeEpoch, suggestionSelection=state.choosing, suggestionOwner=verifiedOwner(), suggestionRevision=suggestionStatusRevision;
+    let feedback = null;
+    if (ordinaryVerifiedDashboard() && !formalCandidate(inv) && !scopeMask && !document.hidden && isCurrent()) {
+      // Keep this receipt with the conflict, not the global notices or save state.
+      feedback = element('p', '', 'studio-small');
+      feedback.id = 'conflict-reload-status';
+      feedback.setAttribute('role', 'status');
+      $('conflict').append(feedback);
+      feedback.textContent = 'Checking the saved version…';
+      conflictReloadFeedback = { conflict, node: feedback };
+    }
     let remote;
     try { remote = unwrap(await api(invitePath(inv.id),{headers:suggestionOwner?{'x-invitation-context':encodeURIComponent(suggestionOwner)}:{}}), 'invitation'); }
     catch (error) { if (!isCurrent()) return; throw error; }
+    finally {
+      feedback?.remove();
+      if (conflictReloadFeedback?.node === feedback) conflictReloadFeedback = null;
+    }
     // A slow read can no longer act on this draft after another choice or more edits.
     if (!isCurrent()) return;
     if (state.uploading || JSON.stringify(inv.draft) !== confirmedDraft) {
