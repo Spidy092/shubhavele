@@ -162,12 +162,14 @@ async function submit(){
     if(!await sameOwner(expected,token))return;
     if(!pending)pending={owner:expected,input:{clientRequestId:crypto.randomUUID(),category:category.value,subject:subject.value,message:message.value}};
     if(pending.owner!==expected)return;
+    say('Sending your request. Waiting for your case receipt…');
     const result=await api(root,pending.input,expected);
     if(!await sameOwner(expected,token))return;
     renderCase(result.case);pending=null;form.reset();say(result.replayed?'Existing case receipt recovered.':'Support request recorded. Keep your private case number.');
   }catch(e){
     if(token!==epoch)return;
     if(!await sameOwner(expected,token))return;
+    say('');
     if(knownError(e)){
       if(e instanceof ApiError&&e.code==='support_account_changed'){hidePrivate('Your account context changed. Check again before sending another request.');return;}
       pending=null;
