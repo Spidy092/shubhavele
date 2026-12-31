@@ -101,14 +101,30 @@ test('protected pricing UI routes use only server proof and native D1 scoped ope
     if(!response)return route.fulfill({status:404,body:'Not found'});
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
    });
+   const assertSkip=async(expected)=>{
+    await browserPage.keyboard.press('Tab');
+    assert.equal(await browserPage.getByRole('link',{name:'Skip to main content'}).evaluate(el=>document.activeElement===el),true);
+    await browserPage.keyboard.press('Enter');
+    await browserPage.waitForURL(url=>url.hash==='#main');
+    const afterEnter=await browserPage.evaluate(()=>({tag:document.activeElement.tagName,id:document.activeElement.id}));
+    await browserPage.keyboard.press('Tab');
+    const next=await browserPage.evaluate(()=>({tag:document.activeElement.tagName,text:document.activeElement.textContent?.trim(),name:document.activeElement.getAttribute('name')}));
+    console.log('Native pricing skip '+JSON.stringify({width:await browserPage.evaluate(()=>innerWidth),afterEnter,next,expected}));
+    assert.deepEqual(afterEnter,{tag:'MAIN',id:'main'});
+    assert.equal(next.tag,expected.tag);
+    if(expected.text!==undefined)assert.equal(next.text,expected.text);
+    if(expected.name!==undefined)assert.equal(next.name,expected.name);
+   };
    for(const width of [320,360,390,768,1440]){
     await browserPage.setViewportSize({width,height:900});await browserPage.goto(base+path);
     assert.equal(await browserPage.locator('h1').innerText(),'Pricing drafts');
     assert.equal(await browserPage.locator('.card').count(),12);
+    await assertSkip({tag:'A',text:'Edit draft or see history →'});
     assert.ok(await browserPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await browserPage.getByRole('link',{name:'Edit draft or see history →'}).nth(6).focus();
     await browserPage.goto(base+path+'?offer=studio-pro');
     assert.match(await browserPage.locator('h1').innerText(),/Studio Pro/);
+    await assertSkip({tag:'INPUT',name:'price'});
     assert.ok(await browserPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    }
    await browserPage.setViewportSize({width:320,height:850});
