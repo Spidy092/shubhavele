@@ -287,6 +287,21 @@ const malligeMood = moodDetails('mallige-morning');
   const emptyMessage = document.querySelector('[data-catalogue-empty-message]');
   const reset = document.querySelector<HTMLButtonElement>('[data-catalogue-reset]');
   const all = filters?.querySelector<HTMLButtonElement>('[data-filter="all"]');
+  const knownFilters = new Set([...(filters?.querySelectorAll<HTMLButtonElement>('button[data-filter]') ?? [])]
+    .flatMap(button => button.dataset.filter ? [button.dataset.filter] : []));
+  // The public occasion belongs only to this catalogue history entry.
+  const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+    if (value === null || typeof value !== 'object') return false;
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  };
+  function rememberCatalogueFilter(filter: string) {
+    if (!knownFilters.has(filter)) return;
+    const entry = history.state;
+    if (entry != null && !isPlainRecord(entry)) return;
+    try { history.replaceState({ ...entry, shvHomeCatalogueCategory: filter }, ''); }
+    catch { /* Filtering still works if the browser cannot retain entry state. */ }
+  }
   const noDesigns = 'No designs are available here right now.';
   function applyFilter(filter: string) {
     if (grid) grid.dataset.filter = filter;
@@ -305,12 +320,16 @@ const malligeMood = moodDetails('mallige-morning');
   }
   reset?.addEventListener('click', () => {
     applyFilter('all');
+    rememberCatalogueFilter('all');
     all?.focus();
   });
   if (filters) {
     if (filtersWrap) filtersWrap.hidden = false;
     filters.hidden = false;
-    applyFilter('all');
+    const entry = history.state;
+    const remembered = isPlainRecord(entry) && typeof entry.shvHomeCatalogueCategory === 'string'
+      && knownFilters.has(entry.shvHomeCatalogueCategory) ? entry.shvHomeCatalogueCategory : 'all';
+    applyFilter(remembered);
     const syncFilterFade = () => {
       const atEnd = filters.scrollWidth <= filters.clientWidth + 1 || filters.scrollLeft + filters.clientWidth >= filters.scrollWidth - 2;
       filters.dataset.scrollEnd = String(atEnd);
@@ -320,9 +339,10 @@ const malligeMood = moodDetails('mallige-morning');
     filters.addEventListener('scroll', syncFilterFade, { passive: true });
     window.addEventListener('resize', syncFilterFade);
     filters.addEventListener('click', (event) => {
-      event.target instanceof HTMLButtonElement &&
-        event.target.dataset.filter &&
+      if (event.target instanceof HTMLButtonElement && event.target.dataset.filter) {
         applyFilter(event.target.dataset.filter);
+        rememberCatalogueFilter(event.target.dataset.filter);
+      }
     });
   }
 
