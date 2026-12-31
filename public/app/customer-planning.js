@@ -255,7 +255,11 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
  async function fetchCurrent(){
   const c=fresh(),m=active;if(!c||!m||loading||mutating)return;
   const seq=++sequence;loading=true;message='Checking saved planning…';render();
-  try{const v=await api(path(c,m));if(!current(c,m,seq))return;accept(v,{read:true});if(!active)render();}
+  let timer;
+  try{
+   const v=await Promise.race([api(path(c,m)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Planning read wait elapsed')),planningWaitMs);})]);
+   if(!current(c,m,seq))return;accept(v,{read:true});if(!active)render();
+  }
   catch(error){
    if(!current(c,m,seq))return;
    if(denied(error)){denyCurrent();}
@@ -267,7 +271,7 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
     if(dirty&&error?.code==='planning_marker_changed')message+=' Your staged entries are kept in this tab.';
    }
   }
-  finally{if(current(c,m,seq)||context===c&&sequence===seq){loading=false;render();}}
+  finally{clearTimeout(timer);if(current(c,m,seq)||context===c&&sequence===seq){loading=false;render();}}
  }
  // Only an explicit recheck after a mismatch uses the trusted owned-detail
  // reader. It must not write the draft, replace the invitation, or infer a
