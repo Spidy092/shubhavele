@@ -1,0 +1,56 @@
+name: SW home catalogue Return baseline native verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-home-catalogue-return-baseline-20261231' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact diagnostic source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'e3334db8acf416b19773f42e82d47422fece445e'
+          test "$(git rev-parse HEAD^^)" = '1891ab803a16d0a02e34fa42098c0ee4993c8893'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-home-catalogue-return-baseline-verify.yml'
+          test "$(git diff --name-only HEAD^^ HEAD^)" = 'tests/customer-home-catalogue-return.browser.mjs'
+          test "$(git hash-object 'src/pages/index.astro')" = 'b48887015aa32a6b82d5b26a9bbada0f07055178'
+          test "$(git hash-object 'src/styles/home.css')" = '8d31bcb160dea243bd2bb008679bb7483503e375'
+          test "$(git hash-object 'src/lib/home-sections.ts')" = '3327ecf5302c5a1b619bc07b0546d41400335306'
+          test "$(git hash-object 'src/lib/showcase-carousel.ts')" = '2a3fd90055812dbebe4c33d750b03e160caa4c17'
+          test "$(git hash-object 'src/layouts/Base.astro')" = '2a83282bbd628968a479d3e1e194c8f1d7592f17'
+          test "$(git hash-object 'src/templates/shared/catalogue.ts')" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object 'src/templates/emerald-arch/demo.json')" = 'c53e2da64b79a06c25895aece7452281736f6ecc'
+          test "$(git hash-object 'src/templates/emerald-arch/Invitation.astro')" = '9914511b32a38c2ed0521dcdd0ab665e9a784245'
+          test "$(git hash-object 'src/pages/invitations/[id].astro')" = '3034c486ccff4102cbd938f089afa3b5e335cb16'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'tests/save-date-catalogue-return.browser.mjs')" = '3ea84f28bbdf9c472c66b88025f79bd7fbd93172'
+          test "$(git hash-object 'tests/customer-home-catalogue-return.browser.mjs')" = 'da85df66a26fedf7050416bfaae63cca6113a1b5'
+      - name: Locked dependencies and browser
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+      - name: Exact local apex-primary build only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Ordinary local catalogue Back continuity only
+        run: node --test --test-concurrency=1 tests/customer-home-catalogue-return.browser.mjs
