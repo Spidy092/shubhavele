@@ -23,8 +23,10 @@ const nullable=x=>x===null||positive(x);
 const basis=x=>({'one-time':'one-time','monthly':'/ month','per-event':'/ event','trial':'free trial'}[x]||'');
 function showMoney(paisa) {return (BigInt(paisa)/100n).toLocaleString('en-IN')+'.'+String(BigInt(paisa)%100n).padStart(2,'0')}
 function toDecimal(n,scale){const d=10n**BigInt(scale),q=BigInt(n);return String(q/d)+(q%d?'.'+String(q%d).padStart(scale,'0').replace(/0+$/,''):'')}
-function fromDecimal(s,scale){if(typeof s!=='string'||!new RegExp('^\\d{1,16}(?:\\.\\d{1,'+scale+'})?$').test(s))return null;const [whole,frac='']=s.split('.');const n=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0'));return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null}
-function int(s){return typeof s==='string'&&/^\d{1,16}$/.test(s)&&positive(Number(s))?Number(s):null}
+const decimalPattern=scale=>new RegExp('^\\d{1,16}(?:\\.\\d{1,'+scale+'})?$');
+const integerPattern=/^\d{1,16}$/;
+function fromDecimal(s,scale){if(typeof s!=='string'||!decimalPattern(scale).test(s))return null;const [whole,frac='']=s.split('.');const n=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0'));return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null}
+function int(s){return typeof s==='string'&&integerPattern.test(s)&&positive(Number(s))?Number(s):null}
 const capText=x=>x===null?'Not approved':x.toLocaleString('en-IN');
 const caps=o=>`<dl><dt>Storage</dt><dd>${esc(o.storageBytes===null?'Not approved':toDecimal(o.storageBytes,9)+' GB')}</dd><dt>Photos</dt><dd>${esc(capText(o.photoCount))}</dd><dt>Trial days</dt><dd>${esc(capText(o.trialDays))}</dd></dl>`;
 const amountOrNull=x=>x===null||(Number.isSafeInteger(x)&&x>=0);
@@ -61,7 +63,13 @@ function commercialCaps(o,terms,advertised=false){
 }
 function card(o,canEdit,terms){return `<article class="card"><span class="tag">Private draft · v${o.revision}</span><h3>${esc(o.label)}</h3><p class="price">₹${showMoney(o.amountPaisa)} <span class="basis">${esc(basis(o.billingBasis))}</span></p>${caps(o)}${commercialCaps(o,terms)}<a href="${ROOT}?offer=${esc(o.id)}">${canEdit?'Edit draft or see history':'View draft and history'} →</a></article>`}
 function catalogue(offers,canEdit,terms){return page('Pricing drafts',`<p class="eyebrow">Commercial settings</p><h1>Pricing drafts</h1><p class="muted">${canEdit?'Manage future offers and review earlier versions. Editing requires a separate pricing permission and fresh MFA.':'Read-only pricing access. Review private drafts and earlier versions; a separate pricing edit permission and fresh MFA are required to save changes.'}</p>${notice}${[['invitation','Invitation websites and cards'],['studio','Photo Studio plans'],['event-media','Live event photos']].map(([family,title])=>`<section class="group"><h2>${title}</h2><div class="grid">${offers.filter(o=>o.family===family).map(o=>card(o,canEdit,terms)).join('')||'<p>No offers available.</p>'}</div></section>`).join('')}`)}
-function input(label,name,value,help,readonly=false){return `<label>${esc(label)}<input name="${name}" value="${esc(value)}" inputmode="decimal" required maxlength="32" ${readonly?'readonly':''}><span class="help">${esc(help)}</span></label>`}
+function input(label,name,value,help,readonly=false){
+ // The native required controls use the exact parser's lexical grammar so a
+ // malformed edit stays on this form. Range, plan and authority decisions
+ // still belong to the unchanged server validation. Optional fields are unchanged.
+ const pattern=name==='price'?decimalPattern(2):name==='storageGB'?decimalPattern(9):['photoCount','trialDays'].includes(name)?integerPattern:null;
+ return `<label>${esc(label)}<input name="${name}" value="${esc(value)}" inputmode="decimal" required maxlength="32"${pattern?' pattern="'+esc(pattern.source)+'"':''} ${readonly?'readonly':''}><span class="help">${esc(help)}</span></label>`
+}
 function hidden(name,v){return `<input type="hidden" name="${name}" value="${esc(v)}">`}
 function optionalInput(label,name,value,help){return `<label>${esc(label)}<input name="${name}" value="${esc(value)}" inputmode="decimal" maxlength="32"><span class="help">${esc(help)}</span></label>`}
 function termFields(o,terms){
