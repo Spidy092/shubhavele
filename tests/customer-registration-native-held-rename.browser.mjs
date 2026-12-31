@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {readFile,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,sep} from 'node:path';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {chromium,expect} from '@playwright/test';
+import {readAuthEmail} from '../workers/application/auth-email.mjs';
+
+// Genuine local native owner and exact compiled Customer interface, with
+// server-only fictional policy fixture. No actual merchant, ticket, admission,
+// payment, RSVP, recipient, external network or production configuration.
+const root=fileURLToPath(new URL('../',import.meta.url)),origin='https://localhost:8788';
+const dist=resolve(process.env.CUSTOMER_NATIVE_DIST||resolve(root,'dist'));
+const api=id=>'/api/invitations/'+id;
+const names=id=>api(id)+'/registration-drafts';
+const terms=(id,r)=>api(id)+'/registration-draft/'+r;
+const excluded=['event_registration_offer_versions','event_registration_reservations','revisions','payment_orders','payment_captures','entitlements','publication_jobs','publication_live','preview_grants','media'];
+const firstName='Fictional morning registration',secondName='Fictional evening registration',renamed='Fictional revised morning';
+const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+
+test('native held committed organizer rename acknowledgement and exact fresh reopen',{timeout:240000},async t=>{
+ const base={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex')};
+ const {outputFiles}=await build({stdin:{contents:`import {createApp} from './workers/application/index.mjs';
+ export default {fetch(req,env,ctx){return createApp(env.POLICY_READ?{eventRegistrationDraftReadPolicy:async args=>{
+ const r=await env.POLICY_READ.fetch('https://settings-fixture.invalid/current',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(args)});
+ if(!r.ok)throw Error('fixture settings unavailable');return r.json();}}:{}).fetch(req,env,ctx)}};`,resolveDir:root,sourcefile:'fixture-entry.mjs'},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
+ let p={enabled:true,revision:1,recordedAt:1,currency:'INR',precision:2,minTicketMinor:100,maxTicketMinor:10000,maxCapacity:10,quantityLimit:2,feeMinor:17,feePayer:'organizer',feeBasis:'per_registration',reservationTtlMs:30000,maxDeadlineHorizonMs:3650*86400000,nameLimit:60,maxEvents:3,allowDuplicateNames:false},policyReads=0;
+ const fixturePolicy=async req=>{
+  assert.equal(new URL(req.url).hostname,'settings-fixture.invalid');assert.equal(req.method,'POST');
+  const input=await req.json();assert.deepEqual(Object.keys(input),['requestReceivedAt']);assert.ok(Number.isSafeInteger(input.requestReceivedAt));
+  policyReads++;return Response.json({...p,observedAt:Date.now()});
+ };
+ const egress=[],spec=(name,bindings,producer)=>({name,compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],
+  modules:[{type:'ESModule',path:'app.mjs',contents:outputFiles[0].text}],bindings,
+  d1Databases:{DB:'registration-native-db'},r2Buckets:{DRAFTS:'registration-native-drafts',PUBLISHED_HTML:'registration-native-live',PUBLIC_ASSETS:'registration-native-assets'},
+  ...(producer?{serviceBindings:{POLICY_READ:fixturePolicy}}:{}),outboundService:'deny'});
+ const runtime=new Miniflare(convertV4MiniflareOptions({workers:[spec('on',{...base,EVENT_REGISTRATION_DRAFT_LOCAL:'true'},true),{
+  name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(req,env){return env.DENY.fetch(req)}}',
+  serviceBindings:{DENY(req){egress.push(new URL(req.url).hostname);return new Response(null,{status:502})}}
+ }]}));
+ let browser,ctx,releaseHeld=()=>{};
+ t.after(async()=>{
+  let cleanupError;
+  releaseHeld();
+  try{if(ctx)await ctx.close()}catch(error){cleanupError=error}
+  try{if(browser)await browser.close()}catch(error){cleanupError??=error}
+  try{await runtime.dispose()}catch(error){cleanupError??=error}
+  assert.deepEqual(egress,[]);
+  if(cleanupError)throw cleanupError;
+ });
+ const on=await runtime.getWorker('on'),db=await runtime.getD1Database('DB','on');
+ for(const name of ['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql','0005_hosting.sql','0006_commerce.sql']){
+  const sql=await readFile(resolve(root,'workers/application/migrations',name),'utf8');
+  await db.batch(sql.replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
+ }
+ for(const name of ['0001.sql','0002_offer_drafts.sql','0003_named_drafts.sql']){
+  const sql=await readFile(resolve(root,'workers/application/optional-migrations/event-registration',name),'utf8');
+  await db.batch(sql.split(/^-- @statement\s*$/m).slice(1).map(x=>x.replace(/^\s*--.*$/gm,'').trim()).filter(Boolean).map(x=>db.prepare(x)));
+ }
+ const json=async(res,status)=>{assert.equal(res.status,status,await res.clone().text());return res.json()};
+ const send=(worker,cookie,path,method='GET',body)=>worker.fetch(origin+path,{method,redirect:'manual',headers:{origin,...(cookie?{cookie}:{}),...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const one=(q,...a)=>db.prepare(q).bind(...a).first(),all=async(q,...a)=>(await db.prepare(q).bind(...a).all()).results;
+ const count=async table=>(await one('SELECT count(*) n FROM '+table)).n;
+ const inviteRow=id=>one('SELECT * FROM invitations WHERE id=?',id);
+ async function account(label){
+  const email='fictional-registration-'+label+'@example.invalid',password='Fictional-'+randomBytes(24).toString('hex');
+  await json(await send(on,null,'/api/auth/sign-up/email','POST',{name:'Fictional registration '+label,email,password}),200);
+  const mail=await readAuthEmail(base,await one("SELECT * FROM auth_email_outbox WHERE purpose='verify' ORDER BY created_at DESC LIMIT 1"));
+  assert.equal(mail.email,email);assert.equal(new URL(mail.url).origin,origin);
+  const verified=await on.fetch(mail.url,{redirect:'manual'});assert.ok([302,303].includes(verified.status));await verified.body?.cancel();
+  const auth=await send(on,null,'/api/auth/sign-in/email','POST',{email,password});
+  const cookie=auth.headers.getSetCookie().find(x=>x.startsWith('__Secure-better-auth.session_token=')).split(';')[0];await json(auth,200);
+  const owner=(await json(await send(on,cookie,'/api/auth/get-session?disableCookieCache=true'),200)).user;assert.equal(owner.emailVerified,true);
+  return {owner,cookie};
+ }
+ const a=await account('one');
+ const own=(path,method='GET',body)=>send(on,a.cookie,path,method,body);
+ async function create(title){
+  const i=await json(await own('/api/invitations','POST',{templateId:'naadu'}),201);
+  return json(await own(api(i.id),'PUT',{version:i.version,draft:{...i.draft,title}}),200);
+ }
+ const inv=await create('Fictional ordinary registration host'),other=await create('Fictional unrelated own invitation');
+ const originalRows=await Promise.all([inviteRow(inv.id),inviteRow(other.id)]);
+ const baseline=await Promise.all(excluded.map(count));assert.deepEqual(baseline,excluded.map(()=>0));
+ const current=(await json(await own(api(inv.id)),200)).registrationDraft;assert.equal(current.registrationEnabled,false);
+ const add=async name=>json(await own(names(inv.id),'POST',{name,configRef:current.configRef,createIntentId:randomUUID(),expectedOwnerId:a.owner.id}),201);
+ const named=await add(firstName),sibling=await add(secondName);
+ const key=named.registrationId,path=terms(inv.id,key),renamePath=names(inv.id)+'/'+key+'/name';
+ const pre=await json(await own(path),200);
+ const body={configRef:pre.configRef,expectedVersion:0,ticketMinor:1234,capacity:5,registrationDeadlineMs:Date.parse('2030-10-01T10:20:30.456Z'),expectedOwnerId:a.owner.id};
+ const saved=await json(await own(path,'POST',body),200);assert.equal(saved.version,1);
+ const storedTerms=await all('SELECT * FROM event_registration_offer_draft_versions ORDER BY event_key,version');
+ const storedIds=await all('SELECT * FROM event_registration_named_ids ORDER BY registration_id');
+ const storedNames=await all('SELECT * FROM event_registration_name_versions ORDER BY registration_id,version');
+ assert.equal(storedNames.length,2);
+ const committed=deferred(),release=deferred();releaseHeld=release.resolve;
+ const writes=[],unexpected=[],pageErrors=[];
+ browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});
+ ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',timezoneId:'Asia/Kolkata'});
+ const i=a.cookie.indexOf('=');await ctx.addCookies([{name:a.cookie.slice(0,i),value:a.cookie.slice(i+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);
+ await ctx.route('**/*',async route=>{
+  const r=route.request(),u=new URL(r.url()),method=r.method();
+  if(u.origin!==origin){unexpected.push('outside '+u.origin);return route.abort();}
+  if(['image','media'].includes(r.resourceType())||/^\/(art|brand|audio|music)\//.test(u.pathname)||u.pathname.startsWith('/api/save-date/scene-assets/'))return route.abort();
+  if(u.pathname.startsWith('/api/')){
+   if(method!=='GET'){
+    writes.push({method,path:u.pathname,body:r.postDataJSON()});
+    if(method!=='POST'||u.pathname!==renamePath||writes.length!==1){unexpected.push(method+' '+u.pathname);return route.abort();}
+   }
+   const h=await r.allHeaders();delete h['content-length'];
+   const res=await on.fetch(r.url(),{method,headers:h,redirect:'manual',...(method==='POST'?{body:r.postData()}: {})});
+   const bytes=Buffer.from(await res.arrayBuffer()),headers=Object.fromEntries(res.headers);
+   delete headers['content-length'];delete headers['content-encoding'];
+   if(method==='POST'){committed.resolve({status:res.status,receipt:JSON.parse(bytes)});await release.promise;}
+   return route.fulfill({status:res.status,headers,body:bytes});
+  }
+  if(method!=='GET'){unexpected.push(method+' '+u.pathname);return route.abort();}
+  try{let file=resolve(dist,'.'+decodeURIComponent(u.pathname));assert.ok(file.startsWith(dist+sep));if((await stat(file)).isDirectory())file=resolve(file,'index.html');return route.fulfill({path:file});}
+  catch{return route.fulfill({status:404,body:''});}
+ });
+ const page=await ctx.newPage();page.on('pageerror',e=>pageErrors.push(e.message));page.setDefaultTimeout(20000);
+ const l=id=>page.locator('#'+id),panel=l('customer-registration-panel'),status=l('registration-drafts-status'),name=l('registration-name-edit'),rename=l('registration-name-save');
+ const open=async label=>{
+  await page.goto(origin+'/app/?invitation='+inv.id,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#editor [name="title"]')).toHaveValue(inv.draft.title);
+  await l('registration-drafts-open').click();
+  await panel.getByRole('button',{name:new RegExp('^Open '+label+' · draft [0-9]+$')}).click();
+  await expect(l('registration-detail-heading')).toHaveText(label);await expect(name).toHaveValue(label);
+ };
+ await open(firstName);await name.fill(renamed);await rename.click();
+ try{
+  const {status:code,receipt}=await Promise.race([committed.promise,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('native rename receipt not observed')),20000);timer.unref();})]);
+  assert.equal(code,200);assert.equal(receipt.registrationId,key);assert.equal(receipt.name,renamed);assert.equal(receipt.nameVersion,2);assert.equal(receipt.draftVersion,1);
+  assert.deepEqual(writes,[{method:'POST',path:renamePath,body:{configRef:current.configRef,expectedNameVersion:1,expectedOwnerId:a.owner.id,name:renamed}}]);
+  const durable=await one('SELECT * FROM event_registration_name_versions WHERE registration_id=? AND version=2',key);
+  assert.equal(durable.name,renamed);
+  await expect(status).toContainText('The earlier request is still pending.',{timeout:20000});
+  await expect(name).toHaveValue(renamed);await expect(rename).toBeDisabled();
+  await expect(l('registration-detail-heading')).toHaveText(firstName);
+  assert.equal(writes.length,1);
+  const done=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===renamePath);
+  release.resolve();assert.equal((await done).status(),200);
+  await expect(status).toHaveText('Name saved. Registration remains disabled.');
+  await expect(rename).toBeDisabled();await expect(name).toBeEnabled();
+  await expect(l('registration-detail-heading')).toHaveText(renamed);
+  await expect(name).toHaveValue(renamed);
+  await l('registration-drafts-open').click();
+  await expect(status).toHaveText('Current disabled draft loaded.');
+  await expect(l('registration-detail-heading')).toHaveText(renamed);
+  await expect(name).toHaveValue(renamed);assert.equal(writes.length,1);
+  await open(renamed);
+  await expect(rename).toBeDisabled();
+  const rows=await json(await own(names(inv.id)),200);
+  assert.deepEqual(rows.registrations.find(r=>r.registrationId===key),{registrationId:key,name:renamed,nameVersion:2,draftVersion:1});
+  assert.equal(rows.registrations.find(r=>r.registrationId===sibling.registrationId).name,secondName);
+  assert.deepEqual(await all('SELECT * FROM event_registration_name_versions WHERE registration_id=? ORDER BY version',sibling.registrationId),storedNames.filter(r=>r.registration_id===sibling.registrationId));
+  const actual=await all('SELECT * FROM event_registration_name_versions ORDER BY registration_id,version');
+  assert.equal(actual.length,3);assert.deepEqual(actual.filter(r=>r.registration_id===key&&r.version===1),storedNames.filter(r=>r.registration_id===key));
+  assert.deepEqual(await all('SELECT * FROM event_registration_named_ids ORDER BY registration_id'),storedIds);
+  assert.deepEqual(await all('SELECT * FROM event_registration_offer_draft_versions ORDER BY event_key,version'),storedTerms);
+  assert.deepEqual(await Promise.all([inviteRow(inv.id),inviteRow(other.id)]),originalRows);
+  assert.deepEqual(await Promise.all(excluded.map(count)),baseline);assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
+  assert.equal(writes.length,1);assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);assert.ok(policyReads>0);
+ }finally{release.resolve();}
+ t.diagnostic('Actual native disabled organizer rename committed before held receipt; exact clean fresh reopen and isolated durable version increment.');
+});
