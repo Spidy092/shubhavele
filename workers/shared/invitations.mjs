@@ -540,7 +540,7 @@ export function renderInvitationHtml(snapshot, options = {}) {
 <body>
 <a class="skip" href="#invitation">Skip to invitation</a>
 ${notice}${comparison}
-<main id="invitation" class="wrapper">
+<main id="invitation" class="wrapper" tabindex="-1">
 <header class="hero${coverImage ? " has-cover" : ""}">
   <div class="hero-copy">
     ${record ? "" : ornament(theme)}
