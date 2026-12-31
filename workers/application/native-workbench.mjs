@@ -88,6 +88,21 @@ function validRow(kind,row,id){
  if(kind==='support')return ['orders','publishing','access','refund','abuse','studio-dispute','wrong-match','removal'].includes(row.category)&&safeId(row.targetRef)&&(row.accountableStudioRef===null||safeId(row.accountableStudioRef))&&['open','review','escalated','closed'].includes(row.state);
  return safeId(row.templateId)&&safeId(row.evidenceRef)&&[row.templateVersion,row.schemaVersion,row.rendererVersion].every(n=>Number.isSafeInteger(n)&&n>0)&&['release','retirement'].includes(row.intent)&&typeof row.sourceCommit==='string'&&/^[a-f0-9]{40}$/.test(row.sourceCommit)&&typeof row.manifestSha256==='string'&&/^[a-f0-9]{64}$/.test(row.manifestSha256)&&['draft','submitted','reviewed','rejected','release-requested','retirement-requested'].includes(row.state);
 }
+// A current HTML record must agree with the existing immutable transition
+// graph; individually valid fields do not establish a valid state/revision.
+// This check only protects the read display, not transition authority or API.
+function validCurrentRecord(kind,row){
+ const {state,revision}=row;
+ if(kind==='support'){
+  const referral=['studio-dispute','wrong-match','removal'].includes(row.category);
+  return (state==='open'&&revision===0)||(state==='review'&&revision===1)||
+   (state==='escalated'&&revision===2)||(state==='closed'&&(revision===3||(!referral&&revision===2)));
+ }
+ return (state==='draft'&&revision===0)||(state==='submitted'&&revision===1)||
+  (['reviewed','rejected'].includes(state)&&revision===2)||
+  (state==='release-requested'&&row.intent==='release'&&revision===3)||
+  (state==='retirement-requested'&&row.intent==='retirement'&&revision===3);
+}
 const caseHistoryState={open:'Open',review:'In review',escalated:'Escalated',closed:'Closed'};
 const caseHistoryReason={review_started:'Review started',technical_escalation:'Technical escalation recorded',studio_referral:'Studio referral recorded',resolution_recorded:'Resolution recorded'};
 const templateHistoryState={draft:'Draft',submitted:'Submitted for review',reviewed:'Reviewed',rejected:'Changes required','release-requested':'Release review requested','retirement-requested':'Retirement review requested'};
@@ -200,6 +215,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
    return writing?(isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id)):recordReadUnavailable(kind,id);
   // A transition grant does not create read authority; do not render record metadata on mutation.
   if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p>${isSupport?`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded workflow step, not the latest case status.</p>`:`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded review step, not the latest candidate status.</p>`}<p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
+  if(!validCurrentRecord(kind,data))return recordReadUnavailable(kind,id);
   return renderRecord(kind,data);
  }catch{return unavailable(isHub?HUB:root)}
 }

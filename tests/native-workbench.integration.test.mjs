@@ -87,6 +87,24 @@ test('actual app native owner tools independently authorize audited same-D1 oper
  for(const candidateId of ['candidate-retirement-ui','candidate-rejected-ui'])
   for(const action of ['template.read','template.review.request','template.review'])await grant('template',candidateId,action);
  await grant('template','candidate-retirement-ui','template.retirement.request');
+  const supportFlows=[
+   ['graph-direct','orders',null,[['review','review_started'],['closed','resolution_recorded']]],
+   ['graph-referral','wrong-match','studio-fixture',[['review','review_started'],['escalated','studio_referral'],['closed','resolution_recorded']]],
+   ['graph-technical','publishing',null,[['review','review_started'],['escalated','technical_escalation'],['closed','resolution_recorded']]]
+  ];
+  const templateFlows=[
+   ['graph-release','release',[['submit','submitted'],['review','reviewed'],['release','release-requested']]],
+   ['graph-retirement','retirement',[['submit','submitted'],['review','reviewed'],['retirement','retirement-requested']]],
+   ['graph-rejected','release',[['submit','submitted'],['reject','rejected']]]
+  ];
+ for(const [id,category,studio] of supportFlows){
+   await DB.prepare('INSERT INTO native_support_cases(id,category,target_ref,accountable_studio_ref,authority_ref,opened_ms) VALUES(?,?,?,?,?,?)').bind(id,category,'fixture-target',studio,'authority-ref',Date.now()).run();
+   await grant('support',id,'case.read');await grant('support',id,'case.transition');
+ }
+ for(const [id,intent] of templateFlows){
+   await DB.prepare('INSERT INTO native_template_candidates VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'naadu',1,1,1,'a'.repeat(40),'b'.repeat(64),'fictional-evidence',intent,Date.now()).run();
+   for(const action of ['template.read','template.review.request','template.review','template.'+intent+'.request'])await grant('template',id,action);
+ }
  await DB.prepare("INSERT INTO operator_native_pricing_scopes(subject,action,granted_by,granted_at) VALUES(?,'pricing.read','fictional-grantor',?)").bind(owner,Date.now()).run();
  await a.auth('sign-out',{});a.jar.clear();assert.equal((await login(a,owner)).data.twoFactorRedirect,true);assert.equal((await a.auth('two-factor/verify-totp',{code:await otp.totp()})).status,200);
  await t.test('hub and selected scopes work without dashboard.read, no enumeration or implied edit/release permissions',async()=>{
@@ -259,7 +277,7 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.doesNotMatch(markup,/Recorded revision|Workflow step recorded|target-|fictional-evidence|fixture-native-owner|authority-ref|review_started|review_requested/);
   });
  }
- for(const kind of ['support','template'])for(const fault of ['read-503','malformed-read']){
+ for(const kind of ['support','template'])for(const fault of ['read-503','malformed-read','impossible-state','impossible-revision',...(kind==='template'?['opposite-intent']:[])]){
   await t.test(kind+' '+fault+' current record retry retains the exact submitted reference without write or new grant',async()=>{
    const support=kind==='support',id=support?'case-read-only':'candidate-a',query=support?'case':'candidate';
    const root=support?'/admin/support/':'/admin/template-reviews/',url=root+'?'+query+'='+id;
@@ -280,14 +298,21 @@ test('actual app native owner tools independently authorize audited same-D1 oper
       return {async first(){
        const observed=await bound.first();assert.equal(observed.id,id);intercepted++;
        if(fault==='read-503')throw Error('fictional unavailable read receipt');
-       return {...observed,revision:'unconfirmed'};
+       if(fault==='malformed-read')return {...observed,revision:'unconfirmed'};
+       assert.equal(observed.revision,0);assert.equal(observed.state,support?'open':'draft');
+       if(fault==='impossible-state')return {...observed,state:support?'review':'submitted'};
+       if(fault==='impossible-revision')return {...observed,state:support?'closed':'reviewed',revision:1};
+       if(fault==='opposite-intent')return {...observed,state:'retirement-requested',revision:3,intent:'release'};
+       throw Error('unexpected fault');
       }};
      }};
     };
    }});
    const failed=await a.send(url,{}, {...env,DB:faultyDB});
-   assert.equal(failed.status,503);assert.equal(intercepted,1);
+   assert.equal(intercepted,1);
    const markup=await failed.text();
+   console.log('Native current record '+JSON.stringify({kind,fault,status:failed.status,badge:markup.match(/<span class="badge">([^<]+)/)?.[1]??null,actions:markup.includes('method="post"'),retry:markup.includes('Retry requested record')}));
+   assert.equal(failed.status,503);
    assert.doesNotMatch(markup,/Recorded details|Workflow step recorded|target-|fictional-evidence|fixture-native-owner|authority-ref|method="post"/i);
    const afterLoss=await stats();assert.deepEqual(afterLoss,[before[0]+(support?1:0),before[1]+(support?0:1),before[2]]);
    // Use the actual returned GET link, never resubmit a transition.
@@ -303,6 +328,35 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.deepEqual(await stats(),[afterLoss[0]+(support?1:0),afterLoss[1]+(support?0:1),afterLoss[2]]);
   });
  }
+ await t.test('actual native current-record legacy and canonical transitions remain renderable',async()=>{
+  for(const [id,category,studio,steps] of supportFlows){
+   const api='/api/super-admin/support/cases/'+id,url='/admin/support/?case='+id;
+   const check=async(state,revision)=>{
+    const result=await a.send(url);assert.equal(result.status,200);
+    const html=await result.text();assert.ok(html.includes('<span class="badge">'+state+' · revision '+revision+'</span>'));
+    if(state==='closed')assert.doesNotMatch(html,/method="post"/);
+   };
+   await check('open',0);
+   for(const [i,[state,reason]] of steps.entries()){
+    const saved=await a.post(api,{expectedRevision:i,state,reason});assert.equal(saved.status,200);
+    assert.deepEqual(await saved.json(),{recorded:true,revision:i+1});await check(state,i+1);
+   }
+  }
+  for(const [id,intent,steps] of templateFlows){
+
+   const api='/api/super-admin/template-reviews/'+id,url='/admin/template-reviews/?candidate='+id;
+   const check=async(state,revision)=>{
+    const result=await a.send(url);assert.equal(result.status,200);
+    const html=await result.text();assert.ok(html.includes('<span class="badge">'+state+' · revision '+revision+'</span>'));
+    if(['rejected','release-requested','retirement-requested'].includes(state))assert.doesNotMatch(html,/method="post"/);
+   };
+   await check('draft',0);
+   for(const [i,[decision,state]] of steps.entries()){
+    const saved=await a.post(api,{expectedRevision:i,decision});assert.equal(saved.status,200);
+    assert.deepEqual(await saved.json(),{recorded:true,revision:i+1});await check(state,i+1);
+   }
+  }
+ });
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
   for(const path of ['/admin/support/?case=case-a','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/admin/template-reviews/history?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a/history','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
