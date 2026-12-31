@@ -70,6 +70,8 @@ test('ordinary native Naadu owner save validates newly incomplete event timing w
  const nowTimed=await json(await save(dateOnly,{eventTime:'10:30'}),200);
  const stale=await observe(nowTimed,{eventDate:''},409,dateOnly.version);
  out.stale={status:stale.status,unchanged:stale.unchanged,error:stale.error};
+ const future=await observe(nowTimed,{eventDate:''},409,nowTimed.version+1);
+ out.future={status:future.status,unchanged:future.unchanged,error:future.error};
  // A prior record is seeded only in disposable fixture D1 to represent data
  // that the old normalizer allowed. Ordinary owner GET and PUT are real.
  async function legacy(){
@@ -81,6 +83,10 @@ test('ordinary native Naadu owner save validates newly incomplete event timing w
  const inherited=await legacy();
  const edit=await observe(inherited,{title:'Unrelated valid edit'},200);
  out.legacyRetain={status:edit.status,time:edit.row.draft.eventTime,title:edit.row.draft.title};
+ const inheritedFuture=await observe(edit.row,{title:'Future unrelated edit'},409,edit.row.version+1);
+ out.legacyFuture={status:inheritedFuture.status,unchanged:inheritedFuture.unchanged,error:inheritedFuture.error};
+ const inheritedStale=await observe(edit.row,{title:'Stale unrelated edit'},409,edit.row.version-1);
+ out.legacyStale={status:inheritedStale.status,unchanged:inheritedStale.unchanged,error:inheritedStale.error};
  const oldChange=await legacy(),changed=await observe(oldChange,{eventTime:'10:30'},400);
  out.legacyChange={status:changed.status,unchanged:changed.unchanged,error:changed.error};
  const repaired=await json(await save(await legacy(),{eventDate:'2028-02-29'}),200);
@@ -93,7 +99,10 @@ test('ordinary native Naadu owner save validates newly incomplete event timing w
   introduced:{status:400,unchanged:true,error:'invalid_invitation_content'},
   removingDate:{status:400,unchanged:true,error:'invalid_invitation_content'},
   stale:{status:409,unchanged:true,error:'version_conflict'},
+  future:{status:409,unchanged:true,error:'version_conflict'},
   legacyRetain:{status:200,time:'09:30',title:'Unrelated valid edit'},
+  legacyFuture:{status:409,unchanged:true,error:'version_conflict'},
+  legacyStale:{status:409,unchanged:true,error:'version_conflict'},
   legacyChange:{status:400,unchanged:true,error:'invalid_invitation_content'},
  });
 });
