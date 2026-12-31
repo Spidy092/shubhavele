@@ -1193,7 +1193,7 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
   const current=()=>owner===verifiedOwner()&&request===inviteOpenRequest;
   inviteOpenState={owner,id,reload,status:'loading'};renderInviteOpenState();
   try{
-    const opened=await selectInvitation(id,{reload});
+    const opened=await selectInvitation(id,{reload,boundedDashboardRead:canBoundOrdinaryDashboardDetail(id,owner)});
     if(!current())return;
     if(!opened&&state.choosing===expectedPick)inviteOpenState={owner,id,reload,status:'error',message:'The open draft could not be saved or switched. Finish saving or resolve the conflict, then retry this draft.'};
     else inviteOpenState=null;
@@ -1339,7 +1339,33 @@ function renderFormalAvailability() {
   show($('private-preview-controls'),!candidate||editable);
   renderFormalReview();
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null}={}){
+function canBoundOrdinaryDashboardDetail(id,owner){
+  const target=inviteListOwner===owner?state.invites.find(item=>valueId(item)===id):null;
+  return Boolean(owner&&owner===verifiedOwner()&&ordinaryVerifiedDashboard()&&!scopeMask&&!formalCandidate()&&
+    target?.draft&&typeof target.draft==='object'&&!formalCandidate(target));
+}
+// Bound only known ordinary dashboard saved-detail reads. The global API,
+// initial-entry, create, returned-order and formal candidate paths are unchanged.
+async function readOrdinaryDashboardInvitation(id,owner){
+  const controller=new AbortController();
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
+  try {
+    const res=await fetch(invitePath(id),{
+      method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json','x-invitation-context':encodeURIComponent(owner)},signal:controller.signal
+    });
+    const data=(res.headers.get('content-type')||'').includes('application/json')
+      ? await res.json().catch(()=>null) : null;
+    if(!res.ok)throw new ApiError(res.status,data);
+    if(timedOut||(data==null&&res.status!==204))throw new ApiError(timedOut?0:502,{});
+    return data;
+  }catch(error){
+    if(timedOut&&!(error instanceof ApiError))throw new ApiError(0,{});
+    throw error;
+  }finally{clearTimeout(deadline);}
+}
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false}={}){
   if(state.uploading){tell('status','Wait for the image upload to finish.');return false;}
   if(!force&&!reload&&state.inv?.id===id&&!order)return true;
   if(!formalGuard({write:false}))return false;
@@ -1355,7 +1381,9 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
     const suggestionEpoch=scopeEpoch, suggestionRevision=suggestionStatusRevision;
-    let item;try{item=unwrap(await api(invitePath(id),{headers:owner?{'x-invitation-context':encodeURIComponent(owner)}:{}}),'invitation');}catch(error){if(!current())return false;throw error;}
+    let item;try{item=unwrap(boundedDashboardRead&&canBoundOrdinaryDashboardDetail(id,owner)
+      ?await readOrdinaryDashboardInvitation(id,owner)
+      :await api(invitePath(id),{headers:owner?{'x-invitation-context':encodeURIComponent(owner)}:{}}),'invitation');}catch(error){if(!current())return false;throw error;}
     if(!current())return false;
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
