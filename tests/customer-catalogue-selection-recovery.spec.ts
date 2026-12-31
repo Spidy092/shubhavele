@@ -30,8 +30,8 @@ for(const outcome of ['still-available','retired','different-owner'] as const){
    if(p==='/api/templates'){
     catalogueReads++;
     if(catalogueReads===1)return route.fulfill({json:{templates:[chosen,other],checkoutEnabled:false,sharedPreviewsEnabled:false}});
-    if(catalogueReads===2)return route.fulfill({status:503,json:{error:'fixture_unavailable'}});
-    if(catalogueReads===3)return route.fulfill({json:{templates:outcome==='retired'?[other]:[chosen,other],invitationCreateIntentVersion:1,checkoutEnabled:false,sharedPreviewsEnabled:false}});
+    if(catalogueReads===2||(outcome==='different-owner'&&catalogueReads===3))return route.fulfill({status:503,json:{error:'fixture_unavailable'}});
+    if(catalogueReads===(outcome==='different-owner'?4:3))return route.fulfill({json:{templates:outcome==='retired'?[other]:[chosen,other],invitationCreateIntentVersion:1,checkoutEnabled:false,sharedPreviewsEnabled:false}});
     unexpected.push('extra catalogue read');return route.fulfill({status:404,json:{}});
    }
    const f=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
@@ -56,14 +56,16 @@ for(const outcome of ['still-available','retired','different-owner'] as const){
    owner=ownerB;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await expect(page.locator('#account-email')).toHaveText(ownerB.email);await expect(page.locator('#workspace')).toBeVisible();
    await expect(page.locator('#customer-scope-check')).toBeHidden();await expect.poll(()=>listOwners.includes(ownerB.id)).toBe(true);
-   await expect(select).toBeDisabled();await expect(create).toBeDisabled();await expect(retry).toBeVisible();
+   // The ordinary owner recheck automatically reads a fresh catalogue. Keep it unavailable until deliberate Retry.
+   expect(catalogueReads).toBe(3);await expect(note).toContainText('Could not load designs.');
+   await expect(select).toBeDisabled();await expect(select).toHaveValue('');await expect(create).toBeDisabled();await expect(retry).toBeVisible();
   }
   await retry.press('Enter');await expect(retry).toBeHidden();await expect(select).toBeEnabled();await expect(select).toBeFocused();await expect(create).toBeEnabled();
   await expect(otherTile).toBeVisible();await expect(otherTile).toHaveAttribute('aria-pressed','false');
   if(outcome==='retired'){await expect(selectedTile).toHaveCount(0);await expect(select.locator('option[value="classic-ivory"]')).toHaveCount(0);}
   else await expect(selectedTile).toBeVisible();
   await expect(page.locator('#invite-list button')).toHaveCount(0);await expect(page.locator('#editor')).toBeHidden();
-  expect(catalogueReads).toBe(3);expect([...new Set(listOwners)]).toEqual(outcome==='different-owner'?[ownerA.id,ownerB.id]:[ownerA.id]);
+  expect(catalogueReads).toBe(outcome==='different-owner'?4:3);expect([...new Set(listOwners)]).toEqual(outcome==='different-owner'?[ownerA.id,ownerB.id]:[ownerA.id]);
   expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('shv:invitation-create-intent:v1:')))).toEqual([]);
   expect(unexpected).toEqual([]);expect(errors).toEqual([]);
   const observed={value:await select.inputValue(),chosenPressed:await selectedTile.count()?await selectedTile.getAttribute('aria-pressed'):null,otherPressed:await otherTile.getAttribute('aria-pressed'),catalogueReads,listOwners,unexpected,errors};

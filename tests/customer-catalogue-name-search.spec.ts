@@ -27,8 +27,8 @@ async function fixture(page:Page,recovery=false){
   if(p==='/api/templates'){
    catalogueReads++;
    if(recovery&&catalogueReads===2)return route.fulfill({status:503,json:{error:'fixture_unavailable'}});
-   if(catalogueReads>(recovery?3:1)){unexpected.push('extra catalogue read');return route.fulfill({status:404,json:{}});}
-   return route.fulfill({json:{templates,...(!recovery||catalogueReads===3?{invitationCreateIntentVersion:1}:{}),checkoutEnabled:false,sharedPreviewsEnabled:false}});
+   if(catalogueReads>(recovery?4:1)){unexpected.push('extra catalogue read');return route.fulfill({status:404,json:{}});}
+   return route.fulfill({json:{templates,...(!recovery||catalogueReads>=3?{invitationCreateIntentVersion:1}:{}),checkoutEnabled:false,sharedPreviewsEnabled:false}});
   }
   const f=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));
   if(!files.has(f)||!mime[extname(f)]||!/^\/(app|_astro)\//.test(p)){unexpected.push('unexpected static/API '+p);return route.abort();}
@@ -88,7 +88,9 @@ test('search query is transient through existing catalogue teardown and fictiona
  await f.search.fill('woodland');await expect(f.tiles).toHaveCount(1);await expect(f.select).toHaveValue('');
  await retry.press('Enter');await expect(note).toContainText('Could not load designs.');await expect(f.shelf).toBeHidden();await expect(page.locator('#customer-design-search')).toHaveValue('');await expect(f.create).toBeDisabled();await expect(retry).toBeFocused();
  await retry.press('Enter');await expect(f.search).toBeVisible();await expect(f.search).toHaveValue('');await expect(f.status).toHaveText('3 designs shown');await expect(f.select).toBeFocused();await expect(f.create).toBeEnabled();
- await f.search.fill('classic');await expect(f.tiles).toHaveCount(1);await f.switchOwner();
+ await f.search.fill('classic');await expect(f.tiles).toHaveCount(1);
+ expect(f.counts()).toEqual({catalogueReads:3,listOwners:[ownerA.id]});await f.switchOwner();
  await expect(f.search).toHaveValue('');await expect(f.status).toHaveText('3 designs shown');await expect(f.tiles).toHaveCount(3);await expect(f.clear).toBeHidden();
- expect(f.counts()).toEqual({catalogueReads:3,listOwners:[ownerA.id,ownerB.id]});await noWrites(page,f);
+ await expect(f.select).toHaveValue('');await expect(f.create).toBeEnabled();
+ expect(f.counts()).toEqual({catalogueReads:4,listOwners:[ownerA.id,ownerB.id]});await noWrites(page,f);
 });
