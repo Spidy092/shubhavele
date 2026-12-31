@@ -9,7 +9,7 @@ import {supportFixture} from './fixtures/customer-support-local.mjs';
 const dist=resolve(process.env.SUPPORT_STATIC_DIST||'dist');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.ico':'image/x-icon'};
 
-test('ordinary support submission announces pending receipt without repeating a committed request',{timeout:120000},async t=>{
+for(const focusMode of ['uninterrupted','outside','wheel','page-up','margin'])test('ordinary support submission '+focusMode+' announces pending receipt without repeating a committed request',{timeout:120000},async t=>{
  let fixture, browser, context, release, resolveHeld, rejectHeld, heldStatus=null;
  const hold=new Promise(r=>{release=r});
  const held=new Promise((r,j)=>{resolveHeld=r;rejectHeld=j});
@@ -55,7 +55,7 @@ test('ordinary support submission announces pending receipt without repeating a 
   assert.ok(process.env.LOCAL_CHROMIUM,'set LOCAL_CHROMIUM to the authorized local Chromium executable');
   browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
   context=await browser.newContext({viewport:{width:390,height:844}});
-  await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push(u.origin);return route.abort()});
+  await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin){if(['image','media'].includes(route.request().resourceType()))return route.abort();return route.continue();}blocked.push(u.origin);return route.abort()});
   const page=await context.newPage();page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.message));
   const at=account.cookie.indexOf('=');
@@ -89,8 +89,23 @@ test('ordinary support submission announces pending receipt without repeating a 
   // This observation holds the genuine response; no product timeout/SLA is assumed.
   await page.waitForTimeout(1000);
   const second=await pending();
+  const outside=page.getByRole('link',{name:'Invitation studio',exact:true});
+  if(focusMode==='outside'){await outside.focus();assert.equal(await outside.evaluate(e=>document.activeElement===e),true);}
+  else if(focusMode!=='uninterrupted'){
+   assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
+   const beforeScroll=await page.evaluate(()=>scrollY);
+   if(focusMode==='wheel'){await page.mouse.move(5,400);await page.mouse.wheel(0,-650);}
+   else if(focusMode==='page-up')await page.keyboard.press('PageUp');
+   else await page.mouse.click(1,425);
+   if(focusMode!=='margin')await page.waitForFunction(y=>scrollY<y-5,beforeScroll);
+   assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
+  }
   release();
   await receipt.waitFor({state:'visible'});
+  if(focusMode==='outside')assert.equal(await outside.evaluate(e=>document.activeElement===e),true,'A deliberate outside focus move during a held native submit must be preserved');
+  else if(focusMode!=='uninterrupted')assert.equal(await page.evaluate(()=>document.activeElement===document.body),true,'Deliberate navigation during held native submit must not force receipt focus');
+  else assert.equal(await page.locator('#support-receipt-heading').evaluate(e=>document.activeElement===e),true,'An uninterrupted explicit submission must focus the case receipt');
+  t.diagnostic('Confirmed focus '+JSON.stringify(await page.evaluate(()=>({tag:document.activeElement.tagName,id:document.activeElement.id}))));
   const number=(await page.locator('#support-receipt-code').textContent()).trim();
   assert.match(number,/^SV-SUP-[A-F0-9]{8}$/);assert.equal(number,row.acknowledgement_code);
   assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');

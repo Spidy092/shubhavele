@@ -157,7 +157,14 @@ function renderCase(value:Receipt,history?:unknown,focusReceipt=true){
 function knownError(e:unknown){return e instanceof ApiError&&e.status>=400&&e.status<500;}
 async function submit(){
   if(busy||!owner)return;
-  const expected=owner,token=epoch;busy=true;syncControls();error('');
+  const expected=owner,token=epoch,invoking=document.activeElement;
+  let focusMoved=false;
+  const watchFocus=(event:FocusEvent)=>{if(event.target!==invoking&&event.target!==document.body)focusMoved=true;};
+  const watchPointer=()=>{focusMoved=true;};
+  const watchKey=(event:KeyboardEvent)=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))focusMoved=true;};
+  document.addEventListener('focusin',watchFocus);document.addEventListener('pointerdown',watchPointer,true);
+  document.addEventListener('wheel',watchPointer,true);document.addEventListener('keydown',watchKey,true);
+  busy=true;syncControls();error('');
   try{
     if(!await sameOwner(expected,token))return;
     if(!pending)pending={owner:expected,input:{clientRequestId:crypto.randomUUID(),category:category.value,subject:subject.value,message:message.value}};
@@ -165,7 +172,9 @@ async function submit(){
     say('Sending your request. Waiting for your case receipt…');
     const result=await api(root,pending.input,expected);
     if(!await sameOwner(expected,token))return;
-    renderCase(result.case);pending=null;form.reset();say(result.replayed?'Existing case receipt recovered.':'Support request recorded. Keep your private case number.');
+    const focusReceipt=!focusMoved&&document.hasFocus()&&
+      (document.activeElement===invoking||document.activeElement===document.body);
+    renderCase(result.case,undefined,focusReceipt);pending=null;form.reset();say(result.replayed?'Existing case receipt recovered.':'Support request recorded. Keep your private case number.');
   }catch(e){
     if(token!==epoch)return;
     if(!await sameOwner(expected,token))return;
@@ -177,7 +186,11 @@ async function submit(){
     }else{
       error('Could not confirm the request. Retry the same request without changing its details.');
     }
-  }finally{busy=false;syncControls();}
+  }finally{
+    document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);
+    document.removeEventListener('wheel',watchPointer,true);document.removeEventListener('keydown',watchKey,true);
+    busy=false;syncControls();
+  }
 }
 async function readCase(value:string){
   if(busy||!owner)return;
