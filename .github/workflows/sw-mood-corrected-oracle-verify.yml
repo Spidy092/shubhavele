@@ -1,0 +1,54 @@
+name: SW mood corrected oracle verification only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-mood-corrected-oracle-20261231' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact candidate source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'b6bf2f2f8a303ef4290f14f798d5f50f2f7de244'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-mood-corrected-oracle-verify.yml'
+          test "$(git hash-object src/pages/index.astro)" = '7347edf368f611334f80061655a9b74098239307'
+          test "$(git hash-object src/styles/home.css)" = 'fc81248859c3663ac04440d2c7f0f9571e426dcf'
+          test "$(git hash-object src/lib/home-sections.ts)" = '3327ecf5302c5a1b619bc07b0546d41400335306'
+          test "$(git hash-object src/lib/showcase-carousel.ts)" = '2a3fd90055812dbebe4c33d750b03e160caa4c17'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object src/layouts/Base.astro)" = '2a83282bbd628968a479d3e1e194c8f1d7592f17'
+          test "$(git hash-object playwright.config.ts)" = '0d5394a7442b01760940aba577f3abc80e46787b'
+          test "$(git hash-object src/templates/shared/catalogue.ts)" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object tests/homepage-sections.spec.ts)" = '303e10ad29604cbf162740a0e590a949ea1732ba'
+          test "$(git hash-object tests/invitations.spec.ts)" = '2daa0932e69429cdd9e7cb171344a482579517f3'
+          test "$(git hash-object tests/customer-home-catalogue-module-recovery.browser.mjs)" = 'b45de421ebaea5d348020920a412ace37f830dcc'
+          test "$(git hash-object tests/public-mood-progressive-enhancement.spec.ts)" = '7a105fa50d341dab446f831e4f288c3c0e8a0d22'
+      - name: Locked dependencies and browser
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+      - name: Exact local apex-primary build only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Corrected exact adjacent mood test only
+        run: npx --no-install playwright test tests/invitations.spec.ts --project=chromium --workers=1 --grep '^homepage lists 29 templates and mood selector switches Emerald Arch moods$'
