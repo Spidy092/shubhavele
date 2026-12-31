@@ -60,7 +60,7 @@ test('temporary native Admin history read failure offers only the exact separate
   return sql=>{
    const stmt=original.call(target,sql);
    if(!failure||!sql.includes('INSERT INTO '+failure.table)||!sql.includes('historyJson'))return stmt;
-   return {bind(...args){const bound=stmt.bind(...args);if(!failure||args[0]!==failure.id||args[failure.query==='case'?2:5]!==failure.read)return bound;return {async first(){blocked++;failure=null;throw Error('fictional temporary history read failure before audit');}};}};
+   return {bind(...args){const bound=stmt.bind(...args);if(!failure||args[0]!==failure.id||args[failure.query==='case'?2:6]!==failure.read)return bound;return {async first(){blocked++;failure=null;throw Error('fictional temporary history read failure before audit');}};}};
   };
  }});
  await ctx.route('**/*',async route=>{
