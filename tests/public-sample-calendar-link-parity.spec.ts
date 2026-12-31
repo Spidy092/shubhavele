@@ -25,9 +25,18 @@ async function allDownloads(page:Page,links:Locator,stage:string){
  return records;
 }
 const hrefs=(links:Locator)=>links.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+async function allContents(links:Locator){
+ const texts=await links.evaluateAll(nodes=>Promise.all(nodes.map(async node=>{
+  const url=new URL((node as HTMLAnchorElement).href);
+  if(url.origin!==location.origin)throw new Error('fixture calendar origin changed');
+  const response=await fetch(url);if(!response.ok)throw new Error('actual calendar read failed '+response.status);
+  return response.text();
+ })));
+ return texts.map(fields);
+}
 
 for(const {id,width,minCopies} of [{id:'naadu',width:390,minCopies:3},{id:'petal-post',width:1440,minCopies:2}]){
- test(id+' actual sample calendar actions keep identical valid edit, invalid retention and reset',async({page,context})=>{
+ for(const phase of ['edit','reset'])test(id+' '+phase+' actual sample calendar actions keep identical valid edit, invalid retention and reset',async({page,context})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width,height:844});
   const external:string[]=[],writes:string[]=[];
@@ -49,8 +58,9 @@ for(const {id,width,minCopies} of [{id:'naadu',width:390,minCopies:3},{id:'petal
   await root.evaluate(r=>{const a=document.createElement('a');a.dataset.calendar='fixture-distinct-function';
    a.setAttribute('href','/fixture-distinct-calendar.ics');a.hidden=true;r.append(a);});
   const distinct=root.locator('a[data-calendar="fixture-distinct-function"]');
-  const originals=await allDownloads(page,links,id+' original');
+  const originals=await allContents(links);
   expect(originals.every(row=>JSON.stringify(row)===JSON.stringify(originals[0]))).toBe(true);
+  expect(await download(page,links.first(),id+' original')).toEqual(originals[0]);
   const details=root.locator('[data-edit-panel]');
   await details.locator('summary').click();await expect(details).toHaveAttribute('open','');
   const form=details.locator('[data-edit]');
@@ -64,21 +74,24 @@ for(const {id,width,minCopies} of [{id:'naadu',width:390,minCopies:3},{id:'petal
   await expect(root.locator('[data-preview-date]')).toContainText(/29 February 2028/);
   await expect(root.locator('[data-preview-date]')).toContainText(/12:10\s*am IST/i);
   const appliedHrefs=await hrefs(links);
-  const edited=await allDownloads(page,links,id+' edited');
+  // Clean per-phase test contexts avoid a burst of duplicate browser
+  // downloads across the entire scenario. Every edit and reset action is
+  // still keyboard-activated once in its designated independent context.
+  const edited=phase==='edit'?await allDownloads(page,links,id+' edited'):await allContents(links);
   await expect(distinct).toHaveAttribute('href','/fixture-distinct-calendar.ics');
   await date.fill('');
   expect(await hrefs(links)).toEqual(appliedHrefs);
-  const invalid=await allDownloads(page,links,id+' invalid');
+  const invalid=await allContents(links);
   expect(invalid).toEqual(edited);
   await form.getByRole('button',{name:'Restore demo values'}).click();
   await expect(date).toHaveValue(initial);
   await expect(form.locator('[name=title]')).not.toHaveValue('Fictional Demo Calendar');
   await expect(form.locator('[data-edit-status]')).toHaveText('Demo values restored.');
   const resetHrefs=await hrefs(links);
-  const reset=await allDownloads(page,links,id+' reset');
+  const reset=phase==='reset'?await allDownloads(page,links,id+' reset'):await allContents(links);
   await expect(distinct).toHaveAttribute('href','/fixture-distinct-calendar.ics');
   expect(external).toEqual([]);expect(writes).toEqual([]);
-  console.log(JSON.stringify({id,count,originals,edited,invalid,reset,appliedSameHref:new Set(appliedHrefs).size===1,
+  console.log(JSON.stringify({id,phase,count,originals,edited,invalid,reset,appliedSameHref:new Set(appliedHrefs).size===1,
    resetSameHref:new Set(resetHrefs).size===1,distinct:await distinct.getAttribute('href')}));
   expect(edited).toEqual(Array.from({length:count},()=>({start:expectedStart,title:expectedTitle,
    venue:'LOCATION:Fictional Demo Hall',description:'DESCRIPTION:Fictional local sample message'})));
