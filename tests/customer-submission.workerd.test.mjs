@@ -141,6 +141,7 @@ INSERT INTO user VALUES('fiction',1);`);
       if(url.origin!==origin)return route.abort();
       if(['/admin-policy-save.mjs','/admin-policy-dirty-status.mjs'].includes(url.pathname))return route.fulfill({
         contentType:'text/javascript',body:await fs.readFile('public'+url.pathname,'utf8')});
+      if(url.pathname==='/admin/'&&req.method()==='GET')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fictional dashboard</title><h1>Fictional dashboard</h1>'});
       if(!['/admin/customer-settings/','/api/super-admin/customer-policy'].includes(url.pathname))return route.abort();
       if(url.pathname==='/api/super-admin/customer-policy'&&req.method()==='POST')browserWrites++;
       const res=await mf.dispatchFetch('https://localhost'+url.pathname,
@@ -163,14 +164,49 @@ INSERT INTO user VALUES('fiction',1);`);
     assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
     const writesAfterSave=browserWrites;
+    // Clean navigation after a confirmed Save must never warn.
+    let cleanPrompts=0;
+    const cleanDialog=async dialog=>{cleanPrompts++;await dialog.accept();};
+    page.on('dialog',cleanDialog);
+    try{
+      await page.getByRole('link',{name:'Back to dashboard'}).click();
+      await page.getByRole('heading',{name:'Fictional dashboard'}).waitFor();
+      assert.equal(cleanPrompts,0);assert.equal(browserWrites,writesAfterSave);
+    }finally{page.off('dialog',cleanDialog);}
+    await page.goto(origin+'/admin/customer-settings/');
+    await tasks.click();
     await tasks.selectOption('true');
     await page.getByText('Unsaved changes.',{exact:true}).waitFor();
     assert.equal(await page.locator('[data-policy=planning] output').innerText(),'Unsaved changes.');
-    assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Current revision 2.');
+    assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Loaded revision 2');
     assert.equal(await tasks.inputValue(),'true');
     assert.equal(browserWrites,writesAfterSave);
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
-    await page.reload();
+    // Actual trusted link activation. On the baseline the navigation
+    // silently discards the unsaved selection; corrected browser asks.
+    let observedDialog=null,resolveDialog;
+    const prompted=new Promise(resolve=>{resolveDialog=resolve;});
+    const cancelNavigation=async dialog=>{
+      observedDialog=dialog.type();await dialog.dismiss();resolveDialog('prompt-cancelled');
+    };
+    page.on('dialog',cancelNavigation);
+    const left=page.waitForURL(origin+'/admin/',{timeout:5000}).then(()=> 'navigated').catch(()=> 'not-observed');
+    try{
+      await page.getByRole('link',{name:'Back to dashboard'}).click({noWaitAfter:true});
+      const outcome=await Promise.race([prompted,left]);
+      console.log('Actual dirty settings navigation '+JSON.stringify({outcome,observedDialog,url:page.url(),writes:browserWrites-writesAfterSave}));
+      assert.equal(outcome,'prompt-cancelled','unsaved administrator form must not silently navigate');
+      assert.equal(observedDialog,'beforeunload');
+      assert.equal(page.url(),origin+'/admin/customer-settings/');
+      assert.equal(await tasks.inputValue(),'true');assert.equal(browserWrites,writesAfterSave);
+      assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
+    }finally{page.off('dialog',cancelNavigation);}
+    // Existing reload tests deliberately discard; accept native prompt.
+    const reloadDiscard=async()=>{
+      const accept=dialog=>dialog.accept();page.on('dialog',accept);
+      try{await page.reload();}finally{page.off('dialog',accept);}
+    };
+    await reloadDiscard();
     assert.equal(await tasks.inputValue(),'false');
     assert.equal(await page.locator('[data-policy=planning] output').innerText(),'');
     assert.equal(await page.locator('[data-policy=planning] legend + p').innerText(),'Loaded revision 2');
@@ -180,7 +216,7 @@ INSERT INTO user VALUES('fiction',1);`);
     assert.equal(await tasks.inputValue(),'true');
     assert.equal(browserWrites,writesAfterSave);
     assert.equal((await read())[0].rows.find(r=>r.key==='planning.tasks_enabled').value,false);
-    await page.reload();
+    await reloadDiscard();
     assert.equal(await tasks.inputValue(),'false');
     assert.equal(browserWrites,writesAfterSave);
     const suggestions=page.locator('[data-policy="suggestions"]');
