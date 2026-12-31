@@ -370,6 +370,21 @@ body:has(#studio-main) { --paper: #faf9f8; --line: #e7e2e3; --muted: #655e63 }
 #guest-workspace #guest-fields legend { padding: 0; font: 600 1.1rem/1.4 var(--sans) }
 #guest-workspace #guest-open-preview { min-height: 48px; padding-inline: 1.25rem }
 @media (max-width: 42rem) {
+  /* Keep the pending identity shell aligned with the eventual Customer dashboard.
+     These dimensions apply only during the existing boot state, not after sign-in
+     or guest/locked entry has resolved. No protected content is revealed early. */
+  #studio-main:has(>#studio-boot:not([hidden])) {
+    width: min(calc(100% - 30px),86rem);
+    padding-top: 1rem;
+    min-block-size: 100svh;
+  }
+  #studio-main:has(>#studio-boot:not([hidden])) .studio-intro { margin-bottom: 1rem }
+  #studio-main:has(>#studio-boot:not([hidden])) .studio-intro p { font-size: .85rem }
+  /* Reserve part of the first draft card while the initial list is unresolved.
+     Release the reserve for actual rows, confirmed empty text, or visible retry. */
+  #workspace .customer-saved:has(#invite-list:empty):not(:has(#invite-list-retry:not([hidden]))) {
+    min-block-size: 13rem;
+  }
   #studio-main:has(#workspace:not([hidden])) { padding-top: 1rem }
   #studio-main:has(#workspace:not([hidden])) .studio-intro { margin-bottom: 1rem }
   #workspace .collection-heading .studio-primary { padding-inline: .7rem }
