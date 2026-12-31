@@ -17,7 +17,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
@@ -26,8 +26,9 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = '932840735435ed12f16029f24cdc851e8dc59e7c'
-          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' '.github/workflows/sw-customer-registration-native-held-rename-verify.yml' 'tests/customer-registration-native-held-rename.browser.mjs')"
+          test "$(git rev-parse HEAD^)" = '0b730187cf253588a40b98df485689e78eb7c2bc'
+          test "$(git rev-parse HEAD^^)" = '932840735435ed12f16029f24cdc851e8dc59e7c'
+          test "$(git diff --name-only HEAD^^ HEAD)" = "$(printf '%s\n' '.github/workflows/sw-customer-registration-native-held-rename-verify.yml' 'tests/customer-registration-native-held-rename.browser.mjs')"
           test "$(git hash-object tests/customer-registration-fee-mounted-native.browser.mjs)" = 'cbb04564cf0def342bfd8c1208d70409dbe70624'
           test "$(git hash-object tests/customer-registration-held-mutation.browser.mjs)" = 'ae449a423d3983b5a72da9edb9ca17bcd5b413ba'
           test "$(git hash-object workers/application/index.mjs)" = 'fe1ccc0d61c797f852549825205c352884bea6f0'

@@ -144,11 +144,14 @@ test('native held committed organizer rename acknowledgement and exact fresh reo
   assert.equal(writes.length,1);
   const done=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===renamePath);
   release.resolve();assert.equal((await done).status(),200);
-  await expect(status).toContainText('The earlier request settled. Explicitly check');
-  await expect(rename).toBeDisabled();
-  await l('registration-check').click();
+  await expect(status).toHaveText('Name saved. Registration remains disabled.');
+  await expect(rename).toBeDisabled();await expect(name).toBeEnabled();
   await expect(l('registration-detail-heading')).toHaveText(renamed);
   await expect(name).toHaveValue(renamed);
+  await l('registration-drafts-open').click();
+  await expect(status).toHaveText('Current disabled draft loaded.');
+  await expect(l('registration-detail-heading')).toHaveText(renamed);
+  await expect(name).toHaveValue(renamed);assert.equal(writes.length,1);
   await open(renamed);
   await expect(rename).toBeDisabled();
   const rows=await json(await own(names(inv.id)),200);
