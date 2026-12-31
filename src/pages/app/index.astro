@@ -31,6 +31,15 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="stylesheet" href="/app/studio.css" />
+    <!-- Fetch the existing same-origin studio.js module graph during document parsing.
+         No API or protected data prefetch; the existing module script still controls execution. -->
+    <link rel="modulepreload" href="/app/formal-invitation-editor.js" />
+    <link rel="modulepreload" href="/app/design-copy.js" />
+    <link rel="modulepreload" href="/app/customer-planning.js" />
+    <link rel="modulepreload" href="/app/customer-registration-drafts.js" />
+    <link rel="modulepreload" href="/app/customer-hosting-presentation.js" />
+    <link rel="modulepreload" href="/app/customer-payment-presentation.js" />
+    <link rel="modulepreload" href="/app/customer-registration-presentation.js" />
     <script is:inline src="/app/studio.js" type="module"></script>
     <script>
       import { matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding } from '../../../workers/shared/naadu-formal-v8.mjs';
