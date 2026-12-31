@@ -97,12 +97,17 @@ test('AT-F03 published Naadu static event and directions fallback with unavailab
   await expect(page.getByRole('img',{name:'Optional fictional cover',exact:true})).toHaveCount(1);
   assert.equal(await page.getByRole('img',{name:'Optional fictional cover',exact:true}).evaluate(img=>img.complete&&img.naturalWidth===0),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-  // Actual keyboard access: skip anchor first, then plain directions link.
+  // Actual keyboard access: skip moves focus to the native main landmark; follow real Tab order without forced focus.
   await page.keyboard.press('Tab');const skip=page.getByRole('link',{name:'Skip to invitation',exact:true});
   await expect(skip).toBeFocused();await expect(skip).toHaveAttribute('href','#invitation');await page.keyboard.press('Enter');
   await expect(page).toHaveURL(url+'#invitation');
+  const skipFocus=await page.evaluate(()=>({tag:document.activeElement?.tagName,id:document.activeElement?.id}));
+  t.diagnostic('Width '+width+' actual focus after keyboard Skip '+JSON.stringify(skipFocus));
+  await expect(page.locator('main#invitation')).toBeFocused();
+  const details=page.getByRole('link',{name:'View event details ↓',exact:true});await page.keyboard.press('Tab');await expect(details).toBeFocused();await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(url+'#programme');await expect(page.locator('#programme')).toBeFocused();
   const link=page.getByRole('link',{name:'Get directions',exact:true});await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',directions);await expect(link).toHaveAttribute('rel','noopener noreferrer');
-  await link.focus();await expect(link).toBeFocused();await page.keyboard.press('Enter');await expect.poll(()=>clicked.length).toBe(1);assert.deepEqual(clicked,[directions]);
+  await page.keyboard.press('Tab');await expect(link).toBeFocused();await page.keyboard.press('Enter');await expect.poll(()=>clicked.length).toBe(1);assert.deepEqual(clicked,[directions]);
   await Promise.all(context.pages().map(p=>p.close()));await context.unrouteAll({behavior:'wait'});await context.close();guestContext=undefined;
  }
  const unchanged=await guest.fetch(url);assert.equal(unchanged.status,200);assert.equal(unchanged.headers.get('etag'),etag);assert.equal(await unchanged.text(),html);
