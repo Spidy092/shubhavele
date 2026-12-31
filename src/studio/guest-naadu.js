@@ -21,7 +21,7 @@ const clean=x=>{
 if(root&&eligible)start();
 function start(){
   const form=$('guest-form'), list=$('guest-sections'), frame=$('guest-preview'), submit=$('guest-open-preview');
-  const ceremonies=$('guest-ceremonies'), addCeremony=$('guest-add-ceremony');
+  const ceremonies=$('guest-ceremonies'), addCeremony=$('guest-add-ceremony'), ceremonyStatus=$('guest-ceremony-move-status');
   const previewHeading=$('guest-preview-heading'), previewControls=$('guest-preview-controls');
   const revealFocus=element=>{element.focus({preventScroll:true});element.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});};
   $('guest-back-to-edit').addEventListener('click',()=>revealFocus($('guest-title')));
@@ -318,6 +318,7 @@ function start(){
     add.disabled=draft.sections.length>=32;
   }
   function renderCeremonies(){
+    ceremonyStatus.textContent='';
     ceremonies.replaceChildren();
     draft.ceremonies.forEach((c,i)=>{
       const n=i+1,row=element('li'),actions=element('div'),visible=element('label','Show ceremony '+n), check=element('input');
@@ -331,7 +332,20 @@ function start(){
       const zone=field('time zone','timeZone',64);zone.querySelector('input').placeholder='e.g. Asia/Kolkata';
       const action=(label,disabled,change)=>{
         const b=element('button',label);b.type='button';b.className='studio-button';b.disabled=disabled;b.setAttribute('aria-label',label+' ceremony '+n);
-        b.addEventListener('click',()=>{if(!locked&&!holdIncompleteTiming({focus:true,scope:ceremonies})){const j=change();renderCeremonies();save();(ceremonies.children[j]?.querySelector('input')||addCeremony).focus();}});
+        b.addEventListener('click',()=>{
+          if(locked||holdIncompleteTiming({focus:true,scope:ceremonies}))return;
+          const j=change();renderCeremonies();save();
+          const moved=ceremonies.children[j];
+          if(label==='Move up'||label==='Move down'){
+            const primary=moved?.querySelector('button[aria-label="'+label+' ceremony '+(j+1)+'"]');
+            const other=label==='Move up'?'Move down':'Move up';
+            const alternate=moved?.querySelector('button[aria-label="'+other+' ceremony '+(j+1)+'"]');
+            ([primary,alternate].find(control=>control&&!control.disabled)||moved?.querySelector('input')||addCeremony).focus();
+            ceremonyStatus.textContent='Ceremony moved to position '+(j+1)+' of '+draft.ceremonies.length+'.';
+            return;
+          }
+          (moved?.querySelector('input')||addCeremony).focus();
+        });
         actions.append(b);
       };
       const move=step=>{const j=i+step;[draft.ceremonies[i],draft.ceremonies[j]]=[draft.ceremonies[j],draft.ceremonies[i]];return j;};
