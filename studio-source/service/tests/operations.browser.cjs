@@ -20,27 +20,7 @@ test(
   async () => {
     let worker, browser;
     try {
-      const modules = await Promise.all(
-        [
-          "directory-entry.mjs",
-          "worker.mjs",
-          "directory-pilot.mjs",
-          "costing-pilot.mjs",
-          "commercial-review.mjs",
-          "review.mjs",
-          "images.mjs",
-          "recipient.mjs",
-          "desk.mjs",
-          "owner-activation.mjs",
-        ].map(async (p) => ({
-          type: "ESModule",
-          path: p,
-          contents:
-            p === "directory-entry.mjs"
-              ? "import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';import {costingPilot} from './costing-pilot.mjs';export default createPhotoStudioWorker({directoryPilot,costingPilot});"
-              : await fs.readFile(path.join(svc, p), "utf8"),
-        })),
-      );
+      const bundle=await require('esbuild').build({stdin:{contents:"import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';import {costingPilot} from './costing-pilot.mjs';export default createPhotoStudioWorker({directoryPilot,costingPilot});",resolveDir:svc},bundle:true,platform:'browser',format:'esm',write:false});
       worker = new Miniflare(
         convertV4MiniflareOptions({
           host: "127.0.0.1",
@@ -48,7 +28,7 @@ test(
             {
               name,
               compatibilityDate: "2026-12-01",
-              modules,
+              modules:true, script:bundle.outputFiles[0].text,
               d1Databases: ["DB"],
               r2Buckets: ["PROOFS"],
               bindings: {
