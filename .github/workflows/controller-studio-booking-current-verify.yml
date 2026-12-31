@@ -20,12 +20,12 @@ jobs:
           node-version: '24.24.0'
       - name: Exact product checkout and dependencies
         run: |
-          test "$(git rev-parse HEAD^)" = '30c0f21550d31dd8d1af075c401da6a1fd49ea13'
-          test "$(git rev-parse HEAD^^)" = '932840735435ed12f16029f24cdc851e8dc59e7c'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-studio-booking-current-verify.yml'
+          test "$(git rev-parse HEAD^)" = '4d0651cacb4d9b8c78461545368d577ad1bc878a'
+          test "$(git rev-parse HEAD^^)" = '30c0f21550d31dd8d1af075c401da6a1fd49ea13'
+          test "$(git rev-parse HEAD^^^)" = '932840735435ed12f16029f24cdc851e8dc59e7c'
           test "$(git hash-object studio-source/service/desk.mjs)" = '3328d4f7d7b7d8c0a7e1b88991a0ea1c05866355'
           test "$(git hash-object studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs)" = 'c2f567665fba1cc790546b61af5be691d6043cf4'
-          test "$(git hash-object studio-source/service/tests/booking-deposit-receipt.browser.cjs)" = '1a7b9dda50d605d03137b4e8021d28890ee305c7'
+          test "$(git rev-parse HEAD^^:studio-source/service/tests/booking-deposit-receipt.browser.cjs)" = '1a7b9dda50d605d03137b4e8021d28890ee305c7'
           test "$(git hash-object studio-source/service/tests/booking-draft-recovery.browser.cjs)" = '8e45799ff6de02838c49b755bc3406143043093f'
           test "$(git hash-object studio-source/service/tests/booking-receipt-focus.browser.cjs)" = '5d445aae987a35e383667af0f40e7c33fbb56941'
           test "$(git hash-object studio-source/service/tests/operations.browser.cjs)" = 'affa272071927fc99f9733b9c1726cf12199159a'
@@ -35,7 +35,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium
       - name: Current causal uncorrected control (fixture remains corrected)
         run: |
-          git show HEAD^^:studio-source/service/desk.mjs > studio-source/service/desk.mjs
+          git show HEAD^^^:studio-source/service/desk.mjs > studio-source/service/desk.mjs
           test "$(git hash-object studio-source/service/desk.mjs)" = '34da2e8100fa6be5df8da225af2873e9c1f3080d'
           set +e
           node --test --test-concurrency=1 studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs > /tmp/booking-baseline.log 2>&1
@@ -46,6 +46,23 @@ jobs:
           test "$(git hash-object studio-source/service/desk.mjs)" = '3328d4f7d7b7d8c0a7e1b88991a0ea1c05866355'
           test "$code" -eq 1
           grep -F 'opening a booking with Enter must focus its heading after inert release' /tmp/booking-baseline.log
+      - name: Uncorrected desk plus prior deposit selector proves independent stale-test failure
+        run: |
+          git show HEAD^^^:studio-source/service/desk.mjs > studio-source/service/desk.mjs
+          test "$(git hash-object studio-source/service/desk.mjs)" = '34da2e8100fa6be5df8da225af2873e9c1f3080d'
+          git show HEAD^^:studio-source/service/tests/booking-deposit-receipt.browser.cjs > studio-source/service/tests/booking-deposit-receipt.browser.cjs
+          test "$(git hash-object studio-source/service/tests/booking-deposit-receipt.browser.cjs)" = '1a7b9dda50d605d03137b4e8021d28890ee305c7'
+          set +e
+          node --test --test-concurrency=1 studio-source/service/tests/booking-deposit-receipt.browser.cjs > /tmp/booking-deposit-old.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/booking-deposit-old.log
+          git restore studio-source/service/desk.mjs studio-source/service/tests/booking-deposit-receipt.browser.cjs
+          test "$(git hash-object studio-source/service/desk.mjs)" = '3328d4f7d7b7d8c0a7e1b88991a0ea1c05866355'
+          test "$(git hash-object studio-source/service/tests/booking-deposit-receipt.browser.cjs)" = "$(git rev-parse HEAD:studio-source/service/tests/booking-deposit-receipt.browser.cjs)"
+          test "$code" -eq 1
+          grep -F '3 !== 1' /tmp/booking-deposit-old.log
+          grep -F 'booking-deposit-receipt.browser.cjs:112:10' /tmp/booking-deposit-old.log
       - name: Exact corrected native focused and adjacent cases
         run: |
           node --test --test-concurrency=1 studio-source/service/tests/booking-calendar-focus-reflow.browser.cjs studio-source/service/tests/operations.browser.cjs studio-source/service/tests/operations.scope-time.browser.cjs studio-source/service/tests/booking-receipt-focus.browser.cjs studio-source/service/tests/booking-draft-recovery.browser.cjs studio-source/service/tests/booking-deposit-receipt.browser.cjs
