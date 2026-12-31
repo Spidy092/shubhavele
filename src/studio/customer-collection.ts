@@ -57,21 +57,52 @@ export function connectCollection(art: Record<string, string>) {
     search.focus();
   });
 
+  // Native lazy-loading can begin far below a saved-drafts dashboard on a
+  // slow connection. Keep decorative dimensions and labels in the DOM, but
+  // assign the same artwork URL only when the actual tile approaches view.
+  const pendingArtwork = new Map<HTMLImageElement, string>();
+  const nearbyArtwork: IntersectionObserver | null = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const image = entry.target as HTMLImageElement;
+          if (!entry.isIntersecting && image.isConnected) continue;
+          const source = pendingArtwork.get(image);
+          pendingArtwork.delete(image);
+          nearbyArtwork?.unobserve(image);
+          if (image.isConnected && source) image.src = source;
+        }
+      }, { rootMargin: '160px' })
+    : null;
+
+  function loadNearby(image: HTMLImageElement, id: string) {
+    if (!nearbyArtwork) { image.src = art[id]; return; }
+    pendingArtwork.set(image, art[id]);
+    nearbyArtwork.observe(image);
+  }
+
+  function pruneArtwork() {
+    for (const image of pendingArtwork.keys()) {
+      if (image.isConnected) continue;
+      pendingArtwork.delete(image);
+      nearbyArtwork?.unobserve(image);
+    }
+  }
+
   function thumbnail(id: string, unavailable?: () => void) {
     if (!Object.hasOwn(art, id)) { unavailable?.(); return; }
     const img = new Image(506, 506);
     img.alt = '';
     img.loading = 'lazy';
     img.addEventListener('error', () => { img.remove(); unavailable?.(); }, { once: true });
-    img.src = art[id];
     return img;
   }
 
   function decorate() {
+    pruneArtwork();
     for (const item of saved.querySelectorAll<HTMLButtonElement>('button[data-design]')) {
       if (item.querySelector('img')) continue;
       const image = thumbnail(item.dataset.design!);
-      if (image) item.prepend(image);
+      if (image) { item.prepend(image); loadNearby(image, item.dataset.design!); }
     }
   }
 
@@ -90,6 +121,7 @@ export function connectCollection(art: Record<string, string>) {
 
   function sync() {
     options.replaceChildren();
+    pruneArtwork();
     filters.replaceChildren();
     const groups = new Set<string>();
     // The existing option teardown (including account/scope/catalogue change)
@@ -131,6 +163,7 @@ export function connectCollection(art: Record<string, string>) {
         select.dispatchEvent(new Event('change', { bubbles: true }));
       });
       options.append(tile);
+      if (image) loadNearby(image, option.value);
     }
     if (groups.size > 1) {
       for (const label of ['All', ...groups]) {
