@@ -1,0 +1,35 @@
+# NEVER MERGE. Bounded ordinary Customer native fixture; no deployment.
+name: Controller ordinary Naadu owner timing final
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/controller-owner-naadu-time-pair-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-owner-naadu-time-pair-final-20261231' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact frozen final candidate and product source
+        run: |
+          test "$(git rev-parse HEAD^)" = '78c9afce244a826ced14db27b574090f7d014c85'
+          test "$(git hash-object workers/application/index.mjs)" = '089a1cdf6e90539b373987b8312a5d92670b2e24'
+          test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object tests/owner-naadu-time-pair.workerd.test.mjs)" = '876e640613f3519f82b9b3cad7402367b984e73b'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exact local native ordinary owner timing API
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: node --test --test-concurrency=1 tests/owner-naadu-time-pair.workerd.test.mjs tests/owner-account-switch.workerd.test.mjs tests/customer-invitations.test.mjs
