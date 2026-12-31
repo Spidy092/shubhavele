@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import{read
 import old from './grant-previous.mjs';import fresh from './grant-revision.mjs';import handler,{executeApprovedRevision} from './scheduled-revision.mjs'
 import dual from './dual-delivery-two-generations.mjs'
 const bases=['https://shubhavele.life/i/'+old.id+'/','https://oxford-crescendo-2027.shubhavele.life/']
-const live='live/'+old.id+'/index.html',oldRoot=new URL('./generation-2-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
+const live='live/'+old.id+'/index.html',oldRoot=new URL('./generation-3-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
 const sha=b=>createHash('sha256').update(b instanceof ArrayBuffer?new Uint8Array(b):b).digest('hex')
 const read=(root,file)=>readFileSync(new URL(file,root))
 const exactBytes=b=>Uint8Array.from(b).buffer
@@ -60,14 +60,14 @@ test('forward approved minute only, all assets valid; repeat makes no writes; ro
  assert.equal(await run(env,'forward',when(),when()+60000),'inactive')
  assert.equal(await run(env,'forward',when()-3600000),'inactive')
  assert.equal(env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes,writes)
- assert.equal(await run(env,'forward'),'published generation 3')
+ assert.equal(await run(env,'forward'),'published generation 4')
  await both(env,fresh,newRoot)
  assert.equal((await env.PUBLISHED_HTML.get(live)).customMetadata.expiresAt,before.customMetadata.expiresAt)
  const promotedWrites=env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes
  assert.equal(await run(env,'forward'),'already complete')
  assert.equal(env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes,promotedWrites)
  assert.equal(await run(env,'rollback',when()-60000,when()),'inactive')
- assert.equal(await run(env,'rollback'),'restored generation 2')
+ assert.equal(await run(env,'rollback'),'restored generation 3')
  await both(env,old,oldRoot)
  assert.equal((await env.PUBLISHED_HTML.get(live)).customMetadata.expiresAt,before.customMetadata.expiresAt)
  assert.equal(await run(env,'rollback'),'already complete')
@@ -107,7 +107,7 @@ test('same approved cron with 25s scheduler jitter publishes; wrong cron, adjace
  assert.equal(await run(env,'forward',intended,intended+60000),'inactive')
  assert.equal(await run(env,'forward',when()-3600000,when()-3600000+25000),'inactive')
  assert.equal(env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes,before)
- assert.equal(await run(env,'forward',intended,intended+25000),'published generation 3')
+ assert.equal(await run(env,'forward',intended,intended+25000),'published generation 4')
  await both(env,fresh,newRoot)
  const after=env.PUBLISHED_HTML.writes+env.ASSETS_R2.writes
  assert.equal(await run(env,'forward',intended,intended+59000),'already complete')

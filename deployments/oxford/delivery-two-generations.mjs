@@ -10,7 +10,7 @@ export default {async fetch(request,env){
  if(url.origin!=='https://shubhavele.life'||!url.pathname.startsWith(prefix))return reject(404)
  if(!['GET','HEAD'].includes(request.method))return reject(405)
  const file=url.pathname.slice(prefix.length)||'index.html'
- if(!Object.hasOwn(grant.files,file))return reject(404)
+ if(!releases.some(g=>Object.hasOwn(g.files,file)))return reject(404)
  try{
  const key='live/'+grant.id+'/index.html'
  const html=file==='index.html'
@@ -18,6 +18,7 @@ export default {async fetch(request,env){
  const meta=live?.customMetadata
  const selected=releases.find(g=>meta&&meta.release===g.release&&meta.generation===String(g.generation))
  if(!selected||meta.kind!=='live'||meta.publicId!==selected.id||meta.sponsor!==selected.sponsor||meta.type!=='sponsored'||(meta.expiresAt!==undefined&&!(Number(meta.expiresAt)>Date.now())))return reject(404)
+ if(!Object.hasOwn(selected.files,file))return reject(404)
  const obj=html?live:await env.ASSETS_R2.get('builds/'+selected.release+'/'+file)
  if(!obj)return reject(503)
  const bytes=await obj.arrayBuffer(),def=selected.files[file]

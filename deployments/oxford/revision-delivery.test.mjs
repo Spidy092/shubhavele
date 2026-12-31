@@ -3,7 +3,7 @@ import old from './grant-previous.mjs';import fresh from './grant-revision.mjs';
 import {stageRevision,switchRevision} from './revision-transaction.mjs';
 import oldDual from './delivery-dual.mjs';
 const bases=['https://shubhavele.life/i/'+old.id+'/','https://oxford-crescendo-2027.shubhavele.life/']
-const live='live/'+old.id+'/index.html',oldRoot=new URL('./generation-2-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
+const live='live/'+old.id+'/index.html',oldRoot=new URL('./generation-3-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
 const sha=b=>createHash('sha256').update(b instanceof ArrayBuffer?new Uint8Array(b):b).digest('hex')
 const read=(root,file)=>readFileSync(new URL(file,root))
 const exactBytes=b=>Uint8Array.from(b).buffer
@@ -38,18 +38,25 @@ async function both(env,g,root){
   const r=await dual.fetch(new Request(url),env);assert.equal(r.status,200,f);assert.equal(r.headers.get('Content-Type'),g.files[f].mime);assert.equal(sha(await r.arrayBuffer()),g.files[f].sha);assert.equal(g.files[f].sha,sha(read(root,f)))
  }
 }
-test('source delta only HTML, JS and CSS, old audio code unchanged',()=>{
- const changed=Object.keys(old.files).filter(f=>old.files[f].sha!==fresh.files[f].sha);assert.deepEqual(changed,['index.html','story.js','style.css'])
- const before=read(oldRoot,'story.js').toString(),after=read(newRoot,'story.js').toString();assert.equal(before.slice(before.indexOf('function tone('),before.indexOf('sound.onclick=')),after.slice(after.indexOf('function tone('),after.indexOf('sound.onclick=')));
- assert(read(newRoot,'index.html').toString().includes('name="oxford-release-generation" content="3"'));assert.notEqual(old.files['index.html'].sha,fresh.files['index.html'].sha,'distinct immutable pointer bytes per generation');assert(!read(newRoot,'index.html').toString().includes('Save the date'));assert(!after.includes('Save the date'));assert(after.includes('♥ Oxford'));assert(after.includes('Create a souvenir'))
+test('metadata-only generation4 delta keeps all original runtime and media bytes',()=>{
+ const changed=Object.keys(old.files).filter(f=>old.files[f].sha!==fresh.files[f].sha);assert.deepEqual(changed,['index.html'])
+ assert.deepEqual(Object.keys(fresh.files).filter(f=>!Object.hasOwn(old.files,f)),['og-social.jpeg'])
+ const html=read(newRoot,'index.html').toString(),before=read(oldRoot,'index.html').toString();
+ assert(before.includes('name="oxford-release-generation" content="3"'));assert(html.includes('name="oxford-release-generation" content="4"'));assert.notEqual(old.files['index.html'].sha,fresh.files['index.html'].sha,'distinct immutable pointer bytes per generation');
+ assert(html.includes('<link rel="icon" type="image/jpeg" href="crest.jpeg">'));assert(html.includes('property="og:image" content="https://shubhavele.life/i/oxford-crescendo-2027/og-social.jpeg"'));assert(html.includes('property="og:image:width" content="1200"'));assert(html.includes('property="og:image:height" content="630"'));assert(html.includes('property="og:image:type" content="image/jpeg"'));
+ assert.equal(sha(read(newRoot,'og-social.jpeg')),fresh.files['og-social.jpeg'].sha);assert.equal(fresh.files['og-social.jpeg'].mime,'image/jpeg');
+ assert.equal(sha(read(oldRoot,'crest.jpeg')),sha(read(newRoot,'crest.jpeg')));assert.equal(sha(read(oldRoot,'story.js')),sha(read(newRoot,'story.js')));assert.equal(sha(read(oldRoot,'style.css')),sha(read(newRoot,'style.css')))
 });
 test('old delivery still serves every previous file; staging does not flip; activate once; rollback both exact origins',async()=>{
  const env=await fixture();await both(env,old,oldRoot);
+ for(const base of bases)assert.equal((await dual.fetch(new Request(base+'og-social.jpeg'),env)).status,404);
  for(const base of bases){const a=await oldDual.fetch(new Request(base),env),b=await dual.fetch(new Request(base),env);assert.equal(a.status,b.status);assert.deepEqual([...a.headers],[...b.headers]);assert.equal(sha(await a.arrayBuffer()),sha(await b.arrayBuffer()))}
  const before=await env.PUBLISHED_HTML.get(live);assert.equal(await stageRevision(env,async f=>exactBytes(read(newRoot,f))),fresh.release);assert.equal((await env.PUBLISHED_HTML.get(live)).etag,before.etag);await both(env,old,oldRoot);
  assert.equal(await switchRevision(env,'forward',before.etag),fresh.release);await both(env,fresh,newRoot);
+ for(const base of bases){const url=base+'og-social.jpeg',head=await dual.fetch(new Request(url,{method:'HEAD'}),env);assert.equal(head.status,200);assert.equal(head.headers.get('Content-Type'),'image/jpeg');assert.equal(head.headers.get('ETag'),'"'+fresh.files['og-social.jpeg'].sha+'"');assert.equal((await head.arrayBuffer()).byteLength,0);assert.equal((await dual.fetch(new Request(url,{headers:{'If-None-Match':head.headers.get('ETag')}}),env)).status,304)}
  const next=await env.PUBLISHED_HTML.get(live);assert.notEqual(next.etag,before.etag);await assert.rejects(switchRevision(env,'forward',before.etag));
  assert.equal(await switchRevision(env,'rollback',next.etag),old.release);await both(env,old,oldRoot);
+ for(const base of bases)assert.equal((await dual.fetch(new Request(base+'og-social.jpeg'),env)).status,404);
 });
 test('missing candidate staging, tamper and stale pointer deny switching',async()=>{
  const env=await fixture(),before=await env.PUBLISHED_HTML.get(live);
