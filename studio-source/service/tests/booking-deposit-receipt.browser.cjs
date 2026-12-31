@@ -109,8 +109,18 @@ test('Studio office: external deposit reference, exact lost acknowledgement and 
   assert.equal(mutations,3);
 
   await openFebruary();await openBooking('Venue event');await settled();
-  assert.equal(await editor().getByText('Deposit reference (external only): Fixture deposit receipt B',{exact:true}).count(),1);
-  assert.equal(await editor().getByText('Agreed terms: Fixture agreed terms',{exact:true}).count(),1);
+  // The terminal record has one direct summary; each saved history revision separately retains its recorded details.
+  const currentSummary=editor().locator(':scope > p');
+  assert.equal(await currentSummary.filter({hasText:/^Deposit reference \(external only\): Fixture deposit receipt B$/}).count(),1);
+  assert.equal(await currentSummary.filter({hasText:/^Agreed terms: Fixture agreed terms$/}).count(),1);
+  const historyDetails=editor().locator('.office-history details');
+  assert.equal(await historyDetails.count(),3);
+  for(const [revision,reference] of [[1,'A'],[2,'B'],[3,'B']]){
+   const recorded=historyDetails.filter({has:p.getByText('Recorded details for revision #'+revision,{exact:true})});
+   assert.equal(await recorded.count(),1);
+   assert.equal(await recorded.getByText('Deposit reference (external only): Fixture deposit receipt '+reference,{exact:true}).count(),1);
+   assert.equal(await recorded.getByText('Agreed terms: Fixture agreed terms',{exact:true}).count(),1);
+  }
   assert.equal(await editor().locator('form').count(),0);
 
   await newCeremony('Delivery event','Fixture delivery deposit','confirmed');
