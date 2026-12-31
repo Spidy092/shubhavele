@@ -1727,7 +1727,7 @@ async function ensureSaved() {
 // rule as their ordinary save endpoint; no draft rewrite is implied.
 const acknowledgedOwnerTiming = new WeakMap();
 function rememberOwnerTiming(inv, draft) {
-  acknowledgedOwnerTiming.set(inv, { date: plain(draft?.eventDate), time: plain(draft?.eventTime) });
+  acknowledgedOwnerTiming.set(inv, { version: inv.version, date: plain(draft?.eventDate), time: plain(draft?.eventTime) });
 }
 function ownerDateReady({ focus = false } = {}) {
   const input = $('draft-form')?.elements.namedItem('eventDate'), notice = $('event-date-error');
@@ -1735,7 +1735,7 @@ function ownerDateReady({ focus = false } = {}) {
   const dateValid = !input?.validity.badInput && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
   const time = plain(state.inv?.draft.eventTime), prior = acknowledgedOwnerTiming.get(state.inv);
   const timeInput = $('draft-form')?.elements.namedItem('eventTime');
-  const pairInvalid = dateValid && !value && Boolean(time) && ordinaryTimeValid(time,timeInput) && Boolean(prior && mountedNaaduCapability() && (prior.date || prior.time!==time));
+  const pairInvalid = dateValid && !value && Boolean(time) && ordinaryTimeValid(time,timeInput) && Boolean(prior && prior.version===state.inv?.version && mountedNaaduCapability() && (prior.date || prior.time!==time));
   const valid = dateValid && !pairInvalid;
   if (notice) {
     const message = !dateValid ? 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.' : pairInvalid ? 'Choose a date for this time, or clear the time.' : '';
@@ -1985,8 +1985,8 @@ async function resolveConflict(action, initiatingControl = null) {
     inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
     inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
-    rememberOwnerTiming(inv,remote.draft);
     inv.version = Number(remote.version);
+    rememberOwnerTiming(inv,remote.draft);
     captureSuggestionStatus(inv,remote.suggestionStatus,suggestionOwner,suggestionSelection,suggestionEpoch,suggestionRevision);
     state.dirty = false;
     state.saveConflict = null;
