@@ -2,8 +2,8 @@ export default {
   "id": "oxford-crescendo-2027",
   "sponsor": "Shubhavele",
   "type": "sponsored",
-  "generation": 1,
-  "release": "3df862f2e51da9517122c8ad66437e17feb1bd27624851e9f1f7702deb2e6b6d",
+  "generation": 2,
+  "release": "8ef985d5fe81d0a4e34ef9d4386dc08f272e5870fe910397b13e4b3d3cd03a22",
   "files": {
     "brand-symbol.webp": {
       "mime": "image/webp",
@@ -39,7 +39,7 @@ export default {
     },
     "index.html": {
       "mime": "text/html",
-      "sha": "3de04a548ac954dd1b5d6a2c8ee227103aba69cc29d86d1fbbd3296a1c1179a4"
+      "sha": "4c239164b2de59c1021f6d7f7323fb8f1de1cdc96d4dfb6f82045ed139bbf027"
     },
     "invitation.jpeg": {
       "mime": "image/jpeg",
@@ -87,11 +87,11 @@ export default {
     },
     "story.js": {
       "mime": "text/javascript",
-      "sha": "1db65bcbf3ca6f8569a39d1ef7d00cb0e667f97da1102e760f116c7bd93eddbd"
+      "sha": "88db076b2015a09d02a682c4c965adbfe3ccc9ccf56c3521d577dd8ebd6b802c"
     },
     "style.css": {
       "mime": "text/css",
-      "sha": "968c3698c6a22858c3e10d25d56636ddc83687beb10585495955f2486ebfd9f5"
+      "sha": "2ccc3c792d18f637105052fa790e60b9868dac7304effe33f83494350e6e4176"
     }
   }
 }

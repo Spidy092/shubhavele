@@ -3,7 +3,7 @@ import old from './grant-previous.mjs';import fresh from './grant-revision.mjs';
 import {stageRevision,switchRevision} from './revision-transaction.mjs';
 import oldDual from './delivery-dual.mjs';
 const bases=['https://shubhavele.life/i/'+old.id+'/','https://oxford-crescendo-2027.shubhavele.life/']
-const live='live/'+old.id+'/index.html',oldRoot=new URL('./old-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
+const live='live/'+old.id+'/index.html',oldRoot=new URL('./generation-2-release/',import.meta.url),newRoot=new URL('./release/',import.meta.url)
 const sha=b=>createHash('sha256').update(b instanceof ArrayBuffer?new Uint8Array(b):b).digest('hex')
 const read=(root,file)=>readFileSync(new URL(file,root))
 const exactBytes=b=>Uint8Array.from(b).buffer
@@ -40,8 +40,8 @@ async function both(env,g,root){
 }
 test('source delta only HTML, JS and CSS, old audio code unchanged',()=>{
  const changed=Object.keys(old.files).filter(f=>old.files[f].sha!==fresh.files[f].sha);assert.deepEqual(changed,['index.html','story.js','style.css'])
- const before=read(oldRoot,'story.js').toString(),after=read(newRoot,'story.js').toString();assert.equal(before.split('home.onclick=')[0],after.split('function directInvite(){')[0]);
- assert(!read(newRoot,'index.html').toString().includes('Save the date'));assert(!after.includes('Save the date'));assert(after.includes('♥ Oxford'));assert(after.includes('Create a souvenir'))
+ const before=read(oldRoot,'story.js').toString(),after=read(newRoot,'story.js').toString();assert.equal(before.slice(before.indexOf('function tone('),before.indexOf('sound.onclick=')),after.slice(after.indexOf('function tone('),after.indexOf('sound.onclick=')));
+ assert(read(newRoot,'index.html').toString().includes('name="oxford-release-generation" content="3"'));assert.notEqual(old.files['index.html'].sha,fresh.files['index.html'].sha,'distinct immutable pointer bytes per generation');assert(!read(newRoot,'index.html').toString().includes('Save the date'));assert(!after.includes('Save the date'));assert(after.includes('♥ Oxford'));assert(after.includes('Create a souvenir'))
 });
 test('old delivery still serves every previous file; staging does not flip; activate once; rollback both exact origins',async()=>{
  const env=await fixture();await both(env,old,oldRoot);
