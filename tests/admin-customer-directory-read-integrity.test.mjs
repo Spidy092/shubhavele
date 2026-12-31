@@ -59,5 +59,32 @@ test('successful directory results remain correctly populated/empty, storage err
   const markup=await html.text();assert.match(markup,/Customer directory unavailable/);assert.doesNotMatch(markup,/No matching customers found|must-not-render|fictional@example.invalid/);
   assert.deepEqual(await api.json(),{error:'operator_service_unavailable'});
  });
+ // Genuine 0 is the D1 INTEGER boolean representation, never a truthy string.
+ await DB.prepare('UPDATE user SET emailVerified=0 WHERE id=?').bind('fictional-id').run();
+ await t.test('actual native zero verification renders Unverified and preserves numeric API value',async()=>{
+  const [html,api]=await reads(DB);assert.equal(html.status,200);assert.match(await html.text(),/<td>Unverified<\/td>/);
+  assert.equal(api.status,200);const row=(await api.json()).customers[0];
+  assert.equal(row.emailVerified,0);assert.equal(row.invitations,0);
+ });
+ await t.test('malformed row fields do not become confirmed verification or invitation count',async()=>{
+  const faults=[
+   ['string verification zero',row=>({...row,emailVerified:'0'})],
+   ['invalid verification integer',row=>({...row,emailVerified:2})],
+   ['missing verification',row=>{const copy={...row};delete copy.emailVerified;return copy;}],
+   ['negative count',row=>({...row,invitations:-1})],
+   ['string count',row=>({...row,invitations:'0'})],
+   ['fractional count',row=>({...row,invitations:0.5})],
+  ];
+  const results=[];
+  for(const [label,mutate] of faults){
+   let seen=0;
+   const db={prepare(sql){const stmt=DB.prepare(sql);return{bind(...args){const bound=stmt.bind(...args);return{async all(){const real=await bound.all();assert.equal(real.success,true);assert.equal(real.results.length,1);assert.equal(real.results[0].emailVerified,0);seen++;return {...real,results:[mutate(real.results[0])]};}}}};}};
+   const [html,api]=await reads(db);const markup=await html.text(),data=await api.json();
+   assert.equal(seen,2);
+   results.push({label,html:html.status,api:api.status,unavailable:markup.includes('Customer directory unavailable'),confirmed:markup.includes('<td>Verified</td>'),apiError:data.error});
+  }
+  console.log('Native row receipt observations '+JSON.stringify(results));
+  assert.ok(results.every(x=>x.html===503&&x.api===503&&x.unavailable&&!x.confirmed&&x.apiError==='operator_service_unavailable'),JSON.stringify(results));
+ });
  assert.equal((await DB.prepare('SELECT COUNT(*) n FROM user').first()).n,1,'fictional records unchanged');
 });
