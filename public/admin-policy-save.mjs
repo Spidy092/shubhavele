@@ -19,10 +19,25 @@ export async function saveCustomerPolicy({group,expectedRevision,operation,value
 }
 
 if(typeof document!=='undefined'){
+  // Warn only about actual unsaved form edits, without persisting the draft
+  // or initiating a Save. Browser navigation remains the user's decision.
+  const dirtyForms=new Set();
+  const beforeLeave=event=>{event.preventDefault();event.returnValue=true;};
+  function markDirty(form,dirty){
+    const hadDirty=dirtyForms.size>0;
+    if(dirty)dirtyForms.add(form);else dirtyForms.delete(form);
+    const hasDirty=dirtyForms.size>0;
+    if(hadDirty!==hasDirty){
+      if(hasDirty)document.defaultView?.addEventListener('beforeunload',beforeLeave);
+      else document.defaultView?.removeEventListener('beforeunload',beforeLeave);
+    }
+  }
   for(const form of document.querySelectorAll('form[data-policy]')){
     const button=form.querySelector('button');
     const status=form.querySelector('output');
     let busy=false;
+    const currentValues=()=>JSON.stringify(Array.from(form.querySelectorAll('[name]'),field=>[field.name,field.value]));
+    let confirmedValues=currentValues();
     const revisionAtLoad=Number(form.dataset.revision);
     let loadedRevision=Number.isSafeInteger(revisionAtLoad)&&revisionAtLoad>0;
     function clearCorrection(){
@@ -36,6 +51,7 @@ if(typeof document!=='undefined'){
     form.addEventListener('input',event=>{
       if(event.target.hasAttribute('aria-errormessage')||event.target.name==='enabled')clearCorrection();
       if(event.target.matches('input[name],select[name]')){
+        markDirty(form,currentValues()!==confirmedValues);
         const feedback=adminPolicyFeedbackAfterEdit(status.textContent,{
           edited:true,busy,recoveryLocked:button.disabled,loadedRevision
         });
@@ -50,6 +66,7 @@ if(typeof document!=='undefined'){
       // retains its own established behavior after a Save attempt.
       loadedRevision=false;
       clearCorrection();
+      const submittedValues=currentValues();
       const value={};
       for(const field of form.querySelectorAll('[name]')){
         const raw=field.value;
@@ -70,6 +87,8 @@ if(typeof document!=='undefined'){
         expectedRevision:Number(form.dataset.revision),operation:crypto.randomUUID(),value});
       fields.disabled=false;
       if(result.ok){
+        confirmedValues=submittedValues;
+        markDirty(form,currentValues()!==confirmedValues);
         form.dataset.revision=String(result.revision);
         const summary=fields.querySelector("p");
         if(summary)summary.textContent="Current revision "+result.revision+".";
