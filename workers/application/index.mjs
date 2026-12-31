@@ -889,6 +889,15 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   }else{
    draft=normalized(input.draft,row.template_id);
    const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+   // Match the ordinary Naadu V1 creation/editor timing rule on new saves.
+   // Retain an inherited time-only value unchanged so legacy drafts stay
+   // editable; a newly introduced/changed time needs a date. Do not alter
+   // historical renderer pins, reads, or stale-version conflict behavior.
+   if(input.version===row.draft_version&&draft.eventTime&&!draft.eventDate&&
+      ordinaryNaaduV1Capability(row.template_id,pins??currentTemplatePins(row.template_id))){
+    const prior=JSON.parse(row.draft);
+    if(prior.eventDate||prior.eventTime!==draft.eventTime)fail(400,'invalid_invitation_content');
+   }
   }
   await assertOwnedMedia(env,row.id,draft);
   // Acknowledge this write's row atomically, not a later save from another owner session.
