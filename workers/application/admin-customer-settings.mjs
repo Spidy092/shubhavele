@@ -4,6 +4,7 @@ import {CUSTOMER_PLANNING_SETTING_KEYS} from './customer-planning.mjs';
 import {ASSISTED_SUGGESTION_KEYS} from '../../src/studio/assisted-suggestion-review.mjs';
 import {createLocalFormField} from '../../src/lib/admin-setting-form-state.mjs';
 import {renderAdminSettingsGroupUnavailableView} from './admin-settings-group-unavailable-view.mjs';
+import {createCustomerPolicyReaders} from './customer-policy-readers.mjs';
 
 const registration=['enabled','currency','precision','minTicketMinor','maxTicketMinor','maxCapacity',
  'quantityLimit','feeMinor','feePayer','feeBasis','reservationTtlMs','maxDeadlineHorizonMs','nameLimit','maxEvents','allowDuplicateNames'];
@@ -68,6 +69,23 @@ async function section(env,proof,[group,title,keys]){
    if(!Array.isArray(publication)||publication.length!==keys.length||
       new Set(publication.map(row=>row?.key)).size!==keys.length||
       publication.some(row=>!exact(row,['key','value','revision','recordedAt'])||!keys.includes(row.key)||!metadata(row,revision)))throw Error();
+  }
+ }
+ // A shape-valid successful private receipt must also contain values the
+ // existing published policy readers accept. Use the actual local receipt
+ // observation for value/time consistency only; no new freshness or authority claim.
+ if(revision){
+  const observedAt=Date.now();
+  if(group==='registrationDraft'&&publication.enabled===false){
+   // The intentionally disabled publication is not an enabled draft.
+   if(publication.recordedAt>observedAt)throw Error();
+  }else{
+   const readers=createCustomerPolicyReaders({async readPublished(){
+    return group==='registrationDraft'?{...publication,observedAt}:{rows:publication,observedAt};
+   }});
+   const read=group==='planning'?readers.customerPlanningReadPolicy:
+    group==='suggestions'?readers.assistedSuggestionReadPolicy:readers.eventRegistrationDraftReadPolicy;
+   if(!await read({requestReceivedAt:observedAt}))throw Error();
   }
  }
  const values=!revision?{}:group==='registrationDraft'?publication:
