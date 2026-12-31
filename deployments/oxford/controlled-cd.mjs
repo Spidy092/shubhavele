@@ -38,10 +38,10 @@ const provider={
   return r.schedules.map(x=>x.cron)
  },
  async publicGate(){
-  // This staging milestone expects generation 1 still active.
+  // This Oxford-only staging milestone expects generation 2 still active.
   for(const base of ['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'])for(const [name,def] of Object.entries(prior.files)){
    const r=await fetch(base+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',headers:publicRequestHeaders,signal:AbortSignal.timeout(15000)})
-   if(r.status!==200||sha(Buffer.from(await r.arrayBuffer()))!==def.sha||r.headers.get('etag')!=='"'+def.sha+'"')throw Error('Original public Oxford content not confirmed')
+   if(r.status!==200||sha(Buffer.from(await r.arrayBuffer()))!==def.sha||r.headers.get('etag')!=='"'+def.sha+'"')throw Error('Previous active public Oxford content not confirmed')
   }
  },
  async upload(i){

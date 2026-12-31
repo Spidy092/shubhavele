@@ -47,7 +47,7 @@ export async function executeApprovedRevision(event,env,approved){
  if(Date.now()>=approved.scheduledTime+5*60000)throw Error('Oxford approval window closed before pointer switch')
  await switchRevision(env,approved.operation,before.etag)
  await verifyComplete(env,to)
- return forward?'published generation 2':'restored generation 1'
+ return forward?'published generation 3':'restored generation 2'
 }
 
 export default {
