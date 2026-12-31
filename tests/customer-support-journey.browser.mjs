@@ -9,8 +9,11 @@ import {supportFixture} from './fixtures/customer-support-local.mjs';
 const dist=resolve(process.env.SUPPORT_STATIC_DIST||'dist');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.ico':'image/x-icon'};
 
-test('actual local in-app support shell submits, recovers same receipt and looks up status', {timeout:180000},async t=>{
- let fixture,drop=true;
+for(const focusMode of ['uninterrupted','outside'])test('actual local in-app support shell '+focusMode+' submits, recovers same receipt and looks up status', {timeout:180000},async t=>{
+ let fixture,drop=true,releaseAmbiguous,committedAmbiguous;const posts=[];
+ const held=new Promise(resolve=>{committedAmbiguous=resolve});
+ const release=new Promise(resolve=>{releaseAmbiguous=resolve});
+ t.after(()=>releaseAmbiguous());
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');
@@ -22,9 +25,10 @@ test('actual local in-app support shell submits, recovers same receipt and looks
     const body=chunks.length?Buffer.concat(chunks):undefined;
     const response=await fixture.mf.dispatchFetch(fixture.origin+req.url,{method:req.method,headers,redirect:'manual',...(body?{body}:{})});
     const bytes=Buffer.from(await response.arrayBuffer());
+    if(url.pathname==='/api/support/requests'&&req.method==='POST')posts.push({body:JSON.parse(body),status:response.status});
     // Only a disposable ambiguous response, after the actual app accepted
     // the exact first request. The browser must explicitly retry the same key.
-    if(drop&&url.pathname==='/api/support/requests'&&req.method==='POST'&&response.status===201){drop=false;res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'fixture_receipt_not_confirmed'}));return}
+    if(drop&&url.pathname==='/api/support/requests'&&req.method==='POST'&&response.status===201){drop=false;committedAmbiguous();await release;res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'fixture_receipt_not_confirmed'}));return}
     const output=Object.fromEntries(response.headers);delete output['content-length'];delete output['content-encoding'];
     const cookies=response.headers.getSetCookie();if(cookies.length)output['set-cookie']=cookies;
     res.writeHead(response.status,output);res.end(bytes);return;
@@ -61,11 +65,21 @@ test('actual local in-app support shell submits, recovers same receipt and looks
  await page.locator('#support-subject').fill('Fictional paid-site question');
  await page.locator('#support-message').fill('A fictional support request for continuity.');
  await page.locator('#support-send').click();
- await page.locator('#support-retry').waitFor({state:'visible'});
+ await held;
+ const outside=page.getByRole('link',{name:'Invitation studio',exact:true});
+ if(focusMode==='outside'){await outside.focus();assert.equal(await outside.evaluate(e=>document.activeElement===e),true);}
+ releaseAmbiguous();
+ const retry=page.locator('#support-retry');await retry.waitFor({state:'visible'});
+ await page.waitForFunction(()=>!document.querySelector('#support-retry').disabled);
+ if(focusMode==='outside')assert.equal(await outside.evaluate(e=>document.activeElement===e),true,'Deliberate outside focus must not move to Retry');
+ else assert.equal(await retry.evaluate(e=>document.activeElement===e),true,'Uninterrupted ambiguous receipt must focus Retry');
+ assert.equal(posts.length,1);assert.equal(posts[0].status,201);
+ t.diagnostic(JSON.stringify({focusMode,active:await page.evaluate(()=>({tag:document.activeElement.tagName,id:document.activeElement.id})),committed:posts.length}));
  assert.equal(await page.locator('#support-subject').getAttribute('readonly'),'');
  assert.equal((await fixture.db.prepare('SELECT COUNT(*) n FROM support_intake_requests').first()).n,1);
- await page.locator('#support-retry').click();
+ if(focusMode==='uninterrupted')await page.keyboard.press('Enter');else await retry.click();
  await page.locator('#support-receipt').waitFor({state:'visible'});
+ assert.equal(posts.length,2);assert.deepEqual(posts[1].body,posts[0].body);assert.equal(posts[1].status,200);
  const code=(await page.locator('#support-receipt-code').textContent()).trim();
  assert.match(code,/^SV-SUP-[A-F0-9]{8}$/);
  assert.equal((await page.locator('#support-receipt-state').textContent()).trim(),'Submitted');

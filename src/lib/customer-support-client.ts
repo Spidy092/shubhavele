@@ -158,7 +158,7 @@ function knownError(e:unknown){return e instanceof ApiError&&e.status>=400&&e.st
 async function submit(){
   if(busy||!owner)return;
   const expected=owner,token=epoch,invoking=document.activeElement;
-  let focusMoved=false;
+  let focusMoved=false,focusRetry=false;
   const watchFocus=(event:FocusEvent)=>{if(event.target!==invoking&&event.target!==document.body)focusMoved=true;};
   const watchPointer=()=>{focusMoved=true;};
   const watchKey=(event:KeyboardEvent)=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))focusMoved=true;};
@@ -185,11 +185,14 @@ async function submit(){
       error(e instanceof ApiError&&e.code==='studio_support_unavailable'?'Studio assistance requires a verified project association. Choose another applicable type of help.':'The request was not accepted. Check the fields and try again.');
     }else{
       error('Could not confirm the request. Retry the same request without changing its details.');
+      focusRetry=true;
     }
   }finally{
     document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);
     document.removeEventListener('wheel',watchPointer,true);document.removeEventListener('keydown',watchKey,true);
     busy=false;syncControls();
+    if(focusRetry&&pending?.owner===expected&&token===epoch&&owner===expected&&!privatePage.hidden&&!focusMoved&&document.hasFocus()&&
+      (document.activeElement===invoking||document.activeElement===document.body)&&!retry.hidden&&!retry.disabled)retry.focus();
   }
 }
 async function readCase(value:string){
