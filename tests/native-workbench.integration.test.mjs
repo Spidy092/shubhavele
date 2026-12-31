@@ -259,6 +259,50 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    assert.doesNotMatch(markup,/Recorded revision|Workflow step recorded|target-|fictional-evidence|fixture-native-owner|authority-ref|review_started|review_requested/);
   });
  }
+ for(const kind of ['support','template'])for(const fault of ['read-503','malformed-read']){
+  await t.test(kind+' '+fault+' current record retry retains the exact submitted reference without write or new grant',async()=>{
+   const support=kind==='support',id=support?'case-read-only':'candidate-a',query=support?'case':'candidate';
+   const root=support?'/admin/support/':'/admin/template-reviews/',url=root+'?'+query+'='+id;
+   const table=support?'native_support_case_events':'native_template_events',ref=support?'case_id':'candidate_id',action=support?'case.read':'template.read';
+   const transitionCount=async()=>(await DB.prepare('SELECT COUNT(*) n FROM '+table+' WHERE '+ref+'=? AND action<>?').bind(id,action).first()).n;
+   const initial=await transitionCount();
+   const before=await stats();let intercepted=0;
+   // The existing native D1 audit read completes; only its response fails.
+   const faultyDB=new Proxy(DB,{get(target,key){
+    const original=Reflect.get(target,key,target);
+    if(key!=='prepare')return typeof original==='function'?original.bind(target):original;
+    return sql=>{
+     const stmt=original.call(target,sql);
+     if(!sql.includes('INSERT INTO '+table))return stmt;
+     return {bind(...args){
+      const bound=stmt.bind(...args);
+      if(args[0]!==id||args[support?2:6]!==action)return bound;
+      return {async first(){
+       const observed=await bound.first();assert.equal(observed.id,id);intercepted++;
+       if(fault==='read-503')throw Error('fictional unavailable read receipt');
+       return {...observed,revision:'unconfirmed'};
+      }};
+     }};
+    };
+   }});
+   const failed=await a.send(url,{}, {...env,DB:faultyDB});
+   assert.equal(failed.status,503);assert.equal(intercepted,1);
+   const markup=await failed.text();
+   assert.doesNotMatch(markup,/Recorded details|Workflow step recorded|target-|fictional-evidence|fixture-native-owner|authority-ref|method="post"/i);
+   const afterLoss=await stats();assert.deepEqual(afterLoss,[before[0]+(support?1:0),before[1]+(support?0:1),before[2]]);
+   // Use the actual returned GET link, never resubmit a transition.
+   const retry=markup.match(/href="([^"]+)">Retry requested record<\/a>/)?.[1];
+   assert.equal(retry,url,'the failed read must retain only its exact previously submitted opaque reference');
+   assert.match(markup,/Separate read permission is required/);
+   const deniedRetry=await b.send(retry);assert.equal(deniedRetry.status,403);
+   assert.doesNotMatch(await deniedRetry.text(),/Recorded details|target-|fictional-evidence/);
+   assert.deepEqual(await stats(),afterLoss);
+   const recovered=await a.send(retry);assert.equal(recovered.status,200);
+   assert.match(await recovered.text(),support?/target-case-read-only/:/fictional-evidence/);
+   assert.equal(await transitionCount(),initial,'retry cannot write a workflow transition');
+   assert.deepEqual(await stats(),[afterLoss[0]+(support?1:0),afterLoss[1]+(support?0:1),afterLoss[2]]);
+  });
+ }
  await t.test('metadata and strict payload fences reject cross-site, sibling, missing, prefetch, arbitrary IDs and duplicate form keys before audit',async()=>{
   const before=await stats();
   for(const path of ['/admin/support/?case=case-a','/admin/support/history?case=case-a','/api/super-admin/support/cases/case-a/history','/api/super-admin/support/cases/case-a','/admin/template-reviews/?candidate=candidate-a','/admin/template-reviews/history?candidate=candidate-a','/api/super-admin/template-reviews/candidate-a/history','/api/super-admin/template-reviews/candidate-a','/admin/pricing/']){
