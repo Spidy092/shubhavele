@@ -1573,7 +1573,16 @@ function ordinarySaveReceiptMatches(draft,sent) {
   const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const strings=(value,keys)=>object(value)&&keys.every(key=>typeof value[key]==='string');
   const sameRows=(rows,original,check)=>Array.isArray(rows)&&Array.isArray(original)&&rows.length===original.length&&rows.every((row,index)=>check(row,original[index]));
-  if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId||draft.coverImageAssetId!==plain(sent.coverImageAssetId).trim())return false;
+  // Compare only canonical receipt fields. Match the existing Worker
+  // normalizeInvitation string/mapAddress representation (LF, trim and URL
+  // href); do not introduce a different validation policy in the editor.
+  const canonicalText=value=>plain(value).replace(/\r\n?/g,'\n').trim();
+  const sameText=(value,original,keys)=>keys.every(key=>value[key]===canonicalText(original[key]));
+  if(!strings(draft,['templateId','coverImageAssetId',...formFields])||draft.templateId!==sent.templateId||draft.coverImageAssetId!==canonicalText(sent.coverImageAssetId))return false;
+  if(!sameText(draft,sent,formFields.filter(key=>key!=='mapUrl')))return false;
+  const map=canonicalText(sent.mapUrl);
+  try { if(draft.mapUrl!==(map?new URL(map).href:''))return false; }
+  catch { return false; }
   // Ordinary PUT retains only the server-stored renderer pin. A legacy
   // unpinned draft stays unpinned; the response cannot choose a new renderer.
   if(Object.hasOwn(draft,'_versions')!==Object.hasOwn(sent,'_versions'))return false;
@@ -1582,10 +1591,12 @@ function ordinarySaveReceiptMatches(draft,sent) {
     !['schema','template','renderer'].every(key=>Number.isSafeInteger(draft._versions[key])&&draft._versions[key]===sent._versions[key])))return false;
   if(!sameRows(draft.sections,sent.sections,(row,old)=>
     strings(row,['id','type','title','text','imageAssetId','imageAlt'])&&typeof row.enabled==='boolean'&&
-    row.id===old.id&&row.type===old.type&&row.enabled===(old.enabled??true)&&row.imageAssetId===plain(old.imageAssetId).trim()&&
-    sameRows(row.images,old.images??[],(photo,prior)=>strings(photo,['assetId','alt'])&&photo.assetId===plain(prior.assetId).trim())))return false;
+    row.id===old.id&&row.type===old.type&&row.enabled===(old.enabled??true)&&row.imageAssetId===canonicalText(old.imageAssetId)&&
+    sameText(row,old,['title','text','imageAlt'])&&
+    sameRows(row.images,old.images??[],(photo,prior)=>strings(photo,['assetId','alt'])&&photo.assetId===canonicalText(prior.assetId)&&sameText(photo,prior,['alt']))))return false;
   return draft.templateId!=='naadu'||sameRows(draft.ceremonies,sent.ceremonies??[],(row,old)=>
-    strings(row,['id','title','date','time','timeZone','venue'])&&typeof row.enabled==='boolean'&&row.id===old.id&&row.enabled===old.enabled);
+    strings(row,['id','title','date','time','timeZone','venue'])&&typeof row.enabled==='boolean'&&row.id===old.id&&row.enabled===old.enabled&&
+    sameText(row,old,['title','date','time','timeZone','venue']));
 }
 async function flushDraft() {
   clearTimeout(state.timer);
