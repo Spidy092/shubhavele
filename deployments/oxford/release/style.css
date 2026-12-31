@@ -88,3 +88,11 @@ header{padding:9px 10px}#sound span{display:none}#home{font-size:14px}#home img{
 @media(max-width:510px){.ticketActions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.ticketActions button{font-size:16px;padding:10px 6px;line-height:1.23}}
 @media(max-width:359px){.ticketActions{grid-template-columns:1fr;justify-items:center;gap:13px}.ticketActions button{width:100%}}
 .automatic .drape{pointer-events:none;cursor:default}
+.hero .intro{display:grid;justify-content:center;justify-items:stretch;gap:12px;pointer-events:none}
+.hero .intro button{pointer-events:auto;min-height:44px}
+.intro #skip{color:#14385b;background:#fffbee;border:2px solid #fff;padding:9px 24px;font-size:18px;box-shadow:0 3px #bba578,0 6px 12px #14385b30}
+@media(orientation:portrait){.hero .flight{top:64%;width:min(22vw,18svh)}}
+@media(orientation:landscape) and (max-height:650px){
+.hero .intro{gap:9px}.intro #skip{font-size:16px;padding:6px 18px}
+.hero{min-height:max(100svh,355px)}
+}

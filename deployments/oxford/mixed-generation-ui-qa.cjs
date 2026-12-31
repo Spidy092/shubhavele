@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const dir=path.join(__dirname,'release');
-const oldDir=path.join(__dirname,'old-release');
+const oldDir=path.join(__dirname,'generation-2-release');
 const bases=['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'];
 const result=[];
 let mix='old-html-new-assets';
@@ -29,9 +29,9 @@ let mix='old-html-new-assets';
  async function ticket(page){await page.locator('body[data-scene="7"]').waitFor({state:'attached',timeout:6000});assert.match(await page.locator('main').innerText(),/36th Annual Day Celebration/);assert.match(await page.locator('main').innerText(),/3 January 2027 · 3:30 pm/);return await page.locator('main').innerText()}
  for(const base of bases)for(mix of ['old-html-new-assets','new-html-old-assets'])for(const route of ['direct','normal']){
  const {page,ctx,errors}=await create(base,390,844,'no-preference');
- if(route==='direct'){await page.getByRole('button',{name:'Invitation',exact:true}).click();if(mix==='old-html-new-assets'){await page.locator('body[data-scene="6"]').waitFor();assert.equal(await page.getByRole('button',{name:'Open the curtains'}).count(),0)}}
+ if(route==='direct'){await page.getByRole('button',{name:'Invitation',exact:true}).click();if(mix==='old-html-new-assets'){await page.locator('body[data-scene="6"]').waitFor();const b=page.getByRole('button',{name:'Open the curtains',exact:true});await b.waitFor();assert(await b.isEnabled());await b.click()}}
  else {await page.getByRole('button',{name:'Ring the bell',exact:true}).click();await page.getByRole('button',{name:'Open the classroom'}).click();await page.getByRole('button',{name:'Go to the playground'}).click();await page.getByRole('button',{name:'Visit rehearsal'}).click();await page.getByRole('button',{name:'Open our scrapbook'}).click();await page.getByRole('button',{name:'Go backstage'}).click();await page.getByRole('button',{name:'Open the curtains',exact:true}).click()}
- await ticket(page);await page.getByRole('button',{name:'View programme',exact:true}).click();await page.getByRole('button',{name:mix==='old-html-new-assets'?'Create a souvenir':'Make a souvenir',exact:true}).click();await page.getByLabel('First name').fill('QA Guest');
+ await ticket(page);assert.equal(await page.getByText(/Psalm 118:24/).count(),mix==='old-html-new-assets'?0:1);await page.getByRole('button',{name:'View programme',exact:true}).click();await page.getByRole('button',{name:'Create a souvenir',exact:true}).click();await page.getByLabel('First name').fill('QA Guest');
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Save PNG',exact:true}).click();assert.equal((await pending).suggestedFilename(),'Oxford-Crescendo-2027.png');assert.deepEqual(errors,[]);result.push({base,mix,route,pass:true});await ctx.close();
  }
  await browser.close();console.log(JSON.stringify(result));
