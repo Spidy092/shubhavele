@@ -384,6 +384,55 @@ test('actual app native owner tools independently authorize audited same-D1 oper
    if(process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS)await p.screenshot({path:process.env.SHUBHAVELE_NATIVE_WORKBENCH_SCREENSHOTS+'/history-recorded-'+width+'.png',fullPage:true});
   }
   assert.deepEqual(await stats(),[beforeHistory[0]+1,beforeHistory[1],beforeHistory[2]]);
+  // Finish the already scoped wrong-match case through its actual existing
+  // browser forms. The direct native support fixture separately establishes
+  // that review cannot skip the accountable Studio referral.
+  const caseIdentity=async()=>DB.prepare('SELECT * FROM native_support_cases WHERE id=?').bind('case-a').first();
+  const unrelatedSupport=async()=>(await DB.prepare('SELECT * FROM native_support_case_events WHERE case_id<>? ORDER BY id').bind('case-a').all()).results;
+  const supportTransitions=async()=>(await DB.prepare("SELECT reason_code,previous_state,result_state,previous_revision,result_revision FROM native_support_case_events WHERE case_id=? AND action='case.transition' ORDER BY result_revision").bind('case-a').all()).results;
+  const beforeSupportIdentity=await caseIdentity(),beforeUnrelatedSupport=await unrelatedSupport(),beforeSupportFlow=await stats();
+  await p.setViewportSize({width:390,height:900});
+  await p.getByRole('link',{name:'Open current case'}).click();
+  assert.match(await p.locator('.badge').innerText(),/review · revision 1/);
+  assert.equal(await p.getByRole('button',{name:'Record Studio referral',exact:true}).count(),1);
+  assert.equal(await p.getByRole('button',{name:'Record confirmed resolution',exact:true}).count(),0);
+  const beforeInvalidShortcut=await stats();
+  const forbiddenShortcut=await a.send('/admin/support/record',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id:'case-a',expectedRevision:'1',state:'closed',reason:'resolution_recorded'}).toString()});
+  assert.equal(forbiddenShortcut.status,403);
+  assert.doesNotMatch(await forbiddenShortcut.text(),/Recorded revision|Workflow step recorded|target-case-a|studio-fixture/);
+  assert.deepEqual(await stats(),beforeInvalidShortcut);
+  async function recordSupportStep(label,revision){
+   await p.getByRole('button',{name:label,exact:true}).click();
+   assert.equal(await p.getByRole('heading',{name:'Workflow step recorded',exact:true}).count(),1);
+   assert.equal(await p.getByText('Recorded revision '+revision+'. This receipt confirms the recorded workflow step, not the latest case status.',{exact:true}).count(),1);
+   assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a|studio-fixture|authority-ref|fixture-native-owner/);
+   await p.getByRole('link',{name:'Open the latest record'}).click();
+  }
+  await recordSupportStep('Record Studio referral',2);
+  assert.match(await p.locator('.badge').innerText(),/escalated · revision 2/);
+  assert.equal(await p.getByRole('button',{name:'Record confirmed resolution',exact:true}).count(),1);
+  await recordSupportStep('Record confirmed resolution',3);
+  assert.match(await p.locator('.badge').innerText(),/closed · revision 3/);
+  assert.equal(await p.getByText('There is no next workflow action for this recorded state.',{exact:true}).count(),1);
+  assert.equal(await p.locator('main form button').count(),0);
+  await p.getByRole('link',{name:'Review case history →'}).click();
+  for(const width of [390,1440]){
+   await p.setViewportSize({width,height:900});
+   assert.equal(await p.getByRole('heading',{name:'Case history',exact:true}).count(),1);
+   assert.match(await p.locator('.badge').innerText(),/Closed · revision 3/);
+   assert.deepEqual(await p.locator('.timeline .change').allInnerTexts(),['Open → In review','In review → Escalated','Escalated → Closed']);
+   assert.equal(await p.getByRole('heading',{name:'Studio referral recorded',exact:true}).count(),1);
+   assert.equal(await p.getByRole('heading',{name:'Resolution recorded',exact:true}).count(),1);
+   assert.match(await p.locator('main').innerText(),/No underlying remediation is performed here/);
+   assert.doesNotMatch(await p.locator('main').innerText(),/target-case-a|studio-fixture|authority-ref|fixture-native-owner/);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  assert.deepEqual((await supportTransitions()).map(x=>[x.reason_code,x.previous_state,x.result_state,x.previous_revision,x.result_revision]),[
+   ['review_started','open','review',0,1],['studio_referral','review','escalated',1,2],['resolution_recorded','escalated','closed',2,3]]);
+  assert.deepEqual(await caseIdentity(),beforeSupportIdentity,'recording workflow does not mutate case identity');
+  assert.deepEqual(await unrelatedSupport(),beforeUnrelatedSupport,'no unrelated case changes');
+  assert.deepEqual(await stats(),[beforeSupportFlow[0]+6,beforeSupportFlow[1],beforeSupportFlow[2]]);
+  console.log('Mounted support referral and resolution RECORD only: forbidden shortcut denied, exactly two new transitions and four authorized reads, terminal 3-step history, no unrelated records changed.');
   // The direct native ledger fixture already proves the same immutable
   // retirement request policy. Here exercise its actual browser workflow,
   // plus the existing terminal rejection, using their exact scoped forms.
