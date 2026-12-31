@@ -14,7 +14,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
@@ -23,7 +23,8 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = 'b6bf2f2f8a303ef4290f14f798d5f50f2f7de244'
+          test "$(git rev-parse HEAD^)" = '6b986b503789ce5ffa5b2b75b03da75a1e12096e'
+          test "$(git rev-parse HEAD^^)" = 'b6bf2f2f8a303ef4290f14f798d5f50f2f7de244'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-mood-corrected-oracle-verify.yml'
           test "$(git hash-object src/pages/index.astro)" = '7347edf368f611334f80061655a9b74098239307'
           test "$(git hash-object src/styles/home.css)" = 'fc81248859c3663ac04440d2c7f0f9571e426dcf'
@@ -51,4 +52,4 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
         run: npm run build
       - name: Corrected exact adjacent mood test only
-        run: npx --no-install playwright test tests/invitations.spec.ts --project=chromium --workers=1 --grep '^homepage lists 29 templates and mood selector switches Emerald Arch moods$'
+        run: npx --no-install playwright test tests/invitations.spec.ts --project=chromium --workers=1 --grep 'homepage lists 29 templates and mood selector switches Emerald Arch moods'
