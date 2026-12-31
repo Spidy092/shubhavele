@@ -176,7 +176,7 @@ const eventAnchor = (event: typeof ceremony) => `function-${event.id}`;
               <p class="bloom-location">{event.venue}</p>
               {event.description && <p>{event.description}</p>}
               <div class="bloom-tools">
-                <a class="bloom-link" href={calendar(event)} download aria-label={`Add ${event.label} to calendar`}>Add to calendar</a>
+                <a class="bloom-link" href={calendar(event)} download aria-label={`Add to calendar: ${event.label}`}>Add to calendar</a>
                 {event.directionsQuery && (
                   <a class="bloom-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.directionsQuery)}`} rel="noreferrer">Get directions</a>
                 )}

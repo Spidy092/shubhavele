@@ -206,6 +206,34 @@ test('guest photos appear throughout the invitation and retain keyboard and swip
   expect(requests).toEqual([]);
 });
 
+test('visible calendar link names preserve event context and match their label', async ({page,baseURL}) => {
+  await page.setViewportSize({width:320,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const origin=new URL(baseURL!).origin;
+  const unexpected:string[]=[];
+  // Test only the local sample DOM; no media, downloads or external service.
+  await page.route('**/*', async intercepted=>{
+    const request=intercepted.request();
+    if (new URL(request.url()).origin!==origin || request.method()!=='GET') {
+      unexpected.push(request.method()+' '+request.url());
+      return intercepted.abort();
+    }
+    if (['image','media'].includes(request.resourceType())) return intercepted.abort();
+    return intercepted.continue();
+  });
+  await page.goto(route);
+  const links=page.locator('.bloom-tools a[download]');
+  await expect(links).toHaveCount(demo.events.length);
+  const result=await new AxeBuilder({page}).include('.bloom-tools').withRules(['label-content-name-mismatch']).analyze();
+  expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
+  for (const event of demo.events) {
+    const link=page.getByRole('link',{name:`Add to calendar: ${event.label}`,exact:true});
+    await expect(link).toHaveText('Add to calendar');
+    await expect(link).toHaveAttribute('download','');
+  }
+  expect(unexpected).toEqual([]);
+});
+
 test('details and calendar downloads work with scripts disabled', async ({browser,baseURL,request})=>{
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:568}});
   try {
@@ -216,7 +244,7 @@ test('details and calendar downloads work with scripts disabled', async ({browse
     await expect(page.locator('.bloom-compose')).toBeHidden();
     for (const event of demo.events) {
       await expect(page.getByRole('heading',{name:event.label})).toBeVisible();
-      const link=page.getByRole('link',{name:`Add ${event.label} to calendar`});
+      const link=page.getByRole('link',{name:`Add to calendar: ${event.label}`,exact:true});
       const response=await request.get((await link.getAttribute('href'))!);
       expect(response.ok()).toBeTruthy();
       const utc=new Date(event.startsAt).toISOString().replace(/[-:]/g,'').replace('.000Z','Z');
