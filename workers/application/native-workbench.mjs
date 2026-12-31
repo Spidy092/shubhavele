@@ -31,6 +31,11 @@ const historyReadUnavailable=(kind,id)=>{
  const support=kind==='support',root=support?SUPPORT:TEMPLATE,history=support?SUPPORT_HISTORY:TEMPLATE_HISTORY,query=support?'case':'candidate';
  return page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The requested history could not be read. Retry the history read or open another record. Separate read permission is required.</p><p><a href="${history}?${query}=${escape(id)}">Retry requested history</a></p><p><a href="${root}">Return to ${support?'support cases':'template reviews'}</a></p>`,503);
 };
+// Retain only the opaque reference already supplied in a current-record GET.
+const recordReadUnavailable=(kind,id)=>{
+ const support=kind==='support',root=support?SUPPORT:TEMPLATE,query=support?'case':'candidate';
+ return page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The requested record could not be read. Retry the read or open another record. Separate read permission is required.</p><p><a href="${root}?${query}=${escape(id)}">Retry requested record</a></p><p><a href="${root}">Return to ${support?'support cases':'template reviews'}</a></p>`,503);
+};
 const supportReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested support workflow step was recorded. Open the latest case before retrying; a previous action may already have been recorded.</p><p><a href="${SUPPORT}?case=${escape(id)}">Open latest assigned case</a> (separate read permission required).</p><p><a href="${SUPPORT}">Return to support cases</a></p>`,503);
 const templateReceiptUnavailable=id=>page('Temporarily unavailable',`<h1>Temporarily unavailable</h1><p>The service could not confirm whether the requested template review step was recorded. Open the latest candidate before retrying; a previous action may already have been recorded.</p><p><a href="${TEMPLATE}?candidate=${escape(id)}">Open latest assigned candidate</a> (separate read permission required).</p><p><a href="${TEMPLATE}">Return to template reviews</a></p>`,503);
 const native=(e)=>e.SUPER_ADMIN_ENABLED==='true'&&e.OPERATOR_MFA_MODE==='native-owner'&&e.OPERATOR_TOTP_ENABLED==='true'&&
@@ -184,7 +189,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   const response=await handler(new Request(ORIGIN+api+id+(viewingHistory?'/history':''),{method:writing?'POST':'GET',headers:forwarded,body:writing?JSON.stringify(command):undefined}),env);
   if(viewingHistory&&response?.status===503)return historyReadUnavailable(kind,id);
   if(response?.status===503&&writing)return isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id);
-  if(!response||response.status===503)return unavailable(root);
+  if(!response||response.status===503)return writing||viewingHistory?unavailable(root):recordReadUnavailable(kind,id);
   if(response.status!==200)return denied(root);
   const data=await response.json();
   if(viewingHistory)return validHistory(kind,data)?renderHistory(kind,id,data):unavailable(root);
@@ -192,7 +197,7 @@ export async function handleNativeWorkbench(request,env,resolveIdentity=getIdent
   // confirmed next revision. Preserve the already validated submitted ID so
   // the same separately authorized read can reconcile it without resubmitting.
   if(!validRow(kind,data,id)||(writing&&data.revision!==command.expectedRevision+1))
-   return writing?(isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id)):unavailable(root);
+   return writing?(isSupport?supportReceiptUnavailable(id):templateReceiptUnavailable(id)):recordReadUnavailable(kind,id);
   // A transition grant does not create read authority; do not render record metadata on mutation.
   if(writing)return page('Workflow step recorded',`<h1>Workflow step recorded</h1><p>The requested administrative workflow step was recorded. This is not an underlying refund, publication, retirement or other customer action.</p>${isSupport?`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded workflow step, not the latest case status.</p>`:`<p>Recorded revision ${escape(data.revision)}. This receipt confirms the recorded review step, not the latest candidate status.</p>`}<p><a href="${root}?${isSupport?'case':'candidate'}=${escape(id)}">Open the latest record</a> (separate read permission required).</p>`);
   return renderRecord(kind,data);
