@@ -439,8 +439,32 @@ function ordinarySubscriptionRetryCurrent(request,user) {
     verifiedOwner()===user?.id&&state.features.testSubscriptionsEnabled&&!scopeMask&&
     !document.hidden&&!$('account').hidden;
 }
-function readAccountSubscription(request,user,status) {
-  void api('/api/subscription').then(data => {
+async function readExplicitSubscriptionRetry() {
+  // Only the customer's ordinary explicit Retry is bounded, using the
+  // adjacent ordinary order GET's technical read-recovery deadline.
+  const controller=new AbortController();
+  let timedOut=false;
+  const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
+  try {
+    const res=await fetch('/api/subscription',{
+      method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json'},signal:controller.signal
+    });
+    if (!res.ok) {
+      void res.body?.cancel().catch(()=>{});
+      throw new ApiError(res.status,{});
+    }
+    const data=(res.headers.get('content-type')||'').includes('application/json')
+      ? await res.json().catch(()=>null) : null;
+    if (timedOut || data==null) throw new ApiError(timedOut?0:502,{});
+    return data;
+  } catch (error) {
+    if (timedOut) throw new ApiError(0,{});
+    throw error;
+  } finally { clearTimeout(deadline); }
+}
+function readAccountSubscription(request,user,status,explicitRetry=false) {
+  void (explicitRetry ? readExplicitSubscriptionRetry() : api('/api/subscription')).then(data => {
     if (request !== subscriptionRequest || state.user !== user) return;
     const until=accountDate(data.until), from=accountDate(data.from), periodEnd=accountDate(data.periodEndsAt);
     const label = data.state === 'active' && until ? 'Active until ' + until
@@ -459,7 +483,7 @@ function readAccountSubscription(request,user,status) {
     if (accountReadUnauthorized(error)) return;
     status.textContent = 'Subscription status unavailable. Reopen your account to retry.';
     show(status, true);
-    if (error instanceof ApiError && error.status===503 && ordinarySubscriptionRetryCurrent(request,user)) {
+    if (error instanceof ApiError && (error.status===503 || explicitRetry&&error.status===0) && ordinarySubscriptionRetryCurrent(request,user)) {
       status.textContent = 'Subscription status unavailable.';
       const retry=element('button','Retry subscription status','studio-button');
       retry.id='subscription-retry';
@@ -473,7 +497,7 @@ function readAccountSubscription(request,user,status) {
         show(status,true);
         if(focused){status.tabIndex=-1;status.focus({preventScroll:true});}
         clearSubscriptionRetry();
-        readAccountSubscription(next,user,status);
+        readAccountSubscription(next,user,status,true);
       };
     }
   });
