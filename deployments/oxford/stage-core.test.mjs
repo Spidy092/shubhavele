@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {stageCore,gate,trust,workers,inventory,bindings,versionId,publicRequestHeaders} from './stage-core.mjs'
+import {stageCore,freezeActivation,gate,trust,workers,inventory,bindings,versionId,publicRequestHeaders} from './stage-core.mjs'
 const ids=['11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333']
 const fresh=['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','cccccccc-cccc-cccc-cccc-cccccccccccc']
 function fixture(){const active=[...ids],uploads=[],verified=[],provider={
@@ -19,3 +19,38 @@ test('active version is the newest deployment, independent of API list order',()
  assert.equal(versionId({deployments:[old,next]}),fresh[0]);assert.equal(versionId({deployments:[next,old]}),fresh[0]);assert.throws(()=>versionId({deployments:[old,{...next,created_on:old.created_on}]}),/Ambiguous/);assert.throws(()=>versionId({deployments:[old,{...next,created_on:'invalid'}]}),/timestamp/);assert.throws(()=>versionId({deployments:[old,{...next,versions:[{version_id:fresh[0],percentage:90},{version_id:ids[0],percentage:10}]}]}),/distribution/)
 })
 test('public preflight requests identity encoding to prevent compressed weak ETags',()=>{assert.equal(publicRequestHeaders['Accept-Encoding'],'identity');assert.equal(publicRequestHeaders['Cache-Control'],'no-cache');assert(Object.isFrozen(publicRequestHeaders))})
+
+test('shared exact forward/rollback activation minute retains original bounds and absolute UTC date',()=>{
+ const now=Date.parse('2026-12-31T07:00:00.000Z'),iso='2026-12-31T07:15:00.000Z'
+ assert.deepEqual(freezeActivation('forward',iso,now),{operation:'forward',scheduledTime:Date.parse(iso)})
+ assert(Object.isFrozen(freezeActivation('forward',iso,now)))
+ assert.equal(freezeActivation('rollback',iso,now).operation,'rollback')
+ for(const invalid of [undefined,'2026-12-31T07:01:00.000Z','2026-12-31T07:31:00.000Z','2026-12-31T07:15:01.000Z','2026-12-31T07:15:00+00:00','2026-02-30T07:15:00.000Z'])assert.throws(()=>freezeActivation('forward',invalid,now))
+ assert.throws(()=>freezeActivation('inactive',iso,now))
+ assert.equal(freezeActivation('forward','2026-12-31T07:02:00.000Z',now).scheduledTime,now+2*60000)
+ assert.equal(freezeActivation('forward','2026-12-31T07:30:00.000Z',now).scheduledTime,now+30*60000)
+})
+const forwardMinute=()=>new Date(Math.floor(Date.now()/60000)*60000+15*60000).toISOString()
+test('protected inactive forward stage validates existing trust plus explicit minute, never accepts active or rollback operation',()=>{
+ const env={GITHUB_REPOSITORY:'Spidy092/shubhavele',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_REF_PROTECTED:'true',OXFORD_CD_ENABLED:'true',OXFORD_RELEASE_DIGEST:'reviewed',OXFORD_APEX_VERSION:ids[0],OXFORD_SUBDOMAIN_VERSION:ids[1],OXFORD_PUBLISHER_VERSION:ids[2],OXFORD_OPERATION:'stage-forward-publisher',OXFORD_FORWARD_MINUTE:forwardMinute()}
+ assert.deepEqual(gate(env,'reviewed'),ids)
+ for(const wrong of [{GITHUB_REF_PROTECTED:'false'},{GITHUB_REF:'refs/heads/other'},{OXFORD_RELEASE_DIGEST:'wrong'},{OXFORD_PUBLISHER_VERSION:'unknown'},{OXFORD_FORWARD_MINUTE:''},{OXFORD_OPERATION:'publish'},{OXFORD_OPERATION:'rollback'},{OXFORD_OPERATION:'stage'}])assert.throws(()=>gate({...env,...wrong},'reviewed'))
+})
+test('forward inactive stage uploads only publisher, binds exact minute, checks all current versions and public gate before/after',async()=>{
+ const f=fixture(),minute=forwardMinute(),events=[]
+ f.provider.publicGate=async()=>events.push('public')
+ f.provider.upload=async(i,activation)=>{events.push('upload');f.uploads.push(i);assert.deepEqual(activation,{operation:'forward',scheduledTime:Date.parse(minute)});assert(Object.isFrozen(activation));return fresh[i]}
+ assert.deepEqual(await stageCore({operation:'stage-forward-publisher',current:ids,provider:f.provider,forwardMinute:minute}),[fresh[2]])
+ assert.deepEqual(f.uploads,[2]);assert.deepEqual(events,['public','upload','public']);assert.deepEqual(f.active,ids)
+ assert(f.verified.some(x=>x[0]===2&&x[1]===fresh[2]))
+ for(let i=0;i<3;i++)assert.equal(f.verified.filter(x=>x[0]===i&&x[1]===ids[i]).length,3)
+})
+test('forward stage rejects invalid minute, active schedule, generation mismatch and uncertain upload without retry',async()=>{
+ const f=fixture(),minute=forwardMinute(),args={operation:'stage-forward-publisher',current:ids,provider:f.provider,forwardMinute:minute}
+ await assert.rejects(stageCore({...args,forwardMinute:'2020-01-01T00:00:00.000Z'}),/2-30/)
+ f.provider.schedules=async()=>['* * * * *'];await assert.rejects(stageCore(args),/inactive/)
+ f.provider.schedules=async()=>[];f.provider.publicGate=async()=>{throw Error('previous bytes mismatch')};await assert.rejects(stageCore(args),/mismatch/)
+ f.provider.publicGate=async()=>{};f.active[0]=fresh[0];await assert.rejects(stageCore(args),/changed/);assert.deepEqual(f.uploads,[])
+ f.active[0]=ids[0];f.provider.upload=async i=>{f.uploads.push(i);throw Error('uncertain')};await assert.rejects(stageCore(args),/uncertain/);assert.deepEqual(f.uploads,[2])
+ const g=fixture();g.provider.upload=async i=>{g.uploads.push(i);g.active[1]=fresh[1];return fresh[i]};await assert.rejects(stageCore({...args,provider:g.provider}),/changed/);assert.deepEqual(g.uploads,[2])
+})
