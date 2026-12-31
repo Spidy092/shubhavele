@@ -1038,31 +1038,43 @@ function invitationListControls() {
       if(owner!==verifiedOwner()||!focused||![retry,document.body].includes(document.activeElement))return;
       if(retry.hidden){const list=$('invite-list');(list.querySelector('button')||$('invite-list-title')).focus();}else retry.focus();
     });
+    // An explicit list read may disable its initiating button and blur it
+    // to BODY. Only restore focus if the customer has not navigated away.
+    function watchListReadNavigation(control){
+      let moved=false;
+      const watchFocus=event=>{if(![control,document.body].includes(event.target))moved=true;};
+      const watchPointer=()=>{moved=true;};
+      const watchKey=event=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))moved=true;};
+      document.addEventListener('focusin',watchFocus);
+      document.addEventListener('pointerdown',watchPointer,true);
+      document.addEventListener('wheel',watchPointer,true);
+      document.addEventListener('keydown',watchKey,true);
+      return {moved:()=>moved,stop(){
+        document.removeEventListener('focusin',watchFocus);
+        document.removeEventListener('pointerdown',watchPointer,true);
+        document.removeEventListener('wheel',watchPointer,true);
+        document.removeEventListener('keydown',watchKey,true);
+      }};
+    }
     more.addEventListener('click',async()=>{
       const owner=verifiedOwner(),epoch=scopeEpoch,selection=state.choosing,request=inviteListRequest+1;
       const focused=document.activeElement===more,seen=new Set(state.invites.map(valueId));
-      let moved=false,loaded=false;
-      // Disabling the button during the read can send focus to BODY. That
-      // alone is not user navigation, but later focus/pointer movement is.
-      const watchFocus=event=>{if(![more,document.body].includes(event.target))moved=true;};
-      const watchPointer=()=>{moved=true;};
-      document.addEventListener('focusin',watchFocus);
-      document.addEventListener('pointerdown',watchPointer,true);
+      let loaded=false;
+      const navigation=watchListReadNavigation(more);
       try{loaded=await loadInvites({more:true});}catch{/* keep the page and exact retry cursor */}
-      finally{document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);}
-      if(!focused||moved||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![more,document.body].includes(document.activeElement))return;
+      finally{navigation.stop();}
+      if(!focused||navigation.moved()||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![more,document.body].includes(document.activeElement))return;
       if(loaded){const first=[...$('invite-list').querySelectorAll('button[data-id]')].find(b=>!seen.has(b.dataset.id));(first||(!more.hidden?more:$('invite-list-title'))).focus();}
       else if(!more.hidden)more.focus();
     });
     refresh.addEventListener('click',async()=>{
       const owner=verifiedOwner(),epoch=scopeEpoch,selection=state.choosing,request=inviteListRequest+1;
       const focused=document.activeElement===refresh;
-      let moved=false,loaded=false;
-      const watchFocus=event=>{if(![refresh,document.body].includes(event.target))moved=true;};
-      document.addEventListener('focusin',watchFocus);
+      let loaded=false;
+      const navigation=watchListReadNavigation(refresh);
       try{loaded=await loadInvites();}catch{/* adjacent retry */}
-      finally{document.removeEventListener('focusin',watchFocus);}
-      if(!focused||moved||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![refresh,document.body].includes(document.activeElement))return;
+      finally{navigation.stop();}
+      if(!focused||navigation.moved()||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![refresh,document.body].includes(document.activeElement))return;
       const destination=loaded?refresh:inviteListStatus==='error'?retry:null;
       if(destination?.isConnected&&!destination.hidden&&!destination.disabled)destination.focus();
     });
