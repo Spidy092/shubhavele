@@ -114,6 +114,13 @@ for(const mode of ['structure','stable media and visibility','retained V4 pins']
   ['substituted template pin',v=>{v.draft._versions.template=999;}],
   ['extra pin key',v=>{v.draft._versions.guessed=1;}],
  ]:stableIdentity?[
+  ['substituted title content',v=>{v.draft.title='Unexpected fictional title';}],
+  ['substituted section title content',v=>{v.draft.sections[0].title='Unexpected fictional heading';}],
+  ['substituted section text content',v=>{v.draft.sections[0].text='Unexpected fictional text';}],
+  ['substituted cover description content',v=>{v.draft.coverImageAlt='Unexpected fictional description';}],
+  ['substituted section image description content',v=>{v.draft.sections[0].imageAlt='Unexpected fictional section description';}],
+  ['substituted gallery description content',v=>{v.draft.sections[1].images[0].alt='Unexpected fictional photo description';}],
+  ['substituted ceremony wording',v=>{v.draft.ceremonies[0].title='Unexpected fictional ceremony';}],
   ['substituted cover asset',v=>{v.draft.coverImageAssetId=alternate;}],
   ['substituted section asset',v=>{v.draft.sections[0].imageAssetId=alternate;}],
   ['substituted section visibility',v=>{v.draft.sections[0].enabled=false;}],
@@ -137,6 +144,8 @@ for(const mode of ['structure','stable media and visibility','retained V4 pins']
   const nextResponse=page.waitForResponse(r=>new URL(r.url()).pathname===api&&r.request().method()==='PUT');
   await title.fill(wording);await save.click();const response=await nextResponse;
   assert.equal(response.status(),200);
+  await page.waitForFunction(()=>['Saved','Not saved'].includes(document.querySelector('#save-state')?.textContent));
+  t.diagnostic(label+': received ordinary Save status '+await status.textContent());
   await retry.waitFor({state:'visible',timeout:5000});
   assert.equal(await status.textContent(),'Not saved');
   assert.match(await savedVersion.textContent(),new RegExp('Saved draft version '+current.version+'\\b'));
@@ -162,9 +171,9 @@ for(const mode of ['structure','stable media and visibility','retained V4 pins']
  // Canonical normalization is a legitimate response, not malformed. The
  // server trims ordinary text and the current editor must accept this ACK.
  const normalized=page.waitForResponse(r=>new URL(r.url()).pathname===api&&r.request().method()==='PUT');
- await title.fill('   Fictional trimmed title   ');await save.click();const reply=await normalized;assert.equal(reply.status(),200);
+ await title.fill('   Fictional trimmed title   ');await page.locator('#draft-form [name="mapUrl"]').fill('https://example.invalid');await save.click();const reply=await normalized;assert.equal(reply.status(),200);
  await page.waitForFunction(()=>document.querySelector('#save-state')?.textContent==='Saved');
- const trimmed=writes.at(-1).actual;assert.equal(trimmed.draft.title,'Fictional trimmed title');assert.equal(trimmed.version,current.version+1);
+ const trimmed=writes.at(-1).actual;assert.equal(trimmed.draft.title,'Fictional trimmed title');assert.equal(trimmed.draft.mapUrl,'https://example.invalid/');assert.equal(trimmed.version,current.version+1);
  assert.equal(writes.length,writesSoFar+1);await confirm(trimmed);
  await page.reload();await first.locator('[data-field="text"]').waitFor();assert.equal(await title.inputValue(),'Fictional trimmed title');
  assert.equal(await first.locator('[data-field="text"]').inputValue(),'Original fictional text');await confirm(trimmed);
