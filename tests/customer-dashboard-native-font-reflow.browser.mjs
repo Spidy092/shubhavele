@@ -56,6 +56,7 @@ for(const width of [320,390])test('Ordinary saved dashboard at native default32,
  assert.notEqual(descriptors[0],descriptors[1]);
  await cards[0].focus();await expect(cards[0]).toBeFocused();await page.keyboard.press('Tab');await expect(cards[1]).toBeFocused();
  const known=page.locator('#customer-designs button[value="mysuru-royal"]'),unknown=page.locator('#customer-designs button[value="fictional-design-no-art"]');
+ await known.scrollIntoViewIfNeeded(); // Artwork failure is checked when the tile approaches the viewport.
  await expect(known.locator('.design-art-fallback')).toBeVisible();await expect(known.locator('img')).toHaveCount(0);
  await expect(unknown.locator('.design-art-fallback')).toBeVisible();await expect(unknown).toHaveAccessibleName(catalogue[1].name);
  await unknown.focus();await unknown.press('Enter');await expect(page.locator('#template-select')).toHaveValue(catalogue[1].id);
