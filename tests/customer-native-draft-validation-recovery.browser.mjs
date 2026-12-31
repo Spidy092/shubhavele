@@ -63,9 +63,14 @@ test('native Customer invalid map prevents persistence; repair and optional remo
  t.after(()=>browser.close());
  const ctx=await browser.newContext({viewport:{width:320,height:844},reducedMotion:'reduce'});
  const at=cookie.indexOf('=');await ctx.addCookies([{name:cookie.slice(0,at),value:cookie.slice(at+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);
- const outside=[],errors=[],writes=[];
+ const outside=[],blockedImages=[],errors=[],writes=[];
  await ctx.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
+  // The actual dashboard now requests known decorative tile artwork as well
+  // as the brand symbol. Neither is fetched by this text-only fixture.
+  const allowedBlockedImage=u.origin===origin&&req.method()==='GET'&&req.resourceType()==='image'&&!u.search
+   &&(u.pathname==='/brand/brand-symbol.webp'||/^\/art\/[a-z0-9-]+\.webp$/.test(u.pathname));
+  if(allowedBlockedImage){blockedImages.push(u.pathname);return route.abort();}
   if(u.origin!==origin||['image','media'].includes(req.resourceType())||u.pathname.startsWith('/audio/')){outside.push(req.method()+' '+u.origin+u.pathname);return route.abort();}
   if(u.pathname.startsWith('/api/')){
    if(req.method()!=='GET'&&!(req.method()==='PUT'&&u.pathname===api)){outside.push(req.method()+' '+u.pathname);return route.abort();}
@@ -117,7 +122,9 @@ test('native Customer invalid map prevents persistence; repair and optional remo
  assert.equal(await venue.inputValue(),repaired.venue);
  await confirm({version:expected,draft:removed});
  assert.deepEqual(writes,[200,200]);assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
- assert.ok(outside.every(x=>x.startsWith('GET '+origin+'/brand/')),JSON.stringify(outside));
+ assert.deepEqual(outside,[],'No unexpected request or prohibited external/media access');
+ assert.ok(blockedImages.includes('/brand/brand-symbol.webp'));
+ t.diagnostic('Intentionally blocked same-origin decorative images: '+JSON.stringify(blockedImages));
  t.diagnostic(`Native invalid own PUT=400/no change; invalid editor PUTs=0; two ACKs version ${seed.version}→${expected}; corrected HTTPS then optional removal and retained unrelated venue survive reload.`);
  await ctx.close();
 });
