@@ -209,7 +209,12 @@ async function queryCustomers(db, url) {
         )
         .bind(limit + 1, offset)
         .all();
-  if (rows?.success !== true || !Array.isArray(rows.results) || rows.results.length > limit + 1) {
+  if (rows?.success !== true || !Array.isArray(rows.results) || rows.results.length > limit + 1 ||
+      // D1 returns SQLite INTEGER booleans as numeric 0/1 and COUNT as a number.
+      // A malformed successful row cannot confirm verification or invitation counts.
+      rows.results.some(row => !row || typeof row !== 'object' || Array.isArray(row) ||
+        (row.emailVerified !== 0 && row.emailVerified !== 1) ||
+        !Number.isSafeInteger(row.invitations) || row.invitations < 0)) {
     throw Error('Customer directory read unavailable');
   }
   // One scoped lookahead confirms that the next page actually exists;
