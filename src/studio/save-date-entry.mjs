@@ -63,8 +63,18 @@ function install(){
   const owner=verified(),focused=document.activeElement===retry,expectedRun=run+1;
   let moved=false;
   const watchFocus=event=>{if(![retry,document.body].includes(event.target))moved=true};
+  const watchPointer=()=>{moved=true};
+  const watchKey=event=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))moved=true};
   document.addEventListener('focusin',watchFocus);
-  try{await refresh()}finally{document.removeEventListener('focusin',watchFocus)}
+  document.addEventListener('pointerdown',watchPointer,true);
+  document.addEventListener('wheel',watchPointer,true);
+  document.addEventListener('keydown',watchKey,true);
+  try{await refresh()}finally{
+   document.removeEventListener('focusin',watchFocus);
+   document.removeEventListener('pointerdown',watchPointer,true);
+   document.removeEventListener('wheel',watchPointer,true);
+   document.removeEventListener('keydown',watchKey,true);
+  }
   // Only the current, freshly verified retry may return focus. Never restore
   // an old owner, a concealed panel or a deliberately abandoned action.
   if(!owner||owner!==verified()||run!==expectedRun||document.hidden||root.hidden||!focused||moved||![retry,document.body].includes(document.activeElement))return;
