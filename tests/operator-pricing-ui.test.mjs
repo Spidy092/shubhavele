@@ -94,9 +94,10 @@ test('protected pricing UI routes use only server proof and native D1 scoped ope
  });
  await t.test('Chromium 5 responsive viewports, keyboard edit and loading/saved flow',async()=>{
    const browser=await chromium.launch({executablePath:process.env.SHUBHAVELE_TEST_CHROMIUM,headless:true,args:['--no-sandbox']});
-   t.after(()=>browser.close());const browserPage=await browser.newPage();const errors=[],outside=[];
+   t.after(()=>browser.close());const browserPage=await browser.newPage();const errors=[],outside=[];let browserPosts=0;
    browserPage.on('pageerror',e=>errors.push(e.message));
    await browserPage.route('**/*',async route=>{const req=route.request();const u=new URL(req.url());if(u.origin!==base){outside.push(req.url());return route.abort()}
+    if(req.method()==='POST')browserPosts++;
     const browserHeaders=await req.allHeaders(); /* CDP interception omits fetch metadata; model same-origin navigation in this synthetic fixture. */ browserHeaders['sec-fetch-site']??='same-origin';const response=await handler(new Request(req.url(),{method:req.method(),headers:browserHeaders,body:req.postData()??undefined}),env,identity);
     if(!response)return route.fulfill({status:404,body:'Not found'});
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
@@ -128,6 +129,33 @@ test('protected pricing UI routes use only server proof and native D1 scoped ope
     assert.ok(await browserPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    }
    await browserPage.setViewportSize({width:320,height:850});
+   const price=browserPage.locator('input[name="price"]'),storage=browserPage.locator('input[name="storageGB"]');
+   const save=browserPage.getByRole('button',{name:'Save as new draft'});
+   const assertNativeInvalid=async(field,bad,sibling,staged)=>{
+    await sibling.fill(staged);await field.fill(bad);
+    const before=browserPosts,editUrl=browserPage.url();
+    await save.press('Enter');
+    await browserPage.waitForFunction(()=>location.pathname.endsWith('/revise')||Boolean(document.activeElement?.matches('input:invalid')));
+    const observed=await browserPage.evaluate(()=>({
+      url:location.href,heading:document.querySelector('h1')?.textContent,
+      focused:document.activeElement?.getAttribute('name'),
+      invalid:document.activeElement?.validity?.patternMismatch===true,
+      price:document.querySelector('input[name="price"]')?.value,
+      storage:document.querySelector('input[name="storageGB"]')?.value
+    }));
+    console.log('Native pricing form syntax '+JSON.stringify({bad,staged,posts:browserPosts-before,observed}));
+    assert.equal(browserPosts,before);
+    assert.equal(observed.url,editUrl);
+    assert.equal(observed.focused,await field.getAttribute('name'));
+    assert.equal(observed.invalid,true);
+    assert.equal(await field.inputValue(),bad);
+    assert.equal(await sibling.inputValue(),staged);
+    assert.equal(await save.isEnabled(),true);
+   };
+   await assertNativeInvalid(price,'1e2',storage,'100.25');
+   await assertNativeInvalid(price,'997.123',storage,'100.25');
+   await assertNativeInvalid(storage,'100.1234567890',price,'997.50');
+   await storage.fill('100.25');
    await browserPage.getByRole('textbox',{name:'Price in ₹'}).fill('997.50');
    // Keep first keyboard submit on the page to inspect its progressive loading state without a navigation race.
    await browserPage.evaluate(()=>document.querySelector('form[data-pricing-edit]').addEventListener('submit',e=>e.preventDefault(),{once:true}));
