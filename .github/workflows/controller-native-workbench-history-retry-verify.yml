@@ -21,4 +21,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - run: node --check tests/native-workbench-history-retry.integration.test.mjs
-      - run: node --test --test-concurrency=1 tests/native-workbench-history-retry.integration.test.mjs
+      - run: node --test --test-concurrency=1 tests/native-workbench-history-retry.integration.test.mjs tests/native-workbench.integration.test.mjs
