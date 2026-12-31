@@ -6,6 +6,7 @@ import {chromium} from 'playwright';
 const root=resolve('.'),dist=resolve('dist'),origin='http://127.0.0.1:4322';
 const mime={'.html':'text/html','.css':'text/css','.woff':'font/woff','.woff2':'font/woff2','.js':'text/javascript','.mjs':'text/javascript'};
 const routes=(await readdir(resolve(dist,'invitations'),{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name);
+assert.equal(routes.length,30,'current exact compiled route roster');
 let browser;
 test.before(async()=>{browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});});
 test.after(()=>browser?.close());
@@ -22,8 +23,10 @@ for(const id of routes)test('scriptless essential details '+id,{timeout:20000},a
   catch{return route.abort();}
  });
  let descriptor=null;try{descriptor=JSON.parse(await readFile(resolve(root,'src/templates',id,'demo.json'),'utf8'));}catch{}
+ assert.ok(descriptor||id==='vikram-kavya','only the known bespoke route lacks an ordinary descriptor');
  const dates=descriptor?.date?[descriptor.date]:descriptor?.events?.flatMap(e=>e.startsAt?[e.startsAt]:e.date?[e.date]:[])??[];
  const venues=[...new Set([descriptor?.venue,...(descriptor?.events??[]).map(e=>e.venue)].filter(Boolean))];
+ if(descriptor){assert.ok(dates.length>0,'registered event dates supplied');assert.ok(venues.length>0,'registered event venues supplied');}
  const response=await page.goto(origin+'/invitations/'+id+'/');assert.equal(response.status(),200);
  const initialHeading=await page.locator('h1:visible').count();
  const actions=[];
