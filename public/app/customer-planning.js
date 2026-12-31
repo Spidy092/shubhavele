@@ -368,9 +368,11 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
   let moved=false;
   const watchFocus=e=>{if(e.target!==check&&e.target!==document.body)moved=true;};
   const watchPointer=()=>{moved=true;};
+  const watchKey=e=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))moved=true;};
   document.addEventListener('focusin',watchFocus);
   document.addEventListener('pointerdown',watchPointer,true);
   document.addEventListener('wheel',watchPointer,true);
+  document.addEventListener('keydown',watchKey,true);
   const seq=sequence+1;
   try{
    await recheck();
@@ -380,6 +382,7 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
    document.removeEventListener('focusin',watchFocus);
    document.removeEventListener('pointerdown',watchPointer,true);
    document.removeEventListener('wheel',watchPointer,true);
+   document.removeEventListener('keydown',watchKey,true);
   }
  });
  discard.addEventListener('click',()=>{if(!fresh()||!conflict||leaseFor()||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});

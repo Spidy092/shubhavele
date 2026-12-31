@@ -26,7 +26,7 @@ const records={
  budgets:{...configured(budgetLimits),module:'budgets',version:2,selected:true,hasSavedItems:true,withinCurrentLimits:true,items:budgetItems,totalAmountMinor:1801}
 };
 const dist=resolve(process.env.CUSTOMER_NATIVE_DIST||'dist');
-for(const mode of ['uninterrupted success','uninterrupted failure','intervening focus','intervening pointer','intervening wheel'])test('Planning explicit check focus continuity: '+mode,{timeout:90000},async t=>{
+for(const mode of ['uninterrupted success','uninterrupted failure','intervening focus','intervening pointer','intervening wheel','intervening PageUp','intervening Home','intervening Space'])test('Planning explicit check focus continuity: '+mode,{timeout:90000},async t=>{
  const width=320,tool='tasks';
  assert.ok(process.env.LOCAL_CHROMIUM,'Use designated existing Chromium');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});t.after(()=>browser.close());
@@ -84,6 +84,14 @@ for(const mode of ['uninterrupted success','uninterrupted failure','intervening 
    else await page.mouse.click(2,2);
    assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
    intervened=await position();
+  }else if(mode.startsWith('intervening ')){
+   await expect.poll(()=>page.evaluate(()=>document.activeElement===document.body)).toBe(true);
+   const before=await position();
+   await page.keyboard.press(mode.slice('intervening '.length));
+   await expect.poll(()=>page.evaluate(()=>scrollY)).not.toBe(before.y);
+   await page.evaluate(async()=>{let previous=scrollY,stable=0;while(stable<4){await new Promise(requestAnimationFrame);stable=scrollY===previous?stable+1:0;previous=scrollY;}});
+   intervened=await position();
+   assert.equal(intervened.active,'BODY');
   }
   release();
   await expect(check).toBeEnabled();
