@@ -2925,7 +2925,7 @@ function renderPublicationCorrection() {
 }
 async function reviewPublicationCorrection() {
   if(formalCandidate())return;
-  if (!canReviewCorrection() || !invitationTitlePresent()) return;
+  if (!canReviewCorrection() || !invitationTitlePresent({ publication: true })) return;
   const inv = state.inv, generation = state.publication.pending.generation;
   if (!(await ensureSaved()) || inv !== state.inv || !canReviewCorrection() || generation !== state.publication.pending.generation) return;
   const version = inv.version;
@@ -3435,7 +3435,7 @@ async function publishInvitation(correction) {
     }
     return;
   }
-  if (!correction && (state.publication?.pending || !invitationTitlePresent() || !(await ensureSaved()))) return;
+  if (!correction && (state.publication?.pending || !invitationTitlePresent({ publication: true }) || !(await ensureSaved()))) return;
   if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
   const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
@@ -3485,19 +3485,23 @@ async function publishInvitation(correction) {
     tell('status', 'Publishing was requested. Check publishing status before sharing the update.');
   }
 }
-function invitationTitlePresent() {
+function invitationTitlePresent({ publication = false } = {}) {
   if (plain(state.inv?.draft.title).trim()) return true;
   tell('error', 'Add an invitation title before previewing or publishing.');
+  if (publication && state.inv && !formalCandidate()) {
+    setPrivatePreviewTitleGuidance(true, 'Add an invitation title before publishing.');
+  }
   $('draft-form').elements.namedItem('title').focus();
   return false;
 }
-// This description belongs only to deliberate ordinary private-preview title refusal.
-function setPrivatePreviewTitleGuidance(invalid) {
+// A deliberate ordinary preview or publication refusal links the same title input.
+// Keep the existing note ID so an older cached shell still behaves safely.
+function setPrivatePreviewTitleGuidance(invalid, message = 'Add an invitation title before previewing.') {
   const title=$('draft-form')?.elements.namedItem('title'), note=$('private-preview-title-error');
   if(!title||!note)return; // Older cached shell keeps the original global message.
   const tokens=(title.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);
   if(invalid){
-    note.textContent='Add an invitation title before previewing.';
+    note.textContent=message;
     show(note,true);
     if(!tokens.includes(note.id))title.setAttribute('aria-describedby',[...tokens,note.id].join(' '));
     title.setAttribute('aria-invalid','true');
