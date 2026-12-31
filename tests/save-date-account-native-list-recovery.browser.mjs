@@ -20,7 +20,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
 const waitFor=async(predicate,ms=20000)=>{const end=Date.now()+ms;while(!predicate()&&Date.now()<end)await new Promise(r=>setTimeout(r,50));assert.ok(predicate(),'Expected native list/scope event did not complete');};
 
 test('actual native owned Saved Cards GET times out, rechecks current scope and restores exact own saved link on explicit retry',{timeout:120_000},async t=>{
- let worker,origin,owner,held,closed=0,firstListAt=0,listReads=0;
+ let worker,origin,owner,held,closed=0,firstListAt=0,listReads=0,failNext=false,holdNext=false,releaseRecovery;
  const events=[],unexpected=[],pageErrors=[],serverErrors=[],nativeLists=[],nativeCaps=[];
  const server=createServer(async(req,res)=>{
   try{
@@ -48,6 +48,8 @@ test('actual native owned Saved Cards GET times out, rechecks current scope and 
       // failure/capability/list is supplied. Retry executes a fresh native GET.
       firstListAt=Date.now();held=res;res.on('close',()=>{closed++;events.push({kind:'aborted',at:Date.now()});});return;
      }
+     if(failNext){failNext=false;res.writeHead(503);res.end();return;}
+     if(holdNext){holdNext=false;held=res;releaseRecovery=()=>{res.writeHead(r.status,h);res.end(data)};return;}
     }
     res.writeHead(r.status,h);res.end(data);return;
    }
@@ -101,11 +103,13 @@ test('actual native owned Saved Cards GET times out, rechecks current scope and 
  t.after(()=>browser.close());
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());
  const pos=cookie.indexOf('=');await ctx.addCookies([{name:cookie.slice(0,pos),value:cookie.slice(pos+1),url:origin,httpOnly:true,secure:false,sameSite:'Lax'}]);
- const blocked=[];
+ const blocked=[],unexpectedBlocked=[];
  await ctx.route('**/*',route=>{
   const q=route.request(),u=new URL(q.url());
   if(u.origin!==origin||['image','media'].includes(q.resourceType())||u.pathname.startsWith('/api/save-date/scene-assets/')||u.pathname.startsWith('/brand/')){
-   blocked.push(q.method()+' '+u.origin+u.pathname);return route.abort();}
+   const exact=q.method()==='GET'&&u.origin===origin&&!u.search&&q.resourceType()==='image'&&
+    (u.pathname==='/brand/brand-symbol.webp'||/^\/art\/[a-z0-9-]+\.webp$/.test(u.pathname)||nativeCaps.some(cap=>Object.values(cap.artwork).some(sha=>u.pathname==='/api/save-date/scene-assets/'+sha)));
+   (exact?blocked:unexpectedBlocked).push(q.method()+' '+u.href);return route.abort();}
   return route.continue();
  });
  const page=await ctx.newPage();page.on('pageerror',e=>pageErrors.push(e.message));page.setDefaultTimeout(20000);
@@ -126,13 +130,32 @@ test('actual native owned Saved Cards GET times out, rechecks current scope and 
  assert.equal(await link.getAttribute('href'),'/api/save-date/editor/rose-post/?draft='+saved.id);
  assert.equal(await status.textContent(),'Choose a saved card to reopen it.');
  assert.equal(await retry.isVisible(),false);
+ assert.equal(await link.evaluate(e=>document.activeElement===e),true,'Explicit keyboard retry must focus the recovered native saved link');
  assert.equal(listReads,2);assert.equal(nativeCaps.length,4);
  assert.deepEqual(events.filter(x=>x.kind!=='aborted').map(x=>x.kind),['capability','list','capability','capability','list','capability']);
  assert.deepEqual(nativeLists[1],nativeLists[0]);
+ // Another genuine native read is deliberately degraded by the local HTTP fixture.
+ // Retry failure must return to Retry, and a deliberate outside focus during a
+ // later held successful response must not be stolen.
+ failNext=true;await page.reload({waitUntil:'domcontentloaded'});
+ await retry.waitFor({state:'visible'});assert.equal(listReads,3);
+ failNext=true;await retry.focus();await page.keyboard.press('Enter');
+ await retry.waitFor({state:'visible'});assert.equal(listReads,4);
+ assert.equal(await retry.evaluate(e=>document.activeElement===e),true,'Repeat failure must restore Retry');
+ holdNext=true;await page.keyboard.press('Enter');
+ await waitFor(()=>typeof releaseRecovery==='function');assert.equal(listReads,5);assert.equal(await panel.isVisible(),false);
+ const outside=page.locator('#sign-out');await outside.focus();assert.equal(await outside.evaluate(e=>document.activeElement===e),true);
+ releaseRecovery();
+ await link.waitFor({state:'visible'});
+ assert.equal(await outside.evaluate(e=>document.activeElement===e),true,'Deliberate outside focus must not be stolen');
+ assert.equal(await link.getAttribute('href'),'/api/save-date/editor/rose-post/?draft='+saved.id);
+ assert.equal(nativeCaps.length,10);
+ assert.deepEqual(nativeLists,[nativeLists[0],nativeLists[0],nativeLists[0],nativeLists[0],nativeLists[0]]);
  assert.deepEqual(await row(),prior);
  assert.equal((await db.prepare('SELECT count(*) AS n FROM save_date_drafts').first()).n,1);
  for(const table of ['save_date_private_revisions','payment_orders','payment_captures','entitlements','publication_jobs','preview_grants'])assert.equal((await db.prepare('SELECT count(*) AS n FROM '+table).first()).n,0,table);
  assert.deepEqual(unexpected,[]);assert.deepEqual(serverErrors,[]);assert.deepEqual(pageErrors,[]);assert.deepEqual(outbound,[]);
- assert.ok(blocked.every(x=>x.startsWith('GET '+origin+'/brand/')||x.startsWith('GET '+origin+'/api/save-date/scene-assets/')),JSON.stringify(blocked));
+ assert.deepEqual(unexpectedBlocked,[]);assert.ok(blocked.length>0);
+ t.diagnostic(JSON.stringify({listReads,capabilities:nativeCaps.length,blockedDecorativeImages:blocked.length,finalFocus:await page.evaluate(()=>document.activeElement.id)}));
  t.diagnostic('Genuine local native owner/capability and persisted saved row; first exact list held until socket abort, fresh actual scope, explicit keyboard Retry, exact native row link restored, no scene/editor/freeze/financial action.');
 });

@@ -58,7 +58,19 @@ function install(){
    status.textContent=list.children.length?'Choose a saved card to reopen it.':'No Save-the-Date drafts yet. Choose a design to start.';
   }catch{if(still())conceal()}
  }
- panel.addEventListener('guest-session',refresh);retry.addEventListener('click',refresh);addEventListener('focus',refresh);addEventListener('pagehide',conceal);addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',()=>document.hidden?conceal():refresh());void refresh()
+ panel.addEventListener('guest-session',refresh);
+ retry.addEventListener('click',async()=>{
+  const owner=verified(),focused=document.activeElement===retry,expectedRun=run+1;
+  let moved=false;
+  const watchFocus=event=>{if(![retry,document.body].includes(event.target))moved=true};
+  document.addEventListener('focusin',watchFocus);
+  try{await refresh()}finally{document.removeEventListener('focusin',watchFocus)}
+  // Only the current, freshly verified retry may return focus. Never restore
+  // an old owner, a concealed panel or a deliberately abandoned action.
+  if(!owner||owner!==verified()||run!==expectedRun||document.hidden||root.hidden||!focused||moved||![retry,document.body].includes(document.activeElement))return;
+  (retry.hidden?(list.querySelector('a')||choices.querySelector('a')):retry)?.focus();
+ });
+ addEventListener('focus',refresh);addEventListener('pagehide',conceal);addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',()=>document.hidden?conceal():refresh());void refresh()
 }
 if(typeof document!=='undefined')install();
 
