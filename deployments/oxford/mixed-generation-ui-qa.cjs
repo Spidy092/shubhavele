@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const dir=path.join(__dirname,'release');
-const oldDir=path.join(__dirname,'generation-2-release');
+const oldDir=path.join(__dirname,'generation-3-release');
 const bases=['https://shubhavele.life/i/oxford-crescendo-2027/','https://oxford-crescendo-2027.shubhavele.life/'];
 const result=[];
 let mix='old-html-new-assets';
@@ -23,6 +23,13 @@ let mix='old-html-new-assets';
   await page.addInitScript(()=>{window.qaDraws=[];const p=CanvasRenderingContext2D.prototype,draw=p.drawImage,txt=p.fillText;p.drawImage=function(img,...a){if(this.canvas.id==='card'&&img.src?.endsWith('/brand-symbol.webp'))window.qaDraws.push({type:'logo',args:a});return draw.call(this,img,...a)};p.fillText=function(t,x,y,...a){if(this.canvas.id==='card')window.qaDraws.push({type:'text',t,x,y,align:this.textAlign,w:this.measureText(t).width});return txt.call(this,t,x,y,...a)}})
   await page.goto(base);await page.locator('body[data-scene="0"]').waitFor({state:'attached',timeout:10000});
   await page.locator('#opening').waitFor({state:'detached',timeout:10000});
+  if(mix==='new-html-old-assets'){
+   const metadata=await page.evaluate(()=>({generation:document.querySelector('meta[name="oxford-release-generation"]')?.content,icon:document.querySelector('link[rel="icon"]')?.getAttribute('href'),og:document.querySelector('meta[property="og:image"]')?.content}));
+   assert.deepEqual(metadata,{generation:'4',icon:'crest.jpeg',og:'https://shubhavele.life/i/oxford-crescendo-2027/og-social.jpeg'});
+   const size=await page.evaluate(async()=>{const img=new Image();img.src=new URL('og-social.jpeg',location.href).href;await img.decode();return [img.naturalWidth,img.naturalHeight]});
+   assert.deepEqual(size,[1200,630])
+  }
+
   return{page,ctx,errors};
  }
 
@@ -31,7 +38,7 @@ let mix='old-html-new-assets';
  const {page,ctx,errors}=await create(base,390,844,'no-preference');
  if(route==='direct'){await page.getByRole('button',{name:'Invitation',exact:true}).click();if(mix==='old-html-new-assets'){await page.locator('body[data-scene="6"]').waitFor();const b=page.getByRole('button',{name:'Open the curtains',exact:true});await b.waitFor();assert(await b.isEnabled());await b.click()}}
  else {await page.getByRole('button',{name:'Ring the bell',exact:true}).click();await page.getByRole('button',{name:'Open the classroom'}).click();await page.getByRole('button',{name:'Go to the playground'}).click();await page.getByRole('button',{name:'Visit rehearsal'}).click();await page.getByRole('button',{name:'Open our scrapbook'}).click();await page.getByRole('button',{name:'Go backstage'}).click();await page.getByRole('button',{name:'Open the curtains',exact:true}).click()}
- await ticket(page);assert.equal(await page.getByText(/Psalm 118:24/).count(),mix==='old-html-new-assets'?0:1);await page.getByRole('button',{name:'View programme',exact:true}).click();await page.getByRole('button',{name:'Create a souvenir',exact:true}).click();await page.getByLabel('First name').fill('QA Guest');
+ await ticket(page);assert.equal(await page.getByText(/Psalm 118:24/).count(),0);await page.getByRole('button',{name:'View programme',exact:true}).click();await page.getByRole('button',{name:'Create a souvenir',exact:true}).click();await page.getByLabel('First name').fill('QA Guest');
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Save PNG',exact:true}).click();assert.equal((await pending).suggestedFilename(),'Oxford-Crescendo-2027.png');assert.deepEqual(errors,[]);result.push({base,mix,route,pass:true});await ctx.close();
  }
  await browser.close();console.log(JSON.stringify(result));

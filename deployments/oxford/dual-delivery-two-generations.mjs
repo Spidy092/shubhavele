@@ -1,4 +1,5 @@
 import grant from './grant-previous.mjs'
+import revised from './grant-revision.mjs'
 import apexDelivery from './delivery-two-generations.mjs'
 
 // Keep the previously verified apex delivery and immutable R2 publication unchanged.
@@ -19,7 +20,7 @@ export default {async fetch(request,env){
  const file=root?'index.html':url.pathname.slice(1)
  // A subdomain invitation has one canonical HTML entry. Exact listed sidecars only.
  if(!root&&file==='index.html')return reject(404)
- if(!Object.hasOwn(grant.files,file))return reject(404)
+ if(!Object.hasOwn(grant.files,file)&&!Object.hasOwn(revised.files,file))return reject(404)
  // This is an in-process function call, NOT fetch() to the apex or any other network.
  const result=await apexDelivery.fetch(new Request(apex+file,{method:request.method,headers:request.headers}),env)
  if(!root||![200,304].includes(result.status))return result
