@@ -245,8 +245,8 @@ test('homepage lists 29 templates and mood selector switches Emerald Arch moods'
   await expect(mysuruBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(emeraldBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(previewArt).toHaveAttribute('src', '/art/wedding.webp');
-  await expect(preview).toContainText('Aarav Nair & Diya Shetty');
-  await expect(preview).toContainText('The Palm Courtyard, Bengaluru');
+  await expect(preview).toContainText('Ira & Dhruv');
+  await expect(preview).toContainText('Lalitha Mahal Palace, Mysuru');
 
   await malligeBtn.click();
   await expect(malligeBtn).toHaveAttribute('aria-pressed', 'true');

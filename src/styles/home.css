@@ -477,6 +477,7 @@ html.js .faq-panel-inner {
   gap: .65rem;
   margin: 1.35rem 0;
 }
+.mood-controls[hidden] { display: none; }
 .mood-btn {
   display: inline-flex;
   align-items: center;
