@@ -1478,8 +1478,13 @@ export function wireInvitation(root: HTMLElement) {
         venue,
         description,
       });
-      calendarUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-      calendar.href = calendarUrl;
+      const nextCalendarUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      calendarUrl = nextCalendarUrl;
+      // Every existing action for this calendar must use the same edited
+      // sample. Independent calendar IDs (e.g. another function) stay intact.
+      for (const link of root.querySelectorAll<HTMLAnchorElement>('a[data-calendar]')) {
+        if (link.dataset.calendar === calendar.dataset.calendar) link.href = nextCalendarUrl;
+      }
     }
     date = timestamp;
     setText(root, '[data-event-title]', title);
