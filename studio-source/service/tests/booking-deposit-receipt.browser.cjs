@@ -5,10 +5,9 @@ const svc=path.resolve(__dirname,'..'),actor='fixture-owner';
 test('Studio office: external deposit reference, exact lost acknowledgement and confirmed write despite refresh failure', {timeout:90000}, async()=>{
  let worker,browser;
  try{
-  const names=['directory-entry.mjs','worker.mjs','directory-pilot.mjs','costing-pilot.mjs','commercial-review.mjs','review.mjs','images.mjs','recipient.mjs','desk.mjs','owner-activation.mjs'];
-  const modules=await Promise.all(names.map(async p=>({type:'ESModule',path:p,contents:p==='directory-entry.mjs'?"import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';import {costingPilot} from './costing-pilot.mjs';export default createPhotoStudioWorker({directoryPilot,costingPilot});":await fs.readFile(path.join(svc,p),'utf8')})));
+  const bundle=await require('esbuild').build({stdin:{contents:"import {createPhotoStudioWorker} from './worker.mjs';import {directoryPilot} from './directory-pilot.mjs';import {costingPilot} from './costing-pilot.mjs';export default createPhotoStudioWorker({directoryPilot,costingPilot});",resolveDir:svc},bundle:true,platform:'browser',format:'esm',write:false});
   const name='office-booking-receipt-fixture';
-  worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_REQUESTS:'enabled',STUDIO_DIRECTORY:'enabled',STUDIO_COSTING:'enabled',STUDIO_BOOKINGS:'enabled',STUDIO_OPERATIONS:'enabled',AUTH_ORIGIN:'https://identity.fixture.invalid'},outboundService:'offline',serviceBindings:{IDENTITY(req){const sub=req.headers.get('cookie')?.split('=')[1];return Response.json(sub?{user:{id:sub,emailVerified:true},session:{userId:sub,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}}},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
+  worker=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',workers:[{name,compatibilityDate:'2026-12-01',modules:true,script:bundle.outputFiles[0].text,d1Databases:['DB'],r2Buckets:['PROOFS'],bindings:{STUDIO_REQUESTS:'enabled',STUDIO_DIRECTORY:'enabled',STUDIO_COSTING:'enabled',STUDIO_BOOKINGS:'enabled',STUDIO_OPERATIONS:'enabled',AUTH_ORIGIN:'https://identity.fixture.invalid'},outboundService:'offline',serviceBindings:{IDENTITY(req){const sub=req.headers.get('cookie')?.split('=')[1];return Response.json(sub?{user:{id:sub,emailVerified:true},session:{userId:sub,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null)}}},{name:'offline',compatibilityDate:'2026-12-01',modules:true,script:'export default {fetch(){return new Response("offline",{status:503})}}'}]}));
   const db=await worker.getD1Database('DB',name);
   for(const file of ['0001_photo_studio.sql','0002_private_review.sql','0003_owner_activation.sql','../proposed/0004_studio_requests.sql','../proposed/0005_booking_history.sql','../proposed/0006_studio_operations.sql','../proposed/0010_directory.sql']){
    const sql=await fs.readFile(path.join(svc,'migrations',file),'utf8');await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;[ \t]*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
@@ -110,8 +109,18 @@ test('Studio office: external deposit reference, exact lost acknowledgement and 
   assert.equal(mutations,3);
 
   await openFebruary();await openBooking('Venue event');await settled();
-  assert.equal(await editor().getByText('Deposit reference (external only): Fixture deposit receipt B',{exact:true}).count(),1);
-  assert.equal(await editor().getByText('Agreed terms: Fixture agreed terms',{exact:true}).count(),1);
+  // The terminal record has one direct summary; each saved history revision separately retains its recorded details.
+  const currentSummary=editor().locator(':scope > p');
+  assert.equal(await currentSummary.filter({hasText:/^Deposit reference \(external only\): Fixture deposit receipt B$/}).count(),1);
+  assert.equal(await currentSummary.filter({hasText:/^Agreed terms: Fixture agreed terms$/}).count(),1);
+  const historyDetails=editor().locator('.office-history details');
+  assert.equal(await historyDetails.count(),3);
+  for(const [revision,reference] of [[1,'A'],[2,'B'],[3,'B']]){
+   const recorded=historyDetails.filter({has:p.getByText('Recorded details for revision #'+revision,{exact:true})});
+   assert.equal(await recorded.count(),1);
+   assert.equal(await recorded.getByText('Deposit reference (external only): Fixture deposit receipt '+reference,{exact:true}).count(),1);
+   assert.equal(await recorded.getByText('Agreed terms: Fixture agreed terms',{exact:true}).count(),1);
+  }
   assert.equal(await editor().locator('form').count(),0);
 
   await newCeremony('Delivery event','Fixture delivery deposit','confirmed');
