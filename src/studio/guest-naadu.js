@@ -217,7 +217,12 @@ function start(){
       try{normalizeInvitation({templateId:'naadu',...value},{templateId:'naadu'});}
       catch{issues.set(key,'Use readable text up to '+max+' characters; remove unsupported control characters.');}
     };
+    const checkDate=(key,value)=>{
+      try{normalizeInvitation({templateId:'naadu',...value},{templateId:'naadu'});}
+      catch{issues.set(key,'Enter a valid date with a four-digit year (0001–9999), or leave it blank.');}
+    };
     for(const name of guestTextFields)checkText(name,{[name]:data[name]},limits.fieldLimits[name]);
+    checkDate('eventDate',{eventDate:data.eventDate});
     if(data.eventTime&&!data.eventDate)issues.set('eventDate','Add an event date before entering a time.');
     for(const section of data.sections){
       const base={id:section.id,type:section.type,enabled:section.enabled};
@@ -226,6 +231,7 @@ function start(){
     for(const c of data.ceremonies){
       const prefix='ceremony-'+c.id+'-',base={id:c.id,enabled:c.enabled};
       for(const name of ['title','venue'])checkText(prefix+name,{ceremonies:[{...base,[name]:c[name]}]},limits.ceremonyFieldLimits[name]);
+      checkDate(prefix+'date',{ceremonies:[{...base,date:c.date}]});
       if(c.time&&!c.date)issues.set(prefix+'date','Add a date for this ceremony time.');
       if(c.time&&!c.timeZone.trim())issues.set(prefix+'timeZone','Add a named time zone for this ceremony time.');
       else if(c.timeZone.trim()){
