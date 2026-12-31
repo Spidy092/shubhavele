@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -33,7 +34,7 @@ jobs:
           test "$(git hash-object tests/fixtures/checkout-provider.workerd.mjs)" = "7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7"
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
           test "$(git hash-object tests/customer-demo-sample-isolation.browser.mjs)" = "9f921d0f5d1aaf2a8d45d1d9a37d24cbe47ae30f"
-          test "$(git rev-parse HEAD^)" = "9973a665084614a174dfae4a9d3575c1bfe2ad73"
+          test "$(git rev-parse HEAD^^)" = "9973a665084614a174dfae4a9d3575c1bfe2ad73"
           git rev-parse HEAD
           node --version
       - name: Install existing locked dependencies
