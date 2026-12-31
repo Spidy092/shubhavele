@@ -1394,6 +1394,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
     state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,ordinaryCapability:item.ordinaryCapability??null,ordinaryCapabilityOwner:owner,ordinaryCapabilitySelection:pick,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
+    rememberOwnerTiming(state.inv,item.draft);
     captureSuggestionStatus(state.inv,item.suggestionStatus,owner,pick,suggestionEpoch,suggestionRevision);
     publishingReturn=null;
     renderReturnedPublishingShortcut();
@@ -1649,6 +1650,8 @@ async function flushDraft() {
       state.dirty = changedDuringSave;
       if (updated.draft && !changedDuringSave) inv.draft = cloneDraft(updated.draft);
       const acknowledgedDraft=updated.draft&&typeof updated.draft==='object'?updated.draft:sent;
+      rememberOwnerTiming(inv,acknowledgedDraft);
+      if(mountedNaaduCapability(inv))ownerDateReady();
       upsertVerifiedInvite({...updated,id:inv.id,version:inv.version,draft:acknowledgedDraft,title:plain(acknowledgedDraft.title)});
       renderInvites();renderSavedDraftVersion();
       setDraftSaveFailure();
@@ -1719,12 +1722,23 @@ async function ensureSaved() {
   }
   return !state.saveConflict && formalGuard({write:state.dirty});
 }
+// Last accepted timing values belong only to the selected invitation object.
+// Existing inherited time-only Naadu drafts remain editable under the same
+// rule as their ordinary save endpoint; no draft rewrite is implied.
+const acknowledgedOwnerTiming = new WeakMap();
+function rememberOwnerTiming(inv, draft) {
+  acknowledgedOwnerTiming.set(inv, { date: plain(draft?.eventDate), time: plain(draft?.eventTime) });
+}
 function ownerDateReady({ focus = false } = {}) {
   const input = $('draft-form')?.elements.namedItem('eventDate'), notice = $('event-date-error');
   const value = plain(state.inv?.draft.eventDate);
-  const valid = !input?.validity.badInput && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
+  const dateValid = !input?.validity.badInput && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
+  const time = plain(state.inv?.draft.eventTime), prior = acknowledgedOwnerTiming.get(state.inv);
+  const timeInput = $('draft-form')?.elements.namedItem('eventTime');
+  const pairInvalid = dateValid && !value && Boolean(time) && ordinaryTimeValid(time,timeInput) && Boolean(prior && mountedNaaduCapability() && (prior.date || prior.time!==time));
+  const valid = dateValid && !pairInvalid;
   if (notice) {
-    const message = valid ? '' : 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.';
+    const message = !dateValid ? 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.' : pairInvalid ? 'Choose a date for this time, or clear the time.' : '';
     show(notice, !valid);
     if (notice.textContent !== message) notice.textContent = message;
   }
@@ -1794,7 +1808,7 @@ function formChange(event) {
   // An incomplete native time is not a valid empty draft value. Retain the
   // last complete value in case some other action redraws this form.
   if (input.name === 'eventTime' && !formalCandidate() && input.validity.badInput) {
-    ownerTimeReady(); touch(); return;
+    ownerTimeReady(); if(mountedNaaduCapability())ownerDateReady(); touch(); return;
   }
   if (input.name === 'title' && plain(next).trim()) setPrivatePreviewTitleGuidance(false);
   const changed = state.inv.draft[input.name] !== next;
@@ -1802,6 +1816,7 @@ function formChange(event) {
   const recoveringTiming = timingReady && input.getAttribute('aria-invalid') === 'true';
   state.inv.draft[input.name] = next;
   const ready = !timingReady || timingReady();
+  if(input.name==='eventTime'&&mountedNaaduCapability())ownerDateReady();
   if (!changed && ready && !(recoveringTiming && state.dirty)) return;
   if (input.name === 'mapUrl') ownerMapReady();
   touch();
@@ -1970,6 +1985,7 @@ async function resolveConflict(action, initiatingControl = null) {
     inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
     inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
+    rememberOwnerTiming(inv,remote.draft);
     inv.version = Number(remote.version);
     captureSuggestionStatus(inv,remote.suggestionStatus,suggestionOwner,suggestionSelection,suggestionEpoch,suggestionRevision);
     state.dirty = false;
