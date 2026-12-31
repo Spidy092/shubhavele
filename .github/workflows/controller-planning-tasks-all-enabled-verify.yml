@@ -23,9 +23,9 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse HEAD^)" = '55ecc61bdf32e3adb7aa694a94af65396a9d60f2'
-          test "$(git rev-parse HEAD^^)" = '6caf536b6c598c45954a9440dca8a8bcb584e5a5'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/controller-planning-tasks-all-enabled-verify.yml'
+          test "$(git rev-parse HEAD^1)" = '7649ae63a28463c14b77f7a1142c087370f00fbc'
+          test "$(git rev-parse HEAD^2)" = 'aa2fcfb3538766675c00536a03781200e0f20588'
+          test "$(git diff --name-only HEAD^2 HEAD)" = "$(printf '%s\n' '.github/workflows/controller-planning-tasks-all-enabled-verify.yml' 'tests/customer-planning-tasks-all-enabled.browser.mjs')"
           test "$(git hash-object tests/customer-planning-tasks-all-enabled.browser.mjs)" = '945f377652fdf87deaed5e2866fd6230297699ed'
           test "$(git hash-object tests/customer-planning-independent-modules.browser.mjs)" = "7da24ef20c64667c01115d461c33a2cf6d69fd8a"
           test "$(git hash-object tests/customer-planning-native.browser.mjs)" = "0f0d97fbf0cb1df6689bbfc9dc87e1c6a2df4811"
@@ -36,7 +36,7 @@ jobs:
           test "$(git hash-object workers/application/auth-email.mjs)" = "df4de7f70c917d0cad62e784fb7d85d6542762ad"
           test "$(git hash-object workers/application/optional-migrations/customer-planning/0001.sql)" = "4b3c082ccc8d6b6db432ed90289c050096b14a33"
           test "$(git hash-object public/app/customer-planning.js)" = "64d435125f7b8dacea99dfffa7d1d547614f0267"
-          test "$(git hash-object public/app/studio.js)" = "2c16d879ab1267c102fef48dfa3762a658ed1e65"
+          test "$(git hash-object public/app/studio.js)" = "30a0704c205066f50e6fa0d93d88846a94e4c0b3"
           test "$(git hash-object src/pages/app/index.astro)" = "d92b6a29c071202ec3303ce774a3c5ec1cb4cad9"
           test "$(git hash-object public/app/studio.css)" = "c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5"
           test "$(git hash-object workers/shared/invitations.mjs)" = "5792b5e2e8db2316b62adc6275d9f4f37c23643d"
