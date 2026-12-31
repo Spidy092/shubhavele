@@ -1,0 +1,31 @@
+name: Verification only pricing keyboard skip
+on:
+  pull_request:
+    paths:
+      - 'tests/operator-pricing-ui.test.mjs'
+      - 'workers/application/operator-pricing.mjs'
+      - '.github/workflows/verify-pricing-skip-20261231.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source pins and locked dependencies
+        run: |
+          git hash-object workers/application/operator-pricing.mjs tests/operator-pricing-ui.test.mjs package-lock.json
+          npm ci --ignore-scripts
+      - name: Official local synthetic Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Existing scoped D1 pricing and keyboard workflow
+        run: |
+          export SHUBHAVELE_TEST_CHROMIUM="$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath());")"
+          test -x "$SHUBHAVELE_TEST_CHROMIUM"
+          node --test --test-concurrency=1 tests/operator-pricing-ui.test.mjs
