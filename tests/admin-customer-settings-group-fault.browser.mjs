@@ -41,7 +41,7 @@ async function fixture(t){
   const response=await customerSettingsPage(new Request(origin+path),{...flags,CUSTOMER_POLICY_ADMIN:{async fetch(req){
    const input=await req.clone().json();reads.push(input);
    assert.equal(input.action,'readCustomerPolicy');assert.equal(input.subject,owner);assert.ok(groups.includes(input.group));
-   if(Object.hasOwn(faults,input.group))return faults[input.group]();
+   if(Object.hasOwn(faults,input.group))return faults[input.group](()=>admin.fetch(req,opEnv));
    return admin.fetch(req,opEnv);
   }}},()=>({id:correctOwner?owner:'fictional-unrelated-user',emailVerified:true}),()=>{
    if(++assuranceReads===1||finalProof==='same')return proof;
@@ -104,6 +104,54 @@ test('native D1 scoped settings preserve independently authorized siblings only 
  assert.equal(await f.snapshot(),revoked);
  assert.ok(f.reads.every(x=>x.action==='readCustomerPolicy'));
  console.log('Known 503 siblings only; control, four partial cases, 12 malformed/denied/all-unavailable, three stale final proofs, real revoked D1 scope; no policy mutation');
+});
+test('native D1 Admin settings render only values accepted by existing published policy readers',{timeout:90000},async t=>{
+ const f=await fixture(t),before=await f.snapshot();
+ // Each damaged response starts with the actual authorized native D1 read;
+ // the projection changes only after receipt, not in the policy or ledger.
+ const changed=(group,modify)=>({[group]:async readActual=>{
+  const real=await readActual();assert.equal(real.status,200);const data=await real.json();
+  return Response.json({...data,publication:modify(data.publication)});
+ }});
+ const update=(rows,key,value)=>rows.map(row=>row.key===key?{...row,value}:row);
+ const enabledRegistration=prior=>({enabled:true,revision:prior.revision,recordedAt:prior.recordedAt,
+  currency:'INR',precision:2,minTicketMinor:100,maxTicketMinor:1000,maxCapacity:10,quantityLimit:2,feeMinor:0,
+  feePayer:'organizer',feeBasis:'per_registration',reservationTtlMs:60000,maxDeadlineHorizonMs:600000,
+  nameLimit:30,maxEvents:2,allowDuplicateNames:false});
+ const validNull=await f.render({faults:changed('planning',rows=>update(rows,'planning.tasks_entry_limit',null))});
+ assert.equal(validNull.response.status,200);
+ const validNullHtml=await validNull.response.text();
+ assert.ok(validNullHtml.includes('name="planning.tasks_entry_limit" value=""'));
+ assert.ok(validNullHtml.includes('data-policy="registrationDraft" data-revision="1"'));
+ assert.ok(validNullHtml.includes('value="false" selected'));
+ const validEnabled=await f.render({faults:changed('registrationDraft',enabledRegistration)});
+ assert.equal(validEnabled.response.status,200);
+ assert.match(await validEnabled.response.text(),/name="maxCapacity" value="10"/);
+ const invalid=[
+  ['planning null toggle','planning',rows=>update(rows,'planning.tasks_enabled',null)],
+  ['planning negative limit','planning',rows=>update(rows,'planning.tasks_entry_limit',-1)],
+  ['planning fractional limit','planning',rows=>update(rows,'planning.tasks_entry_limit',1.5)],
+  ['planning malformed currency','planning',rows=>update(rows,'planning.budgets_currency','not-a-currency')],
+  ['planning out-of-range precision','planning',rows=>update(rows,'planning.budgets_minor_unit_precision',10)],
+  ['planning future recorded time','planning',rows=>rows.map((row,index)=>index?row:{...row,recordedAt:Date.now()+600000})],
+  ['suggestions null toggle','suggestions',rows=>update(rows,ASSISTED_SUGGESTION_KEYS[0],null)],
+  ['suggestions future recorded time','suggestions',rows=>rows.map((row,index)=>index?row:{...row,recordedAt:Date.now()+600000})],
+  ['registration disabled future recorded time','registrationDraft',prior=>({...prior,recordedAt:Date.now()+600000})],
+  ['registration enabled null flag','registrationDraft',prior=>({...enabledRegistration(prior),enabled:null})],
+  ['registration enabled invalid limit order','registrationDraft',prior=>({...enabledRegistration(prior),minTicketMinor:2000})],
+  ['registration enabled null duplicate policy','registrationDraft',prior=>({...enabledRegistration(prior),allowDuplicateNames:null})],
+  ['registration enabled invalid precision','registrationDraft',prior=>({...enabledRegistration(prior),precision:3})]
+ ];
+ const observed=[];
+ for(const [label,group,modify] of invalid){
+  const result=await f.render({faults:changed(group,modify)});
+  const html=await result.response.text();
+  observed.push({label,status:result.response.status,unavailable:html==='Settings unavailable.',forms:forms(html).length});
+ }
+ console.log('Current read semantic checks',JSON.stringify(observed));
+ assert.equal(await f.snapshot(),before,'all read checks preserve settings/publications/grants');
+ assert.ok(f.reads.every(x=>x.action==='readCustomerPolicy'),'no save or other operation');
+ assert.ok(observed.every(x=>x.status===403&&x.unavailable&&x.forms===0),JSON.stringify(observed));
 });
 test('mounted Admin settings group outage has usable sibling forms and inert guidance at mobile and desktop',{timeout:90000},async t=>{
  assert.ok(process.env.LOCAL_CHROMIUM,'Exact local browser executable required');
