@@ -7,10 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Read-only verify or inactive stage
+        description: Read-only verify, inactive stage, or one inactive forward publisher
         type: choice
-        options: [verify, stage]
+        options: [verify, stage, stage-forward-publisher]
         required: true
+      forward_minute:
+        description: Exact future UTC minute YYYY-MM-DDTHH:mm:00.000Z (stage-forward-publisher only)
+        type: string
+        required: false
       release_digest:
         description: Exact reviewed candidate digest
         type: string
@@ -82,6 +86,7 @@ jobs:
       - name: Exact protected Oxford operation
         env:
           OXFORD_OPERATION: ${{ inputs.operation }}
+          OXFORD_FORWARD_MINUTE: ${{ inputs.forward_minute }}
           OXFORD_RELEASE_DIGEST: ${{ inputs.release_digest }}
           OXFORD_APEX_VERSION: ${{ inputs.apex_version }}
           OXFORD_SUBDOMAIN_VERSION: ${{ inputs.subdomain_version }}

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import prior from './grant-previous.mjs'
 import next from './grant-revision.mjs'
+import inactive from './publisher-activation.mjs'
 import {gate,trust,workers,fields,versionId,bindings,inventory,stageCore,publicRequestHeaders} from './stage-core.mjs'
 import './verify-release.mjs'
 const e=process.env,current=gate(e,next.release)
@@ -44,23 +45,28 @@ const provider={
    if(r.status!==200||sha(Buffer.from(await r.arrayBuffer()))!==def.sha||r.headers.get('etag')!=='"'+def.sha+'"')throw Error('Previous active public Oxford content not confirmed')
   }
  },
- async upload(i){
+ async upload(i,frozen){
+  if(inactive.operation!=='inactive'||inactive.scheduledTime!==null||Object.keys(inactive).length!==2)throw Error('Expected checked-in inactive publisher source')
+  if(frozen&&(i!==2||frozen.operation!=='forward'))throw Error('Only an inactive forward publisher upload is allowed')
   const worker=workers[i],config=folder+'.oxford-'+i+'.json',output=tmp+'/'+i+'.ndjson'
   const c={name:worker,main:fields[i],compatibility_date:'2025-10-01',workers_dev:false,preview_urls:false,r2_buckets:[{binding:'PUBLISHED_HTML',bucket_name:e.OXFORD_HTML_BUCKET},{binding:'ASSETS_R2',bucket_name:e.OXFORD_ASSET_BUCKET}]}
   if(i===2)c.assets={directory:'./release',binding:'SOURCE',run_worker_first:true,html_handling:'none'}
-  // publisher activation is checked in as inactive. No cron or routes included. Never run wrangler deploy.
-  writeFileSync(config,JSON.stringify(c),{mode:0o600})
+  // Only this temporary source module receives the frozen minute; the upload config never includes cron or routes.
+  const activationPath=folder+'publisher-activation.mjs',original=frozen?readFileSync(activationPath):null
   try{
+   if(frozen)writeFileSync(activationPath,'export default Object.freeze('+JSON.stringify(frozen)+')\n',{mode:0o600})
+   writeFileSync(config,JSON.stringify(c),{mode:0o600})
    const child=spawnSync(root+'node_modules/.bin/wrangler',['versions','upload','--config',config],{cwd:folder,env:{...e,GH_TOKEN:'',WRANGLER_OUTPUT_FILE_PATH:output,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_SANITIZE:'true'},stdio:'pipe',encoding:'utf8',timeout:180000})
    if(child.status!==0)throw Error('Inactive upload uncertain or failed; stop, do not retry')
    const matches=readFileSync(output,'utf8').trim().split('\n').map(JSON.parse).filter(x=>x.type==='version-upload'&&x.worker_name===worker)
    if(matches.length!==1)throw Error('Inactive version receipt missing or ambiguous; stop, inspect provider')
    console.log('Inactive version receipt '+worker+' '+matches[0].version_id)
    return matches[0].version_id
-  }finally{rmSync(config,{force:true})}
+  }finally{try{if(original)writeFileSync(activationPath,original)}finally{rmSync(config,{force:true})}}
  }
 }
 try{
- const staged=await stageCore({operation:e.OXFORD_OPERATION,current,provider})
+ const staged=await stageCore({operation:e.OXFORD_OPERATION,current,provider,forwardMinute:e.OXFORD_FORWARD_MINUTE})
  console.log(staged.length?'Inactive staging checked; no live activation.':'Read-only Oxford preflight checked.')
+ if(e.OXFORD_OPERATION==='stage-forward-publisher')console.log('Inactive publisher only '+staged[0]+' for exact UTC minute '+e.OXFORD_FORWARD_MINUTE+'; no schedule or live activation.')
 }finally{rmSync(tmp,{recursive:true,force:true})}
