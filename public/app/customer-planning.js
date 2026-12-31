@@ -358,7 +358,33 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
  }
  select.addEventListener('click',()=>void write('select'));
  save.addEventListener('click',()=>void write('save'));
- check.addEventListener('click',()=>void recheck());
+ check.addEventListener('click',async()=>{
+  // A normal explicit check disables the focused button while its GET is
+  // pending. Restore that exact keyboard position only for this request.
+  // Availability refresh has its separate owner-detail/marker lifecycle.
+  const c=fresh(),m=active;
+  if(!c||!m||loading||mutating||document.activeElement!==check||
+     (refreshRequired&&typeof refreshMarker==='function')){await recheck();return;}
+  let moved=false;
+  const watchFocus=e=>{if(e.target!==check&&e.target!==document.body)moved=true;};
+  const watchPointer=()=>{moved=true;};
+  const watchKey=e=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))moved=true;};
+  document.addEventListener('focusin',watchFocus);
+  document.addEventListener('pointerdown',watchPointer,true);
+  document.addEventListener('wheel',watchPointer,true);
+  document.addEventListener('keydown',watchKey,true);
+  const seq=sequence+1;
+  try{
+   await recheck();
+   if(!moved&&current(c,m,seq)&&!panel.hidden&&!detail.hidden&&!check.hidden&&!check.disabled&&
+      (document.activeElement===check||document.activeElement===document.body))check.focus();
+  }finally{
+   document.removeEventListener('focusin',watchFocus);
+   document.removeEventListener('pointerdown',watchPointer,true);
+   document.removeEventListener('wheel',watchPointer,true);
+   document.removeEventListener('keydown',watchKey,true);
+  }
+ });
  discard.addEventListener('click',()=>{if(!fresh()||!conflict||leaseFor()||!confirmLeave('Discard your staged planning entries and load the current saved version?'))return;draft=clone(data.items);amountText.clear();dirty=false;conflict=false;message='Current saved planning loaded.';render();});
  add.addEventListener('click',()=>{
   if(!editable()||draft.length>=data.limits.entryLimit)return;
