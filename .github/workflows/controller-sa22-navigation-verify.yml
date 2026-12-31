@@ -1,0 +1,35 @@
+name: Controller native Admin unsaved navigation final
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/controller-sa22-navigation-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and test
+        run: |
+          test "$(git hash-object tests/customer-submission.workerd.test.mjs)" = 'b1fa9bf087e201c555cb17b5aee104194382549e'
+          test "$(git hash-object public/admin-policy-save.mjs)" = 'f103c2902382967fcf2eb1b72e12fde1bada3c78'
+          test "$(git hash-object workers/application/admin-customer-settings.mjs)" = '6d0e55d7c89253492cea31b1d8896d59d1eebab6'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Native current browser and prior settings tests
+        env:
+          POLICY_BROWSER_TEST: '1'
+        run: |
+          export CHROMIUM_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          export LOCAL_CHROMIUM="$CHROMIUM_PATH"
+          node --test --test-timeout=180000 --test-concurrency=1 tests/customer-submission.workerd.test.mjs tests/admin-policy-save-mounted-dirty-status.test.mjs tests/admin-customer-settings-group-fault.browser.mjs
