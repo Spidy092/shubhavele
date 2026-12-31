@@ -243,7 +243,18 @@ async function copyDisplayedNumber(){
   }
 }
 copyNumber.addEventListener('click',()=>void copyDisplayedNumber());
-form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())void submit()});
+// Match the existing server's trimmed minimum lengths without changing the
+// raw form fields or the same-key Retry action.
+const clearSupportValidity=()=>{subject.setCustomValidity('');message.setCustomValidity('')};
+subject.addEventListener('input',()=>subject.setCustomValidity(''));
+message.addEventListener('input',()=>message.setCustomValidity(''));
+form.addEventListener('reset',clearSupportValidity);
+form.addEventListener('submit',e=>{
+  e.preventDefault();
+  subject.setCustomValidity(subject.value.trim().length<3?'Enter a subject with at least 3 characters, excluding surrounding spaces.':'');
+  message.setCustomValidity(message.value.trim().length<10?'Enter a message with at least 10 characters, excluding surrounding spaces.':'');
+  if(form.reportValidity())void submit();
+});
 retry.addEventListener('click',()=>void submit());
 code.addEventListener('input',()=>{
   if(number.test(code.value.trim().toUpperCase()))setCodeFormatGuidance(false);
