@@ -1,0 +1,43 @@
+# NEVER MERGE. Actual local fictional public sample only; no deployment.
+name: Controller public sample calendar link baseline
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/controller-public-sample-calendar-link-verify.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.pull_request.head.ref == 'controller/verify-only-public-sample-calendar-parity-red-20261231' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact frozen product and fixture
+        run: |
+          test "$(git rev-parse HEAD^^)" = '49e15cfe80daf4215d845700da4b557495e63cb7'
+          test "$(git hash-object src/templates/shared/invitation-client.ts)" = 'e4a21a57417a4d7d6627d33c35ce7d3478351e86'
+          test "$(git hash-object src/templates/naadu/Invitation.astro)" = 'aee517d56380a8284e4356be5c6b4856209fb9a1'
+          test "$(git hash-object src/templates/petal-post/Invitation.astro)" = '4f9b3e1333bef759a0d8c193df01fd2661b6b6e1'
+          test "$(git hash-object tests/public-sample-calendar-link-parity.spec.ts)" = 'be5fbc34fcb305218fdcf1bc25249974660b124f'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Build exact ordinary local app
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run check && npm run build
+      - name: Actual sample calendar links download
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: ./node_modules/.bin/playwright test tests/public-sample-calendar-link-parity.spec.ts --project=chromium --workers=1
