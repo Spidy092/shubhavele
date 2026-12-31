@@ -1,0 +1,79 @@
+# NEVER MERGE. Ordinary fictional local guest Naadu complete date guidance only.
+name: SW native corrected guest Naadu complete date guidance verification only
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sw-guest-naadu-complete-date-guidance-corrected-verify.yml'
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'sw/verify-only-guest-naadu-complete-date-guidance-corrected-20261231' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and source pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'd1c742396b254bc334887c4fa8154ef683b42a9a'
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' '.github/workflows/sw-guest-naadu-complete-date-guidance-corrected-verify.yml')"
+          test "$(git hash-object src/studio/guest-naadu.js)" = '6d031bc740bc6ce3c01a4102093c6eaa2d143066'
+          test "$(git hash-object src/pages/app/index.astro)" = 'd92b6a29c071202ec3303ce774a3c5ec1cb4cad9'
+          test "$(git hash-object workers/shared/invitations.mjs)" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object workers/shared/invitation-themes.mjs)" = '9d7db1a86366d849b96f08abd22a74b9cab65664'
+          test "$(git hash-object playwright.config.ts)" = '0d5394a7442b01760940aba577f3abc80e46787b'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/guest-naadu-valid-save-receipt.spec.ts)" = 'a07e7be30e3709777bef63751bb4146731d33fb1'
+          test "$(git hash-object tests/guest-naadu-native-timing.spec.ts)" = '094908f98d015347e7ea15ad6d1ca349339efda3'
+          test "$(git hash-object tests/guest-naadu-semantic-timing.browser.mjs)" = '9989d139ef7984834edc50e99cab87efc5dcbd42'
+          test "$(git hash-object public/app/studio.js)" = 'bfe701c127131e6e0697554baf6ea04bd6dbde3b'
+          test "$(git hash-object src/studio/local-guest-images.mjs)" = '6e3d134983bb9af4dda0c1ea66857c99261613b0'
+          test "$(git hash-object src/studio/guest-entry.mjs)" = '9c4564e2581ed49c5ea91bc86e2de43d0acfc627'
+          test "$(git hash-object public/app/studio.css)" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object src/styles/base.css)" = '0228bc08dac816f411647b1baca6d06ed8de6bf1'
+          test "$(git hash-object package.json)" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object src/lib/public-site-target.mjs)" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object tests/guest-naadu-complete-date-guidance.browser.mjs)" = 'cf5af0865d1747f1a262eb11006c71ec8890d9ca'
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned Playwright Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build actual ordinary local fixture
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          ASTRO_TELEMETRY_DISABLED: '1'
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run check && npm run build
+      - name: Native guest complete date guidance (no deploy)
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4322 --ignore-lock > /tmp/sw-guest-complete-date-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4322/app/ >/dev/null
+          node --check tests/guest-naadu-complete-date-guidance.browser.mjs
+          node --test --test-concurrency=1 tests/guest-naadu-complete-date-guidance.browser.mjs
+          node --test --test-concurrency=1 tests/guest-naadu-semantic-timing.browser.mjs
