@@ -1039,9 +1039,18 @@ function invitationListControls() {
       if(retry.hidden){const list=$('invite-list');(list.querySelector('button')||$('invite-list-title')).focus();}else retry.focus();
     });
     more.addEventListener('click',async()=>{
-      const owner=verifiedOwner(),focused=document.activeElement===more,seen=new Set(state.invites.map(valueId));
-      let loaded=false;try{loaded=await loadInvites({more:true});}catch{/* keep the page and exact retry cursor */}
-      if(owner!==verifiedOwner()||!focused||![more,document.body].includes(document.activeElement))return;
+      const owner=verifiedOwner(),epoch=scopeEpoch,selection=state.choosing,request=inviteListRequest+1;
+      const focused=document.activeElement===more,seen=new Set(state.invites.map(valueId));
+      let moved=false,loaded=false;
+      // Disabling the button during the read can send focus to BODY. That
+      // alone is not user navigation, but later focus/pointer movement is.
+      const watchFocus=event=>{if(![more,document.body].includes(event.target))moved=true;};
+      const watchPointer=()=>{moved=true;};
+      document.addEventListener('focusin',watchFocus);
+      document.addEventListener('pointerdown',watchPointer,true);
+      try{loaded=await loadInvites({more:true});}catch{/* keep the page and exact retry cursor */}
+      finally{document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);}
+      if(!focused||moved||!owner||owner!==verifiedOwner()||epoch!==scopeEpoch||selection!==state.choosing||request!==inviteListRequest||scopeMask||![more,document.body].includes(document.activeElement))return;
       if(loaded){const first=[...$('invite-list').querySelectorAll('button[data-id]')].find(b=>!seen.has(b.dataset.id));(first||(!more.hidden?more:$('invite-list-title'))).focus();}
       else if(!more.hidden)more.focus();
     });
