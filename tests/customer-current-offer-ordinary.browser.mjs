@@ -100,7 +100,7 @@ test('ordinary compiled Customer catalogue renders only an eligible fictional of
   assert.equal(await panel.locator('a,form').count(),0);
   assert.equal(await panel.getByRole('button').count(),0);
  };
- const refreshNow=async()=>{await page.reload();if(variant==='fail')await expect(page.getByRole('button',{name:'Retry loading designs'})).toBeVisible();else await expect(createDraft).toBeEnabled();};
+ const refreshNow=async()=>{await page.reload();if(variant==='fail'){const retry=page.getByRole('button',{name:'Retry loading designs'});await expect(retry).toBeEnabled();await expect(page.locator('#create-intent-feedback')).toContainText('Could not load designs.');}else await expect(createDraft).toBeEnabled();};
  await expect(createDraft).toBeEnabled();await expect(page.locator('#customer-public-offer')).toHaveCount(0);await expect(panel).toBeHidden();await noPrice();
  const first=publish(0,1);assert.equal((await writer.apply(offer,first)).ok,true);await refreshNow();await price('₹172.39','₹286.13');
  for(const width of [320,390,1440]){
