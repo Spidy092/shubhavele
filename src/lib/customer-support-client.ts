@@ -207,7 +207,11 @@ async function readCase(value:string){
   let focusMoved=false,focusError=false;
   const watchFocus=(event:FocusEvent)=>{if(event.target!==invoking&&event.target!==document.body)focusMoved=true;};
   const watchPointer=()=>{focusMoved=true;};
-  if(trackLookupFocus){document.addEventListener('focusin',watchFocus);document.addEventListener('pointerdown',watchPointer,true);}
+  const watchKey=(event:KeyboardEvent)=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))focusMoved=true;};
+  if(trackLookupFocus){
+    document.addEventListener('focusin',watchFocus);document.addEventListener('pointerdown',watchPointer,true);
+    document.addEventListener('wheel',watchPointer,true);document.addEventListener('keydown',watchKey,true);
+  }
   busy=true;syncControls();error('');clearReceipt();say('Checking case status…');
   // Preserve any unconfirmed POST intent; an uncertain GET identity should
   // clear only the lookup fields/receipt, with the private page concealed.
@@ -235,6 +239,7 @@ async function readCase(value:string){
     busy=false;syncControls();
     if(trackLookupFocus){
       document.removeEventListener('focusin',watchFocus);document.removeEventListener('pointerdown',watchPointer,true);
+      document.removeEventListener('wheel',watchPointer,true);document.removeEventListener('keydown',watchKey,true);
       if(focusError&&!focusMoved&&token===epoch&&owner===expected&&!privatePage.hidden&&document.hasFocus()&&
         code.value.trim().toUpperCase()===value&&!code.disabled&&!code.readOnly&&
         (document.activeElement===invoking||document.activeElement===document.body))code.focus();
