@@ -17,6 +17,8 @@ const primaryOrigin = customerPrimaryOrigin(publicBuild.target);
 const finalHostPreview = primaryOrigin!==null && Astro.site?.origin===primaryOrigin;
 const offerOrigin=process.env.APP_ORIGIN;
 const publicOfferLocal=process.env.TEST_PUBLIC_OFFER_APP_READ==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof offerOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
+// Passive ordinary presentation only; no offer authority or checkout activation.
+const publicOfferOrdinary=!publicOfferLocal&&publicBuild.target==='apex-primary';
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 ---
@@ -54,7 +56,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
     <script>
       import { formatPublicOfferAmountPaisa } from '../../../tools/rehearsal/public-invitation-offer-minor-units.mjs';
       const panel=document.getElementById('customer-public-offer');
-      if(panel?.dataset.localOrigin===location.origin){
+      if(panel?.dataset.localOrigin===location.origin||document.getElementById('customer-current-offer')){
         Object.defineProperty(globalThis, 'shubhavelePublicOfferFormatter', { value: formatPublicOfferAmountPaisa, configurable: false, writable: false });
         window.dispatchEvent(new Event('shubhavele-public-offer-formatter-ready'));
       }
@@ -300,6 +302,10 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
               <dl id="customer-public-offer-values" hidden></dl>
               <p class="studio-small">Local offer display only. No purchase is available from this offer.</p>
               <button type="button" class="studio-button" id="customer-public-offer-refresh">Refresh offer</button>
+            </section>}
+            {publicOfferOrdinary && <section id="customer-current-offer" class="studio-fieldset" aria-labelledby="customer-current-offer-heading" hidden>
+              <h3 id="customer-current-offer-heading">Invitation offer</h3>
+              <dl id="customer-current-offer-values" hidden></dl>
             </section>}
             <a class="studio-button" href="#invite-list-title">Back to saved drafts</a>
           </section>
