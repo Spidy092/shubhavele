@@ -1,0 +1,45 @@
+name: Verify Midnight Groove readable public demo only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'sw/verify-midnight-groove-scriptless-details-20270101' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact scope
+        run: |
+          test "$(git rev-parse HEAD^)" = 'ed9927f21840ca6f9fe17c0a9e85cbae8542e161'
+          test "$(git rev-parse HEAD^^)" = '615220ee1fdfe33c1ef8a3fd869db1c93f52d704'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-midnight-groove-scriptless-readable.yml'
+          test "$(git hash-object 'tests/customer-midnight-groove-scriptless-readable.browser.mjs')" = '35946aa0087820e4741d8952ae2d27ec3dd74518'
+          test "$(git hash-object 'src/templates/midnight-groove/demo.json')" = 'd3f640ab2974682ba13f75f95f0f5193cf6eff40'
+          test "$(git hash-object 'src/templates/midnight-groove/Invitation.astro')" = '69ec7d5738a007ab224318f432d87bf7a5ff7713'
+          test "$(git hash-object 'src/templates/midnight-groove/time.ts')" = '7e0b47dea756f3b4ce0cb287ed9975fe07e2177e'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Build normal primary site without deployment
+        run: SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+      - name: Exact compiled scriptless fictional demo
+        run: node --test --test-concurrency=1 tests/customer-midnight-groove-scriptless-readable.browser.mjs
