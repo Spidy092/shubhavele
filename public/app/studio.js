@@ -660,7 +660,7 @@ async function loadSession(resolved, refreshCatalogue = false) {
   show($('sign-out'), Boolean(state.user));
   show($('auth'), !state.user && (!guestNaadu || oauthError));
   show($('workspace'), Boolean(state.user?.emailVerified));
-  renderLocalPublicOffer();
+  renderPublicOffer();
   guestSession();
   if (!state.user) {
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
@@ -761,6 +761,7 @@ function maskCustomerScope() {
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
+  renderOrdinaryPublicOffer();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
@@ -768,6 +769,7 @@ function unmaskCustomerScope(restoreFocus=true) {
     if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
   }
   show($('customer-scope-check'),false);
+  renderOrdinaryPublicOffer();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
@@ -930,11 +932,28 @@ function renderLocalPublicOffer(){
   values.replaceChildren();show(values,model.state==='available');
   status.textContent=model.state==='available'?'Current invitation offer.':catalogueStatus==='loading'?'Checking invitation offer…':'Invitation offer unavailable.';
   refresh.disabled=catalogueStatus==='loading';
-  if(model.state==='available'){
-    if(model.reference!==null){const reference=element('dd');reference.append(element('s',model.reference));values.append(element('dt','Reference price'),reference);}
-    values.append(element('dt','Selling price'),element('dd',model.selling),element('dt','Hosting'),element('dd',model.term),element('dt','Tax'),element('dd',model.tax));
-  }
+  if(model.state==='available')appendPublicOfferValues(values,model);
 }
+function appendPublicOfferValues(values,model){
+  if(model.reference!==null){const reference=element('dd');reference.append(element('s',model.reference));values.append(element('dt','Reference price'),reference);}
+  values.append(element('dt','Selling price'),element('dd',model.selling),element('dt','Hosting'),element('dd',model.term),element('dt','Tax'),element('dd',model.tax));
+}
+// The ordinary surface accepts only the current catalogue's strict offer DTO.
+// It is entirely inert without it; it never derives price from a test quote,
+// establishes publication authority or controls checkout.
+function ordinaryPublicOfferPanel(){return $('customer-current-offer');}
+function renderOrdinaryPublicOffer(){
+  const panel=ordinaryPublicOfferPanel();if(!panel)return;
+  const values=$('customer-current-offer-values');
+  values.replaceChildren();
+  const eligible=ordinaryVerifiedDashboard()&&!scopeMask&&!state.features.teamTestCheckoutOnly&&
+    state.features.catalogueConfirmed&&catalogueStatus==='ready'&&presentPublicOffer;
+  const model=eligible?presentPublicOffer(state.features.publicInvitationOffer,globalThis.shubhavelePublicOfferFormatter):{state:'unavailable'};
+  const visible=model.state==='available';
+  show(values,visible);show(panel,visible);
+  if(visible)appendPublicOfferValues(values,model);
+}
+function renderPublicOffer(){renderLocalPublicOffer();renderOrdinaryPublicOffer();}
 function updateCheckoutTerms(data) {
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.resumeOnly = data?.resumeOnly === true;
@@ -957,7 +976,7 @@ function clearCatalogueCapabilities() {
   state.features.privateWoodlandChapterStudy = false;
   updateCheckoutTerms(null);
   delete state.features.publicInvitationOffer;
-  renderLocalPublicOffer();
+  renderPublicOffer();
 }
 async function loadCatalogue() {
   if (catalogueStatus === 'loading') return false;
@@ -995,29 +1014,28 @@ async function loadCatalogue() {
     knownTeamContext = state.features.teamTestCheckoutOnly;
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     updateCheckoutTerms(data); state.features.catalogueConfirmed = true; catalogueStatus = 'ready';
-    if(localPublicOfferPanel()&&!state.features.teamTestCheckoutOnly)state.features.publicInvitationOffer=data.publicInvitationOffer;
+    if((localPublicOfferPanel()||ordinaryPublicOfferPanel())&&!state.features.teamTestCheckoutOnly)state.features.publicInvitationOffer=data.publicInvitationOffer;
   } catch (error) {
     if (!current()) return false;
     clearCatalogueCapabilities(); state.templates = []; catalogueStatus = 'error';
   } finally { clearTimeout(deadline); }
   if (!current()) return false;
   renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
-  renderLocalPublicOffer();
+  renderPublicOffer();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
   return catalogueStatus === 'ready';
 }
-if(localPublicOfferPanel()){
-  // Load the passive staged presenter only for the exact disposable local
-  // build panel. Both the formatter and presenter may arrive in either order;
-  // rerender always uses the latest successfully confirmed catalogue state.
-  window.addEventListener('shubhavele-public-offer-formatter-ready',renderLocalPublicOffer);
+if(localPublicOfferPanel()||ordinaryPublicOfferPanel()){
+  // Both the formatter and presenter may arrive in either order; rerender
+  // always uses the latest successfully confirmed catalogue state.
+  window.addEventListener('shubhavele-public-offer-formatter-ready',renderPublicOffer);
   import('./customer-public-offer.js').then(module=>{
-    presentPublicOffer=module.presentCustomerPublicOffer;renderLocalPublicOffer();
-  }).catch(()=>renderLocalPublicOffer());
-  $('customer-public-offer-refresh').addEventListener('click',()=>void loadCatalogue());
-  renderLocalPublicOffer();
+    presentPublicOffer=module.presentCustomerPublicOffer;renderPublicOffer();
+  }).catch(()=>renderPublicOffer());
+  if(localPublicOfferPanel())$('customer-public-offer-refresh').addEventListener('click',()=>void loadCatalogue());
+  renderPublicOffer();
 }
 function invitationListControls() {
   if (!$('invite-list-feedback')) {
