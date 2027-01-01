@@ -1,0 +1,58 @@
+name: Verify native support lookup navigation baseline only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.event.pull_request.head.ref == 'sw/verify-support-lookup-navigation-baseline-20270101' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact checkout and runtime
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = 'c5e043fd9ebdc4f7925b7a3b5b166f3d60bfbdae'
+          test "$(git rev-parse HEAD^^)" = 'c7ad2bf289d1b7498f889e110fee0157c6d09b01'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-support-lookup-navigation-baseline.yml'
+          test "$(git hash-object 'src/lib/customer-support-client.ts')" = 'ab310848c0c9dcde5ec3baed78ed13d47138d60a'
+          test "$(git hash-object 'tests/customer-support-lookup-navigation.browser.mjs')" = '170f8dd9678979b5103cfeb61eb2d9603fbda53d'
+          test "$(git hash-object 'tests/fixtures/customer-support-local.mjs')" = '08e56966f620aa88e1a2083b9a36614502a96058'
+          test "$(git hash-object 'workers/application/index.mjs')" = '089a1cdf6e90539b373987b8312a5d92670b2e24'
+          test "$(git hash-object 'workers/application/optional-migrations/support-intake/0001.sql')" = 'dd4caf779f978fff307a6849ffb3bddf11e703b9'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/pages/app/[supportRoute].astro')" = 'f07d538317386f8c5792393ae1e89292b69f030c'
+          test "$(git hash-object 'workers/application/customer-support-entry.mjs')" = '828336d9e6a8affd7b7b3bb98fc4a17e8125d5ba'
+          node --version
+      - name: Install existing locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned Playwright Chromium
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          "$executable" --version
+          printf 'LOCAL_CHROMIUM=%s\nPLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build isolated local support fixture (no publish)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          SHUBHAVELE_LOCAL_SUPPORT_INTAKE: '1'
+        run: npm run build
+      - name: Exact pending support lookup navigation fixture
+        env:
+          SUPPORT_STATIC_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-support-lookup-navigation.browser.mjs
