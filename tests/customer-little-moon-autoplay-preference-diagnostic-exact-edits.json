@@ -1,0 +1,12 @@
+{
+  "base": "d0fa9d26",
+  "baseBlob": "19c15fc9c4ddcdd3685f6b488974705a9db95deb",
+  "path": "src/templates/shared/invitation-client.ts",
+  "edits": [
+    {
+      "from": "  if (Number.isFinite(autoplayMs) && autoplayMs > 0) {\n    preference.addEventListener('change', () => {\n      if (preference.matches) {\n        clearAutoplay();\n        if (scene) scene.dataset.instantOpen = 'true';\n        openScene(true, true);\n      }\n    });\n    window.addEventListener('pagehide', clearAutoplay);\n    startAutoplay();\n  }",
+      "to": "  if (Number.isFinite(autoplayMs) && autoplayMs > 0) {\n    // VERIFICATION-ONLY trace. Remove before any shipping build.\n    const traceAutoplayPreference = (point: string, eventMatches?: boolean) => {\n      console.debug('SW_LM_AUTOPLAY_TRACE ' + JSON.stringify({\n        point, at: Date.now(), eventMatches: eventMatches ?? null,\n        matches: preference.matches, autoplayMs,\n        opening: Boolean(scene?.classList.contains('opening')),\n        opened: Boolean(scene?.classList.contains('opened')),\n        playing: root.hasAttribute('data-opening-playing'),\n        timerSet: autoplayTimer !== undefined,\n      }));\n    };\n    traceAutoplayPreference('register');\n    preference.addEventListener('change', (event) => {\n      traceAutoplayPreference('event-before', event.matches);\n      if (preference.matches) {\n        clearAutoplay();\n        if (scene) scene.dataset.instantOpen = 'true';\n        openScene(true, true);\n      }\n      traceAutoplayPreference('event-after', event.matches);\n    });\n    window.addEventListener('pagehide', clearAutoplay);\n    startAutoplay();\n    traceAutoplayPreference('started');\n  }"
+    }
+  ],
+  "scope": "VERIFICATION-ONLY ephemeral diagnostic source edit. Never ship or merge. Exact existing listener is preserved; no new MQL instance or listener, no listener wrapping, no raw MQL/DOM objects in console, no timer/callback/branch modifications except callback now receives existing event argument to log primitive event.matches. Existing register, clear, open, start order and full source body otherwise identical. Run only after normal uninstrumented compiled static graph readback detects exact callback. Original #1259/#1260 baselines retained."
+}
