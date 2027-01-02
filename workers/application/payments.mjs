@@ -250,7 +250,7 @@ export function localAtomicCheckoutEnabled(env, options={}) {
     env.CASHFREE_WEBHOOK_URL===undefined&&env.TEST_HOSTING_OFFER===undefined&&env.commerceSequence===undefined&&
     typeof cap?.allocate==='function'&&typeof cap?.fetcher==='function';
 }
-function readExactLocalAtomicCheckoutOrder(DB,{ownerId,invitationId,revisionId,draftVersion},r,state){
+function exactLocalAtomicCheckoutOrder({ownerId,invitationId,revisionId,draftVersion},r,state){
   const exactOrderSql=`SELECT o.* FROM payment_orders o
     JOIN invitations i ON i.id=o.invitation_id JOIN revisions v ON v.id=o.revision_id AND v.invitation_id=i.id
     JOIN user u ON u.id=i.owner_id
@@ -278,7 +278,10 @@ function readExactLocalAtomicCheckoutOrder(DB,{ownerId,invitationId,revisionId,d
       AND NOT EXISTS(SELECT 1 FROM media m WHERE m.invitation_id=i.id)
       AND NOT EXISTS(SELECT 1 FROM payment_captures c WHERE c.order_id=o.id)
       AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)`;
-  return first(DB,exactOrderSql,r.orderId,invitationId,ownerId,revisionId,draftVersion,r.offerRevision,r.amountPaisa,state,state,state);
+  return {sql:exactOrderSql,args:[r.orderId,invitationId,ownerId,revisionId,draftVersion,r.offerRevision,r.amountPaisa,state,state,state]};
+}
+function readExactLocalAtomicCheckoutOrder(DB,scope,r,state){
+  const exact=exactLocalAtomicCheckoutOrder(scope,r,state);return first(DB,exact.sql,...exact.args);
 }
 // Explicit additional test-only recovery capability. Never reuse the existing
 // Cashfree/Razorpay resume which may reconcile a payment or invoke a provider.
@@ -303,6 +306,73 @@ export async function resumeLocalAtomicCheckout(env,input,options={}){
   const order=await readExactLocalAtomicCheckoutOrder(store(env),input,r,'active');
   if(!order||!localAtomicActiveResumeEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
   return orderResult(order);
+}
+// The ordinary atomic checkout route remains create/review/resume-only.
+// This separate nonshipping helper is callable only by a trusted disposable
+// harness with an explicit fake-only proof transport and actual native session.
+function localAtomicSettlementEnabled(env,options={}){
+  return localAtomicActiveResumeEnabled(env,options)&&env.TEST_CUSTOMER_ATOMIC_SETTLEMENT==='local-v1'&&
+    env.TEST_HOSTING_SOLD_ORDER_CARRIER==='enabled'&&typeof options.localAtomicCheckout?.settlementFetcher==='function';
+}
+function localAtomicSettlementExact(scope,r,externalId=null){
+  const exact=exactLocalAtomicCheckoutOrder(scope,r,'active');
+  const sessionSQL=` AND EXISTS(SELECT 1 FROM session s WHERE s.id=? AND s.userId=i.owner_id
+    AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt
+       ELSE CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) END)>CAST(unixepoch('subsec')*1000 AS INTEGER))
+    AND NOT EXISTS(SELECT 1 FROM publication_jobs j WHERE j.invitation_id=i.id)
+    AND NOT EXISTS(SELECT 1 FROM publication_live l WHERE l.invitation_id=i.id)`;
+  return {sql:exact.sql+sessionSQL+(externalId===null?'':' AND o.provider_order_id=?'),
+    args:[...exact.args,scope.sessionId,...(externalId===null?[]:[externalId])]};
+}
+export async function settleLocalAtomicCheckout(env,input,options={}){
+  if(!localAtomicSettlementEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  // Only an actual verified local fixture session supplies owner/session.
+  // No caller-supplied provider proof, amount, price or account is accepted.
+  const fields=['ownerId','invitationId','revisionId','draftVersion','orderId','sessionId'];
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==fields.length||!fields.every(k=>Object.hasOwn(input,k)))
+    throw problem(404,'PAYMENT_ORDER_NOT_FOUND');
+  const {ownerId,invitationId,revisionId,draftVersion,orderId,sessionId}=input;
+  if(![ownerId,invitationId,revisionId,sessionId].every(validKey)||!Number.isSafeInteger(draftVersion)||draftVersion<1||!validOrderId(orderId))
+    throw problem(404,'PAYMENT_ORDER_NOT_FOUND');
+  const scope=Object.freeze({ownerId,invitationId,revisionId,draftVersion,orderId,sessionId});
+  const DB=store(env),cap=options.localAtomicCheckout;
+  const readActive=()=>cap.readActive(env,{ownerId,invitationId,revisionId,draftVersion,orderId});
+  const receiptFields=['orderId','offerRevision','amountPaisa','currency','months','hostingStartBasis'];
+  const validReceipt=value=>value?.status==='active-recorded'&&value.receipt&&Object.keys(value.receipt).length===receiptFields.length&&
+    receiptFields.every(k=>Object.hasOwn(value.receipt,k))&&value.receipt.orderId===orderId&&
+    typeof value.receipt.offerRevision==='string'&&/^standard-invitation:v[1-9][0-9]*$/.test(value.receipt.offerRevision)&&
+    Number.isSafeInteger(value.receipt.amountPaisa)&&value.receipt.amountPaisa>=100&&value.receipt.amountPaisa<=100000000&&
+    value.receipt.currency===INR&&value.receipt.months===12&&value.receipt.hostingStartBasis==='first-successful-publication';
+  const observed=await readActive();
+  if(!validReceipt(observed))throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  const r=Object.freeze({...observed.receipt}),exact=localAtomicSettlementExact(scope,r);
+  const order=await first(DB,exact.sql,...exact.args);
+  if(!order||!localAtomicSettlementEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  // Read fictional evidence only. Do not call reconcileOrder (which may
+  // change the order before verifying capture) or any global/real transport.
+  const remote=await callCashfree(env,pathFor(order.id),{},cap.settlementFetcher);
+  if(!matchingOrder(order,remote)||remote.order_status!=='PAID')
+    throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_PROOF_UNAVAILABLE');
+  const captures=await callCashfree(env,pathFor(order.id)+'/payments',{},cap.settlementFetcher);
+  if(!Array.isArray(captures)||captures.length!==1||!matchingCapture(order,captures[0]))
+    throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_PROOF_UNAVAILABLE');
+  // A fresh exact pair after the fake proof excludes a lagging journal or
+  // newer/withdrawn decision. The same APP D1 capture transaction checks the
+  // private decision again, native active order/pin/owner/session and expiry.
+  const current=await readActive();
+  if(!localAtomicSettlementEnabled(env,options)||!validReceipt(current)||
+    Object.keys(r).length!==Object.keys(current.receipt).length||!Object.keys(r).every(k=>r[k]===current.receipt[k]))
+    throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  try{
+    await commitVerifiedCapture(env,order,String(remote.cf_order_id),String(captures[0].cf_payment_id),Date.now(),
+      new Set(),null,undefined,{scope,receipt:r});
+  }catch{
+    // A missing/changed exact tuple or conflicting capture aborts the whole
+    // D1 batch. A lost acknowledgement is not permission to retry settlement;
+    // use existing ordinary sanitized order GET to observe a committed result.
+    throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  }
+  return readPaymentOrder(env,{orderId,ownerId});
 }
 async function provisionLocalAtomicCheckout(env,input,options){
   if(!localAtomicCheckoutEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
@@ -455,12 +525,24 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
 // One common canonical settlement writer. Provider-specific proof is resolved
 // before calling. Bound Razorpay rows use a fresh in-batch identity/pin fence;
 // legacy Cashfree SQL and companion audit behavior remain as before.
-async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null, teamTestContext) {
+async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null, teamTestContext, localAtomicProof=null) {
   const DB = store(env);
   const bound = razorpayPaymentId !== null;
   const team=bound&&validTeamTestPaymentContext(env,teamTestContext,order.payer_subject);
   if(env.TEAM_TEST_ONLY==='true'&&!team)throw problem(503,'RAZORPAY_TEST_UNAVAILABLE');
-  const capture = bound ? bind(DB, `INSERT INTO payment_captures
+  // The disposable local path shares the ordinary paid/entitlement/job batch,
+  // but never the legacy unscoped capture insert. A NULL missing exact row
+  // violates NOT NULL and aborts all effects; a conflicting capture ID also
+  // aborts rather than being silently ignored. No policy is inferred for real
+  // payments received after an owner/offer change.
+  const localExact=localAtomicProof?localAtomicSettlementExact(localAtomicProof.scope,localAtomicProof.receipt,externalId):null;
+  if(localExact&&(bound||team||env.TEST_CUSTOMER_ATOMIC_SETTLEMENT!=='local-v1'||env.TEST_HOSTING_SOLD_ORDER_CARRIER!=='enabled'||companions.size))
+    throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  const capture = localExact ? bind(DB, `WITH exact_order AS MATERIALIZED (`+localExact.sql+`)
+    INSERT INTO payment_captures(provider_payment_id,order_id,amount_paisa,currency,verified_at)
+      VALUES (?,(SELECT id FROM exact_order),?,?,?)`,
+    ...localExact.args,p,order.amount_paisa,order.currency,now)
+    : bound ? bind(DB, `INSERT INTO payment_captures
     (provider_payment_id,order_id,amount_paisa,currency,verified_at,provider,provider_mode,merchant_ref,external_payment_id)
     VALUES (?,(SELECT o.id FROM payment_orders o JOIN invitations i ON i.id=o.invitation_id
       JOIN revisions r ON r.id=o.revision_id AND r.invitation_id=i.id
