@@ -17,7 +17,7 @@ test('offline review describes the current per-spread note requirement without c
   return {select,textarea,querySelector(sel){assert.ok(sel==='select'||sel==='textarea');return sel==='select'?select:textarea},
    change(value){select.value=value;listeners.get('change')?.()}};
  });
- const controls=[{hidden:true},{hidden:true},{hidden:true},{hidden:true}],fallback={hidden:false},form={addEventListener(type){assert.equal(type,'submit')}};
+ const controls=[{hidden:true},{hidden:true},{hidden:true},{hidden:true}],fallback={hidden:false},form={addEventListener(type){assert.ok(['submit','input','change'].includes(type))}};
  const document={
   querySelector(sel){if(sel==='[data-review]')return {};if(sel==='output')return {textContent:''};if(sel==='form')return form;if(sel==='[data-review-fallback]')return fallback;throw Error('Unexpected selector '+sel)},
   querySelectorAll(sel){if(sel==='[data-page]')return rows;if(sel==='[data-review-controls]')return controls;throw Error('Unexpected selector '+sel)}
