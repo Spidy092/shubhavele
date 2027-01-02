@@ -29,6 +29,7 @@ import {classifyPrivateSharedPreviewRecipients,privateSharedPreviewPilotKeys,pri
 import {issuePrivateSharedPreviewPilot} from './private-shared-preview-pilot-issue.mjs';
 import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
+import { publicInvitationOfferField } from './public-invitation-offer-response.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
 import { handlePrintableLocalAccount } from './printable/local-account-adapter.mjs';
 import { handleCustomerSupport } from './customer-support-entry.mjs';
@@ -455,7 +456,19 @@ function primaryHostFence(request,env){
  if(u.origin===alias&&u.pathname==='/api/auth/capabilities'&&request.method==='GET')return asJSON({google:false,password:false});
  return asJSON({error:'not_available_on_this_host'},404);
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={}){
+// The ordinary catalogue owns response composition. Only an explicit local,
+// server-composed reader can supply a compact offer pair; the default Worker
+// and all production requests remain unchanged until a trusted producer exists.
+async function localCatalogueOfferField(request,env,readOffer){
+ const url=new URL(request.url);
+ if(typeof readOffer!=='function'||request.method!=='GET'||env.TEAM_TEST_ONLY==='true'||
+    env.TEST_PUBLIC_OFFER_APP_READ!=='enabled'||!localQR(env)||url.origin!==env.APP_ORIGIN)return {};
+ try{
+  const pair=await readOffer(env);
+  return publicInvitationOfferField(pair?.snapshotJSON,pair?.currentPointerJSON);
+ }catch{return publicInvitationOfferField(undefined,undefined);}
+}
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={},readOffer){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
  // Trusted local TEST transport is usable only on the actual configured origin.
@@ -487,7 +500,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     shareEnabled=await privateSharedPreviewPilotIssuanceReady(env,await getIdentity(request,env));
    }catch{/* no capability from unavailable native identity */}
   }
-  return asJSON({...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
+  const offerField=await localCatalogueOfferField(request,env,readOffer);
+  return asJSON({...offerField,...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
    ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
@@ -1066,7 +1080,7 @@ export const createApp=(adapter={})=>({
     }
     return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest},
       {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
-      {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy});
+      {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy},adapter.readPublicInvitationOffer);
   }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
