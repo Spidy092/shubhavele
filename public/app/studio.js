@@ -743,6 +743,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // while checking the current cookie. A same-account return keeps unsaved input
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
+  clearGuestbookOwner();
   clearPublicationExpiry();
   clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
   inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;inviteListCursor=null;inviteListPaged=false;inviteOpenRequest++;inviteOpenState=null;
@@ -758,6 +759,7 @@ function scopeControls() {
   return {box:$('customer-scope-check'),note:$('customer-scope-status'),retry:$('customer-scope-retry')};
 }
 function maskCustomerScope() {
+  clearGuestbookOwner();
   if(!scopeMask){
     const parts=[$('workspace'),$('account')];scopeMask={focus:document.activeElement,parts:parts.map(el=>({el,visibility:el.style.visibility,inert:el.inert,aria:el.getAttribute('aria-hidden')}))};
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
@@ -774,6 +776,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   show($('customer-scope-check'),false);
   renderOrdinaryPublicOffer();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  renderGuestbookOwner();
 }
 async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
@@ -800,6 +803,52 @@ async function revalidateDashboardScope({renew=false}={}) {
   try{return await job;}finally{if(scopeCheck?.promise===job)scopeCheck=null;}
 }
 const ordinaryVerifiedDashboard=()=>verifiedOwner()&&!guestNaadu&&!founderEntry&&!studioEntry&&!adminEntry;
+let customerGuestbookOwnerMount=null;
+function localGuestbookOwnerPanel(){
+  const panel=$('customer-guestbook-owner');
+  return panel&&panel.dataset.localOrigin===location.origin&&/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)?panel:null;
+}
+function guestbookOwnerContext(){
+  const inv=state.inv,owner=verifiedOwner();
+  if(!localGuestbookOwnerPanel()||!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||
+    state.features.teamTestCheckoutOnly||knownTeamContext||formalCandidate(inv)||inv.ordinaryCapabilityOwner!==owner||
+    inv.ordinaryCapabilitySelection!==state.choosing||typeof inv.id!=='string'||!/^[-\w]+$/.test(inv.id))return null;
+  // The saved detail's existing exact owner and selection provenance is not a
+  // guestbook permission. The existing endpoint checks readiness, direct
+  // ownership, current publication and policy. No ordinary capability inferred.
+  return {inv,owner,epoch:scopeEpoch,selection:state.choosing};
+}
+function sameGuestbookOwnerContext(a,b){
+  return Boolean(a&&b&&a.inv===b.inv&&a.owner===b.owner&&a.epoch===b.epoch&&a.selection===b.selection);
+}
+function clearGuestbookOwner(){
+  const mounted=customerGuestbookOwnerMount;customerGuestbookOwnerMount=null;
+  mounted?.dispose?.(); // clear increments request sequence; late data cannot render
+  const panel=localGuestbookOwnerPanel();if(!panel)return;
+  const content=$('customer-guestbook-content'),open=$('customer-guestbook-open');
+  content.replaceChildren();content.hidden=true;
+  open.setAttribute('aria-expanded','false');open.textContent='Show guestbook';
+  $('customer-guestbook-status').textContent='';panel.hidden=true;
+}
+function renderGuestbookOwner(){
+  const panel=localGuestbookOwnerPanel();if(!panel)return;
+  const c=guestbookOwnerContext();
+  if(customerGuestbookOwnerMount&&!sameGuestbookOwnerContext(c,customerGuestbookOwnerMount.context))clearGuestbookOwner();
+  panel.hidden=!c;
+}
+function toggleGuestbookOwner(){
+  const context=guestbookOwnerContext();if(!context){clearGuestbookOwner();return;}
+  if(customerGuestbookOwnerMount){clearGuestbookOwner();renderGuestbookOwner();return;}
+  const mount=globalThis.shubhaveleLocalOwnerGuestbookMount,content=$('customer-guestbook-content'),open=$('customer-guestbook-open');
+  if(typeof mount!=='function'){$('customer-guestbook-status').textContent='Guestbook is unavailable. Refresh this page and try again.';return;}
+  if(!sameGuestbookOwnerContext(context,guestbookOwnerContext()))return;
+  try {
+    const dispose=mount(content,{view:'owner',id:context.inv.id,account:context.owner,invitation:plain(context.inv.draft?.title)||'Untitled invitation',locale:'en',subscribe:()=>()=>{}});
+    if(typeof dispose!=='function')throw Error('Local guestbook mount unavailable');
+    customerGuestbookOwnerMount={context,dispose};
+    $('customer-guestbook-status').textContent='';content.hidden=false;open.setAttribute('aria-expanded','true');open.textContent='Hide guestbook';
+  } catch {clearGuestbookOwner();renderGuestbookOwner();$('customer-guestbook-status').textContent='Guestbook is unavailable. Refresh this page and try again.';}
+}
 function dashboardScopeEvent(){if(ordinaryVerifiedDashboard())void revalidateDashboardScope({renew:true});}
 function dashboardScopePause(){if(ordinaryVerifiedDashboard()){scopeEpoch++;maskCustomerScope();}}
 window.addEventListener('focus',dashboardScopeEvent);
@@ -1238,7 +1287,7 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
     const inv=state.inv;
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
-    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;planningUI?.render();registrationUI?.render();}
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();planningUI?.render();registrationUI?.render();}
     inviteOpenState=null;renderInviteOpenState();
     // Only an explicit current-card activation resumes the already visible ordinary editor.
     const workspace=$('workspace'),editor=$('editor'),title=$('editor-title'),list=$('invite-list');
@@ -1440,6 +1489,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
   if(planningUI&&!planningUI.guardNavigation())return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  clearGuestbookOwner();
   clearSuggestionStatus();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
@@ -1586,6 +1636,7 @@ function renderEditor({ focus = false } = {}) {
   }
   renderSavedDraftVersion();
   renderSuggestionStatus();
+  renderGuestbookOwner();
   renderOwnerCeremonies();
   if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
@@ -3140,12 +3191,15 @@ function acceptPublicationStatus(data) {
   const latest = unwrap(data, 'publication');
   if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
   publicationReadRequest++;
+  if(customerGuestbookOwnerMount)clearGuestbookOwner();
   state.publication = latest;
   state.publicationUncertain = false;
   renderPublication();
+  renderGuestbookOwner();
   return latest;
 }
 function holdUnconfirmedPublication() {
+  clearGuestbookOwner();
   const focus = document.activeElement;
   publicationReadRequest++;
   state.publicationUncertain = true;
@@ -3169,6 +3223,7 @@ async function refreshPublication(reportError = true) {
     // A failed read cannot certify a previously confirmed guest link or paid
     // retryable failure as current. Recheck status before another action.
     if ((safeLocalUrl(before?.url) || (before?.state === 'not-published' && before.entitled === true && retryablePublication(before))) && ![401, 403, 404].includes(error?.status)) {
+      clearGuestbookOwner();
       state.publicationUncertain = true;
       renderPublication();
     }
@@ -3759,6 +3814,7 @@ document.addEventListener('click', (event) => {
     else if (action === 'google') await googleSignIn();
     else if (action === 'link-google') await googleSignIn(true);
     else if (action === 'sign-out') {
+      clearGuestbookOwner();
       if (!(await ensureSaved())) return;
       await authRequest('sign-out', {});
       location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
@@ -3998,6 +4054,8 @@ registrationUI=createCustomerRegistrationDraftController({
     return {inv,ownerId:owner,invitationId:inv.id,marker:inv.registrationDraft,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
   },api
 });
+
+if(localGuestbookOwnerPanel())$('customer-guestbook-open').addEventListener('click',toggleGuestbookOwner);
 
 async function init() {
   const capabilities = await api('/api/auth/capabilities').catch(() => null);
