@@ -292,6 +292,18 @@ function renderCustomersHtml({ page, q, customers, hasMore }) {
   );
 }
 
+function renderCustomerDirectoryUnavailable(url) {
+  const pageRaw = Number.parseInt(url.searchParams.get('page') ?? '0', 10);
+  const page = Number.isSafeInteger(pageRaw) && pageRaw >= 0 && pageRaw <= 1000 ? pageRaw : 0;
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
+  const params = new URLSearchParams();
+  if (page) params.set('page', String(page));
+  if (q) params.set('q', q);
+  const search = params.toString();
+  const retryHref = '/admin/customers/' + (search ? '?' + search : '');
+  return htmlPage('Customer directory unavailable', `<h1>Customer directory unavailable</h1><p>The service could not confirm matching customers. This does not mean no customers exist.</p><p><a href="${escapeHtml(retryHref)}">Reload customer directory</a> · <a href="/admin/">Back to Super Admin</a></p>`, 503);
+}
+
 // Preserve a genuine empty result, never present an unconfirmed read as empty.
 async function renderCustomerDirectoryRead(db, url, asHtml) {
   try {
@@ -301,7 +313,7 @@ async function renderCustomerDirectoryRead(db, url, asHtml) {
     return json({ page, limit, customers });
   } catch {
     return asHtml
-      ? htmlPage('Customer directory unavailable', '<h1>Customer directory unavailable</h1><p>The service could not confirm matching customers. This does not mean no customers exist.</p><p><a href="/admin/customers/">Reload customer directory</a> · <a href="/admin/">Back to Super Admin</a></p>', 503)
+      ? renderCustomerDirectoryUnavailable(url)
       : json({ error: 'operator_service_unavailable' }, 503);
   }
 }
