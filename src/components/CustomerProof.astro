@@ -37,7 +37,8 @@ const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src])
   const draft = document.querySelector<HTMLFormElement>('#draft-form')!;
   const toggle = proof.querySelector('button')!;
   const art: Record<string, string> = JSON.parse(proof.dataset.artwork!);
-  const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'UTC' });
+  let date: Intl.DateTimeFormat | undefined;
+  const formatDate = (value: Date) => (date ??= new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'UTC' })).format(value);
   const fields = proof.querySelectorAll<HTMLElement>('[data-field]');
   const images = proof.querySelectorAll<HTMLImageElement>('img');
   function updateArtwork(image: HTMLImageElement) {
@@ -73,7 +74,7 @@ const artwork = Object.fromEntries(templates.map(({ id, art }) => [id, art.src])
           /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-') &&
           Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
         if (!valid) value = 'Enter a valid date with a four-digit year (0001–9999), or leave it blank.';
-        else if (value && input.valueAsDate) value = date.format(input.valueAsDate);
+        else if (value && input.valueAsDate) value = formatDate(input.valueAsDate);
       }
       field.textContent = value;
       field.hidden = !value;

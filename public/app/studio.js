@@ -713,6 +713,15 @@ async function loadSession(resolved, refreshCatalogue = false, initialCatalogue 
     show($('workspace'), true);
     return true;
   };
+  // A quick first list can paint together with the desktop design picker.
+  // Keep the normal loading and retry controls reachable on slow connections.
+  if (firstList && matchMedia('(min-width: 761px)').matches) {
+    let timer;
+    try {
+      await Promise.race([firstList, new Promise(resolve => { timer = setTimeout(resolve, 250); })]);
+    } finally { clearTimeout(timer); }
+    if (!sameInitialSession()) return;
+  }
   if (coldInitial) {
     $('studio-boot').textContent = 'Opening your saved invitation…';
     show($('studio-boot'), true);
@@ -1452,7 +1461,13 @@ function renderInvites() {
     return [name,version===null?'Saved version unavailable':'Saved draft version '+version,date?'Updated '+date:''].filter(Boolean).join(' · ');
   };
   const titleCounts=new Map(),contextCounts=new Map(),currentIds=[];
-  for(const item of records){const id=valueId(item);if(!id)continue;const title=titleFor(item),key=JSON.stringify([title,contextFor(item)]);titleCounts.set(title,(titleCounts.get(title)||0)+1);contextCounts.set(key,(contextCounts.get(key)||0)+1);currentIds.push(id);}
+  for(const item of records){const id=valueId(item);if(!id)continue;const title=titleFor(item);titleCounts.set(title,(titleCounts.get(title)||0)+1);currentIds.push(id);}
+  for(const item of records){
+    const title=titleFor(item);
+    if(!valueId(item)||!(titleCounts.get(title)>1))continue;
+    const key=JSON.stringify([title,contextFor(item)]);
+    contextCounts.set(key,(contextCounts.get(key)||0)+1);
+  }
   const shortRef=id=>{let length=Math.min(8,id.length);while(length<id.length&&currentIds.some(other=>other!==id&&other.slice(0,length)===id.slice(0,length)))length++;return id.slice(0,length);};
   let restore=null;
   for(const item of records){

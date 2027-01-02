@@ -1,3 +1,7 @@
+## 2 January 2027 · Customer desktop layout stability
+
+Local F06 passed with five runs per route and profile. Worst desktop CLS was 0.024 on the catalogue, 0.0214 on the dashboard and zero on private preview. Mobile dashboard LCP was 2.348 seconds median and 2.368 seconds worst. The desktop test now enforces the 0.1 CLS limit. Hosted checkout and commercial acceptance remain open.
+
 ## 2 January 2027 · Blush Minimal section transitions
 
 [Recordings and visual review](../design/review/blush-minimal/README.md#connected-scene-transitions). Six reversible scroll transitions connect the invitation from cover to signature. The wedding band, seafront, ceremony arch, portrait and envelope lead into the next section. Keyboard focus reveals obscured controls. Pause and reduced motion restore normal page flow. Checked five widths from 320 to 1440 px. The build, type check, 16 Chromium tests, Phase 0 quick lane and eight public demo checks passed. Rendered audit findings and device limits are recorded in the review. Merged in [#1272](https://github.com/Spidy092/shubhavele/pull/1272) following #1080. The owner requested a Cloudflare Pages release of the merged transitions.

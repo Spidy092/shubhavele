@@ -91,3 +91,9 @@
     grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr));
   }
 }
+
+/* The signed-in workspace fills the viewport. Keep its footer below the
+   initial desktop view while the session and saved cards are loading. */
+@media (min-width: 761px) {
+  #studio-main:has(> #studio-boot:not([hidden])) { min-block-size: 100svh }
+}
