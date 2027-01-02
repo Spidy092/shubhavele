@@ -18,6 +18,14 @@ export function getStaticPaths() {
     <title>Support | Shubhavele</title>
     <link rel="stylesheet" href="/app/studio.css" />
     <script>import '../../lib/customer-support-client';</script>
+    <style>
+      /* Keep long legitimate case subjects and recorded notes inside the
+         private receipt rather than overflowing the narrow grid. */
+      #support-receipt .studio-fields dd {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+    </style>
   </head>
   <body>
     <a class="skip" href="#support-main">Skip to support</a>
