@@ -8,6 +8,16 @@ const target='classic-ivory';
 const keys=(v,fields)=>Boolean(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===fields.slice().sort().join(','));
 const version=v=>Number.isSafeInteger(v)&&v>0;
 const validId=v=>typeof v==='string'&&uuid.test(v);
+// Small synchronous marker shared by both local design workflows. Keep the
+// heavy same-draft comparison/controller outside the default import graph.
+export function normalizeCustomerTemplateSwitchMarker(v){
+ if(v?.contract!=='local-template-draft-switch/v1'||!version(v.sourceVersion)||v.sourceVersion>=Number.MAX_SAFE_INTEGER)return null;
+ const base=['contract','sourceVersion','sourceTemplateId','targetTemplateId'];
+ if(keys(v,base)&&v.sourceTemplateId==='naadu'&&v.targetTemplateId===target)return Object.freeze({...v});
+ if(keys(v,[...base,'switchIntentId'])&&v.sourceTemplateId===target&&v.targetTemplateId==='naadu'&&
+   typeof v.switchIntentId==='string'&&intentId.exec(v.switchIntentId)?.[0]===v.switchIntentId)return Object.freeze({...v});
+ return null;
+}
 const fieldNames={title:'Invitation title',description:'Invitation message',celebrants:'Celebrant names',eventDate:'Event date',eventTime:'Event time',venue:'Venue',address:'Address',mapUrl:'Map link',coverImageAssetId:'Cover image',coverImageAlt:'Cover image description'};
 const copyFields=['title','description','celebrants','eventDate','eventTime','venue','address'];
 const stayFields=['mapUrl','coverImageAssetId','coverImageAlt'];
