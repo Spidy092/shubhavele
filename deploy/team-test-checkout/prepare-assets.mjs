@@ -7,10 +7,11 @@ import {resolve,dirname,extname,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const allowedDirs=new Set(['_astro','brand','fonts','images','assets','templates','media']);
+const allowedDirs=new Set(['_astro','art','brand','fonts','images','assets','templates','media']);
 const allowedExt=new Set(['.js','.css','.woff','.woff2','.ttf','.otf','.png','.webp','.jpg','.jpeg','.svg','.ico','.avif','.gif','.json','.txt']);
 export function eligible(relative){
  if(typeof relative!=='string'||relative.startsWith('/')||relative.includes('\\')||relative.split('/').some(x=>!x||x.startsWith('.')))return false;
+ if(relative.startsWith('art/'))return /^art\/[a-zA-Z0-9_-]+\.webp$/.test(relative);
  if(relative==='app/index.html')return true;
  if(/^app\/[a-z0-9_.-]+\.(?:js|css)$/.test(relative))return true;
  const first=relative.split('/')[0];
@@ -23,7 +24,12 @@ export async function packagePilotAssets({dist,output,manifest,sourceHead,source
  const required=['app/index.html','app/studio.js','app/studio.css','app/razorpay-test-checkout.js'];
  for(const item of required)if(!(await fs.lstat(resolve(base,item))).isFile())throw Error('Production Studio build missing');
  const studio=await fs.readFile(resolve(base,'app/studio.js')),checkout=await fs.readFile(resolve(base,'app/razorpay-test-checkout.js'));
- if(!studio.equals(sourceStudio)||!checkout.equals(sourceCheckout))throw Error('Build does not match exact reviewed app sources');
+ if(!studio.equals(sourceStudio)){
+  const {verifyCustomerWorkspaceArtifact}=await import('../../src/lib/customer-workspace-static-build.mjs');
+  const evidence=await verifyCustomerWorkspaceArtifact(pathToFileURL(base)).catch(()=>null);
+  if(evidence?.sourceSha256!==sha(sourceStudio)||evidence.servedSha256!==sha(studio))throw Error('Build does not match exact reviewed app sources');
+ }
+ if(!checkout.equals(sourceCheckout))throw Error('Build does not match exact reviewed app sources');
  const html=await fs.readFile(resolve(base,'app/index.html'),'utf8');
  if(!html.includes('noindex')||!html.includes('/app/studio.js'))throw Error('Expected reviewed Studio page missing');
  const files=[];
@@ -42,6 +48,8 @@ export async function packagePilotAssets({dist,output,manifest,sourceHead,source
   }
  }
  await walk('');
+ if(files.find(f=>f.path==='app/studio.js')?.sha256!==sha(studio)||
+    files.find(f=>f.path==='app/razorpay-test-checkout.js')?.sha256!==sha(checkout))throw Error('Source changed while packaging');
  if(required.some(p=>!files.some(f=>f.path===p)))throw Error('Required Studio bytes missing');
  files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
  // Refuse existing output; never overwrite another build.

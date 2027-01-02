@@ -71,6 +71,7 @@ test('production Studio bytes are copied exactly into a new narrow static packag
  assert.deepEqual(record.files.map(x=>x.path),['_astro/test.js','app/index.html','app/razorpay-test-checkout.js','app/studio.css','app/studio.js','brand/logo.svg']);
  assert.ok((await fs.readFile(resolve(output,'app/studio.js'))).equals(studio));
  assert.deepEqual(JSON.parse(await fs.readFile(manifest,'utf8')),record);
+ assert.equal(eligible('art/naadu-small.webp'),true);assert.equal(eligible('art/private.json'),false);
  assert.equal(eligible('research/index.html'),false);assert.equal(eligible('app/operator-mfa/index.html'),false);assert.equal(eligible('media/song.mp3'),false);assert.equal(eligible('assets/.env'),false);
  await assert.rejects(packagePilotAssets({dist,output:resolve(temp,'stale'),manifest:resolve(temp,'stale.json'),sourceHead:'a'.repeat(40),sourceStudio:Buffer.from('stale'),sourceCheckout:checkout}));
  await assert.rejects(packagePilotAssets({dist,output,manifest:resolve(temp,'again.json'),sourceHead:'a'.repeat(40),sourceStudio:studio,sourceCheckout:checkout}));
