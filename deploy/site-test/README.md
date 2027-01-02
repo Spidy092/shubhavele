@@ -26,3 +26,13 @@ Check that a second browser with an older publication tag cannot overwrite a new
 The main application Worker reads SHARED_PREVIEW_POLICY from its Cloudflare environment. The matching non-secret configuration is in shared-preview-policy.json. Keep this binding on the application Worker when releasing changes. The public catalogue reports sharedPreviewsEnabled. Checkout and preview creation use separate services.
 
 Each customer may issue three immutable one-hour previews. Each link permits the owner and up to three verified guest email addresses. Guest lists are independent. A blank list is owner-only. Expiry and withdrawal do not replenish the allowance. Test with fictitious content and accounts you control. No invitation email is sent automatically.
+
+## Optional Test guest responses
+
+For an existing site-test database, apply only responses.sql before deploying this Worker. The two new tables are independent of the main application. New empty Test databases include them via schema.mjs. Existing links start with both options off.
+
+Open a live Test invitation in Studio and choose **Manage RSVP and guestbook**. Only the verified owner can enable a feature. Save settings, then reload the guest invitation to see its response link. Use sample details only. A verified guest can submit one reply and one message per invitation and update either from the same account. Attendance is private. Approval displays a consenting guest’s name and message to anyone with the link. Hiding a message removes it from public display. Editing a message returns it to review. The public page lists up to 100 recent approved messages.
+
+Disabling a feature retains records and hides that feature. Taking the invitation offline or reaching expiry blocks the response page. This implementation covers invitation-level attendance and text messages. Household capacity, event-specific rosters, photo moderation and automated retention remain separate work.
+
+For device recovery, save on the first device and open the same account on the second. Choose **Refresh saved drafts**. If a newer version exists, choose **Reload selected draft**. The editor retains its normal save and conflict checks.

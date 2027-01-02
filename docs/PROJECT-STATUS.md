@@ -1,3 +1,7 @@
+## 2 January 2027 · Test RSVP, guestbook and saved draft recovery
+
+Added opt-in attendance and moderated guest messages on live Test invitations. [Setup and checks](../deploy/site-test/README.md). Separate local browser sessions verified private attendance and owner approval. Refreshed draft lists now announce a newer version and reload rejects an older detail. Hosted signed-in acceptance and physical device verification remain open.
+
 ## 2 January 2027 · Catalogue discovery and Customer checks
 
 Added demo language selection and text search across design names and artwork descriptions alongside occasion filtering. Both widths passed combined filters, no matches and reset in Chromium. The hosted shared preview was opened by its owner. Its one-hour grant had no additional recipients and the signed-out URL showed no invitation content. Planning, guestbook and RSVP browser fixtures now load the current Studio dependencies. Guestbook and RSVP remain local verification only.

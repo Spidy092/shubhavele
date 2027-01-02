@@ -98,9 +98,20 @@ export async function siteGuest(env,publicId,method,asset){
   if(!image)return new Response(null,{status:404});
   return new Response(method==='HEAD'?null:image.body,{headers:{'Content-Type':image.httpMetadata.contentType}});
  }
- return new Response(method==='HEAD'?null:term.object.body,{headers:{
+ const response=new Response(method==='HEAD'?null:term.object.body,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Expires':new Date(term.expiry).toUTCString(),'Cache-Control':'private, no-store',
   'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
  }});
+ if(method==='HEAD')return response;
+ const actions=await guestActions(env.DB,term.first.invitation_id);
+ if(!actions)return response;
+ const button='<div style="text-align:center;padding:1rem"><a style="display:inline-block;padding:.8rem 1.4rem;background:#752039;color:white;border-radius:.5rem;font:600 1rem system-ui" href="/i/test/'+publicId+'/responses">'+actions+'</a></div>';
+ return new HTMLRewriter().on('main#invitation',{element(el){el.prepend(button,{html:true});}}).transform(response);
+}
+export const settings=(db,id)=>db.prepare('SELECT version,rsvp,guestbook FROM site_response_settings WHERE invitation_id=?').bind(id).first();
+
+export async function guestActions(db,id){
+ const s=await settings(db,id);
+ return [s?.rsvp&&'RSVP',s?.guestbook&&'Guestbook'].filter(Boolean).join(' and ');
 }
