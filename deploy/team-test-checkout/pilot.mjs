@@ -28,7 +28,7 @@ function isolatedEnv(env){
  return mapped;
 }
 function staticPath(path){
- return path==='/app/'||/^\/app\/[a-z0-9_.-]+\.(?:js|css)$/.test(path)||
+ return /^\/art\/[a-zA-Z0-9_-]+\.webp$/.test(path)||path==='/app/'||/^\/app\/[a-z0-9_.-]+\.(?:js|css)$/.test(path)||
   /^\/(?:_astro|brand|fonts|images|assets|templates|media)\/[a-zA-Z0-9_./-]+$/.test(path)&&
   !path.split('/').some(x=>x.startsWith('.'));
 }

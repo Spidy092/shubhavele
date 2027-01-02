@@ -9,3 +9,6 @@ test-results/
 .dev.vars*
 .wrangler/
 .customer-staging-dist/
+
+/.team-test-dist/
+/.team-test-dist.manifest.json
