@@ -1,0 +1,41 @@
+name: SYS ordinary Studio workflow native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-workflow-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object studio-source/invites/index.js)" = "403890f1864f98ca14e809f8d48fd7f05326d944"
+          test "$(git hash-object studio-source/invites/designs.js)" = "51de41335c544d5ce0e8a9e71daa00265688bf41"
+          test "$(git hash-object studio-source/invites/exports.js)" = "ae70a7a5d7946ee584b8b0d225316a4c47822ba1"
+          test "$(git hash-object studio-source/invites/invites.css)" = "1a35191c0ddfb324f7b62ed957e21d446269c0ad"
+          test "$(git hash-object studio-source/web/app.js)" = "33e1e2366f2e451d6179e72706876b8434cda901"
+          test "$(git hash-object studio-source/web/store.js)" = "1d33186ea668779f300c22e13435e7a57fbfa7a0"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object studio-source/album/lab.mjs)" = "f905c2db2f9528665fda7d88202462194a14823e"
+          test "$(git hash-object studio-source/gallery/index.mjs)" = "c3df5552ee7a5a70ae273c033606b7f7737ca376"
+          test "$(git hash-object studio-source/gallery/model.mjs)" = "796d8d8fb618efba1e6636cc704f9623a75431ff"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-studio-programme-focus.browser.mjs)" = "efaaec69abe9ed3235d0a0c1d6b3db901bff2872"
+          test "$(git hash-object tests/sys-native-studio-client-edit-conflict.browser.mjs)" = "19d0cb9d11582549d9aafa0b6c8948149ccd6f70"
+          test "$(git hash-object tests/sys-native-studio-lab-profile-feedback.browser.mjs)" = "a3b507dd74ceb4cd78836d57152a7b3337d798de"
+          test "$(git hash-object tests/sys-native-studio-gallery-filter-recovery.browser.mjs)" = "decec92cd8d27c31609d3dbf41b7fdf026bf0d5b"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify four ordinary inert Studio workflow browser files (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-programme-focus.browser.mjs tests/sys-native-studio-client-edit-conflict.browser.mjs tests/sys-native-studio-lab-profile-feedback.browser.mjs tests/sys-native-studio-gallery-filter-recovery.browser.mjs
