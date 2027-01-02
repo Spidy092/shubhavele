@@ -115,7 +115,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
         <p>Local receipt lookup only. Use a known request ID from your own existing receipt. This does not apply for a trial, approve access or show current usage.</p>
         <form id="trial-lookup-form" class="studio-form">
           <label for="trial-lookup-id">Request ID</label>
-          <input id="trial-lookup-id" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="trial-lookup-help" />
+          <input id="trial-lookup-id" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="trial-lookup-help trial-lookup-error" />
           <p id="trial-lookup-help" class="studio-small">Sign in with the verified account that owns the receipt.</p>
           <button id="trial-lookup-submit" type="submit" class="studio-button studio-primary">Check request status</button>
         </form>
