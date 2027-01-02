@@ -52,11 +52,18 @@ async function fixture(browser,width){
 const card=(page,name)=>page.locator('.sk-record').filter({has:page.getByRole('heading',{name,exact:true})});
 const modal=page=>page.locator('dialog[open]');
 const nameField=page=>modal(page).getByLabel('Client name',{exact:true});
-const noteField=page=>modal(page).getByLabel('Studio note (optional)',{exact:true});
+// The wrapping label also contains the textarea's default text. Identify the
+// actual native textbox by field name and verify its native label relationship.
+const noteField=page=>modal(page).locator('textarea[name="note"]');
+async function verifyNoteLabel(page){
+ await noteField(page).waitFor();
+ assert.equal(await noteField(page).count(),1);
+ assert.deepEqual(await noteField(page).evaluate(el=>({nativeTextarea:el instanceof HTMLTextAreaElement,labels:Array.from(el.labels||[]).map(label=>({controlMatches:label.control===el,text:Array.from(label.childNodes).filter(node=>node.nodeType===Node.TEXT_NODE).map(node=>node.textContent).join('').trim()}))})),{nativeTextarea:true,labels:[{controlMatches:true,text:'Studio note (optional)'}]});
+}
 const error=page=>modal(page).getByRole('alert');
 const evidence=page=>page.evaluate(()=>window.fixture.evidence());
 async function keyClick(page,button){await button.focus();assert.equal(await button.evaluate(el=>el===document.activeElement),true);await page.keyboard.press('Enter');}
-async function openEdit(page,name){await keyClick(page,card(page,name).getByRole('button',{name:'Edit',exact:true}));await nameField(page).waitFor();}
+async function openEdit(page,name){await keyClick(page,card(page,name).getByRole('button',{name:'Edit',exact:true}));await nameField(page).waitFor();await verifyNoteLabel(page);}
 async function submit(page,label='Save client'){await keyClick(page,modal(page).getByRole('button',{name:label,exact:true}));}
 async function close(page){await page.keyboard.press('Escape');await modal(page).waitFor({state:'hidden'});await page.locator('#sk-dialog form').waitFor({state:'detached'});}
 for(const width of [320,1440])test('native Studio client edit conflict, deleted-row recovery and ordinary create at '+width+'px',{timeout:90000},async()=>{
@@ -100,7 +107,7 @@ for(const width of [320,1440])test('native Studio client edit conflict, deleted-
    assert.equal(await page.locator('#sk-notice').textContent(),'This client is no longer available.');
    // Existing explicit new-client action still uses a new stable ID and succeeds.
    await keyClick(page,page.getByRole('button',{name:'New client',exact:true}));
-   await nameField(page).fill('Fictional new client');await noteField(page).fill('Fictional new note');
+   await nameField(page).fill('Fictional new client');await verifyNoteLabel(page);await noteField(page).fill('Fictional new note');
    await submit(page,'Create client');await modal(page).waitFor({state:'hidden'});await card(page,'Fictional new client').waitFor();
    observed=await evidence(page);
    assert.equal(observed.attempts,4);assert.equal(observed.writes.length,2);
