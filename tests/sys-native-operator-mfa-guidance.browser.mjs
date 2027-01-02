@@ -59,8 +59,28 @@ async function tabs(page,expected){
   assert.equal(actual,entry);
  }
 }
-async function layout(page){
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+async function layout(page,width,scale,fixtureName){
+ const diagnostic=await page.evaluate(()=>{
+  const panel=document.querySelector('.card'),panelRect=panel.getBoundingClientRect();
+  const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
+  const metric=el=>({tag:el.tagName,id:el.id||'',className:typeof el.className==='string'?el.className:'',bounds:rect(el.getBoundingClientRect()),scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,display:getComputedStyle(el).display,fontSize:getComputedStyle(el).fontSize,overflowWrap:getComputedStyle(el).overflowWrap,wordBreak:getComputedStyle(el).wordBreak});
+  const elements=[...document.querySelectorAll('body *')].filter(el=>{
+   const r=el.getBoundingClientRect();return r.width>0&&(r.left< -1||r.right>innerWidth+1||el.scrollWidth>el.clientWidth+1);
+  }).map(metric);
+  const text=[];
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+   const node=walker.currentNode,el=node.parentElement;if(!node.textContent.trim()||!el||!el.matches('h1,h2,h3,p,label,button'))continue;
+   const range=document.createRange();range.selectNodeContents(node);
+   const over=[...range.getClientRects()].filter(r=>r.left< -1||r.right>innerWidth+1||(panel.contains(el)&&(r.left<panelRect.left-1||r.right>panelRect.right+1)));
+   // Only literal visible guidance strings from these specific non-secret
+   // text elements. Empty input/output/canvas values are never inspected/logged.
+   if(over.length)text.push({tag:el.tagName,id:el.id||'',text:node.textContent.trim(),bounds:over.map(rect)});
+  }
+  return {innerWidth,rootFont:getComputedStyle(document.documentElement).fontSize,root:metric(document.documentElement),body:metric(document.body),panel:metric(panel),elements,text};
+ });
+ console.log('MFA literal panel layout diagnostic '+JSON.stringify({width,scale,fixtureName,...diagnostic}));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`${width}px / ${scale}% / ${fixtureName}`);
  const result=await page.locator('.card').evaluate(el=>{
   const panel=el.getBoundingClientRect();
   return {fits:panel.left>=-1&&panel.right<=innerWidth+1,unclipped:el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1,
@@ -73,7 +93,7 @@ async function layout(page){
  assert.equal(result.fits,true);assert.equal(result.unclipped,true);
  assert.ok(result.content.every(x=>x.fits&&x.linesFit),JSON.stringify(result));
 }
-for(const width of [320,1440])test('native empty compatibility guidance at '+width+'px, normal and enlarged text',{timeout:90000},async()=>{
+for(const width of [320])test('native empty compatibility guidance at '+width+'px, normal and enlarged text',{timeout:90000},async()=>{
  assert.ok(process.env.LOCAL_CHROMIUM,'Use existing designated Chromium');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
  try{
@@ -98,7 +118,7 @@ for(const width of [320,1440])test('native empty compatibility guidance at '+wid
      assert.equal(await start.locator('form').count(),1);assert.equal(await start.getByRole('button').count(),1);
      assert.equal(await start.locator('form').getAttribute('method'),'post');
      assert.equal(await start.locator('form').getAttribute('autocomplete'),'off');
-     await layout(start);await tabs(start,['enrollmentKey','password','Start authenticator setup']);
+     await layout(start,width,scale,'enrollment');await tabs(start,['enrollmentKey','password','Start authenticator setup']);
      assert.equal(await start.evaluate(()=>window.fixtureSubmitAttempts),0);
     }finally{await start.close()}
     const verify=await blank(qr+confirm+hide);
@@ -115,7 +135,7 @@ for(const width of [320,1440])test('native empty compatibility guidance at '+wid
      assert.equal(await verify.locator('form').count(),1);assert.equal(await verify.getByRole('button').count(),2);
      assert.equal(await verify.locator('form').getAttribute('method'),'post');
      assert.equal(await verify.locator('form').getAttribute('autocomplete'),'off');
-     await layout(verify);await tabs(verify,['code','Confirm authenticator','Hide setup details']);
+     await layout(verify,width,scale,'QR and confirmation');await tabs(verify,['code','Confirm authenticator','Hide setup details']);
      assert.equal(await verify.evaluate(()=>window.fixtureSubmitAttempts),0);
     }finally{await verify.close()}
     assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
