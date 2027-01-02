@@ -1492,7 +1492,8 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
   const current=()=>owner===verifiedOwner()&&request===inviteOpenRequest;
   inviteOpenState={owner,id,reload,status:'loading'};renderInviteOpenState();
   try{
-    const opened=await selectInvitation(id,{reload,boundedDashboardRead:canBoundOrdinaryDashboardDetail(id,owner)});
+    const boundedDashboardRead=canBoundOrdinaryDashboardDetail(id,owner);
+    const opened=await selectInvitation(id,{reload,boundedDashboardRead,finishConfirmedOrdinaryOpen:boundedDashboardRead});
     if(!current())return;
     if(!opened&&state.choosing===expectedPick)inviteOpenState={owner,id,reload,status:'error',message:'The open draft could not be saved or switched. Finish saving or resolve the conflict, then retry this draft.'};
     else inviteOpenState=null;
@@ -1666,7 +1667,7 @@ async function readOrdinaryDashboardInvitation(id,owner){
     throw error;
   }finally{clearTimeout(deadline);}
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null,finishConfirmedOrdinaryCreate=false}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null,finishConfirmedOrdinaryCreate=false,finishConfirmedOrdinaryOpen=false}={}){
   const switchLock=designSwitchLock;
   if(switchLock&&(!designSwitchReceipt||designSwitchReceipt.token!==switchLock.token||designSwitchReceipt.result?.invitationId!==id||!force||!reload||focusEditor||state.inv!==switchLock.context.inv))return false;
   if(designSwitchReceipt&&!switchLock)return false;
@@ -1744,12 +1745,12 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(formalCandidate()) void refreshFormalReview();
     else {
       const ancillary=Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
-      // Only the exact known ordinary create path has already received its
-      // creation receipt and mounted its verified own detail. Ancillary
-      // status may remain unavailable without holding that draft attempt.
-      const confirmedMountedCreate=finishConfirmedOrdinaryCreate&&boundedOrdinaryDetail&&!order&&!force&&!reload&&
+      // Only the exact known ordinary creation or saved-card/reload path
+      // has already mounted its verified own detail. Ancillary status may
+      // remain unavailable without holding that draft operation.
+      const confirmedMountedDraft=(finishConfirmedOrdinaryOpen||(finishConfirmedOrdinaryCreate&&!reload))&&boundedOrdinaryDetail&&!order&&!force&&
         current()&&ordinaryVerifiedDashboard()&&state.inv?.id===id&&state.inv.formalOwnerId===owner&&!$('editor').hidden&&!scopeMask&&!document.hidden;
-      if(confirmedMountedCreate)void ancillary.catch(()=>{});
+      if(confirmedMountedDraft)void ancillary.catch(()=>{});
       else await ancillary;
     }
     return current();
