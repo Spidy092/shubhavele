@@ -11,13 +11,13 @@ import {supportFixture} from './fixtures/customer-support-local.mjs';
 const dist=resolve(process.env.SUPPORT_STATIC_DIST||'dist');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
 test('complete native long support subject reflows at a measured hard minimum font size of 32 CSS px',{timeout:120000},async t=>{
- let fixture,browser,context;
+ let fixture,browser,context,exactLookupPath=null;
  const apiCalls=[],unexpected=[],pageErrors=[];
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');
    if(url.pathname.startsWith('/api/')){
-    const permitted=(req.method==='GET'&&(url.pathname==='/api/auth/get-session'||url.pathname==='/api/support/requests'))||(req.method==='POST'&&url.pathname==='/api/support/requests');
+    const permitted=(req.method==='GET'&&(url.pathname==='/api/auth/get-session'||url.pathname==='/api/support/requests'||(exactLookupPath!==null&&url.pathname===exactLookupPath)))||(req.method==='POST'&&url.pathname==='/api/support/requests');
     if(!permitted||!fixture){unexpected.push(req.method+' '+url.pathname);res.writeHead(404);res.end();return;}
     apiCalls.push([req.method,url.pathname]);
     const headers=new Headers();
@@ -69,6 +69,7 @@ test('complete native long support subject reflows at a measured hard minimum fo
  await page.locator('#support-receipt').waitFor({state:'visible'});
  const code=(await page.locator('#support-receipt-code').textContent()).trim();
  assert.match(code,/^SV-SUP-[A-F0-9]{8}$/);
+ exactLookupPath='/api/support/requests/'+encodeURIComponent(code);
  // Real Chromium hard-minimum preference, not stylesheet editing, CSS zoom,
  // document scale or physical device zoom. Measure actual glyphs in both
  // browsers against the SAME real native fictional case.
@@ -106,11 +107,11 @@ test('complete native long support subject reflows at a measured hard minimum fo
  await measure(page,100);
  await context.close();await browser.close();context=null;browser=null;
  page=await openBrowser(true);
- const lookupBefore=apiCalls.filter(([method,path])=>method==='GET'&&path==='/api/support/requests').length;
+ const lookupBefore=apiCalls.filter(([method,path])=>method==='GET'&&path===exactLookupPath).length;
  await page.locator('#support-code').fill(code);
  await page.locator('#support-find').click();
  await page.locator('#support-receipt').waitFor({state:'visible'});
- assert.equal(apiCalls.filter(([method,path])=>method==='GET'&&path==='/api/support/requests').length,lookupBefore+1,'same exact native case read');
+ assert.equal(apiCalls.filter(([method,path])=>method==='GET'&&path===exactLookupPath).length,lookupBefore+1,'same exact native case read');
  await measure(page,200);
  const rows=(await fixture.db.prepare('SELECT requester_id,subject FROM support_intake_requests').all()).results;
  assert.deepEqual(rows,[{requester_id:account.id,subject}]);
